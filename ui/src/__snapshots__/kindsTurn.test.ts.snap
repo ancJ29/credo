@@ -1,0 +1,208 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the orders of the cloth shop > that wait on each department 1`] = `
+"owner
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Nhân viên
+  draft: -
+  confirmed: waits
+  confirmed, given: waits
+  confirmed, with a carrier: waits
+  prepared: waits
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: waits
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Giao hàng
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -"
+`;
+
+exports[`the orders of the flowers shop > that wait on each department 1`] = `
+"owner
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Nhân viên
+  draft: -
+  confirmed: waits
+  confirmed, given: waits
+  confirmed, with a carrier: waits
+  prepared: waits
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: waits
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Giao hàng
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -"
+`;
+
+exports[`the orders of the hardware shop > that wait on each department 1`] = `
+"owner
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Kinh doanh
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: waits
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: waits
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Kế toán
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Kho
+  draft: -
+  confirmed: waits
+  confirmed, given: waits
+  confirmed, with a carrier: waits
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Giao hàng
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -"
+`;
+
+exports[`the orders of the sportswear shop > that wait on each department 1`] = `
+"owner
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Chủ cửa hàng
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Nhân viên
+  draft: -
+  confirmed: waits
+  confirmed, given: waits
+  confirmed, with a carrier: waits
+  prepared: waits
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: waits
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
+Giao hàng
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -"
+`;

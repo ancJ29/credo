@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { demoLogEntries, type MadeOrders } from './demo-log';
 
 describe('the demo’s log', () => {
-  it('writes what the app’s routes write: an order’s first dispatch is its confirm, whatever day the delivery is on, and no send', () => {
+  it('writes what the app’s routes write: an order with a delivery is confirmed, then sent, whatever day the delivery is on', () => {
     const people = DEMO_EMPLOYEES.map((one) => ({ ...one })) as unknown as Employee[];
     const made: MadeOrders = Object.fromEntries(
       DEMO_ORDERS.map((order) => [
@@ -34,8 +34,10 @@ describe('the demo’s log', () => {
 
     const actions = entries.map((entry) => entry.action);
     expect(actions).toContain('order.confirm');
-    expect(actions).not.toContain('order.send');
-    // an order delivered on another day than its own is still confirmed, not sent
+    expect(actions.filter((action) => action === 'order.send')).toHaveLength(
+      actions.filter((action) => action === 'order.confirm').length,
+    );
+    // an order delivered on another day than its own is confirmed and sent the same way
     const later = DEMO_DELIVERIES.find((one) => one.day !== one.order.day);
     expect(later).toBeDefined();
     const order = DEMO_ORDERS.find((one) => one.id === later!.order.id)!;

@@ -4,7 +4,7 @@ type Delivery = { id: string; day: string; state?: string };
 /** Whether the delivery still waits: no state given is the link of a confirmed order, which waits. */
 const waiting = ({ state }: Pick<Delivery, 'state'>) => state === undefined || state === 'waiting';
 
-/** "Trễ": a waiting delivery whose day is before today. Worked out, never stored. */
+/** "Quá hạn": a waiting delivery whose day is before today. Worked out, never stored. */
 export const isLate = (delivery: Delivery | null, today: string) =>
   delivery !== null && waiting(delivery) && delivery.day < today;
 

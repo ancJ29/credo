@@ -37,6 +37,7 @@ export const PERMISSIONS = [
   'deliveries.canEdit',
   'deliveries.canDelete',
   'deliveries.canDeliver',
+  'deliveries.canArrange',
   'prices.canView',
   'payments.canEdit',
 ] as const;

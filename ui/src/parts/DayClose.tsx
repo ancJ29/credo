@@ -65,7 +65,7 @@ export function ClosedBox({
   recorded,
 }: {
   title: string;
-  text: string;
+  text: ReactNode;
   /** What the close recorded of the cash, one line; none where it says nothing of it. */
   recorded?: string;
 }) {
@@ -290,6 +290,7 @@ export function DayConfirm({
   opened,
   onClose,
   title,
+  subject,
   toCollect,
   handedIn,
   waiting,
@@ -299,6 +300,8 @@ export function DayConfirm({
   opened: boolean;
   onClose: () => void;
   title: string;
+  /** The day being closed, under the question: it cannot be changed after. */
+  subject?: string;
   /** None, with the cash, for a day with no money to collect: no sums are drawn. */
   toCollect?: number;
   handedIn?: number;
@@ -317,6 +320,7 @@ export function DayConfirm({
       opened={opened}
       onClose={onClose}
       title={title}
+      subject={subject}
       sheet
       quiet
       acts={{
@@ -344,7 +348,6 @@ export function DayConfirm({
         <IconAlertTriangle size={icons.bar} aria-hidden />
         <span>
           {waiting > 0 && <b>{t('reconcile.cancelWarn', { count: waiting })} </b>}
-          {waiting > 0 && `${t('reconcile.reorder')} `}
           {t('reconcile.lockedAfter')}
         </span>
       </ToneFrame>

@@ -105,7 +105,7 @@ describe('the QR scan page', () => {
     expect(screen.getByRole('button', { name: words.qrScan.byHand })).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: words.qrScan.scan }));
-    expect(await screen.findByText(words.qrScan.scanning)).toBeTruthy();
+    expect(await screen.findByText(words.qrScan.choose)).toBeTruthy();
     expect(await screen.findByText(words.qrScan.signedIn, undefined, READ)).toBeTruthy();
     expect(api.signInQr).toHaveBeenCalledExactlyOnceWith(bao.id, DEMO_QR_SECRET);
     expect(stop).toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe('the QR scan page', () => {
     vi.mocked(readQr).mockResolvedValueOnce(null).mockResolvedValue(LINK);
     const { api } = scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
-    await screen.findByText(words.qrScan.scanning);
+    await screen.findByText(words.qrScan.choose);
 
     fireEvent.change(fileInput(), { target: { files: [picture()] } });
     expect((await screen.findByRole('alert')).textContent).toBe(words.qrScan.noCode);
@@ -182,7 +182,7 @@ describe('the QR scan page', () => {
   it('the camera stops when the page is left', async () => {
     const { unmount } = scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
-    await screen.findByText(words.qrScan.scanning);
+    await screen.findByText(words.qrScan.choose);
     expect(stop).not.toHaveBeenCalled();
     unmount();
     expect(stop).toHaveBeenCalled();
@@ -202,7 +202,7 @@ describe('the QR scan page', () => {
     const size = vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(0);
     const { unmount } = scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
-    await screen.findByText(words.qrScan.scanning);
+    await screen.findByText(words.qrScan.choose);
     const asked = size.mock.calls.length;
     await waitFor(() => expect(size.mock.calls.length).toBeGreaterThanOrEqual(asked + 2), READ);
     expect(readQr).not.toHaveBeenCalled();
@@ -291,7 +291,7 @@ describe('the QR scan page', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null);
     scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
-    await screen.findByText(words.qrScan.scanning);
+    await screen.findByText(words.qrScan.choose);
     fireEvent.change(fileInput(), { target: { files: [picture()] } });
     expect((await screen.findByRole('alert')).textContent).toBe(words.qrScan.noCode);
     expect(readQr).not.toHaveBeenCalled();
@@ -304,7 +304,7 @@ describe('the QR scan page', () => {
     );
     scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
-    await screen.findByText(words.qrScan.scanning);
+    await screen.findByText(words.qrScan.choose);
     fireEvent.change(fileInput(), { target: { files: [picture()] } });
     expect((await screen.findByRole('alert')).textContent).toBe(words.qrScan.noCode);
     expect(readQr).not.toHaveBeenCalled();

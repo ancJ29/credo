@@ -11,6 +11,10 @@ import {
   demoId,
 } from './demo';
 import {
+  driverNotedAs,
+  driverNoteRequestSchema,
+  NOTE_MAX,
+  withoutDriverNote,
   cancelRequestSchema,
   failDeliveryRequestSchema,
   receivedBackRequestSchema,
@@ -20,17 +24,22 @@ import {
   returnProblem,
   returnRequestSchema,
   correctionStands,
+  sameGoods,
   confirmedAlone,
   RETURNS_MAX,
   withReturn,
   addDays,
   afterPart,
+  owedDayOf,
   asShown,
   correctable,
   awaitsOffice,
   awaitsOutside,
   mayGoOutside,
   outsideDoneRequestSchema,
+  mendCarrierRequestSchema,
+  CARRIER_MAX,
+  CARRIER_CODE_MAX,
   outsideOrderRequestSchema,
   outsideSchema,
   correctedLines,
@@ -46,7 +55,6 @@ import {
   splitRest,
   withoutRest,
   withPart,
-  addQuantities,
   amountOf,
   daySchema,
   type DeliveryRequest,
@@ -103,11 +111,11 @@ import {
   sendableOn,
   SEND_AHEAD_DAYS,
   sendOrderRequestSchema,
-  confirmOrderRequestSchema,
-  thousandthsOf,
+  confirmAloneRequestSchema,
   TOTAL_MAX,
   requestOrderOf,
 } from './orders';
+import { addQuantities, thousandthsOf } from './quantity';
 import { madeOn, newFiledId } from './ids';
 import { proofIsValid } from './photo';
 import type { Employee } from './staff';
@@ -470,6 +478,17 @@ describe('an order as everyone is shown it', () => {
     expect(asShown(sent, undefined)).toEqual({ ...sent, request: null });
   });
 
+  it('An order’s link shows the driver of its request, which a change of driver puts in place', () => {
+    const driver = { ...sent.request!.driver, id: 'x', name: 'Another' };
+    const link = { ...sent.request!, driver };
+    expect(asShown(sent, { ...live('waiting'), driver })).toEqual({ ...sent, request: link });
+    expect(asShown(sent, { ...live('delivered'), driver })).toEqual({
+      ...sent,
+      state: 'fulfilled',
+      request: link,
+    });
+  });
+
   it('An order’s link shows the day of its request, which a move changes in place, while it waits or is delivered', () => {
     const moved = (state: DeliveryRequest['state']): DeliveryRequest => ({
       ...live(state),
@@ -547,12 +566,14 @@ describe('the lists and the routes', () => {
     expect(orderRoutes.urgent('a')).toBe('/api/orders/a/urgent');
     expect(orderRoutes.outside('a')).toBe('/api/orders/a/outside');
     expect(orderRoutes.outsideDone('a')).toBe('/api/orders/a/outside-done');
+    expect(orderRoutes.carrier('a')).toBe('/api/orders/a/carrier');
     expect(orderRoutes.delivered('a')).toBe('/api/orders/a/delivered');
     expect(deliveryRoutes.status('b')).toBe('/api/deliveries/b/status');
     expect(deliveryRoutes.deliver('b')).toBe('/api/deliveries/b/deliver');
     expect(deliveryRoutes.day('b')).toBe('/api/deliveries/b/day');
     expect(deliveryRoutes.photo('b')).toBe('/api/deliveries/b/photo');
     expect(deliveryRoutes.photoAddress('b')).toBe('/api/deliveries/b/photo-address');
+    expect(deliveryRoutes.photoSent('b')).toBe('/api/deliveries/b/photo-sent');
     expect(deliveryRoutes.fail('b')).toBe('/api/deliveries/b/fail');
     expect(orderRoutes.receivedBack('a')).toBe('/api/orders/a/received-back');
     expect(orderRoutes.return('a')).toBe('/api/orders/a/return');
@@ -593,19 +614,19 @@ describe('the lists and the routes', () => {
     expect(sendOrderRequestSchema.safeParse({ ...ask, day: '2026-02-30' }).success).toBe(false);
   });
 
-  it('confirm-first#2: a confirm is a send’s body or the version alone, and a half of a send is neither', () => {
+  it('confirm-first#2: a confirm is the version alone, a driver and a day going by a send', () => {
     const ask = {
       id: newFiledId('deliveries', DEMO_TODAY, demoId(98)),
       version: demoId(99),
       driverId: DEMO_DELIVERIES[0].driver.id,
       day: DEMO_TODAY,
     };
-    expect(confirmOrderRequestSchema.safeParse(ask).success).toBe(true);
-    expect(confirmOrderRequestSchema.safeParse({ version: demoId(99) }).success).toBe(true);
+    expect(confirmAloneRequestSchema.safeParse(ask).success).toBe(false);
+    expect(confirmAloneRequestSchema.safeParse({ version: demoId(99) }).success).toBe(true);
     expect(
-      confirmOrderRequestSchema.safeParse({ version: demoId(99), day: DEMO_TODAY }).success,
+      confirmAloneRequestSchema.safeParse({ version: demoId(99), day: DEMO_TODAY }).success,
     ).toBe(false);
-    expect(confirmOrderRequestSchema.safeParse({}).success).toBe(false);
+    expect(confirmAloneRequestSchema.safeParse({}).success).toBe(false);
   });
 
   it('A send names its delivery by an id the page made: a delivery’s, never an order’s, a ulid alone or none', () => {
@@ -1474,6 +1495,41 @@ describe('A customer’s return of a fulfilled order', () => {
     ).toBe(false);
   });
 
+  it('repack: the same goods are the same products in the same quantities, in whatever order', () => {
+    const lines = [
+      { productId: 'P1', quantity: 2 },
+      { productId: 'P2', quantity: 1 },
+    ];
+    expect(sameGoods(lines, [...lines].reverse())).toBe(true);
+    expect(sameGoods(lines, [lines[0], { productId: 'P2', quantity: 3 }])).toBe(false);
+    expect(sameGoods(lines, [...lines, { productId: 'P3', quantity: 1 }])).toBe(false);
+    expect(sameGoods(lines, [lines[0]])).toBe(false);
+  });
+
+  it('repack: a picked line’s goods are its cells too, asked or held, in whatever order of cells and keys', () => {
+    const black = { of: { size: 'L', colour: 'black' }, quantity: 20 };
+    const white = { of: { size: 'M', colour: 'white' }, quantity: 10 };
+    const held = [{ productId: 'P1', quantity: 30, picks: { cells: [black, white] } }];
+    const asked = (cells: (typeof black)[]) => [{ productId: 'P1', quantity: 30, cells }];
+    const turned = { of: { colour: 'black', size: 'L' }, quantity: 20 };
+    expect(sameGoods(held, asked([white, turned]))).toBe(true);
+    expect(sameGoods(held, held)).toBe(true);
+    expect(sameGoods(held, asked([{ ...black, of: { size: 'XL', colour: 'black' } }, white]))).toBe(
+      false,
+    );
+    expect(
+      sameGoods(
+        held,
+        asked([
+          { ...black, quantity: 10 },
+          { ...white, quantity: 20 },
+        ]),
+      ),
+    ).toBe(false);
+    // sizes said where none were, or taken off, are other goods
+    expect(sameGoods(held, [{ productId: 'P1', quantity: 30 }])).toBe(false);
+  });
+
   it('repeat-press: a confirm with no driver stands where the order is confirmed with no delivery', () => {
     expect(confirmedAlone({ state: 'confirmed', request: null })).toBe(true);
     expect(confirmedAlone({ state: 'draft', request: null })).toBe(false);
@@ -1562,6 +1618,7 @@ describe('the dates of an order', () => {
       orderedOn: '2026-12-01',
     });
     expect(requestOrderOf({ ...plain, urgent: true })).toEqual({ ...bare, urgent: true });
+    expect(requestOrderOf(plain, { po: 'PO-7' })).toEqual({ ...bare, extra: { po: 'PO-7' } });
   });
 
   it('sets the dates a save sent: the day typed in takes the placed date off, an empty planned day takes the plan off, a date left out stays', () => {
@@ -1784,6 +1841,24 @@ describe('an order handed over outside ("Giao ngoài")', () => {
     expect(outsideDoneRequestSchema.parse({ version: TAG })).toEqual({ version: TAG });
     expect(outsideDoneRequestSchema.safeParse({ version: TAG, outside: {} }).success).toBe(false);
   });
+  it('puts a carrier and code right with the send’s own bounds, and never to the counter', () => {
+    const outside = { how: 'carrier', carrier: ' GHN ', code: ' A1 ' };
+    expect(mendCarrierRequestSchema.parse({ version: TAG, outside }).outside).toEqual({
+      how: 'carrier',
+      carrier: 'GHN',
+      code: 'A1',
+    });
+    for (const bad of [
+      { how: 'counter' },
+      { how: 'carrier', carrier: ' ' },
+      { how: 'carrier', carrier: 'x'.repeat(CARRIER_MAX + 1) },
+      { how: 'carrier', carrier: 'GHN', code: 'x'.repeat(CARRIER_CODE_MAX + 1) },
+    ]) {
+      expect(mendCarrierRequestSchema.safeParse({ version: TAG, outside: bad }).success).toBe(
+        false,
+      );
+    }
+  });
   it('is offered to a confirmed order with no live delivery, no part delivered, no goods asked back and not sent outside already', () => {
     expect(mayGoOutside(open)).toBe(true);
     for (const state of ['draft', 'fulfilled', 'cancelled'] as const) {
@@ -1956,5 +2031,87 @@ describe('a price optional', () => {
     expect(done.lines).toEqual([{ ...lines[0], quantity: 4 }]);
     expect(done).not.toHaveProperty('total');
     expect(orderSchema.safeParse(done).success).toBe(true);
+  });
+});
+
+describe('a delivery’s memo for its driver', () => {
+  const tag = demoId(99);
+  const ask = (driverNote: unknown) =>
+    driverNoteRequestSchema.safeParse({ version: tag, driverNote });
+
+  it('is set, changed and, for an empty one, taken off, and a delivery that says it already is the same delivery', () => {
+    const [note] = DEMO_DELIVERIES;
+    const set = driverNotedAs(note, 'Gọi trước');
+    expect(set).toEqual({ ...note, driverNote: 'Gọi trước' });
+    expect(driverNotedAs(set, 'Gọi trước')).toBe(set);
+    expect(driverNotedAs(set, 'Cổng sau')).toEqual({ ...note, driverNote: 'Cổng sau' });
+    expect(driverNotedAs(set, '')).toEqual(note);
+    expect(driverNotedAs(note, '')).toBe(note);
+    expect(deliveryRequestSchema.safeParse(set).data).toEqual(set);
+  });
+
+  it('is asked trimmed, empty to take it off, no longer than a note; a send’s is never empty', () => {
+    expect(ask('  Gọi trước  ').data?.driverNote).toBe('Gọi trước');
+    expect(ask('   ').data?.driverNote).toBe('');
+    expect(ask('a'.repeat(NOTE_MAX)).success).toBe(true);
+    expect(ask('a'.repeat(NOTE_MAX + 1)).success).toBe(false);
+    expect(ask(undefined).success).toBe(false);
+    const send = {
+      id: DEMO_DELIVERIES[0].id,
+      version: tag,
+      driverId: demoId(1),
+      day: DEMO_TODAY,
+    };
+    expect(sendOrderRequestSchema.safeParse(send).success).toBe(true);
+    expect(sendOrderRequestSchema.safeParse({ ...send, driverNote: 'Gọi' }).success).toBe(true);
+    for (const driverNote of ['', '  ', 'a'.repeat(NOTE_MAX + 1)]) {
+      expect(sendOrderRequestSchema.safeParse({ ...send, driverNote }).success).toBe(false);
+    }
+  });
+
+  it('is left off a record the log holds, and any other value stays as it is', () => {
+    const note = { number: 'GH-1', driverNote: 'Gọi trước' };
+    expect(withoutDriverNote(note)).toEqual({ number: 'GH-1' });
+    for (const other of [null, undefined, 'x', DEMO_DELIVERIES[0]]) {
+      expect(withoutDriverNote(other)).toBe(other);
+    }
+  });
+});
+
+describe('the last day said to the customer', () => {
+  const request = {
+    id: 'r',
+    number: 'GH-1',
+    driver: { id: 'd', code: 'NV-1', name: 'Tùng' },
+    day: '2026-10-30',
+  };
+  const dropped = { number: 'GH-0', day: '2026-10-29' };
+  const deliverOn = '2026-10-28';
+
+  it.each([
+    ['a waiting note’s', { request, dropped, deliverOn }, '2026-10-30'],
+    ['with no note, the lost note’s', { request: null, dropped, deliverOn }, '2026-10-29'],
+    [
+      'for a note lost before its day was kept, the planned',
+      { request: null, dropped: { number: 'GH-0' }, deliverOn },
+      '2026-10-28',
+    ],
+    ['with neither note, the planned', { request: null, deliverOn }, '2026-10-28'],
+    ['with a lost note and nothing planned, the note’s', { request: null, dropped }, '2026-10-29'],
+    ['with nothing said, none', { request: null }, undefined],
+  ] as const)('is %s day', (_name, order, day) => {
+    expect(owedDayOf(order)).toBe(day);
+  });
+
+  it('is kept on an order where its lost note says it, and an older order without it still reads', () => {
+    const older = {
+      ...DEMO_ORDERS[0],
+      state: 'confirmed',
+      request: null,
+      dropped: { number: 'GH-00001' },
+    };
+    expect(orderSchema.parse(older).dropped).toEqual({ number: 'GH-00001' });
+    const kept = { ...older, dropped: { number: 'GH-00001', day: '2026-10-29' } };
+    expect(orderSchema.parse(kept).dropped?.day).toBe('2026-10-29');
   });
 });

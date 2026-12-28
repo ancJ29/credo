@@ -1,6 +1,6 @@
 import { CANCEL_REASON_MAX } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -8,10 +8,10 @@ import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import {
   CancelAsk,
-  CustomerBlock,
+  deliveryReasons,
+  orderReasons,
   linesLine,
   LinesTable,
-  MovePanel,
   noRequestOf,
   outsideLine,
   outsideTag,
@@ -83,180 +83,6 @@ describe('the question of a cancel', () => {
   });
 });
 
-describe('the move panel', () => {
-  const move = (day: string, onMove = vi.fn(), onDay = vi.fn()) =>
-    draw(
-      <MovePanel
-        title="Move"
-        label="Day"
-        minDay="2026-11-01"
-        maxDay="2026-11-30"
-        current="2026-11-10"
-        day={day}
-        busy={false}
-        onDay={onDay}
-        onMove={onMove}
-      />,
-    );
-
-  it('always draws its press, which waits for another day; a submit of the form on the day it has moves nothing', () => {
-    const onMove = vi.fn();
-    const press = () =>
-      screen.getByRole<HTMLButtonElement>('button', { name: words.moveDaySubmit });
-    const same = move('2026-11-10', onMove);
-    expect(press().disabled).toBe(true);
-
-    fireEvent.submit(document.querySelector('form')!);
-    expect(onMove).not.toHaveBeenCalled();
-    same.unmount();
-
-    move('2026-11-12', onMove);
-    expect(press().disabled).toBe(false);
-    fireEvent.submit(document.querySelector('form')!);
-    expect(onMove).toHaveBeenCalledExactlyOnceWith('2026-11-12');
-  });
-
-  it('holds an empty box for a day cleared, and tells the page the day is none when the box is emptied', async () => {
-    const onDay = vi.fn();
-    const cleared = move('', vi.fn(), onDay);
-    expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: words.moveDaySubmit }).disabled,
-    ).toBe(true);
-    cleared.unmount();
-
-    move('2026-11-12', vi.fn(), onDay);
-    await user.clear(screen.getByRole('textbox'));
-
-    expect(onDay).toHaveBeenCalledWith('');
-  });
-});
-
-describe('the customer block', () => {
-  const kept = (extra: Record<string, unknown>, more: Record<string, unknown> = {}) =>
-    ({
-      id: 'c1',
-      code: 'KH-0001',
-      name: 'Chị Lan',
-      extra,
-      ...more,
-    }) as never;
-
-  it('says the customer’s own code unless the page gives one, and a walk-in buyer’s tag, with the map link of an address', () => {
-    const own = draw(
-      <CustomerBlock
-        customer={kept({ address: '12 Nguyễn Trãi', mapUrl: 'https://maps.app.goo.gl/abc' })}
-      />,
-    );
-    expect(screen.getByText('KH-0001')).toBeTruthy();
-    expect(screen.getByRole('link', { name: DICTIONARIES.en.places.view })).toBeTruthy();
-    own.unmount();
-
-    draw(
-      <CustomerBlock
-        customer={
-          {
-            walkIn: true,
-            name: 'Khách lẻ',
-            extra: { address: '5 Hai Bà Trưng', mapUrl: 'https://maps.app.goo.gl/def' },
-          } as never
-        }
-      />,
-    );
-    expect(screen.getByText(words.walkIn)).toBeTruthy();
-    expect(screen.getByRole('link', { name: DICTIONARIES.en.places.view })).toBeTruthy();
-  });
-
-  it('labelled, says each of the customer, the phone and the address as a row, and leaves out the phone, the address and the map link a customer lacks', () => {
-    const lists = DICTIONARIES.en.lists.columns;
-    const full = draw(
-      <CustomerBlock
-        labelled
-        customer={kept({
-          phone: '0903 111 001',
-          address: '12 Nguyễn Trãi',
-          mapUrl: 'https://maps.app.goo.gl/abc',
-        })}
-      />,
-    );
-    expect(screen.getByText(words.customer)).toBeTruthy();
-    expect(screen.getByText('KH-0001')).toBeTruthy();
-    expect(screen.getByText(lists.phone)).toBeTruthy();
-    expect(screen.getByText(lists.address)).toBeTruthy();
-    expect(screen.getByText('12 Nguyễn Trãi')).toBeTruthy();
-    expect(screen.getByRole('link', { name: DICTIONARIES.en.places.view })).toBeTruthy();
-    full.unmount();
-
-    const bare = draw(<CustomerBlock labelled customer={kept({})} />);
-    expect(screen.getByText(words.customer)).toBeTruthy();
-    expect(screen.queryByText(lists.phone)).toBeNull();
-    expect(screen.queryByText(lists.address)).toBeNull();
-    expect(screen.queryByRole('link', { name: DICTIONARIES.en.places.view })).toBeNull();
-    bare.unmount();
-
-    draw(
-      <CustomerBlock labelled customer={{ walkIn: true, name: 'Khách lẻ', extra: {} } as never} />,
-    );
-    expect(screen.getByText(words.walkIn)).toBeTruthy();
-  });
-
-  it('labelled and headed, draws nothing where all it would say is the code, and keeps the code beside what the head lacks or a map, and the walk-in tag', () => {
-    const lists = DICTIONARIES.en.lists.columns;
-    const head = { phone: '0903 111 001', address: '12 Nguyễn Trãi' };
-    const same = draw(
-      <CustomerBlock
-        labelled
-        headed={head}
-        customer={kept({ phone: head.phone, address: head.address })}
-      />,
-    );
-    expect(screen.queryByText(words.customer)).toBeNull();
-    expect(screen.queryByText('KH-0001')).toBeNull();
-    same.unmount();
-
-    const mapped = draw(
-      <CustomerBlock
-        labelled
-        headed={head}
-        customer={kept({ ...head, mapUrl: 'https://maps.app.goo.gl/abc' })}
-      />,
-    );
-    expect(screen.getByText(words.customer)).toBeTruthy();
-    expect(screen.getByText('KH-0001')).toBeTruthy();
-    expect(screen.getByRole('link', { name: DICTIONARIES.en.places.view })).toBeTruthy();
-    expect(screen.queryByText('Chị Lan')).toBeNull();
-    expect(screen.queryByText(lists.phone)).toBeNull();
-    expect(screen.queryByText(lists.address)).toBeNull();
-    mapped.unmount();
-
-    const lacking = draw(
-      <CustomerBlock
-        labelled
-        headed={{ phone: '', address: '' }}
-        customer={kept({ phone: '0903 111 001', address: '12 Nguyễn Trãi' })}
-      />,
-    );
-    expect(screen.getByText(lists.phone)).toBeTruthy();
-    expect(screen.getByText(lists.address)).toBeTruthy();
-    lacking.unmount();
-
-    const noCode = draw(
-      <CustomerBlock labelled headed={{ phone: '', address: '' }} code="" customer={kept({})} />,
-    );
-    expect(screen.queryByText(words.customer)).toBeNull();
-    noCode.unmount();
-
-    draw(
-      <CustomerBlock
-        labelled
-        headed={{ phone: '', address: '' }}
-        customer={{ walkIn: true, name: 'Khách lẻ', extra: {} } as never}
-      />,
-    );
-    expect(screen.getByText(words.walkIn)).toBeTruthy();
-    expect(screen.queryByText('Khách lẻ')).toBeNull();
-  });
-});
-
 describe('the grey line of the goods’ row', () => {
   it('says one item, and several, with no total', () => {
     const t = DICTIONARIES.en.orders;
@@ -298,12 +124,12 @@ describe('how an order left with no company delivery', () => {
     expect(outsideTag(say, carrier)).toBe('Giao ngoài · GHN');
   });
 
-  it('is what the order says where its delivery would be, after a cancel’s reason', () => {
+  it('is what the order says where its delivery would be; a cancel’s reason is said by its own box, not here', () => {
     const order = { ...DEMO_ORDERS.find((one) => one.state === 'confirmed')!, request: null };
     expect(noRequestOf(say, { ...order, ...coded })).toBe('Nhà vận chuyển: GHN · Mã vận đơn: A1');
-    expect(
-      noRequestOf(say, { ...order, state: 'cancelled', cancelReason: 'Đổi ý', ...counter }),
-    ).toBe(vi.cancelledWhy.replace('{{reason}}', 'Đổi ý'));
+    const cancelled = { ...order, state: 'cancelled' as const, cancelReason: 'Đổi ý' };
+    expect(noRequestOf(say, cancelled)).toBe(vi.noRequest);
+    expect(noRequestOf(say, { ...cancelled, ...counter })).toBe(vi.outsideCounter);
   });
 });
 
@@ -328,5 +154,22 @@ describe('the lines’ total', () => {
 
     table(0, 'Nothing');
     expect(screen.getAllByText('Nothing').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the reasons offered', () => {
+  const en = createI18n('en').t;
+  const vi_ = createI18n('vi').t;
+
+  it('reads a saved line that is credo’s own in the reader’s language, and another as typed', () => {
+    const saved = [...deliveryReasons(vi_), 'Kho đóng cửa'];
+    expect(deliveryReasons(en, saved)).toEqual([...deliveryReasons(en), 'Kho đóng cửa']);
+    expect(orderReasons(vi_, orderReasons(en))).toEqual(orderReasons(vi_));
+  });
+
+  it('offers one line of two that read the same, and nothing of an empty list', () => {
+    const [first] = deliveryReasons(en);
+    expect(deliveryReasons(en, [first, deliveryReasons(vi_)[0]])).toEqual([first]);
+    expect(orderReasons(en, [])).toEqual([]);
   });
 });

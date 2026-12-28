@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { demoId } from './demo';
 import { NO_SWITCHES } from './fields';
+import { storedClientSchema } from './records';
 import {
   addedNewestFirst,
   addOperatorReplySchema,
@@ -23,6 +24,7 @@ import {
   clientListReplySchema,
   companyOfAddress,
   conflictReplySchema,
+  deliveryRoutes,
   configDocSchema,
   NO_PICTURES,
   copyPictureRequestSchema,
@@ -32,6 +34,8 @@ import {
   smallAddress,
   createClientReplySchema,
   createClientRequestSchema,
+  ownerPhoneRequestSchema,
+  ownerPhoneReplySchema,
   userViewSchema,
   errorReplySchema,
   joinLinkPath,
@@ -92,6 +96,10 @@ describe('the wire contract', () => {
   it('names every route under /api', () => {
     expect(Object.values(ROUTES).every((path) => path.startsWith('/api/'))).toBe(true);
     expect(ROUTES.config).toBe('/api/config');
+  });
+
+  it('names who presses each step under the statuses and rules', () => {
+    expect(ROUTES.flowPresses).toBe(`${ROUTES.flowSetup}/presses`);
   });
 
   it('names a customer’s route under the customers', () => {
@@ -286,6 +294,27 @@ describe('the wire contract', () => {
     ]) {
       expect(createClientRequestSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
+    const typed = { code: 'acme', name: 'Acme   Trading', ownerName: 'Lê  Hoa' };
+    expect(createClientRequestSchema.parse({ ...typed, ownerPhone: '0901 234 567' })).toEqual({
+      code: 'acme',
+      name: 'Acme Trading',
+      ownerName: 'Lê Hoa',
+      ownerPhone: '0901 234 567',
+    });
+    expect(createClientRequestSchema.safeParse({ ...typed, ownerPhone: '12' }).success).toBe(false);
+    // a name stored before is read as it stands, its two spaces with it
+    expect(storedClientSchema.parse({ id: demoId(1), name: 'Old  Name' }).name).toBe('Old  Name');
+    expect(rootPasswordReplySchema.safeParse({ made: null }).success).toBe(true);
+    expect(rootPasswordReplySchema.safeParse({ made: 'x', ownerPhone: '0901234567' }).success).toBe(
+      true,
+    );
+    expect(ownerPhoneRequestSchema.safeParse({ phone: '0901' }).success).toBe(false);
+    expect(
+      ownerPhoneReplySchema.safeParse({
+        companies: [{ code: 'acme', name: 'Acme', phone: '0901234567' }],
+        whole: true,
+      }).success,
+    ).toBe(false);
     // the person signed in is their id in the staff's list, and a root with no person has none
     const view = { name: 'Hoa', root: true };
     expect(userViewSchema.safeParse({ ...view, person: demoId(1) }).success).toBe(true);
@@ -746,5 +775,18 @@ describe('signUpAddress', () => {
       'https://d111111abcdef8.cloudfront.net/sign-up',
     );
     expect(signUpAddress('https://operator.example')).toBe('https://operator.example/sign-up');
+  });
+});
+
+describe('the change of a delivery’s driver', () => {
+  it('has its own route under the delivery', () => {
+    expect(deliveryRoutes.driver('D1')).toBe('/api/deliveries/D1/driver');
+    expect(deliveryRoutes.point('D1')).toBe('/api/deliveries/D1/point');
+  });
+});
+
+describe('the memo for a delivery’s driver', () => {
+  it('has its own route under the delivery', () => {
+    expect(deliveryRoutes.driverNote('D1')).toBe('/api/deliveries/D1/driver-note');
   });
 });

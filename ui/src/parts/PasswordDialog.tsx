@@ -80,18 +80,18 @@ export function PasswordDialog({
             ]}
             onChange={setMode}
           />
-          {mode === 'auto' ? (
-            <Text>{t('person.passwordAutoText')}</Text>
-          ) : (
+          {mode === 'typed' && (
             <>
               <PasswordBox
                 label={t('person.passwordNew')}
+                required
                 autoComplete="new-password"
                 value={typed.first}
                 onChange={(event) => setTyped({ ...typed, first: event.currentTarget.value })}
               />
               <PasswordBox
                 label={t('person.passwordAgain')}
+                required
                 autoComplete="new-password"
                 error={mismatch ? t('person.passwordMismatch') : undefined}
                 value={typed.again}

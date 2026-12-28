@@ -1,3 +1,4 @@
+import { phoneShown } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -34,7 +35,7 @@ const PART = {
 beforeEach(hideByWidthNow);
 
 describe('the order page’s tabs', () => {
-  it('folds the customer’s block on a phone, its line the phone and the address, draws it open from 768, and draws none where the head says all', async () => {
+  it('draws the customer’s card open at every width, with the phone and the address the order or else the list holds, a walk-in buyer marked', async () => {
     const PHONE = '0905123456';
     const ADDRESS = '12 Lê Lợi, Quận 1';
     /** The order without a phone or address of its own, its delivery’s customer holding both. */
@@ -54,27 +55,27 @@ describe('the order page’s tabs', () => {
               }
             : doc,
         );
-    const fold = () => screen.queryByRole('button', { name: words.orders.customer });
     const open = (kept: boolean) =>
       openApp(`/orders/${unsent.id}`, { as: 'EMP-0001', language: 'vi', override: filled(kept) });
+    const card = () => within(screen.getByRole('tabpanel'));
 
     atWidth('phone');
-    // the head's card draws nothing, so the block holds the phone and the address the list has
+    // the order holds neither: the card says the ones the list has, in view with no fold
     const view = open(false);
-    const press = await screen.findByRole('button', { name: words.orders.customer });
-    expect(press.getAttribute('aria-expanded')).toBe('false');
-    const line = document.getElementById(press.getAttribute('aria-describedby')!)!;
-    expect(line.textContent).toMatch(/^[\d-]+ · .+/);
+    await screen.findByText(unsent.customer.name);
+    expect(screen.queryByRole('button', { name: words.orders.customer })).toBeNull();
+    expect(await card().findByRole('link', { name: words.myDeliveries.call })).toBeTruthy();
+    // the address too: a line with its way to the map
+    expect(card().getByRole('link', { name: words.myDeliveries.mapButton })).toBeTruthy();
     view.unmount();
 
-    // the head says both already: nothing left but the code, so no block and no fold
+    // the order's own are read where it holds them
     const said = open(true);
-    await screen.findByRole('tab', { name: words.orders.tabInfo });
-    await screen.findByRole('button', { name: words.orders.daysTitle });
-    expect(fold()).toBeNull();
+    expect(await screen.findByText(ADDRESS, { exact: false })).toBeTruthy();
+    expect(screen.getByText(phoneShown(PHONE), { exact: false })).toBeTruthy();
     said.unmount();
 
-    // a walk-in buyer is marked in the fold, and its line says what they left alone
+    // a walk-in buyer is marked on the card, which says what they left
     const buyer = openApp(`/orders/${unsent.id}`, {
       as: 'EMP-0001',
       language: 'vi',
@@ -91,29 +92,34 @@ describe('the order page’s tabs', () => {
             : doc,
         ),
     });
-    const marked = await screen.findByRole('button', { name: words.orders.customer });
-    expect(document.getElementById(marked.getAttribute('aria-describedby')!)!.textContent).toBe(
-      ADDRESS,
-    );
+    expect(await screen.findByText(ADDRESS, { exact: false })).toBeTruthy();
+    expect(screen.getByText(words.orders.walkIn)).toBeTruthy();
     buyer.unmount();
 
+    // from 768 the facts' card names the customer and says the address in its own cell
     atWidth('wide');
     open(false);
-    await screen.findByText(words.lists.columns.address);
-    expect(fold()).toBeNull();
+    await screen.findByText(words.orders.addressHeading);
+    expect(screen.queryByRole('button', { name: words.orders.customer })).toBeNull();
     expect(screen.getAllByText(words.orders.customer).length).toBeGreaterThan(0);
   });
 
-  it('open on the information whatever tab the address names, and on the one it names where there is one', async () => {
-    atWidth('wide');
-    openApp(`/orders/${order.id}?tab=nonsense`, { as: 'EMP-0001', language: 'vi' });
-    const info = await screen.findByRole('tab', { name: words.orders.tabInfo });
-    expect(info.getAttribute('aria-selected')).toBe('true');
-    document.body.innerHTML = '';
-
-    openApp(`/orders/${order.id}?tab=lines`, { as: 'EMP-0001', language: 'vi' });
-    const lines = await screen.findByRole('tab', { name: words.orders.lines });
-    expect(lines.getAttribute('aria-selected')).toBe('true');
+  it('opens on the first tab whatever tab the address names, and on the one it names where there is one', async () => {
+    const selected = async (name: string) =>
+      (await screen.findByRole('tab', { name })).getAttribute('aria-selected');
+    // a phone's first tab is the information; from 768 the facts stand over the tabs, the goods first
+    for (const [width, first] of [
+      ['phone', words.orders.tabInfo],
+      ['wide', words.orders.lines],
+    ] as const) {
+      atWidth(width);
+      const view = openApp(`/orders/${order.id}?tab=nonsense`, { as: 'EMP-0001', language: 'vi' });
+      expect(await selected(first)).toBe('true');
+      view.unmount();
+      const named = openApp(`/orders/${order.id}?tab=history`, { as: 'EMP-0001', language: 'vi' });
+      expect(await selected(words.history.title)).toBe('true');
+      named.unmount();
+    }
   });
 
   it('says the planned delivery day in the information of an order with no delivery, nothing delivered, and not done, phone and wide', async () => {
@@ -146,7 +152,7 @@ describe('the order page’s tabs', () => {
         language: 'vi',
         override: planned(change),
       });
-      await screen.findByRole('tab', { name: words.orders.tabInfo });
+      await screen.findByRole('tab', { name: words.orders.lines });
       const label = await screen.findAllByText(words.orders.day);
       expect(label.length).toBeGreaterThan(0);
       if (row === null) {
@@ -163,34 +169,30 @@ describe('the order page’s tabs', () => {
   it('says the delivery’s own day, not a planned one, for an order with a live delivery', async () => {
     atWidth('wide');
     openApp(`/orders/${sent.id}`, { as: 'EMP-0001', language: 'vi' });
-    const field = (await screen.findByText(words.orders.deliverOn)).parentElement!;
+    const field = (await screen.findByText(words.orders.noteDay)).parentElement!;
     expect(within(field).getByText(shownDay(sent.request!.day, 'vi'))).toBeTruthy();
+    // delivered: the day is the one it was, and no day planned stands beside it
+    expect(screen.queryByText(words.orders.deliverOn)).toBeNull();
   });
 
-  it('says the order’s own date in the information, no block of the customer’s code alone, the customer’s name, phone and address once (the head’s), and no note nor none word where none is written, phone and wide', async () => {
+  it('says the order’s own date, no customer code, the customer’s name once, and no note nor none word where none is written, phone and wide', async () => {
     for (const width of ['wide', 'phone'] as const) {
       atWidth(width);
       const view = openApp(`/orders/${unsent.id}`, { as: 'EMP-0001', language: 'vi' });
-      await screen.findByRole('tab', { name: words.orders.tabInfo });
-      for (const label of [words.orders.daysTitle, words.orders.day]) {
-        expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
-      }
-      // the block would say the code alone: it is not drawn, and the box that held it is left empty
-      const information = within(screen.getByRole('tabpanel'));
-      expect(information.queryByText(words.orders.customer)).toBeNull();
+      await screen.findByRole('tab', { name: words.orders.lines });
+      expect((await screen.findAllByText(words.orders.day)).length).toBeGreaterThan(0);
       expect(screen.queryByText(/^KH-/)).toBeNull();
-      expect(document.querySelector('[class*="customer"]:empty')).not.toBeNull();
       expect(screen.queryByText(words.orders.note)).toBeNull();
       expect(screen.queryByText(words.fields.noneChosen)).toBeNull();
-      // the head says the name, the phone and the address: the tab keeps no row of them
+      // the card says the name, and the head and the tabs keep no row of it
+      expect(await screen.findAllByText(unsent.customer.name)).toHaveLength(1);
+      expect(screen.queryByText(words.lists.columns.name)).toBeNull();
       expect(screen.queryByText(words.lists.columns.phone)).toBeNull();
-      expect(screen.queryByText(words.lists.columns.address)).toBeNull();
-      expect(screen.queryAllByText(unsent.customer.name)).toHaveLength(1);
       view.unmount();
     }
   });
 
-  it('says a written note in its own section, and the sections are closed folds on a phone and open from 768', async () => {
+  it('says a written note in its own section, the payments and the note closed folds on a phone and open from 768', async () => {
     const NOTE = 'Giao trước 9 giờ';
     const noted = planned((one) => ({ ...one, note: NOTE }));
     atWidth('phone');
@@ -199,19 +201,15 @@ describe('the order page’s tabs', () => {
       language: 'vi',
       override: noted,
     });
-    for (const title of [
-      words.orders.daysTitle,
-      words.orders.sentTitle,
-      words.payments.title,
-      words.orders.note,
-    ]) {
+    for (const title of [words.payments.title, words.orders.note]) {
+      // the fold, not the payments' press of the same start
       const press = await screen.findByRole('button', { name: title });
       expect(press.getAttribute('aria-expanded')).toBe('false');
     }
-    // the day section's grey line says the order's day and the planned one
-    expect(
-      (await screen.findAllByText(new RegExp(shownDay(PLANNED, 'vi')))).length,
-    ).toBeGreaterThan(0);
+    // the days are in view, the planned one among them
+    expect(screen.getByText(words.orders.deliverOn).parentElement!.textContent).toContain(
+      shownDay(PLANNED, 'vi'),
+    );
     view.unmount();
 
     atWidth('wide');
@@ -246,4 +244,27 @@ describe('the order page’s tabs', () => {
     const rows = await screen.findAllByRole('listitem');
     expect(within(rows[0]).getByText(draft.lines[0].name, { exact: false })).toBeTruthy();
   });
+
+  it.each(['phone', 'wide'] as const)(
+    'at %s: each good links to its product for whoever may open products, and is words to anybody else',
+    async (width) => {
+      atWidth(width);
+      const view = openApp(`/orders/${sent.id}?tab=lines`, { as: 'EMP-0001', language: 'vi' });
+      for (const line of sent.lines) {
+        const link = await screen.findByRole('link', { name: new RegExp(line.name) });
+        expect(link.getAttribute('href')).toBe(`/products/${line.productId}`);
+      }
+      view.unmount();
+      openApp(`/orders/${sent.id}?tab=lines`, {
+        as: 'EMP-0001',
+        language: 'vi',
+        override: (spied) =>
+          spied.me.mockResolvedValue({
+            user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+          }),
+      });
+      expect(await screen.findByText(sent.lines[0].name, { exact: false })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: new RegExp(sent.lines[0].name) })).toBeNull();
+    },
+  );
 });

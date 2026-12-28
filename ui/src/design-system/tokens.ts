@@ -44,6 +44,8 @@ export const WIDTHS = {
   date: 240,
   /** The box of a quantity (the order's lines). */
   quantity: 140,
+  /** The same between its two presses on a phone; it narrows where the line would not fit. */
+  quantityPhone: 96,
   /** A box for a few digits (the staff code's number of digits). */
   digits: 120,
   /** The colour box of the logo maker: a hex code and its swatch. */
@@ -56,6 +58,8 @@ export const WIDTHS = {
   reason: 200,
   /** A button's popover: the filter bar's "More" and the columns' choice. The column menu's dropdown is as wide. */
   popover: 280,
+  /** A popover of choices named by records, whose names are long. */
+  popoverChoices: 360,
   /** The filter bar's popover where it holds ranges: two columns, as wide as the page allows less its margins. */
   popoverTwo: 720,
   /** The browser-tab sample of the icon preview: the tab's chip. */
@@ -67,6 +71,21 @@ export const WIDTHS = {
 /** The variables of a bottom sheet's drawer: Mantine reads `size="auto"` as no size and falls back to the screen's full height, so the height it reads is given as `auto`, as tall as what the sheet holds. */
 export const SHEET_VARS = () => ({ root: { '--drawer-height': 'auto' } });
 
+/** A phone's full-screen window that may ask a sheet. Mantine's own transition of a window (`fade-down`) leaves a
+ * `transform` on it once open, and a sheet drawn inside is then measured against the window, scrolling with it: `fade`
+ * moves nothing and leaves none. */
+export const UNMOVED_WINDOW = { transition: 'fade', duration: 200 } as const;
+
+/** That window's sticky title stands over what scrolls under it, and under the sheet's dimming (Mantine draws both in
+ * one layer: the title at 1000, the sheet at 200). */
+export const WINDOW_TITLE_LAYER = 100;
+
+/** A window too low for the day wheels' five rows: they show three. */
+export const SHORT_QUERY = '(max-height: 699.98px)';
+
+/** A person who asked their device for less movement: the day wheels jump, never glide. */
+export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
 /** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
 export const PHONE_QUERY = BREAK_QUERIES.phone;
 
@@ -75,6 +94,10 @@ export const STAMP_BAND = { ground: '#111111', ink: '#ffffff' } as const;
 
 /** A phone by its device, not its width turned: a touch screen whose shorter side is below `sm` (a phone held sideways, or shown as a desktop site, is still one; a tablet is not). The delivery photo is taken with the app's own camera where it matches. */
 export const CAMERA_QUERY = `(pointer: coarse) and (max-width: ${BREAKS.tablet - 1}px), (pointer: coarse) and (max-height: ${BREAKS.tablet - 1}px)`;
+
+/** A phone held sideways: a touch screen wider than any phone held upright, and lower and narrower than a tablet lying flat. The widths keep out an upright phone whose keyboard has left a low window. */
+export const SIDEWAYS_QUERY =
+  '(pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-width: 960px) and (max-height: 500px)';
 
 /** Where the pointer can hover: a PC, not a phone or a tablet held by touch. A tooltip shows only where it does. */
 export const HOVER_QUERY = '(hover: hover)';
@@ -157,8 +180,7 @@ export const SIZES = {
   fileMark: 40,
   /** A day's box in the notes card's head, from 1280. */
   notesDay: 260,
-  /** The notes card's tablet row: its number, its total and its state columns. */
-  notesNumber: 200,
+  /** The notes card's tablet row: its total and its state columns. */
   notesTotal: 130,
   notesState: 150,
   /** The settings' preview column beside a group's form, from 45 rem, and the wider one from 60 rem. */
@@ -173,8 +195,6 @@ export const SIZES = {
   moneyCard: 400,
   /** The driver's one delivery: its column and its head, at most. */
   driverPage: 640,
-  /** The office delivery page's side column from 1200. */
-  deliverySide: 360,
 } as const;
 
 /**
@@ -404,14 +424,18 @@ export const STATUS_BUTTON = {
 
 /**
  * The two marks of a delivery note (the design agent's memo, section 0): a solid pill, not a status.
- * `late` ("Trễ", the clock) is a true amber `ground` with dark words (8:1; the warning's own solid read as brown, D6) and `urgent` ("Gấp", the bolt) the danger's red solid with white words (5.12:1), read from `STATUS_COLOURS`. `size` is the one size on every screen, the driver's too: 20 high
+ * `late` ("Quá hạn", the clock) is a true amber `ground` with dark words (8:1; the warning's own solid read as brown, D6) and `urgent` ("Gấp", the bolt) the danger's red solid with white words (5.12:1), read from `STATUS_COLOURS`. `size` is the one size on every screen, the driver's too: 20 high
  * (words 11, icon 12), each grown by the text size; padding is before the icon and after the word.
  */
 export const NOTE_MARKS = {
   late: { ground: '#f5a623', ink: GREYS.ink },
   urgent: { colour: 'danger', ink: '#ffffff' },
+  unsent: { ground: '#f5a623', ink: GREYS.ink },
   size: { height: 20, radius: 10, before: 5, after: 7, text: 11, icon: 12, gap: 3 },
 } as const;
+
+/** A stop's number on a driver's round (`StopNumber`): a circle of `size`, dark ink on grey, grown by the text size. */
+export const STOP_NUMBER = { size: 24, ground: GREYS.line, ink: GREYS.ink, text: 13 } as const;
 
 /** The fixed bottom bar of a page with a main action (the memo, section 0): its ground, its top line and its padding. */
 export const BOTTOM_BAR = {
@@ -427,7 +451,7 @@ export const BOTTOM_BAR = {
 /** The "Tạo phiếu giao" window (the delivery notes' memo, section 3): the ground of the saved address's card, and the type of its fields' titles, a part's name and its unit. */
 export const SEND_WINDOW = {
   fieldTitle: { size: 'sm', fw: WEIGHTS.emphasis },
-  partName: { size: '0.9375rem', fw: WEIGHTS.emphasis },
+  partName: { size: '0.9375rem', fw: WEIGHTS.emphasis, lh: 'md' },
   unit: { size: '0.9375rem' },
   address: { size: 'md' },
   /** The quantity box's width and the unit column's. */
@@ -463,7 +487,6 @@ const PIXEL_VALUES: Record<string, string> = Object.fromEntries(
 /** The sizes a stylesheet reads by name, as `var(--credo-size-<name in dashes>)` (`notesDay` is `size-notes-day`). */
 const SIZE_VARS = [
   'notesDay',
-  'notesNumber',
   'notesTotal',
   'notesState',
   'previewColumn',
@@ -473,7 +496,6 @@ const SIZE_VARS = [
   'flowSide',
   'moneyCard',
   'driverPage',
-  'deliverySide',
 ] as const;
 const SIZE_VALUES: Record<string, string> = Object.fromEntries(
   SIZE_VARS.map((name) => [
@@ -532,6 +554,10 @@ export const FRAME_VALUES = {
   'fw-600': '600',
   'fw-700': '700',
   'fw-800': '800',
+  /** The paper slip's three text sizes: in points, so that the paper does not follow the screen's "Cỡ chữ". */
+  'paper-text': '10.5pt',
+  'paper-name': '13pt',
+  'paper-title': '15pt',
   /** The day's close (the delivery notes memo, section 5): its inks, lines and grounds, and the back press of a full-screen dialog's bar. */
   'day-line': GREYS.line,
   'day-ink': GREYS.ink,

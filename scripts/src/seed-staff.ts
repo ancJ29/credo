@@ -37,7 +37,11 @@ const LEFT_OUT: Record<Left, string> = {
 
 /** The rights that came after a company's starting layer was first written (2026-12-13): a layer made before them does not
  * name them, so it may lack them and still be the starting layer. */
-const LATER_RIGHTS: readonly string[] = ['prices.canView', 'payments.canEdit'];
+const LATER_RIGHTS: readonly string[] = [
+  'prices.canView',
+  'payments.canEdit',
+  'deliveries.canArrange',
+];
 
 /** Whether a layer ticks every right of `PERMISSIONS`, as a company made before 2026-12-23 started: the rights of
  * `LATER_RIGHTS` may be missing (an older company), and no other. */

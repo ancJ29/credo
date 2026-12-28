@@ -1,9 +1,10 @@
-import { ALL_SHOWN } from '@credo/shared';
+import { ALL_SHOWN, UNIT_HELD } from '@credo/shared';
 import { DEMO_CODE, DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { wayBack } from '../../../tests/wayBack';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -24,6 +25,12 @@ async function opened(name: string) {
   await user.click(await screen.findByRole('button', { name: edit(name) }));
   return within(screen.getByRole('group', { name: edit(name) }));
 }
+
+/** A fault of one box is said under that box, as the box's own description. */
+const saidAt = async (box: () => HTMLElement, word: string) => {
+  const line = await screen.findByText(word);
+  expect(box().getAttribute('aria-describedby')?.split(' ')).toContain(line.id);
+};
 
 describe('a client’s departments and positions, set by the operator in its root’s place', () => {
   it('is titled Staff with the Root tag beside it, leads back to the client, draws the departments with their people, and no line of what credo turned on', async () => {
@@ -125,7 +132,9 @@ describe('a client’s departments and positions, set by the operator in its roo
     const row = await opened('Kho');
     const remove = row.getByRole('button', { name: `${words.setup.remove} Kho` });
     expect((remove as HTMLButtonElement).disabled).toBe(true);
-    expect(row.getByText(words.setup.stillPeople.replace('{{count}}', String(kho)))).toBeTruthy();
+    expect(
+      row.getByText(words.setup.stillInDepartment.replace('{{count}}', String(kho))),
+    ).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: words.setup.add }));
     const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
@@ -265,7 +274,7 @@ describe('a client’s departments and positions, set by the operator in its roo
 
     await user.click(save());
 
-    expect(await screen.findByText(words.setup.numberingInvalid)).toBeTruthy();
+    await saidAt(() => digits, words.setup.digitsBad);
     expect(api.setClientStaffSetup).not.toHaveBeenCalled();
   });
 
@@ -273,8 +282,18 @@ describe('a client’s departments and positions, set by the operator in its roo
     open('/operator/clients/nobody/staff-setup');
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
-      '/operator/clients',
-    );
+    expect(wayBack(words.operator.back).getAttribute('href')).toBe('/operator/clients');
+  });
+
+  it('says why a save is refused for a unit that still has people, and keeps what was typed', async () => {
+    const { api } = open();
+    await loaded();
+    await user.type((await opened('Kho')).getByRole('textbox', { name: /^Name/ }), '!');
+    api.setClientStaffSetup.mockRejectedValueOnce(new ApiError(400, true, null, UNIT_HELD));
+
+    await user.click(save());
+
+    expect(await screen.findByText(words.setup.unitHeld)).toBeTruthy();
+    expect(screen.getByDisplayValue('Kho!')).toBeTruthy();
   });
 });

@@ -42,6 +42,8 @@ describe('a page whose re-read failed says so under its head', () => {
     vi.useRealTimers();
   });
   it('the driver’s list and request: a first read draws no line, a check that fails draws it over what was held, on both', async () => {
+    // a tablet: the list's panel there leads to the page
+    atWidth('rows');
     openApp('/my-deliveries', {
       as: TUNG,
       override: (spied, original) => failsAfterFirst(spied, original, 'deliveriesCopy', MADE_DAYS),
@@ -63,7 +65,10 @@ describe('a page whose re-read failed says so under its head', () => {
     expect(await screen.findByText(FAILED)).toBeTruthy();
     expect(screen.getByText(mine.customer.name)).toBeTruthy();
 
-    await user.click(screen.getByRole('link', { name: words.myDeliveries.back }));
+    // the page's own way back, apart from the menu's link of the same name
+    await user.click(
+      within(screen.getByRole('main')).getByRole('link', { name: words.myDeliveries.back }),
+    );
     expect(await screen.findByText(FAILED)).toBeTruthy();
     expect(screen.getByText(mine.customer.name)).toBeTruthy();
   });
@@ -129,11 +134,14 @@ describe('a page whose re-read failed says so under its head', () => {
       }),
     ).toBeTruthy();
     // the driver is named under the head
-    expect(await screen.findByText(new RegExp(`^${any.driver.name} · `))).toBeTruthy();
+    const whose = await screen.findByRole('link', { name: any.driver.name });
+    expect(whose.parentElement!.textContent).toMatch(new RegExp(`^${any.driver.name}\\s· .`));
     await wholeLine();
     expect(screen.queryByText(FAILED)).toBeNull();
 
-    await user.click(screen.getByRole('link', { name: words.reconcile.back }));
+    await user.click(
+      within(screen.getByRole('main')).getByRole('link', { name: words.reconcile.back }),
+    );
     vi.setSystemTime(Date.now() + CHECK_EVERY_MS + 1000);
     await link(day);
     expect(await screen.findByText(FAILED)).toBeTruthy();

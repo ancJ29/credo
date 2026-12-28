@@ -19,6 +19,7 @@ import {
   WORD_LENGTH_MAX,
   WORDS_MAX,
   wordsOf,
+  noteFieldsOf,
 } from './fields';
 
 const label = { vi: 'Nhãn', en: 'Label' };
@@ -55,6 +56,7 @@ describe('a company’s own fields', () => {
       'address',
       'mapUrl',
       'addresses',
+      'usualPlace',
       'constructor',
       'prototype',
       'isDeleted',
@@ -69,7 +71,15 @@ describe('a company’s own fields', () => {
   });
 
   it('a setup holds no own field whose key the app keeps for itself, the start date’s, the birth date’s and the address’s among them', () => {
-    for (const key of ['address', 'mapUrl', 'addresses', 'birthDate', 'startDate', 'isDeleted']) {
+    for (const key of [
+      'address',
+      'mapUrl',
+      'addresses',
+      'usualPlace',
+      'birthDate',
+      'startDate',
+      'isDeleted',
+    ]) {
       expect(customFieldsSchema.safeParse([{ key, label, kind: 'text' }]).success, key).toBe(false);
     }
     expect(customFieldsSchema.safeParse([{ key: 'street', label, kind: 'text' }]).success).toBe(
@@ -252,5 +262,23 @@ describe('numbering', () => {
     ]) {
       expect(numberingSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
+  });
+});
+
+describe('what a delivery note keeps of its order’s own values', () => {
+  const field = (key: string, onNote?: true): CustomField => ({
+    key,
+    label: { vi: key, en: key },
+    kind: 'text',
+    options: [],
+    inList: false,
+    ...(onNote ? { onNote } : {}),
+  });
+  const fields = [field('channel', true), field('memo'), field('toString', true)];
+
+  it('is the ticked fields the order holds, and none where there is none', () => {
+    expect(noteFieldsOf({ channel: 'Zalo', memo: 'x' }, fields)).toEqual({ channel: 'Zalo' });
+    expect(noteFieldsOf({ memo: 'x' }, fields)).toBeUndefined();
+    expect(noteFieldsOf({ channel: 'Zalo' }, [])).toBeUndefined();
   });
 });

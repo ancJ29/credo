@@ -1,19 +1,26 @@
-import { type CustomField, listSetupDocSchema, ROUTES, type SetupList } from '@credo/shared';
+import { type CustomField, listSetupDocSchema, ROUTES } from '@credo/shared';
 import { type SeedCtx, Stop } from './seed-prompt';
 
-const ROUTE = { customers: ROUTES.customerSetup, products: ROUTES.productSetup } as const;
+const ROUTE = {
+  customers: ROUTES.customerSetup,
+  products: ROUTES.productSetup,
+  orders: ROUTES.orderFields,
+  deliveries: ROUTES.deliveryFields,
+} as const;
 
 /**
- * The own fields of one list that a kind brings, added before its records: the fields the company lacks by
- * key are added after the ones it holds, and a field it holds is never changed. Gives the keys the company holds
+ * The own fields of one list or kind of document that a kind brings, added before its records: the fields the company lacks by
+ * key are added after the ones it holds, and a field it holds is never changed. With `onlyWhereNone` a company that holds any
+ * field of its own is left as it is, said in one line. Gives the keys the company holds
  * once this has run, which the records are sent with. A company whose list setup credo hides from it refuses the
  * save (403): the kind's own fields are then left out, and said. With `check` it says what it would add and
  * writes nothing.
  */
 export async function seedFields(
   { call, read, auth, out, check }: SeedCtx,
-  list: SetupList,
+  list: keyof typeof ROUTE,
   wanted: readonly CustomField[],
+  { onlyWhereNone = false }: { onlyWhereNone?: boolean } = {},
 ): Promise<string[]> {
   const doc = read(
     listSetupDocSchema,
@@ -24,6 +31,10 @@ export async function seedFields(
   const heldKeys = held.map((field) => field.key);
   const fresh = wanted.filter((field) => !heldKeys.includes(field.key));
   if (fresh.length === 0) return heldKeys;
+  if (onlyWhereNone && held.length > 0) {
+    out(`${list}: the company has its own fields; the kind's are not added`);
+    return heldKeys;
+  }
   if (check) {
     for (const field of fresh) out(`would set the own field ${field.label.vi} of ${list}`);
     return heldKeys;

@@ -23,6 +23,12 @@ async function typeName(name: string) {
   await user.type(await nameBox(), name);
 }
 
+/** A fault of one box is said under that box, as the box's own description. */
+const saidAt = async (box: () => HTMLElement, word: string) => {
+  const line = await screen.findByText(word);
+  expect(box().getAttribute('aria-describedby')?.split(' ')).toContain(line.id);
+};
+
 describe('adding an operator', () => {
   it('keeps its form in the forms’ column, not the page’s width', async () => {
     open();
@@ -66,7 +72,11 @@ describe('adding an operator', () => {
     await userEvent.click(makeButton());
     await screen.findByLabelText(words.team.link);
 
-    await userEvent.click(screen.getByRole('link', { name: words.team.back }));
+    // the page's main press after a make, beside the way back above the title
+    const main = screen
+      .getAllByRole('link', { name: words.team.back })
+      .find((link) => link.getAttribute('data-variant') === 'filled')!;
+    await userEvent.click(main);
     await screen.findAllByRole('row');
     const row = (await screen.findByText('Thu Hà')).closest('tr')!;
     expect(row.textContent).toContain(words.team.invited);
@@ -88,7 +98,7 @@ describe('adding an operator', () => {
     await typeName(' LAN anh ');
     await userEvent.click(makeButton());
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.team.taken);
+    await saidAt(() => screen.getByLabelText(labelled(words.team.nameLabel)), words.team.taken);
     expect((await nameBox()).value).toBe(' LAN anh ');
     expect(screen.queryByRole('heading', { name: words.team.addedTitle })).toBeNull();
     expect(api.addOperator).toHaveBeenCalledOnce();
@@ -111,20 +121,26 @@ describe('adding an operator', () => {
     await typeName('Thu Hà');
     await userEvent.click(makeButton());
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.team.taken);
+    await saidAt(() => screen.getByLabelText(labelled(words.team.nameLabel)), words.team.taken);
   });
 
   it('an empty name, or one past 60 characters, is refused on the form before the touch is asked', async () => {
     const { api } = open();
     await typeName('   ');
     await userEvent.click(makeButton());
-    expect((await screen.findByRole('alert')).textContent).toBe(words.team.nameInvalid);
+    await saidAt(
+      () => screen.getByLabelText(labelled(words.team.nameLabel)),
+      words.team.nameInvalid,
+    );
 
     await userEvent.clear(await nameBox());
     await userEvent.click(await nameBox());
     await userEvent.paste('x'.repeat(61));
     await userEvent.click(makeButton());
-    expect((await screen.findByRole('alert')).textContent).toBe(words.team.nameInvalid);
+    await saidAt(
+      () => screen.getByLabelText(labelled(words.team.nameLabel)),
+      words.team.nameInvalid,
+    );
     expect(api.operatorPasskeyConfirmOptions).not.toHaveBeenCalled();
     expect(api.addOperator).not.toHaveBeenCalled();
   });

@@ -1,16 +1,19 @@
 import {
+  limitsPresses,
   commonLayer,
   type EmployeeDoc,
   namesHeldTwice,
   nextCode,
+  type PermissionId,
   type PermissionLayer,
   type SaveStaffSetupRequest,
   type StaffSetup,
   STAFF_FIELD_KINDS,
   staffConfig,
   type StaffUnit,
+  UNIT_HELD,
 } from '@credo/shared';
-import { Group, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { type ComponentProps, type ReactNode, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteButton } from './DeleteButton';
@@ -22,6 +25,7 @@ import { PageHeader } from '../components/organisms/PageHeader';
 import { RowList } from '../components/organisms/RowList';
 import { CopyFailed } from './CopyAge';
 import { useStaff } from '../sees';
+import { useCopy } from '../copies';
 import { Loaded } from '../frame/Loaded';
 import { useSave } from '../useSave';
 import { type PageProps, useLoad } from '../page';
@@ -32,14 +36,15 @@ import {
   positionGives,
   sameWhateverTheKeyOrder,
 } from '../rightsParent';
-import { PermissionEditor } from './PermissionEditor';
+import { PermissionEditor, withoutRights } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { NumberingFields, numberingTyped } from '../components/molecules/NumberingFields';
 import { useSectionBack } from './sectionBack';
 import classes from './settings.module.css';
 import { draftOf as fieldsDraftOf, type FieldsDraft, savedFrom } from './StaffFieldsEditor';
-import { OwnFieldsEditor } from './OwnFieldsEditor';
+import { OwnFieldsEditor, ownSaidByBoxes } from './OwnFieldsEditor';
+import { PickBox } from './PickBox';
 
 /** A unit being edited: `id` is absent until the BFF mints it, `key` tells the rows apart. */
 type Draft = {
@@ -52,7 +57,14 @@ type Draft = {
   extra: object;
 };
 type Outcome =
-  'saved' | 'failed' | 'refused' | 'conflict' | 'invalidFields' | 'invalidNumbering' | null;
+  | 'saved'
+  | 'failed'
+  | 'refused'
+  | 'unitHeld'
+  | 'conflict'
+  | 'invalidFields'
+  | 'invalidNumbering'
+  | null;
 type Kind = 'departments' | 'positions';
 
 const draftOf = (units: readonly StaffUnit[], from: number): Draft[] =>
@@ -85,6 +97,10 @@ type ListProps = {
   countOf: CountOf | null;
   open: string | null;
   onOpen: (row: string | null) => void;
+  /** The company has said who presses some step: a department's rights say that such a step follows that. */
+  stepsSet?: boolean;
+  /** Rights the editors draw no tick for. */
+  without?: readonly PermissionId[];
 };
 
 function UnitList({
@@ -97,6 +113,8 @@ function UnitList({
   countOf,
   open,
   onOpen,
+  stepsSet,
+  without,
 }: ListProps) {
   const { t } = useTranslation();
   /** For a row not saved yet: the row whose rights were copied into it, and the rights as they were copied. */
@@ -165,8 +183,9 @@ function UnitList({
           <Text {...TYPE.bodyStrong}>
             {t(kind === 'departments' ? 'setup.permsDepartment' : 'setup.permsPosition')}
           </Text>
+          {stepsSet && <Text {...TYPE.caption}>{t('flow.who.byStep')}</Text>}
           {draft.id === undefined && sources.length > 0 && (
-            <Select
+            <PickBox
               label={t('setup.copyFrom')}
               placeholder={t(
                 kind === 'departments' ? 'setup.copyPickDepartment' : 'setup.copyPickPosition',
@@ -188,6 +207,7 @@ function UnitList({
             againstBase={base !== undefined && (kind === 'departments' || departments.length === 0)}
             label={draft.name || title}
             fold
+            without={without}
             layer={draft.permissions}
             onChange={(permissions) => change(draft.key, { permissions })}
           />
@@ -196,12 +216,15 @@ function UnitList({
               name={draft.name || title}
               disabled={countOf === null || working > 0}
               plain={draft.id === undefined}
+              unsaved={draft.id === undefined}
               label={`${t('setup.remove')} ${draft.name}`}
               onDelete={() => onChange(drafts.filter((other) => other.key !== draft.key))}
             />
             {working > 0 && (
               <Text {...TYPE.caption} style={{ flex: 1, minWidth: WIDTHS.reason }}>
-                {t('setup.stillPeople', { count: working })}
+                {t(kind === 'departments' ? 'setup.stillInDepartment' : 'setup.stillInPosition', {
+                  count: working,
+                })}
               </Text>
             )}
           </Group>
@@ -218,7 +241,7 @@ function UnitList({
         onChange([...drafts, { key, name: '', permissions: {}, extra: {} }]);
         onOpen(`${kind}:${key}`);
       }}
-      empty={t('setup.none')}
+      empty={t(kind === 'departments' ? 'setup.emptyDepartments' : 'setup.emptyPositions')}
     />
   );
 }
@@ -243,6 +266,11 @@ type FormProps = {
   saving: boolean;
   outcome: Outcome;
   onSave: (setup: SaveStaffSetupRequest['setup']) => void;
+  /** The company has said who presses some step (`ListProps`). */
+  stepsSet?: boolean;
+  /** Rights with no tick in the editors: by default those of a company with no shop's place, which credo's console
+   * draws whatever the company set. */
+  without?: readonly PermissionId[];
   /** The fields or the numbering are not ones the BFF would take: nothing is sent. */
   onRefused: (outcome: 'invalidFields' | 'invalidNumbering') => void;
   onReload: () => void;
@@ -260,6 +288,8 @@ export function StaffForm({
   onSave,
   onRefused,
   onReload,
+  stepsSet,
+  without = withoutRights({}),
 }: FormProps) {
   const { t } = useTranslation();
   const sectionBack = useSectionBack();
@@ -339,24 +369,37 @@ export function StaffForm({
         />
         <CopyFailed failed={stale} />
         <SaveMessage
-          outcome={outcome === 'invalidFields' || outcome === 'invalidNumbering' ? null : outcome}
+          outcome={
+            outcome === 'invalidFields' || outcome === 'invalidNumbering' || outcome === 'unitHeld'
+              ? null
+              : outcome
+          }
           words={{
             saved: t('settings.savedMark'),
             failed: t('setup.saveFailed'),
             forbidden: t('setup.saveFailed'),
-            refused: t('setup.saveRefused'),
+            // A unit with no name is the one other refusal the form can tell by itself.
+            refused: t(
+              [...departments, ...positions].some((unit) => unit.name.trim() === '')
+                ? 'setup.nameMissing'
+                : 'setup.saveRefused',
+            ),
             conflict: t('setup.conflict'),
             reload: t('setup.conflictReload'),
           }}
           onReload={onReload}
         />
-        {(outcome === 'invalidFields' || outcome === 'invalidNumbering') && (
-          <FormMessage kind="error">
-            {t(outcome === 'invalidFields' ? 'setup.ownInvalid' : 'setup.numberingInvalid')}
+        {outcome === 'unitHeld' && (
+          <FormMessage reveal kind="error">
+            {t('setup.unitHeld')}
+          </FormMessage>
+        )}
+        {outcome === 'invalidFields' && !ownSaidByBoxes(fields.own) && (
+          <FormMessage reveal kind="error">
+            {t('setup.ownInvalid')}
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
-          {lead}
           {base !== undefined && (
             <SettingsSection title={t('setup.base')} split>
               <RowList
@@ -373,6 +416,7 @@ export function StaffForm({
                       label={t('setup.baseRow')}
                       fold
                       layer={base}
+                      without={without}
                       onChange={setBase}
                     />
                   </OpenableRow>,
@@ -381,12 +425,9 @@ export function StaffForm({
               />
             </SettingsSection>
           )}
+          {lead}
           {credoLine && (
-            <SettingsSection
-              title={t('setup.extraTitle')}
-              split
-              fold={{ line: on.length > 0 ? on.join(' · ') : t('setup.switchesNone') }}
-            >
+            <SettingsSection title={t('setup.extraTitle')} split>
               <Text size="sm">
                 {on.length > 0
                   ? t('setup.switchesOn', { items: on.join(', ') })
@@ -398,17 +439,23 @@ export function StaffForm({
             title={t('setup.departments')}
             split
             fold={{
-              line: t(
-                departments.length === 1 ? 'setup.foldDepartmentsOne' : 'setup.foldDepartments',
-                {
-                  count: departments.length,
-                },
-              ),
+              line:
+                departments.length === 0
+                  ? t('setup.emptyDepartments')
+                  : t(
+                      departments.length === 1
+                        ? 'setup.foldDepartmentsOne'
+                        : 'setup.foldDepartments',
+                      {
+                        count: departments.length,
+                      },
+                    ),
               opens: namesHeldTwice(departments).length > 0,
             }}
           >
             <UnitList
               kind="departments"
+              stepsSet={stepsSet}
               drafts={departments}
               departments={departmentLayers}
               base={base}
@@ -417,15 +464,19 @@ export function StaffForm({
               countOf={countOf}
               open={open}
               onOpen={setOpen}
+              without={without}
             />
           </SettingsSection>
           <SettingsSection
             title={t('setup.positions')}
             split
             fold={{
-              line: t(positions.length === 1 ? 'setup.foldPositionsOne' : 'setup.foldPositions', {
-                count: positions.length,
-              }),
+              line:
+                positions.length === 0
+                  ? t('setup.emptyPositions')
+                  : t(positions.length === 1 ? 'setup.foldPositionsOne' : 'setup.foldPositions', {
+                      count: positions.length,
+                    }),
               opens: namesHeldTwice(positions).length > 0,
             }}
           >
@@ -439,6 +490,7 @@ export function StaffForm({
               countOf={countOf}
               open={open}
               onOpen={setOpen}
+              without={without}
             />
           </SettingsSection>
           <SettingsSection
@@ -446,14 +498,18 @@ export function StaffForm({
             id="own"
             split
             fold={{
-              line: t(fields.own.length === 1 ? 'setup.foldFieldsOne' : 'setup.foldFields', {
-                count: fields.own.length,
-              }),
+              line:
+                fields.own.length === 0
+                  ? t('setup.emptyFields')
+                  : t(fields.own.length === 1 ? 'setup.foldFieldsOne' : 'setup.foldFields', {
+                      count: fields.own.length,
+                    }),
               opens: outcome === 'invalidFields',
             }}
           >
             <OwnFieldsEditor
               fields={fields.own}
+              refused={outcome === 'invalidFields'}
               kinds={STAFF_FIELD_KINDS}
               onChange={(own) => setFields({ ...fields, own })}
               nextKey={nextKey}
@@ -467,11 +523,12 @@ export function StaffForm({
             fold={{
               line: typed.success
                 ? t('setup.numberingExample', { code: nextCode(typed.data, []) })
-                : t('setup.numberingInvalid'),
+                : '',
               opens: outcome === 'invalidNumbering',
             }}
           >
             <NumberingFields
+              refused={outcome === 'invalidNumbering'}
               value={fields}
               onChange={({ prefix, digits }) => setFields({ ...fields, prefix, digits })}
               example={(numbering) =>
@@ -483,6 +540,8 @@ export function StaffForm({
         {changed.length > 0 && (
           <SaveBar
             fields={changed}
+            // its parts, not what was changed in them: no number
+            count={false}
             problem={problem}
             busy={saving}
             onUndo={() => {
@@ -517,6 +576,7 @@ export function StaffSettings(page: PageProps) {
   const sectionBack = useSectionBack();
   const loaded = useLoad(['staff-setup-doc'], () => api.getStaffSetup(), page);
   const copy = useStaff(page);
+  const stepsSet = limitsPresses(useCopy('list-fields', page).data?.presses);
   const write = useSave<undefined>(page, { refusedOn400: true });
   /** What the form itself or a saved write says; a failed one is `write`'s. */
   const [said, setSaid] = useState<Outcome>(null);
@@ -525,7 +585,9 @@ export function StaffSettings(page: PageProps) {
       ? said
       : write.outcome.kind === 'forbidden'
         ? 'failed'
-        : write.outcome.kind;
+        : write.detail === UNIT_HELD
+          ? 'unitHeld'
+          : write.outcome.kind;
   const doc = loaded.data;
 
   async function save(setup: SaveStaffSetupRequest['setup'], version: string) {
@@ -548,6 +610,8 @@ export function StaffSettings(page: PageProps) {
             setup={doc.setup}
             countOf={countOfPeople(copy.data?.people ?? null)}
             stale={loaded.checkFailed}
+            stepsSet={stepsSet}
+            without={withoutRights(page)}
             saving={write.busy}
             outcome={outcome}
             onSave={(setup) => void save(setup, doc.version)}

@@ -17,6 +17,7 @@ export function PersonSignIn({
   ready,
   passkeys,
   emailAct,
+  codeOff,
 }: {
   doc: EmployeeDoc;
   setup: StaffSetup;
@@ -24,13 +25,20 @@ export function PersonSignIn({
   passkeys: number | null;
   /** The way to the email's dialog, beside the email: given to whom may change it. */
   emailAct?: FieldAct;
+  /** The operator has the sign-in by code switched off: the code is not named. */
+  codeOff?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
   const { employee } = doc;
   const { fields } = staffConfig(setup);
   const emailField = fields.email && (
-    <DetailField label={t('person.emailTitle')} value={employee.email ?? undefined} act={emailAct}>
+    <DetailField
+      label={t('person.emailTitle')}
+      value={employee.email ?? undefined}
+      // an email held is changed by the pencil beside it; one not there yet is added by the act's words
+      act={emailAct && { ...emailAct, pencil: !!employee.email }}
+    >
       {employee.email ? undefined : <Placeholder inline>{t('person.emailNone')}</Placeholder>}
     </DetailField>
   );
@@ -51,7 +59,10 @@ export function PersonSignIn({
           <Text {...TYPE.caption}>
             {!ready
               ? t('person.signInNotYet')
-              : t('person.signInReadyEmail', { code: employee.code, email: employee.email })}
+              : t(codeOff ? 'person.signInReadyEmailOnly' : 'person.signInReadyEmail', {
+                  code: employee.code,
+                  email: employee.email,
+                })}
           </Text>
         )}
       </SectionCard>

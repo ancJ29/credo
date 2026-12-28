@@ -29,7 +29,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | the operator and their join link on ridge | `ops/operator.sh ridge [--replace] [<name>]` ([the operator](#the-operator)) | about a minute |
 | the plain key, which lets a call to the back end go plain JSON where the body encoding is on (shown on your terminal once) | `ops/plain-key.sh <env>` ([the plain key](#the-plain-key)) | under a minute |
 | an environment of `INVENTED_ENVS` destroyed, from your terminal | `ops/destroy.sh <env>`, then type its name ([ridge down and back](#ridge-down-and-back)) | about 5 minutes |
-| an environment of `INVENTED_ENVS` made again from `main`, and `deploy.yml` turned on (with `CREDO_DOMAIN`, `CREDO_CERTIFICATE_ARN` and the two Slack IDs in the environment where it had a domain and a channel; a new box stops at the check until its photo store's file is written) | `ops/remake.sh <env>`, then `ops/operator.sh <env>` ([ridge down and back](#ridge-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
+| an environment of `INVENTED_ENVS` made again from `main`, and `deploy.yml` turned on (with `CREDO_DOMAIN`, `CREDO_CERTIFICATE_ARN` in the environment where it had a domain; a new box stops at the check until its photo store's file is written) | `ops/remake.sh <env>`, then `ops/operator.sh <env>` ([ridge down and back](#ridge-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
 | the delivery photos' bucket and its key put on an environment's box (it asks four values and shows none) | `ops/photo-store.sh <env>` ([the photo store's file](#the-photo-stores-file)) | under a minute |
 | ridge's box put to sleep or woken at any hour, by hand | `ops/night.sh ridge stop`, then `ops/night.sh ridge start` ([ridge asleep at night](#ridge-asleep-at-night)) | about 2 minutes each |
 | the nightly sleep switched on or off for ridge (22:00 to 9:00 +07) | `ops/stack.sh env ridge --night on` (or `off`), then a release ([ridge asleep at night](#ridge-asleep-at-night)) | about 5 minutes, then a press of `deploy` |
@@ -54,7 +54,6 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | to read ridge's c-storage from this Mac, with Bruno or curl | `ops/tunnel.sh ridge` ([the tunnel](#the-tunnel)) | until Ctrl-C, an hour at most |
 | the records back from the copy, to a new file, or onto the live one | `ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]` ([restoring the records](#restoring-the-records)) | about a minute |
 | one company back to a moment (the newest copy, or `--at <time>`), alone, on any environment | `ops/company-restore.sh <env> <code> [--at <time>]` ([restoring the records](#restoring-the-records)) | about two minutes |
-| the alarms and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
 | the crash and reboot drill | `ops/drill.sh <env>`, then `ops/check.sh <env>` | about 5 minutes |
 
 A new environment from nothing, step by step: [make a new environment](../docs/partners/new-environment.md); this runbook holds the reasons.
@@ -113,7 +112,6 @@ until a plain deploy puts `on` back, unless the check is run with the same `BODY
 | `ops/plain-key.sh` | works, reads only | it reads one key from the box and writes nothing; the key is shown on the terminal once and is in no log, and it refuses GitHub's job and a run without a terminal |
 | `ops/check.sh` | works, reads only | no key off the box, none of the function's keys read (only its variables' names and two non-secret values), no Bruno file, no collection, no client made or swept; every AWS read, the box's facts, `/health`, the copy's status (read on the box; its key stays there) and the bucket's listing, layer four's reads and the six reads that need no client stay |
 | `ops/restore.sh` | works, to a new file | by default it writes a new file beside the live one and touches nothing live; `--onto-live` is refused there |
-| `ops/fire-alarm.sh` | works | it writes one test line to a log stream of its own in the matching group and reads the alarm's own history; it changes nothing else (the alarm rings and its message reaches the channel) |
 | `ops/company-restore.sh` | works | it writes only the named company's records, after its code is typed; it refuses GitHub's job and a run with no terminal; its proof reads and writes nothing |
 | `ops/drill.sh` | refuses | it kills the store and reboots the box; an invented environment's drill proves the same template and unit |
 | `ops/tunnel.sh` | refuses | another stack's admin keys would land on this disk, and the collection would write test records into it |
@@ -197,7 +195,7 @@ Use this when a stack's template has changed: it reads each change before it is 
 What `ops/env.yml`'s comments said before the template was cut under CloudFormation's 51,200-byte limit; each is a note on the resource named, moved here whole.
 
 - **The box and its records.** No key pair (each run pushes a key of its own through Instance Connect), no public address, IMDSv2 alone. The instance role (BoxProfile) lets the box put, get and list its own copy in CopyBucket and nothing else. IamInstanceProfile is not create-only on an instance, so adding it modifies the box in place; every create-only property below stays as it was (the guard in ops/test.sh pins the property names and the first-boot script), since one change there replaces the box and its records stay behind on the old one. The records are one SQLite file; its disk is RecordsVolume, attached below, and CopyBucket holds the copy. The box's root disk holds nothing of the records once the release has moved the file. Retain on a stack delete and on a replacement; DeleteOnTermination false on the root disk for a termination outside CloudFormation, which neither attribute reaches. DeletionPolicy is RetainExceptOnCreate, not Retain: plain Retain also keeps a box whose creation rolled back, outside the stack, holding the subnet and the group the stack's delete must then remove (a DELETE_FAILED stack and a box nobody sees). A rollback of the creation deletes a box that never served; every other act retains. Not Snapshot: an instance is not a type that can snapshot, and the UpdateReplacePolicy page documents that CloudFormation then reverts to Delete.
-- **The BFF's group.** The function's side of the hop to the box: c-storage's port and the activity log's writing port on the box's group, and https out (tcp 443 to 0.0.0.0/0, the watch's way to S3: the subnet's only route out is S3's gateway endpoint), and nothing else; `ops/check.sh` reads exactly these three rules and no ingress. Naming an egress rule here removes the default allow-all rule. The rules are inline because BoxGroup holds no rule that names this group (BoxFromBff and BoxFromBffActivity are their own resources), so the two groups do not depend on each other. Adding the second rule is expected to update this group in place; the change set is read before it is run, and stack.sh refuses a replacement.
+- **The BFF's group.** The function's side of the hop to the box: c-storage's port and the activity log's writing port on the box's group, and nothing else; `ops/check.sh` reads exactly these two rules and no ingress. Naming an egress rule here removes the default allow-all rule. The rules are inline because BoxGroup holds no rule that names this group (BoxFromBff and BoxFromBffActivity are their own resources), so the two groups do not depend on each other. Adding the second rule is expected to update this group in place; the change set is read before it is run, and stack.sh refuses a replacement.
 - **The distribution.** CloudFront's own name and certificate, or with a Domain every name under it (*.<Domain>) under CertificateArn, SNI only. The files come from the bucket, under the managed CachingOptimized policy (658327ea-f89d-4fab-a63d-7e88639e58f6); /api/* goes to the HTTP API under CachingDisabled (4135ea2d-6df8-44a3-9df3-4b5a84be39ad), with every viewer header but Host (AllViewerExceptHostHeader, b689b0a8-53d0-40ab-baf2-68738e2966ac). No custom error responses: they apply to the whole distribution.
 - **The deploy role's VPC keys.** ForAllValues passes a request whose lists are absent or empty, so the role could detach the function from the VPC. Both keys must be present: every settings change from ops/app.sh sends the VPC settings. AWS's Lambda guide, "Using IAM condition keys for VPC settings", denies a function without a VPC the same way, by Null on the keys.
 
@@ -210,19 +208,13 @@ Each is a comment of the template, moved whole, under the resource it stood in (
 - **BoxProfile, before `RecordsVolume`.** The records' own disk, in the box's zone. Kept on a stack delete (a snapshot is taken) and on a replacement. A disk attached after launch is kept when the instance terminates unless its attachment says otherwise; the attachment below does not.
 - **BffGroup, before `GroupDescription`.** The text is no longer the whole truth (the group also sends to the activity log's port) and stays as it is: a change to GroupDescription replaces the group, and with it the function's network interface.
 - **BffRole, before `Bff`.** The code is a stub that answers 503 until the first deploy (ops/app.sh), and the function has no Environment: the deploy sets its variables from the box's files, so no key is in the template, the change set or git. An update of this resource may put the stub or an empty environment back; the next deploy sets them again.
-- **Bff, before `WatchRole`.** The watch (ops/README.md, "The watch"): the back end's own function is handed a `watch` event every 10 minutes (9:00 to 21:50 +07 with the night on, so a sleeping box raises nothing) and reads the copy's two folders of daily full copies, the records disk and the system disk (bff/src/watch.ts). The box reaches neither CloudWatch nor Slack; this function reaches the box and S3's free door. No retry: the next run is ten minutes away, and a late retry would stand for a watch that did not run.
-- **WatchSchedule, before `Api`.** Payload 2.0, the one catch-all route, the one stage, throttled: 25 a second, bursts of 100. The API's own address answers only a call that carries the front door's key (the origin's header below), which the BFF checks first; the throttle bounds the rest. The stage's access log is ApiLogs (AccessLogSettings below); the function's own log is BffLogs.
+- **Bff, before `Api`.** Payload 2.0, the one catch-all route, the one stage, throttled: 25 a second, bursts of 100. The API's own address answers only a call that carries the front door's key (the origin's header below), which the BFF checks first; the throttle bounds the rest. The stage's access log is ApiLogs (AccessLogSettings below); the function's own log is BffLogs.
 - **UiBucketPolicy, before `UiRewrite`.** A path whose last segment has no dot is a page of the app: it is served as /index.html. A file is itself. The query string is kept. Only the files' behaviour carries it, so the BFF's own 404 under /api/ stays a 404 (error pages would turn it into the app's page, with 200). On a host whose first label is `app` or `www` (LANDING_LABELS of shared/src/landing.ts, which this code repeats: a function imports nothing), / is the landing page in Vietnamese and /en and /en/ the same in English; no slug of a later page is read here yet. Any other host is the app's.
 - **Distribution, before `DeployRole`.** What GitHub's runs for this environment may do, and nothing else: no change to any stack, no IAM, no CloudFront write (one read of its own distribution), nothing on the network stack or any other environment's box. The BFF's code, and its settings held to ridge's subnet and the BFF's group; the UI's bucket, to put and list (no delete).
 - **DeployRole, before `- Sid`.** Any instance of this environment, by the Env tag its stack puts on every box, so a box added needs no change here. The key push has no subnet condition (the service reference lists the instance's tag keys and ec2:osuser alone), so the tag is what holds it to this environment's boxes.
 - **DeployRole, before `- Sid`.** A push that finds the box asleep starts it before it releases (ops/night.sh ridge start, the deploy job's first act on the box): this one action, on this environment's boxes by the same tag, and no stop.
 - **DeployRole, before `- Sid`.** The shared endpoint, to an address in this environment's subnet on port 22 alone, which every box of the environment sits in: it never reaches another environment's or a client's box.
 - **DeployRole, before `- Sid`.** The BFF, and no other function: its code, its settings (its variables are set at each deploy), and the read of both. The VPC keys hold a settings change to ridge's subnet and the BFF's group.
-- **Alerts, before `BffCallErrorsFilter`.** A deployed page's calls are sealed in a 200 (docs/README.md, "where the system answers faster than any file"), so the door's own 5xx hides a store that stopped, a full disk or a list that cannot be read: those are a 503 or a 500 inside it. The back end's own "request completed" line (Fastify's, one a call) holds the status the call answered with, in `res.statusCode`; the filter counts the lines at 500 or above, and the alarm reads that count. The line holds no name, no code and no person (its `company` is a minted id), and the alarm sends its own text. The door's own 5xx loses nothing: its causes are AlarmErrors (the function ended in an error) and AlarmRefusals (the function turned a request away). ops/test.sh holds the words to what the back end writes. No calls is no failure: missing data does not breach.
-- **AlarmCalls, before `ApiGateFilter`.** The front gate turns calls away when too many come at once (ApiStage's throttle): the access log's status is 429, a call the back end never saw, so no other alarm counts it. The access log writes the status as a string (ApiStage's Format).
-- **AlarmGate, before `WatchFaultFilter`.** The watch's own lines (bff/src/watch.ts; ops/test.sh holds these words to the back end's): `watch fault`, one a fault, and `watch`, one a run, faults or none. A fault in ten minutes raises AlarmWatch; no run in thirty raises AlarmWatchSilent, since a watch that does not run says nothing. With the night on (HasNight) the schedule is silent from 22:00 to 9:00, so the silence is not read as down.
-- **AlarmBox, before `BffLostEntryFilter`.** A change whose entry the log did not take stands (the decision of 2026-11-10) and the back end says so in one warning line in its own log. The filter counts those lines, both of app.ts's `audit entry lost` messages (the write failed or timed out; the log is not configured), by the line's `msg` and not by a word another line could hold; ops/test.sh holds these words to the words bff/src/app.ts logs. No lost entry is no failure: missing data does not breach.
-- **AlarmLostEntry, before `BffSignUpFilter`.** A company asks to start: the sign-up route writes one fixed line once a request is saved (bff/src/sign-up-log.ts: no name, no code, no phone), and the filter counts it by its `msg`; ops/test.sh holds these words to the back end's. The alarm sends its own text, so it holds nothing of the company, and no "return to normal": one message when a minute with a request follows a minute with none, a second company within the minutes after it raising no second message.
 - **RecordsVolumeId, before `Fn`.** One id, one address and one records disk for each box added, named for it (MoreBoxb2Id, MoreBoxb2Address, MoreRecordsVolumeb2Id); the scripts read a box's by its name. None, for the word none.
 - **RecordsVolumeId, before `NightStop`.** on or off: the release switches the box's stop timer on or off by it (ops/release.sh), so a push that lands before the stack run ships the timer off, and no box stops with nothing to start it.
 
@@ -514,9 +506,9 @@ Ridge's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (
 - `ops/night.sh ridge stop`, about 2 minutes: the proof over the tunnel (`ops/night-stop.sh`, sent from here, so it works before any release ships it), then it waits for the box to read stopped, each box of the stack in turn. A refused proof ends red with the box running.
 - `ops/night.sh ridge start`, about 2 to 3 minutes: a stopped box is started and the run waits for c-storage's `/health`; a running box gets no call. The deploy job's first act on the box (after the role is taken, before the release) is this command, so a deploy after 22:00 wakes the box and it then stays up until the next 22:00.
 
-**The switch** is the stack's `NightStop`, `on` or `off`, default `off`: `ops/stack.sh env ridge --night on|off` (a run without the flag keeps the stack's value). On makes the start schedule of each box (a box added has its own), their group, the role they take (it can start this environment's boxes by their `Env` tag and nothing else) and `AlarmStart`, which sends one message to the alarms' topic when the 9:00 start fails. The release (`ops/release.sh`) installs the timer beside c-storage's unit and enables it when the stack's `NightStop` output reads `on`, disables it otherwise, so a push that lands before the stack run ships the timer off and no box stops with nothing to start it. With the night on, the box alarm keeps its state through missing data (`ignore`), so a stop sends no message; what that gives up is that a box stopped in the day by a person raises nothing, and every such stop is now this command's. With the night off nothing stops the box at night, so the alarm reads missing data as down (`breaching`, its value before the night stop) and a box stopped by hand or gone still warns; `ops/night.sh` says so, too, when it ends a stop on a stack with the night off. The calls alarm is unchanged: at night it fires only when someone calls a stopped ridge.
+**The switch** is the stack's `NightStop`, `on` or `off`, default `off`: `ops/stack.sh env ridge --night on|off` (a run without the flag keeps the stack's value). On makes the start schedule of each box (a box added has its own), their group and the role they take (it can start this environment's boxes by their `Env` tag and nothing else). A 9:00 start that fails tells nobody. The release (`ops/release.sh`) installs the timer beside c-storage's unit and enables it when the stack's `NightStop` output reads `on`, disables it otherwise, so a push that lands before the stack run ships the timer off and no box stops with nothing to start it.
 
-**The order of the acts** (`ops/` scripts run only at `origin/main`): the push of `main` with the piece, then of `deploy/ridge` (its deploy ships the timer switched off; `night.sh ridge start` in the job does nothing to a running box); then `ops/stack.sh env ridge --night on`, about 5 minutes; then a press of `deploy` on `deploy/ridge`, whose release reads `NightStop` as `on` and switches the timer on. Ridge sleeps from that evening. Switching off is the same two acts with `--night off`, on one day before 22:00, and it removes the start schedule, its group, the role and the alarm, which the fence refuses until each is named: `ops/stack.sh env ridge --night off --take NightGroup --take NightStartRole --take BoxStart --take AlarmStart`, and `--take MoreBoxStart<name>` for each box added (the template's own logical ids, those its `HasNight` holds; the guard in `ops/test.sh` reads them from the template). If a morning start was missed (`AlarmStart`), `ops/night.sh ridge start` is the answer; it is also the first step before any script here that reaches the box in the night's hours ([before any step](#before-any-step)).
+**The order of the acts** (`ops/` scripts run only at `origin/main`): the push of `main` with the piece, then of `deploy/ridge` (its deploy ships the timer switched off; `night.sh ridge start` in the job does nothing to a running box); then `ops/stack.sh env ridge --night on`, about 5 minutes; then a press of `deploy` on `deploy/ridge`, whose release reads `NightStop` as `on` and switches the timer on. Ridge sleeps from that evening. Switching off is the same two acts with `--night off`, on one day before 22:00, and it removes the start schedule, its group, and the role, which the fence refuses until each is named: `ops/stack.sh env ridge --night off --take NightGroup --take NightStartRole --take BoxStart`, and `--take MoreBoxStart<name>` for each box added (the template's own logical ids, those its `HasNight` holds; the guard in `ops/test.sh` reads them from the template). If a morning start was missed, `ops/night.sh ridge start` is the answer; it is also the first step before any script here that reaches the box in the night's hours ([before any step](#before-any-step)).
 
 **Litestream's daily full copy.** The 24-hour boundaries fall at 00:00 UTC (7:00 +07, asleep); Litestream's own start makes the full copy that is due (read in `store.go` at the pinned 0.5.18), so the 9:00 start makes the day's, and `ops/test.sh` holds the interval at a day or less and the pin where it was read.
 
@@ -528,6 +520,12 @@ Ridge's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (
 ## Ridge down and back
 
 Use this when ridge is to be taken down for a while or brought back: two commands, the one taking it down asking you to type its name first.
+
+**Ridge's stack is not updated from this code, and takes no deploy of it.** It was made with the alarms, and its
+schedule would hand the back end a `watch` event it no longer knows, every ten minutes. The destroy below takes it
+down whole.
+`ops/check.sh ridge` reads red from now on by its https rule, which this code's BFF group no longer has; that is
+awaited.
 
 Two commands, each from the worktree at `main` (its `ops/` must match `origin/main`), in a terminal signed
 in to AWS with `gh` logged in. Each takes the environment's name, refuses one not in `INVENTED_ENVS`, and
@@ -550,8 +548,7 @@ in the credo root's `logs/`.
    stops it at that step with no workflow turned on; run it again. On a new box the check is red until
    the photo store's file is written ([the photo store's file](#the-photo-stores-file)): write it, then run
    the remake again. Where ridge had a domain, run it with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in its
-   environment ([a company's own address](#a-companys-own-address)), and where it had a Slack channel, with
-   `CREDO_SLACK_WORKSPACE_ID` and `CREDO_SLACK_CHANNEL_ID` too: a stack made fresh without them has no channel.
+   environment ([a company's own address](#a-companys-own-address)).
 
    The command to paste is in [the operator guide, "Bring ridge back (Monday morning)"](../docs/operator-guide.md#bring-ridge-back-monday-morning).
 
@@ -1039,7 +1036,7 @@ in the copy's bucket (`<name>/records`).
    [a left-behind volume](#a-left-behind-volume) for the disk.
 
 The deploy role needs no change for a box added: it pushes a key to any instance tagged for its environment and opens the
-tunnel to its subnet's range. No alarm watches a box added (open item 447).
+tunnel to its subnet's range.
 
 **What the template's comments on the added boxes said** (`ops/env.yml`, moved here whole):
 
@@ -1189,82 +1186,17 @@ The drill reads the copy for real.
    The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file and the time the second c-storage ends by itself. A neighbour whose own people write during the run reads as changed: read its count.
 ## The watch
 
-Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms and what each means.
+Use this when you want to know what tells you an environment is unwell: today nothing does by itself.
 
-The alarms of an environment all go to one topic, `Alerts`: the app's calls failing inside (`AlarmCalls` counts the back end's own `request completed` log lines answered at 500 or above, in `BffCallErrorsFilter`: a deployed page's calls are sealed in a 200, so the API's own `5xx` never sees a handled 503 or a route's 500, as [the index](../docs/README.md#where-the-system-answers-faster-than-any-file) says; each line of a company's call names the company by its minted `company` id, so the log says whose calls failed), the front gate refusing calls (`AlarmGate`: `ApiGateFilter` counts the access log's `429`s, calls the back end never saw),
-the back end's own errors, the back end refusing work under load (its function's `Errors` and
-`Throttles`), the box failing its health check (`StatusCheckFailed`), and `AlarmLostEntry`: one or more
-activity entries the back end could not write in five minutes (the change stands, its entry is missing from
-the history; the metric counts the function's `audit entry lost` log lines), and `AlarmSignUp`, which tells credo that a company
-asks to start (below); and the watch's `AlarmWatch` and `AlarmWatchSilent` (below). While the stack's `NightStop` is on,
-`AlarmStart` sends one message when the morning start fails: start the box with `ops/night.sh ridge start`
-([ridge asleep at night](#ridge-asleep-at-night)). Each alarm, and its return to
-normal (`AlarmSignUp` sends none), goes to the topic. With a Slack workspace ID and a channel ID the stack also makes AWS's Slack
-app's channel configuration, which carries the topic into your channel; with neither, the topic and the
-alarms exist and tell no one, and the output `Watch` says `alarms reach no one: no Slack channel`.
-Neither ID is a credential, and neither is written into any committed file.
+On 2026-12-28 the alarms, their topic and its Slack notifier, the back end's ten-minute watch of the copy and the disks,
+and the script that forced an alarm left the code; another health check comes later. What is left has to be read by
+somebody:
 
-**The watch of the copy and the two disks** (`AlarmWatch`, `AlarmWatchSilent`). The back end's own function is the watch: AWS's scheduler (`WatchSchedule`) hands it a `watch` event every 10 minutes (9:00 to 21:50 +07 with the night on, so a sleeping box raises nothing), and `bff/src/watch.ts` reads c-storage's `/api/status` (the records disk and the system disk, each warned under twice the release's floors, `FLOOR_RECORDS_MB` and `FLOOR_DISK_MB`, held equal by a test) and lists the two folders of the daily full copies in the copy's bucket (`Box/records/0009/`, `Box/activity/0009/`, signed with the function's own role, which may list those two folders and read nothing). It writes one `watch` line a run with the numbers and one `watch fault` line a fault, in `ops/check.sh`'s words; a store that does not answer, a listing refused or a watch past 6 seconds is a fault. `AlarmWatch` rings on a fault in ten minutes (run `ops/check.sh <env>`); `AlarmWatchSilent` rings when no `watch` line came in 30 minutes (with the night on a silence is ignored, since the schedule sleeps with the box). A full copy not made for 26 hours is a copy that stopped (the daily heartbeat gives each file one a day), so this alarm sees a stopped copy within a day; the five-minute lag stays `ops/check.sh`'s, read at every deploy. The box reaches neither CloudWatch nor Slack, and AWS's own agent would need two paid endpoints: this function reaches the box (its two ports) and S3 (tcp 443 out, `BffGroup`'s third rule: the subnet's only route out is S3's free gateway endpoint, so nothing else answers) instead. Cost: under a dollar a month an environment. Not covered: the log's own lag, the box's processor credits, an added box's disks.
-
-**Proving an alarm on an environment.** `ops/fire-alarm.sh <env> calls|gate|lost-entry|watch` writes one test line shaped as the back end's finished call answered 503, the access log's 429, the lost entry or the watch's fault, into a log stream of its own in the matching group, then reads the alarm's own history every 30 seconds until it changes to ALARM (at most 8 minutes, 16 for `watch`, whose alarm reads ten-minute periods, a line each 30 seconds). An alarm already in ALARM is refused before any line is written; it turns OK by itself some 15 to 20 minutes after its last line. Its message should reach the Slack channel.
-
-1. Your Slack steps, once (from AWS's page "Tutorial: Get started with Slack"):
-   1. In Slack, make a **private** channel: the alarms are yours, and the workspace may hold the
-      partners who post their answers there. Name it as you like.
-   2. In Slack's left pane choose **Automations** (or **More**, then **Automations**), **Browse Apps
-      Directory**, find **Amazon Q Developer in chat applications**, choose **Add**.
-   3. In the channel, type `/invite @Amazon Q`, then choose **Invite Them**.
-   4. In AWS's console, open **Amazon Q Developer in chat applications**; under **Configure a chat
-      client** choose **Slack**, then **Configure**. Slack's authorisation page opens: pick your
-      workspace at the top right, choose **Allow**. You will see the **Workspace details** page.
-   5. Copy the workspace ID from **Workspace details**, and the channel ID from Slack (right-click the
-      channel, **Copy Link**: the ID is the end of the link). Make no channel configuration in the
-      console; the stack makes it.
-2. The stack run, from a worktree at `main`, with both IDs in the environment of that one command
-   (`CREDO_SLACK_WORKSPACE_ID` and `CREDO_SLACK_CHANNEL_ID`): `ops/stack.sh env ridge --plan`, read
-   the change (a topic, its alarms, a channel and its role added, nothing changed or removed), then
-   the same without `--plan`. The log ends `== exit 0` and its outputs read `Watch = alarms reach
-   Slack`.
-   - **One ID without the other** is refused before any change set: a lone channel ID makes no channel.
-   - **`none` for one ID and a real ID for the other** is refused too: the template then makes no
-     channel and the run would still end 0.
-   - **Neither ID given on an update** keeps the stack's values. `none` and `none` turns the channel
-     off; on a stack that holds a channel that is a removal, which the guard refuses unless the run
-     takes `--take AlertsChannel --take AlertsChannelRole`.
-   - **A workspace ID changed later** is two runs, not one: the workspace ID and the configuration's
-     name are both fixed at creation, so a replacement would create the new configuration while the
-     old one still holds the name, and the update would fail and roll back. First `none` and `none`
-     with both `--take` flags above, then the new IDs.
-3. The forced alarm, once the app answers on the environment: the calls-failing alarm is put into its
-   alarm state by hand (`aws cloudwatch set-alarm-state`, in your own AWS session). Two messages
-   follow in the channel, the alarm and, at the next five-minute evaluation, its return to normal.
-   The alarm's history shows each action run. A forced alarm proves the path from alarm to channel,
-   not the metric under it.
-   The lost-entry alarm was proved on ridge on 2026-12-09, the metric included: one test line in the back end's log put
-   it in ALARM about a minute later and its message reached Slack. It turned OK by itself about 16 minutes after its
-   last line, not five.
-
-**A company asks to start** (`AlarmSignUp`, 6a of the pilot's sixth story, decided 2026-12-13). The back end's network has no way out,
-so it cannot call Slack or send mail; its log lines leave without one. The sign-up route writes one fixed line, `company asks to
-start` (`bff/src/sign-up-log.ts`), once a request is saved and none for a refused one; it holds no name, code or phone. The
-filter `BffSignUpFilter` counts it by its `msg` (`SignUpsSent`), and the alarm sends to the topic `Alerts` when a minute holds
-one or more, its text its own (`${Env}: a company asks to start. Open the operator's console, Companies, and call it.`), so it
-cannot hold anything of the company. No return to normal is sent. Its limits: it arrives a minute or two after she presses; a
-second company within the next minutes raises no second message, and the console lists both (it reads the list again each
-time the operator comes back to the window); with no Slack channel, and on a laptop, nothing is sent; while ridge's box sleeps
-the sign-up itself says the service is unavailable. It costs at most 0.40 USD a month an environment at AWS's list price and
-needs one stack run (`ops/stack.sh env ridge`) after `main` has moved, and no new credential. `ops/test.sh` holds the filter's
-words to the back end's (`sign_up_words_guard`), as the lost entry's.
-
-**AWS's wording and the missing-data choice**, as `ops/env.yml` quoted them before the template was cut under the size limit:
-
-- **The calls alarm** (before the 2026-12-22 change, when it read the API's `5xx`). AWS: "The number of server-side errors captured in a given period." (5xx) https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-metrics.html Now it reads the count of the back end's own log lines (`BffCallErrorsFilter`), and `AlarmGate` the access log's `429`s; `ops/test.sh` holds both filters' words to what the back end and the stage's format write (`call_words_guard`).
-- **The back end's errors alarm.** AWS: "Errors - The number of invocations that result in a function error. Function errors include exceptions that your code throws and exceptions that the Lambda runtime throws." AWS: "FunctionName - View aggregate metrics for all versions and aliases of an Event Function." https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-view.html
-- **The back end's throttles alarm.** AWS: "Throttles - The number of invocation requests that are throttled. When all function instances are processing requests and no concurrency is available to scale up, Lambda rejects additional requests with a TooManyRequestsException error." https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html
-- **The box alarm.** AWS: "StatusCheckFailed - Reports whether the instance has passed all status checks in the last minute. This metric can be either 0 (passed) or 1 (failed)." AWS: "InstanceId - This dimension filters the data you request for the identified instance only." https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html
-- **The box alarm and a stopped box.** A stopped box reports nothing, so missing data keeps the alarm's state (AWS: "ignore: The current alarm state is maintained", "Configuring how CloudWatch alarms treat missing data"): the night's stop sends no message at 22:00 and none at 9:00. A box that fails its status check still reports 1 and still alarms. What it gives up: a box stopped by a person in the day raises nothing, and every such stop is now ops/night.sh's. Only with the night on (HasNight): with it off nothing stops the box at night, so missing data is read as down (breaching, its value before the night stop) and a box stopped or gone still warns.
-- **The start alarm.** AWS: "TargetErrorCount - The total number of invocation attempts that returned an error from the target" (EventBridge Scheduler's own metrics, namespace AWS/Scheduler, dimension ScheduleGroup) https://docs.aws.amazon.com/scheduler/latest/UserGuide/monitoring-cloudwatch.html
-- **The Slack channel.** AWS: "The AWS managed 'AdministratorAccess' policy is applied as a default if this is not set." https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-chatbot-slackchannelconfiguration.html So the guardrail is set, to AWS's managed deny-all. AWS: "AWSDenyAll ... Description: Deny all access." https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSDenyAll.html
+- `ops/check.sh <env>` reads the services, the copy and the disks, at each release and by hand.
+- The night sleep still proves the copy holds the last write before a box stops.
+- The back end's log group keeps its own lines: `audit entry lost` (a change stands and its history entry is missing),
+  `company asks to start` (the operator's console, Companies, lists it) and `request completed`, with the status each
+  call answered.
 
 ## The ops job
 

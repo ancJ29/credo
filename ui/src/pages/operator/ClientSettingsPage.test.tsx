@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_CODE, DEMO_CONFIG } from '@credo/shared/demo';
 import { drawnLogos } from '../../logoSet';
 import { openApp } from '../../../tests/open';
+import { wayBack } from '../../../tests/wayBack';
 import { ApiError } from '../../api';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../../i18n';
 
@@ -255,9 +256,7 @@ describe('a code that is no client', () => {
     openApp('/operator/clients/nobody/branding', { operator: true });
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
-      '/operator/clients',
-    );
+    expect(wayBack(words.operator.back).getAttribute('href')).toBe('/operator/clients');
   });
 });
 

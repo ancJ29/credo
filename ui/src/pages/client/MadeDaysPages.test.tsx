@@ -57,7 +57,8 @@ describe('the office’s deliveries while the days are read five at a time', () 
 
     expect(await screen.findByText(words.orders.noNotes)).toBeTruthy();
     await wholeLine();
-    expect(screen.queryByRole('status')).toBeNull();
+    // the empty day's words are a status of their own: what is gone is the growing line
+    expect(screen.queryByText(growingLine())).toBeNull();
   });
 
   it('draws the day’s groups as far as they are read, with no count in a group’s title and no cash to bring back, and draws both when every day is read', async () => {
@@ -135,7 +136,7 @@ describe('a driver’s day while the days are read five at a time', () => {
     });
 
     expect(await screen.findByRole('heading', { name: words.reconcile.open })).toBeTruthy();
-    expect(await screen.findByText(new RegExp(`^${TUNG.name} · `))).toBeTruthy();
+    expect(await screen.findByRole('link', { name: TUNG.name })).toBeTruthy();
     expect((await screen.findByRole('status')).textContent).toMatch(growingLine());
     // no sum, no count, no cash box, no close, and no “none”
     expect(screen.queryByLabelText(words.reconcile.cash)).toBeNull();

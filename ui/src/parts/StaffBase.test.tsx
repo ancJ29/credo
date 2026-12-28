@@ -58,7 +58,7 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
     const base = await opened(words.setup.baseRow);
     const ticks = base.getAllByRole<HTMLInputElement>('checkbox');
     // every right of the catalogue, and the tick before each box of more than one right
-    expect(ticks).toHaveLength(RIGHT_TICKS);
+    expect(ticks).toHaveLength(RIGHT_TICKS - 1);
     // the two rights, and the tick before the staff's group, mixed and so read as unticked
     expect(unticked(ticks)).toHaveLength(3);
     expect(unticked(ticks)).toContain(tick(base, PAYMENTS));
@@ -82,7 +82,13 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
       expect(sent?.base).toEqual(
         Object.fromEntries(
           PERMISSIONS.filter(
-            (id) => !['orders.canView', 'payments.canEdit', 'staff.canSeePersonal'].includes(id),
+            (id) =>
+              ![
+                'orders.canView',
+                'payments.canEdit',
+                'staff.canSeePersonal',
+                'deliveries.canArrange',
+              ].includes(id),
           ).map((id) => [id, true]),
         ),
       );

@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP, DEMO_TURNS, DEMO_WAREHOUSE } from './demo';
+import { DEMO_OWN_STATUSES, DEMO_TURNS, DEMO_WAREHOUSE } from './demo';
 import {
   actedLanding,
-  isTurnOf,
   mayMove,
   movesFrom,
-  setsTurns,
+  REPACK_RULE,
+  repackTo,
   statusColour,
   statusAct,
   statusActColour,
   statusColourOf,
   statusIcon,
   statusIconOf,
-  statusTurn,
   statusWord,
   statusWordOf,
 } from './flow-read';
 import type { FlowConfig } from './flow-config';
 import { FLOW_KINDS } from './kinds';
+import type { Order } from './orders';
 import { DEFAULT_FLOW } from './orders-flow';
 
 const order = (state: string, status?: string) => ({
@@ -94,13 +94,15 @@ describe('the company colours on the read side', () => {
     expect(statusIconOf(DEFAULT_FLOW, 'order', order('draft'))).toBe('pencil');
   });
 
-  it('status-colors#15: the demo company that names turns gives each step the hue of its department', () => {
-    const hues = DEMO_TURNS.kinds.order.statuses.flatMap(({ turn, colour }) => {
-      const slot = DEMO_STAFF_SETUP.departments.find(({ id }) => id === turn)?.colourSlot;
-      return turn ? [[colour, `hue-${slot}`]] : [];
-    });
-    expect(hues).toHaveLength(3);
-    for (const [colour, hue] of hues) expect(colour).toBe(hue);
+  it('status-colors#15: the demo company that names who presses gives each listed step the hue of its department', () => {
+    const colours = DEMO_TURNS.flow.kinds.order.statuses.flatMap(({ key, colour }) =>
+      colour ? [[key, colour]] : [],
+    );
+    expect(colours).toEqual([
+      ['confirmed', 'hue-1'],
+      ['prepared', 'hue-7'],
+      ['on-the-way', 'hue-5'],
+    ]);
   });
 });
 
@@ -296,60 +298,38 @@ describe('the moves a person may make', () => {
   });
 });
 
-describe('whose turn it is', () => {
-  const D1 = 'd-warehouse';
-  const D2 = 'd-office';
-  const turned = {
-    ...DEMO_OWN_STATUSES,
-    kinds: {
-      ...DEMO_OWN_STATUSES.kinds,
-      order: {
-        ...DEMO_OWN_STATUSES.kinds.order,
-        statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
-          one.key === 'on-the-way' ? { ...one, turn: D1 } : one,
-        ),
-      },
-      request: {
-        ...(DEMO_OWN_STATUSES.kinds.request ?? { statuses: [], moves: [] }),
-        statuses: [
-          {
-            key: 'waiting',
-            stage: 'waiting',
-            word: { vi: 'Chờ', en: 'Waiting' },
-            turn: D2,
-          },
-        ],
-      },
-    },
-  };
-
-  it('reads the turn of a status, none where it names none or the kind is not the company’s', () => {
-    expect(statusTurn(turned, 'order', 'on-the-way')).toBe(D1);
-    expect(statusTurn(turned, 'order', 'confirmed')).toBeUndefined();
-    expect(statusTurn(turned, 'nothing', 'x')).toBeUndefined();
-  });
-
-  it('says whether a company sets any turn', () => {
-    expect(setsTurns(turned)).toBe(true);
-    expect(setsTurns(DEMO_OWN_STATUSES)).toBe(false);
-    expect(setsTurns(DEFAULT_FLOW)).toBe(false);
-  });
-
-  it('is a department’s turn on the order’s own status or on its live delivery’s, never for no department', () => {
-    expect(isTurnOf(turned, D1, order('confirmed', 'on-the-way'))).toBe(true);
-    expect(isTurnOf(turned, D2, order('confirmed', 'on-the-way'))).toBe(false);
-    expect(isTurnOf(turned, D2, order('confirmed'), delivery('waiting'))).toBe(true);
-    expect(isTurnOf(turned, D1, order('confirmed'), delivery('waiting'))).toBe(false);
-    expect(isTurnOf(turned, D1, order('confirmed'), null)).toBe(false);
-    expect(isTurnOf(turned, null, order('confirmed', 'on-the-way'))).toBe(false);
-    expect(isTurnOf(turned, undefined, order('confirmed', 'on-the-way'))).toBe(false);
-  });
-});
-
 describe('office-act#1: the buttons a rule and a person both press', () => {
   it('names the order’s fulfil at its finish stage and no button at any other stage or kind', () => {
     expect(actedLanding(FLOW_KINDS, 'order', 'fulfilled')).toEqual(['fulfil']);
     expect(actedLanding(FLOW_KINDS, 'order', 'confirmed')).toEqual([]);
     expect(actedLanding(FLOW_KINDS, 'request', 'delivered')).toEqual([]);
+  });
+});
+
+describe('where a correction of the goods takes an order (repack)', () => {
+  it('goes back to the confirmed status from a step past it, for other goods alone', () => {
+    const line = { productId: 'P1', quantity: 2 };
+    const at = (status?: string) =>
+      ({ state: 'confirmed', lines: [line], ...(status ? { status } : {}) }) as unknown as Order;
+    const other = [{ ...line, quantity: 3 }];
+    expect(repackTo(DEFAULT_FLOW, at('ready'), other)).toEqual({
+      status: 'confirmed',
+      rule: REPACK_RULE,
+    });
+    expect(repackTo(DEFAULT_FLOW, at('ready'), [line])).toBeUndefined();
+    expect(repackTo(DEFAULT_FLOW, at(), other)).toBeUndefined();
+
+    // another size at the same quantity is another good; the same cells are not
+    const cells = (size: string) => [{ of: { size }, quantity: 2 }];
+    const picked = {
+      ...at('ready'),
+      lines: [{ ...line, picks: { fields: [], cells: cells('L') } }],
+    };
+    expect(
+      repackTo(DEFAULT_FLOW, picked as unknown as Order, [{ ...line, cells: cells('XL') }]),
+    ).toEqual({ status: 'confirmed', rule: REPACK_RULE });
+    expect(
+      repackTo(DEFAULT_FLOW, picked as unknown as Order, [{ ...line, cells: cells('L') }]),
+    ).toBeUndefined();
   });
 });

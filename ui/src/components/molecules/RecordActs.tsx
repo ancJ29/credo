@@ -66,7 +66,7 @@ export function RecordActs({
       node
     );
   return (
-    <Group gap="xs" wrap="nowrap">
+    <Group gap="xs" justify="flex-end">
       {kept(
         acts
           .filter(({ only }) => only !== 'phone')

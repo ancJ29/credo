@@ -1,4 +1,5 @@
 import {
+  type ShownGroup,
   CREDO_COLOUR,
   configDocSchema,
   reconcileOn,
@@ -6,25 +7,100 @@ import {
   settingsShownOf,
   type TenantConfig,
 } from '@credo/shared';
+import { seedFields } from './seed-fields';
 import { type SeedCtx, Stop } from './seed-prompt';
+
+/** The settings a kind may name beside the colour and the prices: each field, the section of the company's Settings it is
+ * saved from, what a line calls it, what a line says of the company's own and of one left unset. */
+const NAMED = [
+  [
+    'failReasons',
+    'deliveries',
+    'the reasons for a delivery not made',
+    'as the company wrote them',
+    "as credo's: the root may not set them",
+  ],
+  [
+    'cancelReasons',
+    'orders',
+    'the reasons for a cancelled order',
+    'as the company wrote them',
+    "as credo's: the root may not set them",
+  ],
+  [
+    'quantityPicks',
+    'orders',
+    'the ready numbers of a quantity',
+    'as the company chose them',
+    'unset: the root may not set them',
+  ],
+  [
+    'shopPlace',
+    'deliveries',
+    "the shop's place",
+    'as the company set it',
+    'unset: the root may not set it',
+  ],
+  [
+    'speakToType',
+    'deliveries',
+    'speaking in place of typing',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+  [
+    'changeDriver',
+    'deliveries',
+    'changing a note’s driver',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+  [
+    'deliverySlip',
+    'deliveries',
+    'the paper slip',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+  [
+    'owedLate',
+    'orders',
+    'late orders with no driver',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+  [
+    'repackOnCorrect',
+    'orders',
+    'the first step again after a change of products',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+  [
+    'usualPlaces',
+    'orders',
+    'usual delivery addresses',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+] as const satisfies readonly (readonly [keyof TenantConfig, ShownGroup, string, string, string])[];
 
 /**
  * The settings area of `pnpm seed`: sets what the kind says of the company's own settings where the company
  * has not chosen them. Prices (whether a price is required) are set where none was chosen; the colour where it
  * is still credo's own (where credo hides the colour from the company, its save is refused: said in one line, the rest
  * is saved). Đối soát, which a company made from now on starts with off, is turned on for a kind that closes its drivers'
- * days where the root may set that section (else one line says it stays off). What the company chose stays, said in one line, save Đối soát: a new company is written off as a root's own off is, so it is turned on again. A second run sets nothing. With
+ * days where the root may set that section (else one line says it stays off). A list of reasons, the ready numbers of a quantity, the shop's place, speaking in place of typing, the paper slip or a rule of orders, where the kind names it, is set where
+ * the company saved none and its root may set that section. The kind's own fields of orders and of delivery notes are laid down first,
+ * where the company holds none of its own (`seedFields`). What the company chose stays, said in one line, save Đối soát: a new company is written off as a root's own off is, so it is turned on again. A second run sets nothing. With
  * `check` it reads and says what it would set (`would set ...`) and writes nothing.
  */
-export async function seedSettings({
-  call,
-  read,
-  auth,
-  out,
-  check,
-  kind,
-  tally,
-}: SeedCtx): Promise<void> {
+export async function seedSettings(ctx: SeedCtx): Promise<void> {
+  const { call, read, auth, out, check, kind, tally } = ctx;
+  for (const document of ['orders', 'deliveries'] as const) {
+    const fields = kind.documents?.[document];
+    if (fields) await seedFields(ctx, document, fields, { onlyWhereNone: true });
+  }
   const doc = read(configDocSchema, await call('GET', ROUTES.config, auth), 'the settings');
   const { colour, prices } = kind.settings;
   const sets: Partial<TenantConfig> = {};
@@ -54,6 +130,18 @@ export async function seedSettings({
       out(
         'settings: Đối soát left off: the root may not set it (tick it in the console, then run again)',
       );
+    }
+  }
+  for (const [field, section, words, chosen, left] of NAMED) {
+    const wanted = kind.settings[field];
+    const own = doc.config[field];
+    if (wanted === undefined || JSON.stringify(own) === JSON.stringify(wanted)) continue;
+    if (own !== undefined) out(`settings: ${words} left ${chosen}`);
+    else if (settingsShownOf(doc.shown)[section]) {
+      Object.assign(sets, { [field]: wanted });
+      said.push(words);
+    } else {
+      out(`settings: ${words} left ${left} (tick the section in the console, then run again)`);
     }
   }
   if (said.length === 0) {

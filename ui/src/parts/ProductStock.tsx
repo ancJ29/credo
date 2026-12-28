@@ -12,13 +12,16 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { type ActLine, ActList } from '../components/atoms/ActList';
 import { RecordCode } from '../components/atoms/RecordCode';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { ApiError } from '../api';
 import { TONES, TYPE } from '../design-system/tokens';
+import { newId } from '../ids';
 import { localToday } from '../day';
 import { numberOf } from '../number';
 import { type PageProps, useLoad } from '../page';
 import { usePhone } from '../usePhone';
 import { useSave } from '../useSave';
 import { Named, useStamp } from './PersonHistory';
+import { staffPathFor } from './personPaths';
 
 /** A figure in thousandths as the language writes it in units: 10000 is 10. */
 export const unitsOf = (thousandths: number, language: string) =>
@@ -30,8 +33,13 @@ const signedOf = (thousandths: number, language: string) =>
 /** What a count asks of the page that holds it: counted in thousandths; the answer says whether it was
  * kept, met a figure that moved meanwhile (the page then holds the new one) or failed. */
 export type CountAnswer = 'counted' | 'moved' | 'failed';
-/** What goods received ask of the page that holds them: the same three answers, said by what was done. */
-export type ReceiveAnswer = 'received' | 'moved' | 'failed';
+/** What goods received ask of the page that holds them: the same three answers, said by what was done, and
+ * `unsure` where no answer came, so the goods may be in already (the page has read the figures again). */
+export type ReceiveAnswer = 'received' | 'moved' | 'failed' | 'unsure';
+
+/** Whether a call ended with no answer that says nothing was done: none at all, or the server's own fault. */
+const answerLost = (error: unknown) =>
+  !(error instanceof ApiError) || error.status === null || error.status >= 500;
 
 /**
  * A product's two figures, the one in the warehouse and the one held for orders, the button that counts what
@@ -52,17 +60,21 @@ export function ProductStock({
   receiving = false,
   typed = '',
   said = null,
+  user,
 }: {
+  /** Who reads: who made a change is a link to their page for whoever may open staff; left out, words. */
+  user?: PageProps['user'];
   reply: StockReply | 'failed' | null;
   unit: string;
   canCount: boolean;
   onCount: (thousandths: number, version: string) => Promise<CountAnswer>;
-  onReceive: (thousandths: number, version: string) => Promise<ReceiveAnswer>;
+  /** `act` is this press's own id, the same while what is typed stays. */
+  onReceive: (thousandths: number, version: string, act: string) => Promise<ReceiveAnswer>;
   opened?: boolean;
   /** Begin with the box of goods received open, not the count's. */
   receiving?: boolean;
   typed?: string;
-  said?: 'moved' | 'failed' | null;
+  said?: 'moved' | 'failed' | 'unsure' | null;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -72,7 +84,8 @@ export function ProductStock({
   const [text, setText] = useState(typed);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<'moved' | 'failed' | null>(said);
+  const [message, setMessage] = useState<'moved' | 'failed' | 'unsure' | null>(said);
+  const [act, setAct] = useState(newId);
   const stamp = useStamp(localToday());
   const phone = usePhone();
   if (reply === null) return <Text {...TYPE.caption}>{t('lists.stock.reading')}</Text>;
@@ -94,6 +107,7 @@ export function ProductStock({
     setText('');
     setTried(false);
     setMessage(null);
+    setAct(newId());
   };
   const press = async () => {
     setTried(true);
@@ -101,7 +115,7 @@ export function ProductStock({
     setBusy(true);
     const answer =
       open === 'receive'
-        ? await onReceive(thousandths, reply.version)
+        ? await onReceive(thousandths, reply.version, act)
         : await onCount(thousandths, reply.version);
     setBusy(false);
     if (answer === 'counted' || answer === 'received') close();
@@ -168,7 +182,11 @@ export function ProductStock({
           ) : order ? (
             <Text {...TYPE.caption}>{t('lists.stock.byOrderHidden')}</Text>
           ) : null}
-          <Named word={t('history.byWho')} name={line.by.name} />
+          <Named
+            word={t('history.byWho')}
+            name={line.by.name}
+            to={user && line.by.id !== null ? staffPathFor(user, line.by.id) : undefined}
+          />
         </>
       ),
       at: time,
@@ -183,7 +201,7 @@ export function ProductStock({
     const rows = reply.holds.map((one, at) =>
       'number' in one ? (
         <Group key={String(one.id)} gap={0} wrap="nowrap">
-          <RecordCode code={one.number} to={`/orders/${String(one.id)}`} />
+          <RecordCode code={one.number} to={`/orders/${String(one.id)}`} onPhone />
           <Text {...TYPE.body}>{`: ${quantity(one.held)}`}</Text>
         </Group>
       ) : (
@@ -251,11 +269,19 @@ export function ProductStock({
                 ? t(open === 'receive' ? 'lists.stock.receiveBad' : 'lists.stock.bad')
                 : undefined
             }
-            onChange={(event) => setText(event.currentTarget.value)}
+            onChange={(event) => {
+              setText(event.currentTarget.value);
+              setAct(newId());
+            }}
           />
           {message === 'moved' ? (
             <FormMessage kind="warning" standing>
               {t('lists.stock.moved', { value: unitsOf(reply.hand, language), unit })}
+            </FormMessage>
+          ) : null}
+          {message === 'unsure' ? (
+            <FormMessage kind="warning" standing>
+              {t('lists.stock.receiveUnsure')}
             </FormMessage>
           ) : null}
           {message === 'failed' ? (
@@ -314,9 +340,20 @@ export function ProductStockOf({ page, id, unit }: { page: PageProps; id: string
     });
     return done?.kind ?? 'failed';
   };
-  const receive = async (thousandths: number, version: string): Promise<ReceiveAnswer> => {
+  const receive = async (
+    thousandths: number,
+    version: string,
+    act: string,
+  ): Promise<ReceiveAnswer> => {
     const done = await write.run(async () => {
-      const answer = await api.receiveStock(id, { received: thousandths, version });
+      let answer;
+      try {
+        answer = await api.receiveStock(id, { id: act, received: thousandths, version });
+      } catch (error) {
+        if (!answerLost(error)) throw error;
+        await loaded.check();
+        return { kind: 'unsure' as const };
+      }
       if (answer.kind === 'received') {
         loaded.put(answer.reply);
         return { kind: 'received' as const };
@@ -333,6 +370,7 @@ export function ProductStockOf({ page, id, unit }: { page: PageProps; id: string
   };
   return (
     <ProductStock
+      user={user}
       reply={reply}
       unit={unit}
       canCount={canCount}

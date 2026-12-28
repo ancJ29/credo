@@ -1,0 +1,23 @@
+info:
+  name: Who presses each step
+  type: http
+  seq: 13
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/flow-setup/presses"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("pressesVersion", JSON.stringify(res.body.version ?? null));
+        bru.setVar("presses", JSON.stringify(res.body.presses || {}));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Who presses each step's button, keyed by the step a press leads to, with the version the lists were read at (`null` where none was saved). The root's alone, while the section "Statuses and rules" is shown. Keeps them as `presses` and `pressesVersion`, for the save after it.

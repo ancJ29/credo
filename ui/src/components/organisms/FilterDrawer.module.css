@@ -125,6 +125,9 @@
 }
 
 .apply {
+  /* its words stay on one line; the other press takes the rest */
+  flex: 1 0 auto;
+  white-space: nowrap;
   border-color: var(--mantine-color-brand-filled);
   background: var(--mantine-color-brand-filled);
   color: var(--credo-on-filled);

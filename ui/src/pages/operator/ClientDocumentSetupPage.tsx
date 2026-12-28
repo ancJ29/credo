@@ -1,5 +1,6 @@
 import {
   type ClientStaffSetupReply,
+  type ConfigDoc,
   type DocumentSetupDoc,
   type DocumentSetupKind,
   PREFIX_TAKEN,
@@ -16,8 +17,18 @@ import { Loaded } from '../../frame/Loaded';
 import { type ClientFormProps, type OperatorPageProps, useLoad } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { DriversForm } from '../../parts/DeliveryDrivers';
+import { OneSaveBar } from '../../parts/OneSaveBar';
 import { type DocumentOutcome, DocumentSettings } from '../../parts/DocumentSettings';
+import { DRIVER_RULES, ORDER_RULES, OrderRulesSettings } from '../../parts/OrderRulesSettings';
+import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
+import { QuantityPicksSettings } from '../../parts/QuantityPicksSettings';
+import { ReasonSettings } from '../../parts/ReasonSettings';
+import { ShopPlaceSettings } from '../../parts/ShopPlaceSettings';
+import { SlipSettings } from '../../parts/SlipSettings';
+import { SpeakSettings } from '../../parts/SpeakSettings';
+import { clientCalls } from '../../parts/SavedSettings';
 import classes from '../../parts/settings.module.css';
+import { SETUP_CALLS } from '../../setupCalls';
 import { useSave } from '../../useSave';
 import { useRootTag } from './useRootTag';
 
@@ -25,13 +36,19 @@ import { useRootTag } from './useRootTag';
 function ClientDrivers({
   api,
   code,
+  readSettings,
   onSignedOut,
 }: {
   api: Api;
   code: string;
+  readSettings: () => Promise<ConfigDoc>;
   onSignedOut: () => void;
 }) {
   const loaded = useLoad(['client-drivers', code], () => api.getClientStaffSetup(code), {
+    onSignedOut,
+  });
+  // the shop's place section's own read, under its key: a place just saved there shows here at once
+  const settings = useLoad(['client-shop-place', code], readSettings, {
     onSignedOut,
   });
   const write = useSave<ClientStaffSetupReply>({ onSignedOut }, { refusedOn400: true });
@@ -63,7 +80,8 @@ function ClientDrivers({
           setup={doc.setup}
           saving={write.busy}
           outcome={outcome}
-          onSave={(setup) => void save(setup, doc.version)}
+          arranging={settings.data?.config.shopPlace !== undefined}
+          onSave={(setup) => save(setup, doc.version)}
           onReload={() => {
             write.clear();
             setSaved(false);
@@ -84,13 +102,18 @@ function ClientDocumentSetupForm({
   put,
   check,
   onSignedOut,
-}: ClientFormProps<DocumentSetupDoc> & { kind: DocumentSetupKind }) {
+  maps,
+}: ClientFormProps<DocumentSetupDoc> & {
+  kind: DocumentSetupKind;
+  maps: OperatorPageProps['maps'];
+}) {
   const { t } = useTranslation();
   /** What the form itself says: saved, or a numbering it would not send. */
   const [said, setSaid] = useState<DocumentOutcome>(null);
   const save = useSave<DocumentSetupDoc>({ onSignedOut });
   const tag = useRootTag(api, client.code, kind, onSignedOut);
   const taken = save.detail === PREFIX_TAKEN;
+  const readSettings = () => api.getClientSettings(client.code);
 
   async function send(setup: SaveDocumentSetupRequest['setup']) {
     setSaid(null);
@@ -134,20 +157,91 @@ function ClientDocumentSetupForm({
               : save.outcome.kind
       }
       taken={taken}
-      folds={kind === 'deliveries'}
-      onSave={(setup) => void send(setup)}
+      onSave={send}
       onRefused={setSaid}
       onReload={() => void reload()}
     />
   );
-  // The drivers' departments are saved with the staff setup, a record of its own: a form of its own under the codes'.
-  return kind === 'deliveries' ? (
-    <Stack gap="lg" className={classes.sections}>
-      {form}
-      <ClientDrivers api={api} code={client.code} onSignedOut={onSignedOut} />
-    </Stack>
-  ) : (
-    form
+  // The reasons are saved with the company's settings and the drivers' departments with the staff setup, records of their own: a form each under the codes'.
+  return (
+    <OneSaveBar>
+      <Stack gap="lg" className={classes.sections}>
+        {form}
+        <OwnFieldsSettings
+          tick={kind === 'orders' ? 'onNote' : 'none'}
+          readKey={[`client-${kind}-fields`, client.code]}
+          read={() => SETUP_CALLS[kind].getFor(api, client.code)}
+          save={(setup, version) => SETUP_CALLS[kind].saveFor(api, client.code, setup, version)}
+          onSignedOut={onSignedOut}
+        />
+        <ReasonSettings
+          kind={kind === 'deliveries' ? 'failReasons' : 'cancelReasons'}
+          readKey={['client-reasons', client.code]}
+          read={readSettings}
+          save={clientCalls(api, client.code).save}
+          onSignedOut={onSignedOut}
+        />
+        {kind === 'orders' && (
+          <QuantityPicksSettings
+            readKey={['client-picks', client.code]}
+            read={readSettings}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
+        {kind === 'orders' && (
+          <OrderRulesSettings
+            {...ORDER_RULES}
+            readKey={['client-order-rules', client.code]}
+            read={readSettings}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
+        {kind === 'deliveries' && maps && (
+          <ShopPlaceSettings
+            maps={maps}
+            readKey={['client-shop-place', client.code]}
+            read={readSettings}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
+        {kind === 'deliveries' && (
+          <SlipSettings
+            readKey={['client-slip', client.code]}
+            read={readSettings}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
+        {kind === 'deliveries' && (
+          <SpeakSettings
+            readKey={['client-speak', client.code]}
+            read={readSettings}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
+        {kind === 'deliveries' && (
+          <OrderRulesSettings
+            {...DRIVER_RULES}
+            readKey={['client-change-driver', client.code]}
+            read={readSettings}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
+        {kind === 'deliveries' && (
+          <ClientDrivers
+            api={api}
+            code={client.code}
+            readSettings={readSettings}
+            onSignedOut={onSignedOut}
+          />
+        )}
+      </Stack>
+    </OneSaveBar>
   );
 }
 
@@ -162,6 +256,7 @@ export function ClientDocumentSetupPage({
   kind,
   api,
   onSignedOut,
+  maps,
 }: OperatorPageProps & { kind: DocumentSetupKind }) {
   return (
     <ClientPage
@@ -169,7 +264,7 @@ export function ClientDocumentSetupPage({
       onSignedOut={onSignedOut}
       readKey={`client-${kind}-setup`}
       read={(code) => api.getClientDocumentSetup(code, kind)}
-      form={(props) => <ClientDocumentSetupForm kind={kind} {...props} />}
+      form={(props) => <ClientDocumentSetupForm kind={kind} maps={maps} {...props} />}
     />
   );
 }

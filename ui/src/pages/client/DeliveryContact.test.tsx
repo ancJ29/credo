@@ -95,7 +95,7 @@ describe('a phone and an address added from the delivery', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await press('go');
     expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
-    expect(screen.queryByText(words.crash.text)).toBeNull();
+    expect(screen.queryByText(words.crash.title)).toBeNull();
   });
 
   it('both missing: one act, two empty boxes and no other, saved to the customer alone, then the number is read with its call and the act reads Sửa', async () => {
@@ -137,7 +137,6 @@ describe('a phone and an address added from the delivery', () => {
       (await screen.findByRole('link', { name: words.myDeliveries.call })).getAttribute('href'),
     ).toBe(`tel:${PHONE}`);
     expect(screen.getAllByText(ADDRESS)).toHaveLength(1);
-    expect(screen.queryByText(words.orders.address.replace('{{address}}', ADDRESS))).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
     await press(words.orders.requestActs);
     expect(

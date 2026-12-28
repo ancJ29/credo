@@ -6,25 +6,37 @@
 /* A full-screen dialog's foot on a phone: stays at the bottom of the screen while the form above it scrolls. */
 .foot {
   position: sticky;
+  z-index: 1;
   bottom: 0;
   padding-block: var(--mantine-spacing-xs);
   border-top: 1px solid var(--credo-border);
   background: var(--mantine-color-body);
 }
 
+/* A window's and a sheet's foot: stays at the foot while what they hold scrolls. It takes the body's bottom padding
+   into itself, so that nothing shows under it and a short window is no taller than before. */
+.pinned {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin-block-end: calc(-1 * var(--mb-padding, var(--mantine-spacing-md)));
+  padding-block: var(--mantine-spacing-xs) var(--mb-padding, var(--mantine-spacing-md));
+  border-top: 1px solid var(--credo-border);
+  background: var(--mantine-color-body);
+}
+
+/* A fold that ends what a window holds draws no line under itself: the foot's own line closes it. It ends it where
+   neither it nor anything round it, inside the boxes, has a sibling after. The fold's line is its inline style. */
+.boxes [data-fold-item]:not(:has(~ *), .boxes :has(~ *) [data-fold-item]) {
+  border-bottom: 0 !important;
+}
+
+/* A sheet's body is what scrolls, and a sticky box stops at its padding: the foot is let down past it. */
+.sheetFoot {
+  bottom: calc(-1 * var(--mb-padding, var(--mantine-spacing-md)));
+}
+
 /* A problem scrolled into view stops above the sticky foot (two buttons, their gap and padding), never under it. */
 .problem {
   scroll-margin-block-end: calc(150px * var(--credo-scale, 1));
-}
-
-/* The back press of a full-screen dialog's `BottomBar`: a plain square (the bar sizes it), as tall as the main press beside it. */
-.back {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--credo-day-card-edge);
-  border-radius: 10px;
-  background: var(--credo-day-chip);
-  color: var(--credo-day-ink);
-  cursor: pointer;
 }

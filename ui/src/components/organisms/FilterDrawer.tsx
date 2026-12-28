@@ -18,6 +18,8 @@ type BaseGroup = {
   chosen: string;
   reset?: string;
   multi?: boolean;
+  /** The choices where they depend on what else the draft holds, in place of `choices`; none draws no section. */
+  choicesFor?: (draft: Record<string, string>) => FilterChoice[];
 };
 export type FilterGroup = BaseGroup &
   (
@@ -38,6 +40,27 @@ type FilterWords = {
   close: string;
 };
 
+/** A `select` section's box: what it is named by, its title, its choices and what is on. */
+type SelectBox = (box: {
+  labelledBy: string;
+  title: string;
+  choices: FilterChoice[];
+  value: string;
+  onChange: (value: string) => void;
+}) => ReactNode;
+
+/** The box where the screen gives none. */
+const PlainSelect: SelectBox = ({ labelledBy, choices, value, onChange }) => (
+  <Select
+    aria-labelledby={labelledBy}
+    searchable
+    allowDeselect={false}
+    data={choices}
+    value={value}
+    onChange={(next) => onChange(next as string)}
+  />
+);
+
 /** See its gallery entry. */
 export function FilterDrawer({
   words,
@@ -46,7 +69,10 @@ export function FilterDrawer({
   lead,
   countOf,
   onApply,
+  selectBox = PlainSelect,
 }: {
+  /** A `select` section's box, the screen's own, a part the components never import; left out, Mantine's. */
+  selectBox?: SelectBox;
   words: FilterWords;
   groups: FilterGroup[];
   /** How many filters are set now (a view that is only a default does not count). */
@@ -93,6 +119,7 @@ export function FilterDrawer({
           words={words}
           groups={groups}
           countOf={countOf}
+          selectBox={selectBox}
           onApply={(draft) => {
             onApply(draft);
             setOpened(false);
@@ -109,16 +136,19 @@ function Draft({
   groups,
   countOf,
   onApply,
+  selectBox: SelectBoxOf,
 }: {
+  selectBox: SelectBox;
   words: FilterWords;
   groups: FilterGroup[];
   countOf: (draft: Record<string, string>) => number;
   onApply: (draft: Record<string, string>) => void;
 }) {
   const id = useId();
-  const [draft, setDraft] = useState<Record<string, string>>(() =>
-    Object.fromEntries(groups.map(({ key, chosen }) => [key, chosen])),
-  );
+  const applied = () => Object.fromEntries(groups.map(({ key, chosen }) => [key, chosen]));
+  const [started, setDraft] = useState<Record<string, string>>(applied);
+  // a section that came while the drawer was open (a list still being read) starts from what is applied
+  const draft = { ...applied(), ...started };
   const kept = countOf(draft);
   const multi = new Set(groups.filter((group) => group.multi === true).map(({ key }) => key));
   /** Whether a choice is on in the draft: a multi filter's keys are a comma list, and '' ("All") is on while none is. */
@@ -135,20 +165,21 @@ function Draft({
     <>
       <Drawer.Body className={classes.body}>
         {groups.map((group) => {
-          const { key, label, choices, multi: several } = group;
+          const { key, label, multi: several } = group;
+          const choices = group.choicesFor?.(draft) ?? group.choices;
+          if (group.choicesFor && choices.length === 0) return null;
           return (
             <section key={key} className={classes.section}>
               <h3 id={`${id}-${key}`} className={classes.name}>
                 {label}
               </h3>
               {group.kind === 'select' ? (
-                <Select
-                  aria-labelledby={`${id}-${key}`}
-                  searchable
-                  allowDeselect={false}
-                  data={choices}
+                <SelectBoxOf
+                  labelledBy={`${id}-${key}`}
+                  title={label}
+                  choices={choices}
                   value={draft[key]}
-                  onChange={(value) => setDraft({ ...draft, [key]: value as string })}
+                  onChange={(value) => setDraft({ ...draft, [key]: value })}
                 />
               ) : (
                 <div

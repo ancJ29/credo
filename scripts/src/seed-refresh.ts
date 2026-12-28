@@ -29,6 +29,12 @@ function bookOf(held: unknown, wanted: readonly DeliveryPlace[]): DeliveryPlace[
   ];
 }
 
+/** The id the company's book holds, once brought to the entry, for the place the entry names as the usual one. */
+function usualOf(held: unknown, wanted: readonly DeliveryPlace[], id: unknown): unknown {
+  const named = wanted.find((place) => place.id === id)!;
+  return bookOf(held, wanted).find((one) => samePlace(one, named))!.id;
+}
+
 /**
  * Brings the records the company holds under the kind's own codes to the entry: the name, the unit where the entry holds
  * one, and the entry's own values of `extra` (those the company has a place for, `keys`); every other value, the price and
@@ -56,7 +62,15 @@ export async function refreshRecords<R extends Held>(
         .filter(([key]) => list.keys.has(key))
         .map(([key, value]) => [
           key,
-          key === 'addresses' ? bookOf(record.extra[key], value as DeliveryPlace[]) : value,
+          key === 'addresses'
+            ? bookOf(record.extra[key], value as DeliveryPlace[])
+            : key === 'usualPlace'
+              ? usualOf(
+                  record.extra['addresses'],
+                  entry.extra['addresses'] as DeliveryPlace[],
+                  value,
+                )
+              : value,
         ]),
     );
     const unit = entry.unit ?? record.unit;

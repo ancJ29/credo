@@ -12,6 +12,8 @@ import {
   type Language,
   PERSONAL_ITEMS,
   type PersonalItem,
+  type Presses,
+  type PressWho,
   type StaffFields,
   type StaffSetup,
   staffConfig,
@@ -22,6 +24,7 @@ import {
 } from '@credo/shared';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useMemo } from 'react';
+import { useSteady } from './useSteady';
 import type { CodesNow } from './codeNow';
 import { type CopyData, useCopy, useMadeDays, useSought } from './copies';
 import { shownDay } from './day';
@@ -94,6 +97,16 @@ export function useDrivers(page: PageProps) {
   return { status: copy.status, reload: copy.reload, drivers };
 }
 
+/** Whether the office may name this person a driver, a locked one judged as if not: then notes may be waiting on them,
+ * which a lock or a delete leaves under their name. Read from the staff's copy; how many wait is in no cheap read. */
+export function useMayDeliver(page: PageProps, id: string) {
+  const { data } = useStaff(page);
+  if (!data) return false;
+  const found = data.people.filter(({ employee }) => employee.id === id);
+  const judged = found.map(({ employee }) => ({ ...employee, archived: false }));
+  return driversOf(data.setup, judged).length > 0;
+}
+
 /** Whether the signed-in person has a record in the staff's list: a root made before any person has none. */
 export const hasRecord = (user: UserView) => user.person !== undefined;
 
@@ -108,22 +121,25 @@ export const mineOf = <Row extends { employee: { id: string } }>(
 export const carries = (user: UserView, request: Pick<DeliveryRequest, 'driver'>) =>
   request.driver.id === user.person;
 
+/** Who a press of this person is judged for (`mayPress`): their rights, their own id and their department's. */
+export const pressWho = (user: UserView, department?: string | null): PressWho => ({
+  root: user.root,
+  permissions: user.permissions,
+  employeeId: user.person,
+  department,
+});
+
 /** The statuses this person may move a record to from where it stands, by the company's map: the engine's
- * `movesFrom`, given who the person is (their rights and, for a delivery, whether it is their own). */
+ * `movesFrom`, given who the person is (their rights and, for a delivery, whether it is their own) and, where
+ * the company limits who presses a step, its lists and the person's department. */
 export const movesFor = (
   user: UserView,
   flow: FlowConfig,
   kind: string,
   record: FlowRecord,
   language: Language,
-) =>
-  movesFrom(
-    flow,
-    kind,
-    record,
-    { root: user.root, permissions: user.permissions, employeeId: user.person },
-    language,
-  );
+  { presses, department }: { presses?: Presses; department?: string | null } = {},
+) => movesFrom(flow, kind, record, pressWho(user, department), language, presses);
 
 /** A delivery request's place in a list drawn by delivery day: by its driver's code as it is shown (today's, the kept one where that is not read), then by number. */
 export const byDriverThenNumber = (codes: CodesNow) => (a: DeliveryRequest, b: DeliveryRequest) =>
@@ -139,20 +155,29 @@ export function useCarried(page: PageProps, { enabled = true }: { enabled?: bool
   const { user } = page;
   const day = page.today();
   const made = useMadeDays('deliveries', day, page, day, { enabled });
-  const mine = made.docs.map(({ record }) => record).filter((one) => carries(user, one));
-  const waiting = (one: DeliveryRequest) => one.state === 'waiting';
-  const now = mine.filter((one) => one.day === day).sort((a, b) => numberOrder(a.number, b.number));
+  const records = useSteady(made.docs.map(({ record }) => record));
+  // Worked out again only when a note, the person or the day changes, so what reads them does not at each draw.
+  const carried = useMemo(() => {
+    const mine = records.filter((one) => carries(user, one));
+    const waiting = (one: DeliveryRequest) => one.state === 'waiting';
+    const now = mine
+      .filter((one) => one.day === day)
+      .sort((a, b) => numberOrder(a.number, b.number));
+    return {
+      /** Every request this person carries, of any day and any state, by number. */
+      all: [...mine].sort((a, b) => numberOrder(a.number, b.number)),
+      earlier: mine
+        .filter((one) => one.day < day && waiting(one))
+        .sort((a, b) => a.day.localeCompare(b.day) || numberOrder(a.number, b.number)),
+      today: [...now.filter(waiting), ...now.filter((one) => one.state === 'delivered')],
+    };
+  }, [records, user, day]);
   return {
     made,
     status: made.status,
     checkFailed: made.checkFailed && made.status === 'ready',
     reload: made.retry,
-    /** Every request this person carries, of any day and any state, by number. */
-    all: [...mine].sort((a, b) => numberOrder(a.number, b.number)),
-    earlier: mine
-      .filter((one) => one.day < day && waiting(one))
-      .sort((a, b) => a.day.localeCompare(b.day) || numberOrder(a.number, b.number)),
-    today: [...now.filter(waiting), ...now.filter((one) => one.state === 'delivered')],
+    ...carried,
   };
 }
 

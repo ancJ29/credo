@@ -3,7 +3,7 @@ import { DEMO_ROOT_NAME, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { changePeople, openApp, person, startEditing } from '../../tests/open';
+import { changePeople, openApp, person, type Spied, startEditing } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
@@ -210,7 +210,7 @@ describe('the history tab of a person’s page', () => {
     const { api } = openApp(at);
     await open();
     await screen.findByText(words.history.empty);
-    await userEvent.click(screen.getByRole('tab', { name: words.person.tab.profile }));
+    await userEvent.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
     await startEditing();
     await user.type(await screen.findByLabelText(words.person.phone), '0909');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
@@ -570,5 +570,73 @@ describe('the history tab of a person’s page', () => {
       expect(await screen.findByText(words.history.empty)).toBeTruthy();
       expect(api.personHistoryBy).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('links a record’s code only for whoever may open its page', async () => {
+    atWidth('wide');
+    const acts = (spied: Spied) => {
+      spied.personHistory.mockResolvedValue({ lines: [], next: null });
+      spied.personHistoryBy.mockResolvedValue({
+        lines: [
+          {
+            id: 'b1',
+            action: 'customer.save',
+            at: '2026-11-28T10:00:00.000Z',
+            ref: { kind: 'customer', id: 'c1', day: '2026-11-28', code: 'KH-1' },
+          },
+        ] as never,
+        next: null,
+      });
+    };
+    const view = openApp(at, { override: acts });
+    await open();
+    expect((await screen.findByText('KH-1')).closest('a')?.getAttribute('href')).toBe(
+      '/customers/c1',
+    );
+    view.unmount();
+
+    openApp(at, {
+      override: (spied) => {
+        acts(spied);
+        spied.me.mockResolvedValue({
+          user: { name: 'Xem', root: false, permissions: { 'staff.canView': true } },
+        });
+      },
+    });
+    await open();
+    expect((await screen.findByText('KH-1')).closest('a')).toBeNull();
+  });
+});
+
+describe('who and what a line of a person’s history says', () => {
+  it('links who did an act to their page, never to the page it is read on, and says a failed delivery and a cancel of the rest as what they were', async () => {
+    const other = person('EMP-0001');
+    const at_ = '2026-11-28T10:00:00.000Z';
+    openApp(at, {
+      override: (spied) => {
+        spied.personHistory.mockResolvedValue({
+          lines: [
+            { id: 'a', action: 'employee.save', at: at_, by: 'Lan', byId: other.id },
+            { id: 'b', action: 'employee.save', at: at_, by: 'Hùng', byId: hung.id },
+          ],
+          next: null,
+        });
+        spied.personHistoryBy.mockResolvedValue({
+          lines: [
+            { id: 'c', action: 'order.cancel', at: at_, failed: true },
+            { id: 'd', action: 'order.cancel', at: at_, rest: true },
+          ],
+          next: null,
+        });
+      },
+    });
+    await open();
+
+    expect(await screen.findByText(words.history.by.deliveryFail)).toBeTruthy();
+    expect(screen.getByText(words.history.by.orderCancelRest)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Lan' }).getAttribute('href')).toBe(
+      `/staff/${other.id}`,
+    );
+    expect(screen.queryByRole('link', { name: 'Hùng' })).toBeNull();
   });
 });

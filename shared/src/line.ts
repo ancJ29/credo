@@ -1,0 +1,231 @@
+import { z } from 'zod';
+import { type FlowConfig, flowKeySchema, flowStatusSchema, type GoodsWord } from './flow-config';
+
+// A company's order and delivery steps as one line, the thing its settings store. `flowOfLine` makes of it
+// the config the engine runs; that config is never stored or sent.
+
+/** How many steps of its own a shop's line may hold. */
+export const LINE_STEPS_MAX = 15;
+
+/** The order's keys and the note's that are credo's: no step of a shop's own takes one. */
+const CREDO_KEYS: readonly string[] = [
+  'draft',
+  'confirmed',
+  'given',
+  'left',
+  'waiting',
+  'delivered',
+  'fulfilled',
+  'cancelled',
+];
+
+/** How one step reads: its word, its button's word, its colour and its icon, by a status's own bounds. */
+export const lookSchema = flowStatusSchema.pick({
+  word: true,
+  act: true,
+  colour: true,
+  icon: true,
+});
+export type Look = z.infer<typeof lookSchema>;
+
+/** A delivery step's two names: the note's, and the order's where the order reads so too. */
+const bothSchema = z.strictObject({ note: lookSchema.optional(), order: lookSchema.optional() });
+
+export const lineSchema = z.strictObject({
+  /** Left out: credo's own words. */
+  draft: lookSchema.optional(),
+  confirmed: lookSchema.optional(),
+  /** The shop's own steps of an order, in order. */
+  steps: z.array(lookSchema.extend({ key: flowKeySchema })).max(LINE_STEPS_MAX),
+  /** A driver named. No `order`: the order keeps its own step while the note waits. */
+  given: bothSchema.optional(),
+  /** There: the shop records that the goods left. */
+  left: z.strictObject({ note: lookSchema, order: lookSchema.optional() }).optional(),
+  delivered: bothSchema.optional(),
+  cancelled: bothSchema.optional(),
+  /** Left out: orders touch no goods. Goods are held from `hold` (none: never) and leave at `out`. */
+  stock: z
+    .strictObject({ hold: flowKeySchema.nullable(), out: z.enum(['left', 'delivered']) })
+    .optional(),
+});
+export type Line = z.infer<typeof lineSchema>;
+
+/** Why a line is refused: not the shape; a step's key twice or one of credo's; goods held from no step it
+ * has; goods leaving at "left" on a line without that step. */
+export type LineProblem = 'shape' | 'key' | 'hold' | 'out';
+export type LineChecked = { line: Line } | { problem: LineProblem; at: string };
+
+/** What a line read by its shape still says wrong, or none: what is stored (read by `storedOf`, which keeps a
+ * field this version does not know) is judged by this, never by the strict shape a request is read by. */
+export function lineProblem({
+  steps,
+  left,
+  stock,
+}: Line): { problem: LineProblem; at: string } | undefined {
+  const keys = steps.map(({ key }) => key);
+  const wrong = keys.find((key, at) => CREDO_KEYS.includes(key) || keys.indexOf(key) !== at);
+  if (wrong !== undefined) return { problem: 'key', at: wrong };
+  if (!stock) return undefined;
+  const { hold, out } = stock;
+  if (hold !== null && hold !== 'confirmed' && !keys.includes(hold))
+    return { problem: 'hold', at: hold };
+  return out === 'left' && !left ? { problem: 'out', at: out } : undefined;
+}
+
+export function checkLine(input: unknown): LineChecked {
+  const parsed = lineSchema.safeParse(input);
+  if (!parsed.success) return { problem: 'shape', at: parsed.error.issues[0].path.join('.') };
+  const wrong = lineProblem(parsed.data);
+  return wrong ?? { line: parsed.data };
+}
+
+/** A line as a request sends it: one the four checks pass. */
+export const runnableLineSchema = lineSchema.superRefine((line, ctx) => {
+  const wrong = lineProblem(line);
+  if (wrong) ctx.addIssue({ code: 'custom', message: `${wrong.problem} at ${wrong.at}` });
+});
+
+const status = (key: string, stage: string, look: Look | undefined) => {
+  if (look === undefined) return [];
+  const { act, ...rest } = look;
+  return [{ key, stage, ...rest, ...(act ? { act } : {}) }];
+};
+
+type Rules = FlowConfig['rules'];
+const rule = (
+  key: string,
+  from: string,
+  then: Omit<Rules[number]['then'], 'link'>,
+): Rules[number] => ({
+  key,
+  when: { kind: 'request', status: from },
+  then: { link: 'order', ...then },
+});
+/** The order back where it stood. */
+const BACK = { status: 'confirmed', back: true } as const;
+
+/** What a company that stored no line runs: credo's words and colours, and "Đã gửi" the note's step. */
+export const DEFAULT_LINE: Line = {
+  draft: { word: { vi: 'Nháp', en: 'Draft' }, colour: 'hue-1', icon: 'pencil' },
+  confirmed: {
+    word: { vi: 'Mới', en: 'New' },
+    act: { vi: 'Chốt đơn', en: 'Place order' },
+    colour: 'info',
+    icon: 'file-plus',
+  },
+  steps: [
+    {
+      key: 'accepted',
+      word: { vi: 'Đã xác nhận', en: 'Confirmed' },
+      act: { vi: 'Xác nhận', en: 'Confirm' },
+      colour: 'hue-3',
+      icon: 'circle-check',
+    },
+    {
+      key: 'ready',
+      word: { vi: 'Có hàng', en: 'In stock' },
+      act: { vi: 'Có hàng', en: 'Mark ready' },
+      colour: 'hue-5',
+      icon: 'package',
+    },
+  ],
+  given: { note: { word: { vi: 'Đang chờ giao', en: 'Waiting' }, colour: 'hue-9', icon: 'clock' } },
+  left: {
+    note: {
+      word: { vi: 'Đã gửi', en: 'Shipped' },
+      act: { vi: 'Gửi hàng', en: 'Ship' },
+      colour: 'warning',
+      icon: 'truck',
+    },
+    order: { word: { vi: 'Đã gửi', en: 'Shipped' }, colour: 'warning', icon: 'truck' },
+  },
+  delivered: {
+    note: { word: { vi: 'Đã giao', en: 'Delivered' }, colour: 'success', icon: 'package-export' },
+    order: { word: { vi: 'Đã giao', en: 'Delivered' }, colour: 'success', icon: 'package-export' },
+  },
+  cancelled: {
+    note: { word: { vi: 'Đã hủy', en: 'Cancelled' }, colour: 'danger', icon: 'circle-x' },
+    order: {
+      word: { vi: 'Đã hủy', en: 'Cancelled' },
+      act: { vi: 'Hủy', en: 'Cancel' },
+      colour: 'danger',
+      icon: 'circle-x',
+    },
+  },
+};
+
+/** The config the engine runs for a line. */
+export function flowOfLine(line: Line): FlowConfig {
+  const { steps, given, left, delivered, cancelled, stock } = line;
+  // an order step "the goods left" only where something hangs on it
+  const orderLeft =
+    left && (left.order || stock?.out === 'left')
+      ? (left.order ?? given?.order ?? left.note)
+      : undefined;
+  const act = given?.order?.act ?? given?.note?.act;
+  const orderGiven = given?.order && { ...given.order, ...(act ? { act } : {}) };
+  // the order's own steps, which a person moves between, one at a time, both ways
+  const own = ['confirmed', ...steps.map(({ key }) => key)];
+  const moves = own.slice(1).flatMap((key, at): [string, string][] => [
+    [own[at], key],
+    [key, own[at]],
+  ]);
+  const path = [...own, ...(orderGiven ? ['given'] : []), ...(orderLeft ? ['left'] : [])];
+  const heldFrom = !stock || stock.hold === null ? path.length : path.indexOf(stock.hold);
+  const goods = stock && {
+    ...Object.fromEntries(
+      path.map((key, at): [string, GoodsWord] => [
+        key,
+        key === 'left' && stock.out === 'left' ? 'out' : at >= heldFrom ? 'held' : 'free',
+      ]),
+    ),
+    fulfilled: 'out',
+  };
+  // where the order goes as its note's goods leave
+  const under = orderLeft ? 'left' : orderGiven ? 'given' : undefined;
+  return {
+    kinds: {
+      order: {
+        statuses: [
+          ...status('draft', 'draft', line.draft),
+          ...status('confirmed', 'confirmed', line.confirmed),
+          ...steps.map(({ key, ...look }) => ({ key, stage: 'confirmed', ...look })),
+          ...status('given', 'confirmed', orderGiven),
+          ...status('left', 'confirmed', orderLeft),
+          ...status('fulfilled', 'fulfilled', delivered?.order),
+          ...status('cancelled', 'cancelled', cancelled?.order),
+        ],
+        moves,
+        ...(goods ? { goods } : {}),
+        confirmFirst: true,
+        ...(orderGiven ? { given: 'given' } : {}),
+        carrierSent: under ?? null,
+      },
+      request: {
+        statuses: [
+          // the give's word is its button's alone: the way back to "waiting" is no give
+          ...status('waiting', 'waiting', given?.note && { ...given.note, act: undefined }),
+          ...status('left', 'waiting', left?.note),
+          ...status('delivered', 'delivered', delivered?.note),
+          ...status('cancelled', 'cancelled', cancelled?.note),
+        ],
+        moves: left
+          ? [
+              ['waiting', 'left'],
+              ['left', 'waiting'],
+            ]
+          : [],
+      },
+    },
+    rules: [
+      rule('delivered-fulfils', 'delivered', { status: 'fulfilled' }),
+      rule('cancelled-frees', 'cancelled', BACK),
+      ...(left && under
+        ? [
+            rule('on-its-way', 'left', { status: under, jumps: true }),
+            rule('back-to-wait', 'waiting', orderGiven ? { status: 'given', jumps: true } : BACK),
+          ]
+        : []),
+    ],
+  };
+}

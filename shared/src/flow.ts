@@ -23,8 +23,10 @@ export type FlowPress =
       made?: { kind: string; record: FlowRecord }[];
     }
   | { kind: string; id: string; move: string }
-  /** A change of the record in place: the record as it is now, the same stage and status, no rule set off; its goods settle. */
-  | { kind: string; id: string; touch: FlowRecord };
+  /** A change of the record in place: the record as it is now, the same stage and status, no rule set off; its goods settle.
+   * `to` names a status of the record's own stage it lands on instead and the rule that says so: it needs no way among
+   * the moves, is told as moved by that rule and sets off what follows; a status of another stage is refused. */
+  | { kind: string; id: string; touch: FlowRecord; to?: { status: string; rule: string } };
 
 export type FlowRefusal =
   'missing' | 'unknown-button' | 'stage' | 'no-move' | 'no-button' | 'too-deep' | 'goods-word';
@@ -43,12 +45,20 @@ export type FlowResult =
 /** The key a record stands under in a world. */
 export const flowKey = (kind: string, id: string) => `${kind}/${id}`;
 
-/** A record's status under a config: its own if the config holds it for the record's stage, else its stage's. */
-export const statusOf = (kinds: FlowKinds, config: FlowConfig, kind: string, record: FlowRecord) =>
-  record.status !== undefined &&
-  statusStages(kinds, config, kind).get(record.status) === record.state
-    ? record.status
-    : record.state;
+/** A record's status under a config: its own if the config holds it for the record's stage; else where the record
+ * stood (`FlowKind.stood`) while the config holds that step (a step the company took off under it), else its stage's. */
+export const statusOf = (
+  kinds: FlowKinds,
+  config: FlowConfig,
+  kind: string,
+  record: FlowRecord,
+) => {
+  if (record.status === undefined) return record.state;
+  const stages = statusStages(kinds, config, kind);
+  if (stages.get(record.status) === record.state) return record.status;
+  const stood = kinds[kind].stood?.(record);
+  return stood !== undefined && stages.get(stood) === record.state ? stood : record.state;
+};
 
 /** The record with this status, which is dropped where it is the stage's own, so that a company that sets
  * nothing stores what it stored before. */
@@ -136,15 +146,25 @@ export function run(
       }
       const now = need(link.kind, otherId);
       const at = flowKey(link.kind, otherId);
-      const toStage = statusStages(kinds, config, link.kind).get(then.status)!;
+      const stages = statusStages(kinds, config, link.kind);
+      // back where it stood, as the record was read; a step the company has since taken off reads as its stage
+      const stood = then.back === true ? kinds[link.kind].stood!(other) : undefined;
+      const target = stood === undefined ? then.status : stages.has(stood) ? stood : other.state;
+      const toStage = stages.get(target)!;
       const nowStatus = statusIn(link.kind, now);
-      if (nowStatus === then.status) continue;
+      if (nowStatus === target) {
+        // a step the company took off is not kept on the record, so that one recorded again does not take it there
+        if (now.status !== undefined && !stages.has(now.status))
+          work.set(at, { kind: link.kind, record: settled(now, target) });
+        continue;
+      }
       if (toStage === now.state) {
-        const allowed = config.kinds[link.kind]?.moves.some(
-          ([f, t]) => f === nowStatus && t === then.status,
-        );
+        const allowed =
+          then.back === true ||
+          then.jumps === true ||
+          config.kinds[link.kind]?.moves.some(([f, t]) => f === nowStatus && t === target);
         if (!allowed) throw new Refused('no-move', at);
-        land(link.kind, settled(now, then.status), key, depth + 1);
+        land(link.kind, settled(now, target), key, depth + 1);
         continue;
       }
       const button = Object.values(kinds[link.kind].buttons).find(
@@ -154,8 +174,16 @@ export function run(
       // the button's own condition: a rule whose button says no is passed
       if (button.when && !button.when(now, cause)) continue;
       const done = button.apply ? button.apply(now, cause) : now;
-      land(link.kind, settled({ ...done, state: toStage }, then.status), key, depth + 1);
+      land(link.kind, settled({ ...done, state: toStage }, target), key, depth + 1);
     }
+  };
+  /** The record put at another status of its stage by hand: where the company's rules send this kind back where it
+   * stood, that changes where that is. */
+  const stoodAt = (kind: string, record: FlowRecord, status: string) => {
+    const returns = config.rules.some(
+      ({ when, then }) => then.back === true && kinds[when.kind].link.kind === kind,
+    );
+    return (returns ? kinds[kind].moved?.(record, status) : undefined) ?? record;
   };
   try {
     for (const press of presses) {
@@ -167,16 +195,24 @@ export function run(
           ([f, t]) => f === from && t === press.move,
         );
         if (!allowed) throw new Refused('no-move', at);
-        land(press.kind, settled(before, press.move), undefined, 1);
-        continue;
-      }
-      if ('touch' in press) {
         land(
           press.kind,
-          settled({ ...press.touch, state: before.state }, statusIn(press.kind, before)),
+          stoodAt(press.kind, settled(before, press.move), press.move),
           undefined,
           1,
         );
+        continue;
+      }
+      if ('touch' in press) {
+        const { to } = press;
+        if (to && statusStages(kinds, config, press.kind).get(to.status) !== before.state) {
+          throw new Refused('stage', at);
+        }
+        const kept = settled(
+          { ...press.touch, state: before.state },
+          to?.status ?? statusIn(press.kind, before),
+        );
+        land(press.kind, to ? stoodAt(press.kind, kept, to.status) : kept, to?.rule, 1);
         continue;
       }
       const button = kinds[press.kind].buttons[press.button];

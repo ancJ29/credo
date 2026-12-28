@@ -10,7 +10,8 @@
   gap: 12px;
   width: 100%;
   min-height: 52px;
-  padding: 0 16px;
+  /* A choice of several lines keeps room above and below; one of a line is as tall as the least height, so unmoved. */
+  padding: 8px 16px;
   border: 0;
   background: transparent;
   color: var(--credo-text);
@@ -49,6 +50,46 @@
 .words {
   flex: 1;
   min-width: 0;
+}
+
+/* A row with a second grey line: the words over it. */
+.stack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  color: var(--credo-text-muted);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.tick {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--credo-border-strong);
+  border-radius: 4px;
+}
+
+.chosen .tick {
+  border-color: var(--mantine-color-brand-filled);
+  background: var(--mantine-color-brand-filled);
+}
+
+.chosen .tick::after {
+  content: '';
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid var(--mantine-color-body);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 .count {

@@ -36,6 +36,12 @@ describe('the camera view', () => {
     }
   });
 
+  it('does not say a cancelled delivery’s goods were delivered', async () => {
+    const feed = feedOf('data:image/png;base64,AAAA');
+    draw(<CameraView camera={() => Promise.resolve(feed)} {...nobody()} cancelled />, 'vi');
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe(vi_.liveAny));
+  });
+
   it('opens with its line saying so and no shutter to press, until the camera answers', async () => {
     const feed = feedOf('data:image/png;base64,AAAA');
     let answer: (feed: CameraFeed) => void = () => undefined;

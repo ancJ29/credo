@@ -11,6 +11,9 @@ const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp('/operator/operators', { operator: true, ...options });
 const title = (name: string, dictionary = words) =>
   dictionary.team.linkTitle.replace('{{name}}', name);
+/** One who has joined is invited to nothing: their new link replaces the old one. */
+const replaceTitle = (name: string, dictionary = words) =>
+  dictionary.team.replaceTitle.replace('{{name}}', name);
 const rowOf = (name: string) =>
   screen.getAllByRole('row').find((one) => within(one).queryByText(name))!;
 
@@ -21,7 +24,7 @@ async function askActive(name = 'Minh Quân', dictionary = words) {
     within(rowOf(name)).getByRole('button', { name: dictionary.person.moreActs }),
   );
   await userEvent.click(await screen.findByRole('menuitem', { name: dictionary.team.replaceLink }));
-  return screen.findByRole('dialog', { name: title(name, dictionary) });
+  return screen.findByRole('dialog', { name: replaceTitle(name, dictionary) });
 }
 const press = (dialog: HTMLElement, name = words.team.linkMake) =>
   userEvent.click(within(dialog).getByRole('button', { name }));
@@ -34,7 +37,6 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(
       within(dialog).getByText(words.team.linkIntroActive.replace('{{name}}', 'Minh Quân')),
     ).toBeTruthy();
-    expect(within(dialog).getByText(words.passkey.willAsk)).toBeTruthy();
     expect(api.newOperatorLink).not.toHaveBeenCalled();
     await press(dialog);
 
@@ -106,7 +108,7 @@ describe('a new link for a colleague, asked over the list', () => {
     await waitFor(() => expect(api.newOperatorLink).toHaveBeenCalledOnce());
 
     await userEvent.keyboard('{Escape}');
-    expect(screen.getByRole('dialog', { name: title('Minh Quân') })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: replaceTitle('Minh Quân') })).toBeTruthy();
 
     land({ link: '/operator/join#made' });
     expect(await screen.findByLabelText(words.team.link)).toBeTruthy();

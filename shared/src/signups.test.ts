@@ -4,6 +4,8 @@ import {
   CODE_TRIES,
   codeCandidates,
   codeFromName,
+  codeTyped,
+  freeCode,
   SIGN_UP_WAITING,
   SIGN_UPS_WAITING_MAX,
   signUpApprovedReplySchema,
@@ -13,6 +15,8 @@ import {
   signUpRoutes,
   storedSignUpSchema,
   waitingSignUpSchema,
+  typedNameSchema,
+  typedPhoneSchema,
 } from './signups';
 
 const HASH = 'ab'.repeat(32);
@@ -206,5 +210,33 @@ describe('the address a name proposes', () => {
     expect(shortened[1]).toBe('vat-lieu-hoa-phat-dat-1213-140-2');
     expect(shortened.every((one) => clientCodeSchema.safeParse(one).success)).toBe(true);
     expect(codeCandidates('abc-')[1]).toBe('abc-2');
+  });
+});
+
+describe('what a company is added with', () => {
+  it('folds every run of spaces in a typed name, then reads it as a name', () => {
+    expect(typedNameSchema.parse('  Công ty   Minh \t Phát ')).toBe('Công ty Minh Phát');
+    expect(typedNameSchema.safeParse('   ').success).toBe(false);
+    expect(signUpRequestSchema.parse({ ...OK, name: 'Phú   Quý' }).name).toBe('Phú Quý');
+  });
+
+  it('takes a typed phone by the sign-up’s own rule', () => {
+    expect(typedPhoneSchema.parse(' +84 901 234 567 ')).toBe('+84 901 234 567');
+    for (const bad of ['', '0901', '0901-234-567', 'abc']) {
+      expect(typedPhoneSchema.safeParse(bad).success, bad).toBe(false);
+    }
+  });
+
+  it('turns what is typed into a code’s box into a code’s signs, keeping one hyphen at the end', () => {
+    expect(codeTyped('  Đông Á  & Co. ')).toBe('dong-a-co-');
+    expect(codeTyped('An--Nhiên')).toBe('an-nhien');
+    expect(codeTyped('9x')).toBe('9x');
+    expect(codeTyped('a'.repeat(40))).toHaveLength(32);
+  });
+
+  it('gives the first free address of a name, or none where all nine are held', () => {
+    expect(freeCode('an-nhien', new Set())).toBe('an-nhien');
+    expect(freeCode('an-nhien', new Set(['an-nhien', 'an-nhien-2']))).toBe('an-nhien-3');
+    expect(freeCode('an-nhien', new Set(codeCandidates('an-nhien')))).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { operatorNameSchema } from '@credo/shared';
-import { Box, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Stack, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,7 @@ import { type OperatorPageProps } from '../../page';
 import { type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { useSave } from '../../useSave';
-import { TYPE, WIDTHS } from '../../design-system/tokens';
+import { WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
@@ -96,23 +96,24 @@ export function AddOperatorPage({
   ) : (
     <PageShell title={t('team.newTitle')} back={list} status="ready">
       <Stack gap="lg" maw={WIDTHS.column}>
-        {problem !== null && (
-          <FormMessage kind={problem === 'taken' ? 'warning' : 'error'}>
-            {t(PROBLEM[problem])}
-          </FormMessage>
+        {/* a refusal of the name is said under its box; this is for the touch and the save */}
+        {(problem === 'notGiven' || problem === 'failed') && (
+          <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>
         )}
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <Panel>
             <Stack gap="lg">
               <TextInput
                 label={t('team.nameLabel')}
                 autoComplete="off"
                 required
-                error={problem === 'invalid' || problem === 'taken'}
+                error={nameWrong !== null && t(PROBLEM[nameWrong])}
                 value={name}
-                onChange={(event) => setName(event.currentTarget.value)}
+                onChange={(event) => {
+                  setName(event.currentTarget.value);
+                  setNameWrong(null);
+                }}
               />
-              <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
               <ActionRow>
                 <ActionButton meaning="other" to="/operator/operators">
                   {t('parts.cancel')}

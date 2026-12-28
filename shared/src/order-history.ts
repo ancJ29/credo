@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { personActorId, ROOT_ACTOR, type ReadEntry } from './activity';
+import {
+  cancelledRest,
+  personActorId,
+  personIdOf,
+  reportedFailed,
+  ROOT_ACTOR,
+  type ReadEntry,
+} from './activity';
 import { daySchema, outsideSchema } from './orders';
 
 /** The most entries one read of the log gives, as the audit service allows. */
@@ -23,17 +30,25 @@ export const ORDER_ACTIONS = [
   'order.cancel',
   'order.reopen',
   'order.status',
+  'order.received-back',
   'order.correct',
+  'order.fields',
   'order.urgent',
   'order.return',
   'order.payment',
   'order.paymentCancel',
   'order.outside',
   'order.outside-done',
+  'order.carrier',
   'order.delivered',
   'delivery.deliver',
   'delivery.cancel',
   'delivery.day',
+  'delivery.driver',
+  'delivery.driverNote',
+  'delivery.first',
+  'delivery.point',
+  'delivery.fields',
   'delivery.status',
 ] as const;
 const orderActionSchema = z.enum(ORDER_ACTIONS);
@@ -47,11 +62,19 @@ export const orderActSchema = z.strictObject({
   action: orderActionSchema,
   at: z.string(),
   by: z.string().nullable(),
-  /** On a delivery's line, which delivery it is: an order holds the lines of every one it had. A back end that does not say names none. */
+  /** The id of the person `by` names; none where `by` is null or no person did it, or a back end that does not say. */
+  byId: z.string().optional(),
+  /** On a delivery's line, and on the line that gave the order to its driver, which delivery it is: an order holds the lines of every one it had. A back end that does not say names none. */
   delivery: z.string().optional(),
   /** On a delivery's line, that its own driver did it. */
   byDriver: z.literal(true).optional(),
+  /** On the cancel of a delivery, that its driver reported they could not make it (the record's `failed`). */
+  failed: z.literal(true).optional(),
+  /** On an order's cancel, that only what was left went: a part was delivered and the order stands finished. */
+  rest: z.literal(true).optional(),
   to: z.string().optional(),
+  /** The id of the driver `to` names; none for an entry that kept none. */
+  toId: z.string().optional(),
   /** For a delivery's move, the day it was moved to. */
   day: daySchema.optional(),
   /** For a move to another status, the status the record was moved to. */
@@ -74,6 +97,14 @@ export const orderActSchema = z.strictObject({
   outside: z
     .strictObject({ how: z.enum(['counter', 'carrier']), carrier: z.string().optional() })
     .optional(),
+  /** For a carrier or tracking code put right: each that changed, from what to what; a code with no `from` was
+   * added, with no `to` taken off. */
+  mended: z
+    .strictObject({
+      carrier: z.strictObject({ from: z.string(), to: z.string() }).optional(),
+      code: z.strictObject({ from: z.string().optional(), to: z.string().optional() }).optional(),
+    })
+    .optional(),
   /** For the cancel of an order or a delivery, why, as the person gave it. */
   reason: z.string().optional(),
   /** For the cancel of a delivery or the payment of a note that a driver's day closed made: that it was the close, not a press. */
@@ -87,6 +118,7 @@ export type OrderHistoryReply = z.infer<typeof orderHistoryReplySchema>;
 
 const memoSchema = z.looseObject({
   by: z.string(),
+  before: z.unknown().optional(),
   after: z.unknown().optional(),
   outcome: z.enum(['saved', 'refused']).optional(),
   /** Set on the cancel of each delivery a driver's day closed made: the memo says that it was the close. */
@@ -96,7 +128,7 @@ const memoSchema = z.looseObject({
 const givenSchema = z.looseObject({
   request: z.looseObject({
     id: z.string().min(1),
-    driver: z.looseObject({ name: z.string() }),
+    driver: z.looseObject({ id: z.string().min(1).optional(), name: z.string() }),
   }),
 });
 
@@ -132,12 +164,26 @@ const givenOf = (memo: z.infer<typeof memoSchema>) => {
   return given.success ? given.data.request : null;
 };
 
+const driverSchema = z.looseObject({
+  driver: z.looseObject({ id: z.string().min(1), name: z.string() }),
+});
+
+/** The driver a change of driver gave the delivery to, as the memo's record after the act holds it. */
+const driverAfter = (memo: z.infer<typeof memoSchema>) => {
+  const after = driverSchema.safeParse(memo.after);
+  return after.success ? after.data.driver : undefined;
+};
+
 const drivenSchema = z.looseObject({ driver: z.looseObject({ id: z.string() }) });
 
-/** Which delivery an entry of one is about, and whether its own driver, the memo's record's, did it. */
+/** Which delivery an entry of one is about, and whether its own driver, the memo's record's, did it: never for a
+ * change of driver, whose record after holds the new one. */
 const deliveryOf = (entry: ReadEntry, memo: z.infer<typeof memoSchema>) => {
   const after = drivenSchema.safeParse(memo.after);
-  const byDriver = after.success && entry.actorId === personActorId(after.data.driver.id);
+  const byDriver =
+    entry.action !== 'delivery.driver' &&
+    after.success &&
+    entry.actorId === personActorId(after.data.driver.id);
   return {
     ...(entry.targetId === null ? {} : { delivery: entry.targetId }),
     ...(byDriver ? { byDriver: true as const } : {}),
@@ -197,11 +243,44 @@ const outsideAfter = (memo: z.infer<typeof memoSchema>): OrderAct['outside'] => 
     : { how: 'carrier', carrier: outside.carrier };
 };
 
+/** What an `order.carrier` act changed, from the memo's record before it and after. */
+const mendedBy = (memo: z.infer<typeof memoSchema>): OrderAct['mended'] => {
+  const sides = [memo.before, memo.after].map((side) => outsideSchemaOf.safeParse(side));
+  const [was, is] = sides.map((side) =>
+    side.success && side.data.outside?.how === 'carrier' ? side.data.outside : undefined,
+  );
+  if (!was || !is) return undefined;
+  const mended = {
+    ...(was.carrier === is.carrier ? {} : { carrier: { from: was.carrier, to: is.carrier } }),
+    ...(was.code === is.code
+      ? {}
+      : {
+          code: {
+            ...(was.code === undefined ? {} : { from: was.code }),
+            ...(is.code === undefined ? {} : { to: is.code }),
+          },
+        }),
+  };
+  return Object.keys(mended).length === 0 ? undefined : mended;
+};
+
 /** The memo of an entry that stood: none for a refused attempt or a memo in no known shape. */
 const stoodOf = (entry: ReadEntry) => {
   const memo = memoSchema.safeParse(entry.memo);
   return memo.success && memo.data.outcome !== 'refused' ? memo.data : null;
 };
+
+/** Who a line says did it: no name for the account's owner, and the id only where a person did. */
+const doneBy = (entry: ReadEntry, memo: z.infer<typeof memoSchema>) => {
+  const byId = personIdOf(entry.actorId);
+  return {
+    by: entry.actorId === ROOT_ACTOR ? null : memo.by,
+    ...(byId === undefined ? {} : { byId }),
+  };
+};
+
+/** The acts that give an order to a driver, each with a delivery of its own. */
+const GIVES: readonly OrderAction[] = ['order.confirm', 'order.send'];
 
 /** The one line an entry of the order or of one of its deliveries gives, or null for none: a refused
  * attempt, the asking for a photo's address, an act no line names, a memo in no known shape. */
@@ -209,10 +288,9 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
   const action = orderActionSchema.safeParse(entry.action);
   const memo = stoodOf(entry);
   if (!action.success || memo === null) return null;
-  const to =
-    action.data === 'order.confirm' || action.data === 'order.send'
-      ? givenOf(memo)?.driver.name
-      : undefined;
+  const given = GIVES.includes(action.data) ? givenOf(memo) : null;
+  const driver = action.data === 'delivery.driver' ? driverAfter(memo) : given?.driver;
+  if (action.data === 'delivery.driver' && driver === undefined) return null;
   const day = action.data === 'delivery.day' ? movedTo(memo) : undefined;
   if (action.data === 'delivery.day' && day === undefined) return null;
   const status =
@@ -223,6 +301,8 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     return null;
   const outside = action.data === 'order.outside' ? outsideAfter(memo) : undefined;
   if (action.data === 'order.outside' && outside === undefined) return null;
+  const mended = action.data === 'order.carrier' ? mendedBy(memo) : undefined;
+  if (action.data === 'order.carrier' && mended === undefined) return null;
   const reason =
     action.data === 'order.cancel' || action.data === 'delivery.cancel'
       ? reasonOf(memo)
@@ -235,13 +315,20 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     id: entry.id,
     action: action.data,
     at: entry.createdAt,
-    by: entry.actorId === ROOT_ACTOR ? null : memo.by,
+    ...doneBy(entry, memo),
     ...(action.data.startsWith('delivery.') ? deliveryOf(entry, memo) : {}),
+    ...(given === null ? {} : { delivery: given.id }),
     ...(payment === undefined ? {} : { method: payment.method }),
     ...(action.data === 'order.urgent' ? { urgent: urgentAfter(memo) } : {}),
     ...(outside === undefined ? {} : { outside }),
+    ...(mended === undefined ? {} : { mended }),
     ...(reason === undefined ? {} : { reason }),
-    ...(to === undefined ? {} : { to }),
+    ...(action.data === 'delivery.cancel' && reportedFailed(memo.after)
+      ? { failed: true as const }
+      : {}),
+    ...(action.data === 'order.cancel' && cancelledRest(memo.after) ? { rest: true as const } : {}),
+    ...(driver === undefined ? {} : { to: driver.name }),
+    ...(driver?.id === undefined ? {} : { toId: driver.id }),
     ...(day === undefined ? {} : { day }),
     ...(status === undefined ? {} : { status }),
     ...((action.data === 'delivery.cancel' || action.data === 'order.payment') &&
@@ -259,6 +346,12 @@ export function ruleActsOf(entry: ReadEntry): OrderAct[] {
   const memo = stoodOf(entry);
   const ruled = ruledSchema.safeParse(memo);
   if (!action.success || memo === null || !ruled.success) return [];
+  // the delivery a line about one is of: the entry's own, or the one the press gave
+  const delivery = action.data.startsWith('delivery.')
+    ? entry.targetId
+    : GIVES.includes(action.data)
+      ? givenOf(memo)?.id
+      : undefined;
   return ruled.data.moved.flatMap(({ kind, to, rule }) =>
     (kind === 'order' || kind === 'request') && rule !== null
       ? [
@@ -266,8 +359,9 @@ export function ruleActsOf(entry: ReadEntry): OrderAct[] {
             id: `${entry.id}:${rule}`,
             action: action.data,
             at: entry.createdAt,
-            by: entry.actorId === ROOT_ACTOR ? null : memo.by,
+            ...doneBy(entry, memo),
             ruled: { status: to, rule, kind },
+            ...(kind === 'request' && delivery ? { delivery } : {}),
           },
         ]
       : [],
@@ -300,4 +394,31 @@ export function orderActsOf(entries: ReadEntry[]): OrderAct[] {
     if (line !== null) lines.push(line);
   }
   return lines.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+/** The order's own acts that change the delivery live at the time, and those of them that end it. */
+const ENDS: readonly OrderAction[] = ['order.cancel', 'order.reopen', 'order.delivered'];
+const TOUCHES: readonly OrderAction[] = [...ENDS, 'order.correct'];
+
+/** One delivery's part of its order's history (`orderActsOf`, newest first, and so is this): the press that gave it, its own
+ * lines, and what was done to the order while it was the live one and changed it too. The lines of the order alone, and of any other delivery it had, are left out. */
+export function deliveryActsOf(lines: readonly OrderAct[], id: string): OrderAct[] {
+  let live = false;
+  return lines
+    .toReversed()
+    .filter((line) => {
+      if (line.ruled) {
+        if (line.ruled.kind === 'order') return false;
+        return line.delivery === undefined ? live : line.delivery === id;
+      }
+      if (GIVES.includes(line.action)) {
+        if (line.delivery !== undefined) live = line.delivery === id;
+        return line.delivery === id;
+      }
+      if (line.delivery !== undefined) return line.delivery === id;
+      const touched = live && TOUCHES.includes(line.action);
+      if (ENDS.includes(line.action)) live = false;
+      return touched;
+    })
+    .reverse();
 }

@@ -10,13 +10,8 @@ import { TAGS_PER_CALL } from './c-storage';
 import { dayIsValid, numbersGivenSchema, staffSwitchesSchema } from './fields';
 import { idSchema, ULID } from './ids';
 import { permissionLayerSchema } from './permissions';
-import {
-  boxNameSchema,
-  clientCodeSchema,
-  KEPT_CODES,
-  nameSchema,
-  passkeyNameSchema,
-} from './records';
+import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
+import { typedNameSchema, typedPhoneSchema } from './signups';
 
 export const ROUTES = {
   config: '/api/config',
@@ -46,21 +41,30 @@ export const ROUTES = {
   operatorClients: '/api/operator/clients',
   operatorOperators: '/api/operator/operators',
   operatorServices: '/api/operator/services',
+  operatorOwnerPhone: '/api/operator/owner-phone',
   operatorBoxes: '/api/operator/boxes',
   staffSetup: '/api/staff-setup',
   customerSetup: '/api/customer-setup',
   productSetup: '/api/product-setup',
+  /** The root's own fields of orders (the operator's is `clientOrderFieldsRoute`). */
+  orderFields: '/api/order-fields',
+  /** The root's own fields of delivery notes (the operator's is `clientDeliveryFieldsRoute`). */
+  deliveryFields: '/api/delivery-fields',
   /** The root's code format of orders and of delivery requests. */
   orderSetup: '/api/order-setup',
   deliverySetup: '/api/delivery-setup',
   /** The root's statuses, map and rules (the operator's is `clientFlowRoute`). */
   flowSetup: '/api/flow-setup',
+  /** Who presses each step, as the root saves it. */
+  flowPresses: '/api/flow-setup/presses',
   employees: '/api/employees',
   customers: '/api/customers',
   products: '/api/products',
   orders: '/api/orders',
   deliveries: '/api/deliveries',
   reconciliations: '/api/reconciliations',
+  /** The drivers' stored orders (`roundRoutes`). */
+  rounds: '/api/rounds',
 } as const;
 
 /** A list's import, under its own route: the root's, up to a call's rows. */
@@ -108,8 +112,12 @@ export const orderRoutes = {
   seen: (id: string) => `${ROUTES.orders}/${id}/seen`,
   /** The order marked urgent, or not. */
   urgent: (id: string) => `${ROUTES.orders}/${id}/urgent`,
+  /** The values of the company's own fields changed on an order not cancelled. */
+  fields: (id: string) => `${ROUTES.orders}/${id}/fields`,
   /** The order left with no company delivery: at the counter or with an outside carrier. */
   outside: (id: string) => `${ROUTES.orders}/${id}/outside`,
+  /** The carrier's name and tracking code of an order sent and not delivered, put right. */
+  carrier: (id: string) => `${ROUTES.orders}/${id}/carrier`,
   /** An order sent with a carrier marked delivered. */
   outsideDone: (id: string) => `${ROUTES.orders}/${id}/outside-done`,
   /** A waiting delivery note marked delivered by the office, in its driver's place. */
@@ -142,9 +150,27 @@ export const deliveryRoutes = {
   seen: (id: string) => `${ROUTES.deliveries}/${id}/seen`,
   /** The delivery day of a waiting delivery, changed in place. */
   day: (id: string) => `${ROUTES.deliveries}/${id}/day`,
+  /** The driver of a waiting delivery, changed in place. */
+  driver: (id: string) => `${ROUTES.deliveries}/${id}/driver`,
+  /** The memo for the driver of a waiting delivery, changed or taken off. */
+  driverNote: (id: string) => `${ROUTES.deliveries}/${id}/driver-note`,
+  /** The point of a waiting delivery's address. */
+  point: (id: string) => `${ROUTES.deliveries}/${id}/point`,
+  /** The values of the company's own fields changed on a delivery note not cancelled. */
+  fields: (id: string) => `${ROUTES.deliveries}/${id}/fields`,
   photo: (id: string) => `${ROUTES.deliveries}/${id}/photo`,
   /** Asking where the delivery's photo may be sent. */
   photoAddress: (id: string) => `${ROUTES.deliveries}/${id}/photo-address`,
+  /** Saying that an asked photo's picture arrived. */
+  photoSent: (id: string) => `${ROUTES.deliveries}/${id}/photo-sent`,
+};
+
+/** The drivers' stored orders of a delivery day, under `ROUTES.rounds`: they are read in the copy `rounds`. */
+export const roundRoutes = {
+  /** One driver's day put in an order. */
+  order: (day: string) => `${ROUTES.rounds}/${day}/order`,
+  /** One driver's waiting notes of a day given to another driver. */
+  driver: (day: string) => `${ROUTES.rounds}/${day}/driver`,
 };
 
 /** A driver's day closed, under `ROUTES.reconciliations`: a closed day is read in its day's copy. */
@@ -317,12 +343,23 @@ export const CODE_TAKEN = 'code-taken';
  * delivery's day: the app says so in words (`failedWords`). */
 export const DAY_CLOSED = 'day-closed';
 
+/** The detail of the 400 a photo's ask or arrival answers where a delivery that no longer waits holds as
+ * many photos as it may (`PROOF_MAX`). */
+export const PHOTOS_FULL = 'photos-full';
+
 /** The detail of the 413 an add or an import answers when its list holds as much as a list may, told
  * apart by it from a body too large for the call. */
 export const LIST_FULL = 'list-full';
 
-/** The copies a browser keeps, each whole: the lists, `stock`, the products' two figures, and `list-fields`, the own fields of the lists. */
-export const LIST_COPIES = ['staff', 'customers', 'products', 'stock', 'list-fields'] as const;
+/** The copies a browser keeps, each whole: the lists, `stock`, the products' two figures, `list-fields`, the own fields of the lists, and `rounds`, the drivers' stored orders. */
+export const LIST_COPIES = [
+  'staff',
+  'customers',
+  'products',
+  'stock',
+  'list-fields',
+  'rounds',
+] as const;
 type ListCopy = (typeof LIST_COPIES)[number];
 /** The lists kept a day at a time: a copy of each day. */
 export const DAY_COPIES = ['orders', 'deliveries', 'closed-days'] as const;
@@ -364,8 +401,14 @@ export const STAFF_COPY_TAGS = 5;
 const copyVersionSchema = tagSchema
   .or(
     // A list made for a person who is not sent every price or the copy itself: its tag, the sight's letter
-    // (`PRICE_MARKS`) and the letter of a copy read as empty (`WITHHELD_MARK`), each after a dot.
-    z.string().regex(new RegExp(`^${ULID.source.slice(1, -1)}(?:\\.[cn])?(?:\\.w)?$`), 'a version'),
+    // (`PRICE_MARKS`), the letter of a day's orders sent without their own fields (`ORDER_FIELDS_MARK`)
+    // and the letter of a copy read as empty (`WITHHELD_MARK`), each after a dot.
+    z
+      .string()
+      .regex(
+        new RegExp(`^${ULID.source.slice(1, -1)}(?:\\.[cn])?(?:\\.f)?(?:\\.w)?$`),
+        'a version',
+      ),
   )
   .or(
     z
@@ -516,11 +559,16 @@ export type OperatorMeReplyBody = z.input<typeof operatorMeReplySchema>;
 export const createClientRequestSchema = z.strictObject({
   code: clientCodeSchema,
   /** The company's name as made, which is also its first settings' name. */
-  name: nameSchema,
+  name: typedNameSchema,
   /** The owner's full name: she is the company's first person, under `nameSchema`'s rule. */
-  ownerName: nameSchema,
+  ownerName: typedNameSchema,
+  /** The owner's phone, which becomes her sign-in name. Absent is a page left open from before:
+   * the company is then made with none. */
+  ownerPhone: typedPhoneSchema.optional(),
   /** The box the company's records sit on; absent is the home box. */
   box: boxNameSchema.optional(),
+  /** The text of a group's settings file the company starts from, read by `readCompanyFile`, which bounds it. */
+  file: z.string().optional(),
 });
 export type CreateClientRequest = z.infer<typeof createClientRequestSchema>;
 
@@ -634,6 +682,14 @@ export const clientCustomerSetupRoute = (code: string) =>
 export const clientProductSetupRoute = (code: string) =>
   `${ROUTES.operatorClients}/${code}/product-setup`;
 
+/** The route of a client's orders' own fields, as `clientCustomerSetupRoute`'s. */
+export const clientOrderFieldsRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/order-fields`;
+
+/** The route of a client's delivery notes' own fields, as `clientCustomerSetupRoute`'s. */
+export const clientDeliveryFieldsRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/delivery-fields`;
+
 /** A company's staff switches and the tag they were read at. */
 export const staffSwitchesReplySchema = z.strictObject({
   switches: staffSwitchesSchema,
@@ -671,8 +727,25 @@ export type MoveClientReply = z.infer<typeof moveClientReplySchema>;
 
 /** What setting a root's password answers: the password the app made, shown once, or null when the
  * operator typed one, which is never sent back. */
-export const rootPasswordReplySchema = z.strictObject({ made: z.string().nullable() });
+export const rootPasswordReplySchema = z.strictObject({
+  made: z.string().nullable(),
+  /** The owner's sign-in phone, where the company holds one: absent, the account is "root". */
+  ownerPhone: z.string().optional(),
+});
 export type RootPasswordReply = z.infer<typeof rootPasswordReplySchema>;
+
+/** Which companies a phone is the owner's sign-in name of: asked by the operator before a company
+ * is added. In the body, so a phone is never in an address or a log line. */
+export const ownerPhoneRequestSchema = z.strictObject({ phone: typedPhoneSchema });
+export type OwnerPhoneRequest = z.infer<typeof ownerPhoneRequestSchema>;
+
+/** The companies that hold the phone, each by its code and name alone; `whole` is false where some
+ * company could not be read, so a none is then not known to be none. */
+export const ownerPhoneReplySchema = z.strictObject({
+  companies: z.array(z.strictObject({ code: clientCodeSchema, name: z.string() })),
+  whole: z.boolean(),
+});
+export type OwnerPhoneReply = z.infer<typeof ownerPhoneReplySchema>;
 
 /** What a read says in its query when it must not count as use, so that a page left in view does not
  * hold a sign-in open: the operator's status page's timed read each minute, and a copy read because the

@@ -1,6 +1,12 @@
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
-import { customerChoices, customerKeyOf, driverChoices, WALK_IN } from './listChoices';
+import {
+  customerChoices,
+  customerKeyOf,
+  driverChoices,
+  peopleChoices,
+  WALK_IN,
+} from './listChoices';
 
 const buyer = { walkIn: true as const, name: 'Khách', extra: {} };
 const named = DEMO_ORDERS.map(({ customer }) => customer).find((one) => !('walkIn' in one))!;
@@ -44,5 +50,24 @@ describe('the choices a list draws from its records', () => {
       { value: 'c-9', label: 'Chín' },
     ]);
     expect(customerChoices([named], one.id, 'Khách lẻ')).toHaveLength(1);
+  });
+});
+
+describe('a drawer’s choices of people', () => {
+  const held = [{ value: 'a', label: 'An' }];
+  const every = [...held, { value: 'b', label: 'Bình' }];
+  const values = (list: { value: string }[]) => list.map(({ value }) => value);
+
+  it('are those of the days held, and everyone once the draft names other days, the chosen one staying offered', () => {
+    expect(values(peopleChoices(held, every, false, ''))).toEqual(['a']);
+    expect(values(peopleChoices(held, every, true, ''))).toEqual(['a', 'b']);
+    expect(values(peopleChoices(held, every, false, 'b'))).toEqual(['a', 'b']);
+  });
+
+  it('give a person who may not read the list no name of the old days but the one chosen', () => {
+    const two = [...held, { value: 'c', label: 'Chi' }];
+    expect(values(peopleChoices(two, undefined, true, 'c'))).toEqual(['c']);
+    expect(peopleChoices(two, undefined, true, '')).toEqual([]);
+    expect(values(peopleChoices(two, undefined, false, 'b'))).toEqual(['a', 'c']);
   });
 });

@@ -96,6 +96,11 @@
   flex: none;
 }
 
+/* A lead that is part of what the row says stands on the name's first line. */
+.leadFirst {
+  align-self: flex-start;
+}
+
 .text {
   display: flex;
   flex: 1;
@@ -103,13 +108,12 @@
   min-width: 0;
 }
 
+/* A name wraps and the row grows, never cut. */
 .name {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: var(--mantine-font-size-md);
   font-weight: var(--credo-weight-emphasis);
   line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dim {

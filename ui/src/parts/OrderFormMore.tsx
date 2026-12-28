@@ -1,0 +1,57 @@
+import type { Language } from '@credo/shared';
+import { IconBuilding, IconNote } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { SectionCard } from '../components/organisms/SectionCard';
+import { ICON_SIZES } from '../design-system/tokens';
+import { ownHeld, RecordOwn, type useOwnBoxes } from './RecordOwn';
+
+/** The order form's last two sections, the company's own fields (where it has any) and the note: folds on a phone's edit
+ * of a draft; from 768 each its card, drawn open. */
+export function OrderFormMore({
+  phone,
+  own,
+  note,
+  noteBox,
+}: {
+  phone: boolean;
+  own: ReturnType<typeof useOwnBoxes>;
+  note: string;
+  noteBox: ReactNode;
+}) {
+  const { t, i18n } = useTranslation();
+  const held = ownHeld(own.fields, own.stored, i18n.language as Language);
+  // A draft's edit on a phone keeps its sections folded, a refused one opening; each grey line says what is held.
+  // (A new order on a phone is filled by stages and draws none of this.)
+  if (phone)
+    return (
+      <>
+        {own.fields.length > 0 && (
+          <SectionCard
+            fold="own"
+            title={t('own.title')}
+            line={held.map(({ value }) => value).join(', ')}
+            failed={own.refused.length > 0 || own.tooLong}
+          >
+            <RecordOwn own={own} bare />
+          </SectionCard>
+        )}
+        <SectionCard fold="note" title={t('orders.note')} line={note}>
+          {noteBox}
+        </SectionCard>
+      </>
+    );
+  // From 768 a section is its card, drawn open, its icon in the head as the others'.
+  return (
+    <>
+      {own.fields.length > 0 && (
+        <SectionCard record icon={<IconBuilding size={ICON_SIZES.inline} />} title={t('own.title')}>
+          <RecordOwn own={own} bare />
+        </SectionCard>
+      )}
+      <SectionCard record icon={<IconNote size={ICON_SIZES.inline} />} title={t('orders.note')}>
+        {noteBox}
+      </SectionCard>
+    </>
+  );
+}

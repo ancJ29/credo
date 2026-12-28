@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHECK_EVERY_MS } from '../../copies';
 import { choose, named } from '../../../tests/choose';
 import { daysRead } from '../../../tests/deliveries';
+import { pickRow, pressBox, sheetOf } from '../../../tests/pickSheet';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { changeOrders, orderDocsOn } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
@@ -189,17 +190,26 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
     expect(button(words.orders.saveDraft).disabled).toBe(true);
   });
 
-  it('a chosen name in the box shows the whole list', async () => {
-    const user = userEvent.setup({ delay: null });
-    atWidth('phone');
-    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
-    const box = await customerBox();
-    await choose(user, box, named(FIRST));
-    await user.click(box);
-
-    const list = await screen.findByRole('listbox');
-    expect(within(list).getAllByRole('option').length).toBeGreaterThan(2);
-  });
+  it.each(['wide', 'phone'] as const)(
+    'at %s: a chosen name in the box shows the whole list',
+    async (width) => {
+      const user = userEvent.setup({ delay: null });
+      atWidth(width);
+      openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+      if (width === 'wide') {
+        const box = await customerBox();
+        await choose(user, box, named(FIRST));
+        await user.click(box);
+        const list = await screen.findByRole('listbox');
+        expect(within(list).getAllByRole('option').length).toBeGreaterThan(2);
+        return;
+      }
+      await pickRow(user, words.orders.customer, named(FIRST));
+      await user.click(await pressBox(words.orders.customer));
+      const sheet = await sheetOf(words.orders.customer);
+      expect(sheet.getAllByRole('radio').length).toBeGreaterThan(2);
+    },
+  );
 
   it('product: a name typed over the product in hand lets it go, so "Thêm vào đơn" waits, and the cross still empties the box', async () => {
     const user = userEvent.setup({ delay: null });
@@ -278,7 +288,7 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
   it('driver: a name typed over the driver chosen lets it go, so "Giao" waits', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
-    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', bareFlow: true });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', confirmed: true });
     const box = await driverBox(user);
     await choose(user, box, named(DRIVER));
     expect(giveSubmit().disabled).toBe(false);
@@ -332,7 +342,7 @@ describe('a product typed and never chosen is not dropped at the save', () => {
 describe('every box of an order says to choose from the list when it is left with a name typed', () => {
   it('customer: the words come as the box is left, go when the box is emptied or a row is chosen, and a customer the list no longer holds shows none', async () => {
     const user = userEvent.setup({ delay: null });
-    atWidth('phone');
+    atWidth('wide');
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
     const box = await customerBox();
     await user.type(box, 'Hưng');
@@ -355,7 +365,7 @@ describe('every box of an order says to choose from the list when it is left wit
   it('driver: a name typed and left says it too, and "Giao" waits', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
-    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', bareFlow: true });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', confirmed: true });
     const box = await driverBox(user);
     await user.type(box, 'Võ');
     await user.tab();
@@ -877,7 +887,7 @@ describe('a walk-in buyer takes the customer’s place', () => {
     });
   }, 30_000);
 
-  it('sends the name alone where nothing else is typed, and a map link only beside an address', async () => {
+  it('holds the save for a map link with no address beside it, and sends the name alone where nothing else is typed', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
     const drawn = openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
@@ -890,6 +900,11 @@ describe('a walk-in buyer takes the customer’s place', () => {
       'https://maps.app.goo.gl/abc',
     );
 
+    await user.click(button(words.orders.saveDraft));
+
+    expect(await screen.findByText(words.places.needsAddress)).toBeTruthy();
+    expect(drawn.api.createOrder).not.toHaveBeenCalled();
+    await user.clear(screen.getByRole('textbox', { name: starting(words.places.link) }));
     await user.click(button(words.orders.saveDraft));
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());

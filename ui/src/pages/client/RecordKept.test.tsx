@@ -179,7 +179,8 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     });
     vi.setSystemTime(Date.now() + 61_000);
     await openRecordPage(customer.name, words.staff.openFull, user);
-    await screen.findAllByRole('heading', { level: 3 });
+    // read from 768 the record is one card
+    await waitFor(() => expect(document.querySelector('[data-part="record-facts"]')).toBeTruthy());
     expect(hasCancel()).toBe(false);
 
     answer();

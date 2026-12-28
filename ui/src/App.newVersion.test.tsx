@@ -120,21 +120,21 @@ describe('a save from a page that is behind, inside a dialog', () => {
         spied.addCustomer.mockRejectedValue(new ApiError(412, true, null, PAGE_BEHIND));
       },
     });
+    // a phone's customer is a pick box: its press opens the sheet of choices, the add at its foot
     await user.click(
-      await screen.findByLabelText(new RegExp(`^${words.orders.customer}`), {
-        selector: 'input, select, textarea',
-      }),
+      await screen.findByRole('button', { name: new RegExp(`^${words.orders.customer}`) }),
     );
     await user.click(
-      await within(await screen.findByRole('listbox')).findByRole('option', {
+      within(await screen.findByRole('dialog')).getByRole('button', {
         name: words.lists.customers.newButton,
       }),
     );
-    const dialog = within(await screen.findByRole('dialog'));
-    await user.type(
-      dialog.getByRole('textbox', { name: new RegExp(`^${words.lists.columns.name}`) }),
-      'Cô Ba',
-    );
+    // the sheet of choices gives way to the window of the new customer
+    const nameBox = await screen.findByRole('textbox', {
+      name: new RegExp(`^${words.lists.columns.name}`),
+    });
+    const dialog = within(nameBox.closest<HTMLElement>('[role="dialog"]')!);
+    await user.type(nameBox, 'Cô Ba');
     await user.click(dialog.getByRole('button', { name: words.lists.customers.create }));
 
     expect(await dialog.findByText(words.newVersion.failed)).toBeTruthy();
@@ -175,11 +175,16 @@ describe('the console’s offer waits while a value is shown once', () => {
   it('a company just made, with its root’s first password', async () => {
     const pageIsOld = open('/operator/clients/new');
     const user = userEvent.setup({ delay: null });
-    await user.type(await screen.findByLabelText(labelled(words.operator.code)), 'minh-phat');
-    await user.type(screen.getByLabelText(labelled(words.operator.companyName)), 'Minh Phát');
+    await user.type(
+      await screen.findByLabelText(labelled(words.operator.companyName)),
+      'Minh Phát',
+    );
+    await user.type(screen.getByLabelText(labelled(words.operator.ownerPhone)), '0903123456');
     await user.type(screen.getByLabelText(labelled(words.operator.ownerName)), 'Hoa');
     await user.click(screen.getByRole('button', { name: words.operator.make }));
-    await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle });
+    await screen.findByRole('dialog', {
+      name: new RegExp(words.operator.madeTitle.replace('{{name}}', 'Minh Phát')),
+    });
     await shownOnce(pageIsOld);
   });
 
@@ -191,7 +196,7 @@ describe('the console’s offer waits while a value is shown once', () => {
       'hoa-sen',
     );
     await user.click(screen.getByRole('button', { name: words.operator.rootSet }));
-    await screen.findByLabelText(words.operator.rootMadePassword);
+    await screen.findByRole('textbox', { name: words.invite.message });
     await shownOnce(pageIsOld);
   });
 

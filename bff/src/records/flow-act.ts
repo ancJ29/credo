@@ -21,6 +21,7 @@ import { HttpError } from '../errors';
 import { newId } from '../ids';
 import type { Who } from '../routes/request';
 import { actorFrom } from './actor';
+import type { Asked } from './asked';
 import { listOf } from './filed';
 import { STOCK_LIST, stockMovesOf } from './stock';
 import { type Doc, type Lookup, part, type WholeList } from './whole';
@@ -58,13 +59,15 @@ export const stampOf = (who: Who, at: number, today: number): Stamp => ({
  * engine wrote. What the engine refuses is a 409 `flow:<reason>` and nothing is written. Pass `fresh` to
  * `changeAll`: each try asks the engine again. Two parts come after the act's own, so that no caller's
  * answers move: the company's stock list and the day's changes of it; what the engine says its records'
- * goods did is folded into the figures and filed as one change a record, in the same write.
+ * goods did is folded into the figures and filed as one change a record, in the same write. `asked` is why
+ * the press may run (`mustPress`, `ownDriver`, `byItself`): a route that did not ask has none to hand.
  */
 export function flowAct(
   config: FlowConfig,
   targets: FlowTarget[],
   presses: (lookup: Lookup) => FlowPress[],
   stamp: Stamp,
+  _asked: Asked,
 ) {
   let ran: Extract<FlowResult, { writes: unknown }> | undefined;
   let stock: { stock: Stock[]; moves: StockMove[] } | undefined;

@@ -1,22 +1,28 @@
-import type { DeliveryRequest, FlowColour, FlowIcon } from '@credo/shared';
-import { toCollectOf } from '@credo/shared';
-import { Anchor, Group } from '@mantine/core';
+import { type DeliveryRequest, type FlowColour, type FlowIcon, pointOf } from '@credo/shared';
+import { Anchor, Group, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { DataTable } from '../components/molecules/DataTable';
 import type { CodesNow } from '../codeNow';
 import { lineParts } from '../lineParts';
-import { useCollectWords } from '../number';
+import { useCollectWords, toCollectShown } from '../number';
 import { plainPress, useQuick } from '../quick';
 import { isLate, isUrgent } from '../deliveryMarks';
+import { TYPE } from '../design-system/tokens';
+import type { Stops } from '../stops';
 import { DeliverySheet } from './DeliverySheet';
+import type { NoteFields } from './NoteOwn';
 import { StatusMarked } from './StatusMarked';
 import { NoteMark } from '../components/atoms/NoteMark';
+import { StopNumber } from '../components/atoms/StopNumber';
 import { StatusBadge } from '../components/atoms/StatusBadge';
-import { addressOf, mapUrlOf } from './OrderParts';
+import { addressOf, mapOf, mapUrlOf } from './OrderParts';
 import { MapLink } from '../components/atoms/MapLink';
 import classes from './DayDeliveries.module.css';
+import { PersonName } from '../components/atoms/PersonName';
+import type { PageProps } from '../page';
+import { customerPathFor, orderPathFor, staffPathFor } from './personPaths';
 
 /** A delivery request's own page: the office's, or the driver's (`own`). The id says the day it was made, which finds it. */
 export const deliveryPath = ({ id }: { id: string }, own = false) =>
@@ -32,6 +38,16 @@ export const deliveriesAddress = (day: string, to?: string) =>
   to !== undefined && to > day
     ? `/deliveries?${DAY_KEY}=${day}&${TO_KEY}=${to}`
     : `/deliveries?${DAY_KEY}=${day}`;
+
+/** The sort page's address: the driver (their id) and the day, each only once chosen. */
+export const DRIVER_KEY = 'driver';
+export const sortAddress = (driver?: string, day?: string) => {
+  const query = new URLSearchParams({
+    ...(driver === undefined ? {} : { [DRIVER_KEY]: driver }),
+    ...(day === undefined ? {} : { [DAY_KEY]: day }),
+  }).toString();
+  return query === '' ? '/deliveries/sort' : `/deliveries/sort?${query}`;
+};
 
 /** A driver's day, where its close is: the page of that driver's notes of a delivery day. */
 export const driverDayPath = (day: string, driverId: string) =>
@@ -50,7 +66,13 @@ export function useDeliveryQuick(
     icon,
     prices = true,
     collects = true,
+    user,
+    fields,
   }: {
+    /** Who reads: the view's names are links for whoever may open them. */
+    user?: PageProps['user'];
+    /** The own fields a note reads (`useNoteFields`). */
+    fields: NoteFields;
     own?: boolean;
     /** Draw the goods' prices and amounts, and the sum to collect: off for a person who is not drawn them. */
     prices?: boolean;
@@ -58,12 +80,14 @@ export function useDeliveryQuick(
     word?: (request: DeliveryRequest) => string | undefined;
     colour?: (request: DeliveryRequest) => FlowColour | undefined;
     icon?: (request: DeliveryRequest) => FlowIcon | undefined;
-  } = {},
+  },
 ): { open: (id: string) => void; sheet: ReactNode } {
   const navigate = useNavigate();
   const { shown, open, close } = useQuick(requests, ({ id }) => id);
   const sheet = shown && (
     <DeliverySheet
+      user={user}
+      fields={fields}
       own={own}
       codes={codes}
       prices={prices}
@@ -143,7 +167,13 @@ export function DeliveryTable({
   today,
   onQuick,
   pills,
+  user,
+  stops,
 }: {
+  /** The driver's round, where these are one driver's notes and the company has one: each number's stop before it. */
+  stops?: Stops | null | undefined;
+  /** Who reads: the customer, the driver and the order are links to their pages for whoever may open them; left out, words. */
+  user?: PageProps['user'];
   requests: readonly DeliveryRequest[];
   cells: readonly Cell[];
   label?: string;
@@ -153,7 +183,7 @@ export function DeliveryTable({
   colour?: (request: DeliveryRequest) => FlowColour | undefined;
   /** The company's own icon for where a delivery stands, where it has one. */
   icon?: (request: DeliveryRequest) => FlowIcon | undefined;
-  /** Today's day: the state is drawn with "Trễ" and "Gấp" where they hold. */
+  /** Today's day: the state is drawn with "Quá hạn" and "Gấp" where they hold. */
   today: string;
   onQuick: (id: string) => void;
   /** The marks are drawn as `NoteMark`'s solid pills after the badge; left out, the tags as before. */
@@ -162,20 +192,42 @@ export function DeliveryTable({
   const { t } = useTranslation();
   const collectWords = useCollectWords();
   const drawn = (request: DeliveryRequest): Record<Cell, ReactNode> => ({
-    driver: request.driver.name,
-    customer: request.customer.name,
+    driver: (
+      <PersonName
+        quiet
+        name={request.driver.name}
+        to={user && staffPathFor(user, request.driver.id)}
+      />
+    ),
+    customer: (
+      <PersonName
+        quiet
+        name={request.customer.name}
+        to={user && customerPathFor(user, request.customer)}
+      />
+    ),
     address: (
       <>
         {addressOf(request)}
-        {addressOf(request) !== '' && mapUrlOf(request) !== '' && (
-          <div onClick={(event) => event.stopPropagation()}>
-            <MapLink url={mapUrlOf(request)} />
-          </div>
-        )}
+        {stops?.noPlace(request) && <Text {...TYPE.caption}>{t('stops.noPlace')}</Text>}
+        {stops?.notYet(request) && <Text {...TYPE.caption}>{t('stops.notYet')}</Text>}
+        {/* a link where the note holds one or a pinned point, never a search made up from the words */}
+        {addressOf(request) !== '' &&
+          (mapUrlOf(request) !== '' || pointOf(request.customer.extra) !== undefined) && (
+            <div onClick={(event) => event.stopPropagation()}>
+              <MapLink url={mapOf(request.customer.extra)} />
+            </div>
+          )}
       </>
     ),
-    order: request.order.number,
-    total: collectWords(toCollectOf(request)) ?? '',
+    order: (
+      <PersonName
+        quiet
+        name={request.order.number}
+        to={user && orderPathFor(user, request.order.id)}
+      />
+    ),
+    total: collectWords(toCollectShown(request)) ?? '',
     state: (
       <Marked
         request={request}
@@ -198,19 +250,31 @@ export function DeliveryTable({
       ]}
       rows={requests.map((request) => {
         const says = drawn(request);
+        const slot = stops?.slot(request);
+        const number = (
+          <Anchor
+            key="number"
+            component={Link}
+            to={deliveryPath(request)}
+            underline="never"
+            className={classes.number}
+            data-note={stops ? request.id : undefined}
+            onClick={plainPress(() => onQuick(request.id))}
+          >
+            {request.number}
+          </Anchor>
+        );
         return {
           key: request.id,
           cells: [
-            <Anchor
-              key="number"
-              component={Link}
-              to={deliveryPath(request)}
-              underline="never"
-              className={classes.number}
-              onClick={plainPress(() => onQuick(request.id))}
-            >
-              {request.number}
-            </Anchor>,
+            slot ? (
+              <Group key="number" gap={8} wrap="nowrap">
+                <StopNumber n={slot.n} />
+                {number}
+              </Group>
+            ) : (
+              number
+            ),
             ...cells.map((cell) => says[cell]),
           ],
         };

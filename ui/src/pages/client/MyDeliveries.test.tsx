@@ -70,6 +70,11 @@ const movedWords = (day: string) =>
 /** The card of a request in the list, by its number. */
 const cardOf = (number: string) =>
   screen.getByText(number).closest<HTMLElement>('[data-testid="driver-card"]')!;
+/** A row's number where the row says its day too: the dot ends the number's piece. */
+const dated = (number: string) => `${number} ·`;
+/** The way back the page draws, apart from the menu's own link of the same name. */
+const wayBack = () =>
+  within(screen.getByRole('main')).getByRole('link', { name: words.myDeliveries.back });
 const tabs = () => screen.findAllByRole('tab');
 /** A tab of the driver's page: its word, then its count pill. */
 const tab = (word: string, count: number) => screen.getByRole('tab', { name: `${word}${count}` });
@@ -184,7 +189,11 @@ describe('My deliveries', () => {
     expect(done.map((card) => openOf(card).getAttribute('href'))).not.toContain(at(old));
     const days = [...new Set(recent('delivered').map((one) => one.day))].sort().reverse();
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(
-      days.map((one) => shownDay(one, 'en')),
+      days.map((one) => {
+        const shown = shownDay(one, 'en');
+        if (one === DEMO_TODAY) return `${words.orders.dayToday} · ${shown}`;
+        return one === addDays(DEMO_TODAY, -1) ? `${words.orders.dayYesterday} · ${shown}` : shown;
+      }),
     );
     expect(screen.getAllByText(/^\d+ notes?$/).map((one) => one.textContent)).toEqual(
       days.map((one) =>
@@ -229,7 +238,7 @@ describe('My deliveries', () => {
       as: TUNG,
       override: (spied) => holdRequests(spied, [late, today, tomorrow, later]),
     });
-    await screen.findByText(late.number);
+    await screen.findByText(dated(late.number));
     const heads = screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
     expect(heads).toEqual([
       words.orders.late,
@@ -238,8 +247,9 @@ describe('My deliveries', () => {
       words.myDeliveries.later,
     ]);
     expect(screen.getAllByText(words.orders.notesOf.replace('{{n}}', '1'))).toHaveLength(4);
+    // the late and the later groups hold more than one day, so their rows say which
     const card = (one: { number: string }) =>
-      screen.getByText(one.number).closest<HTMLElement>('[data-testid="driver-card"]')!;
+      cardOf(one === late || one === later ? dated(one.number) : one.number);
     expect(within(card(late)).getByText(words.orders.late)).toBeTruthy();
     expect(within(card(today)).getByText(words.orders.urgent)).toBeTruthy();
     expect(within(card(tomorrow)).queryByText(words.orders.late)).toBeNull();
@@ -251,7 +261,7 @@ describe('My deliveries', () => {
     await userEvent.click(filterDay(words.myDeliveries.allDays));
     await userEvent.click(await screen.findByRole('radio', { name: words.orders.late }));
     await waitFor(() => expect(screen.queryByText(today.number)).toBeNull());
-    expect(screen.getByText(late.number)).toBeTruthy();
+    expect(screen.getByText(dated(late.number))).toBeTruthy();
     expect(screen.queryByText(tomorrow.number)).toBeNull();
     await userEvent.click(filterDay(words.orders.late));
     await userEvent.click(await screen.findByRole('radio', { name: words.myDeliveries.allDays }));
@@ -262,7 +272,7 @@ describe('My deliveries', () => {
         .getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.getByText(today.number)).toBeTruthy();
-    expect(screen.queryByText(late.number)).toBeNull();
+    expect(screen.queryByText(dated(late.number))).toBeNull();
     // the tab's count stays the whole
     expect(tab(flowWord('request', 'waiting'), 4)).toBeTruthy();
   });
@@ -272,7 +282,7 @@ describe('My deliveries', () => {
     const done = await screen.findAllByTestId('driver-card');
     for (const card of done) {
       expect(within(card).queryByText(words.orders.state.delivered)).toBeNull();
-      expect(within(card).queryByText(/^·/)).toBeNull();
+      expect(within(card).queryByText(/^due /)).toBeNull();
     }
     document.body.innerHTML = '';
 
@@ -286,7 +296,7 @@ describe('My deliveries', () => {
       override: (spied) => holdRequests(spied, [tomorrow]),
     });
     await screen.findByText(tomorrow.number);
-    expect(within(cardOf(tomorrow.number)).queryByText(/^·/)).toBeNull();
+    expect(within(cardOf(tomorrow.number)).queryByText(/^due /)).toBeNull();
   });
 
   it('says on a row of an earlier day from when it is, and puts an urgent note before the others of its group', async () => {
@@ -311,14 +321,14 @@ describe('My deliveries', () => {
     await cardsOn();
 
     const numbers = screen.getAllByText(/^GH-9003/).map((one) => one.textContent);
-    expect(numbers).toEqual([old.number, urgent.number, plain.number]);
+    expect(numbers).toEqual([dated(old.number), urgent.number, plain.number]);
     const day = `${old.day.slice(8)}/${old.day.slice(5, 7)}`;
     expect(
-      within(cardOf(old.number)).getByText(
-        `· ${words.myDeliveries.sinceShort.replace('{{date}}', day)}`,
+      within(cardOf(dated(old.number))).getByText(
+        words.myDeliveries.sinceShort.replace('{{date}}', day),
       ),
     ).toBeTruthy();
-    expect(within(cardOf(plain.number)).queryByText(/^·/)).toBeNull();
+    expect(within(cardOf(plain.number)).queryByText(/^due /)).toBeNull();
   });
 
   it('from 768 draws the days’ radios in a popover under the button, and on a phone in the sheet', async () => {
@@ -441,8 +451,8 @@ describe('My deliveries', () => {
 
     const letGo = opened('late');
     expect(await screen.findByText(waiting.number)).toBeTruthy();
-    expect(screen.getByText(earlier.number)).toBeTruthy();
-    expect(screen.queryByText(oldest.number)).toBeNull();
+    expect(screen.getByText(dated(earlier.number))).toBeTruthy();
+    expect(screen.queryByText(dated(oldest.number))).toBeNull();
     // the list is drawn and says it grows, how far back it is read
     expect((await screen.findByRole('status')).textContent).toContain(
       words.madeDays.growing
@@ -450,19 +460,19 @@ describe('My deliveries', () => {
         .replace('{{day}}', '1 Nov 2026'),
     );
     letGo();
-    expect(await screen.findByText(oldest.number)).toBeTruthy();
+    expect(await screen.findByText(dated(oldest.number))).toBeTruthy();
     // the earlier days' waiting requests, the oldest day first
     expect((await screen.findAllByText(/^GH-9000/)).map((one) => one.textContent)).toEqual([
-      oldest.number,
-      tie.number,
-      earlier.number,
+      dated(oldest.number),
+      dated(tie.number),
+      dated(earlier.number),
     ]);
     await wholeLine();
     expect(screen.queryByTestId('copy-failed')).toBeNull();
     document.body.innerHTML = '';
 
     opened('failed');
-    expect(await screen.findByText(earlier.number)).toBeTruthy();
+    expect(await screen.findByText(dated(earlier.number))).toBeTruthy();
     // the reading stopped at the first day of the second batch: its press is there, and no "none"
     await userEvent.click(await screen.findByRole('button', { name: words.common.retry }));
     expect(
@@ -472,7 +482,7 @@ describe('My deliveries', () => {
           .replace('{{day}}', '1 Nov 2026'),
       ),
     ).toBeTruthy();
-    expect(screen.queryByText(oldest.number)).toBeNull();
+    expect(screen.queryByText(dated(oldest.number))).toBeNull();
     expect(screen.queryByText(words.myDeliveries.tabEmpty)).toBeNull();
   });
 });
@@ -481,9 +491,7 @@ describe('a request’s address', () => {
   it('names none where it is no delivery’s id, or the address of before with the day in it, and asks no list', async () => {
     const drawn = openApp(`/my-deliveries/${demoId(999)}`, { as: TUNG });
     expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.myDeliveries.back }).getAttribute('href')).toBe(
-      '/my-deliveries',
-    );
+    expect(wayBack().getAttribute('href')).toBe('/my-deliveries');
     expect(daysRead(drawn.api)).toEqual([]);
     drawn.unmount();
 
@@ -566,9 +574,7 @@ describe('a request opened on the phone', () => {
     for (const id of [newFiledId('deliveries', DEMO_TODAY, demoId(999)), another.id]) {
       const drawn = openApp(at({ day: DEMO_TODAY, id }), { as: TUNG });
       expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
-      expect(screen.getByRole('link', { name: words.myDeliveries.back }).getAttribute('href')).toBe(
-        '/my-deliveries',
-      );
+      expect(wayBack().getAttribute('href')).toBe('/my-deliveries');
       expect(screen.queryByText(another.number)).toBeNull();
       drawn.unmount();
     }
@@ -581,7 +587,7 @@ describe('a request opened on the phone, as a card', () => {
     openApp(at(waiting), { as: TUNG });
 
     expect(await numbered(waiting.number)).toBeTruthy();
-    const bar = screen.getByRole('link', { name: words.myDeliveries.back });
+    const bar = wayBack();
     expect(bar.getAttribute('href')).toBe('/my-deliveries');
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
     expect(screen.getByText(words.myDeliveries.forToday.replace('{{date}}', '04/11'))).toBeTruthy();
@@ -598,39 +604,32 @@ describe('a request opened on the phone, as a card', () => {
     }
   });
 
-  it('a delivered one opens its proof with no fold, and the way back to the list', async () => {
+  it('a delivered one of an open day opens its proof with no fold, and a quiet press for a photo forgotten beside the way back', async () => {
     atWidth('phone');
     openApp(at(delivered), { as: TUNG });
 
     expect(await numbered(delivered.number)).toBeTruthy();
-    expect(screen.getByText(words.myDeliveries.done)).toBeTruthy();
+    expect(screen.getByText(new RegExp(words.orders.deliveredAt.split('{{')[0]))).toBeTruthy();
     expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.orders.proofTitle })).toBeNull();
-    expect(screen.getByRole('link', { name: words.myDeliveries.toList }).getAttribute('href')).toBe(
-      '/my-deliveries',
-    );
-    // a finished note has that one way back: no arrow beside it
-    expect(screen.queryByRole('link', { name: words.myDeliveries.back })).toBeNull();
+    expect(screen.getByRole('button', { name: words.myDeliveries.addPhoto })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
   });
 
-  it('says when a delivered note was delivered in its box, and only that it is where the time was not kept', async () => {
+  it('says when a delivered note was delivered beside its badge, and only that it is where the time was not kept', async () => {
     atWidth('phone');
     openApp(at(delivered), { as: TUNG });
-    const box = (await screen.findByText(words.myDeliveries.done)).closest<HTMLElement>(
-      '[data-part="status-box"]',
-    )!;
-    expect(box.getAttribute('data-state')).toBe('delivered');
-    expect(within(box).getByText(/^Delivered at \d/)).toBeTruthy();
+    expect(
+      (await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0]))).textContent,
+    ).toMatch(/^Delivered at \d/);
     document.body.innerHTML = '';
 
     openApp(at(delivered), {
       as: TUNG,
       override: (spied) => holdRequests(spied, [{ ...delivered, deliveredAt: undefined }]),
     });
-    const bare = (await screen.findByText(words.myDeliveries.done)).closest<HTMLElement>(
-      '[data-part="status-box"]',
-    )!;
-    expect(within(bare).getByText(words.orders.state.delivered)).toBeTruthy();
+    expect(await screen.findByText(words.orders.state.delivered)).toBeTruthy();
+    expect(screen.queryByText(new RegExp(words.orders.deliveredAt.split('{{')[0]))).toBeNull();
   });
 
   it('marks an urgent waiting request “Gấp” beside its number, and says there is nothing to collect where the total is nothing', async () => {
@@ -761,7 +760,9 @@ describe('Delivered', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
+    ).toBeTruthy();
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledTimes(4);
     expect(drawn.api.putPhoto).toHaveBeenCalledTimes(4);
     const ids = vi.mocked(drawn.api.askPhotoAddress).mock.calls.map(([, ask]) => ask.id);
@@ -794,6 +795,8 @@ describe('Delivered', () => {
       takenAt: shot,
       // a file chosen from 768, never a camera's shot: no place goes with it
       source: 'file',
+      // the page says afterwards that the picture arrived
+      confirm: true,
     });
     expect(drawn.api.putPhoto).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(
@@ -805,7 +808,9 @@ describe('Delivered', () => {
       version,
       photos: [expect.any(String) as string],
     });
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
+    ).toBeTruthy();
     expect(screen.getByText(words.orders.state.delivered)).toBeTruthy();
     // the photo is read back from the request's own route, and nothing is left to press
     const proof = await screen.findByRole('img', {
@@ -823,7 +828,8 @@ describe('Delivered', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
-    expect(screen.queryByLabelText(words.myDeliveries.photoField)).toBeNull();
+    // nothing is left to do: only the quiet press for a photo forgotten
+    expect(await screen.findByRole('button', { name: words.myDeliveries.addPhoto })).toBeTruthy();
     // the list now holds it among the delivered
     await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.toList }));
     const cards = await cardsOn();
@@ -853,11 +859,12 @@ describe('Delivered, when it goes wrong', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.myDeliveries.cancelledTitle);
-    expect(screen.getByText(words.orders.state.cancelled)).toBeTruthy();
+    expect(await screen.findByText(words.orders.state.cancelled)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
     expect(screen.queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
-    expect(drawn.api.getDeliveryPhoto).not.toHaveBeenCalled();
+    // the photo arrived before the refusal: none is held, and the cancelled note's photos are read
+    expect(screen.queryByText(words.myDeliveries.notSent.replace('{{count}}', '1'))).toBeNull();
+    await waitFor(() => expect(drawn.api.getDeliveryPhoto).toHaveBeenCalledWith(waiting.id));
   });
 
   it('A send that fails says so, keeps the photo on the phone, and sends it again on a tap', async () => {
@@ -868,7 +875,7 @@ describe('Delivered, when it goes wrong', () => {
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      `${words.myDeliveries.unsent}${words.myDeliveries.unsentText}`,
+      `${words.myDeliveries.notReported}${words.myDeliveries.unsentAgain}`,
     );
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
@@ -881,7 +888,9 @@ describe('Delivered, when it goes wrong', () => {
       version,
       photos: [expect.any(String) as string],
     });
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
+    ).toBeTruthy();
   });
 
   it('A request whose delivery day was closed meanwhile is refused with the words that send the driver to the office, and the photo stays on the phone', async () => {
@@ -894,7 +903,9 @@ describe('Delivered, when it goes wrong', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.myDeliveries.dayClosed);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `${words.myDeliveries.notReported}${words.myDeliveries.dayClosed}`,
+    );
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
   });
@@ -907,8 +918,10 @@ describe('Delivered, when it goes wrong', () => {
 
       await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
+      // the network is named only where no answer came
       expect((await screen.findByRole('alert')).textContent, cue).toBe(
-        `${words.myDeliveries.unsent}${words.myDeliveries.unsentText}`,
+        words.myDeliveries.notReported +
+          words.myDeliveries[cue.endsWith('silent') ? 'unsentText' : 'unsentAgain'],
       );
       expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
       expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
@@ -916,7 +929,9 @@ describe('Delivered, when it goes wrong', () => {
 
       await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.resend }));
 
-      expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+      expect(
+        await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
+      ).toBeTruthy();
       expect(drawn.api.askPhotoAddress).toHaveBeenCalledTimes(2);
       expect(drawn.api.putPhoto).toHaveBeenCalledTimes(2);
       expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.id, {
@@ -1023,12 +1038,22 @@ describe('Delivered, when it goes wrong', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.myDeliveries.cancelledTitle);
+    expect(await screen.findByText(words.orders.state.cancelled)).toBeTruthy();
+    // the photo never went: it is still held, said so, with its own press to send it, named under the title
+    expect(
+      screen
+        .getByText(words.myDeliveries.notSent.replace('{{count}}', '1'))
+        .closest('[role=alert]')!.textContent,
+    ).toBe(words.myDeliveries.notSent.replace('{{count}}', '1') + words.myDeliveries.unsentAgain);
+    expect(screen.getByRole('img', { name: words.myDeliveries.photoAltAny })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.myDeliveries.resend })).toBeTruthy();
     expect(drawn.api.putPhoto).not.toHaveBeenCalled();
     expect(drawn.api.deliver).not.toHaveBeenCalled();
   });
 
   it('A request sent, the page left and opened again with the read held back, shows it delivered', async () => {
+    // a tablet: the list's panel there leads to the page
+    atWidth('rows');
     const drawn = openApp('/my-deliveries', { as: TUNG });
     const openFromTheList = async () => {
       await cardsOn();
@@ -1045,7 +1070,9 @@ describe('Delivered, when it goes wrong', () => {
     await openFromTheList();
     await take();
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
+    ).toBeTruthy();
 
     drawn.api.deliveriesCopy.mockImplementation(() => new Promise(() => {}));
     await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.toList }));

@@ -1,0 +1,40 @@
+/* The box that adds a line: its ground parts it from the lines the order holds. */
+.box {
+  background: var(--credo-surface-sunken);
+}
+
+/* The product's box takes the free width of its line, a whole line where the quantity does not stand beside it; what
+   the chosen product still lacks stands right under it (`QuantityBox` places the two where they share a column). */
+.product,
+.unpicked {
+  flex: 1 1 100%;
+}
+
+.unpicked {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+}
+
+/* Where the two share a column each, a wrong quantity's words stand under its box, and what the product lacks steps
+   below their line, so that the two are never read as one (the width is `QuantityBox`'s). */
+@container (min-width: 38rem) {
+  .unpicked[data-under-says] {
+    margin-top: var(--mantine-spacing-lg);
+  }
+}
+
+/* The product's box keeps its name for a screen reader; the box's title says it to the eye. */
+.product label {
+  position: absolute;
+  width: var(--credo-px-1);
+  height: var(--credo-px-1);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* On a narrow line the quantity’s box gives the room, never a press. */
+.box button {
+  flex-shrink: 0;
+}

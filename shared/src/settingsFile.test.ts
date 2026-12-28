@@ -7,8 +7,9 @@ import {
   type CustomField,
   type StaffSwitches,
 } from './fields';
-import { DEMO_OWN_STATUSES } from './demo';
-import { demoKindOf } from './demo-kinds';
+import { DEMO_OWN_LINE } from './demo';
+import { DEFAULT_LINE, type Line } from './line';
+import type { FlowConfig } from './flow-config';
 import { DEFAULT_FLOW } from './orders-flow';
 import { PERMISSIONS, commonLayer, type PermissionLayer, resolvePermissions } from './permissions';
 import { keptSetupParts, type StaffSetup } from './staff';
@@ -16,7 +17,10 @@ import type { SignInMethods } from './sign-in-methods';
 import {
   type ClientConfiguration,
   type FileUnit,
+  filePressesOf,
   mergeFields,
+  mergePresses,
+  pressesProblems,
   mergeStaff,
   pictureCopies,
   picturesAgainst,
@@ -30,6 +34,7 @@ import {
   settingsFileOf,
   staffPartsOf,
 } from './settingsFile';
+import { withKeptPeople } from './presses';
 
 const config: TenantConfig = {
   name: 'Minh Phát',
@@ -87,7 +92,9 @@ const whole: ClientConfiguration = {
   numbering: { prefix: 'NV-', digits: 3 },
   customerFields: [plate],
   productFields: [{ ...plate, key: 'brand' }],
-  flow: DEMO_OWN_STATUSES,
+  orderFields: [{ ...plate, key: 'channel', inList: false, onNote: true }],
+  deliveryFields: [{ ...plate, key: 'crates', inList: false }],
+  line: DEMO_OWN_LINE,
   pictures: {
     logo: '/api/pictures/minh-phat/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW001',
     'logo-on-colour': null,
@@ -99,17 +106,17 @@ const whole: ClientConfiguration = {
 type Parsed = { format: string; version: number; company: string; settings: TenantConfig };
 
 describe('the settings file', () => {
-  it('a copy holds the format’s name, version 4, the company’s code and the settings in the schema’s order, with two-space indents and a final newline; it holds no version tag, id or time, so two copies of unchanged settings are the same bytes', () => {
+  it('a copy holds the format’s name, version 5, the company’s code and the settings in the schema’s order, with two-space indents and a final newline; it holds no version tag, id or time, so two copies of unchanged settings are the same bytes', () => {
     const text = settingsFileOf({ settings: config }, 'minh-phat');
 
     expect(SETTINGS_FILE_FORMAT).toBe('credo-settings');
-    expect(SETTINGS_FILE_VERSION).toBe(4);
+    expect(SETTINGS_FILE_VERSION).toBe(5);
     expect(text.endsWith('}\n')).toBe(true);
     expect(text.startsWith('{\n  "format"')).toBe(true);
     const file = JSON.parse(text) as Parsed;
     expect(Object.keys(file)).toEqual(['format', 'version', 'company', 'settings']);
     expect(file.format).toBe('credo-settings');
-    expect(file.version).toBe(4);
+    expect(file.version).toBe(5);
     expect(file.company).toBe('minh-phat');
     expect(Object.keys(file.settings)).toEqual([
       'name',
@@ -186,6 +193,67 @@ describe('the settings file', () => {
     ).toBe(true);
   });
 
+  it.each(['failReasons', 'cancelReasons'] as const)(
+    'leaves the company’s own %s where a file names none',
+    (field) => {
+      const held = { ...config, [field]: ['Sai hàng'] };
+      expect(settingsAfterFile(config, held)).toEqual(held);
+      expect(settingsAfterFile({ ...config, [field]: [] }, held)[field]).toEqual([]);
+    },
+  );
+
+  it('leaves the company’s shop’s place where a file names none, and copies no key where it has none', () => {
+    const shopPlace = { address: '12 Nguyễn Trãi', lat: 10.86, lng: 106.63 };
+    const held = { ...config, shopPlace };
+    expect(settingsAfterFile(config, held)).toEqual(held);
+    const other = { ...config, shopPlace: { ...shopPlace, lat: 11 } };
+    expect(settingsAfterFile(other, held)).toEqual(other);
+    const written = (settings: TenantConfig) =>
+      (JSON.parse(settingsFileOf({ settings }, 'minh-phat')) as Parsed).settings;
+    expect(written(held)).toEqual(held);
+    expect(Object.keys(written(config))).not.toContain('shopPlace');
+  });
+
+  it('leaves the company’s choice about speaking where a file names none, and copies no key where it has none', () => {
+    const held = { ...config, speakToType: true };
+    expect(settingsAfterFile(config, held)).toEqual(held);
+    const off = { ...config, speakToType: false };
+    expect(settingsAfterFile(off, held)).toEqual(off);
+    const written = (settings: TenantConfig) =>
+      (JSON.parse(settingsFileOf({ settings }, 'minh-phat')) as Parsed).settings;
+    expect(written(held)).toEqual(held);
+    expect(Object.keys(written(config))).not.toContain('speakToType');
+  });
+
+  it.each(['changeDriver', 'owedLate', 'repackOnCorrect', 'usualPlaces'] as const)(
+    'leaves the company’s %s where a file names none, and copies no key where it has none',
+    (field) => {
+      const held = { ...config, [field]: true };
+      expect(settingsAfterFile(config, held)).toEqual(held);
+      const off = { ...config, [field]: false };
+      expect(settingsAfterFile(off, held)).toEqual(off);
+      const written = JSON.parse(settingsFileOf({ settings: config }, 'minh-phat')) as Parsed;
+      expect(Object.keys(written.settings)).not.toContain(field);
+    },
+  );
+
+  it('leaves the company’s paper slip where a file names none, and copies no key where it has none', () => {
+    const held = { ...config, deliverySlip: { on: true, phone: '0907500001' } };
+    expect(settingsAfterFile(config, held)).toEqual(held);
+    const off = { ...config, deliverySlip: { on: false } };
+    expect(settingsAfterFile(off, held)).toEqual(off);
+    const written = JSON.parse(settingsFileOf({ settings: config }, 'minh-phat')) as Parsed;
+    expect(Object.keys(written.settings)).not.toContain('deliverySlip');
+  });
+
+  it('leaves the company’s ready numbers where a file names none, and copies no key where it has none', () => {
+    const held = { ...config, quantityPicks: [10, 20] };
+    expect(settingsAfterFile(config, held)).toEqual(held);
+    expect(settingsAfterFile({ ...config, quantityPicks: [] }, held).quantityPicks).toEqual([]);
+    const written = JSON.parse(settingsFileOf({ settings: config }, 'minh-phat')) as Parsed;
+    expect(Object.keys(written.settings)).not.toContain('quantityPicks');
+  });
+
   it('a copy holds the settings alone, whatever else the record given to it holds', () => {
     const held = { ...config, version: 'v7', id: 'tenant.x.config', at: 12345, logo: null };
 
@@ -246,11 +314,11 @@ describe('a settings file read', () => {
     }
   });
 
-  it('a file of version 3, from before the statuses and rules, and one of version 4 are read; another is refused, naming what it holds', () => {
-    for (const version of [3, 4]) {
+  it('a file of version 3, from before the statuses and rules, and ones of 4 and 5 are read; another is refused, naming what it holds', () => {
+    for (const version of [3, 4, 5]) {
       expect(readSettingsFile(text({ ...good, version })).kind).toBe('read');
     }
-    expect(refusedWith(text({ ...good, version: 5 }))).toEqual([{ kind: 'version', version: '5' }]);
+    expect(refusedWith(text({ ...good, version: 6 }))).toEqual([{ kind: 'version', version: '6' }]);
     expect(refusedWith(text({ ...good, version: '1' }))).toEqual([
       { kind: 'version', version: '"1"' },
     ]);
@@ -400,7 +468,7 @@ describe('a settings file read', () => {
   });
 });
 
-describe('the client’s whole file, version 4', () => {
+describe('the client’s whole file, version 5', () => {
   const v2 = (parts: Record<string, unknown>, beside: Record<string, unknown> = {}) =>
     text({ format: 'credo-settings', version: 3, company: 'minh-phat', ...parts, ...beside });
 
@@ -453,7 +521,9 @@ describe('the client’s whole file, version 4', () => {
       'numbering',
       'customerFields',
       'productFields',
-      'flow',
+      'orderFields',
+      'deliveryFields',
+      'line',
       'pictures',
     ]);
     expect(Object.keys(file.shown)).toEqual([
@@ -912,169 +982,76 @@ const doc = (pictures: Partial<ConfigDoc['pictures']>): ConfigDoc => ({
   },
 });
 
-describe('the statuses and rules part', () => {
-  const v4 = (flow: unknown) =>
-    text({ format: 'credo-settings', version: 4, company: 'minh-phat', flow });
+describe('the line of steps', () => {
+  const of = (version: number, more: object) =>
+    text({ format: 'credo-settings', version, company: 'minh-phat', ...more });
 
-  it('status-colors#S3: carries a step’s colour out and in, and refuses one outside the list as a shape', () => {
-    const coloured = (colour: string): unknown => ({
-      ...DEMO_OWN_STATUSES,
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: {
-          ...DEMO_OWN_STATUSES.kinds.order,
-          statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
-            one.key === 'confirmed' ? { ...one, colour } : one,
-          ),
-        },
-      },
-    });
-    const file = settingsFileOf({ flow: coloured('hue-9') as never }, 'minh-phat');
-    expect((JSON.parse(file) as { flow: object }).flow).toEqual(coloured('hue-9'));
-    expect(readSettingsFile(file)).toEqual({
-      kind: 'read',
-      company: 'minh-phat',
-      parts: { flow: coloured('hue-9') },
-    });
-    expect(refusedWith(v4(coloured('#ff0000')))).toEqual([
-      { kind: 'flow', problem: 'shape', at: expect.any(String) as string },
-    ]);
-  });
-
-  it('status-colors#S3: carries a step’s act out and in, and refuses an empty one as a shape', () => {
-    const acting = (act: unknown): unknown => ({
-      ...DEMO_OWN_STATUSES,
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: {
-          ...DEMO_OWN_STATUSES.kinds.order,
-          statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
-            one.key === 'confirmed' ? { ...one, act } : one,
-          ),
-        },
-      },
-    });
-    const kept = { vi: 'Chốt đơn', en: 'Lock it' };
-    const file = settingsFileOf({ flow: acting(kept) as never }, 'minh-phat');
-    expect((JSON.parse(file) as { flow: object }).flow).toEqual(acting(kept));
-    expect(readSettingsFile(file)).toEqual({
-      kind: 'read',
-      company: 'minh-phat',
-      parts: { flow: acting(kept) },
-    });
-    expect(refusedWith(v4(acting({ vi: '', en: 'x' })))).toEqual([
-      { kind: 'flow', problem: 'shape', at: expect.any(String) as string },
-    ]);
-  });
-
-  it('status-colors#S3: carries a step’s button colour out and in, and refuses one outside the list as a shape', () => {
-    const colouring = (actColour: unknown): unknown => ({
-      ...DEMO_OWN_STATUSES,
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: {
-          ...DEMO_OWN_STATUSES.kinds.order,
-          statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
-            one.key === 'confirmed' ? { ...one, actColour } : one,
-          ),
-        },
-      },
-    });
-    const file = settingsFileOf({ flow: colouring('hue-5') as never }, 'minh-phat');
-    expect((JSON.parse(file) as { flow: object }).flow).toEqual(colouring('hue-5'));
-    expect(readSettingsFile(file)).toEqual({
-      kind: 'read',
-      company: 'minh-phat',
-      parts: { flow: colouring('hue-5') },
-    });
-    expect(refusedWith(v4(colouring('#ff0000')))).toEqual([
-      { kind: 'flow', problem: 'shape', at: expect.any(String) as string },
-    ]);
-  });
-
-  it('outside#7: carries a carrier’s step out and in, a status or none, where the schema puts it, so the file reads back byte for byte', () => {
-    for (const carrierSent of ['on-the-way', null]) {
-      const hardware = demoKindOf('hardware')!.flow!.config;
-      const flow = {
-        ...hardware,
-        kinds: { ...hardware.kinds, order: { ...hardware.kinds['order'], carrierSent } },
-      };
-      const written = settingsFileOf({ flow }, 'minh-phat');
-      const read = readSettingsFile(written);
-      expect(read).toEqual({ kind: 'read', company: 'minh-phat', parts: { flow } });
-      expect(read.kind === 'read' && settingsFileOf(read.parts, 'minh-phat')).toBe(written);
-      expect(written).toContain('"carrierSent": ');
-    }
-  });
-
-  it('own-statuses#17: carries the company’s config out and in, whole, in the schema’s key order, and a company with none writes the default whole', () => {
-    for (const flow of [DEMO_OWN_STATUSES, DEFAULT_FLOW]) {
-      const written = settingsFileOf({ flow }, 'minh-phat');
-      const file = JSON.parse(written) as { flow: object };
-      expect(Object.keys(file.flow)).toEqual(['kinds', 'rules']);
-      expect(file.flow).toEqual(flow);
+  it('own-statuses#17: carries the company’s line out and in, whole, and a company with none writes credo’s default', () => {
+    for (const line of [DEMO_OWN_LINE, DEFAULT_LINE]) {
+      const written = settingsFileOf({ line }, 'minh-phat');
+      const file = JSON.parse(written) as { version: number; line: object };
+      expect(file.version).toBe(5);
+      expect(file.line).toEqual(line);
       expect(readSettingsFile(written)).toEqual({
         kind: 'read',
         company: 'minh-phat',
-        parts: { flow },
+        parts: { line },
       });
     }
   });
 
-  it('own-statuses#17: a file whose config is refused names the reason and where, with the file’s other parts read', () => {
-    const noWay = { ...DEFAULT_FLOW, rules: [] };
-    expect(refusedWith(v4(noWay))).toEqual([
-      { kind: 'flow', problem: 'unentered', at: expect.any(String) as string },
-    ]);
-    expect(refusedWith(v4('x'))).toEqual([{ kind: 'flow', problem: 'shape', at: '' }]);
-    expect(
-      refusedWith(text({ ...good, version: 4, flow: noWay, shown: { staff: false } })).map(
-        (problem) => problem.kind,
-      ),
-    ).toEqual(['flow']);
-  });
-
-  it('own-stock#S16: carries a table of goods whole, and refuses a word this version does not know, naming it and where, dropping nothing', () => {
-    const odd = {
-      ...DEMO_OWN_STATUSES,
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: { confirmed: 'in', fulfilled: 'out' } },
-      },
+  it('writes one line the same, whatever order its keys are held in, and again as read back', () => {
+    const turned = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(turned);
+      if (value === null || typeof value !== 'object') return value;
+      return Object.fromEntries(
+        Object.entries(value)
+          .reverse()
+          .map(([key, held]) => [key, turned(held)]),
+      );
     };
-    // the file carries the config as it is held, the unknown word with it
-    const written = JSON.parse(settingsFileOf({ flow: odd }, 'minh-phat')) as { flow: object };
-    expect(written.flow).toEqual(odd);
-    expect(refusedWith(v4(odd))).toEqual([
-      { kind: 'flow', problem: 'goods-word', at: 'order/confirmed=in' },
-    ]);
+    const written = settingsFileOf({ line: DEMO_OWN_LINE }, 'minh-phat');
+    expect(settingsFileOf({ line: turned(DEMO_OWN_LINE) as Line }, 'minh-phat')).toBe(written);
+    const read = readSettingsFile(written) as { parts: Partial<ClientConfiguration> };
+    expect(settingsFileOf(read.parts, 'minh-phat')).toBe(written);
+    // a held line the schema would now refuse (a word over its limit) is still written
+    const long = { steps: [], confirmed: { word: { vi: 'x'.repeat(500), en: 'x' } } };
+    expect(settingsFileOf({ line: long }, 'minh-phat')).toContain('x'.repeat(500));
   });
 
-  it('own-stock#14: a held config with a field this version does not know is written as held, and an import of it is refused naming where, dropping nothing', () => {
-    const odd = {
-      ...DEMO_OWN_STATUSES,
-      next: 'later',
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: {
-          ...DEMO_OWN_STATUSES.kinds.order,
-          goods: { confirmed: 'in', fulfilled: 'out' },
-          colour: 'red',
-        },
-      },
-    };
-    const written = JSON.parse(settingsFileOf({ flow: odd }, 'minh-phat')) as { flow: object };
-    expect(written.flow).toEqual(odd);
-    expect(Object.keys(written.flow)).toEqual(['kinds', 'rules', 'next']);
-    expect(refusedWith(v4(odd))).toEqual([{ kind: 'flow', problem: 'shape', at: 'kinds.order' }]);
+  it('own-statuses#17: a line the check refuses names the reason and where', () => {
+    const steps = [{ key: 'left', word: { vi: 'x', en: 'x' } }];
+    for (const [line, problem, at] of [
+      ['x', 'shape', ''],
+      [
+        { steps: [], confirmed: { word: { vi: 'a', en: 'a' }, colour: '#ff0000' } },
+        'shape',
+        'confirmed.colour',
+      ],
+      [{ steps }, 'key', 'left'],
+      [{ steps: [], stock: { hold: 'packed', out: 'delivered' } }, 'hold', 'packed'],
+      [{ steps: [], stock: { hold: null, out: 'left' } }, 'out', 'left'],
+    ] as const) {
+      expect(refusedWith(of(5, { line }))).toEqual([{ kind: 'line', problem, at }]);
+    }
   });
 
-  it('own-statuses#17: a file without the part leaves the company’s as it is', () => {
-    expect(readSettingsFile(text({ ...good, version: 4 }))).toEqual({
-      kind: 'read',
-      company: 'minh-phat',
-      parts: { settings: config },
-    });
+  it('refuses a file of any version that holds the old statuses, by their name, converting nothing', () => {
+    for (const version of [3, 4, 5]) {
+      expect(refusedWith(of(version, { flow: DEFAULT_FLOW }))).toEqual([
+        { kind: 'unknown', key: 'flow' },
+      ]);
+    }
+  });
+
+  it('own-statuses#17: a file of an older version without the old statuses is read, and leaves the company’s line as it is', () => {
+    for (const version of [3, 4, 5]) {
+      expect(readSettingsFile(of(version, { settings: config }))).toEqual({
+        kind: 'read',
+        company: 'minh-phat',
+        parts: { settings: config },
+      });
+    }
   });
 });
 
@@ -1384,5 +1361,140 @@ describe('a file between companies with and without the layer everybody has', ()
       'staff.canEdit': true,
     });
     expect(setup).not.toHaveProperty('base');
+  });
+});
+
+describe('who presses each step, in the file', () => {
+  // the same department names, ids of each company's own
+  const here = [
+    { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaa', name: 'Kho' },
+    { id: 'bbbbbbbbbbbbbbbbbbbbbbbbbb', name: 'Sales' },
+  ];
+  const there = [
+    { id: 'cccccccccccccccccccccccccc', name: 'Sales' },
+    { id: 'dddddddddddddddddddddddddd', name: 'Kho' },
+  ];
+  const person = 'pppppppppppppppppppppppppp';
+  const left = 'llllllllllllllllllllllllll';
+  const list = (departments: string[], people: string[] = [], without: string[] = []) => ({
+    departments,
+    people,
+    without,
+  });
+  const lists = {
+    'order/cancelled': list(
+      [here[0].id, here[0].id, 'eeeeeeeeeeeeeeeeeeeeeeeeee'],
+      [person],
+      [left],
+    ),
+    'order/confirmed': list([], [person]),
+    'order/nowhere': list([here[1].id]),
+  };
+  const written = { 'order/confirmed': [], 'order/cancelled': ['Kho'] };
+  const read = (presses: unknown) =>
+    readSettingsFile(
+      JSON.stringify({ format: SETTINGS_FILE_FORMAT, version: 4, company: 'acme', presses }),
+    );
+
+  it('writes departments by name, the company’s own steps alone, and no person’s id', () => {
+    const presses = filePressesOf(lists, here, DEFAULT_FLOW);
+    expect(presses).toEqual(written);
+    const text = settingsFileOf({ presses }, 'acme');
+    expect(text).not.toContain(person);
+    expect(text).not.toContain(left);
+    expect(text).not.toContain(here[0].id);
+    expect(readSettingsFile(text)).toEqual({ kind: 'read', company: 'acme', parts: { presses } });
+  });
+
+  it('writes the steps in one order, whatever order they are held in, and again as read back', () => {
+    const text = settingsFileOf({ presses: written }, 'acme');
+    const turned = Object.fromEntries(Object.entries(written).reverse());
+    expect(settingsFileOf({ presses: turned }, 'acme')).toBe(text);
+    const read = readSettingsFile(text) as { parts: Partial<ClientConfiguration> };
+    expect(settingsFileOf(read.parts, 'acme')).toBe(text);
+  });
+
+  it('writes nothing for a company that limits no step: the same bytes as before', () => {
+    expect(filePressesOf({}, here, DEFAULT_FLOW)).toBeUndefined();
+    const before = settingsFileOf({ line: DEFAULT_LINE }, 'acme');
+    expect(settingsFileOf({ line: DEFAULT_LINE, presses: {} }, 'acme')).toBe(before);
+    expect(settingsFileOf({ line: DEFAULT_LINE, presses: undefined }, 'acme')).toBe(before);
+  });
+
+  it('limits the same departments in a company whose ids differ, keeping its own people', () => {
+    const stored = {
+      'order/cancelled': list([there[0].id], [person], [left]),
+      'order/draft': list([], [person]),
+    };
+    expect(withKeptPeople(mergePresses(written, stored, there), stored)).toEqual({
+      'order/cancelled': list([there[1].id], [person], [left]),
+      'order/draft': list([], [person]),
+      'order/confirmed': list([]),
+    });
+  });
+
+  it('reads a step’s department once, and refuses what is no list of names', () => {
+    expect(read({ 'order/cancelled': ['Kho', 'Kho'] })).toMatchObject({
+      parts: { presses: { 'order/cancelled': ['Kho'] } },
+    });
+    for (const bad of [
+      [],
+      { prepared: ['Kho'] },
+      { 'order/cancelled': 'Kho' },
+      { 'order/cancelled': [''] },
+      Object.fromEntries(Array.from({ length: 61 }, (_, at) => [`order/s${at}`, []])),
+    ]) {
+      expect(read(bad)).toEqual({
+        kind: 'refused',
+        problems: [{ kind: 'invalid', part: 'presses' }],
+      });
+    }
+  });
+
+  it('refuses the list of the step a give lands on, and writes none of it into a file', () => {
+    const flow: FlowConfig = {
+      kinds: {
+        order: {
+          statuses: [{ key: 'sent', stage: 'confirmed', word: { vi: 'Gửi', en: 'Sent' } }],
+          moves: [],
+          given: 'sent',
+        },
+      },
+      rules: [],
+    };
+
+    expect(
+      pressesProblems({ 'order/sent': ['Kho'] }, { stored: {}, departments: here, flow }),
+    ).toEqual([{ kind: 'pressGiven', step: 'order/sent' }]);
+    expect(filePressesOf({ 'order/sent': list([]), 'order/draft': list([]) }, here, flow)).toEqual({
+      'order/draft': [],
+    });
+  });
+
+  it('tells a step the statuses lack and a department nobody holds', () => {
+    const of = { stored: {}, departments: here, flow: DEFAULT_FLOW };
+    expect(pressesProblems(undefined, of)).toEqual([]);
+    expect(
+      pressesProblems({ 'order/confirmed': ['Kho', 'Kế toán'], 'order/packed': ['Kho'] }, of),
+    ).toEqual([
+      { kind: 'pressDepartment', step: 'order/confirmed', name: 'Kế toán' },
+      { kind: 'pressStep', step: 'order/packed' },
+    ]);
+    const stored = Object.fromEntries(
+      Array.from({ length: 60 }, (_, at) => [`order/s${at}`, list([])]),
+    );
+    expect(pressesProblems({ 'order/confirmed': [] }, { ...of, stored })).toEqual([
+      { kind: 'invalid', part: 'presses' },
+    ]);
+  });
+});
+
+describe('the settings file and the orders’ own fields', () => {
+  it('writes no part for a company with no field, so its file is the one it always wrote', () => {
+    const { orderFields: _none, ...without } = whole;
+    expect(settingsFileOf({ ...whole, orderFields: [] }, 'minh-phat')).toBe(
+      settingsFileOf(without, 'minh-phat'),
+    );
+    expect(settingsFileOf(whole, 'minh-phat')).toContain('"onNote": true');
   });
 });

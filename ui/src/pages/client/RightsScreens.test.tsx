@@ -6,7 +6,7 @@ import {
   DEMO_PRODUCTS,
   DEMO_TODAY,
 } from '@credo/shared/demo';
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, person, type Spied } from '../../../tests/open';
@@ -173,11 +173,11 @@ describe('an order’s steps follow its own rights', () => {
       override: holding('orders.canView', 'deliveries.canView'),
     });
     await heading(words.orders.orderTitle.replace('{{number}}', sent.number));
-    // the phone's row at every width: the number as the press, its day under it, the driver on his own line
+    // from 768 the card of facts: the number as the press, its day and driver facts of their own
     const row = await screen.findByRole('link', { name: new RegExp(number) });
     expect(row.getAttribute('href')).toBe(requestAt(sent.request!));
-    expect(row.textContent).toContain(
-      words.orders.forDay.replace('{{day}}', shownDay(sent.request!.day, 'en')),
+    expect(screen.getByRole('main').textContent).toContain(
+      `${words.orders.noteDay}${shownDay(sent.request!.day, 'en')}`,
     );
     expect(screen.getAllByText(new RegExp(sent.request!.driver.name)).length).toBeGreaterThan(0);
   });
@@ -226,22 +226,37 @@ describe('a delivery request’s buttons follow its own rights', () => {
     expect(await screen.findByRole('link', { name: waiting.order.number })).toBeTruthy();
   });
 
-  it('after a cancel, "open the order" is drawn only for whoever may open orders', async () => {
+  it('after a cancel, the cancelled note’s order is a link only for whoever may open orders', async () => {
     atWidth('wide');
-    openApp(requestAt(waiting), {
-      as: 'EMP-0001',
-      override: holding('deliveries.canView', 'deliveries.canDelete'),
-    });
-    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
-    await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelRequest }));
-    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
-    await userEvent.click(
-      await screen.findByRole('button', { name: words.orders.cancelNoteConfirm }),
-    );
-    expect((await screen.findByRole('status')).textContent).toContain(
-      words.orders.requestCancelled,
-    );
-    expect(screen.queryByRole('link', { name: words.orders.openOrder })).toBeNull();
+    const toOrders = () =>
+      within(screen.getByRole('main'))
+        .queryAllByRole('link')
+        .filter((link) => link.getAttribute('href')!.startsWith('/orders'));
+    const cancelled = async (...rights: PermissionId[]) => {
+      const opened = openApp(requestAt(waiting), {
+        as: 'EMP-0001',
+        override: holding('deliveries.canView', 'deliveries.canDelete', ...rights),
+      });
+      await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+      await userEvent.click(
+        await screen.findByRole('button', { name: words.orders.cancelRequest }),
+      );
+      await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
+      await userEvent.click(
+        await screen.findByRole('button', { name: words.orders.cancelNoteConfirm }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: words.orders.cancelRequest })).toBeNull(),
+      );
+      expect(screen.getAllByText(new RegExp(waiting.order.number)).length).toBeGreaterThan(0);
+      return opened;
+    };
+    const without = await cancelled();
+    expect(toOrders()).toEqual([]);
+    without.unmount();
+
+    await cancelled('orders.canView');
+    expect(toOrders().length).toBeGreaterThan(0);
   });
 });
 

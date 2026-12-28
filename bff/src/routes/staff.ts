@@ -20,6 +20,7 @@ import {
   type SavedEmployee,
   saveEmployeeRequestSchema,
   savePhotoRequestSchema,
+  deleteRecordRequestSchema,
   saveStaffSetupRequestSchema,
   setPasswordRequestSchema,
   staffConfig,
@@ -362,6 +363,28 @@ function registerStaffPhotos(app: FastifyInstance) {
       // The act alone: the photo's bytes are never in the memo.
       entry.saved(null, null);
       return await photoOf(request.storage, record.id);
+    },
+  );
+
+  /** A photo taken away over the version read, as a new one replaces it; a person with none is
+   * answered with none, and nothing is entered. */
+  app.delete(
+    employeeRoutes.photo(':id'),
+    guarded(right('staff.canEdit'), { audit: 'employee.photoRemove', target: ':id' }),
+    async (request): Promise<PhotoReply> => {
+      const who = whoOf(request);
+      const entry = entryOf(request);
+      const { version } = parse(deleteRecordRequestSchema, request.body);
+      await mustKeepPhotos(request.storage, who);
+      const { record } = await mustFindPerson(request.storage, idOf(request));
+      const held = await photoOf(request.storage, record.id);
+      if (held.photo === null) return held;
+      const key = recordKeys.tenant(request.tenantId).employeePhoto(record.id);
+      if ((await request.storage.removeRecord(key, version)) === 'moved') {
+        throw conflict(await photoOf(request.storage, record.id));
+      }
+      entry.saved(null, null);
+      return { photo: null, version: '' };
     },
   );
 }

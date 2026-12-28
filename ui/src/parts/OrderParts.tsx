@@ -1,129 +1,76 @@
 import {
+  can,
   CANCEL_REASON_MAX,
   type DeliveryRequest,
-  isWalkIn,
+  reasonsOf,
   mapUrlIsValid,
+  pointOf,
   type Order,
   type OrderDoc,
   type OrderLine,
-  phoneShown,
   type Product,
+  LANGUAGES,
+  type Language,
+  picksShown,
+  restOf,
 } from '@credo/shared';
+import { useFirstRows } from '../useFirstRows';
 import type { TFunction } from 'i18next';
-import { Box, Radio, Stack, Text, TextInput } from '@mantine/core';
-import { DayBox } from './DayBox';
-import { ActionButton } from '../components/atoms/ActionButton';
-import { MapLink } from '../components/atoms/MapLink';
+import { Radio, Stack } from '@mantine/core';
 import { IconCircleX } from '@tabler/icons-react';
-import {
-  createContext,
-  type ReactNode,
-  type KeyboardEvent,
-  type SubmitEvent,
-  useContext,
-  useEffect,
-  useState,
-} from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ICON_SIZES, TYPE, WIDTHS } from '../design-system/tokens';
-import { Tag } from '../components/atoms/Tag';
+import { ICON_SIZES } from '../design-system/tokens';
+import { MapLink } from '../components/atoms/MapLink';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
-import { PhoneText } from '../components/molecules/PhoneText';
-import { DetailField } from '../components/molecules/DetailField';
 import { deliveredOf } from '../givePart';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
+import { type PageProps, useLoad } from '../page';
 import { numberOf, priceOf, useMoney } from '../number';
-import { RecordLines, type RecordLine } from '../components/organisms/RecordLines';
+import { RecordLines, type LineAct, type RecordLine } from '../components/organisms/RecordLines';
 import { Dialog } from '../components/organisms/Dialog';
-import { SectionCard } from '../components/organisms/SectionCard';
 import { textIn } from '../listSheet';
-import { PersonName } from '../components/atoms/PersonName';
 import type { CodesNow } from '../codeNow';
+import { SpokenInput } from './SpokenInput';
 
 /** The address a delivery request's customer was kept with, empty where there is none. */
 export const addressOf = ({ customer }: DeliveryRequest) => textIn(customer.extra['address']);
 
 /** The Google Maps link a delivery request's customer was kept with, empty where there is none or it is not a map link. */
-export const mapUrlOf = ({ customer }: Pick<DeliveryRequest, 'customer'>) => {
+export const mapUrlOf = ({ customer }: { customer: { extra: Record<string, unknown> } }) => {
   const url = textIn(customer.extra['mapUrl']);
   return mapUrlIsValid(url) ? url : '';
 };
 
-/** The map a driver is sent to: the customer's own link where there is one, else a Google Maps search for the address; none where there is no address. */
-export const mapTarget = (url: string, address: string) =>
-  url !== ''
-    ? url
-    : address.trim() === ''
-      ? ''
-      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+/** The map a driver is sent to for a place as `extra` keeps it: at its point where one is pinned, else its own link,
+ * else a Google Maps search for the address; none where there is none of the three. */
+export const mapOf = (extra: Record<string, unknown>) => {
+  const point = pointOf(extra);
+  if (point) return `https://www.google.com/maps/search/?api=1&query=${point.lat},${point.lng}`;
+  const url = mapUrlOf({ customer: { extra } });
+  const address = textIn(extra['address']);
+  if (url !== '') return url;
+  return address.trim() === ''
+    ? ''
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+};
 
-/** A frame round the labelled block where it holds anything, given the customer's phone and address as one line:
- * a phone's information tab folds the block in it. The block then carries no label of its own, the frame's title being
- * it. */
-export const CustomerFrame = createContext<((block: ReactNode, line: string) => ReactNode) | null>(
-  null,
-);
-
-/** A customer as an order kept them: name and code, phone and address when there are any. The name is as written; `code` is the customer's code today where the page has it, else the one kept. */
-export function CustomerBlock({
-  customer,
-  code = isWalkIn(customer) ? '' : customer.code,
-  to,
-  labelled = false,
-  headed,
-}: {
-  customer: DeliveryRequest['customer'];
-  code?: string;
-  /** The customer's page, where whoever reads may open it: the name is its link. */
-  to?: string | undefined;
-  /** Each of the customer, the phone and the address a labelled row (`DetailField`), all drawn, as an order's information lists them. */
-  labelled?: boolean;
-  /** With `labelled`: what the page's head already says of this customer (their name, phone and address as the head draws them). Given, the name and any phone or address the head says again are left out, and the row of the customer holds only what the head lacks (their code, or the walk-in mark). Where the block would then say the code alone, nothing is drawn. */
-  headed?: { phone: string; address: string };
-}) {
-  const { t } = useTranslation();
-  const frame = useContext(CustomerFrame);
-  const phone = textIn(customer.extra['phone']);
+/** A customer's address as a quick view says it: the words with the way to the map under them; nothing where there is neither. */
+export function addressWithMap(customer: { extra: Record<string, unknown> }) {
   const address = textIn(customer.extra['address']);
-  const mapUrl = address === '' ? '' : mapUrlOf({ customer });
-  if (labelled) {
-    const walkIn = isWalkIn(customer);
-    const phoneRow = phone !== '' && phone !== headed?.phone;
-    const addressRow = address !== '' && address !== headed?.address;
-    // The head names the customer and opens them: a block of their code alone says nothing more.
-    if (headed !== undefined && !walkIn && !phoneRow && !addressRow && mapUrl === '') return null;
-    const who = (
-      <Stack gap={2}>
-        {headed === undefined && <PersonName name={customer.name} to={to} />}
-        {walkIn ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
-      </Stack>
-    );
-    const block = (
-      <Stack gap="xs">
-        {(headed === undefined || walkIn || code !== '') &&
-          (frame === null ? <DetailField label={t('orders.customer')}>{who}</DetailField> : who)}
-        {phoneRow && (
-          <DetailField label={t('lists.columns.phone')}>
-            <PhoneText phone={phone} />
-          </DetailField>
-        )}
-        {addressRow && <DetailField label={t('lists.columns.address')} value={address} />}
-        {mapUrl !== '' && <MapLink url={mapUrl} />}
-      </Stack>
-    );
-    if (frame === null) return block;
-    const line = [phone === '' ? '' : phoneShown(phone), address].filter((one) => one !== '');
-    return frame(block, line.join(' · '));
-  }
-  return (
-    <Stack gap={2}>
-      <PersonName name={customer.name} to={to} />
-      {isWalkIn(customer) ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
-      {phone !== '' && <PhoneText phone={phone} />}
-      {address !== '' && <Text size="sm">{t('orders.address', { address })}</Text>}
-      {mapUrl !== '' && <MapLink url={mapUrl} />}
-    </Stack>
+  const map = mapOf(customer.extra);
+  return map === '' ? undefined : (
+    <>
+      {address}
+      <MapLink url={map} />
+    </>
   );
 }
+
+/** `mapOf` of a place that has a map of its own, a point or a link: none for an address in words alone, which a page
+ * that shows the words draws no link beside. */
+export const ownMapOf = (extra: Record<string, unknown>) =>
+  pointOf(extra) || mapUrlOf({ customer: { extra } }) !== '' ? mapOf(extra) : '';
 
 /** The five headings of a record's goods, in the language drawn. */
 export function useLineHeadings() {
@@ -152,10 +99,22 @@ export function useLineRow(prices = true) {
   const money = useMoney();
   return (
     line: OrderLine,
-    more: { moved?: number; note?: string; act?: () => void; code?: string } = {},
+    more: {
+      moved?: number;
+      note?: string;
+      /** Said under the line's picks: what was delivered of it and what is left. */
+      after?: string | undefined;
+      act?: () => void;
+      code?: string;
+      to?: string | undefined;
+      /** Said in place of the line's own picks (a form's "nothing picked yet"). */
+      picks?: string[] | undefined;
+      open?: LineAct | undefined;
+    } = {},
   ): RecordLine => ({
     key: line.productId,
     name: `${more.code ?? line.code} · ${line.name}`,
+    to: more.to,
     unit: line.unit,
     // A line of a product with no price holds neither price nor amount: its cells are empty, never 0.
     price: line.price === undefined ? '' : priceOf(line.price, i18n.language),
@@ -175,11 +134,14 @@ export function useLineRow(prices = true) {
       (!prices || more.moved === undefined
         ? undefined
         : t('orders.priceMoved', { price: priceOf(more.moved, i18n.language) })),
+    after: more.after,
     act: more.act && {
       words: t('orders.remove'),
       label: t('orders.removeLine', { name: line.name }),
       onPress: more.act,
     },
+    picks: more.picks ?? (line.picks && picksShown(line.picks, i18n.language as Language)),
+    open: more.open,
   });
 }
 
@@ -194,7 +156,11 @@ export function LinesTable({
   notes,
   prices = true,
   totalShown = prices,
+  productTo,
+  unitUnder,
 }: {
+  /** The unit under the name and no least width, so long names wrap and the quantity is always in view. */
+  unitUnder?: boolean;
   lines: readonly OrderLine[];
   /** The order's or delivery's total: none where a line holds no price. */
   total: number | undefined;
@@ -210,18 +176,24 @@ export function LinesTable({
   prices?: boolean;
   /** Draw the total: it follows `prices`, and a delivery's sum to collect is drawn to more people; never where there is none. */
   totalShown?: boolean;
+  /** Each line's product page, where whoever reads may open products. */
+  productTo?: (productId: string) => string | undefined;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
   const headings = useLineHeadings();
   const lineRow = useLineRow(prices);
+  const first = useFirstRows(lines.length);
   return (
     <RecordLines
+      unitUnder={unitUnder}
+      more={first.more}
       headings={headings}
-      lines={lines.map((line) =>
+      lines={lines.slice(0, first.shown).map((line) =>
         lineRow(line, {
           code: codes?.('products', { id: line.productId, code: line.code }),
-          note: notes?.get(line.productId),
+          after: notes?.get(line.productId),
+          to: productTo?.(line.productId),
         }),
       )}
       rows={rows}
@@ -235,8 +207,8 @@ export function LinesTable({
   );
 }
 
-/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). */
-function useReason(reasons: readonly string[] | undefined) {
+/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). `unasked` leaves the question to a reader's voice, where the press above has said it; `spoken` lets the words be said on a phone. */
+export function useReason(reasons: readonly string[] | undefined, unasked = false, spoken = false) {
   const [chosen, setChosen] = useState('');
   const [typed, setTyped] = useState('');
   const reason = chosen === '' ? '' : chosen === OTHER ? typed.trim() : chosen;
@@ -245,6 +217,8 @@ function useReason(reasons: readonly string[] | undefined) {
       reasons={reasons}
       chosen={chosen}
       typed={typed}
+      unasked={unasked}
+      spoken={spoken}
       onChosen={setChosen}
       onTyped={setTyped}
     />
@@ -257,27 +231,36 @@ function useReason(reasons: readonly string[] | undefined) {
   };
 }
 
-const OTHER = 'other';
+/** The value of "another reason": its leading space keeps it apart from any reason a company saves, which is trimmed. */
+const OTHER = ' other';
 
 /** The choice of a cancel's reason: one radio each, the last "another reason", whose box opens under it. */
 function ReasonChoice({
   reasons,
   chosen,
   typed,
+  unasked,
+  spoken,
   onChosen,
   onTyped,
 }: {
   reasons: readonly string[];
   chosen: string;
   typed: string;
+  unasked: boolean;
+  spoken: boolean;
   onChosen: (value: string) => void;
   onTyped: (words: string) => void;
 }) {
   const { t } = useTranslation();
   return (
     <Stack gap="xs">
-      <Radio.Group label={t('orders.cancelWhy')} value={chosen} onChange={onChosen}>
-        <Stack gap="xs" mt="xs">
+      <Radio.Group
+        {...(unasked ? { 'aria-label': t('orders.cancelWhy') } : { label: t('orders.cancelWhy') })}
+        value={chosen}
+        onChange={onChosen}
+      >
+        <Stack gap="xs" mt={unasked ? undefined : 'xs'}>
           {reasons.map((reason) => (
             <ChoiceCard key={reason} value={reason} on={chosen === reason}>
               {reason}
@@ -289,31 +272,59 @@ function ReasonChoice({
         </Stack>
       </Radio.Group>
       {chosen === OTHER && (
-        <TextInput
+        <SpokenInput
           aria-label={t('orders.reasonTyped')}
           placeholder={t('orders.reasonTyped')}
           maxLength={CANCEL_REASON_MAX}
+          spoken={spoken}
           value={typed}
-          onChange={(event) => onTyped(event.currentTarget.value)}
+          onChange={onTyped}
         />
       )}
     </Stack>
   );
 }
 
-/** The reasons an order's cancel offers, in the words of whoever presses. */
-export const orderReasons = (t: TFunction) => [
-  t('orders.reasonChangedMind'),
-  t('orders.reasonRefused'),
-  t('orders.reasonOutOfStock'),
-];
+/** credo's own reasons, by their word's key: an order's cancel, and a delivery that could not be made. */
+const ORDER_REASONS = [
+  'orders.reasonChangedMind',
+  'orders.reasonRefused',
+  'orders.reasonOutOfStock',
+] as const;
+const DELIVERY_REASONS = [
+  'orders.reasonAway',
+  'orders.reasonRefused',
+  'orders.reasonAddress',
+] as const;
 
-/** The reasons a delivery's cancel offers. */
-export const deliveryReasons = (t: TFunction) => [
-  t('orders.reasonAway'),
-  t('orders.reasonRefused'),
-  t('orders.reasonAddress'),
-];
+/** The reasons offered: the company's saved list, else credo's. A saved line that is one of credo's own in either language
+ * is read as credo's still, in the reader's: a save keeps the saver's words for the lines they did not touch. */
+const reasonsIn = (
+  t: TFunction,
+  standard: typeof ORDER_REASONS | typeof DELIVERY_REASONS,
+  saved: readonly string[] | undefined,
+) => {
+  const read = saved?.map((one) => {
+    const own = standard.find((key) => LANGUAGES.some((lng) => t(key, { lng }) === one));
+    return own === undefined ? one : t(own);
+  });
+  return [
+    ...new Set(
+      reasonsOf(
+        read,
+        standard.map((key) => t(key)),
+      ),
+    ),
+  ];
+};
+
+/** The reasons an order's cancel offers (`reasonsIn`). */
+export const orderReasons = (t: TFunction, saved?: readonly string[]) =>
+  reasonsIn(t, ORDER_REASONS, saved);
+
+/** The reasons a delivery's cancel offers (`reasonsIn`). */
+export const deliveryReasons = (t: TFunction, saved?: readonly string[]) =>
+  reasonsIn(t, DELIVERY_REASONS, saved);
 
 /** Whether a confirmed order was never given to a driver and a day: it was confirmed on a day (`confirmedOn`, which an order confirmed before that was added lacks), has no delivery and none was cancelled (`dropped`). */
 export const neverGiven = (order: Order) =>
@@ -326,18 +337,24 @@ export const neverGiven = (order: Order) =>
 /** Whether a part of the order was delivered: what is left of it is given again or cancelled. */
 export const hasParts = (order: Order) => (order.delivered?.length ?? 0) > 0;
 
-/** What a confirmed order says of each line a part of it was delivered of: "Đã giao 6/10 cái", by product. */
+/** What a confirmed order says of each line a part of it was delivered of: "Đã giao 6/10 cái", by product; a picked
+ * line with something left says what, on a line of its own. */
 export function useDeliveredNotes(order: Order) {
   const { t, i18n } = useTranslation();
+  const rest = new Map(restOf(order).map(({ productId, picks }) => [productId, picks]));
+  const ordered = new Map(order.lines.map(({ productId, picks }) => [productId, picks?.cells]));
   return new Map(
-    [...deliveredOf(order)].map(([productId, { done, all, unit }]) => [
-      productId,
-      t('orders.deliveredOf', {
+    [...deliveredOf(order)].map(([productId, { done, all, unit }]) => {
+      const said = t('orders.deliveredOf', {
         done: numberOf(done, i18n.language),
         all: numberOf(all, i18n.language),
         unit,
-      }),
-    ]),
+      });
+      const left = rest.get(productId);
+      if (!left) return [productId, said];
+      const cells = picksShown(left, i18n.language as Language, ordered.get(productId)).join(' · ');
+      return [productId, `${said}\n${t('orders.pickLeft', { cells })}`];
+    }),
   );
 }
 
@@ -365,11 +382,8 @@ export function outsideTag(t: TFunction, order: Pick<Order, 'outside'>): string 
     : t('orders.outsideWith', { carrier: outside.carrier });
 }
 
-/** What an order says where its delivery would be, when it has none: why a cancelled order was cancelled, why its delivery was (and that it can be given again), or that none was made. */
+/** What an order says where its delivery would be, when it has none: how it left outside, why its delivery was cancelled (and that it can be given again), or that none was made. */
 export function noRequestOf(t: TFunction, order: Order) {
-  if (order.state === 'cancelled' && order.cancelReason !== undefined) {
-    return t('orders.cancelledWhy', { reason: order.cancelReason });
-  }
   const outside = outsideLine(t, order);
   if (outside !== undefined) return outside;
   const { dropped } = order;
@@ -379,31 +393,75 @@ export function noRequestOf(t: TFunction, order: Order) {
     if (order.state === 'confirmed') {
       return dropped?.reason === undefined
         ? t('orders.restNotGiven')
-        : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;
+        : t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
     }
   }
   if (order.state !== 'confirmed' || neverGiven(order)) return t('orders.noRequest');
   return dropped?.reason === undefined
     ? t('orders.notSent')
-    : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;
+    : t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
+}
+
+/** `noRequestOf` as it is drawn: where it says a delivery was cancelled, that note's number is its link, for whoever may
+ * open delivery notes. The order keeps the number alone, so the note is found by its cancel's line in the order's history. */
+export function NoRequest({
+  page,
+  order,
+  onClick,
+}: {
+  page: PageProps;
+  order: Order;
+  onClick?: () => void;
+}) {
+  const { t } = useTranslation();
+  const said = noRequestOf(t, order);
+  const { dropped } = order;
+  const lost =
+    dropped?.reason !== undefined &&
+    said === t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
+  const history = useLoad(
+    ['order-history', order.id, dropped?.number],
+    () => page.api.orderHistory(order.id),
+    page,
+    { enabled: lost && can(page.user, 'deliveries.canView') && can(page.user, 'orders.canView') },
+  );
+  // the newest cancel is the lost note's
+  const id = history.data?.lines.find((act) => act.action === 'delivery.cancel')?.delivery;
+  if (!lost || id === undefined) return said;
+  return (
+    <NamedIn
+      quiet
+      sentence={t('orders.droppedWhy', { number: NAME_MARK, reason: dropped.reason })}
+      name={dropped.number}
+      to={`/deliveries/${id}`}
+      onClick={onClick}
+    />
+  );
 }
 
 /** The question of a cancel, asked once and apart from where it is pressed: a bottom sheet on a phone and a dialog from 768, its reasons (where `reasons` is given, its main waits until one is chosen or typed), the confirm in the danger tone and "Keep" beside it. The dialog stays up, its main running, until the outcome is in; it then closes itself (`onClose`), so a press again asks again. */
 export function CancelAsk({
   asking,
   title,
+  subject,
   text,
+  more,
   confirm,
   busy,
   reasons,
   keep,
   calm = false,
+  icon,
   onCancel,
   onClose,
 }: {
   asking: boolean;
   title: string;
+  /** The record the question is about: its number and whose it is. */
+  subject?: string;
   text: string;
+  /** A second line of what the act will do. */
+  more?: string | undefined;
   confirm: string;
   busy: boolean;
   reasons?: readonly string[];
@@ -411,6 +469,8 @@ export function CancelAsk({
   keep?: string;
   /** A step that is not a cancel (back to draft): the question in the warning tone, its main not red. */
   calm?: boolean;
+  /** The question's own icon, where the act is not a cancel. */
+  icon?: ReactNode;
   onCancel: (reason?: string) => void;
   onClose: () => void;
 }) {
@@ -428,11 +488,12 @@ export function CancelAsk({
       opened={asking && (!sent || busy)}
       onClose={onClose}
       title={title}
+      subject={subject}
       sheet
       confirm={{
         tone: calm ? 'warning' : 'danger',
-        icon: <IconCircleX size={ICON_SIZES.mark} />,
-        lines: [text],
+        icon: icon ?? <IconCircleX size={ICON_SIZES.mark} />,
+        lines: more === undefined ? [text] : [text, more],
       }}
       acts={{
         main: {
@@ -450,88 +511,6 @@ export function CancelAsk({
     >
       {why.form}
     </Dialog>
-  );
-}
-
-/** The card that changes a waiting delivery's day: the day's box, taken from the day it has now, and one press, always
- * drawn, that waits until another day inside the days allowed is chosen. The day is the page's own (`day`), so a change
- * of width does not throw it away. Given `bare`, the box and its press alone, for a window whose title already says the act. */
-export function MovePanel({
-  title,
-  bare,
-  label,
-  minDay,
-  maxDay,
-  current,
-  day,
-  busy,
-  onDay,
-  onMove,
-}: {
-  title: string;
-  bare?: boolean;
-  /** The box's own label. */
-  label: string;
-  /** The first and the last day the box takes (`sendableDays`). */
-  minDay: string;
-  maxDay: string;
-  /** The day the delivery has now. */
-  current: string;
-  /** The day chosen: the current one until another is picked; '' for a box cleared. */
-  day: string;
-  busy: boolean;
-  onDay: (day: string) => void;
-  onMove: (day: string) => void;
-}) {
-  const { t } = useTranslation();
-  const offered = day !== '' && day !== current && day >= minDay && day <= maxDay;
-  const press = () => {
-    if (offered) onMove(day);
-  };
-  const move = (event: SubmitEvent) => {
-    event.preventDefault();
-    press();
-  };
-  const boxes = (
-    <Stack gap="sm" align="flex-start">
-      <DayBox
-        label={label}
-        w="100%"
-        maw={WIDTHS.field}
-        minDate={minDay}
-        maxDate={maxDay}
-        value={day || null}
-        onChange={(next) => onDay(next ?? '')}
-      />
-      <ActionButton
-        meaning="other"
-        submit={!bare}
-        onClick={bare ? press : undefined}
-        busy={busy}
-        disabled={!offered}
-      >
-        {t('orders.moveDaySubmit')}
-      </ActionButton>
-    </Stack>
-  );
-  // A window is a form already, and a form cannot hold a form: there the box's Enter is the press.
-  if (bare) {
-    return (
-      <Box
-        onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-          if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
-          event.preventDefault();
-          press();
-        }}
-      >
-        {boxes}
-      </Box>
-    );
-  }
-  return (
-    <SectionCard record title={title}>
-      <form onSubmit={move}>{boxes}</form>
-    </SectionCard>
   );
 }
 

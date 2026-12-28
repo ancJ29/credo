@@ -12,9 +12,12 @@ import classes from './DriverFilterBar.module.css';
 /** The two filters of a waiting tab on the driver's list: "Lọc · <day>" opening the delivery day as radios (every day, late, today, tomorrow, later), in the app's sheet on a phone and in a popover under the button from a tablet up, and "Chỉ gấp", a toggle of the urgent alone (an amber bolt; on, an amber ground and edge). */
 export function DriverFilterBar({
   filter,
+  urgent,
   onChange,
 }: {
   filter: DriverFilter;
+  /** Whether the tab holds an urgent one, or shows the urgent alone: else the toggle has nothing to do and is not drawn. */
+  urgent: boolean;
   onChange: (next: DriverFilter) => void;
 }) {
   const { t } = useTranslation();
@@ -68,16 +71,18 @@ export function DriverFilterBar({
             </ButtonPopover>
           </div>
         )}
-        <button
-          type="button"
-          className={filter.urgent ? `${classes.filter} ${classes.on}` : classes.filter}
-          style={{ '--warn-bg': warning?.tint, '--warn-edge': warning?.solid } as CSSProperties}
-          aria-pressed={filter.urgent}
-          onClick={() => onChange({ ...filter, urgent: !filter.urgent })}
-        >
-          <IconBolt size={icons.field} className={classes.bolt} aria-hidden />
-          {t('myDeliveries.onlyUrgent')}
-        </button>
+        {urgent && (
+          <button
+            type="button"
+            className={filter.urgent ? `${classes.filter} ${classes.on}` : classes.filter}
+            style={{ '--warn-bg': warning?.tint, '--warn-edge': warning?.solid } as CSSProperties}
+            aria-pressed={filter.urgent}
+            onClick={() => onChange({ ...filter, urgent: !filter.urgent })}
+          >
+            <IconBolt size={icons.field} className={classes.bolt} aria-hidden />
+            {t('myDeliveries.onlyUrgent')}
+          </button>
+        )}
       </div>
       {phone && (
         <PickerSheet

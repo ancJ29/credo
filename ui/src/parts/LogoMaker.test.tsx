@@ -61,7 +61,8 @@ const open = async (
   return { onLogoSet, window: await screen.findByRole('dialog') };
 };
 const use = () => screen.getByRole('button', { name: words.logoMaker.use });
-const letterBox = () => screen.getByLabelText<HTMLInputElement>(words.logoMaker.letter);
+const letterBox = () =>
+  within(screen.getByRole('dialog')).getByLabelText<HTMLInputElement>(words.markLetters);
 
 describe('the logo maker’s window', () => {
   it('opens with the first letter of the name and the page’s colour, and no line of replacing where the company has no picture', async () => {
@@ -70,6 +71,16 @@ describe('the logo maker’s window', () => {
     expect(letterBox().value).toBe('M');
     expect(within(window).getByLabelText<HTMLInputElement>(words.colour).value).toBe('#3e618c');
     expect(within(window).queryByText(words.logoMaker.replaces)).toBeNull();
+  });
+
+  it('opens with no letter for a company whose name box was emptied, and draws the set of none', async () => {
+    const { onLogoSet } = await open({
+      beforeOpen: () => user.clear(screen.getByLabelText(new RegExp(`^${words.name}`))),
+    });
+
+    expect(letterBox().value).toBe('');
+    await user.click(use());
+    expect(onLogoSet).not.toHaveBeenCalled();
   });
 
   it('is a wide window whose palette keeps two to a row, while the page’s own palette stays at three', async () => {

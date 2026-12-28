@@ -173,8 +173,7 @@ here is a ___" finishes in a word the product itself uses
 **An environment is one stack holding a home box and any boxes added to it, and every tenant lives on one of them.**
 `ops/env.yml` makes everything an environment has in one stack: the home box with its records disk, copy
 bucket and role, the back end's function with its role, groups and two log groups, the HTTP API, the bucket of
-screens and the distribution in front of them, the role its deploys take, an optional night stop, the watch (alarms
-to one channel) and a loop of the added boxes. The back end is given the home box's address and keys
+screens and the distribution in front of them, the role its deploys take, an optional night stop and a loop of the added boxes. The back end is given the home box's address and keys
 (`bff/src/env.ts`'s `storageShape`). When the environment has more boxes, it is given the others in `STORAGE_BOXES`.
 How many boxes ridge runs is in [`products.md`](products.md). An environment may sleep its boxes at night (ridge does,
 22:00 to 9:00 +07), and every company's call then meets a stopped box and answers 503

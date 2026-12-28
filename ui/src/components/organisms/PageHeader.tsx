@@ -61,7 +61,7 @@ export function PageHeader({
     // A record's head on a phone: the title row (the way back, the edit's pencil or its cancel) over the card, drawn as its own lead block.
     // A record named by its number has no code: its line is its words alone, no code face and no dot.
     const words = card.wordsBold ? (
-      <PersonName name={card.words ?? ''} to={card.wordsTo} />
+      <PersonName name={(card.words ?? '') as string} to={card.wordsTo} />
     ) : (
       card.words
     );
@@ -86,7 +86,8 @@ export function PageHeader({
             </Text>
           </span>
         ) : (
-          words
+          // one inline piece here too: words of several pieces would each take a line of their own
+          card.words && <span>{words}</span>
         )}
         {locked ? (
           <Group component="span" gap="xs">
@@ -259,7 +260,7 @@ export function PageHeader({
   );
   if (!lead) return block;
   return (
-    <div className={classes.lead}>
+    <div className={classes.lead} data-acts={actions ? '' : undefined}>
       {lead}
       <div className={classes.leadText}>{block}</div>
     </div>
@@ -272,7 +273,8 @@ export type WayBack = { href: string; children: string; parent?: string };
 /** A record's card on a phone: its code (drawn in the code face, dimmed, after its `words`; a record named by its number, an order's, a request's or a day's, has none, and its line is its words alone), the person's `unit` (department and position, as `UnitWords` draws them) on a line of their own below, the name of the list it belongs to (the way back's words in the title row) and its edit. */
 export type RecordCard = {
   code?: string;
-  words?: string;
+  /** A line's words, or with a name among them that is its own link, the line's pieces. */
+  words?: ReactNode;
   /** The words are a name: bold, and a link to `wordsTo` where the reader may open it. */
   wordsBold?: boolean;
   wordsTo?: string | undefined;

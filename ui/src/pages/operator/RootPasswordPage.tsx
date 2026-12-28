@@ -1,20 +1,28 @@
-import { normaliseClientCode, passwordIsValid } from '@credo/shared';
-import { Box, Stack, Text, TextInput } from '@mantine/core';
+import {
+  clientAddress,
+  normaliseClientCode,
+  passwordIsValid,
+  phoneShown,
+  ROOT_NAME,
+  type RootPasswordReply,
+} from '@credo/shared';
+import { Stack, TextInput } from '@mantine/core';
 import { PasswordBox } from '../../components/atoms/PasswordBox';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CopyText } from '../../components/molecules/CopyText';
+import { useNavigate } from 'react-router';
 import { companyAddress } from '../../companyGroups';
 import { type ClientFormProps, type OperatorPageProps } from '../../page';
 import { type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { useSave } from '../../useSave';
-import { TYPE, WIDTHS } from '../../design-system/tokens';
+import { WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
 import { ClientPage, noRecord } from '../../parts/ClientPage';
+import { OwnerMessageSheet } from '../../parts/OwnerMessageSheet';
 import { PageShell } from '../../parts/PageShell';
 
 type Problem = 'code' | 'invalid' | 'mismatch' | 'notGiven' | 'failed';
@@ -34,6 +42,7 @@ function RootPasswordForm({
   onSignedOut,
 }: ClientFormProps<null> & { passkeys: Passkeys }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { code } = client;
   const [typed, setTyped] = useState({ code: '', first: '', again: '' });
   /** What is wrong with what was typed, before anything is sent. */
@@ -46,8 +55,9 @@ function RootPasswordForm({
       : outcome.kind === 'failed' && outcome.why === 'notGiven'
         ? 'notGiven'
         : 'failed');
-  /** Set once the act went through: the password the app made, or null for a typed one. */
-  const [done, setDone] = useState<{ made: string | null } | null>(null);
+  /** Set once the act went through: the password the app made, or null for a typed one, and the
+   * owner's sign-in phone where the company holds one. */
+  const [done, setDone] = useState<RootPasswordReply | null>(null);
 
   async function give(password: string | null) {
     const reply = await run(async () => {
@@ -56,8 +66,15 @@ function RootPasswordForm({
     });
     if (!reply) return;
     setTyped({ code: '', first: '', again: '' });
-    setDone({ made: reply.made });
+    setDone({ made: reply.made, ownerPhone: reply.ownerPhone });
   }
+
+  /** A box's refusal goes as the box is typed in. */
+  const type = (box: keyof typeof typed, value: string) => {
+    setTyped({ ...typed, [box]: value });
+    if (typedWrong === { code: 'code', first: 'invalid', again: 'mismatch' }[box])
+      setTypedWrong(null);
+  };
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -72,29 +89,20 @@ function RootPasswordForm({
 
   const backLink = { href: companyAddress(code), children: client.name };
 
-  return done ? (
-    <PageShell
-      title={t(done.made === null ? 'operator.rootDoneTitle' : 'operator.rootMadeTitle')}
-      back={backLink}
-      status="ready"
-    >
-      <Stack gap="lg" maw={WIDTHS.column}>
-        <FormMessage kind="success">
-          {t(done.made === null ? 'operator.rootDoneIntro' : 'operator.rootMadeIntro')}
-        </FormMessage>
-        {done.made !== null && (
-          <Box data-open-form>
-            <CopyText
-              value={done.made}
-              label={t('operator.copy')}
-              about={t('operator.rootMadePassword')}
-              field={t('operator.rootMadePassword')}
-            />
-          </Box>
-        )}
-      </Stack>
-    </PageShell>
-  ) : (
+  if (done && done.made === null) {
+    return (
+      <PageShell title={t('operator.rootDoneTitle')} back={backLink} status="ready">
+        <Stack gap="lg" maw={WIDTHS.column}>
+          <FormMessage kind="success">
+            {done.ownerPhone === undefined
+              ? t('operator.rootDoneIntro')
+              : t('operator.rootDonePhone', { phone: phoneShown(done.ownerPhone) })}
+          </FormMessage>
+        </Stack>
+      </PageShell>
+    );
+  }
+  return (
     <PageShell
       title={t('operator.rootPassword')}
       subtitle={t('operator.rootIntro')}
@@ -102,8 +110,11 @@ function RootPasswordForm({
       status="ready"
     >
       <Stack gap="lg" maw={WIDTHS.column}>
-        {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
-        <form onSubmit={submit}>
+        {/* a refusal of what was typed is said under its box; this is for the touch and the save */}
+        {typedWrong === null && problem !== null && (
+          <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>
+        )}
+        <form onSubmit={submit} noValidate>
           <Panel>
             <Stack gap="lg">
               <TextInput
@@ -112,23 +123,27 @@ function RootPasswordForm({
                 autoCapitalize="none"
                 autoComplete="off"
                 required
+                error={typedWrong === 'code' ? t(PROBLEM.code) : undefined}
                 value={typed.code}
-                onChange={(event) => setTyped({ ...typed, code: event.currentTarget.value })}
+                onChange={(event) => type('code', event.currentTarget.value)}
               />
               <PasswordBox
                 label={t('person.passwordNew')}
+                required
                 description={t('person.passwordHint')}
                 autoComplete="new-password"
+                error={typedWrong === 'invalid' ? t(PROBLEM.invalid) : undefined}
                 value={typed.first}
-                onChange={(event) => setTyped({ ...typed, first: event.currentTarget.value })}
+                onChange={(event) => type('first', event.currentTarget.value)}
               />
               <PasswordBox
                 label={t('person.passwordAgain')}
+                required
                 autoComplete="new-password"
+                error={typedWrong === 'mismatch' ? t(PROBLEM.mismatch) : undefined}
                 value={typed.again}
-                onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
+                onChange={(event) => type('again', event.currentTarget.value)}
               />
-              <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
               <ActionRow>
                 <ActionButton meaning="other" to={companyAddress(code)}>
                   {t('parts.cancel')}
@@ -141,6 +156,20 @@ function RootPasswordForm({
           </Panel>
         </form>
       </Stack>
+      {done?.made != null && (
+        <OwnerMessageSheet
+          message={{
+            kind: 'again',
+            company: client.name,
+            code,
+            link: clientAddress(window.location.origin, code),
+            phone: done.ownerPhone ?? null,
+            rootName: ROOT_NAME,
+            password: done.made,
+          }}
+          onDone={() => void navigate(companyAddress(code))}
+        />
+      )}
     </PageShell>
   );
 }

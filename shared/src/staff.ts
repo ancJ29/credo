@@ -340,11 +340,16 @@ export const storedStaffSetupSchema = staffSetupSchema.omit({ fields: true });
 export type StoredStaffSetup = z.infer<typeof storedStaffSetupSchema>;
 
 /** The rights a new company's layer leaves off, until the owner gives them. */
-const NOT_AT_START: readonly PermissionId[] = ['payments.canEdit', 'staff.canSeePersonal'];
+const NOT_AT_START: readonly PermissionId[] = [
+  'payments.canEdit',
+  'staff.canSeePersonal',
+  'deliveries.canArrange',
+];
 
 /** A new company's setup: no department, no position, and the layer every person has with every right
  * ticked but those of `NOT_AT_START`, so a person given no department can do all but the owner's own
- * acts, record or cancel payments and see the colleagues' personal items, until the owner gives those. */
+ * acts, record or cancel payments, see the colleagues' personal items and arrange delivery routes, until the owner gives
+ * those. */
 export function baseSetup(): StoredStaffSetup {
   return {
     departments: [],
@@ -376,9 +381,11 @@ export const staffConfig = (
 export const staffSetupDocSchema = z.strictObject({ setup: staffSetupSchema, version: z.string() });
 export type StaffSetupDoc = z.infer<typeof staffSetupDocSchema>;
 
-/** What credo's operator reads of a client's setup: the doc as the company is served it, and how
- * many people work in each unit, by the unit's id: counts, never a person. */
+/** What credo's operator reads of a client's setup: the doc as the company is served it, how
+ * many people work in each unit, by the unit's id (counts, never a person), and whether the company
+ * names who presses any step, never who. */
 export const clientStaffSetupReplySchema = staffSetupDocSchema.extend({
+  stepsSet: z.boolean(),
   people: z.strictObject({
     departments: z.record(z.string(), z.number().int().min(0)),
     positions: z.record(z.string(), z.number().int().min(0)),
@@ -393,6 +400,9 @@ const staffUnitInputSchema = staffUnitSchema.extend({
   permissions: permissionLayerSchema,
   extra: extraInputSchema,
 });
+/** What a 400 marks in its `details` where a save removes a department or a position that someone working holds. */
+export const UNIT_HELD = 'setup: a unit still has people';
+
 /** The places in a list whose name an earlier unit already holds (names compared trimmed and exact,
  * as the settings file matches units): the one rule the save's schema and the form both read. */
 export function namesHeldTwice(units: readonly { name: string }[]): number[] {

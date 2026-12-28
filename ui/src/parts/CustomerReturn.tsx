@@ -1,6 +1,6 @@
 import { can, type OrderDoc, type SavedOrder, returnableOf } from '@credo/shared';
-import { Stack, Text, TextInput } from '@mantine/core';
-import { useState } from 'react';
+import { Group, Stack, Text, TextInput } from '@mantine/core';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -10,38 +10,75 @@ import { newId } from '../ids';
 import { numberOf, plainNumberOf } from '../number';
 import type { PageProps } from '../page';
 import { returnOf, type ReturnTyped } from '../returnLines';
+import { usePhone } from '../usePhone';
 import { useSave } from '../useSave';
 import { StepSays } from './StepSays';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
+import { productPathFor } from './personPaths';
+
+/** The goods the customer brought back, a line each: drawn in the order's information, in a closed fold of its own. */
+export function ReturnedLines({ page, order }: { page: PageProps; order: OrderDoc['record'] }) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  return (
+    <Stack gap={2}>
+      {/* drawn only where something came back */}
+      {order
+        .returns!.flatMap(({ lines }) => lines)
+        .map(({ productId, quantity, good }, at) => {
+          const line = order.lines.find((one) => one.productId === productId)!;
+          return (
+            <Text key={`${productId}:${at}`} {...TYPE.caption}>
+              <NamedIn
+                quiet
+                sentence={t('orders.returned', {
+                  quantity: numberOf(quantity, language),
+                  unit: line.unit,
+                  name: NAME_MARK,
+                  good: numberOf(good, language),
+                })}
+                name={line.name}
+                to={productPathFor(page.user, productId)}
+              />
+            </Text>
+          );
+        })}
+    </Stack>
+  );
+}
+
+/** Whether this person is offered "Khách trả hàng" on this order now. */
+export const mayReturnOf = (user: PageProps['user'], order: OrderDoc['record']) =>
+  order.state === 'fulfilled' && can(user, 'orders.canEdit') && returnableOf(order).length > 0;
 
 /**
- * A fulfilled order's customer returns: the lines the customer brought back before, said once each, and for whoever may
+ * A fulfilled order's customer returns: for whoever may
  * edit orders "Khách trả hàng" while something of the order may still come back. Its window asks, per product left,
  * how much came back and how much of it is still good; the good part goes back on the shelf of a product whose stock is
  * kept. No money moves. The order stays fulfilled. The return's id is made here and stays while what is typed does, so a
- * press again after a lost answer records it once; a changed box, or a return saved, takes a new one.
+ * press again after a lost answer records it once; a changed box, or a return saved, takes a new one. `press` is the
+ * button, `says` what the page says once it is saved and `window` the boxes: held by the page, which draws each where
+ * its width puts it.
  */
-export function CustomerReturn({
-  page,
-  doc,
-  onDone,
-  onTheirs,
-}: {
-  page: PageProps;
-  doc: OrderDoc;
-  onDone: (saved: SavedOrder) => void;
-  onTheirs: (current: OrderDoc) => void;
-}) {
+export function useCustomerReturn(
+  page: PageProps,
+  doc: OrderDoc | null,
+  onDone: (saved: SavedOrder) => void,
+  onTheirs: (current: OrderDoc) => void,
+): { says: ReactNode; press: ReactNode; window: ReactNode } {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const save = useSave<OrderDoc>(page);
+  const phone = usePhone();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState<ReturnTyped>({});
   const [done, setDone] = useState(false);
   const [returnId, setReturnId] = useState(newId);
+  if (doc === null || doc.record.state !== 'fulfilled')
+    return { says: null, press: null, window: null };
   const { record: order } = doc;
-  if (order.state !== 'fulfilled') return null;
   const left = returnableOf(order);
-  const mayReturn = can(page.user, 'orders.canEdit') && left.length > 0;
+  const mayReturn = mayReturnOf(page.user, order);
   const boxes = returnOf(order.lines, left, typed, language);
   const type = (productId: string, box: 'quantity' | 'good', text: string) => {
     setReturnId(newId());
@@ -60,63 +97,54 @@ export function CustomerReturn({
         setDone(true);
         onDone(saved.doc);
       });
-  const returns = (order.returns ?? []).flatMap(({ lines }) => lines);
-  return (
-    <>
-      {returns.length > 0 && (
-        <Stack gap={2}>
-          {returns.map(({ productId, quantity, good }, at) => {
-            const line = order.lines.find((one) => one.productId === productId)!;
-            return (
-              <Text key={`${productId}:${at}`} {...TYPE.caption}>
-                {t('orders.returned', {
-                  quantity: numberOf(quantity, language),
-                  unit: line.unit,
-                  name: line.name,
-                  good: numberOf(good, language),
+  return {
+    says: done && !open && <FormMessage kind="success">{t('orders.returnDone')}</FormMessage>,
+    press: mayReturn && (
+      <ActionButton
+        // from 768 it stands in the head's row, as that row's other second acts
+        meaning={phone ? 'other' : 'plain'}
+        onClick={() => {
+          save.clear();
+          setDone(false);
+          setOpen(true);
+        }}
+      >
+        {t('orders.customerReturn')}
+      </ActionButton>
+    ),
+    window: open && (
+      <Dialog
+        opened
+        onClose={() => setOpen(false)}
+        title={t('orders.customerReturn')}
+        subject={t('orders.sendSubject', {
+          number: order.number,
+          name: order.customer.name,
+        })}
+        acts={{
+          main: {
+            label: t('orders.customerReturn'),
+            onClick: () => boxes.ready && press(),
+            disabled: !boxes.ready,
+            busy: save.busy,
+          },
+          others: [{ label: t('parts.cancel'), onClick: () => setOpen(false) }],
+        }}
+      >
+        <Stack gap="sm">
+          {boxes.boxes.map((box) => (
+            <Stack key={box.productId} gap={4}>
+              <Text {...TYPE.bodyStrong}>{box.name}</Text>
+              <Text {...TYPE.caption}>
+                {t('orders.returnLeft', {
+                  quantity: plainNumberOf(box.left, language),
+                  unit: box.unit,
                 })}
               </Text>
-            );
-          })}
-        </Stack>
-      )}
-      {done && !open && <FormMessage kind="success">{t('orders.returnDone')}</FormMessage>}
-      {mayReturn && (
-        <ActionButton
-          meaning="other"
-          onClick={() => {
-            save.clear();
-            setDone(false);
-            setOpen(true);
-          }}
-        >
-          {t('orders.customerReturn')}
-        </ActionButton>
-      )}
-      {open && (
-        <Dialog
-          opened
-          onClose={() => setOpen(false)}
-          title={t('orders.customerReturn')}
-          subject={order.number}
-          acts={{
-            main: {
-              label: t('orders.customerReturn'),
-              onClick: () => boxes.ready && press(),
-              disabled: !boxes.ready,
-              busy: save.busy,
-            },
-          }}
-        >
-          <Stack gap="sm">
-            {boxes.boxes.map((box) => (
-              <Stack key={box.productId} gap="xs">
+              <Group gap="xs" grow wrap="nowrap" align="flex-start">
                 <TextInput
-                  label={`${t('orders.returnQuantity')} · ${box.name}`}
-                  description={t('orders.returnLeft', {
-                    quantity: plainNumberOf(box.left, language),
-                    unit: box.unit,
-                  })}
+                  label={t('orders.returnQuantity')}
+                  aria-label={`${t('orders.returnQuantity')} · ${box.name}`}
                   inputMode="decimal"
                   autoComplete="off"
                   value={box.quantity}
@@ -126,7 +154,8 @@ export function CustomerReturn({
                   onChange={(event) => type(box.productId, 'quantity', event.currentTarget.value)}
                 />
                 <TextInput
-                  label={`${t('orders.returnGood')} · ${box.name}`}
+                  label={t('orders.returnGood')}
+                  aria-label={`${t('orders.returnGood')} · ${box.name}`}
                   inputMode="decimal"
                   autoComplete="off"
                   value={box.good}
@@ -135,18 +164,18 @@ export function CustomerReturn({
                   error={box.badGood ? t('orders.quantityBad') : undefined}
                   onChange={(event) => type(box.productId, 'good', event.currentTarget.value)}
                 />
-              </Stack>
-            ))}
-            <StepSays
-              save={save}
-              failed={t('orders.returnFailed')}
-              forbidden={t('orders.returnForbidden')}
-              onTheirs={onTheirs}
-              onClose={() => setOpen(false)}
-            />
-          </Stack>
-        </Dialog>
-      )}
-    </>
-  );
+              </Group>
+            </Stack>
+          ))}
+          <StepSays
+            save={save}
+            failed={t('orders.returnFailed')}
+            forbidden={t('orders.returnForbidden')}
+            onTheirs={onTheirs}
+            onClose={() => setOpen(false)}
+          />
+        </Stack>
+      </Dialog>
+    ),
+  };
 }

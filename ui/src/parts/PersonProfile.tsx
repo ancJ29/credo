@@ -7,8 +7,9 @@ import {
   phoneShown,
   staffConfig,
   type StaffUnit,
+  nameSchema,
 } from '@credo/shared';
-import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +28,7 @@ import type { Draft } from '../profileDraft';
 import { OwnFieldsCard } from './ownFields';
 import { PersonalCard } from './personalFields';
 import { SectionCard } from '../components/organisms/SectionCard';
+import { PickBox } from './PickBox';
 
 type Props = {
   employee: Employee;
@@ -103,16 +105,21 @@ export function PersonProfile({
       showError={tried}
     />
   );
-  const unit = (key: 'department' | 'position', label: string, units: readonly StaffUnit[]) =>
+  const unit = (
+    key: 'department' | 'position',
+    label: string,
+    units: readonly StaffUnit[],
+    none: string,
+  ) =>
     root ? (
-      <Select
+      <PickBox
         label={label}
         searchable
         value={draft[key]}
         description={latest(key)}
         onChange={(value) => onChange({ [key]: value as string })}
         data={[
-          { value: '', label: t('person.noneChosen') },
+          { value: '', label: none },
           ...units.map((one) => ({ value: one.id, label: one.name })),
         ]}
       />
@@ -140,7 +147,11 @@ export function PersonProfile({
         <TextInput
           label={t('person.name')}
           required
-          error={tried === true && draft.name.trim() === '' ? true : undefined}
+          error={
+            tried === true && !nameSchema.safeParse(draft.name).success
+              ? t('person.nameNeeded')
+              : undefined
+          }
           description={latest('name')}
           value={draft.name}
           onChange={(event) => onChange({ name: event.currentTarget.value })}
@@ -165,8 +176,9 @@ export function PersonProfile({
           onChange={(event) => codeBox.setCode(event.currentTarget.value)}
         />
         {setup.departments.length > 0 &&
-          unit('department', t('person.department'), setup.departments)}
-        {setup.positions.length > 0 && unit('position', t('person.position'), setup.positions)}
+          unit('department', t('person.department'), setup.departments, t('staff.noDepartment'))}
+        {setup.positions.length > 0 &&
+          unit('position', t('person.position'), setup.positions, t('staff.noPosition'))}
       </FieldPair>
     </SectionCard>
   );
@@ -230,8 +242,9 @@ export function PersonProfile({
       ) : draft.note === '' ? (
         <NothingYet />
       ) : (
-        // the section's title says it is the note: its text stands under it with no label of its own
-        <Text {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}>{draft.note}</Text>
+        // the section's title says it is the note: its text stands under it with no label of its own; a phone's alone,
+        // since from 768 a person is read in `PersonFacts`
+        <Text {...TYPE.fieldValuePhone}>{draft.note}</Text>
       )}
     </SectionCard>
   );

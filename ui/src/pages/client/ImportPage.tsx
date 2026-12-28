@@ -140,7 +140,6 @@ function StaffImport({
       }
       list={async () => (await wholeStaff(api)).people}
       taken={taken}
-      framed
     />
   );
 }

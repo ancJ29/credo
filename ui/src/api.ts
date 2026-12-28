@@ -65,6 +65,10 @@ import {
   savedDeliverySchema,
   deliveryRoutes,
   type CancelRequest,
+  type ChangeDayDriverReply,
+  changeDayDriverReplySchema,
+  type ChangeDayDriverRequest,
+  type ChangeDriverRequest,
   type ReopenOrderRequest,
   type FailDeliveryRequest,
   type ReceivedBackRequest,
@@ -74,10 +78,13 @@ import {
   type PaymentRequest,
   type CancelPaymentRequest,
   type OutsideOrderRequest,
+  type MendCarrierRequest,
   type OfficeDeliveredRequest,
   type OutsideDoneRequest,
   type ReturnRequest,
   type MoveDeliveryRequest,
+  type DriverNoteRequest,
+  type PointRequest,
   type MoveStatusRequest,
   type CloseDayRequest,
   type CreateClientReply,
@@ -122,6 +129,7 @@ import {
   deliveryPhotoReplySchema,
   photoAddressReplySchema,
   type PhotoAddressRequest,
+  type PhotoSentRequest,
   photoAddressRequestOf,
   type PhotoReply,
   photoReplySchema,
@@ -134,6 +142,10 @@ import {
   stockFiguresSchema,
   type StockReply,
   stockReplySchema,
+  type OrderRoundRequest,
+  roundRoutes,
+  type RoundsCopy,
+  roundsCopySchema,
   type OperatorMeReply,
   type OperatorItem,
   operatorListReplySchema,
@@ -175,9 +187,18 @@ import {
   moveClientRoute,
   deleteClientReplySchema,
   rootPasswordRoute,
+  ownerPhoneReplySchema,
+  type OwnerPhoneReply,
   type SetRootPasswordRequest,
   clientFlowReplySchema,
+  type PressesDoc,
+  type ClientPressesDoc,
+  clientPressesDocSchema,
+  type SaveClientPressesRequest,
+  pressesDocSchema,
+  type SavePressesRequest,
   clientFlowRoute,
+  clientPressesRoute,
   type ClientFlowReply,
   clientSettingsShownReplySchema,
   clientSettingsShownRoute,
@@ -195,6 +216,11 @@ import {
   clientDeliverySetupRoute,
   clientOrderSetupRoute,
   clientProductSetupRoute,
+  clientOrderFieldsRoute,
+  clientDeliveryFieldsRoute,
+  type SaveDeliveryFieldsRequest,
+  type SaveOrderFieldsRequest,
+  type SetupList,
   clientStaffSetupRoute,
   clientStaffSwitchesRoute,
   type ClientStaffSetupReply,
@@ -217,7 +243,7 @@ import {
   savedOrderSchema,
   type SaveOrderRequest,
   type SendOrderRequest,
-  type ConfirmOrderRequest,
+  type ConfirmAloneRequest,
   type SavePhotoRequest,
   type SaveStaffSetupRequest,
   type ServicesReply,
@@ -339,6 +365,9 @@ const PHOTO_SEND_MS = 20_000;
  * already): a 409 is a result, and the page reads the day again. */
 export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } | { kind: 'moved' };
 
+/** A day's order written, or refused over another written since: the screen reads the copy `rounds` again. */
+export type RoundResult = { kind: 'done' } | { kind: 'conflict' };
+
 /** A count made, with the product's stock as it now stands, or the figures it met (the version moved): a conflict is a result. */
 export type CountResult =
   { kind: 'counted'; reply: StockReply } | { kind: 'moved'; current: StockFigures };
@@ -357,6 +386,18 @@ export type SaveListSetupResult = { kind: 'saved'; doc: ListSetupDoc } | { kind:
 /** The code format of orders or of delivery requests saved, or the version moved. */
 export type SaveDocumentSetupResult =
   { kind: 'saved'; doc: DocumentSetupDoc } | { kind: 'conflict' };
+
+/** The kinds of transaction that have own fields. */
+export type FieldsKind = Extract<SetupList, DocumentSetupKind>;
+/** The root's route of a kind's own fields, and the operator's over a client's. */
+const DOCUMENT_FIELDS_ROUTE = {
+  orders: ROUTES.orderFields,
+  deliveries: ROUTES.deliveryFields,
+} as const satisfies Record<FieldsKind, string>;
+const CLIENT_DOCUMENT_FIELDS_ROUTE = {
+  orders: clientOrderFieldsRoute,
+  deliveries: clientDeliveryFieldsRoute,
+} as const satisfies Record<FieldsKind, (code: string) => string>;
 
 /** The root's route of a kind's code format. */
 const DOCUMENT_SETUP_ROUTE = {
@@ -390,6 +431,10 @@ export type SaveSettingsShownResult =
  * holds the config as it is now. */
 export type SaveFlowResult =
   { kind: 'saved'; doc: ClientFlowReply } | { kind: 'conflict'; current: ClientFlowReply };
+export type SavePressesResult =
+  { kind: 'saved'; doc: PressesDoc } | { kind: 'conflict'; current: PressesDoc };
+export type SaveClientPressesResult =
+  { kind: 'saved'; doc: ClientPressesDoc } | { kind: 'conflict'; current: ClientPressesDoc };
 /** A customer or a product as a write left it, with how the write moved its list: what the list's copy
  * here takes. */
 type Written<Doc> = { doc: Doc; copy: CopyMoved };
@@ -648,6 +693,14 @@ export function createApi({
     if (response.status === 409) return await movedOf(response, deliveryDocSchema);
     if (!response.ok) throw await marked(response);
     return { kind: 'done', doc: await read(response, savedDeliverySchema) };
+  }
+
+  /** A day's order written: the copy `rounds` says what it is now, so the answer is read for its status alone. */
+  async function roundWrite(path: string, request: object): Promise<RoundResult> {
+    const response = await send('POST', path, request);
+    if (response.status === 409) return { kind: 'conflict' };
+    if (!response.ok) throw await marked(response);
+    return { kind: 'done' };
   }
 
   /** A record deleted over the version read: the BFF's marked 404 (someone deleted it first) is the same
@@ -959,6 +1012,13 @@ export function createApi({
       return { ...reply, bffMs: ended - began, checkedAt: ended };
     },
 
+    /** Which companies a phone is the owner's sign-in name of; the number goes in the body. */
+    async companiesOfPhone(phone: string): Promise<OwnerPhoneReply> {
+      const response = await send('POST', ROUTES.operatorOwnerPhone, { phone }, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, ownerPhoneReplySchema);
+    },
+
     /** Every box a company may be put on, with its companies and its free disk. */
     async operatorBoxes(): Promise<BoxItem[]> {
       const response = await send('GET', ROUTES.operatorBoxes, undefined, 'operator');
@@ -1027,8 +1087,18 @@ export function createApi({
       name: string,
       ownerName: string,
       box?: string,
+      file?: string,
+      ownerPhone?: string,
     ): Promise<MakeResult> {
-      const body = box === undefined ? { code, name, ownerName } : { code, name, ownerName, box };
+      // a box, a file or a phone not given is no key of the body
+      const body = {
+        code,
+        name,
+        ownerName,
+        ...(box === undefined ? {} : { box }),
+        ...(file === undefined ? {} : { file }),
+        ...(ownerPhone === undefined ? {} : { ownerPhone }),
+      };
       const response = await send('POST', ROUTES.operatorClients, body, 'operator');
       if (response.status === 409) return { kind: 'taken' };
       if (!response.ok) throw new ApiError(response.status);
@@ -1203,6 +1273,28 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, clientFlowReplySchema) };
     },
 
+    /** A client's lists of who presses each step as credo's operator reads them: departments and counts. */
+    async getClientPresses(code: string): Promise<ClientPressesDoc> {
+      const response = await send('GET', clientPressesRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, clientPressesDocSchema);
+    },
+
+    /** The operator's save of those lists' departments over the version read; a moved one is a conflict holding the lists now. */
+    async setClientPresses(
+      code: string,
+      request: SaveClientPressesRequest,
+    ): Promise<SaveClientPressesResult> {
+      const response = await send('PUT', clientPressesRoute(code), request, 'operator');
+      if (response.status === 409) {
+        const current = await currentOf(response, clientPressesDocSchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, clientPressesDocSchema) };
+    },
+
     /** A client's settings (its brand and languages) as the company is served them, for the operator to take away as a file. */
     async getClientSettings(code: string): Promise<ConfigDoc> {
       const response = await send('GET', clientSettingsRoute(code), undefined, 'operator');
@@ -1286,7 +1378,7 @@ export function createApi({
     ): Promise<SaveStaffSetupResult> {
       const response = await send('PUT', ROUTES.staffSetup, { setup, version });
       if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return { kind: 'saved', doc: await read(response, staffSetupDocSchema) };
     },
 
@@ -1343,6 +1435,54 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
     },
 
+    /** A kind's own fields, as the company saved them: the root's alone. */
+    async getDocumentFields(kind: FieldsKind): Promise<ListSetupDoc> {
+      const response = await send('GET', DOCUMENT_FIELDS_ROUTE[kind]);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    async saveDocumentFields(
+      kind: FieldsKind,
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send('PUT', DOCUMENT_FIELDS_ROUTE[kind], { setup, version });
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
+    /** A client's own fields of a kind, read by the operator. */
+    async getClientDocumentFields(code: string, kind: FieldsKind): Promise<ListSetupDoc> {
+      const response = await send(
+        'GET',
+        CLIENT_DOCUMENT_FIELDS_ROUTE[kind](code),
+        undefined,
+        'operator',
+      );
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    /** The operator's save of them over the version read, as a list's is. */
+    async setClientDocumentFields(
+      code: string,
+      kind: FieldsKind,
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send(
+        'PUT',
+        CLIENT_DOCUMENT_FIELDS_ROUTE[kind](code),
+        { setup, version },
+        'operator',
+      );
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
     /** The company's own statuses, which may follow which, and its rules, whole (the default where it saved none), with their version (`null`: never saved), which the root alone reads. A config the check refuses that is already held is given as held, with its reason, so that a save can mend it. */
     async getFlowSetup(): Promise<ClientFlowReply> {
       const response = await send('GET', ROUTES.flowSetup);
@@ -1360,6 +1500,25 @@ export function createApi({
       }
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, clientFlowReplySchema) };
+    },
+
+    /** Who presses each step, whole, with their version (`null`: never saved), which the root alone reads. */
+    async getPresses(): Promise<PressesDoc> {
+      const response = await send('GET', ROUTES.flowPresses);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, pressesDocSchema);
+    },
+
+    /** The root's save of the lists over the version read; a version that has moved is a conflict holding the lists now. */
+    async savePresses(request: SavePressesRequest): Promise<SavePressesResult> {
+      const response = await send('PUT', ROUTES.flowPresses, request);
+      if (response.status === 409) {
+        const current = await currentOf(response, pressesDocSchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, pressesDocSchema) };
     },
 
     /** A client's staff setup as credo's operator reads it: the setup and its version as the company is served them, with the working people in each unit as counts. */
@@ -1382,7 +1541,7 @@ export function createApi({
         'operator',
       );
       if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return { kind: 'saved', doc: await read(response, clientStaffSetupReplySchema) };
     },
 
@@ -1508,6 +1667,11 @@ export function createApi({
     /** The products' two figures, as the customers' copy is. */
     async stockCopy(version: string): Promise<StockCopy> {
       return await copyOf('stock', version, stockCopySchema);
+    },
+
+    /** Every driver's stored orders, as the customers' copy is. */
+    async roundsCopy(version: string): Promise<RoundsCopy> {
+      return await copyOf('rounds', version, roundsCopySchema);
     },
 
     /** The own fields of the lists, as the customers' copy is. */
@@ -1643,7 +1807,7 @@ export function createApi({
     },
 
     /** A draft confirmed with its driver and day, the order and its request made together; or with the version alone, the order confirmed and nothing sent. */
-    async confirmOrder(id: string, request: ConfirmOrderRequest): Promise<OrderResult> {
+    async confirmOrder(id: string, request: ConfirmAloneRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.confirm(id), request);
     },
 
@@ -1696,6 +1860,11 @@ export function createApi({
       return await orderWrite('POST', orderRoutes.seen(id), request);
     },
 
+    /** The values of an order's own fields changed, over the version read. */
+    async saveOrderFields(id: string, request: SaveOrderFieldsRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.fields(id), request);
+    },
+
     /** An order marked urgent, or taken off, over the version read. */
     async markOrderUrgent(id: string, request: UrgentOrderRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.urgent(id), request);
@@ -1718,6 +1887,11 @@ export function createApi({
     /** An order handed over with no company delivery (at the counter, or sent with a carrier), over the version read. */
     async sendOrderOutside(id: string, request: OutsideOrderRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.outside(id), request);
+    },
+
+    /** The carrier's name and tracking code of an order sent and not delivered, put right. */
+    async mendCarrier(id: string, request: MendCarrierRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.carrier(id), request);
     },
 
     /** An order sent with a carrier marked delivered, over the version read. */
@@ -1745,18 +1919,62 @@ export function createApi({
       return await deliveryWrite(deliveryRoutes.day(id), request);
     },
 
+    /** A waiting delivery given to another driver over the version read; a 409 carries it as it is now. */
+    async changeDriver(id: string, request: ChangeDriverRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.driver(id), request);
+    },
+
+    /** A driver's named waiting notes of a day given to another driver: the answer names what moved. */
+    async changeDayDriver(
+      day: string,
+      request: ChangeDayDriverRequest,
+    ): Promise<ChangeDayDriverReply> {
+      const response = await send('POST', roundRoutes.driver(day), request);
+      if (!response.ok) throw await marked(response);
+      return await read(response, changeDayDriverReplySchema);
+    },
+
+    /** A waiting delivery's memo for its driver changed or, with `''`, taken off, over the version read; a 409 carries it as it is now. */
+    async setDriverNote(id: string, request: DriverNoteRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.driverNote(id), request);
+    },
+
+    /** One driver's day put in an order; a 409 is another's order written since `seen`. */
+    async orderRound(day: string, request: OrderRoundRequest): Promise<RoundResult> {
+      return await roundWrite(roundRoutes.order(day), request);
+    },
+
+    /** The point of a waiting delivery's address, over the version read. */
+    async setPoint(id: string, request: PointRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.point(id), request);
+    },
+
+    /** A delivery note's own values changed, over the version read; a 409 carries it as it is now. */
+    async saveDeliveryFields(
+      id: string,
+      request: SaveDeliveryFieldsRequest,
+    ): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.fields(id), request);
+    },
+
     /** A request marked delivered once its photo was sent, by its own driver; a 409 carries it as
      * it is now. */
     async deliver(id: string, request: DeliverSentRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.deliver(id), request);
     },
 
-    /** Where the photo of a waiting request may be sent; a 409 carries the request as it is now. */
+    /** Where a request's photo may be sent; a 409 carries the request as it is now. */
     async askPhotoAddress(id: string, request: PhotoAddressRequest): Promise<PhotoAddressResult> {
       const response = await send('POST', deliveryRoutes.photoAddress(id), request);
       if (response.status === 409) return await movedOf(response, deliveryDocSchema);
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return { kind: 'address', url: (await read(response, photoAddressReplySchema)).url };
+    },
+
+    /** The picture of an asked photo arrived: the delivery shows it from now. */
+    async photoSent(id: string, request: PhotoSentRequest): Promise<void> {
+      const response = await send('POST', deliveryRoutes.photoSent(id), request);
+      if (!response.ok) throw await marked(response);
     },
 
     /** The picture itself to its address, in one try of `PHOTO_SEND_MS`. It goes to the photo store
@@ -1899,6 +2117,17 @@ export function createApi({
 
     async savePhoto(id: string, request: SavePhotoRequest): Promise<SavePhotoResult> {
       const response = await send('PUT', employeeRoutes.photo(id), request);
+      if (response.status === 409) {
+        const body = (await response.json().catch(() => null)) as { current?: unknown } | null;
+        const current = photoReplySchema.safeParse(body?.current);
+        return { kind: 'conflict', current: current.success ? current.data : null };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', reply: await read(response, photoReplySchema) };
+    },
+
+    async removePhoto(id: string, version: string): Promise<SavePhotoResult> {
+      const response = await send('DELETE', employeeRoutes.photo(id), { version });
       if (response.status === 409) {
         const body = (await response.json().catch(() => null)) as { current?: unknown } | null;
         const current = photoReplySchema.safeParse(body?.current);

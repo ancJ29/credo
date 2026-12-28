@@ -5,7 +5,8 @@ import {
   type CopyName,
   customerIdOf,
   dayCopy,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
+  flowOfLine,
   deliveryRoutes,
   isWalkIn,
   type Language,
@@ -33,9 +34,11 @@ import {
   deliveriesOf,
   openRecord,
   ordersOf,
+  pickFrom,
   required,
   shot,
   steadyLine,
+  unfold,
   WIDTHS,
 } from '../support';
 
@@ -284,19 +287,22 @@ async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
   /** A company that sets nothing runs credo's default flow, which confirms first: a draft's press is the act of the status it leads to ("Chốt đơn"), and a status shows the default's own word ("Mới", "Đã giao"), never the dictionary's state word. */
-  const confirmAct = statusAct(DEFAULT_FLOW, 'order', 'confirmed', language)!;
-  const statusOf = (key: string) => statusWord(DEFAULT_FLOW, 'order', key, language)!;
+  const confirmAct = statusAct(flowOfLine(DEFAULT_LINE), 'order', 'confirmed', language)!;
+  const statusOf = (key: string) => statusWord(flowOfLine(DEFAULT_LINE), 'order', key, language)!;
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   // By role: the phone bar's link to Customers carries the same label, in the page at every width.
-  const choose = async (label: string, option: string) => {
-    await page.getByRole('combobox', { name: exactly(label) }).click();
-    // An option is its name, and a grey line after it (a record's phone and code, a product's price, unit and code).
-    await page.getByRole('option', { name: optionNamed(option) }).click();
-  };
+  // An option is its name, and a grey line after it (a record's phone and code, a product's price, unit and code).
+  const choose = (label: string, option: string, within: Page | Locator = page) =>
+    pickFrom(page, exactly(label), optionNamed(option), within);
   /** The order form's product line: the product chosen, its quantity typed, and the line added. */
   const line = async (option: string, quantity: string) => {
-    await choose(words.orders.product, option);
+    // the adding box's own: on a phone a draft's fold of the lines is a press of the same name
+    await choose(
+      words.orders.product,
+      option,
+      page.getByRole('region', { name: words.lists.products.newButton, exact: true }),
+    );
     await page.getByLabel(words.orders.quantity, { exact: true }).fill(quantity);
     await press(words.orders.addLine);
   };
@@ -365,9 +371,13 @@ async function walk(page: Page, language: Language, width: number) {
   // 2. A new order: a customer, two products at their prices, the total.
   await open(page, language, { path: '/orders/new' });
   await expect(title(words.orders.newTitle)).toBeVisible();
-  // The form is drawn only once the customers and the products are in, and its select draws its
-  // options only while open: so the select itself is the sign the lists have loaded.
-  await expect(page.getByRole('combobox', { name: exactly(words.orders.customer) })).toBeVisible();
+  // The form is drawn only once the customers and the products are in, and its box draws its
+  // options only while open: so the box itself is the sign the lists have loaded.
+  await expect(
+    page.getByRole(width < WIDTHS.tablet ? 'button' : 'combobox', {
+      name: exactly(words.orders.customer),
+    }),
+  ).toBeVisible();
   await choose(words.orders.customer, customerChoice('KH-001'));
   // A new order on a phone is filled one stage at a time (customer, day, products, note): the two presses of "Tiếp" reach the products.
   if (width < WIDTHS.tablet) {
@@ -422,8 +432,15 @@ async function walk(page: Page, language: Language, width: number) {
   // the cancel asks why first: the main waits for a reason
   await page.getByRole('radio', { name: words.orders.reasonAway, exact: true }).check();
   await press(words.orders.cancelNoteConfirm);
-  await expect(page.getByRole('status')).toContainText(words.orders.requestCancelled);
-  await page.getByRole('link', { name: words.orders.openOrder }).click();
+  // the note says why in its own words, and its order's number in the head is the way to the order
+  await expect(
+    page
+      .getByRole('main')
+      .getByText(words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway), {
+        exact: true,
+      }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: waiting.order.number, exact: true }).click();
   // The order's give again is a button of its status row, at every width.
   await expect(
     page.getByRole('button', { name: words.orders.sendAgain, exact: true }),
@@ -443,6 +460,8 @@ async function walk(page: Page, language: Language, width: number) {
   // own rule: a clean form follows the newest copy, and the other save landing before any edit would be followed
   // and the person's save would go out over it. Then the other person's save lands, then the person saves.
   await editing();
+  // on a phone the draft's lines are folded while edited
+  await unfold(page, words.orders.lines);
   await page
     .getByRole('button', {
       name: words.orders.removeLine.replace('{{name}}', draft.lines[0].name),
@@ -451,7 +470,8 @@ async function walk(page: Page, language: Language, width: number) {
   if (office) await theirSave(page, office);
   await line(productChoice('VT-001'), '1');
   await press(words.orders.saveDraft);
-  await expect(page.getByRole('alert')).toContainText(words.orders.conflict);
+  // their save changed the lines the person changed: the form says what changed and waits for the press
+  await expect(page.getByRole('alert')).toContainText(words.orders.moved);
   // A lost save keeps what the person typed: the line added is still in the goods and the save is still
   // offered, on the fake and on the stack alike, before the picture is taken.
   await expect(
@@ -497,8 +517,10 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.locator('[data-status="fulfilled"]').getByText(statusOf('fulfilled'), { exact: true }),
   ).toBeVisible();
-  // The page opens on Thông tin, whose request row holds the photo itself: the picture is drawn before it is taken.
+  // The photo is behind the closed fold of the delivery on a phone, and behind its own tab from 768: the picture is drawn before it is taken.
   await openDelivery();
+  if (width >= WIDTHS.tablet)
+    await page.getByRole('tab', { name: words.orders.proofTitle, exact: true }).click();
   const delivery = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(delivery).toBeVisible();
   await expect(delivery).toHaveJSProperty('complete', true);
@@ -608,7 +630,7 @@ async function walk(page: Page, language: Language, width: number) {
   await absent(page.getByRole('button', { name: words.lists.stock.receive, exact: true }));
   await at('orders-18-product-read');
 
-  // 19. A confirmed order: its state and its request as a link (on the Thông tin tab, which the page opens on), and no
+  // 19. A confirmed order: its state and its request as a link (in the Thông tin tab's fold on a phone, in the card from 768), and no
   // cancel, no send again and no pencil.
   await open(page, language, { path: '/orders', as: WAREHOUSE });
   await openOrder(waiting.order.number);

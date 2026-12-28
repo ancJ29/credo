@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { customFieldsSchema } from './fields';
-import { flowConfigSchema } from './flow-config';
+import { lineSchema } from './line';
+import { pressesSchema } from './presses';
 import { storedOf } from './stored';
 import { copyReplyOf, tagSchema } from './wire';
 
@@ -8,8 +9,9 @@ import { copyReplyOf, tagSchema } from './wire';
 // own for each list, so a save of one page never refuses another's, and a copy that carries the
 // definitions of every list to whoever signs in. The values are in each record's `extra`.
 
-/** The lists that have a setup of their own fields: each is also a group of the root's Settings. */
-export const SETUP_LISTS = ['customers', 'products'] as const;
+/** The lists and the kinds of transaction that have a setup of their own fields: each is also a group of the
+ * root's Settings. */
+export const SETUP_LISTS = ['customers', 'products', 'orders', 'deliveries'] as const;
 export type SetupList = (typeof SETUP_LISTS)[number];
 
 /** One list's setup: the own fields of its records. */
@@ -37,8 +39,14 @@ export type SaveListSetupRequest = z.infer<typeof saveListSetupRequestSchema>;
 export const listFieldsDataSchema = z.strictObject({
   customers: customFieldsSchema,
   products: customFieldsSchema,
-  /** The company's own statuses and rules, where it has saved some: a page reads none as the default. */
-  flow: flowConfigSchema.optional(),
+  /** An order's own fields; sent only where there is one, so a company with none reads what it always did. */
+  orders: customFieldsSchema.optional(),
+  /** A delivery note's own fields, sent as the orders' are. */
+  deliveries: customFieldsSchema.optional(),
+  /** The company's own line of steps, where it has saved one: a page reads none as the default. */
+  line: lineSchema.optional(),
+  /** Who presses each step, where the company limits any; of those left out of a department, the reader alone. */
+  presses: pressesSchema.optional(),
 });
 export type ListFieldsData = z.infer<typeof listFieldsDataSchema>;
 /** The copy's data as a browser reads it back: tolerant, as every stored shape is. */

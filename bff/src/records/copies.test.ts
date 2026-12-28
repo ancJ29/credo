@@ -1,4 +1,5 @@
 import {
+  CUSTOMER_KIND,
   EVERY_SIGN_IN_METHOD,
   type HeldCopies,
   newestOf,
@@ -103,6 +104,13 @@ describe('the copies that moved', () => {
       record: { id: newId(), code: `M-${n + 1}`, name, extra: {} },
     })),
   });
+  /** A copy carries a customer in the kind's newest form, whatever form the store holds. */
+  const customersOf = (held: ReturnType<typeof list>) => ({
+    records: held.records.map(({ v, record }) => ({
+      v,
+      record: { ...record, schemaVersion: newestOf(CUSTOMER_KIND) },
+    })),
+  });
   /** A copy carries a product as the store keeps it, in the kind's newest form. */
   const products = (...names: string[]) => ({
     records: list(...names).records.map(({ v, record }) => ({
@@ -147,7 +155,10 @@ describe('the copies that moved', () => {
     const { moved, left } = await movedOf(storage, { ...held, 'orders/2026-12-13': null }, 'b1');
     expect(Object.keys(moved)).toEqual(['customers', 'staff', 'orders/2026-12-13']);
     expect(left).toEqual([]);
-    expect(moved.customers).toEqual({ version: (kept as { tag: string }).tag, data: now });
+    expect(moved.customers).toEqual({
+      version: (kept as { tag: string }).tag,
+      data: customersOf(now),
+    });
     // none held of a day nobody wrote: it is sent, empty, and the store is not asked for it
     expect(moved['orders/2026-12-13']).toEqual({ version: '', data: { records: [] } });
     expect(asked.filter((call) => call.startsWith('tags'))).toEqual(['tags 7']);
@@ -163,7 +174,10 @@ describe('the copies that moved', () => {
 
     const first = await movedOf(storage, { customers: null, products: null, [day]: null }, 'b1');
     expect(first.moved).toEqual({
-      customers: { version: expect.stringMatching(TAG) as string, data: customers },
+      customers: {
+        version: expect.stringMatching(TAG) as string,
+        data: customersOf(customers),
+      },
     });
     expect(first.left).toEqual(['products', day]);
 

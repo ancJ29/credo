@@ -5,7 +5,7 @@ import { contractOf } from './Contract';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
 
 /** The gallery's sample goods as a record's lines: each priced by its quantity, in a unit of the language, and their total. */
-export function useSampleLines(): { lines: RecordLine[]; total: number } {
+function useSampleLines(): { lines: RecordLine[]; total: number } {
   const { t } = useTranslation();
   const language = useLanguage();
   const money = useMoney();
@@ -50,10 +50,12 @@ function RecordLinesSample({
   editing,
   rows,
   unitUnder,
+  underLine,
 }: {
   editing?: boolean;
   rows?: boolean;
   unitUnder?: boolean;
+  underLine?: boolean;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -73,6 +75,8 @@ function RecordLinesSample({
         lines={lines}
         rows={rows}
         unitUnder={unitUnder}
+        underLine={underLine}
+        strong={underLine}
         total={{ label: t('orders.total'), amount: money(total) }}
       />
     </div>
@@ -87,6 +91,7 @@ export const LinesStates = contractOf('RecordLines')!.states.map(({ name }) => (
       editing={name.startsWith('Being edited')}
       rows={name === 'In a narrow panel'}
       unitUnder={name.endsWith('in a narrow card')}
+      underLine={name.startsWith('Under a tab’s line')}
     />
   ),
   ...(name.endsWith('on a phone') || name === 'On a phone'

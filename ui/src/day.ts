@@ -1,4 +1,5 @@
-import type { Language } from '@credo/shared';
+import { addDays, type Language } from '@credo/shared';
+import type { TFunction } from 'i18next';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat.js';
 
@@ -59,6 +60,12 @@ export function minuteOf(time: number, language: Language) {
   }).format(time);
 }
 
+/** A time on a page about `day`: the clock alone where the time is that day's, else the day beside it. */
+export function timeOn(time: number, day: string, language: Language) {
+  const clock = minuteOf(time, language);
+  return localDayOf(time) === day ? clock : `${clock} · ${dayOf(time, language)}`;
+}
+
 /** The office's calendar day at this browser: today as `YYYY-MM-DD`, the day a new order is filed
  * under. The walk fixes the browser's clock, and the fake build takes the data set's. */
 export function localToday() {
@@ -81,6 +88,24 @@ export function shownDay(day: string, language: Language) {
       ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
       : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
   ).format(Date.parse(`${day}T00:00:00Z`));
+}
+
+/** A `YYYY-MM-DD` day with its weekday before it: `Thứ Hai, 28/12/2026`. */
+export function weekdayDay(day: string, language: Language) {
+  return formatterOf(language, {
+    weekday: 'long',
+    day: language === 'vi' ? '2-digit' : 'numeric',
+    month: language === 'vi' ? '2-digit' : 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(Date.parse(`${day}T00:00:00Z`));
+}
+
+/** A day as a list's head names it: "Hôm nay · 19/12/2026" today, "Hôm qua · …" yesterday, any other the date alone. */
+export function namedDay(t: TFunction, day: string, today: string, language: Language) {
+  const shown = shownDay(day, language);
+  if (day === today) return `${t('orders.dayToday')} · ${shown}`;
+  return day === addDays(today, -1) ? `${t('orders.dayYesterday')} · ${shown}` : shown;
 }
 
 /** A `YYYY-MM-DD` day as day and month, `04/11`. */

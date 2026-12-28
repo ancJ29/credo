@@ -1,0 +1,57 @@
+/* One ready number: a small press of its own, drawn chosen where the box holds that number. */
+.pick {
+  min-width: var(--credo-press);
+  min-height: calc(var(--credo-px-36) * var(--credo-scale, 1));
+  padding: 0 calc(var(--credo-px-8) * var(--credo-scale, 1));
+  border: var(--credo-px-1) solid var(--credo-border);
+  border-radius: calc(var(--credo-px-18) * var(--credo-scale, 1));
+  background: var(--mantine-color-body);
+  color: var(--credo-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pick[data-press='true'] {
+  min-height: var(--credo-press);
+}
+
+.pick[aria-pressed='true'] {
+  border-color: var(--credo-brand-text);
+  background: var(--mantine-primary-color-light);
+  color: var(--credo-brand-text);
+}
+
+/* The line that adds a product, where its container holds the product and the quantity side by side: two columns, the
+   words and ready numbers in the quantity's, from its minus, adding nothing to its width. Narrower, the line is as it
+   was: the quantity wraps under the product and the rest stands under both. */
+.aside {
+  container-type: inline-size;
+}
+
+@container (min-width: 38rem) {
+  .aside .line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: var(--mantine-spacing-md);
+  }
+
+  .aside .line > :first-child {
+    display: contents;
+  }
+
+  /* at the top of its row, however tall what stands beside it is */
+  .aside .line > :last-child:not(:first-child) {
+    grid-column: 2;
+    align-self: start;
+    width: 0;
+    min-width: 100%;
+  }
+
+  /* a wrong quantity's words as near their box as any box's error */
+  .aside .line > .says:last-child {
+    margin-top: calc(-0.5 * var(--mantine-spacing-xs));
+  }
+}

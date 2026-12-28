@@ -10,13 +10,13 @@ import {
   orderRoutes,
   reconciliationRoutes,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { clientOf, type RunningAudit, startAudit } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
+import { DEMO_PREPARED_LINE } from '@credo/shared/demo';
 
 let cs: RunningCStorage;
 let audit: RunningAudit;
@@ -87,6 +87,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       'delivery.deliver',
       'order.send',
       'delivery.cancel',
+      'order.send',
       'order.confirm',
       'order.create',
     ]);
@@ -95,6 +96,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       undefined,
       undefined,
       'Sai địa chỉ',
+      undefined,
       undefined,
       undefined,
     ]);
@@ -111,16 +113,18 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       undefined,
       w.driverOne.employee.name,
       undefined,
+      undefined,
     ]);
     expect(lines.slice(0, 2).map((line) => line.by)).toEqual([
       driver.employee.name,
       driver.employee.name,
     ]);
-    expect(lines[5]?.by).toBe(w.office.employee.name);
+    expect(lines[6]?.by).toBe(w.office.employee.name);
     // each delivery's line names its own delivery, and says where its driver did it
     expect(lines.map((line) => line.byDriver)).toEqual([
       undefined,
       true,
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -168,33 +172,68 @@ describe('An order’s history is who acted on it and on each delivery it ever h
 
   it('own-statuses#15: reads a delivery’s move to another status, and the rule that moved the order after it, as two lines of the order', async () => {
     const w = await setup();
-    await putPart(w.t.client, w.t.id, 'flow', DEMO_OWN_STATUSES);
+    await putPart(w.t.client, w.t.id, 'line', DEMO_PREPARED_LINE);
     const draft = await w.made();
     const given = await w.confirmed(draft);
+    const prepared = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+      version: (await w.read(DAY, draft.record.id)).v,
+      status: 'prepared',
+    });
+    expect(prepared.statusCode).toBe(200);
+
     const request = await w.requestDoc(given.record.request!.id);
     const moved = await w.office.call.send('POST', deliveryRoutes.status(request.record.id), {
       version: request.v,
-      status: 'picked-up',
+      status: 'left',
     });
     expect(moved.statusCode).toBe(200);
-    const onwards = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
-      version: (await w.read(DAY, draft.record.id)).v,
-      status: 'confirmed',
-    });
-    expect(onwards.statusCode).toBe(200);
-
     const { lines } = orderHistoryReplySchema.parse(
       (await history(w.office.call, draft.record)).json(),
     );
 
     expect(lines.map((line) => [line.action, line.status, line.ruled?.status])).toEqual([
-      ['order.status', 'confirmed', undefined],
-      ['delivery.status', undefined, 'on-the-way'],
-      ['delivery.status', 'picked-up', undefined],
+      ['delivery.status', undefined, 'left'],
+      ['delivery.status', 'left', undefined],
+      ['order.status', 'prepared', undefined],
+      ['order.send', undefined, undefined],
       ['order.confirm', undefined, undefined],
       ['order.create', undefined, undefined],
     ]);
-    expect(lines[1]?.ruled?.rule).toBe('on-its-way');
+    expect(lines[0]?.ruled?.rule).toBe('on-its-way');
+  });
+
+  it('repack: reads a change of goods that took the order back as the rule’s line over the correction’s, once', async () => {
+    const w = await setup();
+    await putPart(w.t.client, w.t.id, 'config', {
+      name: 'Shop',
+      colour: '#2f7d6d',
+      languages: ['vi'],
+      defaultLanguage: 'vi',
+      repackOnCorrect: true,
+    });
+    const draft = await w.made();
+    await w.confirmed(draft);
+    const pressed = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+      version: (await w.read(DAY, draft.record.id)).v,
+      status: 'accepted',
+    });
+    expect(pressed.statusCode).toBe(200);
+    const current = await w.read(DAY, draft.record.id);
+    const corrected = await w.office.call.send('PUT', orderRoutes.correct(draft.record.id), {
+      version: current.v,
+      lines: [{ productId: w.ids.cement, quantity: 1 }],
+    });
+    expect(corrected.statusCode).toBe(200);
+
+    const { lines } = orderHistoryReplySchema.parse(
+      (await history(w.office.call, draft.record)).json(),
+    );
+
+    expect(lines.slice(0, 2).map((line) => [line.action, line.ruled?.status])).toEqual([
+      ['order.correct', 'confirmed'],
+      ['order.correct', undefined],
+    ]);
+    expect(lines.filter((line) => line.ruled?.rule === 'repack-on-correct')).toHaveLength(1);
   });
 
   it('reads a delivery’s move as a line of the order, with the day it was moved to, and never the day before or any other value', async () => {
@@ -213,10 +252,25 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     const { lines } = orderHistoryReplySchema.parse(reply.json());
     expect(lines.map((line) => [line.action, line.day, line.by])).toEqual([
       ['delivery.day', '2026-10-30', w.office.employee.name],
+      ['order.send', undefined, w.office.employee.name],
       ['order.confirm', undefined, w.office.employee.name],
       ['order.create', undefined, w.office.employee.name],
     ]);
     expect(reply.body).not.toContain('before');
+  });
+
+  it('gives each line the id of who did it, and the line that gave the order the driver’s', async () => {
+    const w = await setup();
+    const given = await w.confirmed(await w.made());
+
+    const reply = await history(w.office.call, given.record);
+
+    const { lines } = orderHistoryReplySchema.parse(reply.json());
+    expect(lines.map((line) => [line.action, line.byId, line.toId])).toEqual([
+      ['order.send', w.office.employee.id, w.driverOne.employee.id],
+      ['order.confirm', w.office.employee.id, undefined],
+      ['order.create', w.office.employee.id, undefined],
+    ]);
   });
 
   it('reads the owner’s own acts as no name, and never a value, a customer or a phone', async () => {
@@ -235,6 +289,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       ['order.save', null],
       ['order.create', null],
     ]);
+    expect(lines.filter((line) => line.byId !== undefined)).toEqual([]);
     // the ids and times are the system's own and may hold any digits: only the rest is read
     const text = JSON.stringify(lines.map(({ id: _id, at: _at, ...rest }) => rest));
     for (const value of ['Anh Hùng', '0901', '95000', '12 Lê Lợi', 'Xi măng']) {
@@ -260,7 +315,11 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       (await history(w.office.call, draft.record)).json(),
     );
 
-    expect(lines.map((line) => line.action)).toEqual(['order.confirm', 'order.create']);
+    expect(lines.map((line) => line.action)).toEqual([
+      'order.send',
+      'order.confirm',
+      'order.create',
+    ]);
   });
 
   it('is a 403 without the right to see orders, a 401 unsigned and a 404 for no order', async () => {

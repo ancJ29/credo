@@ -359,6 +359,8 @@ describe('ActionButton', () => {
       'actIcon:meaning',
       'opens:meaning',
       'expanded:meaning',
+      // the size of an act standing beside a status button, so a person reads the two as one row's acts
+      'tall:meaning',
     ]);
   });
 

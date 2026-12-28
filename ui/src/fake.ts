@@ -75,6 +75,8 @@ import {
   correctedLines,
   correctOrderRequestSchema,
   correctionStands,
+  PICKS_REFUSED,
+  type OrderLine,
   confirmedAlone,
   type CorrectOrderRequest,
   seenRequestSchema,
@@ -96,10 +98,11 @@ import {
   withClosePayments,
   type Payment,
   type OutsideOrderRequest,
+  type MendCarrierRequest,
   outsideOrderRequestSchema,
+  mendCarrierRequestSchema,
   type OfficeDeliveredRequest,
   officeDeliveredRequestSchema,
-  officeDelivers,
   awaitsOffice,
   type OutsideDoneRequest,
   outsideDoneRequestSchema,
@@ -109,6 +112,15 @@ import {
   outsideSentAt,
   orderOpen,
   requestOrderOf,
+  noteFieldsOf,
+  orderFieldsSentTo,
+  orderFieldsVersion,
+  ORDER_FIELDS_MARK,
+  withoutOrderFields,
+  saveOrderFieldsRequestSchema,
+  saveDeliveryFieldsRequestSchema,
+  type SaveDeliveryFieldsRequest,
+  type SaveOrderFieldsRequest,
   asShown,
   type ReturnRequest,
   returnRequestSchema,
@@ -116,8 +128,14 @@ import {
   withReturn,
   thousandthsOf,
   type MoveDeliveryRequest,
+  type DriverNoteRequest,
+  type PointRequest,
+  driverNotedAs,
+  driverNoteRequestSchema,
+  pointedAs,
+  pointRequestSchema,
+  withoutDriverNote,
   type MoveStatusRequest,
-  mayMove,
   statusOf,
   type ClientListItem,
   type CloseDayRequest,
@@ -182,6 +200,8 @@ import {
   goneProduct,
   unpricedProduct,
   pricesOn,
+  repacksOnCorrect,
+  repackTo,
   totalOf,
   PARTS_MAX,
   partOf,
@@ -212,7 +232,7 @@ import {
   resolvePermissions,
   sameIds,
   type SaveOrderRequest,
-  type ConfirmOrderRequest,
+  type SendOrderRequest,
   HOME_BOX,
   type MoveClientReply,
   sendableOn,
@@ -236,6 +256,7 @@ import {
   servedSetupOf,
   STARTING_SETTINGS,
   STARTING_SHOWN,
+  receivedBy,
   stockKept,
   stockOn,
   RECONCILE_OFF,
@@ -255,10 +276,26 @@ import {
   waitAfter,
   type StaffUnit,
   DAY_CLOSED,
+  CHANGE_DRIVER_OFF,
+  changesDriver,
+  changeDayDriverRequestSchema,
+  type ChangeDayDriverRequest,
+  changeDriverRequestSchema,
+  type ChangeDriverRequest,
+  type ChangeDayDriverReply,
+  PHOTOS_FULL,
   isWrongDate,
   madeOn,
   madeDaysFor,
   addDays,
+  handedRound,
+  mayArrange,
+  orderRoundRequestSchema,
+  type Point,
+  type Round,
+  type RoundDay,
+  type RoundWrite,
+  withRoundDay,
   WRONG_DATE,
   datedAs,
   orderableOn,
@@ -270,9 +307,10 @@ import {
   nameStaffRequestSchema,
   notNamed,
   type CopyMoved,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
+  flowOfLine,
+  type Line,
   FLOW_KINDS,
-  type FlowConfig,
   type FlowMoved,
   type FlowPress,
   type FlowRecord,
@@ -285,6 +323,24 @@ import {
   saveEmployeeRequestSchema,
   saveProductRequestSchema,
   PERMISSIONS,
+  limitsPresses,
+  mayPress,
+  type PermissionId,
+  type Press,
+  type Presses,
+  type PressesDoc,
+  pressesDocSchema,
+  readCompanyFile,
+  type CompanyFile,
+  pressesSentTo,
+  settledPresses,
+  mergePresses,
+  type ClientPressesDoc,
+  countedPresses,
+  saveClientPressesRequestSchema,
+  withKeptPeople,
+  savePressesRequestSchema,
+  stepsOf,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -299,7 +355,9 @@ import {
   DEMO_DELIVERY_PHOTOS,
   DEMO_DRIVER_QR_SECRET,
   DEMO_ORDERS,
-  ownFlowOf,
+  companyLineOf,
+  DEMO_PRESSES,
+  DEMO_TURNS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   DEMO_WALK_PROOF,
@@ -325,10 +383,13 @@ import {
 } from '@credo/shared/demo';
 import {
   type Api,
+  type SavePressesResult,
+  type SaveClientPressesResult,
   ApiError,
   type ChangePasswordResult,
   type CloseDayResult,
   type DeliveryResult,
+  type RoundResult,
   type PhotoAddressResult,
   type OrderResult,
   type SaveClientSignInMethodsResult,
@@ -454,10 +515,12 @@ const ROOT: UserView = { name: DEMO_ROOT_NAME, root: true, permissions: {} };
 /** The owner of a company's first day: its first person, whom the root's record links. Her id is fixed so a scene reads the same each time. */
 const OWNER_ID = demoId(109);
 const OWNER_NAME = 'Nguyễn Thị Hoa';
+/** Her phone as digits, which the operator typed as the company was made: kept on her person, and her sign-in name. */
+const OWNER_PHONE = '0909123456';
 /** The root as the owner sees herself: a person's name, every right, and her id in the staff's list. */
 const OWNER_ROOT: UserView = { name: OWNER_NAME, root: true, permissions: {}, person: OWNER_ID };
 /** The password every fake sign-in hands out, since none is ever checked. */
-const MADE_PASSWORD = 'Fake-password-1!';
+const MADE_PASSWORD = 'Tbnkhmvrqc!4827';
 /** A staff member's handle is this and their id; the root's is the bare prefix. */
 const STAFF_HANDLE = 'fake.session.';
 
@@ -486,7 +549,9 @@ type Options = {
    * asked where to send it and never sent, so its address leads nowhere. */
   photoLost?: boolean;
   /** The company's statuses and rules for orders and deliveries: the default where none is given. */
-  flow?: FlowConfig;
+  line?: Line;
+  /** Who presses each step: none where none is given. */
+  presses?: Presses;
   /** A company that chose prices optional: `off` keeps the data set's prices, `some` leaves the first product its price and no other,
    * `none` takes every product's price away. */
   prices?: 'off' | 'some' | 'none';
@@ -511,6 +576,10 @@ const SHOWN_KEY = 'credo.fake.settingsShown';
 /** The key under which the tab keeps the statuses and rules the operator saved, with the company's code
  * after it: the answer the operator's read gives, as the tab's own JSON. */
 const FLOW_KEY = 'credo.fake.flow';
+
+/** The key under which the tab keeps who presses each step, as the root saved it, with the company's code
+ * after it: the answer the root's read gives, as the tab's own JSON. */
+const PRESSES_KEY = 'credo.fake.presses';
 
 /** What a stored text holds: null for none, and for text that is not JSON. */
 const jsonOf = (raw: string | null): unknown => {
@@ -590,7 +659,8 @@ export function createFakeApi({
   firstSetup: firstSetupAsked,
   noQr = false,
   photoLost = false,
-  flow = DEFAULT_FLOW,
+  line = DEFAULT_LINE,
+  presses,
   prices: pricesAsked,
   stock: stockAsked,
   reconcile: reconcileAsked,
@@ -601,7 +671,9 @@ export function createFakeApi({
   const visit = memoryStore();
   const ofDemo = (key: string) =>
     key.endsWith(`.${DEMO_CODE}`) &&
-    [SWITCHES_KEY, METHODS_KEY, SHOWN_KEY, FLOW_KEY].some((one) => key.startsWith(one));
+    [SWITCHES_KEY, METHODS_KEY, SHOWN_KEY, FLOW_KEY, PRESSES_KEY].some((one) =>
+      key.startsWith(one),
+    );
   const storage: typeof tabStorage = {
     getItem: (key) =>
       (firstSetupAsked !== undefined && ofDemo(key) ? visit : tabStorage).getItem(key),
@@ -730,14 +802,29 @@ export function createFakeApi({
   };
   /** A company's statuses and rules and their tag: the operator's save as the tab keeps it (a value that
    * does not read is dropped), else the config the fake was made with, with no tag. */
-  const flowOf = (code: string): ClientFlowReply => {
+  const heldLine = (code: string): ClientFlowReply => {
     const kept = clientFlowReplySchema.safeParse(jsonOf(storage.getItem(`${FLOW_KEY}.${code}`)));
-    return kept.success && kept.data.version !== null ? kept.data : { flow, version: null };
+    return kept.success && kept.data.version !== null ? kept.data : { line, version: null };
+  };
+  /** The config the engine runs for a company's line. */
+  const flowOf = (code: string) => flowOfLine(heldLine(code).line);
+  /** Who presses each step and their tag: the root's save as the tab keeps it, else what the fake was made
+   * with, with no tag. */
+  const pressesOf = (code: string): PressesDoc => {
+    const kept = pressesDocSchema.safeParse(jsonOf(storage.getItem(`${PRESSES_KEY}.${code}`)));
+    return kept.success && kept.data.version !== null
+      ? kept.data
+      : { presses: (code === DEMO_CODE ? presses : undefined) ?? {}, version: null };
+  };
+  /** The same as credo's operator is answered them: departments and counts. */
+  const clientPressesOf = (code: string): ClientPressesDoc => {
+    const { presses, version } = pressesOf(code);
+    return structuredClone({ presses: countedPresses(presses), version });
   };
   /** Whether the demo company runs a config of its own: one the operator saved, or the fake was made with. */
   const flowSaved = () => {
-    const now = flowOf(DEMO_CODE);
-    return now.version !== null || now.flow !== DEFAULT_FLOW;
+    const now = heldLine(DEMO_CODE);
+    return now.version !== null || now.line !== DEFAULT_LINE;
   };
   /** The groups the demo company's own app is shown: those the operator saved, none before. */
   const shownNow = () => {
@@ -781,6 +868,8 @@ export function createFakeApi({
   const otherListSetups = {
     customers: new Map<string, ListSetupDoc>(),
     products: new Map<string, ListSetupDoc>(),
+    orders: new Map<string, ListSetupDoc>(),
+    deliveries: new Map<string, ListSetupDoc>(),
   };
   const listSetupOf = (list: SetupList, code: string): ListSetupDoc =>
     code === DEMO_CODE
@@ -801,6 +890,7 @@ export function createFakeApi({
         setup: servedSetup(code, doc.setup),
         version: doc.version,
         people: { departments: {}, positions: {} },
+        stepsSet: limitsPresses(pressesOf(code).presses),
       };
     }
     const counts: ClientStaffSetupReply['people'] = { departments: {}, positions: {} };
@@ -817,6 +907,7 @@ export function createFakeApi({
       setup: servedSetup(),
       version: `s${setupVersion}`,
       people: counts,
+      stepsSet: limitsPresses(pressesOf(code).presses),
     };
   };
   if (noQr && methodsOf(DEMO_CODE).version === DEMO_MADE_TAG) {
@@ -832,7 +923,7 @@ export function createFakeApi({
     position: null,
     permissions: {},
     archived: false,
-    extra: {},
+    extra: { phone: OWNER_PHONE },
   });
   const company = ownerOn ? [ownerPerson()] : noStaff ? [] : DEMO_EMPLOYEES;
   /** The staff, kept whole as the BFF keeps them, the deleted too. */
@@ -877,18 +968,34 @@ export function createFakeApi({
   /** The company's stock figures, one record a product the orders or a count named, and the changes that moved them, oldest first. A company with a
    * table of goods starts with its first three products counted, ten in the warehouse of each. */
   const stock = wholeList<Stock>(
-    flow.kinds.order?.goods
+    flowOfLine(line).kinds.order?.goods
       ? seededProducts.slice(0, 3).map((one) => ({ id: one.id, hand: 10_000, held: 0 }))
       : [],
   );
   const stockMoves: StockMove[] = [];
+  /** The drivers' stored orders, one record a driver: none until somebody arranges a day. */
+  const rounds = wholeList<Round>([]);
+  /** The lists of who presses as this device's person is sent them, where the company limits any step. */
+  const listsSent = () => {
+    const held = pressesOf(DEMO_CODE).presses;
+    if (!limitsPresses(held)) return {};
+    const handle = device.authId();
+    const user = handle === null ? undefined : signedInUser(handle);
+    const reader = user && { root: user.root, employeeId: user.person };
+    return { presses: structuredClone(pressesSentTo(held, reader)) };
+  };
   /** The lists' own fields as the root saved them (the demo's two of each, none for a company with
    * nothing; each list's `setupVersion` `''` until it has saved), and the copy every page reads, at a version of its own that each save
    * moves. */
   const listFields = {
     customers: empty ? ([] as CustomField[]) : structuredClone(DEMO_CUSTOMER_FIELDS),
     products: empty ? ([] as CustomField[]) : structuredClone(DEMO_PRODUCT_FIELDS),
+    // the demo company sets no field of its orders
+    orders: [] as CustomField[],
+    deliveries: [] as CustomField[],
     setupVersion: {
+      orders: '',
+      deliveries: '',
       customers: empty ? '' : newVersion(),
       products: empty ? '' : newVersion(),
     },
@@ -902,8 +1009,15 @@ export function createFakeApi({
             data: {
               customers: structuredClone(listFields.customers),
               products: structuredClone(listFields.products),
+              ...(listFields.orders.length === 0
+                ? {}
+                : { orders: structuredClone(listFields.orders) }),
+              ...(listFields.deliveries.length === 0
+                ? {}
+                : { deliveries: structuredClone(listFields.deliveries) }),
               // a company that set nothing is sent none, and the page reads the default
-              ...(flowSaved() ? { flow: structuredClone(flowOf(DEMO_CODE).flow) } : {}),
+              ...(flowSaved() ? { line: structuredClone(heldLine(DEMO_CODE).line) } : {}),
+              ...listsSent(),
             },
           },
   };
@@ -962,6 +1076,12 @@ export function createFakeApi({
     return { kind: 'saved', doc: structuredClone(documentSetups[kind]) };
   };
   const conflicted = (): SaveListSetupResult => ({ kind: 'conflict' });
+  const SETUP_ACTS = {
+    customers: 'customer.setup',
+    products: 'product.setup',
+    orders: 'order.fieldSetup',
+    deliveries: 'delivery.fieldSetup',
+  } as const satisfies Record<SetupList, string>;
   /** The root's save of a list's own fields: refused while credo shows the company no such group. */
   const saveListSetup = (
     list: SetupList,
@@ -974,12 +1094,7 @@ export function createFakeApi({
     listFields[list] = structuredClone(next.customFields);
     listFields.setupVersion[list] = newVersion();
     listFields.version = newVersion();
-    enter(
-      list === 'customers' ? 'customer.setup' : 'product.setup',
-      null,
-      { customFields: before },
-      next,
-    );
+    enter(SETUP_ACTS[list], null, { customFields: before }, next);
     return {
       kind: 'saved',
       doc: { setup: structuredClone(next), version: listFields.setupVersion[list] },
@@ -1046,7 +1161,7 @@ export function createFakeApi({
   const closedFor = (day: string, driverId: string) => closedAt(day).at(driverId)?.record;
   /** Each delivered request's photos in the order kept, by the request's id; the data set's, then any sent
    * since. A picture of `null` never arrived; `at` and `source` are the phone's where the photo was asked for. */
-  type Proof = { picture: string | null; at?: number; source?: PhotoSource };
+  type Proof = { id?: string; picture: string | null; at?: number; source?: PhotoSource };
   const proofs = new Map<string, Proof[]>(
     Object.entries(DEMO_DELIVERY_PHOTOS).map(([id, list]) => [
       id,
@@ -1062,8 +1177,19 @@ export function createFakeApi({
   );
   /** The photos each request has had an address asked for, in the order asked, by the request's id: the photo's
    * id, the phone's time for it and how it was made. The pictures sent to those addresses are by the photo's id. */
-  const asked = new Map<string, { id: string; at: number; source: PhotoSource }[]>();
+  const asked = new Map<
+    string,
+    { id: string; at: number; source: PhotoSource; pending?: boolean }[]
+  >();
   const sent = new Map<string, string>();
+  /** Refuses a photo past the most a request that no longer waits may hold, counting those that arrived. */
+  const mustFitPhoto = ({ id, state }: DeliveryRequest, photo: string) => {
+    if (state === 'waiting') return;
+    const held: { id?: string; pending?: boolean }[] =
+      (state === 'delivered' ? proofs.get(id) : asked.get(id)) ?? [];
+    if (held.filter((one) => !one.pending && one.id !== photo).length >= PROOF_MAX)
+      throw new ApiError(400, true, null, PHOTOS_FULL);
+  };
   /** The next number of a kind in a day's list, past what the list holds, as the BFF draws it; the list keeps
    * the count of the kind. */
   const drawn = <Held extends { id: string; number: string }>(
@@ -1088,6 +1214,9 @@ export function createFakeApi({
     [DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0005')!.id, DEMO_DRIVER_QR_SECRET],
   ]);
 
+  /** Whether a press of this run gave the person the one they hold: the data set's two were sent to
+   * nobody, so their replacing is not said. */
+  const wasGiven = (id: string) => qrs.get(id)?.includes('-minted-') === true;
   /** The people whose live one-time sign-in is an invitation. As on the server, an act that gives the person's sign-in a new generation (a password, a lock or an unlock, passkeys removed, their own new password; a new code does not) closes it, and a QR code does not. */
   const invites = new Set<string>();
   const closeInvite = (id: string) => {
@@ -1109,8 +1238,17 @@ export function createFakeApi({
     const handle = device.authId();
     return handle ? personalSentTo(signedInUser(handle)) : true;
   };
+  /** Whether the signed-in person is sent the values of an order's own fields. */
+  const orderFieldsNow = () => {
+    const handle = device.authId();
+    return handle ? orderFieldsSentTo(signedInUser(handle)) : true;
+  };
   /** An answer as the BFF sends it to the person signed in. */
-  const asSentNow = <T>(value: T) => withoutPersonal(withheldFrom(value, sightOf()), personalNow());
+  const asSentNow = <T>(value: T) =>
+    withoutOrderFields(
+      withoutPersonal(withheldFrom(value, sightOf()), personalNow()),
+      orderFieldsNow(),
+    );
 
   /** Runs `answer`, unless the cue names `call` and has not fired: then its status instead, as
    * the real call's own answer for it, or as the error every other call raises. What it answers
@@ -1125,7 +1263,7 @@ export function createFakeApi({
   ): Promise<Awaited<T>> {
     // Refused before anything is read, as the server's guard refuses it.
     const guard = (CALL_RIGHTS as Partial<Record<string, CallGuard>>)[name];
-    if (guard) mustMay(guard.right);
+    if (guard) mustMay(guard.right, guard.sees);
     if (pending?.call === name && pending.status !== NOT_GIVEN) {
       const { status } = pending;
       pending = null;
@@ -1148,6 +1286,18 @@ export function createFakeApi({
     const sight = sightOf();
     const reply = ask(heldTagFor(held, sight) ?? NO_TAG);
     return { ...reply, version: markedVersion(reply.version, sight) };
+  };
+
+  /** A day's orders' copy, told by a version that says too whether their own fields are sent. */
+  const ordersSentFor = <Reply extends { version: string }>(
+    held: string,
+    ask: (tag: string) => Reply,
+  ): Reply => {
+    const sent = orderFieldsNow();
+    const mark = `.${ORDER_FIELDS_MARK}`;
+    const mine = sent ? held : held.endsWith(mark) ? held.slice(0, -mark.length) : NO_TAG;
+    const reply = sentFor(mine, ask);
+    return { ...reply, version: orderFieldsVersion(reply.version, sent) };
   };
 
   /** The box each company made since the page loaded was put on; the data set's are on the home box. */
@@ -1191,6 +1341,52 @@ export function createFakeApi({
       version: 'v1',
       pictures: docNow().pictures,
     });
+  /** What a company made from a group's file starts with, of the parts the fake keeps by company: as the BFF
+   * writes it, its departments and positions under ids made here. */
+  const keepFile = (code: string, file: CompanyFile) => {
+    const held = settingsOf(code);
+    otherSettings.set(code, { ...held, config: { ...held.config, ...file.settings } });
+    if (file.signInMethods) keepMethods(code, file.signInMethods);
+    const { departments, positions, customFields, numbering } = file.staff;
+    const made = <T extends object>(unit: T) => ({ ...unit, id: newId() });
+    const staffSetup: StoredStaffSetup = {
+      departments: savedColourSlots(departments.map(made), []),
+      positions: positions.map(made),
+      ...(customFields ? { customFields } : {}),
+      ...(numbering ? { numbering } : {}),
+      base: baseSetup().base,
+      extra: {},
+    };
+    otherSetups.set(code, { setup: staffSetup, version: newVersion() });
+    for (const [list, fields] of [
+      ['customers', file.customerFields],
+      ['products', file.productFields],
+      ['orders', file.orderFields],
+      ['deliveries', file.deliveryFields],
+    ] as const) {
+      if (fields) {
+        otherListSetups[list].set(code, {
+          setup: { customFields: fields },
+          version: newVersion(),
+        });
+      }
+    }
+    const parts = [
+      [SHOWN_KEY, { shown: { ...shownOf(code).shown, ...file.shown } }],
+      [SWITCHES_KEY, file.staffSwitches && { switches: file.staffSwitches }],
+      [FLOW_KEY, file.line && { line: file.line }],
+      [
+        PRESSES_KEY,
+        file.presses && {
+          presses: withKeptPeople(mergePresses(file.presses, {}, staffSetup.departments), {}),
+        },
+      ],
+    ] as const;
+    for (const [key, part] of parts) {
+      if (part)
+        storage.setItem(`${key}.${code}`, JSON.stringify({ ...part, version: newVersion() }));
+    }
+  };
   /** A client's settings as the operator reads them: the demo company's own are the ones its app wears; another client's are credo's start, under its name, until a save. */
   const settingsOf = (code: string): ConfigDoc => {
     const client = clients.get(code);
@@ -1287,11 +1483,43 @@ export function createFakeApi({
     return handle.startsWith(STAFF_HANDLE) && person ? staffUser(person) : rootView();
   };
   const isRoot = () => !device.authId()?.startsWith(STAFF_HANDLE);
-  /** Whoever the right lets, as the BFF checks it on every call: a 403 for anybody else. */
-  const mustMay = (right: CallRight) => {
+  /** Whoever the right lets, or for a step's press whoever `sees` where the company has a list, as the BFF
+   * checks it on every call: a 403 for anybody else. */
+  const mustMay = (right: CallRight, sees?: PermissionId) => {
     if (isRoot()) return;
     const user = signedInUser(device.authId()!);
-    if (right === 'root' || ![right].flat().some((id) => can(user, id))) throw new ApiError(403);
+    if (right !== 'root' && [right].flat().some((id) => can(user, id))) return;
+    if (sees && can(user, sees) && limitsPresses(pressesOf(DEMO_CODE).presses)) return;
+    throw new ApiError(403);
+  };
+  /** The person signed in, as a press is judged. */
+  const pressingNow = () => {
+    const user = signedInUser(device.authId()!);
+    // the owner is judged for the report of a delivery alone, every list letting them
+    const person = staff.at(user.person as string)?.record;
+    return {
+      root: user.root,
+      permissions: user.permissions,
+      employeeId: user.person,
+      department: person?.department?.id,
+    };
+  };
+  /** The step's list asked once the call says which step, as the BFF asks it: a 403 for who it does not let.
+   * With the order as it stands (`at`), the steps the press takes it past are asked as well. */
+  const mustPress = (press: Press, at?: Order, note?: DeliveryRequest) => {
+    // the owner is let by every list; the report of a delivery with none is nobody's, the owner's neither
+    if (isRoot() && press.press !== 'delivered') return;
+    const held = pressesOf(DEMO_CODE).presses;
+    if (!mayPress(held, flowOf(DEMO_CODE), pressingNow(), press, at, note)) {
+      throw new ApiError(403);
+    }
+  };
+  /** The same asked again of an order's press that may pass a step, on the version it was made on: on any
+   * other the press's own answer stands. */
+  const mustPass = (press: Press, id: string, version: string) => {
+    mustPress(press);
+    const { v, record } = orderAt(dayOfOrder(id), id);
+    if (v === version) mustPress(press, record);
   };
   /** The signed-in driver: a staff member whom their layers allow to deliver, never the root (it
    * holds no employee, and no request names it). */
@@ -1406,7 +1634,7 @@ export function createFakeApi({
       }
     }
     // the statuses' goods table rests while the company keeps no stock, as the server's `readFlow` gives it
-    const stored = flowOf(DEMO_CODE).flow;
+    const stored = flowOf(DEMO_CODE);
     const out = run(FLOW_KINDS, stockOn(config) ? stored : withoutGoods(stored), world, presses);
     if ('refused' in out) throw new ApiError(409, true, null, `flow:${out.refused.reason}`);
     // what the goods did to the figures, in the same act: the server's own folding, filed under the person who pressed
@@ -1483,16 +1711,19 @@ export function createFakeApi({
   });
   /** A save's customer and lines as the BFF prices them: a customer or a product the lists lack
    * is a 400. */
-  const priced = (
-    request: SaveOrderRequest,
-    held: readonly { productId: string; code: string }[] = [],
-  ) => {
+  const priced = (request: SaveOrderRequest, held: readonly OrderLine[] = []) => {
     const customer = request.walkIn
       ? walkInCopyOf(request.walkIn)
       : request.customerId === undefined
         ? undefined
         : customers.at(request.customerId)?.record;
-    const lines = priceLines(request.lines, products.records(), pricesOn(config));
+    const lines = priceLines(
+      request.lines,
+      products.records(),
+      pricesOn(config),
+      listFields.products,
+      held,
+    );
     if (!customer) throw new ApiError(400, false, null, GONE_CUSTOMER);
     if (lines.kind === 'unknown')
       throw new ApiError(
@@ -1512,12 +1743,14 @@ export function createFakeApi({
         ),
       );
     }
+    if (lines.kind === 'picks') throw new ApiError(400, false, null, PICKS_REFUSED);
     if (lines.kind !== 'priced') throw new ApiError(400);
     // The total is none, never a 0, where a line holds no price.
     const total = lines.total === undefined ? {} : { total: lines.total };
     if (isWalkIn(customer)) return { customer, lines: lines.lines, ...total };
-    // The customer's other addresses stay in their book: they do not travel in every order and delivery.
-    const { addresses: _book, ...extra } = structuredClone(customer.extra);
+    // The customer's other addresses stay in their book, the usual one's id with them: they do not travel in every order
+    // and delivery.
+    const { addresses: _book, usualPlace: _usual, ...extra } = structuredClone(customer.extra);
     return {
       customer: { ...structuredClone(customer), extra },
       lines: lines.lines,
@@ -1567,7 +1800,12 @@ export function createFakeApi({
       'order.cancel',
       id,
       null,
-      { number: record.number, day, ...(reason === undefined ? {} : { cancelReason: reason }) },
+      {
+        number: record.number,
+        day,
+        state: next.state,
+        ...(reason === undefined ? {} : { cancelReason: reason }),
+      },
       flowed({ moved, passed }),
     );
     return {
@@ -1608,17 +1846,10 @@ export function createFakeApi({
     enter('order.confirm', id, null, { number: found.number, day }, flowed({ moved, passed }));
     return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
   };
-  /** Confirming a draft and sending a confirmed order again make a request the same way. An order that
-   * moved and is already sent to that driver for that day is answered as it stands, nothing written. */
-  const issue = (
-    day: string,
-    id: string,
-    asked: ConfirmOrderRequest,
-    confirming: boolean,
-  ): OrderResult => {
+  /** A send makes a request. An order that moved and is already sent to that driver for that day is
+   * answered as it stands, nothing written. */
+  const issue = (day: string, id: string, request: SendOrderRequest): OrderResult => {
     const { v, record: found } = orderAt(day, id);
-    if (!('id' in asked)) return confirmAlone(day, id, asked.version);
-    const request = asked;
     const { request: live } = found;
     if (
       v !== request.version &&
@@ -1631,12 +1862,8 @@ export function createFakeApi({
     }
     // The fake's own date is the data set's today, as the page's is; judged after the search above.
     if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
-    const allowed = confirming
-      ? found.state === 'draft'
-      : found.state === 'confirmed' && live === null && found.outside === undefined;
+    const allowed = found.state === 'confirmed' && live === null && found.outside === undefined;
     if (v !== request.version || !allowed) return metIn(ordersAt(day), id);
-    // A draft is confirmed only with its customer and products still in the lists, as the BFF holds it.
-    if (confirming) mustStillHold(found);
     const driver = driversNow().find((one) => one.id === request.driverId);
     if (!driver || !sendableOn(orderDayOf(found), madeOn(request.id)!, request.day))
       throw new ApiError(400);
@@ -1662,21 +1889,20 @@ export function createFakeApi({
       day: request.day,
       state: 'waiting',
       driver,
-      order: requestOrderOf(found),
+      order: requestOrderOf(found, noteFieldsOf(found.extra, listFields.orders)),
       customer: structuredClone(withPlace(found.customer, request.place)),
       lines: structuredClone(given),
       // An order holds a total only where every line is priced, and so does each part of it.
       ...(found.total === undefined ? {} : { total: totalOf(given)! }),
       madeAt: stamp(),
       ...(found.note === undefined ? {} : { note: found.note }),
-      extra: {},
+      ...(request.driverNote === undefined ? {} : { driverNote: request.driverNote }),
+      extra: structuredClone(request.extra ?? {}),
     };
     const made = withToCollect(whole, (whole.total ?? 0) - free);
     // the status the order stands at as it is given, which a part delivered brings it back to
-    const from = confirming
-      ? 'confirmed'
-      : statusOf(FLOW_KINDS, flowOf(DEMO_CODE).flow, 'order', found);
-    const givenStatus = givenAt(flowOf(DEMO_CODE).flow);
+    const from = statusOf(FLOW_KINDS, flowOf(DEMO_CODE), 'order', found);
+    const givenStatus = givenAt(flowOf(DEMO_CODE));
     const link = {
       id: made.id,
       number: made.number,
@@ -1693,12 +1919,11 @@ export function createFakeApi({
         {
           kind: 'order',
           id: found.id,
-          button: confirming ? 'confirm' : 'send',
+          button: 'send',
           next: {
             ...withoutDropped(found),
             state: 'confirmed',
             request: link,
-            ...(confirming ? { confirmedOn: DEMO_TODAY } : {}),
           },
           made: [{ kind: 'request', record: made }],
           ...(givenStatus === undefined ? {} : { status: givenStatus }),
@@ -1708,7 +1933,7 @@ export function createFakeApi({
       [madeOn(made.id)!],
     );
     enter(
-      confirming ? 'order.confirm' : 'order.send',
+      'order.send',
       found.id,
       null,
       { number: found.number, day: found.day, request: { id: made.id, driver } },
@@ -1772,7 +1997,7 @@ export function createFakeApi({
     | 'standing'
     | 'moved'
     | { docs: Map<string, { v: string; record: unknown; copy: CopyMoved }> } => {
-    const config = flowOf(DEMO_CODE).flow;
+    const config = flowOf(DEMO_CODE);
     const found = kind === 'order' ? orderAt(dayOfOrder(id), id) : requestAt(id);
     const { record } = found;
     if (found.v !== version) {
@@ -1808,6 +2033,38 @@ export function createFakeApi({
         .records()
         .filter((one) => one.day === day),
     );
+  /** One driver's stored order of a day written, as the BFF writes it: refused to who may not sort, for a day before
+   * yesterday and with no shop's place. */
+  const writeRound = (
+    day: string,
+    driver: string,
+    of: (mine: DeliveryRequest[], shop: Point, held: RoundDay | undefined) => RoundWrite,
+  ): RoundResult => {
+    const who = signedInUser(device.authId()!);
+    if (!mayArrange(who)) throw new ApiError(403);
+    const from = addDays(DEMO_TODAY, -1);
+    const shop = config.shopPlace;
+    if (day < from || !shop) throw new ApiError(400);
+    const person = actor();
+    const by = person ? { id: person.id, name: person.name } : { id: null, name: ROOT.name };
+    const at = Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000;
+    const days = rounds.at(driver)?.record.days ?? [];
+    const wrote = of(
+      dueOn(day).filter((note) => note.driver.id === driver),
+      shop,
+      days.find((held) => held.day === day),
+    );
+    if (wrote === 'moved') return { kind: 'conflict' };
+    if (wrote) {
+      const put: Round[] = [
+        { id: driver, days: withRoundDay(days, { day, ...wrote, by, at }, from) },
+      ];
+      rounds.put(put);
+      enter('delivery.order', day, null, { day, rounds: put });
+    }
+    return { kind: 'done' };
+  };
+
   /** The cash of the delivered notes recorded as payments on their orders, each note once, as the BFF's close records it; entered beside the close's own. */
   const recordCash = (notes: DeliveryRequest[], day: string, closer: Payment['by'], at: number) => {
     for (const orderDay of new Set(notes.map(({ order }) => order.day))) {
@@ -2153,12 +2410,49 @@ export function createFakeApi({
       actorId: by ? personActorId(by.id) : 'root',
       action,
       targetId,
-      memo: { by: by?.name ?? ROOT.name, before, after, outcome: 'saved', ...flows },
+      memo: {
+        by: by?.name ?? ROOT.name,
+        before: withoutDriverNote(before),
+        after: withoutDriverNote(after),
+        outcome: 'saved',
+        ...flows,
+      },
       // Counted minutes on the data set's day, so a scene reads the same each time it is drawn.
       createdAt: new Date(
         Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000,
       ).toISOString(),
     });
+  };
+  /** A waiting note changed in place over the version read, as the BFF takes an act on its stop: one that no longer
+   * waits is met as it is now, one that holds the value already is answered as it stands, whatever the version. */
+  const stopSet = (
+    action: 'delivery.point',
+    id: string,
+    version: string,
+    next: (record: DeliveryRequest) => DeliveryRequest,
+  ): DeliveryResult => {
+    const list = dayAt(madeOn(id)!);
+    const found = requestAt(id);
+    const { record } = found;
+    if (record.state !== 'waiting') return metIn(list, id);
+    const after = next(record);
+    if (after === record) return { kind: 'done', doc: { ...standing(list, id), order: null } };
+    if (found.v !== version) return metIn(list, id);
+    const saved = putIn(list, after);
+    enter(action, id, record, after);
+    return { kind: 'done', doc: { ...saved, order: null } };
+  };
+  /** A change of a note's driver: the company's setting, then whoever may give, as the BFF asks them. */
+  const mustChangeDriver = () => {
+    if (!changesDriver(config)) throw new ApiError(400, true, null, CHANGE_DRIVER_OFF);
+    mustPress({ press: 'send' });
+  };
+  /** The driver a note of `day` is changed to: one who may be named, whose day is open. */
+  const newDriver = (id: string, day: string) => {
+    const driver = driversNow().find((one) => one.id === id);
+    if (!driver) throw new ApiError(400);
+    if (closedFor(day, id)) throw new ApiError(400, true, null, DAY_CLOSED);
+    return driver;
   };
   /** The mark a correction leaves: the person signed in and the minute the act is entered at. */
   const correctedNow = () => ({
@@ -2336,9 +2630,10 @@ export function createFakeApi({
 
   /** Each sign-in name's wrong tries in a row and when its wait ends, as the back end will keep. */
   const waits = new Map<string, { wrong: number; until: number }>();
-  /** The phones of the companies that signed themselves up and were approved, as digits: each is its
-   * owner's sign-in name. */
-  const ownerPhones = new Set<string>();
+  /** The owner's phone of each company made or approved with one, as digits, by its code: her
+   * sign-in name. */
+  const ownerPhones = new Map<string, string>();
+  if (ownerOn) ownerPhones.set(DEMO_CODE, OWNER_PHONE);
 
   const fake: Api = {
     getConfig: () =>
@@ -2374,9 +2669,9 @@ export function createFakeApi({
         keepShown(code);
         keepStarting(code, waiting.name);
         // The owner signs in by the phone she gave, as the back end keeps it; the fake serves one
-        // company, so any approved company's phone is the demo door's owner.
+        // company, so any made company's phone is the demo door's owner.
         const owner = phoneOfName(waiting.contactPhone);
-        if (owner !== null) ownerPhones.add(owner);
+        if (owner !== null) ownerPhones.set(code, owner);
         waitingSignUps.delete(code);
         return { kind: 'approved' as const, link: clientLinkPath(code), password: MADE_PASSWORD };
       }),
@@ -2427,7 +2722,9 @@ export function createFakeApi({
         // Her phone number is the owner's name: it reads before any code and counts as "root".
         const phone = phoneOfName(typed);
         const entered =
-          (phone !== null && ownerPhones.has(phone) && methodsOf(DEMO_CODE).methods.code) ||
+          (phone !== null &&
+            [...ownerPhones.values()].includes(phone) &&
+            methodsOf(DEMO_CODE).methods.code) ||
           (ownerOn && typed === normaliseSignInName(ownerPerson().code))
             ? DEMO_ROOT_NAME
             : typed;
@@ -2762,6 +3059,17 @@ export function createFakeApi({
     getCustomerSetup: () => call('getCustomerSetup', () => listSetupOf('customers', DEMO_CODE)),
 
     getProductSetup: () => call('getProductSetup', () => listSetupOf('products', DEMO_CODE)),
+    getDocumentFields: (kind) => call('getDocumentFields', () => listSetupOf(kind, DEMO_CODE)),
+    saveDocumentFields: (kind, next, readAt) =>
+      call('saveDocumentFields', () => saveListSetup(kind, next, readAt), conflicted),
+    getClientDocumentFields: (code, kind) =>
+      call('getClientDocumentFields', () => clientListSetup(kind, code)),
+    setClientDocumentFields: (code, kind, next, readAt) =>
+      call(
+        'setClientDocumentFields',
+        () => setClientListSetup(kind, code, next, readAt),
+        conflicted,
+      ),
     getDocumentSetup: (kind) =>
       call('getDocumentSetup', () => structuredClone(documentSetups[kind])),
     getClientDocumentSetup: (code, kind) =>
@@ -2776,7 +3084,7 @@ export function createFakeApi({
         () => setClientDocumentSetup(code, kind, next, readAt),
         (): SaveDocumentSetupResult => ({ kind: 'conflict' }),
       ),
-    getFlowSetup: () => call('getFlowSetup', () => structuredClone(flowOf(DEMO_CODE))),
+    getFlowSetup: () => call('getFlowSetup', () => structuredClone(heldLine(DEMO_CODE))),
 
     getStaffSwitches: (code) =>
       call('getStaffSwitches', () => {
@@ -2856,7 +3164,7 @@ export function createFakeApi({
       call('getFlow', () => {
         if (!device.operatorAuthId()) throw signedOut();
         if (!clients.has(code)) throw notFound();
-        return structuredClone(flowOf(code));
+        return structuredClone(heldLine(code));
       }),
 
     setFlow: (code, request) =>
@@ -2867,15 +3175,49 @@ export function createFakeApi({
           if (!clients.has(code)) throw notFound();
           const parsed = saveClientFlowRequestSchema.safeParse(request);
           if (!parsed.success) throw new ApiError(400, true);
-          const now = flowOf(code);
+          const now = heldLine(code);
           if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
-          const doc = { flow: parsed.data.flow, version: newVersion() };
+          const doc = { line: parsed.data.line, version: newVersion() };
           storage.setItem(`${FLOW_KEY}.${code}`, JSON.stringify(doc));
           // the company's pages read the config in a copy that this save sends again
           if (code === DEMO_CODE) listFields.version = newVersion();
           return { kind: 'saved', doc };
         },
-        (): SaveFlowResult => ({ kind: 'conflict', current: flowOf(code) }),
+        (): SaveFlowResult => ({ kind: 'conflict', current: heldLine(code) }),
+      ),
+
+    getClientPresses: (code) =>
+      call('getClientPresses', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        if (!clients.has(code)) throw notFound();
+        return clientPressesOf(code);
+      }),
+
+    setClientPresses: (code, request) =>
+      call(
+        'setClientPresses',
+        (): SaveClientPressesResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          if (!clients.has(code)) throw notFound();
+          const parsed = saveClientPressesRequestSchema.safeParse(request);
+          if (!parsed.success) throw new ApiError(400, true);
+          const now = pressesOf(code);
+          if (parsed.data.version !== now.version) {
+            return { kind: 'conflict', current: clientPressesOf(code) };
+          }
+          const steps = stepsOf(flowOf(code));
+          const unknown = (step: string) => !steps.has(step) && !Object.hasOwn(now.presses, step);
+          if (Object.keys(parsed.data.presses).some(unknown)) throw new ApiError(400, true);
+          const doc = {
+            presses: settledPresses(withKeptPeople(parsed.data.presses, now.presses)),
+            version: newVersion(),
+          };
+          storage.setItem(`${PRESSES_KEY}.${code}`, JSON.stringify(doc));
+          // the company's pages read the lists in a copy that this save sends again
+          if (code === DEMO_CODE) listFields.version = newVersion();
+          return { kind: 'saved', doc: clientPressesOf(code) };
+        },
+        (): SaveClientPressesResult => ({ kind: 'conflict', current: clientPressesOf(code) }),
       ),
 
     getClientSettings: (code) =>
@@ -3007,6 +3349,36 @@ export function createFakeApi({
         () => ({ kind: 'conflict' as const }),
       ),
 
+    getPresses: () =>
+      call('getPresses', () => {
+        if (!settingsShownOf(shownNow()).flow) throw new ApiError(403);
+        return structuredClone(pressesOf(DEMO_CODE));
+      }),
+
+    savePresses: (request) =>
+      call(
+        'savePresses',
+        (): SavePressesResult => {
+          if (!settingsShownOf(shownNow()).flow) throw new ApiError(403);
+          const parsed = savePressesRequestSchema.safeParse(request);
+          if (!parsed.success) throw new ApiError(400, true);
+          const now = pressesOf(DEMO_CODE);
+          if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
+          const steps = stepsOf(flowOf(DEMO_CODE));
+          const unknown = Object.keys(parsed.data.presses).some(
+            (step) => !steps.has(step) && !Object.hasOwn(now.presses, step),
+          );
+          if (unknown) throw new ApiError(400, true);
+          const doc = { presses: settledPresses(parsed.data.presses), version: newVersion() };
+          storage.setItem(`${PRESSES_KEY}.${DEMO_CODE}`, JSON.stringify(doc));
+          // the company's pages read the lists in a copy that this save sends again
+          listFields.version = newVersion();
+          enter('flow.presses', null, now.presses, doc.presses);
+          return { kind: 'saved', doc };
+        },
+        (): SavePressesResult => ({ kind: 'conflict', current: pressesOf(DEMO_CODE) }),
+      ),
+
     saveFlowSetup: (request) =>
       call(
         'saveFlowSetup',
@@ -3015,16 +3387,16 @@ export function createFakeApi({
           if (!settingsShownOf(shownNow()).flow) throw new ApiError(403);
           const parsed = saveClientFlowRequestSchema.safeParse(request);
           if (!parsed.success) throw new ApiError(400, true);
-          const now = flowOf(DEMO_CODE);
+          const now = heldLine(DEMO_CODE);
           if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
-          const doc = { flow: parsed.data.flow, version: newVersion() };
+          const doc = { line: parsed.data.line, version: newVersion() };
           storage.setItem(`${FLOW_KEY}.${DEMO_CODE}`, JSON.stringify(doc));
           // the company's pages read the config in a copy that this save sends again
           listFields.version = newVersion();
-          enter('flow.setup', null, now.flow, doc.flow);
+          enter('flow.setup', null, now.line, doc.line);
           return { kind: 'saved', doc };
         },
-        (): SaveFlowResult => ({ kind: 'conflict', current: flowOf(DEMO_CODE) }),
+        (): SaveFlowResult => ({ kind: 'conflict', current: heldLine(DEMO_CODE) }),
       ),
 
     getClientStaffSetup: (code) =>
@@ -3085,7 +3457,7 @@ export function createFakeApi({
           const { kind, day } = copyPartsOf(name);
           if (kind === 'staff') return toldPeople;
           if (kind === 'list-fields') return listFields.copy('');
-          if (day === undefined) return { customers, products, stock }[kind].copy('');
+          if (day === undefined) return { customers, products, stock, rounds }[kind].copy('');
           const lists = { orders: ordersAt, deliveries: dayAt, 'closed-days': closedAt };
           return lists[kind](day).copy('');
         };
@@ -3094,9 +3466,13 @@ export function createFakeApi({
         for (const name of Object.keys(held) as CopyName[]) {
           const read = now(name) as { version: string; data: object };
           // The lists that hold money are told by a version that names the person's sight.
-          const marked = PRICED_COPIES.has(copyPartsOf(name).kind)
+          const priceMarked = PRICED_COPIES.has(copyPartsOf(name).kind)
             ? markedVersion(read.version, sight)
             : read.version;
+          const marked =
+            copyPartsOf(name).kind === 'orders'
+              ? orderFieldsVersion(priceMarked, orderFieldsNow())
+              : priceMarked;
           // A copy kept from the person is read as empty, under a version that says so.
           const kept = !copySentTo(name, signedInUser(handle));
           const version = kept ? withheldVersion(marked) : marked;
@@ -3348,7 +3724,7 @@ export function createFakeApi({
     ordersCopy: (day, held) =>
       call('ordersCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
-        return sentFor(held, (tag) => ordersAt(day).copy(tag));
+        return ordersSentFor(held, (tag) => ordersAt(day).copy(tag));
       }),
 
     deliveriesCopy: (day, held) =>
@@ -3356,6 +3732,21 @@ export function createFakeApi({
         if (!daySchema.safeParse(day).success) throw notFound();
         return sentFor(held, (tag) => dayAt(day).copy(tag));
       }),
+
+    roundsCopy: (held) => call('roundsCopy', () => rounds.copy(held)),
+    orderRound: (day, request) =>
+      call<RoundResult>(
+        'orderRound',
+        () => {
+          const asked = orderRoundRequestSchema.safeParse(request);
+          if (!asked.success) throw new ApiError(400);
+          const { driver, stops, seen } = asked.data;
+          return writeRound(day, driver, (mine, shop, held) =>
+            handedRound(mine, shop, held, stops, seen),
+          );
+        },
+        () => ({ kind: 'conflict' }),
+      ),
 
     closedDaysCopy: (day, held) =>
       call('closedDaysCopy', () => {
@@ -3528,13 +3919,18 @@ export function createFakeApi({
           if (!product) throw notFound();
           if (!stockKept(stockOn(config), product.record)) throw new ApiError(400);
           const was = stockFiguresOf(id, true);
-          if (was.version !== request.version) return { kind: 'moved' as const, current: was };
+          // pressed again after its answer was lost: the goods are in already
+          const before = request.id === undefined ? undefined : receivedBy(stockMoves, request.id);
+          if (before?.items.some((one) => one.product === id && one.hand === request.received))
+            return { kind: 'received' as const, reply: stockReplyOf(id, true) };
+          if (before || was.version !== request.version)
+            return { kind: 'moved' as const, current: was };
           const after = stockAfter(stock.records(), [
             { product: id, hand: request.received, held: 0 },
           ]);
           stock.put(after.stock);
           stockMoves.push({
-            id: newFiledId('stockMoves', DEMO_TODAY, newId()),
+            id: newFiledId('stockMoves', DEMO_TODAY, request.id ?? newId()),
             cause: { kind: 'received' },
             by: stockBy(),
             at: stockMinute(),
@@ -3713,20 +4109,37 @@ export function createFakeApi({
           enter('order.save', id, null, { number: next.number, day });
           return { kind: 'done', doc: { ...saved, request: null } };
         },
-        () => metIn(ordersAt(dayOfOrder(id)), id),
+        // Someone else's save goes in first, each line's quantity 7, as the office's walk makes it on a stack: a
+        // refusal that changed nothing would be answered by the page's own second save, and no screen would show it.
+        () => {
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const { record } = orderAt(day, id);
+          const lines = record.lines.map(({ productId }) => ({ productId, quantity: 7 }));
+          // Only the goods are theirs: the customer stays the order's, not the one typed here.
+          const { customer: _typed, ...goods } = priced({ ...request, lines }, record.lines);
+          putIn(list, { ...withoutTotal(record), ...goods });
+          return metIn(list, id);
+        },
       ),
 
     confirmOrder: (id, request) =>
       call(
         'confirmOrder',
-        () => issue(dayOfOrder(id), id, request, true),
+        () => {
+          mustPass({ press: 'confirm' }, id, request.version);
+          return confirmAlone(dayOfOrder(id), id, request.version);
+        },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
     sendOrder: (id, request) =>
       call(
         'sendOrder',
-        () => issue(dayOfOrder(id), id, request, false),
+        () => {
+          mustPass({ press: 'send' }, id, request.version);
+          return issue(dayOfOrder(id), id, request);
+        },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
@@ -3734,6 +4147,7 @@ export function createFakeApi({
       call(
         'cancelOrder',
         (): OrderResult => {
+          mustPress({ press: 'cancel' });
           return withdraw(dayOfOrder(id), id, request.version, request.reason);
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
@@ -3743,6 +4157,7 @@ export function createFakeApi({
       call(
         'reopenOrder',
         (): OrderResult => {
+          mustPress({ press: 'reopen' });
           const day = dayOfOrder(id);
           const found = orderAt(day, id);
           const { record } = found;
@@ -3824,6 +4239,7 @@ export function createFakeApi({
             proofs.set(
               id,
               (kept as NonNullable<(typeof kept)[number]>[]).map(({ id: photo, at, source }) => ({
+                id: photo,
                 picture: sent.get(photo) ?? null,
                 at,
                 source,
@@ -3846,7 +4262,8 @@ export function createFakeApi({
         if (!photoAddressRequestSchema.safeParse(request).success) throw new ApiError(400);
         const found = requestAt(id).record;
         if (found.driver.id !== driver.id) throw new ApiError(403);
-        if (found.state !== 'waiting') return metIn(dayAt(madeOn(id)!), id);
+        if (found.state === 'delivered' && closedFor(found.day, driver.id))
+          throw new ApiError(400, true, null, DAY_CLOSED);
         const photo = request.id ?? newId();
         // a photo's id held by another delivery's photo is a conflict, and a delivery asks for so many addresses
         if (
@@ -3856,11 +4273,14 @@ export function createFakeApi({
         const list = asked.get(id) ?? [];
         const at = list.findIndex((one) => one.id === photo);
         if (at < 0 && list.length >= PROOF_ASKS_MAX) throw new ApiError(400);
+        mustFitPhoto(found, photo);
         // the phone's time for the picture, as the back end keeps it: its own clock where the page sent none
         const entry = {
           id: photo,
           at: request.takenAt ?? stamp(),
           source: request.source ?? 'file',
+          // a photo that arrived stays shown while it is sent again
+          pending: request.confirm === true && (at < 0 || list[at].pending === true),
         };
         asked.set(id, at < 0 ? [...list, entry] : list.map((one, i) => (i === at ? entry : one)));
         enter('delivery.photo', found.id, null, { number: found.number, day: found.day });
@@ -3879,24 +4299,65 @@ export function createFakeApi({
         sent.set(photoId, photo);
       }),
 
+    photoSent: (id, request) =>
+      call('photoSent', () => {
+        const driver = mayDeliver();
+        const found = requestAt(id).record;
+        if (found.driver.id !== driver.id) throw new ApiError(403);
+        const list = asked.get(id) ?? [];
+        const entry = list.find((one) => one.id === request.id);
+        if (!entry) throw new ApiError(400);
+        if (!entry.pending) return;
+        mustFitPhoto(found, entry.id);
+        asked.set(
+          id,
+          list.map((one) => (one === entry ? { ...one, pending: false } : one)),
+        );
+        if (found.state !== 'delivered') return;
+        proofs.set(id, [
+          ...(proofs.get(id) ?? []).filter((one) => one.id !== entry.id),
+          {
+            id: entry.id,
+            picture: sent.get(entry.id) ?? null,
+            at: entry.at,
+            source: entry.source,
+          },
+        ]);
+      }),
+
     getDeliveryPhoto: (id) =>
       call('getDeliveryPhoto', () => {
         const found = readable(id);
-        if (found.state !== 'delivered') throw notFound();
+        if (found.state === 'waiting') throw notFound();
+        const mine = !isRoot() && device.authId() === STAFF_HANDLE + found.driver.id;
+        const closed =
+          found.state === 'delivered' &&
+          mine &&
+          closedFor(found.day, found.driver.id) !== undefined;
+        const taken = (at: number, source: PhotoSource) => ({ by: found.driver.name, at, source });
+        // A cancelled one shows every photo its driver sent, before the cancel or after.
+        if (found.state === 'cancelled') {
+          return {
+            photos: (asked.get(id) ?? [])
+              .filter((one) => !one.pending)
+              .map((one) => ({
+                url: sent.get(one.id) ?? `${PHOTO_STORE}/never-arrived/${id}/${one.id}`,
+                taken: taken(one.at, one.source),
+              })),
+          };
+        }
         // The office took no picture of a note it marked delivered.
-        if (found.markedBy && !proofs.has(found.id)) throw notFound();
+        if (found.markedBy && !proofs.has(found.id))
+          return { photos: [], ...(closed ? { closed: true as const } : {}) };
         // A picture that never arrived leaves an address that leads nowhere. Who took it and when: the request's
         // driver, at the phone's time where one was asked for, else the time the delivery was made.
         const kept = proofs.get(found.id) ?? [{ picture: null }];
         return {
           photos: kept.map(({ picture, at, source }, number) => ({
             url: picture ?? `${PHOTO_STORE}/never-arrived/${found.id}/${number + 1}`,
-            taken: {
-              by: found.driver.name,
-              at: at ?? found.deliveredAt!,
-              source: source ?? 'camera',
-            },
+            taken: taken(at ?? found.deliveredAt!, source ?? 'camera'),
           })),
+          ...(closed ? { closed: true as const } : {}),
         };
       }),
 
@@ -3904,6 +4365,7 @@ export function createFakeApi({
       call<OrderResult>(
         'moveOrderStatus',
         () => {
+          mustPass({ press: 'move', kind: 'order', to: request.status }, id, request.version);
           const list = ordersAt(dayOfOrder(id));
           const moved = moveStatus('order', id, request);
           if (moved === 'moved') return metIn(list, id);
@@ -3926,9 +4388,18 @@ export function createFakeApi({
         'moveDeliveryStatus',
         () => {
           const user = signedInUser(device.authId()!);
-          const found = requestAt(id).record;
-          if (!mayMove('request', found, { ...user, employeeId: user.person })) {
-            throw new ApiError(403);
+          const { v, record: found } = requestAt(id);
+          const own =
+            user.person === found.driver.id &&
+            (can(user, 'deliveries.canDeliver') || can(user, 'deliveries.canEdit'));
+          if (!own) {
+            const press = { press: 'move', kind: 'request', to: request.status } as const;
+            mustPress(press);
+            // the order's steps the move passes, asked of who is not the note's driver
+            if (user.person !== found.driver.id && v === request.version) {
+              const { id: of } = found.order;
+              mustPress(press, orderAt(dayOfOrder(of), of).record, found);
+            }
           }
           const list = dayAt(madeOn(id)!);
           const moved = moveStatus('request', id, request);
@@ -3947,6 +4418,7 @@ export function createFakeApi({
       call<DeliveryResult>(
         'cancelDelivery',
         () => {
+          mustPress({ press: 'cancelNote' });
           return settle(
             'delivery.cancel',
             id,
@@ -3969,7 +4441,7 @@ export function createFakeApi({
             'delivery.cancel',
             id,
             request.version,
-            (found) => cancelled(found, request.reason),
+            (found) => ({ ...cancelled(found, request.reason), failed: true }),
             'cancel',
           );
         },
@@ -4028,6 +4500,7 @@ export function createFakeApi({
             request.lines,
             products.records(),
             pricesOn(config),
+            listFields.products,
           );
           if (priced.kind !== 'priced') {
             throw new ApiError(
@@ -4038,7 +4511,9 @@ export function createFakeApi({
                 ? goneProduct(priced.productId)
                 : priced.kind === 'unpriced'
                   ? unpricedProduct(priced.productId)
-                  : null,
+                  : priced.kind === 'picks'
+                    ? PICKS_REFUSED
+                    : null,
             );
           }
           const corrected = correctedNow();
@@ -4049,9 +4524,12 @@ export function createFakeApi({
             { ...rest, lines, ...held, ...(live ? {} : { corrected }) },
             request.note,
           );
+          const to = repacksOnCorrect(config)
+            ? repackTo(flowOf(DEMO_CODE), found.record, lines)
+            : undefined;
           const { docs, moved, passed } = flowing(
             [
-              { kind: 'order', id, touch: next },
+              { kind: 'order', id, touch: next, to },
               ...(live
                 ? [
                     {
@@ -4099,6 +4577,58 @@ export function createFakeApi({
           const saved = putIn(list, rest);
           enter('order.seen', id, null, { number: rest.number, day });
           return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    saveOrderFields: (id, request: SaveOrderFieldsRequest) =>
+      call<OrderResult>(
+        'saveOrderFields',
+        () => {
+          if (!saveOrderFieldsRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          if (found.record.state === 'cancelled') return metIn(list, id);
+          // the values it holds already: answered as it stands, whatever the version
+          if (sameValue(found.record.extra, request.extra)) {
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
+          if (found.v !== request.version) return metIn(list, id);
+          const link = found.record.request;
+          const live = link ? requestAt(link.id).record : undefined;
+          const waiting = live?.state === 'waiting' ? live : undefined;
+          const next: Order = { ...found.record, extra: structuredClone(request.extra) };
+          const noted = noteFieldsOf(next.extra, listFields.orders);
+          const rewritten = waiting !== undefined && !sameValue(waiting.order.extra, noted);
+          const { extra: _was, ...kept } = waiting?.order ?? ({} as DeliveryRequest['order']);
+          const { docs } = flowing(
+            [
+              { kind: 'order', id, touch: next },
+              ...(rewritten
+                ? [
+                    {
+                      kind: 'request' as const,
+                      id: waiting.id,
+                      touch: {
+                        ...waiting,
+                        order: noted === undefined ? kept : { ...kept, extra: noted },
+                      },
+                    },
+                  ]
+                : []),
+            ],
+            [day],
+            link ? [madeOn(link.id)!] : [],
+          );
+          enter('order.fields', id, found.record, next);
+          return {
+            kind: 'done',
+            doc: {
+              ...docs.get(id)!,
+              request: (rewritten && docs.get(waiting.id)) || null,
+            } as never,
+          };
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
@@ -4187,6 +4717,7 @@ export function createFakeApi({
         'sendOrderOutside',
         () => {
           if (!outsideOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
+          mustPass({ press: 'outside', how: request.outside.how }, id, request.version);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
           const found = orderAt(day, id);
@@ -4199,7 +4730,7 @@ export function createFakeApi({
           if (!mayGoOutside(found.record)) return metIn(list, id);
           const { dropped: _dropped, ...rest } = found.record;
           const next: Order = { ...rest, outside: request.outside };
-          const sentAt = outsideSentAt(flowOf(DEMO_CODE).flow);
+          const sentAt = outsideSentAt(flowOf(DEMO_CODE));
           const { docs, moved, passed } = flowing(
             [
               request.outside.how === 'counter'
@@ -4245,11 +4776,34 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
+    mendCarrier: (id, request: MendCarrierRequest) =>
+      call<OrderResult>(
+        'mendCarrier',
+        () => {
+          if (!mendCarrierRequestSchema.safeParse(request).success) throw new ApiError(400);
+          mustPass({ press: 'outside', how: 'carrier' }, id, request.version);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          // one that already stands as asked is answered as it stands, with nothing written
+          if (sameValue(found.record.outside, request.outside)) {
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
+          if (found.v !== request.version || !awaitsOutside(found.record)) return metIn(list, id);
+          const next: Order = { ...found.record, outside: request.outside };
+          const saved = putShared(list, next);
+          enter('order.carrier', id, found.record, next);
+          return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
     outsideDelivered: (id, request: OutsideDoneRequest) =>
       call<OrderResult>(
         'outsideDelivered',
         () => {
           if (!outsideDoneRequestSchema.safeParse(request).success) throw new ApiError(400);
+          mustPress({ press: 'outsideDone' });
           const day = dayOfOrder(id);
           const list = ordersAt(day);
           const found = orderAt(day, id);
@@ -4284,8 +4838,8 @@ export function createFakeApi({
           if (!officeDeliveredRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const found = orderAt(day, id);
-          // a company that does not let the office mark a delivery delivered is refused before anything is read
-          if (!officeDelivers(flowOf(DEMO_CODE).flow)) throw new ApiError(403);
+          // who no list names is refused before anything is read
+          mustPress({ press: 'delivered' });
           const link = found.record.request;
           if (!link) return metIn(ordersAt(day), id);
           const note = requestAt(link.id);
@@ -4457,6 +5011,109 @@ export function createFakeApi({
         () => metIn(dayAt(madeOn(id)!), id),
       ),
 
+    changeDriver: (id, request: ChangeDriverRequest) =>
+      call<DeliveryResult>(
+        'changeDriver',
+        () => {
+          if (!changeDriverRequestSchema.safeParse(request).success) throw new ApiError(400);
+          mustChangeDriver();
+          const list = dayAt(madeOn(id)!);
+          const found = requestAt(id);
+          const { record } = found;
+          if (record.state !== 'waiting') return metIn(list, id);
+          // the driver it has already is answered as it stands, whatever the version
+          if (record.driver.id === request.driverId) {
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          }
+          const driver = newDriver(request.driverId, record.day);
+          if (found.v !== request.version) return metIn(list, id);
+          const after = { ...record, driver };
+          const saved = putIn(list, after);
+          enter('delivery.driver', id, record, after);
+          return { kind: 'done', doc: { ...saved, order: null } };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+    changeDayDriver: (day, request: ChangeDayDriverRequest) =>
+      call<ChangeDayDriverReply>('changeDayDriver', () => {
+        const asked = changeDayDriverRequestSchema.safeParse(request);
+        if (!asked.success || !daySchema.safeParse(day).success) throw new ApiError(400);
+        mustChangeDriver();
+        const driver = newDriver(request.to, day);
+        const moved: string[] = [];
+        for (const id of request.notes) {
+          const list = dayAt(madeOn(id)!);
+          const record = list.at(id)?.record;
+          if (record?.state !== 'waiting' || record.day !== day) continue;
+          if (record.driver.id === request.driver) {
+            const after = { ...record, driver };
+            putIn(list, after);
+            enter('delivery.driver', id, record, after);
+          } else if (record.driver.id !== driver.id) continue;
+          moved.push(id);
+        }
+        return { moved };
+      }),
+
+    saveDeliveryFields: (id, request: SaveDeliveryFieldsRequest) =>
+      call<DeliveryResult>(
+        'saveDeliveryFields',
+        () => {
+          if (!saveDeliveryFieldsRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const list = dayAt(madeOn(id)!);
+          const found = requestAt(id);
+          const { record } = found;
+          if (record.state === 'cancelled') return metIn(list, id);
+          // the values it holds already: answered as it stands, whatever the version
+          if (sameValue(record.extra, request.extra)) {
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          }
+          if (found.v !== request.version) return metIn(list, id);
+          const saved = putIn(list, { ...record, extra: structuredClone(request.extra) });
+          const entered = { number: record.number, day: record.day, driver: record.driver };
+          enter('delivery.fields', id, entered, entered);
+          return { kind: 'done', doc: { ...saved, order: null } };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
+    setDriverNote: (id, request: DriverNoteRequest) =>
+      call<DeliveryResult>(
+        'setDriverNote',
+        () => {
+          const asked = driverNoteRequestSchema.safeParse(request);
+          if (!asked.success) throw new ApiError(400);
+          const list = dayAt(madeOn(id)!);
+          const found = requestAt(id);
+          const { record } = found;
+          if (record.state !== 'waiting') return metIn(list, id);
+          const next = driverNotedAs(record, asked.data.driverNote);
+          // one that says it already is answered as it stands, whatever the version
+          if (next === record) {
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          }
+          if (found.v !== request.version) return metIn(list, id);
+          const saved = putIn(list, next);
+          const entered = { number: record.number, day: record.day, driver: record.driver };
+          enter('delivery.driverNote', id, entered, entered);
+          return { kind: 'done', doc: { ...saved, order: null } };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
+    setPoint: (id, request: PointRequest) =>
+      call<DeliveryResult>(
+        'setPoint',
+        () => {
+          const asked = pointRequestSchema.safeParse(request);
+          if (!asked.success) throw new ApiError(400);
+          return stopSet('delivery.point', id, request.version, (record) =>
+            pointedAs(record, asked.data.point),
+          );
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
     closeDay: (day, driverId, request) =>
       call<CloseDayResult>(
         'closeDay',
@@ -4566,10 +5223,15 @@ export function createFakeApi({
         // Counted, not random: the same walk shows the same link on every build, so an answer
         // given to the screen keeps holding.
         const secret = `fake-qr-minted-${++minted}`;
+        const replaced = wasGiven(id);
         qrs.set(id, secret);
         invites.delete(id);
         enter('employee.qr', id);
-        return { link: qrLink(DEMO_CODE, id, secret), expiresAt: Date.now() + QR_MINUTES * 60_000 };
+        return {
+          link: qrLink(DEMO_CODE, id, secret),
+          expiresAt: Date.now() + QR_MINUTES * 60_000,
+          ...(replaced ? { replaced: true as const } : {}),
+        };
       }),
 
     issueInvite: (id) =>
@@ -4579,12 +5241,14 @@ export function createFakeApi({
         if (!staffConfig(servedSetup()).fields.qr) throw new ApiError(403);
         // Counted as the QR codes are, and replacing the person's last one-time sign-in.
         const secret = `fake-invite-minted-${++minted}`;
+        const replaced = wasGiven(id);
         qrs.set(id, secret);
         invites.add(id);
         enter('employee.invite', id);
         return {
           link: inviteLink(DEMO_CODE, id, secret),
           expiresAt: Date.now() + INVITE_DAYS * 24 * 60 * 60_000,
+          ...(replaced ? { replaced: true as const } : {}),
         };
       }),
 
@@ -4665,6 +5329,25 @@ export function createFakeApi({
             kind: 'saved' as const,
             reply: { photo: request.photo, version: `p${version}` },
           };
+        },
+        () => ({ kind: 'conflict' as const, current: photoNow(id) }),
+      ),
+
+    removePhoto: (id, version) =>
+      call(
+        'removePhoto',
+        () => {
+          person(id);
+          if (!staffConfig(servedSetup()).fields.avatar) throw new ApiError(403);
+          const held = photos.get(id);
+          if (held && version !== `p${held.version}`) {
+            return { kind: 'conflict' as const, current: photoNow(id) };
+          }
+          if (held) {
+            photos.delete(id);
+            enter('employee.photoRemove', id);
+          }
+          return { kind: 'saved' as const, reply: { photo: null, version: '' } };
         },
         () => ({ kind: 'conflict' as const, current: photoNow(id) }),
       ),
@@ -4817,6 +5500,7 @@ export function createFakeApi({
         if (!clients.has(code)) throw notFound();
         if (!deleteClientRequestSchema.safeParse(request).success) throw new ApiError(400, true);
         clients.delete(code);
+        ownerPhones.delete(code);
         return { left: 0 };
       }),
 
@@ -4864,7 +5548,21 @@ export function createFakeApi({
         if (!clients.has(code)) throw notFound();
         const parsed = setRootPasswordRequestSchema.safeParse(request);
         if (!parsed.success) throw new ApiError(400, true);
-        return { made: parsed.data.password === null ? MADE_PASSWORD : null };
+        const ownerPhone = ownerPhones.get(code);
+        return {
+          made: parsed.data.password === null ? MADE_PASSWORD : null,
+          ...(ownerPhone === undefined ? {} : { ownerPhone }),
+        };
+      }),
+
+    companiesOfPhone: (phone) =>
+      call('companiesOfPhone', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        const digits = normalisePhone(phone);
+        const companies = [...clients.values()]
+          .filter((client) => ownerPhones.get(client.code) === digits)
+          .map(({ code, name }) => ({ code, name }));
+        return { companies, whole: true };
       }),
 
     operatorBoxes: () =>
@@ -4881,16 +5579,20 @@ export function createFakeApi({
         }));
       }),
 
-    makeClient: (code, name, _ownerName, box) =>
+    makeClient: (code, name, _ownerName, box, file, ownerPhone) =>
       call(
         'makeClient',
         () => {
           if (clients.has(code)) return { kind: 'taken' as const };
+          const read = file === undefined ? null : readCompanyFile(file);
+          if (read?.kind === 'refused') throw new ApiError(400, true);
           if (box !== undefined && box !== HOME_BOX) boxOf.set(code, box);
+          if (ownerPhone !== undefined) ownerPhones.set(code, normalisePhone(ownerPhone));
           clients.set(code, { code, name, madeAt: stamp(), link: clientLinkPath(code) });
           keepMethods(code, STARTING_SIGN_IN_METHODS);
           keepShown(code);
           keepStarting(code, name);
+          if (read) keepFile(code, read.company);
           return {
             kind: 'made' as const,
             client: {
@@ -4917,7 +5619,7 @@ const firstSetupOf = (raw: string | null) =>
 /** What the app is given on `?fake`: the fake, and a device kept in the tab's own storage, linked
  * to the demo company, so a fake sign-in never touches what the device keeps for the real app.
  * The tab remembers the switch once read, so a reload without `?fake` is still the fake; null when
- * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&empty` no customer, product or order yet; `&drift` has c-storage a build ahead of the others. */
+ * the address names no `?fake` and the tab never did. `&presses` has a company that limits who presses some steps; `&no-staff` has the company with no person yet, `&empty` no customer, product or order yet; `&drift` has c-storage a build ahead of the others. */
 export function fakeParts(search: string, storage: Parameters<typeof createDeviceStore>[0]) {
   const params = new URLSearchParams(search);
   if (!params.has('fake') && storage.getItem(FAKE_KEY) === null) return null;
@@ -4936,7 +5638,13 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       firstSetup: firstSetupOf(params.get('first-setup')),
       photoLost: params.has('photo-lost'),
       // the second company: its own statuses and the rule between an order and its delivery
-      ...(params.has('own-statuses') ? { flow: ownFlowOf(params.get('own-statuses')) } : {}),
+      ...(params.has('own-statuses') ? { line: companyLineOf(params.get('own-statuses')) } : {}),
+      // a company that limits who presses some steps
+      ...(params.has('presses')
+        ? { presses: DEMO_PRESSES }
+        : params.get('own-statuses') === 'turns'
+          ? { presses: DEMO_TURNS.presses }
+          : {}),
       storage,
     }),
     device,

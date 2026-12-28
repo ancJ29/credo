@@ -1,0 +1,1659 @@
+{
+  "one step back, which credo’s default and the cloth shop had not": {
+    "cloth / straight through / 02": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / straight through / 04": [
+      [
+        "owner: reopen, office delivered, cancel | cancel",
+        "owner: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      [
+        "Nhân viên: reopen, office delivered, cancel | cancel",
+        "Nhân viên: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      ["driver: ", "driver: >Nháp"]
+    ],
+    "cloth / given early / 04": [
+      [
+        "owner: reopen, office delivered, cancel | cancel",
+        "owner: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      [
+        "Nhân viên: reopen, office delivered, cancel | cancel",
+        "Nhân viên: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      ["driver: ", "driver: >Nháp"]
+    ],
+    "cloth / a part delivered / 02": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / a part delivered / 04": [
+      [
+        "owner: reopen, office delivered, cancel | cancel",
+        "owner: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      [
+        "Nhân viên: reopen, office delivered, cancel | cancel",
+        "Nhân viên: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      ["driver: ", "driver: >Nháp"]
+    ],
+    "cloth / a part delivered / 05": [
+      ["owner: give, cancel | ", "owner: give, >Chờ soạn hàng, cancel | "],
+      ["Nhân viên: give, cancel | ", "Nhân viên: give, >Chờ soạn hàng, cancel | "]
+    ],
+    "cloth / a part delivered / 07": [
+      [
+        "owner: office delivered, cancel | cancel",
+        "owner: office delivered, cancel | >Nháp, cancel"
+      ],
+      [
+        "Nhân viên: office delivered, cancel | cancel",
+        "Nhân viên: office delivered, cancel | >Nháp, cancel"
+      ],
+      ["driver: ", "driver: >Nháp"]
+    ],
+    "cloth / note cancelled before leaving / 02": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / note cancelled before leaving / 04": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / prepared while the note waits, then cancelled / 04": [
+      ["order: Có hàng", "order: Chờ soạn hàng"],
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / note cancelled after leaving / 02": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / note cancelled after leaving / 04": [
+      [
+        "owner: reopen, office delivered, cancel | cancel",
+        "owner: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      [
+        "Nhân viên: reopen, office delivered, cancel | cancel",
+        "Nhân viên: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      ["driver: ", "driver: >Nháp"]
+    ],
+    "cloth / note cancelled after leaving / 05": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / order cancelled / 02": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / order cancelled / 04": [
+      [
+        "owner: reopen, office delivered, cancel | cancel",
+        "owner: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      [
+        "Nhân viên: reopen, office delivered, cancel | cancel",
+        "Nhân viên: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      ["driver: ", "driver: >Nháp"]
+    ],
+    "cloth / a carrier / 02": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / at the counter / 02": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / a step back / 02": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / a step back / 03": [
+      ["press: no step back", "press: step back"],
+      ["order: Có hàng", "order: Chờ soạn hàng"],
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / a step back / 04": [
+      ["press: no next step", "press: next step"],
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ soạn hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "cloth / a step back / 06": [
+      [
+        "owner: reopen, office delivered, cancel | cancel",
+        "owner: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      [
+        "Nhân viên: reopen, office delivered, cancel | cancel",
+        "Nhân viên: reopen, office delivered, cancel | >Nháp, cancel"
+      ],
+      ["driver: ", "driver: >Nháp"]
+    ],
+    "cloth / a step back / 07": [
+      ["press: no note back", "press: note back"],
+      ["note: Đang giao", "note: Nháp"],
+      [
+        "owner: reopen, office delivered, cancel | cancel",
+        "owner: reopen, office delivered, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: reopen, office delivered, cancel | cancel",
+        "Nhân viên: reopen, office delivered, cancel | >Đang giao, cancel"
+      ],
+      ["driver: ", "driver: >Đang giao"]
+    ],
+    "demo / straight through / 02": [
+      [
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "owner: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / a part delivered / 02": [
+      [
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "owner: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / note cancelled before leaving / 02": [
+      [
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "owner: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / note cancelled after leaving / 02": [
+      [
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "owner: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / order cancelled / 02": [
+      [
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "owner: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / a carrier / 02": [
+      [
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "owner: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / at the counter / 02": [
+      [
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "owner: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / a step back / 02": [
+      [
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "owner: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Có hàng, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / a step back / 05": [
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ]
+  },
+  "a cancelled note puts the order back where it really stood": {
+    "cloth / note cancelled, never prepared / 03": [
+      ["order: Có hàng", "order: Chờ soạn hàng"],
+      [
+        "owner: give, reopen, counter, carrier, cancel | ",
+        "owner: give, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / note cancelled, never prepared / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / note cancelled, never prepared / 02": [
+      [
+        "owner: >Đã cắm xong, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Đã cắm xong, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Đã cắm xong, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Đã cắm xong, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / note cancelled, never prepared / 03": [
+      ["order: Đã cắm xong", "order: Chờ cắm hoa"],
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "hardware / note cancelled, never prepared / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / note cancelled, never prepared / 02": [
+      [
+        "owner: >Đã soạn hàng, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Đã soạn hàng, reopen, cancel | >Đang giao, cancel"
+      ],
+      ["Kho: >Đã soạn hàng, >Đang giao, reopen | ", "Kho: >Đã soạn hàng, reopen | "]
+    ],
+    "hardware / note cancelled, never prepared / 03": [
+      ["order: Đã soạn hàng", "order: Chờ kho"],
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, reopen, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ]
+  },
+  "flowers and hardware: no hand step to \"Đang giao\"": {
+    "flowers / straight through / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / straight through / 02": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / straight through / 03": [
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Chờ cắm hoa, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / given early / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / given early / 02": [
+      [
+        "owner: >Đã cắm xong, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Đã cắm xong, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Đã cắm xong, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Đã cắm xong, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / given early / 03": [
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Chờ cắm hoa, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / a part delivered / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / a part delivered / 02": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / a part delivered / 03": [
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Chờ cắm hoa, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / a part delivered / 05": [
+      ["owner: give, >Chờ cắm hoa, >Đang giao, cancel | ", "owner: give, >Chờ cắm hoa, cancel | "],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, cancel | "
+      ]
+    ],
+    "flowers / a part delivered / 06": [
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, cancel | cancel",
+        "Nhân viên: >Chờ cắm hoa, cancel | cancel"
+      ]
+    ],
+    "flowers / note cancelled before leaving / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / note cancelled before leaving / 02": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / note cancelled before leaving / 03": [
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Chờ cắm hoa, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / note cancelled before leaving / 04": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / prepared while the note waits, then cancelled / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / prepared while the note waits, then cancelled / 02": [
+      [
+        "owner: >Đã cắm xong, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Đã cắm xong, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Đã cắm xong, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Đã cắm xong, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / prepared while the note waits, then cancelled / 03": [
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Chờ cắm hoa, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / prepared while the note waits, then cancelled / 04": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / note cancelled after leaving / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / note cancelled after leaving / 02": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / note cancelled after leaving / 03": [
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Chờ cắm hoa, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / note cancelled after leaving / 05": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / order cancelled / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / order cancelled / 02": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / order cancelled / 03": [
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Chờ cắm hoa, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / at the counter / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / at the counter / 02": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / a step back / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / a step back / 02": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / a step back / 03": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / a step back / 04": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / a step back / 05": [
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Chờ cắm hoa, reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / a step back / 07": [
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, reopen, cancel | cancel",
+        "Nhân viên: >Chờ cắm hoa, reopen, cancel | cancel"
+      ]
+    ],
+    "hardware / straight through / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / straight through / 02": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / straight through / 03": [
+      [
+        "owner: >Chờ kho, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ kho, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Kinh doanh: >Chờ kho, >Đang giao, reopen, cancel | cancel",
+        "Kinh doanh: >Chờ kho, reopen, cancel | cancel"
+      ],
+      ["Kho: >Chờ kho, >Đang giao, reopen | ", "Kho: >Chờ kho, reopen | "]
+    ],
+    "hardware / given early / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / given early / 02": [
+      [
+        "owner: >Đã soạn hàng, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Đã soạn hàng, reopen, cancel | >Đang giao, cancel"
+      ],
+      ["Kho: >Đã soạn hàng, >Đang giao, reopen | ", "Kho: >Đã soạn hàng, reopen | "]
+    ],
+    "hardware / given early / 03": [
+      [
+        "owner: >Chờ kho, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ kho, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Kinh doanh: >Chờ kho, >Đang giao, reopen, cancel | cancel",
+        "Kinh doanh: >Chờ kho, reopen, cancel | cancel"
+      ],
+      ["Kho: >Chờ kho, >Đang giao, reopen | ", "Kho: >Chờ kho, reopen | "]
+    ],
+    "hardware / a part delivered / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / a part delivered / 02": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / a part delivered / 03": [
+      [
+        "owner: >Chờ kho, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ kho, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Kinh doanh: >Chờ kho, >Đang giao, reopen, cancel | cancel",
+        "Kinh doanh: >Chờ kho, reopen, cancel | cancel"
+      ],
+      ["Kho: >Chờ kho, >Đang giao, reopen | ", "Kho: >Chờ kho, reopen | "]
+    ],
+    "hardware / a part delivered / 05": [
+      ["owner: give, >Chờ kho, >Đang giao, cancel | ", "owner: give, >Chờ kho, cancel | "],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, cancel | ",
+        "Kinh doanh: give, >Chờ kho, cancel | "
+      ],
+      ["Kho: >Chờ kho, >Đang giao | ", "Kho: >Chờ kho | "]
+    ],
+    "hardware / a part delivered / 06": [
+      [
+        "owner: >Chờ kho, >Đang giao, cancel | >Đang giao, cancel",
+        "owner: >Chờ kho, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Kinh doanh: >Chờ kho, >Đang giao, cancel | cancel",
+        "Kinh doanh: >Chờ kho, cancel | cancel"
+      ],
+      ["Kho: >Chờ kho, >Đang giao | ", "Kho: >Chờ kho | "]
+    ],
+    "hardware / note cancelled before leaving / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / note cancelled before leaving / 02": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / note cancelled before leaving / 03": [
+      [
+        "owner: >Chờ kho, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ kho, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Kinh doanh: >Chờ kho, >Đang giao, reopen, cancel | cancel",
+        "Kinh doanh: >Chờ kho, reopen, cancel | cancel"
+      ],
+      ["Kho: >Chờ kho, >Đang giao, reopen | ", "Kho: >Chờ kho, reopen | "]
+    ],
+    "hardware / note cancelled before leaving / 04": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / prepared while the note waits, then cancelled / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / prepared while the note waits, then cancelled / 02": [
+      [
+        "owner: >Đã soạn hàng, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Đã soạn hàng, reopen, cancel | >Đang giao, cancel"
+      ],
+      ["Kho: >Đã soạn hàng, >Đang giao, reopen | ", "Kho: >Đã soạn hàng, reopen | "]
+    ],
+    "hardware / prepared while the note waits, then cancelled / 03": [
+      [
+        "owner: >Chờ kho, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ kho, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Kinh doanh: >Chờ kho, >Đang giao, reopen, cancel | cancel",
+        "Kinh doanh: >Chờ kho, reopen, cancel | cancel"
+      ],
+      ["Kho: >Chờ kho, >Đang giao, reopen | ", "Kho: >Chờ kho, reopen | "]
+    ],
+    "hardware / prepared while the note waits, then cancelled / 04": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / note cancelled after leaving / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / note cancelled after leaving / 02": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / note cancelled after leaving / 03": [
+      [
+        "owner: >Chờ kho, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ kho, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Kinh doanh: >Chờ kho, >Đang giao, reopen, cancel | cancel",
+        "Kinh doanh: >Chờ kho, reopen, cancel | cancel"
+      ],
+      ["Kho: >Chờ kho, >Đang giao, reopen | ", "Kho: >Chờ kho, reopen | "]
+    ],
+    "hardware / note cancelled after leaving / 05": [
+      ["owner: give, >Chờ kho, >Đang giao, cancel | ", "owner: give, >Chờ kho, cancel | "],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, cancel | ",
+        "Kinh doanh: give, >Chờ kho, cancel | "
+      ],
+      ["Kho: >Chờ kho, >Đang giao | ", "Kho: >Chờ kho | "]
+    ],
+    "hardware / order cancelled / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / order cancelled / 02": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / order cancelled / 03": [
+      [
+        "owner: >Chờ kho, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ kho, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Kinh doanh: >Chờ kho, >Đang giao, reopen, cancel | cancel",
+        "Kinh doanh: >Chờ kho, reopen, cancel | cancel"
+      ],
+      ["Kho: >Chờ kho, >Đang giao, reopen | ", "Kho: >Chờ kho, reopen | "]
+    ],
+    "hardware / a carrier / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / a carrier / 02": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / at the counter / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / at the counter / 02": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / a step back / 01": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / a step back / 02": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / a step back / 03": [
+      [
+        "owner: give, >Đã soạn hàng, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã soạn hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Đã soạn hàng, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Đã soạn hàng, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / a step back / 04": [
+      [
+        "owner: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kinh doanh: give, >Chờ kho, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Kinh doanh: give, >Chờ kho, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Kho: >Chờ kho, >Đang giao, reopen, counter, carrier | ",
+        "Kho: >Chờ kho, reopen, counter, carrier | "
+      ]
+    ],
+    "hardware / a step back / 05": [
+      [
+        "owner: >Chờ kho, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ kho, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Kinh doanh: >Chờ kho, >Đang giao, reopen, cancel | cancel",
+        "Kinh doanh: >Chờ kho, reopen, cancel | cancel"
+      ],
+      ["Kho: >Chờ kho, >Đang giao, reopen | ", "Kho: >Chờ kho, reopen | "]
+    ],
+    "hardware / a step back / 07": [
+      [
+        "owner: >Chờ kho, >Đang giao, reopen, cancel | >Đang giao, cancel",
+        "owner: >Chờ kho, reopen, cancel | >Đang giao, cancel"
+      ],
+      [
+        "Kinh doanh: >Chờ kho, >Đang giao, reopen, cancel | cancel",
+        "Kinh doanh: >Chờ kho, reopen, cancel | cancel"
+      ],
+      ["Kho: >Chờ kho, >Đang giao, reopen | ", "Kho: >Chờ kho, reopen | "]
+    ]
+  },
+  "no step of its own once the order takes a delivery step’s name": {
+    "flowers / straight through / 04": [
+      [
+        "owner: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | >Chờ lấy hàng, cancel",
+        "owner: reopen, cancel | >Chờ lấy hàng, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | cancel",
+        "Nhân viên: reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / given early / 04": [
+      [
+        "owner: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | >Chờ lấy hàng, cancel",
+        "owner: reopen, cancel | >Chờ lấy hàng, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | cancel",
+        "Nhân viên: reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / a part delivered / 04": [
+      [
+        "owner: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | >Chờ lấy hàng, cancel",
+        "owner: reopen, cancel | >Chờ lấy hàng, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | cancel",
+        "Nhân viên: reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / a part delivered / 07": [
+      [
+        "owner: >Chờ cắm hoa, >Đã cắm xong, cancel | >Chờ lấy hàng, cancel",
+        "owner: cancel | >Chờ lấy hàng, cancel"
+      ],
+      ["Nhân viên: >Chờ cắm hoa, >Đã cắm xong, cancel | cancel", "Nhân viên: cancel | cancel"]
+    ],
+    "flowers / note cancelled after leaving / 04": [
+      [
+        "owner: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | >Chờ lấy hàng, cancel",
+        "owner: reopen, cancel | >Chờ lấy hàng, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | cancel",
+        "Nhân viên: reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / order cancelled / 04": [
+      [
+        "owner: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | >Chờ lấy hàng, cancel",
+        "owner: reopen, cancel | >Chờ lấy hàng, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | cancel",
+        "Nhân viên: reopen, cancel | cancel"
+      ]
+    ],
+    "flowers / a step back / 06": [
+      [
+        "owner: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | >Chờ lấy hàng, cancel",
+        "owner: reopen, cancel | >Chờ lấy hàng, cancel"
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đã cắm xong, reopen, cancel | cancel",
+        "Nhân viên: reopen, cancel | cancel"
+      ]
+    ],
+    "hardware / straight through / 04": [
+      [
+        "owner: >Chờ kho, >Đã soạn hàng, cancel | >Chờ lấy hàng, cancel",
+        "owner: cancel | >Chờ lấy hàng, cancel"
+      ],
+      ["Kinh doanh: >Chờ kho, cancel | cancel", "Kinh doanh: cancel | cancel"],
+      ["Kho: >Chờ kho, >Đã soạn hàng | ", "Kho:  | "]
+    ],
+    "hardware / given early / 04": [
+      [
+        "owner: >Chờ kho, >Đã soạn hàng, cancel | >Chờ lấy hàng, cancel",
+        "owner: cancel | >Chờ lấy hàng, cancel"
+      ],
+      ["Kinh doanh: >Chờ kho, cancel | cancel", "Kinh doanh: cancel | cancel"],
+      ["Kho: >Chờ kho, >Đã soạn hàng | ", "Kho:  | "]
+    ],
+    "hardware / a part delivered / 04": [
+      [
+        "owner: >Chờ kho, >Đã soạn hàng, cancel | >Chờ lấy hàng, cancel",
+        "owner: cancel | >Chờ lấy hàng, cancel"
+      ],
+      ["Kinh doanh: >Chờ kho, cancel | cancel", "Kinh doanh: cancel | cancel"],
+      ["Kho: >Chờ kho, >Đã soạn hàng | ", "Kho:  | "]
+    ],
+    "hardware / a part delivered / 07": [
+      [
+        "owner: >Chờ kho, >Đã soạn hàng, cancel | >Chờ lấy hàng, cancel",
+        "owner: cancel | >Chờ lấy hàng, cancel"
+      ],
+      ["Kinh doanh: >Chờ kho, cancel | cancel", "Kinh doanh: cancel | cancel"],
+      ["Kho: >Chờ kho, >Đã soạn hàng | ", "Kho:  | "]
+    ],
+    "hardware / note cancelled after leaving / 04": [
+      [
+        "owner: >Chờ kho, >Đã soạn hàng, cancel | >Chờ lấy hàng, cancel",
+        "owner: cancel | >Chờ lấy hàng, cancel"
+      ],
+      ["Kinh doanh: >Chờ kho, cancel | cancel", "Kinh doanh: cancel | cancel"],
+      ["Kho: >Chờ kho, >Đã soạn hàng | ", "Kho:  | "]
+    ],
+    "hardware / order cancelled / 04": [
+      [
+        "owner: >Chờ kho, >Đã soạn hàng, cancel | >Chờ lấy hàng, cancel",
+        "owner: cancel | >Chờ lấy hàng, cancel"
+      ],
+      ["Kinh doanh: >Chờ kho, cancel | cancel", "Kinh doanh: cancel | cancel"],
+      ["Kho: >Chờ kho, >Đã soạn hàng | ", "Kho:  | "]
+    ],
+    "hardware / a carrier / 03": [
+      ["owner: >Chờ kho, >Đã soạn hàng, outside done, cancel | ", "owner: outside done, cancel | "],
+      ["Kinh doanh: >Chờ kho, outside done, cancel | ", "Kinh doanh: outside done, cancel | "],
+      ["Kho: >Chờ kho, >Đã soạn hàng, outside done | ", "Kho: outside done | "]
+    ],
+    "hardware / a step back / 06": [
+      [
+        "owner: >Chờ kho, >Đã soạn hàng, cancel | >Chờ lấy hàng, cancel",
+        "owner: cancel | >Chờ lấy hàng, cancel"
+      ],
+      ["Kinh doanh: >Chờ kho, cancel | cancel", "Kinh doanh: cancel | cancel"],
+      ["Kho: >Chờ kho, >Đã soạn hàng | ", "Kho:  | "]
+    ]
+  },
+  "flowers: a carrier’s send reads \"Đang giao\"": {
+    "flowers / a carrier / 01": [
+      [
+        "owner: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Đã cắm xong, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Đã cắm xong, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / a carrier / 02": [
+      [
+        "owner: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "owner: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Nhân viên: give, >Chờ cắm hoa, >Đang giao, reopen, counter, carrier, cancel | ",
+        "Nhân viên: give, >Chờ cắm hoa, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "flowers / a carrier / 03": [
+      ["order: Đã cắm xong", "order: Đang giao"],
+      [
+        "owner: >Chờ cắm hoa, >Đang giao, reopen, outside done, cancel | ",
+        "owner: reopen, outside done, cancel | "
+      ],
+      [
+        "Nhân viên: >Chờ cắm hoa, >Đang giao, reopen, outside done, cancel | ",
+        "Nhân viên: reopen, outside done, cancel | "
+      ]
+    ]
+  },
+  "credo’s default: \"Đã gửi\" is the note’s step": {
+    "demo / straight through / 03": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / straight through / 04": [
+      [
+        "owner: >Đã gửi, reopen, cancel | cancel",
+        "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / straight through / 05": [
+      ["press: no leaving press", "press: leaves"],
+      ["order: Có hàng", "order: Đã gửi"],
+      ["note: Đang chờ giao", "note: Đã gửi"],
+      ["owner: >Đã gửi, reopen, cancel | cancel", "owner: reopen, cancel | >Đang chờ giao, cancel"],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: reopen, cancel | >Đang chờ giao, cancel"
+      ],
+      ["driver: ", "driver: >Đang chờ giao"]
+    ],
+    "demo / given early / 02": [
+      [
+        "owner: >Đã xác nhận, reopen, cancel | cancel",
+        "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Đã xác nhận, reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / given early / 03": [
+      [
+        "owner: >Có hàng, reopen, cancel | cancel",
+        "owner: >Mới, >Có hàng, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Có hàng, reopen, cancel | cancel",
+        "Văn phòng: >Mới, >Có hàng, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / given early / 04": [
+      [
+        "owner: >Đã gửi, reopen, cancel | cancel",
+        "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / given early / 05": [
+      ["press: no leaving press", "press: leaves"],
+      ["order: Có hàng", "order: Đã gửi"],
+      ["note: Đang chờ giao", "note: Đã gửi"],
+      ["owner: >Đã gửi, reopen, cancel | cancel", "owner: reopen, cancel | >Đang chờ giao, cancel"],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: reopen, cancel | >Đang chờ giao, cancel"
+      ],
+      ["driver: ", "driver: >Đang chờ giao"]
+    ],
+    "demo / a part delivered / 03": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / a part delivered / 04": [
+      [
+        "owner: >Đã gửi, reopen, cancel | cancel",
+        "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / a part delivered / 05": [
+      ["press: no leaving press", "press: leaves"],
+      ["order: Có hàng", "order: Đã gửi"],
+      ["note: Đang chờ giao", "note: Đã gửi"],
+      ["owner: >Đã gửi, reopen, cancel | cancel", "owner: reopen, cancel | >Đang chờ giao, cancel"],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: reopen, cancel | >Đang chờ giao, cancel"
+      ],
+      ["driver: ", "driver: >Đang chờ giao"]
+    ],
+    "demo / a part delivered / 06": [
+      ["owner: give, >Đã gửi, cancel | ", "owner: give, >Đã xác nhận, cancel | "],
+      ["Văn phòng: give, >Đã gửi, cancel | ", "Văn phòng: give, >Đã xác nhận, cancel | "]
+    ],
+    "demo / a part delivered / 07": [
+      ["owner: >Đã gửi, cancel | cancel", "owner: >Đã xác nhận, cancel | >Đã gửi, cancel"],
+      ["Văn phòng: >Đã gửi, cancel | cancel", "Văn phòng: >Đã xác nhận, cancel | >Đã gửi, cancel"],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / a part delivered / 08": [
+      ["press: no leaving press", "press: leaves"],
+      ["order: Có hàng", "order: Đã gửi"],
+      ["note: Đang chờ giao", "note: Đã gửi"],
+      ["owner: >Đã gửi, cancel | cancel", "owner: cancel | >Đang chờ giao, cancel"],
+      ["Văn phòng: >Đã gửi, cancel | cancel", "Văn phòng: cancel | >Đang chờ giao, cancel"],
+      ["driver: ", "driver: >Đang chờ giao"]
+    ],
+    "demo / note cancelled before leaving / 03": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / note cancelled before leaving / 04": [
+      [
+        "owner: >Đã gửi, reopen, cancel | cancel",
+        "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / note cancelled before leaving / 05": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / note cancelled, never prepared / 02": [
+      [
+        "owner: >Đã xác nhận, reopen, cancel | cancel",
+        "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Đã xác nhận, reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / prepared while the note waits, then cancelled / 02": [
+      [
+        "owner: >Đã xác nhận, reopen, cancel | cancel",
+        "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Đã xác nhận, reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / prepared while the note waits, then cancelled / 03": [
+      [
+        "owner: >Có hàng, reopen, cancel | cancel",
+        "owner: >Mới, >Có hàng, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Có hàng, reopen, cancel | cancel",
+        "Văn phòng: >Mới, >Có hàng, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / prepared while the note waits, then cancelled / 04": [
+      [
+        "owner: >Đã gửi, reopen, cancel | cancel",
+        "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / prepared while the note waits, then cancelled / 05": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / note cancelled after leaving / 03": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / note cancelled after leaving / 04": [
+      [
+        "owner: >Đã gửi, reopen, cancel | cancel",
+        "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / note cancelled after leaving / 05": [
+      ["press: no leaving press", "press: leaves"],
+      ["order: Có hàng", "order: Đã gửi"],
+      ["note: Đang chờ giao", "note: Đã gửi"],
+      ["owner: >Đã gửi, reopen, cancel | cancel", "owner: reopen, cancel | >Đang chờ giao, cancel"],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: reopen, cancel | >Đang chờ giao, cancel"
+      ],
+      ["driver: ", "driver: >Đang chờ giao"]
+    ],
+    "demo / note cancelled after leaving / 06": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / order cancelled / 03": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / order cancelled / 04": [
+      [
+        "owner: >Đã gửi, reopen, cancel | cancel",
+        "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / order cancelled / 05": [
+      ["press: no leaving press", "press: leaves"],
+      ["order: Có hàng", "order: Đã gửi"],
+      ["note: Đang chờ giao", "note: Đã gửi"],
+      ["owner: >Đã gửi, reopen, cancel | cancel", "owner: reopen, cancel | >Đang chờ giao, cancel"],
+      [
+        "Văn phòng: >Đã gửi, reopen, cancel | cancel",
+        "Văn phòng: reopen, cancel | >Đang chờ giao, cancel"
+      ],
+      ["driver: ", "driver: >Đang chờ giao"]
+    ],
+    "demo / a carrier / 03": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / at the counter / 03": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / a step back / 03": [
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Đã xác nhận, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / a step back / 04": [
+      ["press: no step back", "press: step back"],
+      ["order: Có hàng", "order: Đã xác nhận"],
+      [
+        "owner: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "owner: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ],
+      [
+        "Văn phòng: give, >Đã gửi, reopen, counter, carrier, cancel | ",
+        "Văn phòng: give, >Mới, >Có hàng, reopen, counter, carrier, cancel | "
+      ]
+    ],
+    "demo / a step back / 05": [["order: Đã gửi", "order: Có hàng"]],
+    "demo / a step back / 06": [
+      ["order: Đã gửi", "order: Có hàng"],
+      ["owner: reopen, cancel | cancel", "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"],
+      [
+        "Văn phòng: reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ],
+    "demo / a step back / 07": [
+      ["press: no leaving press", "press: leaves"],
+      ["note: Đang chờ giao", "note: Đã gửi"],
+      ["owner: reopen, cancel | cancel", "owner: reopen, cancel | >Đang chờ giao, cancel"],
+      ["Văn phòng: reopen, cancel | cancel", "Văn phòng: reopen, cancel | >Đang chờ giao, cancel"],
+      ["driver: ", "driver: >Đang chờ giao"]
+    ],
+    "demo / a step back / 08": [
+      ["press: no note back", "press: note back"],
+      ["order: Đã gửi", "order: Có hàng"],
+      ["owner: reopen, cancel | cancel", "owner: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"],
+      [
+        "Văn phòng: reopen, cancel | cancel",
+        "Văn phòng: >Đã xác nhận, reopen, cancel | >Đã gửi, cancel"
+      ],
+      ["driver: ", "driver: >Đã gửi"]
+    ]
+  }
+}

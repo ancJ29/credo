@@ -80,7 +80,7 @@ import {
 } from '@credo/shared/demo';
 
 import { closedDays, daysAround } from './demo-days';
-import { movesTo } from './demo-status';
+import { movesTo, started } from './demo-status';
 import { demoLogEntries, type MadeOrders } from './demo-log';
 import { dueOn } from './due';
 import { FORGETTING_SINK, type PhotoSink, sendPicture } from './running/photo-store';
@@ -429,10 +429,13 @@ async function replayWeek(
     made[order.number] = { orderId: id, requestId: null };
     if (request) {
       setClock(request.madeAt);
-      doc = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
+      const alone = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
+        version: saved.v,
+      });
+      doc = await call<SavedOrder>('POST', orderRoutes.send(id), root, {
         // The generator is the page here too: the delivery's id is made on the day the data set says.
         id: newFiledId('deliveries', order.day, newId()),
-        version: saved.v,
+        version: alone.v,
         driverId: drivers.find((one) => one.code === request.driver.code)!.id,
         day: request.day,
       });
@@ -524,18 +527,28 @@ async function replayAround(
         });
       }
       if (spec.kind === 'waiting') {
-        await call<SavedOrder>('POST', orderRoutes.send(id), root, {
+        const given = await call<SavedOrder>('POST', orderRoutes.send(id), root, {
           id: newFiledId('deliveries', spec.day, newId()),
           version: at.v,
           driverId: drivers.find((one) => one.code === spec.driver)!.id,
           day: spec.sentFor,
         });
+        if (started(spec.status)) {
+          const note = given.request!;
+          await call<SavedDelivery>('POST', deliveryRoutes.status(note.record.id), root, {
+            version: note.v,
+            status: 'left',
+          });
+        }
       }
       continue;
     }
-    const confirmed = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
-      id: newFiledId('deliveries', spec.day, newId()),
+    const alone = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
       version: saved.v,
+    });
+    const confirmed = await call<SavedOrder>('POST', orderRoutes.send(id), root, {
+      id: newFiledId('deliveries', spec.day, newId()),
+      version: alone.v,
       driverId: drivers.find((one) => one.code === spec.driver)!.id,
       day: spec.sentFor,
     });

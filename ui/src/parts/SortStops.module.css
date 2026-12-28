@@ -1,0 +1,97 @@
+/* A stop of the sort page: the number's box, the name, which wraps, over its address, then the two arrows. The box and
+   the arrows never shrink. The margins keep a row moved into view clear of the app bar and of the page's foot. */
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--credo-px-6);
+  border-radius: var(--credo-px-10);
+  scroll-margin: calc(var(--credo-press) * 2) 0 calc(var(--credo-press) * 4);
+}
+
+/* The stop last moved, until the next act. */
+.moved {
+  background: var(--credo-brand-tint);
+  box-shadow: 0 0 0 var(--credo-px-4) var(--credo-brand-tint);
+}
+
+.number,
+.arrow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--credo-px-4);
+  box-sizing: border-box;
+  width: var(--credo-px-56);
+  height: var(--credo-press);
+  padding: 0;
+  border: var(--credo-px-1) solid var(--credo-border-strong);
+  border-radius: var(--credo-px-10);
+  background: var(--credo-surface);
+  color: var(--credo-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--credo-fw-700);
+  cursor: pointer;
+}
+
+.arrow {
+  width: var(--credo-press);
+}
+
+.number {
+  /* The box is the row's handle: a thumb elsewhere scrolls the page. */
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* While a row is in hand, the others make room for it. */
+.held {
+  position: relative;
+  transition: transform 120ms;
+}
+
+.dragged {
+  z-index: 1;
+  background: var(--credo-surface);
+  box-shadow: var(--mantine-shadow-md);
+  transition: none;
+}
+
+.who {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+  font-weight: var(--credo-fw-600);
+}
+
+/* A note's number, never broken across two lines. */
+.code {
+  color: var(--credo-text-muted);
+  font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
+}
+
+/* Whole: the district, which a stop is placed by, stands at an address's end. */
+.address {
+  overflow-wrap: anywhere;
+  color: var(--credo-text-muted);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.arrow[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* A long day's places scroll inside the popover, never past the screen. */
+.choices {
+  max-height: 50vh;
+  overflow-y: auto;
+}

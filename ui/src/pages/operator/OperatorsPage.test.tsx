@@ -48,7 +48,12 @@ describe('the operators of the console', () => {
       staffActs,
     ]);
     expect(rows().map((cells) => cells.slice(0, 4))).toEqual([
-      ['Lan Anh' + added('operator', '29 Oct 2026'), '0', '—', words.team.invited],
+      [
+        'Lan Anh' + added('operator', '29 Oct 2026'),
+        '0',
+        words.team.notSignedIn,
+        words.team.invited,
+      ],
       ['Minh Quân' + addedOn('12 Oct 2026'), '1', '27 Oct 2026', ''],
       [`operator${words.team.you}` + addedOn('5 Oct 2026'), '2', '30 Oct 2026', ''],
     ]);
@@ -126,7 +131,7 @@ describe('the operators of the console', () => {
     expect(rows()[0]?.slice(0, 4)).toEqual([
       'Lan Anh' + added('operator', '29/10/2026', 'vi'),
       '0',
-      '—',
+      wordsVi.team.notSignedIn,
       wordsVi.team.invited,
     ]);
     expect(rows()[2]?.[0]).toBe(`operator${wordsVi.team.you}` + addedOn('05/10/2026', 'vi'));
@@ -143,7 +148,9 @@ describe('the operators of the console', () => {
     expect(
       within(rowOf(`operator`)).queryByRole('button', { name: words.team.newLink }),
     ).toBeNull();
-    expect(screen.queryByRole('button', { name: words.team.delete })).toBeNull();
+    // an invited one's delete is their one other act: its own press; the joined one's waits in "⋯"
+    expect(within(rowOf('Lan Anh')).getByRole('button', { name: words.team.delete })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: words.team.delete })).toHaveLength(1);
 
     await userEvent.click(within(rowOf('Minh Quân')).getByRole('button', { name: moreActs }));
     const items = (await screen.findAllByRole('menuitem')).map((one) => one.textContent);
@@ -155,6 +162,26 @@ describe('the operators of the console', () => {
         name: words.team.deleteTitle.replace('{{name}}', 'Minh Quân'),
       }),
     ).toBeTruthy();
+  });
+
+  it('a colleague removed with the reader’s passkey leaves the list, read again', async () => {
+    const { api } = open();
+    await screen.findAllByRole('row');
+    const ask = () =>
+      userEvent.click(within(rowOf('Lan Anh')).getByRole('button', { name: words.team.delete }));
+    await ask();
+    await userEvent.click(await screen.findByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.deleteOperator).not.toHaveBeenCalled();
+    await ask();
+
+    await userEvent.click(await screen.findByRole('button', { name: words.team.deleteMake }));
+
+    await waitFor(() => expect(screen.queryByText('Lan Anh')).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Minh Quân')).toBeTruthy();
+    expect(api.deleteOperator).toHaveBeenCalledOnce();
+    expect(api.listOperators).toHaveBeenCalledTimes(2);
   });
 
   it('the new link of one invited opens its confirm over the list', async () => {
@@ -179,7 +206,7 @@ describe('the operators of the console', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.team.linkTitle.replace('{{name}}', 'Minh Quân'),
+        name: words.team.replaceTitle.replace('{{name}}', 'Minh Quân'),
       }),
     ).toBeTruthy();
   });
@@ -187,8 +214,9 @@ describe('the operators of the console', () => {
   it('the reader’s own menu leads to their passkeys', async () => {
     open();
     await screen.findAllByRole('row');
-    await userEvent.click(within(rowOf('operator')).getByRole('button', { name: moreActs }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: words.passkey.menu }));
+    await userEvent.click(
+      within(rowOf('operator')).getByRole('button', { name: words.passkey.menu }),
+    );
     expect(
       await screen.findByRole('heading', { level: 2, name: words.passkey.title }),
     ).toBeTruthy();

@@ -85,10 +85,17 @@ export const photoAddressRequestSchema = z
     place: photoPlaceSchema.optional(),
     placeWords: placeWordsSchema.optional(),
     placeMissing: placeMissingSchema.optional(),
+    /** The page says afterwards that the picture arrived (`photoSentRequestSchema`): until then the photo is
+     * in no answer and counts toward no limit. A page that sends none is listed from its ask, as before. */
+    confirm: z.literal(true).optional(),
   })
   .refine((ask) => ask.place === undefined || ask.placeMissing === undefined, 'a place or why none')
   .refine((ask) => ask.placeWords === undefined || ask.place !== undefined, 'words need a place');
 export type PhotoAddressRequest = z.infer<typeof photoAddressRequestSchema>;
+
+/** The picture of an asked photo arrived at its address: the photo joins its delivery's photos. */
+export const photoSentRequestSchema = z.strictObject({ id: idSchema });
+export type PhotoSentRequest = z.infer<typeof photoSentRequestSchema>;
 
 /** The ask of a photo `proofIsValid` holds: the type the back end takes (the phone makes JPEG alone) and
  * the length it will be sent at. */
@@ -101,6 +108,8 @@ export function photoAddressRequestOf(photo: string): PhotoAddressRequest {
 export const deliveryPhotoRecordSchema = z.strictObject({
   name: z.string().min(1),
   photo: idSchema.optional(),
+  /** Asked for and not yet said to have arrived: in no answer until it is. */
+  pending: z.literal(true).optional(),
 });
 export type DeliveryPhotoRecord = z.infer<typeof deliveryPhotoRecordSchema>;
 
@@ -163,9 +172,11 @@ export const deliveryPhotoItemSchema = z.strictObject({
 });
 export type DeliveryPhotoItem = z.infer<typeof deliveryPhotoItemSchema>;
 
-/** A delivery's photos, in the order it keeps them. */
+/** A delivery's photos, in the order it keeps them; none for a cancelled one nobody photographed. */
 export const deliveryPhotoReplySchema = z.strictObject({
-  photos: z.array(deliveryPhotoItemSchema).min(1).max(PROOF_ASKS_MAX),
+  photos: z.array(deliveryPhotoItemSchema).max(PROOF_ASKS_MAX),
+  /** Said to a delivered note's own driver alone: its day is closed, so it takes no more photos. */
+  closed: z.literal(true).optional(),
 });
 export type DeliveryPhotoReply = z.infer<typeof deliveryPhotoReplySchema>;
 

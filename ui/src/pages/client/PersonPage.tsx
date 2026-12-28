@@ -14,20 +14,26 @@ import {
   staffConfig,
   notNamed,
   phoneShown,
+  type SignInMethodsReply,
+  nameSchema,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
+import { IconPencil } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { BackLink } from '../../components/atoms/BackLink';
 import { HeadParts, UnitWords } from '../../components/atoms/UnitWords';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import type { FieldAct } from '../../components/molecules/DetailField';
 import { type EditAct, RecordActs } from '../../components/molecules/RecordActs';
-import type { RecordCard } from '../../components/organisms/PageHeader';
+import { PageHeader, type RecordCard } from '../../components/organisms/PageHeader';
+import { PersonFacts } from '../../parts/PersonFacts';
+import { RecordHead } from '../../parts/RecordHead';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { type RecordOutcome, SaveMessage } from '../../components/organisms/SaveMessage';
 import { DangerZone } from '../../components/organisms/DangerZone';
@@ -50,7 +56,9 @@ import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { type Before, useBefore } from '../../useBefore';
 import { useRecordEdit } from '../../useRecordEdit';
+import { withoutRights } from '../../parts/PermissionEditor';
 import { PersonPermissions } from '../../parts/PersonPermissions';
+import { PersonSteps } from '../../parts/PersonSteps';
 import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
@@ -66,18 +74,16 @@ import {
   codeOrNotNamed,
   departmentOf,
   movedFields,
-  phoneOf,
   shortNameShown,
-  spokenName,
   unitName,
   unitOf,
 } from '../../staffNames';
 
-/** The dangerous acts in the zone's order, each with the line under its title. */
+/** The dangerous acts in the zone's order, each with the line under its title; the delete has none, its window says it. */
 const DANGER_LINE = {
   passkeys: 'person.passkeysLine',
   switch: 'person.lockLine',
-  delete: 'person.deleteLine',
+  delete: undefined,
 } as const;
 
 /** The words each key of a draft is named by in the bar: the person's own, then the personal items'. */
@@ -109,6 +115,8 @@ type FormProps = {
   onPhoto: (photo: PhotoReply) => void;
   /** How many passkeys the person holds, read for the root where passkeys are on; null unread. */
   passkeys: number | null;
+  /** The operator has the sign-in by code switched off. */
+  codeOff: boolean;
   onPasskeysRemoved: () => void;
   /** The save just made was refused as a code another person holds. */
   taken: boolean;
@@ -151,6 +159,7 @@ function PersonForm({
   photo,
   onPhoto,
   passkeys,
+  codeOff,
   onPasskeysRemoved,
   taken,
   nameOf,
@@ -248,7 +257,7 @@ function PersonForm({
     setTried(true);
     if (
       !codeBox.valid ||
-      draft.name.trim() === '' ||
+      !nameSchema.safeParse(draft.name).success ||
       staffDraftRefused({ fields, customFields }, draft, sees, first, i18n.language)
     ) {
       return false;
@@ -285,14 +294,15 @@ function PersonForm({
     event.preventDefault();
     send();
   };
+  const phone = usePhone();
   // A box of the profile the save refuses is said at its box, so the person is taken there.
   const savePermissions = () => {
-    if (!send()) onTab('profile');
+    // read from 768 there is no profile tab to be taken to
+    if (!send() && (phone || editing)) onTab('profile');
   };
   // The bars of both tabs name the same changes, since either one saves them all.
   const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 
-  const phone = usePhone();
   const tablet = useMatches(null, TABLET_QUERY);
   // The acts a place of the page picks, in its order, each shown to whom the server lets do it, as the person stands.
   const acts = <Key extends ActKey>(...keys: Key[]) => personActs(user, employee, fields, keys);
@@ -307,7 +317,7 @@ function PersonForm({
     'delete',
   ).map(({ key, label, icon: Icon }) => ({
     title: t(label),
-    line: t(DANGER_LINE[key]),
+    line: DANGER_LINE[key] && t(DANGER_LINE[key]),
     icon: <Icon size={ICON_SIZES.field} />,
     onAct: () => setDialog(key),
   }));
@@ -325,8 +335,13 @@ function PersonForm({
     onClick: () => setDialog(key),
     tight: key !== 'switch',
   }));
-  // Beyond the head's buttons: the email's change, and at a tablet, whose head is narrower, the invitation. A lone one is its own button, two are the "⋯" menu. A phone has no menu: its acts are the row's, and the email's change is in the sign-in tab.
-  const beyond = phone ? [] : acts(...(tablet ? (['invite'] as const) : []), 'email');
+  // Beyond the head's buttons: the add of an email where none is held, and at a tablet, whose head is narrower, the invitation. A lone one is its own button, two are the "⋯" menu. A phone has no menu: its acts are the row's, and the email's add is in the sign-in tab. An email held is changed by its pencil in that tab alone, at every width.
+  const beyond = phone
+    ? []
+    : acts(
+        ...(tablet ? (['invite'] as const) : []),
+        ...(employee.email ? [] : (['email'] as const)),
+      );
   const more =
     beyond.length > 1
       ? beyond.map(({ key, label, icon: Icon }) => ({
@@ -345,12 +360,32 @@ function PersonForm({
         }))
       : [];
   const head = [...signing.filter(({ key }) => !(tablet && key === 'invite')), ...lone];
+  // From 768, while read, the page is drawn as an order's: a head with one row of acts, one card, the tabs under it.
+  const reading = !phone && !editing;
+  // One dangerous act stands red at the row's end; of several, all stand last in "⋯".
+  const [takeAway, ...others] = dangerRows;
+  const menuActs: MenuAct[] = [
+    ...more,
+    ...(others.length > 0
+      ? dangerRows.map(({ title, icon, onAct }) => ({
+          label: title,
+          icon,
+          onClick: onAct,
+          danger: true,
+        }))
+      : []),
+  ];
+  // The rights are chosen in their own tab; from any other, "Sửa" opens the profile's boxes.
+  const startEdit = () => {
+    if (!phone && !(tab === 'permissions' && user.root && working && !isOwner)) onTab('profile');
+    onEditing(true);
+  };
   const edit: EditAct | undefined = editable
     ? {
         editing,
         edit: t('person.edit'),
         stop: t('person.stopEdit'),
-        onEdit: () => onEditing(true),
+        onEdit: startEdit,
         onStop: () => onEditing(false),
       }
     : undefined;
@@ -362,9 +397,9 @@ function PersonForm({
   const pulling = usePullMark(actions.onRefresh, phone && !editing, t('common.copyRefresh'));
   const close = () => setDialog(null);
 
-  // On a phone the boxes sit in folds that may be closed, where the browser cannot show a required box's own bubble: the page says a refusal itself and opens the fold.
+  // The browser's own bubble never shows: the page says a refusal itself, at its box, and on a phone opens the fold.
   const profile = (
-    <form onSubmit={submit} noValidate={phone}>
+    <form onSubmit={submit} noValidate>
       <Stack gap="lg">
         <PersonProfile
           employee={editing ? drawn.employee : employee}
@@ -389,6 +424,8 @@ function PersonForm({
         {editing && everyChange.length > 0 && (
           <SaveBar
             fields={everyChange}
+            // the rights are one entry however many were changed: no number then
+            count={!permissionsChanged}
             problem={null}
             busy={saving}
             onUndo={() => onEditing(false)}
@@ -409,6 +446,7 @@ function PersonForm({
           setup={setup}
           ready={ready}
           passkeys={passkeys}
+          codeOff={codeOff}
           emailAct={fieldAct('email')}
         />
       ),
@@ -421,20 +459,25 @@ function PersonForm({
             panel: isOwner ? (
               <Text>{t('person.ownerPermissions')}</Text>
             ) : (
-              <PersonPermissions
-                own={own}
-                below={below}
-                fields={everyChange}
-                busy={saving}
-                onChange={setOwn}
-                onUndo={() =>
-                  // the bar names the profile's changes too, so its undo leaves them all
-                  changed.length > 0 ? onEditing(false) : setOwn(drawn.employee.permissions)
-                }
-                onSave={savePermissions}
-                editing={editing}
-                againstBase={bare}
-              />
+              <>
+                <PersonSteps page={page} person={employee} setup={setup} />
+                <PersonPermissions
+                  own={own}
+                  below={below}
+                  fields={everyChange}
+                  count={!permissionsChanged}
+                  busy={saving}
+                  onChange={setOwn}
+                  onUndo={() =>
+                    // the bar names the profile's changes too, so its undo leaves them all
+                    changed.length > 0 ? onEditing(false) : setOwn(drawn.employee.permissions)
+                  }
+                  onSave={savePermissions}
+                  editing={editing}
+                  againstBase={bare}
+                  without={withoutRights(page)}
+                />
+              </>
             ),
           },
         ]
@@ -466,17 +509,12 @@ function PersonForm({
       onChange={editable && photo && (!phone || editing) ? () => setDialog('photo') : undefined}
     />
   ) : undefined;
-  // On a PC the line is the short name, the code and the number, then the unit's words; on a phone the card draws it (the code in the code face).
+  // On a PC the line is the short name and the code, then the unit's words (the number is the contact card's); on a phone the card draws it (the code in the code face).
   const unit = unitOf(employee, setup, employee.archived);
   const short = fields.shortName ? shortNameShown(employee) : '';
   const code = codeOrNotNamed(employee, t('staffNames.notNamed'));
-  const before = [
-    isOwner ? t('staff.owner') : '',
-    short,
-    code,
-    phoneShown(phoneOf(employee)),
-  ].filter(Boolean);
-  const line = <UnitWords before={<HeadParts parts={before} />} {...unit} />;
+  const before = [isOwner ? t('staff.owner') : '', short, code].filter(Boolean);
+  const line = <UnitWords before={<HeadParts parts={before} code={code} />} {...unit} />;
   const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;
   // On a phone the head is the card: the title row (the way back, the edit's pencil, or its cancel while editing) over the person's picture, name and line; the chip is drawn only for a locked person, the list's switch saying who is.
   const card: RecordCard = {
@@ -487,31 +525,9 @@ function PersonForm({
     edit,
   };
 
-  return (
-    <PageShell
-      title={employee.name}
-      actions={
-        <RecordActs
-          acts={head}
-          edit={edit}
-          menu={{ label: t('person.moreActs'), acts: more }}
-          keepPlace={editing}
-        />
-      }
-      back={{ href: backTo, children: t('staff.title') }}
-      card={card}
-      recordStatus={employee.archived ? 'inactive' : undefined}
-      subtitle={line}
-      lead={lead}
-      status="ready"
-    >
-      {pulling}
-      {actsRow}
-      {employee.archived && !phone && (
-        <FormMessage kind="info" standing>
-          {t('person.archived')}
-        </FormMessage>
-      )}
+  // What the page says of the last write, and of an add pressed again.
+  const said = (
+    <>
       <SaveMessage
         outcome={taken ? null : outcome}
         words={{
@@ -540,23 +556,11 @@ function PersonForm({
           {t('person.savedBefore')}
         </FormMessage>
       )}
-      {keysRemoved && (
-        <FormMessage kind="saved">
-          {t('person.passkeysRemoved', { name: spokenName(employee) })}
-        </FormMessage>
-      )}
-      <RecordSections
-        editing={editing}
-        foldEditing={phone}
-        keptOpen={phone && !editing ? keptOpen : []}
-        nothing={t('person.nothingYet')}
-      >
-        <PageTabs
-          tabs={tabs}
-          value={tabs.some((one) => one.value === tab) ? tab : 'profile'}
-          onChange={onTab}
-        />
-      </RecordSections>
+      {keysRemoved && <FormMessage kind="saved">{t('person.passkeysRemoved')}</FormMessage>}
+    </>
+  );
+  const asked = (
+    <>
       {isPersonAct(dialog) && (
         <PersonActDialog
           act={dialog}
@@ -601,6 +605,109 @@ function PersonForm({
           onConflict={actions.onConflict}
         />
       )}
+    </>
+  );
+  const shownTabs = reading ? tabs.filter(({ value }) => value !== 'profile') : tabs;
+  const sections = (
+    <RecordSections
+      editing={editing}
+      foldEditing={phone}
+      keptOpen={phone && !editing ? keptOpen : []}
+      nothing={t('person.nothingYet')}
+    >
+      <PageTabs
+        tabs={shownTabs}
+        value={shownTabs.some((one) => one.value === tab) ? tab : shownTabs[0].value}
+        onChange={onTab}
+      />
+    </RecordSections>
+  );
+  if (reading)
+    return (
+      <Stack gap="md">
+        <RecordHead
+          back={{ href: backTo, children: t('staff.title') }}
+          title={
+            <PageHeader
+              title={employee.name}
+              status={employee.archived ? 'inactive' : undefined}
+              subtitle={line}
+              lead={lead}
+            />
+          }
+        >
+          {edit && (
+            <div data-act="press">
+              <ActionButton
+                meaning="main"
+                tall
+                icon={<IconPencil size={ICON_SIZES.button} />}
+                onClick={edit.onEdit}
+              >
+                {edit.edit}
+              </ActionButton>
+            </div>
+          )}
+          {head.map(({ key, label, icon, onClick }) => (
+            <div key={key} data-act="press">
+              <ActionButton meaning="plain" icon={icon} onClick={onClick}>
+                {label}
+              </ActionButton>
+            </div>
+          ))}
+          {menuActs.length > 0 && (
+            <div data-act="menu">
+              <ActionMenu label={t('person.moreActs')} acts={menuActs} />
+            </div>
+          )}
+          {takeAway && others.length === 0 && (
+            <div data-act="take">
+              <ActionButton
+                meaning="other"
+                actColour="danger"
+                icon={takeAway.icon}
+                onClick={takeAway.onAct}
+              >
+                {takeAway.title}
+              </ActionButton>
+            </div>
+          )}
+        </RecordHead>
+        {said}
+        <PersonFacts
+          employee={employee}
+          setup={setup}
+          held={draftOf(doc, customFields, i18n.language)}
+          seesPersonal={sees}
+          today={page.today()}
+        />
+        {sections}
+        {asked}
+      </Stack>
+    );
+  return (
+    <PageShell
+      title={employee.name}
+      actions={
+        <RecordActs
+          acts={head}
+          edit={edit}
+          menu={{ label: t('person.moreActs'), acts: more }}
+          keepPlace={editing}
+        />
+      }
+      back={{ href: backTo, children: t('staff.title') }}
+      card={card}
+      recordStatus={employee.archived ? 'inactive' : undefined}
+      subtitle={line}
+      lead={lead}
+      status="ready"
+    >
+      {pulling}
+      {actsRow}
+      {said}
+      {sections}
+      {asked}
     </PageShell>
   );
 }
@@ -619,7 +726,10 @@ const ownChange = (was: EmployeeDoc, next: EmployeeDoc): EmployeeDoc => {
  * setup come from the staff copy, drawn at once; the photo and the passkeys are one read each, run
  * together. A save sends the version it was read at; a conflict, a failure or a refusal keeps what
  * was typed. */
-export function PersonPage(page: PageProps) {
+export function PersonPage({
+  methods = null,
+  ...page
+}: PageProps & { methods?: SignInMethodsReply | null }) {
   const { api } = page;
   const { t } = useTranslation();
   const { id = '' } = useParams();
@@ -696,6 +806,7 @@ export function PersonPage(page: PageProps) {
           photo={photoNow ?? photoRead.data}
           onPhoto={setPhotoNow}
           passkeys={passkeysNow ?? passkeysRead.data}
+          codeOff={methods?.code === false}
           onPasskeysRemoved={() => setPasskeysNow(0)}
           taken={record.detail === CODE_TAKEN}
           // The form is drawn only where the copy holds the person, so the copy is there.

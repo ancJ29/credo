@@ -17,12 +17,16 @@ import type { PageProps } from './page';
  * read, opening it asks for no more days than that at once. */
 export const MOST_WEEKS = DAYS_KEPT.orders / ORDER_LIST_DAYS;
 
-/** The weeks this device kept for the orders' list, 1 where none (or an unreadable value) is kept. */
-export function keptWeeks(lists: PageProps['lists']) {
+/** The weeks the orders' list and the home open with: those this device kept (1 where none, or an unreadable value, is
+ * kept), and two at least where the company counts what it owes (`owed`, its setting `owedLate`), since orders are read
+ * by the day they were written and one owed for a week or more would fall out of sight. */
+export function keptWeeks(lists: PageProps['lists'], owed = false) {
   const weeks = lists?.read('orderWeeks')?.['weeks'];
-  return typeof weeks === 'number' && Number.isInteger(weeks) && weeks >= 1
-    ? Math.min(weeks, MOST_WEEKS)
-    : 1;
+  const kept =
+    typeof weeks === 'number' && Number.isInteger(weeks) && weeks >= 1
+      ? Math.min(weeks, MOST_WEEKS)
+      : 1;
+  return Math.max(owed ? 2 : 1, kept);
 }
 
 /** The weeks the orders' list must read for the orders dated from `first` on to be among them: an order dated `first` was typed in no earlier than `ORDER_AHEAD_DAYS` before it, so that day is the oldest to read. At least 1, at most `MOST_WEEKS`. */
@@ -116,17 +120,19 @@ export function useOrders(
   const drawnWeeks = reached === -1 ? answered.length : reached;
   const beyond = named !== undefined && named < addDays(today, 1 - drawnWeeks * ORDER_LIST_DAYS);
   const far = useCopies(beyond ? [dayCopy('orders', named)] : [], page);
-  const { docs, checkFailed, lives } = useShown(
+  const { docs, checkFailed } = useShown(
     page,
     drawn ? [...held, ...(far.held[0]?.records ?? [])] : [],
   );
   return {
     status: drawn ? ('ready' as const) : days.status,
     data: drawn ? docs.map(({ record }) => record) : null,
+    /** The first day of the weeks drawn: how far back the list and its search speak for. */
+    since: addDays(today, 1 - drawnWeeks * ORDER_LIST_DAYS),
+    /** A week asked for is still being read. */
+    reading: drawnWeeks < weeks,
     /** The day a typed code names is being read. */
     seeking: drawn && far.status === 'loading' && !far.paused,
-    /** The delivery an order waits on, where it is read. */
-    liveOf: (orderId: string) => lives.get(orderId),
     settled: days.status === 'ready',
     checkFailed: days.heldFailed || far.heldFailed || checkFailed,
     /** A day that was never read and could not be now is left out of the list; said only above a list that is drawn. */

@@ -1,0 +1,192 @@
+/* The paper slip: drawn for A5 upright, filling whatever width it is given. Never seen on the screen. */
+
+/* a named page: the app's own printed pages keep their margins */
+@page credo-slip {
+  margin: 8mm;
+}
+
+.paper {
+  display: none;
+}
+
+/* While the body carries the paper's mark, the paper is all that is printed. */
+@media print {
+  :global(html:has(> body[data-slips])),
+  :global(html body[data-slips]) {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  :global(html body[data-slips] > :not([data-slip-paper])) {
+    display: none !important;
+  }
+
+  :global(html body[data-slips]) > .paper {
+    display: block;
+    page: credo-slip;
+  }
+}
+
+.paper {
+  color: black;
+  font-family: var(--mantine-font-family);
+  font-size: var(--credo-paper-text);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  /* half of a collapsed table's outer border stands outside its box: kept inside what is printable */
+  padding: 0 0.5pt;
+}
+
+/* A rule that forces or holds a break is said by its old name too (`page-break-*`), for Safari. */
+.slip + .slip {
+  page-break-before: always;
+  break-before: page;
+}
+
+/* a phone or a number is never broken; the name beside it wraps instead */
+.whole {
+  white-space: nowrap;
+}
+
+.shop {
+  display: flex;
+  gap: 3mm;
+  align-items: flex-start;
+}
+
+.logo {
+  max-width: 30mm;
+  max-height: 16mm;
+}
+
+.name {
+  font-size: var(--credo-paper-name);
+  font-weight: var(--credo-weight-title);
+}
+
+.title {
+  margin: 3mm 0 2mm;
+  text-align: center;
+  text-transform: uppercase;
+  font-size: var(--credo-paper-title);
+  font-weight: var(--credo-weight-title);
+}
+
+.pairs {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 4mm;
+}
+
+.to {
+  margin-top: 2mm;
+  padding-top: 2mm;
+  border-top: 0.5pt solid;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6mm;
+}
+
+.lines {
+  width: 100%;
+  margin-top: 2mm;
+  border-collapse: collapse;
+}
+
+.lines th,
+.lines td {
+  padding: 1mm 1.5mm;
+  border: 0.5pt solid;
+  text-align: left;
+  vertical-align: top;
+  font-weight: inherit;
+}
+
+.lines tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+/* the row number whole, however many digits */
+.lines .at {
+  width: 6mm;
+  white-space: nowrap;
+}
+
+/* a colour's line that wraps is set in, so that each colour reads as one */
+.pick {
+  padding-left: 4mm;
+  text-indent: -4mm;
+}
+
+/* a number and its unit never part */
+.lines .figure {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.unit {
+  display: block;
+  white-space: nowrap;
+}
+
+/* the quantities are what the reader counts */
+.lines .quantity,
+.total {
+  font-weight: var(--credo-weight-title);
+}
+
+/* Held whole by both browsers; where it starts a page alone, the number in the total says whose page it is. No
+   `break-before: avoid` beside it: Chrome cannot bring the table's last row along, keeps that rule and breaks
+   inside the block instead, leaving the places to sign on a page of their own. */
+.end {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+/* the table's last row, drawn outside it so that it can stay with the signatures */
+.total {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  padding: 1mm 1.5mm;
+  border: 0.5pt solid;
+  border-top: 0;
+}
+
+.sums {
+  display: flex;
+  gap: 6mm;
+  text-align: right;
+}
+
+.collect {
+  margin-top: 2mm;
+  text-align: right;
+}
+
+.signs {
+  display: flex;
+  margin-top: 5mm;
+  padding-bottom: 20mm;
+  text-align: center;
+}
+
+.signs > div {
+  flex: 1;
+}

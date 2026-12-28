@@ -2,8 +2,9 @@ import {
   addDays,
   CALL_WAIT_MS,
   CLOSED_DAY_KIND,
+  CUSTOMER_KIND,
   customerIdOf,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
   newestOf,
   PRODUCT_KIND,
   ORDER_KIND,
@@ -20,11 +21,14 @@ import {
   type TenantConfig,
   filedKindOf,
   newFiledId,
+  countedPresses,
+  stamped,
 } from '@credo/shared';
+import { newId } from './ids';
 import {
-  DEMO_DELIVERIES,
-  DEMO_ORDERS,
-  DEMO_OWN_STATUSES,
+  DEMO_DELIVERIES as DELIVERIES,
+  DEMO_ORDERS as ORDERS,
+  DEMO_PRESSES,
   DEMO_RECONCILIATIONS,
   DEMO_WALK_PROOF,
   demoId,
@@ -32,6 +36,14 @@ import {
 } from '@credo/shared/demo';
 import { describe, expect, it, vi } from 'vitest';
 import { type Api, ApiError, createApi, hopOf } from './api';
+import { DEMO_OWN_LINE } from '@credo/shared/demo';
+
+/** The data set's records with the customer's copy saying its form, as one written now does: what an answer is read
+ * back as. */
+const written = <T extends { customer: object }>(records: readonly T[]): T[] =>
+  records.map((record) => ({ ...record, customer: stamped(CUSTOMER_KIND, record.customer) }));
+const DEMO_DELIVERIES = written(DELIVERIES);
+const DEMO_ORDERS = written(ORDERS);
 
 const config: TenantConfig = {
   name: 'Minh Phát',
@@ -217,6 +229,23 @@ describe('the API client', () => {
     ).rejects.toMatchObject({ status: 401 });
   });
 
+  it('A client is made with its owner’s phone, and a phone is looked up, the number in the body alone', async () => {
+    const made = { link: '/login?client-code=minh-phat', rootName: 'root', password: 'x' };
+    const found = { companies: [{ code: 'hoa-sen', name: 'Hoa Sen' }], whole: false };
+    const { calls, api } = fake(json(made, 201), json(found), json({}, 401));
+
+    await api.makeClient('minh-phat', 'A', 'B', undefined, undefined, '0901234567');
+    expect(await api.companiesOfPhone('0901234567')).toEqual(found);
+    await expect(api.companiesOfPhone('0901234567')).rejects.toMatchObject({ status: 401 });
+
+    expect(calls[0]?.init.body).toBe(
+      '{"code":"minh-phat","name":"A","ownerName":"B","ownerPhone":"0901234567"}',
+    );
+    expect([calls[1]?.init.method, calls[1]?.path]).toEqual(['POST', '/api/operator/owner-phone']);
+    expect(calls[1]?.init.body).toBe('{"phone":"0901234567"}');
+    expect(headersOf(calls[1]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
   it('A client is deleted by DELETE on its own path, the touch in the body; how many records are left comes back, and a refusal or a wrong shape is an error', async () => {
     const { calls, api } = fake(
       json({ left: 3 }),
@@ -368,32 +397,58 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
+  it('who presses each step is read and saved on the company’s own route, a 409 a result holding the lists as now, and a refusal an error', async () => {
+    const tag = demoId(98);
+    const none = { presses: {}, version: null };
+    const saved = { presses: DEMO_PRESSES, version: tag };
+    const { calls, api } = fake(
+      json(none),
+      json(saved),
+      json({ error: 'Conflict', current: none }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      json({}, 403),
+    );
+    const request = { presses: DEMO_PRESSES, version: null };
+
+    expect(await api.getPresses()).toEqual(none);
+    expect(await api.savePresses(request)).toEqual({ kind: 'saved', doc: saved });
+    expect(await api.savePresses(request)).toEqual({ kind: 'conflict', current: none });
+    await expect(api.savePresses(request)).rejects.toMatchObject({ status: 409 });
+    await expect(api.savePresses(request)).rejects.toMatchObject({ status: 400 });
+    await expect(api.getPresses()).rejects.toMatchObject({ status: 403 });
+    expect(calls.map((call) => [call.init.method, call.path]).slice(0, 2)).toEqual([
+      ['GET', '/api/flow-setup/presses'],
+      ['PUT', '/api/flow-setup/presses'],
+    ]);
+  });
+
   it('flow-editor#9: the root’s statuses and rules are read and saved on the company’s own route, a 409 a result holding the config as now, and a refusal an error', async () => {
     const tag = demoId(98);
     const { calls, api } = fake(
-      json({ flow: DEFAULT_FLOW, version: null }),
-      json({ flow: DEMO_OWN_STATUSES, version: tag }),
-      json({ error: 'Conflict', current: { flow: DEFAULT_FLOW, version: null } }, 409),
+      json({ line: DEFAULT_LINE, version: null }),
+      json({ line: DEMO_OWN_LINE, version: tag }),
+      json({ error: 'Conflict', current: { line: DEFAULT_LINE, version: null } }, 409),
       json({ error: 'Conflict' }, 409),
       json({}, 400),
       json({}, 403),
     );
 
-    expect(await api.getFlowSetup()).toEqual({ flow: DEFAULT_FLOW, version: null });
-    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+    expect(await api.getFlowSetup()).toEqual({ line: DEFAULT_LINE, version: null });
+    expect(await api.saveFlowSetup({ line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'saved',
-      doc: { flow: DEMO_OWN_STATUSES, version: tag },
+      doc: { line: DEMO_OWN_LINE, version: tag },
     });
-    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+    expect(await api.saveFlowSetup({ line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'conflict',
-      current: { flow: DEFAULT_FLOW, version: null },
+      current: { line: DEFAULT_LINE, version: null },
     });
-    await expect(
-      api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null }),
-    ).rejects.toMatchObject({ status: 409 });
-    await expect(
-      api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: tag }),
-    ).rejects.toMatchObject({ status: 400 });
+    await expect(api.saveFlowSetup({ line: DEMO_OWN_LINE, version: null })).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(api.saveFlowSetup({ line: DEMO_OWN_LINE, version: tag })).rejects.toMatchObject({
+      status: 400,
+    });
     await expect(api.getFlowSetup()).rejects.toMatchObject({ status: 403 });
     expect(calls.map((call) => [call.init.method, call.path])).toEqual([
       ['GET', '/api/flow-setup'],
@@ -404,7 +459,7 @@ describe('the API client', () => {
       ['GET', '/api/flow-setup'],
     ]);
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
-      flow: DEMO_OWN_STATUSES,
+      line: DEMO_OWN_LINE,
       version: null,
     });
   });
@@ -485,39 +540,79 @@ describe('the API client', () => {
     expect(JSON.parse(calls[2]?.init.body as string)).toEqual({ counted: 12_000, version });
   });
 
+  it('A client’s lists of who presses are read and saved with the operator’s handle, a 409 a result and a refusal an error', async () => {
+    const none = { presses: {}, version: null };
+    const saved = { presses: countedPresses(DEMO_PRESSES), version: demoId(97) };
+    const { calls, api } = fake(
+      json(none),
+      json(saved),
+      json({ error: 'Conflict', current: none }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      json({}, 404),
+    );
+    const request = {
+      presses: { 'order/draft': { departments: [demoId(1)] } },
+      version: null,
+    };
+
+    expect(await api.getClientPresses('binh-an')).toEqual(none);
+    expect(await api.setClientPresses('binh-an', request)).toEqual({ kind: 'saved', doc: saved });
+    expect(await api.setClientPresses('binh-an', request)).toEqual({
+      kind: 'conflict',
+      current: none,
+    });
+    await expect(api.setClientPresses('binh-an', request)).rejects.toMatchObject({ status: 409 });
+    await expect(api.setClientPresses('binh-an', request)).rejects.toMatchObject({ status: 400 });
+    await expect(api.getClientPresses('nobody')).rejects.toMatchObject({ status: 404 });
+
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/flow/presses');
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(calls[1]?.init.method).toBe('PUT');
+  });
+
+  it('a create carries a group’s file in its body', async () => {
+    const made = { link: '/login?client-code=minh-phat', rootName: 'root', password: 'x' };
+    const { calls, api } = fake(json(made, 201));
+
+    await api.makeClient('minh-phat', 'A', 'B', undefined, '{}');
+
+    expect(calls[0]?.init.body).toBe('{"code":"minh-phat","name":"A","ownerName":"B","file":"{}"}');
+  });
+
   it('A client’s statuses and rules are read and saved with the operator’s handle and no client code; a 409 is a result holding the config as now, and a refusal or a wrong shape is an error', async () => {
     const tag = demoId(99);
     const { calls, api } = fake(
-      json({ flow: DEFAULT_FLOW, version: null }),
-      json({ flow: DEMO_OWN_STATUSES, version: tag }),
-      json({ error: 'Conflict', current: { flow: DEFAULT_FLOW, version: null } }, 409),
+      json({ line: DEFAULT_LINE, version: null }),
+      json({ line: DEMO_OWN_LINE, version: tag }),
+      json({ error: 'Conflict', current: { line: DEFAULT_LINE, version: null } }, 409),
       json({ error: 'Conflict' }, 409),
       json({}, 400),
-      json({ flow: { kinds: 1, rules: [] }, version: null }),
+      json({ line: { steps: 1 }, version: null }),
       json({}, 404),
     );
 
-    expect(await api.getFlow('binh-an')).toEqual({ flow: DEFAULT_FLOW, version: null });
-    expect(await api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+    expect(await api.getFlow('binh-an')).toEqual({ line: DEFAULT_LINE, version: null });
+    expect(await api.setFlow('binh-an', { line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'saved',
-      doc: { flow: DEMO_OWN_STATUSES, version: tag },
+      doc: { line: DEMO_OWN_LINE, version: tag },
     });
-    expect(await api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+    expect(await api.setFlow('binh-an', { line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'conflict',
-      current: { flow: DEFAULT_FLOW, version: null },
+      current: { line: DEFAULT_LINE, version: null },
     });
     await expect(
-      api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null }),
+      api.setFlow('binh-an', { line: DEMO_OWN_LINE, version: null }),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
-      api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: tag }),
+      api.setFlow('binh-an', { line: DEMO_OWN_LINE, version: tag }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(api.getFlow('binh-an')).rejects.toMatchObject({ status: null });
     await expect(api.getFlow('nobody')).rejects.toMatchObject({ status: 404 });
     expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/flow');
     expect(calls[1]?.init.method).toBe('PUT');
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
-      flow: DEMO_OWN_STATUSES,
+      line: DEMO_OWN_LINE,
       version: null,
     });
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
@@ -927,8 +1022,21 @@ describe('the API client', () => {
     const version = demoId(93);
     const next = demoId(94);
     const user = { name: 'lan', root: false, permissions: { 'customers.canView': true } };
-    const customer = { id: demoId(1), code: 'KH-1', name: 'Lan', extra: {} };
-    const product = { ...customer, code: 'SP-1', unit: 'bao', price: 1000, stocked: true };
+    const customer = stamped(CUSTOMER_KIND, {
+      id: demoId(1),
+      code: 'KH-1',
+      name: 'Lan',
+      extra: {},
+    });
+    const product = {
+      id: demoId(1),
+      name: 'Lan',
+      extra: {},
+      code: 'SP-1',
+      unit: 'bao',
+      price: 1000,
+      stocked: true,
+    };
     const customers = { version: next, data: { records: [{ v: tag, record: customer }] } };
     const products = { version: next, data: { records: [{ v: tag, record: product }] } };
     const none = { version: '', data: { records: [] } };
@@ -939,7 +1047,13 @@ describe('the API client', () => {
       calls.map(({ init }) => JSON.parse(init.body as string) as { held: object });
 
     it('reads a newer answer whole: a field more in the reply, in a list and in a record, a right and a state it does not know', async () => {
-      const later = { id: demoId(2), code: 'KH-2', name: 'x'.repeat(300), extra: {}, nextField: 1 };
+      const later = stamped(CUSTOMER_KIND, {
+        id: demoId(2),
+        code: 'KH-2',
+        name: 'x'.repeat(300),
+        extra: {},
+        nextField: 1,
+      });
       const order = {
         ...DEMO_ORDERS[0],
         state: 'sent-on',
@@ -1059,15 +1173,21 @@ describe('the API client', () => {
 
     it('reads the copy of the stock in the same call as the lists, whole or as no change', async () => {
       const stock = { version: next, data: { records: [] } };
-      const { calls, api } = fake(answer({ stock, customers }));
+      const rounds = { version: next, data: { records: [] } };
+      const { calls, api } = fake(answer({ stock, rounds, customers }));
 
-      const read = await Promise.all([api.stockCopy(''), api.customersCopy(version)]);
+      const read = await Promise.all([
+        api.stockCopy(''),
+        api.roundsCopy(''),
+        api.customersCopy(version),
+      ]);
 
       expect(read).toEqual([
         { changed: true, ...stock },
+        { changed: true, ...rounds },
         { changed: true, ...customers },
       ]);
-      expect(sent(calls)).toEqual([{ held: { stock: null, customers: version } }]);
+      expect(sent(calls)).toEqual([{ held: { stock: null, rounds: null, customers: version } }]);
     });
 
     it('asks again at once for those an answer had no room for, and each is given as its answer comes', async () => {
@@ -1336,6 +1456,78 @@ describe('the API client', () => {
       ]);
     });
 
+    it('reads and writes the orders’ own fields by their routes, the company’s and the operator’s', async () => {
+      const own = { customFields: [] };
+      const doc = { setup: own, version: 's1' };
+      const { calls, api } = fake(
+        json(doc),
+        json(doc),
+        json({}, 409),
+        json({}, 403),
+        json({}, 403),
+        json(doc),
+        json(doc),
+        json({}, 409),
+        json({}, 403),
+        json({}, 403),
+      );
+
+      expect(await api.getDocumentFields('orders')).toEqual(doc);
+      expect(await api.saveDocumentFields('orders', own, 's1')).toEqual({ kind: 'saved', doc });
+      expect(await api.saveDocumentFields('orders', own, 's0')).toEqual({ kind: 'conflict' });
+      await expect(api.saveDocumentFields('orders', own, 's1')).rejects.toMatchObject({
+        status: 403,
+      });
+      await expect(api.getDocumentFields('orders')).rejects.toMatchObject({ status: 403 });
+      expect(await api.getClientDocumentFields('binh-an', 'orders')).toEqual(doc);
+      expect(await api.setClientDocumentFields('binh-an', 'orders', own, 's1')).toEqual({
+        kind: 'saved',
+        doc,
+      });
+      expect(await api.setClientDocumentFields('binh-an', 'orders', own, 's0')).toEqual({
+        kind: 'conflict',
+      });
+      await expect(
+        api.setClientDocumentFields('binh-an', 'orders', own, 's1'),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(api.getClientDocumentFields('binh-an', 'orders')).rejects.toMatchObject({
+        status: 403,
+      });
+      expect(calls.slice(0, 2).map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/order-fields'],
+        ['PUT', '/api/order-fields'],
+      ]);
+      expect([calls[5]?.init.method, calls[5]?.path]).toEqual([
+        'GET',
+        '/api/operator/clients/binh-an/order-fields',
+      ]);
+    });
+
+    it('reads and writes the delivery notes’ own fields by routes of their own, and a note’s values', async () => {
+      const own = { customFields: [] };
+      const doc = { setup: own, version: 's1' };
+      const { calls, api } = fake(json(doc), json(doc), json(doc), json(doc), json({}, 403));
+
+      expect(await api.getDocumentFields('deliveries')).toEqual(doc);
+      expect(await api.saveDocumentFields('deliveries', own, 's1')).toEqual({ kind: 'saved', doc });
+      expect(await api.getClientDocumentFields('binh-an', 'deliveries')).toEqual(doc);
+      expect(await api.setClientDocumentFields('binh-an', 'deliveries', own, 's1')).toEqual({
+        kind: 'saved',
+        doc,
+      });
+      const id = newFiledId('deliveries', '2026-10-28', newId());
+      await expect(api.saveDeliveryFields(id, { version: 's1', extra: {} })).rejects.toMatchObject({
+        status: 403,
+      });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/delivery-fields'],
+        ['PUT', '/api/delivery-fields'],
+        ['GET', '/api/operator/clients/binh-an/delivery-fields'],
+        ['PUT', '/api/operator/clients/binh-an/delivery-fields'],
+        ['POST', `/api/deliveries/${id}/fields`],
+      ]);
+    });
+
     it('reads and writes a client’s customers’ own fields as the operator, in the root’s place, a moved version being a conflict', async () => {
       const own = { customFields: [] };
       const doc = { setup: own, version: 's1' };
@@ -1463,7 +1655,7 @@ describe('the API client', () => {
     });
 
     it('sends each list’s import rows to its own route as JSON', async () => {
-      const customer = { id, code: 'KH-1', name: 'Một', extra: {} };
+      const customer = stamped(CUSTOMER_KIND, { id, code: 'KH-1', name: 'Một', extra: {} });
       const { calls, api } = fake(
         json({ results: [{ kind: 'added', record: customer }] }),
         json({ results: [{ kind: 'refused', reason: 'taken' }] }),
@@ -1559,7 +1751,7 @@ describe('the API client', () => {
         {
           kind: 'customer',
           route: '/api/customers',
-          record: { id, code: 'KH-1', name: 'Một', extra: {} },
+          record: stamped(CUSTOMER_KIND, { id, code: 'KH-1', name: 'Một', extra: {} }),
           add: (api: Api) => api.addCustomer({ code: 'KH-1', name: 'Một', extra: {} }),
           save: (api: Api) => api.saveCustomer(id, { version: tag, name: 'Một', extra: {} }),
           remove: (api: Api) => api.deleteCustomer(id, tag),
@@ -2270,6 +2462,34 @@ describe('the API client', () => {
       expect(calls[0]?.path).toBe(`/api/employees/${id}/photo`);
       expect(calls[2]?.init).toMatchObject({ method: 'PUT' });
     });
+
+    it('takes a photo away over the version read, a moved version being a conflict', async () => {
+      const photo = 'data:image/png;base64,AAAA';
+      const { calls, api } = fake(
+        json({ photo: null, version: '' }),
+        json({ current: { photo, version: 'p3' } }, 409),
+        json({}, 409),
+        new Response('not json', { status: 409 }),
+        json({}, 403),
+      );
+
+      expect(await api.removePhoto('e1', 'p1')).toEqual({
+        kind: 'saved',
+        reply: { photo: null, version: '' },
+      });
+      expect(await api.removePhoto('e1', 'p1')).toEqual({
+        kind: 'conflict',
+        current: { photo, version: 'p3' },
+      });
+      for (let answer = 0; answer < 2; answer++) {
+        expect(await api.removePhoto('e1', 'p1')).toEqual({ kind: 'conflict', current: null });
+      }
+      await expect(api.removePhoto('e1', 'p1')).rejects.toMatchObject({ status: 403 });
+      expect(calls[0]).toMatchObject({
+        path: '/api/employees/e1/photo',
+        init: { method: 'DELETE', body: JSON.stringify({ version: 'p1' }) },
+      });
+    });
   });
 
   describe('the orders’ and the delivery requests’ calls', () => {
@@ -2342,12 +2562,12 @@ describe('the API client', () => {
     it('own-statuses#8: moves an order to another status with a POST to its own route, and a move the map refuses is an error with its status', async () => {
       const { calls, api } = fake(json(sent), json({}, 409));
 
-      expect(await api.moveOrderStatus(order.id, { version, status: 'on-the-way' })).toEqual({
+      expect(await api.moveOrderStatus(order.id, { version, status: 'left' })).toEqual({
         kind: 'done',
         doc: sent,
       });
       await expect(
-        api.moveOrderStatus(order.id, { version, status: 'on-the-way' }),
+        api.moveOrderStatus(order.id, { version, status: 'left' }),
       ).rejects.toMatchObject({ status: 409 });
       expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
         'POST',
@@ -2355,7 +2575,7 @@ describe('the API client', () => {
       ]);
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({
         version,
-        status: 'on-the-way',
+        status: 'left',
       });
     });
 
@@ -2467,6 +2687,19 @@ describe('the API client', () => {
       expect(JSON.parse(calls[2]?.init.body as string)).toEqual(send);
     });
 
+    it('changes an order’s own values with a POST over the version read, to the fields route', async () => {
+      const { calls, api } = fake(json(saved));
+
+      expect(await api.saveOrderFields(order.id, { version, extra: { channel: 'Zalo' } })).toEqual({
+        kind: 'done',
+        doc: saved,
+      });
+      expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
+        'POST',
+        `/api/orders/${order.id}/fields`,
+      ]);
+    });
+
     it('marks an order urgent and takes the mark off with a POST over the version read, to the urgent route; a refusal is an error', async () => {
       const { calls, api } = fake(json(saved), json(saved), json({}, 409));
 
@@ -2510,6 +2743,18 @@ describe('the API client', () => {
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ reason: 'sai' });
     });
 
+    it('puts the carrier and code of an order sent right with a POST over the version read', async () => {
+      const { calls, api } = fake(json(saved));
+      const outside = { how: 'carrier', carrier: 'GHN', code: 'A2' } as const;
+
+      expect((await api.mendCarrier(order.id, { version, outside })).kind).toBe('done');
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/orders/${order.id}/carrier`],
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, outside });
+    });
+
     it('hands an order over outside, and confirms one sent with a carrier delivered, with a POST over the version read to each route; a refusal is an error', async () => {
       const { calls, api } = fake(json(saved), json(saved), json({}, 409));
       const outside = { how: 'carrier', carrier: 'GHN', code: 'A1' } as const;
@@ -2549,7 +2794,7 @@ describe('the API client', () => {
       const { calls, api } = fake(json(sent));
       const id = newFiledId('deliveries', '2026-11-04', demoId(7));
 
-      await api.confirmOrder(order.id, { ...send, id });
+      await api.sendOrder(order.id, { ...send, id });
 
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ ...send, id });
       expect(filedKindOf(id)).toBe('deliveries');
@@ -2618,7 +2863,7 @@ describe('the API client', () => {
     it('own-statuses#8: moves a delivery to another status with a POST to its own route', async () => {
       const { calls, api } = fake(json(cancelled));
 
-      expect(await api.moveDeliveryStatus(request.id, { version, status: 'picked-up' })).toEqual({
+      expect(await api.moveDeliveryStatus(request.id, { version, status: 'left' })).toEqual({
         kind: 'done',
         doc: cancelled,
       });
@@ -2703,6 +2948,79 @@ describe('the API client', () => {
       expect(calls[0]).toMatchObject({ path: `/api/deliveries/${request.id}/day` });
       expect(calls[0].init.method).toBe('POST');
       expect(calls[0]?.init.body).toBe(JSON.stringify({ version, day: request.day }));
+    });
+
+    it('changes the driver of one note and of a day with a POST to each route, a refusal of the day being an error', async () => {
+      const { calls, api } = fake(
+        json(cancelled),
+        json({ moved: [request.id] }),
+        json({ details: 'day-closed' }, 400),
+      );
+      const day = { driver: request.driver.id, to: demoId(1), notes: [request.id] };
+
+      expect(await api.changeDriver(request.id, { version, driverId: demoId(1) })).toEqual({
+        kind: 'done',
+        doc: cancelled,
+      });
+      expect(await api.changeDayDriver(request.day, day)).toEqual({ moved: [request.id] });
+      await expect(api.changeDayDriver(request.day, day)).rejects.toMatchObject({
+        status: 400,
+        detail: 'day-closed',
+      });
+      expect(calls.slice(0, 2).map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/deliveries/${request.id}/driver`],
+        ['POST', `/api/rounds/${request.day}/driver`],
+      ]);
+    });
+
+    it('pins a waiting request over the version read, a 409 being a conflict', async () => {
+      const { calls, api } = fake(
+        json(cancelled),
+        json({ error: 'moved', current: requestDoc }, 409),
+      );
+      const pin = { version, point: { lat: 10.86, lng: 106.63 } };
+
+      expect(await api.setPoint(request.id, pin)).toEqual({ kind: 'done', doc: cancelled });
+      expect(await api.setPoint(request.id, pin)).toEqual({
+        kind: 'conflict',
+        current: requestDoc,
+      });
+      expect(calls[0]).toMatchObject({ path: `/api/deliveries/${request.id}/point` });
+      expect(calls[0].init.method).toBe('POST');
+      expect(calls[0]?.init.body).toBe(JSON.stringify(pin));
+    });
+
+    it('writes a day’s order, a 409 being a conflict', async () => {
+      const { calls, api } = fake(
+        json({}),
+        json({ error: 'moved' }, 409),
+        json({ error: 'forbidden' }, 403),
+      );
+      const hand = { driver: request.driver.id, stops: [request.id], seen: null };
+
+      expect(await api.orderRound(request.day, hand)).toEqual({ kind: 'done' });
+      expect(await api.orderRound(request.day, hand)).toEqual({ kind: 'conflict' });
+      await expect(api.orderRound(request.day, hand)).rejects.toMatchObject({ status: 403 });
+      expect(calls[0]).toMatchObject({ path: `/api/rounds/${request.day}/order` });
+      expect(calls[0].init.method).toBe('POST');
+      expect(calls[0]?.init.body).toBe(JSON.stringify(hand));
+    });
+
+    it('changes a waiting request’s memo for its driver over the version read, a 409 being a conflict', async () => {
+      const { calls, api } = fake(
+        json(cancelled),
+        json({ error: 'moved', current: requestDoc }, 409),
+      );
+      const ask = { version, driverNote: 'Đi cổng sau' };
+
+      expect(await api.setDriverNote(request.id, ask)).toEqual({ kind: 'done', doc: cancelled });
+      expect(await api.setDriverNote(request.id, ask)).toEqual({
+        kind: 'conflict',
+        current: requestDoc,
+      });
+      expect(calls[0]).toMatchObject({ path: `/api/deliveries/${request.id}/driver-note` });
+      expect(calls[0].init.method).toBe('POST');
+      expect(calls[0]?.init.body).toBe(JSON.stringify(ask));
     });
 
     it('closes a driver’s day with the requests the page showed and the cash (a 409 being a day that moved, any other refusal an error), and reads nothing that is not a closed day', async () => {
@@ -2833,6 +3151,16 @@ describe('the API client', () => {
         status: 400,
         detail: null,
       });
+    });
+
+    it('says an asked photo arrived, a refusal being an error', async () => {
+      const { calls, api } = fake(json({}), json({}, 403));
+      await api.photoSent(request.id, { id: tag });
+      await expect(api.photoSent(request.id, { id: tag })).rejects.toMatchObject({ status: 403 });
+      expect([calls[0].init.method, calls[0].path]).toEqual([
+        'POST',
+        `/api/deliveries/${request.id}/photo-sent`,
+      ]);
     });
 
     it('asks where a delivery’s photo may be sent (a 409 being a conflict, a refusal an error) and sends the picture to that address in one try of 20 seconds, with its type and no handle', async () => {
@@ -3124,7 +3452,12 @@ describe('the API client’s time limit', () => {
 
   it('A client’s staff setup is read with its counts and saved over the version read at the client’s route; a 409 is a conflict, and a failure throws its status', async () => {
     const setup = { departments: [], positions: [], extra: {} };
-    const read = { setup, version: 's1', people: { departments: { d1: 2 }, positions: {} } };
+    const read = {
+      setup,
+      version: 's1',
+      stepsSet: true,
+      people: { departments: { d1: 2 }, positions: {} },
+    };
     const { calls, api } = fake(
       json(read),
       json({}, 404),

@@ -494,6 +494,7 @@ mode does not open and is read again whole.
 ## Where the rest is
 
 - What belongs in this package and the file to copy: [`ui/CLAUDE.md`](../../ui/CLAUDE.md).
+- How a screen is built and what it is judged by: [the UI convention](../conventions/ui.md).
 - What the package is **for**, in one paragraph:
     [`architecture.md`](../architecture.md#what-each-part-is-for).
 - The other half of the same wire: [the BFF's memo](bff.md).

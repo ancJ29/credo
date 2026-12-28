@@ -10,18 +10,27 @@ import {
   phoneIsValid,
   phoneKept,
   phoneShown,
+  nameSchema,
+  type Pin,
+  pinnedAt,
+  usualPlaceOf,
 } from '@credo/shared';
 import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { MapLink } from '../components/atoms/MapLink';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { TickList } from '../components/atoms/TickList';
 import { newId } from '../ids';
-import { MapBox, mapUrlTyped } from './MapBox';
+import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
+import { ownMapOf } from './OrderParts';
+import { PinPlace } from './PinPlace';
+import { type PinOn, pinOf } from '../pin';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { IconAddressBook, IconInfoCircle, IconMapPin, IconNote } from '@tabler/icons-react';
 import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { oneLineBox } from '../oneLineBox';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
 import { callOf } from '../staffNames';
@@ -55,6 +64,8 @@ export function CustomerForm({
   onSave,
   taken = false,
   holderOf = () => null,
+  pinOn,
+  usualPlaces = false,
 }: {
   doc: CustomerDoc;
   /** The company's own fields of its customers, as they stood when the form was drawn. */
@@ -71,6 +82,10 @@ export function CustomerForm({
   taken?: boolean;
   /** The name of whoever holds a code, from the list's copy, or null where it lacks them. */
   holderOf?: (code: string) => string | null;
+  /** What an address is pinned with (`pinOn`); none draws no press. */
+  pinOn?: PinOn | undefined;
+  /** Whether one of the other addresses may be ticked as the usual one for deliveries (`keepsUsualPlaces`). */
+  usualPlaces?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -89,15 +104,21 @@ export function CustomerForm({
   const [note, setNote] = useState(first[3]);
   const [mapUrl, setMapUrl] = useState(() => textIn(customer.extra['mapUrl']));
   /** The other delivery addresses, as the form holds them: texts, each with the id it keeps. */
-  type Book = { id: string; address: string; mapUrl: string }[];
+  type Book = { id: string; address: string; mapUrl: string; pin?: Pin | undefined }[];
   const [firstBook] = useState<Book>(() =>
-    customerPlaces(customer).flatMap(({ id, address, mapUrl: url }) =>
-      id === undefined ? [] : [{ id, address, mapUrl: url ?? '' }],
+    customerPlaces(customer).flatMap((place) =>
+      place.id === undefined
+        ? []
+        : [{ id: place.id, address: place.address, mapUrl: place.mapUrl ?? '', pin: pinOf(place) }],
     ),
   );
   const [book, setBook] = useState(firstBook);
+  /** The id of the usual delivery address among the others, none where none is chosen or the stored id finds none. */
+  const [firstUsual] = useState(() => usualPlaceOf(customer)?.id);
+  const [usual, setUsual] = useState(firstUsual);
+  const [pin, setPin] = useState(() => pinOf(customer.extra));
   const changeBook = (id: string, next: Partial<Book[number]>) =>
-    setBook(book.map((place) => (place.id === id ? { ...place, ...next } : place)));
+    setBook((was) => was.map((place) => (place.id === id ? { ...place, ...next } : place)));
   // The fields the form was drawn with: a field that arrives while it is open waits for the next draw.
   const [fields] = useState(given);
   const [firstOwn] = useState(() => ownTextsOf(i18n.language, fields, customer.extra));
@@ -106,7 +127,13 @@ export function CustomerForm({
   const codeBox = useCodeBox({ first: customer.code, kind: 'customers', tried, taken, holderOf });
   /** The bag the save would send is past the most `extra` may hold. */
   const [tooLong, setTooLong] = useState(false);
+  // A link typed beside no address would be dropped: it holds the save.
+  const urlAlone = linkAlone(address, mapUrl, textIn(customer.extra['mapUrl']));
+  const placeAlone = (place: Book[number]) =>
+    linkAlone(place.address, place.mapUrl, firstBook.find(({ id }) => id === place.id)?.mapUrl);
   // A value refused after a try is said at its field until it fits.
+  // The rule lives in the shared schema, the BFF's authority too: empty or over its limit.
+  const nameValue = nameSchema.safeParse(name);
   const refusedOwn = tried ? refusedFields(i18n.language, fields, own, firstOwn) : [];
   const changed = (
     [
@@ -114,10 +141,16 @@ export function CustomerForm({
       [codeBox.differs, t('lists.columns.code')],
       [phone !== first[1], t('lists.columns.phone')],
       [
-        address !== first[2] || mapUrl !== textIn(customer.extra['mapUrl']),
+        address !== first[2] ||
+          mapUrl !== textIn(customer.extra['mapUrl']) ||
+          JSON.stringify(pinnedAt(pin, address)) !==
+            JSON.stringify(pinnedAt(pinOf(customer.extra), first[2])),
         t('lists.columns.address'),
       ],
-      [JSON.stringify(book) !== JSON.stringify(firstBook), t('places.others')],
+      [
+        JSON.stringify(book) !== JSON.stringify(firstBook) || usual !== firstUsual,
+        t('places.others'),
+      ],
       [note !== first[3], t('lists.customers.note')],
     ] as const
   )
@@ -133,11 +166,12 @@ export function CustomerForm({
     setTried(true);
     setTooLong(false);
     if (
-      !name.trim() ||
+      !nameValue.success ||
       !codeBox.valid ||
       (phone !== '' && !phoneIsValid(phone)) ||
       !mapUrlTyped(mapUrl) ||
-      book.some((place) => !mapUrlTyped(place.mapUrl)) ||
+      book.some((place) => !mapUrlTyped(place.mapUrl) || placeAlone(place)) ||
+      urlAlone ||
       refusedFields(i18n.language, fields, own, firstOwn).length > 0
     ) {
       return;
@@ -149,22 +183,39 @@ export function CustomerForm({
       address: address.trim() || undefined,
       // A link beside no address is dropped: a link is never kept beside another address.
       mapUrl: (address.trim() && mapUrl.trim()) || undefined,
+      lat: pinnedAt(pin, address)?.lat,
+      lng: pinnedAt(pin, address)?.lng,
       note: note.trim() || undefined,
       ...ownStored(i18n.language, fields, own, { was: firstOwn, extra: customer.extra }),
     });
-    const kept = book.flatMap(({ id, address: text, mapUrl: url }) =>
+    const kept = book.flatMap(({ id, address: text, mapUrl: url, pin: held }) =>
       text.trim()
-        ? [{ id, address: text.trim(), ...(url.trim() ? { mapUrl: url.trim() } : {}) }]
+        ? [
+            {
+              id,
+              address: text.trim(),
+              ...(url.trim() ? { mapUrl: url.trim() } : {}),
+              ...pinnedAt(held, text),
+            },
+          ]
         : [],
     );
     const withBook: Record<string, unknown> = Object.fromEntries(
-      Object.entries(extra).filter(([key]) => key !== 'addresses'),
+      Object.entries(extra).filter(([key]) => key !== 'addresses' && key !== 'usualPlace'),
     );
     if (kept.length > 0) withBook['addresses'] = kept;
+    // An address taken away or emptied takes the choice with it.
+    if (kept.some(({ id }) => id === usual)) withBook['usualPlace'] = usual;
     // Thirty long texts pass the bag's bound: said here, where a save would only say it failed.
     if (!extraIsValid(withBook)) return setTooLong(true);
     codeBox.send();
     onSave({ code: codeBox.normal, name: name.trim(), extra: withBook });
+  };
+
+  /** The way to the map of an address as it is read, where it has a point or a link. */
+  const linkTo = (address: string, mapUrl: string, pin: Pin | undefined) => {
+    const href = ownMapOf({ address, mapUrl, ...pinnedAt(pin, address) });
+    return href !== '' && <MapLink url={href} />;
   };
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
@@ -178,7 +229,7 @@ export function CustomerForm({
   const basic = (
     <SectionCard
       fold="basic"
-      failed={(tried && !name.trim()) || codeBox.error !== undefined}
+      failed={(tried && !nameValue.success) || codeBox.error !== undefined}
       icon={<IconInfoCircle size={ICON_SIZES.inline} />}
       title={t('lists.customers.basic')}
     >
@@ -188,7 +239,7 @@ export function CustomerForm({
             label={t('lists.columns.name')}
             required
             value={name}
-            error={tried && !name.trim() ? t('lists.customers.nameNeeded') : undefined}
+            error={tried && !nameValue.success ? t('lists.customers.nameNeeded') : undefined}
             onChange={(event) => setName(event.currentTarget.value)}
           />
         ) : (
@@ -239,35 +290,62 @@ export function CustomerForm({
   const where = (
     <SectionCard
       fold="address"
-      failed={tried && (!mapUrlTyped(mapUrl) || book.some((place) => !mapUrlTyped(place.mapUrl)))}
+      failed={
+        tried &&
+        (!mapUrlTyped(mapUrl) ||
+          urlAlone ||
+          book.some((place) => !mapUrlTyped(place.mapUrl) || placeAlone(place)))
+      }
       icon={<IconMapPin size={ICON_SIZES.inline} />}
       title={t('lists.customers.address')}
       line={address}
     >
       {editing ? (
         <Stack gap="sm">
-          <TextInput
+          <Textarea
             aria-label={t('lists.columns.address')}
             maxLength={ADDRESS_MAX}
-            value={address}
-            onChange={(event) => setAddress(event.currentTarget.value)}
+            {...oneLineBox(address, setAddress)}
           />
-          <MapBox value={mapUrl} onChange={setMapUrl} tried={tried} />
+          <PinPlace on={pinOn} address={address} pin={pin} onPin={setPin} />
+          <MapBox
+            value={mapUrl}
+            onChange={setMapUrl}
+            tried={tried}
+            alone={urlAlone}
+            pins={{ on: pinOn, address, pin, onPin: setPin }}
+          />
           {book.map((place) => (
             <Stack key={place.id} gap="xs">
-              <TextInput
-                aria-label={t('places.address')}
-                placeholder={t('places.address')}
+              <Textarea
+                label={t('places.address')}
                 maxLength={ADDRESS_MAX}
-                value={place.address}
-                onChange={(event) => changeBook(place.id, { address: event.currentTarget.value })}
+                {...oneLineBox(place.address, (text) => changeBook(place.id, { address: text }))}
+              />
+              <PinPlace
+                on={pinOn}
+                address={place.address}
+                pin={place.pin}
+                onPin={(next) => changeBook(place.id, { pin: next })}
               />
               <MapBox
-                label={t('places.link')}
                 value={place.mapUrl}
                 onChange={(value) => changeBook(place.id, { mapUrl: value })}
                 tried={tried}
+                alone={placeAlone(place)}
+                pins={{
+                  on: pinOn,
+                  address: place.address,
+                  pin: place.pin,
+                  onPin: (next) => changeBook(place.id, { pin: next }),
+                }}
               />
+              {usualPlaces && (
+                <TickList
+                  items={[{ key: place.id, label: t('places.usual'), ticked: usual === place.id }]}
+                  onChange={(id, ticked) => setUsual(ticked ? id : undefined)}
+                />
+              )}
               <ActionButton
                 meaning="quiet"
                 onClick={() => setBook(book.filter(({ id }) => id !== place.id))}
@@ -292,13 +370,16 @@ export function CustomerForm({
           {address !== '' && (
             <>
               {text(address)}
-              {mapUrl !== '' && <MapLink url={mapUrl} />}
+              {linkTo(address, mapUrl, pin)}
             </>
           )}
           {book.map((place) => (
             <Stack key={place.id} gap={0}>
               {text(place.address)}
-              {place.mapUrl !== '' && <MapLink url={place.mapUrl} />}
+              {usualPlaces && place.id === usual && (
+                <Text {...TYPE.caption}>{t('places.usual')}</Text>
+              )}
+              {linkTo(place.address, place.mapUrl, place.pin)}
             </Stack>
           ))}
         </Stack>
@@ -343,7 +424,11 @@ export function CustomerForm({
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        {tooLong && <FormMessage kind="error">{t('lists.tooLong')}</FormMessage>}
+        {tooLong && (
+          <FormMessage reveal kind="error">
+            {t('lists.tooLong')}
+          </FormMessage>
+        )}
         {phoneWidth ? (
           // One ruled list: the rows hold no gap between them.
           <Stack gap={0}>
@@ -373,7 +458,14 @@ export function CustomerForm({
           />
         )}
         {editing && changed.length > 0 && (
-          <SaveBar fields={changed} problem={null} busy={saving} onUndo={onUndo} />
+          <SaveBar
+            fields={changed}
+            // the other places are one entry however many were changed: no number then
+            count={JSON.stringify(book) === JSON.stringify(firstBook) && usual === firstUsual}
+            problem={null}
+            busy={saving}
+            onUndo={onUndo}
+          />
         )}
       </Stack>
     </form>

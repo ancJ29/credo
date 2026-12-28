@@ -294,7 +294,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const sent = await w.confirmed(await w.made());
     const acts: ['PUT' | 'POST', string, typeof draft, object][] = [
       ['PUT', orderRoutes.one(draft.record.id), draft, w.resaveBody({ customerId: w.ids.lan })],
-      ['POST', orderRoutes.confirm(draft.record.id), draft, w.sendBody(draft)],
+      ['POST', orderRoutes.confirm(draft.record.id), draft, {}],
       ['POST', orderRoutes.cancel(sent.record.id), sent, {}],
     ];
 
@@ -358,19 +358,22 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     expect(logged).toHaveLength(entries);
   });
 
-  it('answers a confirm and a send pressed again after their answer was lost with the order and its request as they stand, writing nothing and entering nothing more, and once the request is delivered too', async () => {
+  it('answers a send pressed again after their answer was lost with the order and its request as they stand, writing nothing and entering nothing more, and once the request is delivered too', async () => {
     const logged: ActivityEntry[] = [];
     const w = await ordersTenant(cs, { activity: logTo(logged) });
-    const draft = await w.made();
+    const made = await w.made();
+    const draft = w.orderDoc(
+      await w.office.call.send('POST', orderRoutes.confirm(made.record.id), { version: made.v }),
+    );
     /** The page's one body of a press, its delivery's id made once: pressed again, it is the same. */
     const bodies = new Map<string, ReturnType<typeof w.sendBody>>();
-    const press = async (act: 'confirm' | 'send', doc: typeof draft) => {
+    const press = async (act: 'send', doc: typeof draft) => {
       const body = bodies.get(`${act}${doc.v}`) ?? w.sendBody(doc);
       bodies.set(`${act}${doc.v}`, body);
       return w.orderDoc(await w.office.call.send('POST', orderRoutes[act](doc.record.id), body));
     };
     /** The same press twice: the second is answered as the first was, and nothing moved or was entered. */
-    const twice = async (act: 'confirm' | 'send', doc: typeof draft) => {
+    const twice = async (act: 'send', doc: typeof draft) => {
       const first = await press(act, doc);
       const entries = logged.length;
       const days = [await w.ordersOn(DAY), await w.deliveriesOn(DAY)];
@@ -385,7 +388,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
       return first;
     };
 
-    const confirmed = await twice('confirm', draft);
+    const confirmed = await twice('send', draft);
     const request = confirmed.request!;
     await w.office.call.send('POST', deliveryRoutes.cancel(request.record.id), {
       version: request.v,
@@ -404,54 +407,46 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     expect((await press('send', { ...draft, ...freed })).request!.record).toEqual(delivered);
   });
 
-  it('answers 409 to a confirm and a send pressed again to another driver or for another day, and to one whose request was cancelled since, and makes no second request', async () => {
+  it('answers 409 to a send pressed again to another driver or for another day, and to one whose request was cancelled since, and makes no second request', async () => {
     const w = await ordersTenant(cs);
     const draft = await w.made();
     const { request } = await w.confirmed(draft);
-    const status = async (act: 'confirm' | 'send', body: object) =>
+    const status = async (act: 'send', body: object) =>
       (await w.office.call.send('POST', orderRoutes[act](draft.record.id), body)).statusCode;
 
-    for (const act of ['confirm', 'send'] as const) {
-      expect(await status(act, w.sendBody(draft, w.driverTwo))).toBe(409);
-      expect(await status(act, w.sendBody(draft, w.driverOne, { day: '2026-10-29' }))).toBe(409);
-    }
+    expect(await status('send', w.sendBody(draft, w.driverTwo))).toBe(409);
+    expect(await status('send', w.sendBody(draft, w.driverOne, { day: '2026-10-29' }))).toBe(409);
     await w.office.call.send('POST', deliveryRoutes.cancel(request!.record.id), {
       version: request!.v,
     });
-    expect(await status('confirm', w.sendBody(draft))).toBe(409);
     expect(await status('send', w.sendBody(draft))).toBe(409);
     expect((await w.deliveriesOn(DAY)).records).toHaveLength(1);
   });
 
-  it('writes neither the order nor its request when the request’s write failed: the order stays a draft, nothing is entered as saved, and the press is made again', async () => {
+  it('writes neither the order nor its request when the request’s write failed: the order stays confirmed with no request, nothing is entered as saved, and the press is made again', async () => {
     const f = flaky();
     const logged: ActivityEntry[] = [];
     const w = await ordersTenant(cs, { wrap: f.wrap, activity: logTo(logged) });
     const draft = await w.made();
     f.plan.failOn = (key) => (key.includes('.deliveries.') ? 'throw' : null);
 
-    const failed = await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(draft.record.id),
-      w.sendBody(draft),
-    );
+    const failed = await w.give(draft);
     f.plan.failOn = undefined;
     const shown = await w.read(DAY, draft.record.id);
     const [listed] = await w.shownOn(DAY);
     const again = w.orderDoc(
       await w.office.call.send(
         'POST',
-        orderRoutes.confirm(draft.record.id),
+        orderRoutes.send(draft.record.id),
         w.sendBody(shown, w.driverTwo),
       ),
     );
 
     expect(failed.statusCode).toBe(503);
     expect(
-      logged.filter((one) => one.action === 'order.confirm' && one.memo.outcome === 'saved'),
+      logged.filter((one) => one.action === 'order.send' && one.memo.outcome === 'saved'),
     ).toHaveLength(1);
-    expect(shown.v).toBe(draft.v);
-    expect(shown.record).toMatchObject({ state: 'draft', request: null });
+    expect(shown.record).toMatchObject({ state: 'confirmed', request: null });
     expect(listed.request).toBeNull();
     expect((await w.deliveriesOn(DAY)).records).toHaveLength(1);
     // the number was drawn in the failed write itself, so none was lost: the press made again has the first
@@ -467,9 +462,7 @@ describe('Rows 19 and 20: every write names the tag, and a stop between two writ
     const draft = await w.made();
     f.plan.failOn = (key) => (key.includes('.deliveries.') ? 'lost' : null);
 
-    const sent = w.orderDoc(
-      await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), w.sendBody(draft)),
-    );
+    const sent = w.orderDoc(await w.give(draft));
     f.plan.failOn = undefined;
 
     expect(sent.record.request?.number).toBe('GH-261028-001');

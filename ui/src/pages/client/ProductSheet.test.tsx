@@ -15,6 +15,9 @@ const READER = { 'products.canView': true };
 
 /** What only the product's page has: a card of its own. The quick view's title reads as the page's, so a test never waits for that. */
 const onPage = () => screen.findByRole('heading', { level: 3, name: words.lists.products.stock });
+/** The page read from 768: no section titles, one card. */
+const onRead = () =>
+  waitFor(() => expect(document.querySelector('[data-part="record-facts"]')).toBeTruthy());
 const nameOf = (product: { name: string }) => screen.findByRole('link', { name: product.name });
 const sheetOf = async (product: { name: string }) =>
   within(await screen.findByRole('dialog', { name: product.name }));
@@ -72,7 +75,7 @@ describe('the products’ quick view', () => {
     await user.click(await nameOf(noted));
     await user.click((await sheetOf(noted)).getByRole('button', { name: words.parts.openPage }));
 
-    await onPage();
+    await onRead();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -91,7 +94,7 @@ describe('the products’ quick view', () => {
     const sheet = await sheetOf(noted);
     expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
     await user.click(sheet.getByRole('button', { name: words.parts.openPage }));
-    await onPage();
+    await onRead();
   });
 
   it('leaves a press with Ctrl, Cmd, Shift or Alt, and a middle press, to the browser: no panel, the link still holding the page’s address', async () => {

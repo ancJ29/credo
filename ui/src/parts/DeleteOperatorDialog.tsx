@@ -1,11 +1,10 @@
 import type { OperatorItem } from '@credo/shared';
-import { Text } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type Api } from '../api';
 import { Dialog } from '../components/organisms/Dialog';
-import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { ICON_SIZES } from '../design-system/tokens';
 import { refusal } from '../page';
 import { PasskeyNotGiven, type Passkeys } from '../passkeys';
 import { touch } from '../touch';
@@ -72,8 +71,6 @@ export function DeleteOperatorDialog({
         icon: <IconTrash size={ICON_SIZES.mark} />,
         lines: [t('team.undoneTitle'), t('team.deleteIntro')],
       }}
-    >
-      <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
-    </Dialog>
+    ></Dialog>
   );
 }

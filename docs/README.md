@@ -32,7 +32,7 @@ What **can** be established in the first minutes:
 | Whether the write was refused rather than applied | the status in that log line; a refused save carries the field that failed, [`bff/src/errors.ts#L35-L41`](../bff/src/errors.ts#L35); the entry's outcome says `refused` |
 
 What cannot be recovered, and is the honest answer to the client: a value no entry holds, which is a change
-where the log did not run, a change whose entry was lost (`AlarmLostEntry` rings when one is), and a change a route
+where the log did not run, a change whose entry was lost (the back end's log says `audit entry lost`), and a change a route
 writes no entry for. A correction can then only be made forward, from what the client themselves knows it should be.
 The copy and its restore are [open item 6](open-items.md).
 
@@ -76,11 +76,8 @@ reach us" faster than reading anything.
   reads the log; nothing needs pasting.
 - **Nothing shows a trend.** CloudFront keeps no access log and neither template configures
   tracing or a dashboard — searched in [`ops/env.yml`](../ops/env.yml) and
-  [`ops/network.yml`](../ops/network.yml). One metric filter, `BffLostEntryFilter`, counts the back
-  end's lost-entry lines for `AlarmLostEntry`. The template holds its alarms to one topic
-  and, given two Slack IDs, a channel for it ([the watch](../ops/README.md#the-watch) names each alarm; [open item
-  1](open-items.md); what runs on ridge is
-  [`products.md`](products.md)'s). **The app's-calls alarm, `AlarmCalls`, counts the back end's own "request completed" lines answered at 500 or above** (the filter `BffCallErrorsFilter`), because a deployed environment's calls are sealed in a 200 and the API's own `5xx` never sees a handled 503 or a route's 500; a store that stopped, a full disk or a list that cannot be read now raise it. The front gate's own refusals (a `429`, a call the back end never saw) raise `AlarmGate`, from the access log. Each line of a company's call carries its minted `company` id, never its code, name or a person.
+  [`ops/network.yml`](../ops/network.yml). No alarm is made and nobody is messaged when an environment is unwell ([the watch](../ops/README.md#the-watch); [open item
+  1](open-items.md)); another health check comes later. The app's own lines stay in its log: a finished call with its status, a lost entry, a company that asks to start. Each line of a company's call carries its minted `company` id, never its code, name or a person.
 
 ## The documents, and what each answers
 

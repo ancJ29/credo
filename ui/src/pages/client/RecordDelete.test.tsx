@@ -26,19 +26,19 @@ const holding =
       return { user: { ...read.user, permissions: { ...read.user.permissions, [right]: true } } };
     });
 
-const zone = () => screen.findByText(words.parts.dangerZone);
 const noZone = () => screen.queryByText(words.parts.dangerZone);
 
 describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
   const act = words.lists[kind].delete;
   const press = () => screen.findByRole('button', { name: act });
 
-  it('for the root: a danger zone at the page’s end with the one act, which asks once, names the record and says what stays', async () => {
+  it('for the root: the one act at the end of the head’s row, with no zone, which asks once, names the record and says what stays', async () => {
     atWidth('wide');
     const { api } = openApp(`/${kind}/${record.id}`, { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: record.name });
 
-    expect(await zone()).toBeTruthy();
+    expect((await press()).closest('[data-act="take"]')).toBeTruthy();
+    expect(noZone()).toBeNull();
     await user.click(await press());
 
     const dialog = await screen.findByRole('dialog', {
@@ -87,18 +87,27 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
     await waitFor(() => expect(api[call]).toHaveBeenCalledExactlyOnceWith(record.id, v));
   });
 
-  it('for a person without the right: no danger zone and no act', async () => {
+  it('for a person without the right: no danger zone and no act, from 768 and on a phone', async () => {
     atWidth('wide');
-    openApp(`/${kind}/${record.id}`, { language: 'vi', as: 'EMP-0001' });
+    const drawn = openApp(`/${kind}/${record.id}`, { language: 'vi', as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: record.name });
-    // the page is read: its sections' titles are drawn once it is whole
+    // the page is read: its card is drawn once it is whole
+    await waitFor(() => expect(document.querySelector('[data-part="record-facts"]')).toBeTruthy());
+
+    expect(noZone()).toBeNull();
+    expect(screen.queryByRole('button', { name: act })).toBeNull();
+    drawn.unmount();
+
+    atWidth('phone');
+    openApp(`/${kind}/${record.id}`, { language: 'vi', as: 'EMP-0001' });
+    // a phone's page is read once its sections are drawn
     await screen.findAllByRole('heading', { level: 3 });
 
     expect(noZone()).toBeNull();
     expect(screen.queryByRole('button', { name: act })).toBeNull();
   });
 
-  it('for a person who holds the right: the zone and the act are drawn', async () => {
+  it('for a person who holds the right: the act is drawn', async () => {
     atWidth('wide');
     openApp(`/${kind}/${record.id}`, {
       language: 'vi',
@@ -107,7 +116,6 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
     });
     await screen.findByRole('heading', { level: 2, name: record.name });
 
-    expect(await zone()).toBeTruthy();
     expect(await press()).toBeTruthy();
   });
 
@@ -174,8 +182,9 @@ describe('the products page’s delete with changes typed', () => {
       await screen.findByRole('textbox', { name: new RegExp(`^${words.lists.columns.name}`) }),
       ' mới',
     );
-    // the danger zone is one “Hoàn tác” away: it is not drawn while a box is open
+    // the delete is one “Hoàn tác” away: it is not drawn while a box is open
     expect(noZone()).toBeNull();
+    expect(screen.queryByRole('button', { name: words.lists.products.delete })).toBeNull();
     await user.click(screen.getByRole('button', { name: words.settings.undo }));
 
     await user.click(await screen.findByRole('button', { name: words.lists.products.delete }));

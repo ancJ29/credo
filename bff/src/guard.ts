@@ -12,6 +12,7 @@ export type Guard =
   | { kind: 'openInCompany'; why: string }
   | { kind: 'anyPerson'; why: string; renews?: (body: unknown) => boolean }
   | { kind: 'right'; rights: readonly [PermissionId, ...PermissionId[]] }
+  | { kind: 'step'; rights: readonly [PermissionId, ...PermissionId[]]; sees: PermissionId }
   | { kind: 'rootOnly' }
   | { kind: 'operatorOnly' };
 
@@ -35,6 +36,13 @@ export const right = (...rights: [PermissionId, ...PermissionId[]]): Guard => ({
   kind: 'right',
   rights,
 });
+/** A press that moves a record to a step, which a company's list may give to somebody else: whoever holds
+ * the right, as `right` lets; else whoever holds `sees`, and only where the company has a list at all.
+ * Who the step's list lets is asked once the body says which step (`mustPress`). */
+export const step = (
+  rights: PermissionId | readonly [PermissionId, ...PermissionId[]],
+  sees: PermissionId,
+): Guard => ({ kind: 'step', rights: typeof rights === 'string' ? [rights] : rights, sees });
 /** The company's root alone. */
 export const rootOnly: Guard = { kind: 'rootOnly' };
 /** A signed-in operator. */
@@ -80,6 +88,8 @@ export type GuardDeps = {
   signedIn: (request: FastifyRequest, options?: { renew?: boolean }) => Promise<SignedIn>;
   /** The operator the handle names, or a 401. */
   operatorSignedIn: (request: FastifyRequest) => Promise<OperatorOn>;
+  /** Whether the company has a list of who presses any step. */
+  limitsSteps: (request: FastifyRequest) => Promise<boolean>;
 };
 
 /** One step of a route's own `onRequest` or `preHandler`: async always, since Fastify waits for a
@@ -169,6 +179,17 @@ export function guardRoutes(app: FastifyInstance, deps: GuardDeps) {
           ...current,
         ];
         break;
+      case 'step': {
+        const mayAsk: Step = async (request) => {
+          const who = whoOf(request);
+          if (guard.rights.some((one) => can(who, one))) return;
+          // the lists are read only for who holds no right of the press
+          if (can(who, guard.sees) && (await deps.limitsSteps(request))) return;
+          throw forbidden();
+        };
+        before = [...company, asked(() => true), ...entered, mayAsk, ...current];
+        break;
+      }
       case 'rootOnly':
         before = [...company, asked(() => true), ...entered, must((who) => who.root), ...current];
         break;

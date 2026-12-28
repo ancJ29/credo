@@ -345,3 +345,69 @@ describe('the orders’ payment filter', () => {
     expect(keeps(sent(), { payment: ['unpaid'] })).toBe(false);
   });
 });
+
+describe('the orders a company that counts what it owes calls late (`owedLate`)', () => {
+  const past = '2026-12-17';
+  const owing = (over: object) =>
+    ({ state: 'confirmed', request: null, ...over }) as unknown as Order;
+  const filtered = (one: Order, criteria: Partial<OrderCriteria>, owed: boolean) =>
+    keepsOrder(one, { ...none, ...criteria }, DEFAULT_FLOW, today, () => false, owed);
+
+  // name, the order, late with the setting on, with no driver with it on, late with it off, with no driver with it off
+  it.each([
+    ['no note, the day to come or today', owing({ deliverOn: today }), false, true, false, true],
+    ['no note, the day passed', owing({ deliverOn: past }), true, true, false, true],
+    ['no note, no day', owing({}), false, true, false, true],
+    [
+      'a note lost, for today or later, the planned day passed',
+      owing({ deliverOn: past, dropped: { day: today } }),
+      false,
+      true,
+      false,
+      true,
+    ],
+    ['a note lost, its day passed', owing({ dropped: { day: past } }), true, true, false, true],
+    [
+      'a note lost before its day was kept',
+      owing({ deliverOn: past, dropped: {} }),
+      true,
+      true,
+      false,
+      true,
+    ],
+    [
+      'a note waiting, its day passed',
+      order('confirmed', { day: past, given: past }),
+      true,
+      false,
+      true,
+      false,
+    ],
+    [
+      'a note waiting, for today',
+      order('confirmed', { day: today, given: past }),
+      false,
+      false,
+      false,
+      false,
+    ],
+    [
+      'sent with a carrier',
+      owing({ deliverOn: past, outside: { how: 'carrier' } }),
+      false,
+      false,
+      false,
+      true,
+    ],
+    ['a draft', owing({ state: 'draft', deliverOn: past }), false, false, false, false],
+    ['done', owing({ state: 'fulfilled', deliverOn: past }), false, false, false, false],
+    ['cancelled', owing({ state: 'cancelled', deliverOn: past }), false, false, false, false],
+  ])('%s', (_name, one, late, noDriver, lateOff, noDriverOff) => {
+    expect(orderIsLate(one, today, true)).toBe(late);
+    expect(filtered(one, { late: true }, true)).toBe(late);
+    expect(filtered(one, { none: true }, true)).toBe(noDriver);
+    expect(orderIsLate(one, today)).toBe(lateOff);
+    expect(filtered(one, { late: true }, false)).toBe(lateOff);
+    expect(filtered(one, { none: true }, false)).toBe(noDriverOff);
+  });
+});

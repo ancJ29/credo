@@ -49,9 +49,9 @@ Each step is saved whole: order, request and stock change together or not at all
 
 | It may make its own | How |
 | --- | --- |
-| Its steps and rules | Under "Trạng thái và quy tắc" the owner adds named steps (in both languages) before an order or delivery is finished, says which may move to which, gives each step one of thirteen colours, and writes rules such as "when the delivery reaches this step, the order moves to that one". She also picks the step an order moves to when it is sent with a carrier, or none. Credo refuses a set that would stop orders. By default one rule runs: when the delivery is delivered, the order is delivered |
+| Its steps | Under "Quy trình đơn hàng" the owner reads one line, the order's steps and then the delivery's. She adds, renames, moves and removes steps of the shop's own (in both languages, at most 15) before the delivery, gives each step one of thirteen colours, names who may press it, and chooses whether the goods' leaving the shop is recorded. A step given to named people cannot be passed over by others |
 | Its step's colour and button | The colour shows on that step's badge wherever an order or a delivery shows. Each step may also name the button that brings a record to it ("Bắt đầu giao" for "Đang giao"); where none is named, the button reads "Chuyển sang" and the step's name. Credo's own buttons ("Tạo phiếu giao", "Báo đã giao", "Hủy đơn hàng") take the name the company gives them. A button takes its step's colour; a cancel stays plain to see as one, its question and last press red. The same button name on two steps of one kind is refused |
-| Where its goods are | At each step of an order: not set aside, "Giữ hàng" (set aside) or "Xuất kho" (out of the warehouse). A new company moves no stock until it turns this on |
+| Where its goods are | Under "Tồn kho" the owner turns on holding and deducting by order, then chooses when goods are held (at the confirm, from a step, or never) and when they leave the stock (as they leave the shop, or as the customer has them). A new company moves no stock until it turns this on |
 | Its own fields | On staff, customers and products: text, number, date or choice; on customers and products also several choices or a typed list. Not on orders |
 | Its rights | 24 rights over staff, settings, customers, products, orders, deliveries, prices and payments; without the price right a person is sent no price (whoever collects the cash still gets the sum to collect). They stack: company-wide, then department, then position, then person; the later wins. The owner holds all |
 | Who delivers, stock and the day's close | In the delivery settings the owner ticks which departments may be named as driver. "Quản lý tồn kho" and "Đối soát và chốt sổ ngày" are switches |
@@ -102,7 +102,7 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 
 - A list of every order not yet delivered waits for the order and delivery screens' round.
 - Marking a delivery delivered before its day is allowed for now, to be settled.
-- Before the first real company: production itself, not set up yet. Alarms, copies kept 30 days and putting one company back are built.
+- Before the first real company: production itself, not set up yet. Copies kept 30 days and putting one company back are built; a health check that tells somebody is not, and comes later.
 
 **Put aside by the owner's word:** showing where a driver is on a map; a trial order kept apart from real ones (the first order is a real one, kept like any other); design for weak phones.
 

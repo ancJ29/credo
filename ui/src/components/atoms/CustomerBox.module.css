@@ -10,12 +10,8 @@
 
 .top {
   display: flex;
-  align-items: center;
-  gap: var(--mantine-spacing-sm);
-}
-
-.whole {
   align-items: flex-start;
+  gap: var(--mantine-spacing-sm);
 }
 
 .letters {

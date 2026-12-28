@@ -1,31 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PICTURE_KINDS,
-  pictureKindSchema,
-  storedPictureSchema,
+  ALL_SHOWN,
+  changesHiddenGroup,
+  CREDO_COLOUR,
+  GROUP_FIELDS,
   isHexColour,
   languagesAreValid,
   logoIsValid,
   MAX_DESCRIPTION,
   MAX_FORMATTED_NAME,
   MAX_LOGO_BYTES,
-  tenantConfigSchema,
-  ALL_SHOWN,
-  SHOWN_GROUPS,
-  GROUP_FIELDS,
+  MAX_REASON,
+  MAX_REASONS,
+  PICTURE_KINDS,
+  pictureKindSchema,
+  pricesOn,
+  quantityPicksOf,
+  reasonsOf,
+  reconcileOn,
   SETTING_GROUP,
   SETTINGS,
-  changesHiddenGroup,
   settingsShownOf,
   settingsShownSchema,
-  pricesOn,
+  SHOWN_GROUPS,
+  slipOn,
+  speaksToType,
+  changesDriver,
+  owesLate,
+  repacksOnCorrect,
+  keepsUsualPlaces,
   STARTING_SETTINGS,
   STARTING_SHOWN,
-  reconcileOn,
-  stockOn,
   startingConfig,
-  CREDO_COLOUR,
+  stockOn,
+  storedPictureSchema,
+  tenantConfigSchema,
 } from './config';
+import { QUANTITY_MAX } from './numberText';
 import { storedOf } from './stored';
 
 describe('isHexColour', () => {
@@ -228,6 +239,92 @@ describe('The groups of its Settings a company is shown', () => {
   });
 });
 
+describe('the shop’s place', () => {
+  const base = { name: 'Hoa Sen', colour: '#3e618c', languages: ['vi'], defaultLanguage: 'vi' };
+  const shopPlace = { address: '12 Nguyễn Trãi', lat: 10.86, lng: 106.63 };
+
+  it('is an address with its point, both whole', () => {
+    expect(tenantConfigSchema.parse({ ...base, shopPlace }).shopPlace).toEqual(shopPlace);
+    for (const bad of [
+      { address: 'A', lat: 1 },
+      { address: '', lat: 1, lng: 1 },
+      { lat: 1, lng: 1 },
+      { ...shopPlace, lat: 91 },
+    ]) {
+      expect(tenantConfigSchema.safeParse({ ...base, shopPlace: bad }).success).toBe(false);
+    }
+  });
+
+  it('is no key of a company that set none', () => {
+    expect(Object.keys(tenantConfigSchema.parse(base))).not.toContain('shopPlace');
+    expect(Object.keys(startingConfig('Hoa Sen'))).not.toContain('shopPlace');
+  });
+});
+
+describe('the three rules of an order', () => {
+  const base = startingConfig('Hoa Sen');
+
+  it.each([
+    ['owedLate', owesLate],
+    ['repackOnCorrect', repacksOnCorrect],
+    ['usualPlaces', keepsUsualPlaces],
+  ] as const)('%s is off until the company ticks it, and an older record is read', (key, reads) => {
+    expect(reads(tenantConfigSchema.parse({ ...base, [key]: true }))).toBe(true);
+    expect(reads(tenantConfigSchema.parse({ ...base, [key]: false }))).toBe(false);
+    expect(reads(tenantConfigSchema.parse(base))).toBe(false);
+    expect(Object.keys(tenantConfigSchema.parse(base))).not.toContain(key);
+    expect(Object.keys(startingConfig('Hoa Sen'))).not.toContain(key);
+    expect(tenantConfigSchema.safeParse({ ...base, [key]: 'yes' }).success).toBe(false);
+  });
+});
+
+describe('the change of a note’s driver', () => {
+  const base = startingConfig('Hoa Sen');
+
+  it('is off until the company ticks it, and an older record is read', () => {
+    expect(changesDriver(tenantConfigSchema.parse({ ...base, changeDriver: true }))).toBe(true);
+    expect(changesDriver(tenantConfigSchema.parse({ ...base, changeDriver: false }))).toBe(false);
+    expect(changesDriver(tenantConfigSchema.parse(base))).toBe(false);
+    expect(Object.keys(tenantConfigSchema.parse(base))).not.toContain('changeDriver');
+    expect(Object.keys(startingConfig('Hoa Sen'))).not.toContain('changeDriver');
+    expect(tenantConfigSchema.safeParse({ ...base, changeDriver: 'yes' }).success).toBe(false);
+  });
+});
+
+describe('the paper slip', () => {
+  const base = startingConfig('Hoa Sen');
+
+  it('is off until the company ticks it, and keeps the phone of a tick taken off', () => {
+    const read = (deliverySlip: unknown) => tenantConfigSchema.parse({ ...base, deliverySlip });
+    expect(slipOn(read({ on: true }))).toBe(true);
+    expect(slipOn(read({ on: false, phone: '0907500001' }))).toBe(false);
+    expect(read({ on: false, phone: '0907500001' }).deliverySlip?.phone).toBe('0907500001');
+    expect(slipOn(tenantConfigSchema.parse(base))).toBe(false);
+    expect(Object.keys(tenantConfigSchema.parse(base))).not.toContain('deliverySlip');
+    expect(Object.keys(startingConfig('Hoa Sen'))).not.toContain('deliverySlip');
+  });
+
+  it('refuses a wrong phone', () => {
+    for (const phone of ['', '12345', '090750000123456']) {
+      const config = { ...base, deliverySlip: { on: true, phone } };
+      expect(tenantConfigSchema.safeParse(config).success, phone).toBe(false);
+    }
+  });
+});
+
+describe('speaking in place of typing', () => {
+  const base = { name: 'Hoa Sen', colour: '#3e618c', languages: ['vi'], defaultLanguage: 'vi' };
+
+  it('is on only where the company ticked it, and no key of one that never chose', () => {
+    expect(speaksToType(tenantConfigSchema.parse({ ...base, speakToType: true }))).toBe(true);
+    expect(speaksToType(tenantConfigSchema.parse({ ...base, speakToType: false }))).toBe(false);
+    expect(speaksToType(tenantConfigSchema.parse(base))).toBe(false);
+    expect(Object.keys(tenantConfigSchema.parse(base))).not.toContain('speakToType');
+    expect(Object.keys(startingConfig('Hoa Sen'))).not.toContain('speakToType');
+    expect(tenantConfigSchema.safeParse({ ...base, speakToType: 'yes' }).success).toBe(false);
+  });
+});
+
 describe('A save that changes a group the company is not shown', () => {
   const stored = tenantConfigSchema.parse({
     name: 'Hoa Sen',
@@ -244,8 +341,20 @@ describe('A save that changes a group the company is not shown', () => {
     expect(GROUP_FIELDS.languages).toEqual(['languages', 'defaultLanguage']);
     expect(GROUP_FIELDS.staff).toEqual([]);
     expect(GROUP_FIELDS.customers).toEqual([]);
-    expect(GROUP_FIELDS.orders).toEqual([]);
-    expect(GROUP_FIELDS.deliveries).toEqual([]);
+    expect(GROUP_FIELDS.orders).toEqual([
+      'cancelReasons',
+      'quantityPicks',
+      'owedLate',
+      'repackOnCorrect',
+      'usualPlaces',
+    ]);
+    expect(GROUP_FIELDS.deliveries).toEqual([
+      'failReasons',
+      'shopPlace',
+      'speakToType',
+      'changeDriver',
+      'deliverySlip',
+    ]);
     expect(GROUP_FIELDS.products).toEqual([]);
     expect(GROUP_FIELDS.prices).toEqual(['prices']);
     expect(GROUP_FIELDS.stock).toEqual(['stock']);
@@ -269,6 +378,16 @@ describe('A save that changes a group the company is not shown', () => {
       'prices',
       'stock',
       'reconcile',
+      'failReasons',
+      'cancelReasons',
+      'quantityPicks',
+      'shopPlace',
+      'speakToType',
+      'changeDriver',
+      'owedLate',
+      'repackOnCorrect',
+      'usualPlaces',
+      'deliverySlip',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
     expect(
@@ -398,5 +517,65 @@ describe('startingConfig', () => {
     expect(pricesOn({ ...base, prices: false })).toBe(false);
     expect(tenantConfigSchema.safeParse({ ...base, prices: false }).data?.prices).toBe(false);
     expect(tenantConfigSchema.safeParse({ ...base, prices: 'no' }).success).toBe(false);
+  });
+});
+
+describe.each(['failReasons', 'cancelReasons'] as const)('the company’s own list, %s', (field) => {
+  const taken = (reasons: string[]) =>
+    tenantConfigSchema.safeParse({ ...startingConfig('Acme'), [field]: reasons });
+
+  it('takes a list, each reason trimmed, at the most and the longest, and an empty one', () => {
+    expect(taken([' Sai hàng ', 'Kẹt xe']).data?.[field]).toEqual(['Sai hàng', 'Kẹt xe']);
+    const most = Array.from({ length: MAX_REASONS }, (_, at) => `Lý do ${at}`);
+    expect(taken(most).success).toBe(true);
+    expect(taken(['a'.repeat(MAX_REASON)]).success).toBe(true);
+    expect(taken([]).success).toBe(true);
+  });
+
+  it('refuses two alike whatever the case, too many, one too long and an empty one', () => {
+    expect(taken(['Kẹt xe', ' KẸT XE']).success).toBe(false);
+    expect(taken(Array.from({ length: MAX_REASONS + 1 }, (_, at) => `Lý do ${at}`)).success).toBe(
+      false,
+    );
+    expect(taken(['a'.repeat(MAX_REASON + 1)]).success).toBe(false);
+    expect(taken(['  ']).success).toBe(false);
+  });
+
+  it('reads the standard ones while none is saved, and the company’s own list once saved, an empty one too', () => {
+    expect(startingConfig('Acme')).not.toHaveProperty(field);
+    expect(reasonsOf(undefined, ['Khách vắng'])).toEqual(['Khách vắng']);
+    expect(reasonsOf(['Sai hàng'], ['Khách vắng'])).toEqual(['Sai hàng']);
+    expect(reasonsOf([], ['Khách vắng'])).toEqual([]);
+  });
+});
+
+describe('the company’s ready numbers of a quantity', () => {
+  const base = startingConfig('Acme');
+  const taken = (quantityPicks: unknown) =>
+    tenantConfigSchema.safeParse({ ...base, quantityPicks });
+
+  it('offers none by default, and a settings record stored before the setting is still read', () => {
+    expect(base).not.toHaveProperty('quantityPicks');
+    const read = tenantConfigSchema.parse(base);
+    expect(Object.keys(read)).not.toContain('quantityPicks');
+    expect(quantityPicksOf(read)).toEqual([]);
+    expect(storedOf(tenantConfigSchema).parse(base)).not.toHaveProperty('quantityPicks');
+  });
+
+  it('reads them from the smallest, at most six, an empty list too', () => {
+    expect(quantityPicksOf(taken([1000, 10, 100, 20, 50, QUANTITY_MAX]).data!)).toEqual([
+      10,
+      20,
+      50,
+      100,
+      1000,
+      QUANTITY_MAX,
+    ]);
+    expect(taken([]).success).toBe(true);
+  });
+
+  it('refuses a seventh, one twice, a part, one under 1 or above the most, and a word', () => {
+    for (const bad of [[1, 2, 3, 4, 5, 6, 7], [10, 10], [2.5], [0], [QUANTITY_MAX + 1], ['10']])
+      expect(taken(bad).success).toBe(false);
   });
 });

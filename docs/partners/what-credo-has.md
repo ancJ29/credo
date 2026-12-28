@@ -36,7 +36,6 @@ These work behind the scenes, with nothing for you to click. The page [can we ta
 - **Power cuts.** A save the system confirmed is on the disk, so a machine that loses power keeps it.
 - **A sign-in used from another device is ended.** Both browsers land on the sign-in page.
 - **A slow store.** A call that waits too long ends with a plain "try again" instead of a bare error.
-- **An alarm in our Slack channel** on ridge, the day an entry of the activity log could not be saved. The change itself stands.
 
 ## Check a piece yourself, without code
 

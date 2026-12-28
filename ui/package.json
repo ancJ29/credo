@@ -24,6 +24,7 @@
     "i18next": "catalog:",
     "idb-keyval": "catalog:",
     "jsqr": "catalog:",
+    "maplibre-gl": "catalog:",
     "qrcode.react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

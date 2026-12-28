@@ -15,7 +15,7 @@ const WORDS = {
     save: 'Save',
     again: 'Again',
   },
-  archive: { confirm: 'Archive {{name}}', plain: 'Archive' },
+  archive: { confirm: 'Archive {{name}}', plain: 'Archive', who: 'Mai' },
   perm: { group: 'Their own permissions', archive: 'Archive a person', allow: 'Allow' },
   missing: { none: 1 },
 };
@@ -395,6 +395,18 @@ describe('a scene’s steps', () => {
     await expect(
       runSteps(document.body, [{ press: 'archive.confirm' }], WORDS, QUICK),
     ).rejects.toThrow('found no button, link or choice named “Archive ”');
+  });
+
+  it('fill a word’s {{name}} by another key’s words, in the scene’s own language', async () => {
+    draw();
+
+    await runSteps(
+      document.body,
+      [{ press: 'archive.confirm', keys: { name: 'archive.who' } }],
+      WORDS,
+      QUICK,
+    );
+    expect(out()).toBe('confirm');
   });
 
   it('press a control by its own words when the step says they are not a key', async () => {

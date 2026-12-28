@@ -4,7 +4,8 @@
  * Pure: a slot from 0 to 99 says it.
  */
 
-/** The open steps of the default flow, in the order an order moves through them: Mới, Đã xác nhận, Có hàng, Đã gửi. */
+/** The open steps of the default flow, in the order an order moves through them: Mới, Đã xác nhận, Có hàng, Đã gửi.
+ * The last is the delivery note's: the order reads so once its driver has started. */
 const OPEN_STEPS = ['confirmed', 'accepted', 'ready', 'shipped'] as const;
 export type OpenStep = (typeof OPEN_STEPS)[number];
 
@@ -22,6 +23,10 @@ export function fateOfSlot(slot: number): OpenFate {
   return { status: OPEN_STEPS[slot % (given ? 4 : 3)], given, urgent: slot % 5 === 0 };
 }
 
-/** The presses that bring a confirmed order (at Mới) to a step: Đã xác nhận, then Có hàng, then Đã gửi. */
+/** The presses on the order that bring a confirmed order (at Mới) to a step: Đã xác nhận, then Có hàng. "Đã gửi"
+ * is pressed on its delivery note (`started`). */
 export const movesTo = (status: OpenStep): OpenStep[] =>
-  OPEN_STEPS.slice(1, OPEN_STEPS.indexOf(status) + 1);
+  OPEN_STEPS.slice(1, OPEN_STEPS.indexOf(status) + 1).filter((step) => !started(step));
+
+/** Whether an order at this step has a delivery note its driver has started. */
+export const started = (status: OpenStep): boolean => status === 'shipped';

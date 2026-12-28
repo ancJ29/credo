@@ -27,14 +27,18 @@ const delivered = {
 const title = (number: string) => words.orders.requestTitle.replace('{{number}}', number);
 
 /** What only the page has: its way back to the list. The quick view's title reads as the page's, so a test never waits for that. */
-const onPage = () => screen.findByRole('link', { name: words.reconcile.back });
+const onPage = async () =>
+  within(await screen.findByRole('main')).findByRole('link', { name: words.reconcile.back });
 /** The link of a note: a table's own number (a tablet's list), or a row's whole line, which holds the number. */
 const numberOf = (request: { number: string }) =>
   screen.findByRole('link', { name: new RegExp(request.number) });
 /** The press of a card of the driver's own list: the whole row, a link to the page. */
-const cardOf = async (request: { number: string }) => {
+const cardOf = async (request: { number: string }, { dated = false } = {}) => {
   await screen.findAllByTestId('driver-card');
-  return screen.getByText(request.number).closest<HTMLElement>('[data-testid="driver-card"]')!;
+  // a row of an earlier day says its day too, the dot ending the number's piece
+  return screen
+    .getByText(dated ? `${request.number} ·` : request.number)
+    .closest<HTMLElement>('[data-testid="driver-card"]')!;
 };
 const sheetOf = async (request: { number: string }) =>
   within(await screen.findByRole('dialog', { name: title(request.number) }));
@@ -53,7 +57,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     expect(sheet.getByText(words.orders.state.waiting)).toBeTruthy();
     expect(
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual([words.orders.sentTitle, words.orders.customer, words.orders.lines]);
+    ).toEqual([words.orders.tabInfo, words.orders.customer, words.orders.lines]);
     expect(sheet.getByText(waiting.order.number)).toBeTruthy();
     expect(sheet.getByText(codeOfCustomer(waiting.customer))).toBeTruthy();
     const rows = sheet.getAllByRole('listitem');
@@ -73,7 +77,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     expect(sheet.getAllByText(words.orders.state.delivered)).toHaveLength(2);
     expect(
       sheet.getByText(
-        `${minuteOf(delivered.deliveredAt, 'vi')}, ${dayOf(delivered.deliveredAt, 'vi')}`,
+        `${minuteOf(delivered.deliveredAt, 'vi')} · ${dayOf(delivered.deliveredAt, 'vi')}`,
       ),
     ).toBeTruthy();
     await user.click(sheet.getByRole('button', { name: words.parts.openPage }));
@@ -141,6 +145,8 @@ describe('a driver’s day, whose rows open the page and no panel', () => {
 
 describe('the deliveries’ quick view, from “Giao hàng của tôi”', () => {
   it('opens a waiting card as a panel whose foot leads to the page where the driver delivers', async () => {
+    // a tablet: it has the panel, and the driver’s page too (a PC is told it is a phone’s)
+    atWidth('rows');
     const { api } = openApp('/my-deliveries', { as: 'EMP-0005', language: 'vi' });
     await user.click(await cardOf(waiting));
 
@@ -154,26 +160,40 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
   });
 
   it('leads a delivered card to its own page by “Mở trang đầy đủ”', async () => {
+    atWidth('rows');
     openApp('/my-deliveries?tab=delivered', { as: 'EMP-0005', language: 'vi' });
     await user.click(await cardOf(delivered));
 
     const sheet = await sheetOf(delivered);
     expect(sheet.queryByRole('button', { name: words.myDeliveries.open })).toBeNull();
     await user.click(sheet.getByRole('button', { name: words.parts.openPage }));
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
+    ).toBeTruthy();
   });
 
   it('opens an earlier day’s waiting one on its own day’s page', async () => {
+    // a tablet: it has the panel, and the driver’s page too (a PC is told it is a phone’s)
+    atWidth('rows');
     const old = { ...waiting, day: addDays(DEMO_TODAY, -2) };
     openApp(`/my-deliveries`, {
       as: 'EMP-0005',
       language: 'vi',
       override: (spied) => holdRequests(spied, [old]),
     });
-    await user.click(await cardOf(old));
+    await user.click(await cardOf(old, { dated: true }));
     await user.click((await sheetOf(old)).getByRole('button', { name: words.myDeliveries.open }));
 
     expect(await screen.findByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
+  });
+
+  it('has no press at its foot on a PC, where the driver’s page is refused', async () => {
+    openApp('/my-deliveries', { as: 'EMP-0005', language: 'vi' });
+    await user.click(await cardOf(waiting));
+
+    const sheet = await sheetOf(waiting);
+    expect(sheet.queryByRole('button', { name: words.myDeliveries.open })).toBeNull();
+    expect(sheet.queryByRole('button', { name: words.parts.openPage })).toBeNull();
   });
 
   it('opens the page at once on a phone, with no panel', async () => {

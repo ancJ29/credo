@@ -21,9 +21,16 @@ import {
   type Numbering,
   type StaffSwitches,
 } from './fields';
-import { checkFlow, type FlowConfig, type FlowProblem } from './flow-config';
-import { FLOW_KINDS } from './kinds';
+import type { FlowConfig } from './flow-config';
+import { checkLine, lineSchema, type Line, type LineProblem } from './line';
 import { type SetupList } from './list-setup';
+import {
+  PRESS_LIMITS,
+  type SaveClientPressesRequest,
+  stepKeySchema,
+  stepsOf,
+  unaskedSteps,
+} from './presses';
 import {
   PERMISSIONS,
   commonLayer,
@@ -39,9 +46,10 @@ import {
   type StaffSetup,
   type StaffUnit,
 } from './staff';
+import { storedOf } from './stored';
 import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } from './wire';
 
-/** The settings a file brings, laid over the company's own: a file that names no choice about prices, about stock, about reconciling, or no mark letters (one written before the
+/** The settings a file brings, laid over the company's own: a file that names no choice about prices, about stock, about reconciling, no reasons for a delivery not made or a cancelled order, no ready numbers of a quantity, no shop's place, no paper slip, no choice about speaking in place of typing, or no mark letters (one written before the
  * choice, or by a company that had made none) leaves the company's as it is. */
 export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): TenantConfig => {
   const kept: Partial<TenantConfig> = {
@@ -49,6 +57,36 @@ export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): Tenan
     ...(file.stock === undefined && held.stock !== undefined ? { stock: held.stock } : {}),
     ...(file.reconcile === undefined && held.reconcile !== undefined
       ? { reconcile: held.reconcile }
+      : {}),
+    ...(file.failReasons === undefined && held.failReasons !== undefined
+      ? { failReasons: held.failReasons }
+      : {}),
+    ...(file.cancelReasons === undefined && held.cancelReasons !== undefined
+      ? { cancelReasons: held.cancelReasons }
+      : {}),
+    ...(file.quantityPicks === undefined && held.quantityPicks !== undefined
+      ? { quantityPicks: held.quantityPicks }
+      : {}),
+    ...(file.shopPlace === undefined && held.shopPlace !== undefined
+      ? { shopPlace: held.shopPlace }
+      : {}),
+    ...(file.speakToType === undefined && held.speakToType !== undefined
+      ? { speakToType: held.speakToType }
+      : {}),
+    ...(file.changeDriver === undefined && held.changeDriver !== undefined
+      ? { changeDriver: held.changeDriver }
+      : {}),
+    ...(file.owedLate === undefined && held.owedLate !== undefined
+      ? { owedLate: held.owedLate }
+      : {}),
+    ...(file.repackOnCorrect === undefined && held.repackOnCorrect !== undefined
+      ? { repackOnCorrect: held.repackOnCorrect }
+      : {}),
+    ...(file.usualPlaces === undefined && held.usualPlaces !== undefined
+      ? { usualPlaces: held.usualPlaces }
+      : {}),
+    ...(file.deliverySlip === undefined && held.deliverySlip !== undefined
+      ? { deliverySlip: held.deliverySlip }
       : {}),
     ...(file.markLetters === undefined && held.markLetters !== undefined
       ? { markLetters: held.markLetters }
@@ -60,9 +98,10 @@ export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): Tenan
 /** The name a settings file gives its own kind, so another file is never read as one. */
 export const SETTINGS_FILE_FORMAT = 'credo-settings';
 /** The version of the settings file's shape, the one that is read. */
-export const SETTINGS_FILE_VERSION = 4;
-/** The versions of the file's shape that are read: version 3 is the same without the statuses and rules, which a file leaves out. */
-const READ_VERSIONS: readonly unknown[] = [3, SETTINGS_FILE_VERSION];
+export const SETTINGS_FILE_VERSION = 5;
+/** The versions of the file's shape that are read. A file of 3 or 4 is read where it holds no statuses; one with
+ * the old statuses (`flow`) is refused by that name, never converted. */
+const READ_VERSIONS: readonly unknown[] = [3, 4, SETTINGS_FILE_VERSION];
 
 /** A department or position as the file carries it: its name and what it may do, never its id, `extra` or a person. */
 export type FileUnit = { name: string; permissions: PermissionLayer };
@@ -83,10 +122,20 @@ export type ClientConfiguration = {
   numbering: Numbering;
   customerFields: CustomField[];
   productFields: CustomField[];
-  /** The company's statuses, moves and rules, whole: the default for a company that set none. */
-  flow: FlowConfig;
+  /** An order's own fields; a file of a company with none holds no part. */
+  orderFields: CustomField[];
+  /** A delivery note's own fields, as the orders'. */
+  deliveryFields: CustomField[];
+  /** The company's line of order and delivery steps, whole: credo's default for a company that set none. */
+  line: Line;
+  /** Who presses each limited step; absent for a company that limits none. */
+  presses?: FilePresses;
   pictures: FilePictures;
 };
+
+/** Who presses each limited step as the file carries it: the names of its departments, and never a person. A step
+ * given to people alone names none, which lets the owner alone. */
+export type FilePresses = Record<string, string[]>;
 /** The name of one part of the file. */
 export type FilePart = keyof ClientConfiguration;
 /** The parts, in the order the file writes them and the problems are listed in. */
@@ -101,7 +150,10 @@ export const FILE_PARTS = [
   'numbering',
   'customerFields',
   'productFields',
-  'flow',
+  'orderFields',
+  'deliveryFields',
+  'line',
+  'presses',
   'pictures',
 ] as const satisfies readonly FilePart[];
 
@@ -109,6 +161,8 @@ export const FILE_PARTS = [
 export const LIST_FIELD_PARTS = {
   customerFields: 'customers',
   productFields: 'products',
+  orderFields: 'orders',
+  deliveryFields: 'deliveries',
 } as const satisfies Partial<Record<FilePart, SetupList>>;
 /** The name of one such part. */
 export type ListFieldPart = keyof typeof LIST_FIELD_PARTS;
@@ -132,13 +186,15 @@ const TICK_PARTS = {
   staffSwitches: { schema: staffSwitchesSchema, keys: Object.keys(staffSwitchesSchema.shape) },
 } as const;
 
+/** A record of names in one order, whatever order its names were held in. */
+const byName = <T>(record: Record<string, T>): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 /** A unit as the file carries it: its name and its permissions, the keys sorted so the same unit is the same bytes. */
 const fileUnitOf = ({ name, permissions }: FileUnit): FileUnit => ({
   name,
-  permissions: Object.fromEntries(
-    Object.entries(permissions)
-      .filter(([, allowed]) => allowed !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  permissions: byName(
+    Object.fromEntries(Object.entries(permissions).filter(([, allowed]) => allowed !== undefined)),
   ),
 });
 
@@ -206,12 +262,14 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
     const held = parts[part];
     if (held) file[part] = customFieldsSchema.parse(held);
   }
-  if (parts.flow) {
-    // As held, a field or a goods word this version does not know with it (the strict schema would throw on it, and the
-    // file would not open after a release is taken back); the import's own check refuses it, naming what it does not know.
-    const { kinds, rules, ...unknown } = parts.flow;
-    file.flow = { kinds, rules, ...unknown };
+  // no field, no part: a company with none writes the file it always wrote
+  for (const part of ['orderFields', 'deliveryFields'] as const) {
+    if (parts[part]?.length) file[part] = customFieldsSchema.parse(parts[part]);
   }
+  // by the reading the line is stored by: the schema's order, and no line the app holds is refused
+  if (parts.line) file.line = storedOf(lineSchema).parse(parts.line);
+  // no list, no part: a company that limits no step writes the file it always wrote
+  if (parts.presses && Object.keys(parts.presses).length > 0) file.presses = byName(parts.presses);
   if (parts.pictures) {
     const held = parts.pictures;
     file.pictures = Object.fromEntries(
@@ -227,7 +285,7 @@ export const settingsFileName = (company: string): string => `${company}-setting
 /** The largest settings file the import reads, in bytes: far above what the parts make (`MAX_CUSTOM_FIELDS` own fields with their options are the most). */
 export const SETTINGS_FILE_MAX_BYTES = 256 * 1024;
 
-/** What is wrong with a file, one problem to tell. `missing` and `invalid` name the part and its item, a setting, a group, a method or a staff record's item (an `invalid` with no item is a part that is no object; an `invalid` text setting whose value is no text at all says `notText`); `unknown` names the key that is none and the part it is in, none for a key beside the parts; `item` is the entry of a list part (a unit or an own field), counted from 1, that its schema refuses, or the one past the most a list may hold; `twice` a name (a key, for own fields) that a list holds more than once; `numbering` a numbering the save would refuse; `picture` a picture's line that is no address in credo for its own kind (an outside URL, a host, another kind's path, no version); `pictureGone` a picture the file names that the client it names no longer holds at that version (found by the page, never by the file's own read); `fieldKey` an own field whose key the app keeps for itself; `storedTwice` a name that a file's unit would match in a list where the client holds it twice, `heldTwice` a name the client holds twice that the file does not name (the save's staff step would refuse it), and `fieldsMost` the own fields the file would make with the client's, over the most a save takes (both found by the page against the client's setup); `methodsNone` is every sign-in method off; `flow` the statuses and rules that the check refuses, with its reason and where; `version` holds what the file says its version is, as text. */
+/** What is wrong with a file, one problem to tell. `missing` and `invalid` name the part and its item, a setting, a group, a method or a staff record's item (an `invalid` with no item is a part that is no object; an `invalid` text setting whose value is no text at all says `notText`); `unknown` names the key that is none and the part it is in, none for a key beside the parts; `item` is the entry of a list part (a unit or an own field), counted from 1, that its schema refuses, or the one past the most a list may hold; `twice` a name (a key, for own fields) that a list holds more than once; `numbering` a numbering the save would refuse; `picture` a picture's line that is no address in credo for its own kind (an outside URL, a host, another kind's path, no version); `pictureGone` a picture the file names that the client it names no longer holds at that version (found by the page, never by the file's own read); `fieldKey` an own field whose key the app keeps for itself; `storedTwice` a name that a file's unit would match in a list where the client holds it twice, `heldTwice` a name the client holds twice that the file does not name (the save's staff step would refuse it), and `fieldsMost` the own fields the file would make with the client's, over the most a save takes (both found by the page against the client's setup); `methodsNone` is every sign-in method off; `line` the line of steps that the check refuses, with its reason and where; `version` holds what the file says its version is, as text. */
 export type SettingsFileProblem =
   | { kind: 'not-json' }
   | { kind: 'not-settings' }
@@ -245,7 +303,10 @@ export type SettingsFileProblem =
   | { kind: 'heldTwice'; part: FilePart; name: string }
   | { kind: 'fieldsMost'; count: number; most: number; part?: FilePart }
   | { kind: 'methodsNone' }
-  | { kind: 'flow'; problem: FlowProblem; at: string };
+  | { kind: 'pressStep'; step: string }
+  | { kind: 'pressGiven'; step: string }
+  | { kind: 'pressDepartment'; step: string; name: string }
+  | { kind: 'line'; problem: LineProblem; at: string };
 
 /** A file read: the code of the company it was copied from and the parts it holds, as the saves' own schemas read them (a part left out is not held); or every problem it holds. */
 export type SettingsFileRead =
@@ -360,12 +421,29 @@ function readPictures(value: unknown): { data?: FilePictures; problems: Settings
   return problems.length > 0 ? { problems } : { data, problems };
 }
 
-/** The statuses and rules part read by the check the operator's save makes: the config, or the one thing it refuses and where. */
-function readFlow(value: unknown): { data?: FlowConfig; problems: SettingsFileProblem[] } {
-  const checked = checkFlow(FLOW_KINDS, value);
+/** The line read by the check the save makes: the line, or the one thing it refuses and where. */
+function readLine(value: unknown): { data?: Line; problems: SettingsFileProblem[] } {
+  const checked = checkLine(value);
   return 'problem' in checked
-    ? { problems: [{ kind: 'flow', problem: checked.problem, at: checked.at }] }
-    : { data: checked.flow, problems: [] };
+    ? { problems: [{ kind: 'line', problem: checked.problem, at: checked.at }] }
+    : { data: checked.line, problems: [] };
+}
+
+const filePressesSchema = z
+  .record(stepKeySchema, z.array(nameSchema).max(PRESS_LIMITS.departments))
+  .refine((presses) => Object.keys(presses).length <= PRESS_LIMITS.steps);
+
+/** Who presses, read: each step's departments by name, each once. */
+function readFilePresses(value: unknown): { data?: FilePresses; problems: SettingsFileProblem[] } {
+  const parsed = filePressesSchema.safeParse(value);
+  return parsed.success
+    ? {
+        data: Object.fromEntries(
+          Object.entries(parsed.data).map(([step, names]) => [step, [...new Set(names)]]),
+        ),
+        problems: [],
+      }
+    : { problems: [{ kind: 'invalid', part: 'presses' }] };
 }
 
 /** The keys a file may hold. */
@@ -456,11 +534,13 @@ export function readSettingsFile(text: string): SettingsFileRead {
             )
           : part === 'pictures'
             ? readPictures(file[part])
-            : part === 'flow'
-              ? readFlow(file[part])
-              : part in LIST_FIELD_PARTS
-                ? readOwnFields(part, file[part])
-                : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
+            : part === 'line'
+              ? readLine(file[part])
+              : part === 'presses'
+                ? readFilePresses(file[part])
+                : part in LIST_FIELD_PARTS
+                  ? readOwnFields(part, file[part])
+                  : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
     problems.push(...read.problems);
     if (read.data !== undefined) {
       // A group the file does not name is no answer of the file's: the schema's default for it is dropped.
@@ -609,4 +689,84 @@ export function picturesAgainst(
     } else problems.push({ kind: 'pictureGone', picture, company: from.code });
   }
   return { rows, problems };
+}
+
+type Departments = readonly { id?: string | undefined; name: string }[];
+/** A company's lists as far as a file reads them: the steps limited, each with its departments. */
+type ByDepartment = Record<string, { departments: string[] }>;
+
+/** A company's lists as its file writes them: the steps its statuses hold, in order, each with the names of its
+ * departments as they are now. None where no step is limited. The step a give lands on is left out, its own
+ * list being asked by nothing (`unaskedStep`). */
+export function filePressesOf(
+  presses: ByDepartment,
+  departments: Departments,
+  flow: FlowConfig,
+): FilePresses | undefined {
+  const steps = stepsOf(flow);
+  const unasked = unaskedSteps(flow);
+  const held = Object.keys(presses)
+    .filter((step) => steps.has(step) && !unasked.has(step))
+    .sort();
+  if (held.length === 0) return undefined;
+  return Object.fromEntries(
+    held.map((step) => [
+      step,
+      departments
+        .filter(({ id }) => id !== undefined && presses[step].departments.includes(id))
+        .map(({ name }) => name),
+    ]),
+  );
+}
+
+/** What keeps a file's lists out of a company, told before anything is saved: a step its statuses (the file's,
+ * else its own) lack, the step a give lands on (its list is the note's first step's), a department that neither the file nor the company holds, and more limited steps than a
+ * company may have. */
+export function pressesProblems(
+  file: FilePresses | undefined,
+  {
+    stored,
+    departments,
+    flow,
+  }: { stored: ByDepartment; departments: Departments; flow: FlowConfig },
+): SettingsFileProblem[] {
+  if (!file) return [];
+  const steps = stepsOf(flow);
+  const names = new Set(departments.map(({ name }) => name));
+  const unasked = unaskedSteps(flow);
+  const problems = Object.entries(file).flatMap(([step, listed]): SettingsFileProblem[] => {
+    if (!steps.has(step)) return [{ kind: 'pressStep', step }];
+    if (unasked.has(step)) return [{ kind: 'pressGiven', step }];
+    return listed
+      .filter((name) => !names.has(name))
+      .map((name) => ({ kind: 'pressDepartment', step, name }));
+  });
+  const limited = new Set([...Object.keys(stored), ...Object.keys(file)]).size;
+  return limited > PRESS_LIMITS.steps
+    ? [...problems, { kind: 'invalid', part: 'presses' }]
+    : problems;
+}
+
+/** A file's lists laid over a company's, by departments alone: a step the file names takes its departments, by
+ * the company's ids; every other step keeps its own. The people a step names or leaves out are not said here:
+ * whoever saves this keeps them (`withKeptPeople`). */
+export function mergePresses(
+  file: FilePresses,
+  stored: ByDepartment,
+  departments: Departments,
+): SaveClientPressesRequest['presses'] {
+  type Sent = SaveClientPressesRequest['presses'][string];
+  const kept = Object.entries(stored).map(([step, list]): [string, Sent] => [
+    step,
+    { departments: list.departments },
+  ]);
+  const named = Object.entries(file).map(([step, names]): [string, Sent] => [
+    step,
+    {
+      departments: departments.flatMap(({ id, name }) =>
+        id !== undefined && names.includes(name) ? [id] : [],
+      ),
+    },
+  ]);
+  return Object.fromEntries([...kept, ...named]);
 }

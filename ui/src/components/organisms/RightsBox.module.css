@@ -19,6 +19,11 @@
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
 }
 
+/* A tick with no neighbour takes the whole row, rather than break beside an empty half. */
+.twoColumns > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 /* A tick, with the dot at its upper right where this level sets it differently from the level above. */
 .tick {
   position: relative;

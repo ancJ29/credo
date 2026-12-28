@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEMO_GIVEN_CONFIG,
   DEMO_OWN_STATUSES,
   DEMO_PREPARED,
   DEMO_WAREHOUSE,
@@ -10,9 +11,9 @@ import {
 import { type FlowPress, type FlowResult, flowKey, run, statusOf } from './flow';
 import { checkFlow, type FlowConfig, type FlowKinds, type FlowRecord } from './flow-config';
 import type { GoodsChange } from './flow-goods';
+import { DEFAULT_LINE, flowOfLine } from './line';
 import { FLOW_KINDS } from './kinds';
-import { demoKindOf } from './demo-kinds';
-import { BARE_FLOW, DEFAULT_FLOW, givenAt, officeDelivers, outsideSentAt } from './orders-flow';
+import { BARE_FLOW, DEFAULT_FLOW, givenAt, outsideSentAt } from './orders-flow';
 
 type World = Map<string, { kind: string; record: FlowRecord }>;
 
@@ -102,7 +103,7 @@ describe('the flow engine on the default config', () => {
       id: 'O1',
       state: 'confirmed',
       request: null,
-      dropped: { number: 'GH-00001' },
+      dropped: { number: 'GH-00001', day: '2026-12-02' },
       lines: LINES,
     });
     expect(recordOf(next, 'request', 'D1').state).toBe('cancelled');
@@ -126,7 +127,7 @@ describe('the flow engine on the default config', () => {
     );
     expect(recordOf(dropped, 'order', 'O1')).toMatchObject({
       request: null,
-      dropped: { number: 'GH-00001', reason: 'Khách vắng' },
+      dropped: { number: 'GH-00001', reason: 'Khách vắng', day: '2026-12-02' },
     });
     const both = after(
       world,
@@ -264,7 +265,7 @@ describe("the flow engine on a company's own statuses", () => {
       id: 'O1',
       state: 'confirmed',
       request: null,
-      dropped: { number: 'GH-00001' },
+      dropped: { number: 'GH-00001', day: '2026-12-02' },
       lines: LINES,
       goods: 'held',
     });
@@ -468,6 +469,73 @@ describe('the flow engine refuses a whole press', () => {
     const alone = worldOf(['request', delivery('waiting')]);
     const result = run(FLOW_KINDS, { kinds: {}, rules: [] }, alone, [cancelDelivery(alone)]);
     expect(result).toMatchObject({ writes: [{ kind: 'request' }], moved: [], passed: [] });
+  });
+});
+
+describe('the flow engine on a change that names where it lands (repack)', () => {
+  const LINE_FLOW = flowOfLine(DEFAULT_LINE);
+  const to = { status: 'confirmed', rule: 'r' };
+  const change = (world: World, on: typeof to | undefined = to): FlowPress => ({
+    kind: 'order',
+    id: 'O1',
+    touch: recordOf(world, 'order', 'O1'),
+    to: on,
+  });
+  const by = (world: World, config: FlowConfig, ...presses: FlowPress[]) =>
+    after(world, run(FLOW_KINDS, config, world, presses));
+  const withNote = (status: string, from: string) =>
+    worldOf(
+      ['order', { ...order('confirmed', null, status), request: { id: 'D1', from } }],
+      ['request', delivery('waiting')],
+    );
+
+  it('goes two steps back in one go, told with its rule; a change that names none keeps the step; a step of another stage is refused', () => {
+    const world = worldOf(['order', order('confirmed', null, 'ready')]);
+    const done = run(FLOW_KINDS, LINE_FLOW, world, [change(world)]);
+    expect(done).toMatchObject({
+      moved: [{ id: 'O1', from: 'ready', to: 'confirmed', rule: 'r' }],
+    });
+    expect(recordOf(after(world, done), 'order', 'O1')).not.toHaveProperty('status');
+    const kept = run(FLOW_KINDS, LINE_FLOW, world, [
+      { kind: 'order', id: 'O1', touch: recordOf(world, 'order', 'O1') },
+    ]);
+    expect(kept).toMatchObject({ moved: [] });
+    expect(recordOf(after(world, kept), 'order', 'O1')).toMatchObject({ status: 'ready' });
+    expect(
+      run(FLOW_KINDS, LINE_FLOW, world, [change(world, { status: 'cancelled', rule: 'r' })]),
+    ).toEqual({ refused: { reason: 'stage', at: 'order/O1' } });
+  });
+
+  it('leaves a waiting note where it is, so that cancelled it leaves the order at its first step, and at the packed one if packed again', () => {
+    const back = by(withNote('ready', 'ready'), LINE_FLOW, change(withNote('ready', 'ready')));
+    expect(recordOf(back, 'order', 'O1').request).toEqual({ id: 'D1' });
+    expect(recordOf(back, 'request', 'D1')).toEqual(delivery('waiting'));
+    const first = recordOf(by(back, LINE_FLOW, cancelDelivery(back)), 'order', 'O1');
+    expect(first).toMatchObject({ state: 'confirmed', request: null });
+    expect(first).not.toHaveProperty('status');
+    const packed = by(
+      back,
+      LINE_FLOW,
+      { kind: 'order', id: 'O1', move: 'accepted' },
+      { kind: 'order', id: 'O1', move: 'ready' },
+    );
+    expect(recordOf(by(packed, LINE_FLOW, cancelDelivery(packed)), 'order', 'O1')).toMatchObject({
+      status: 'ready',
+      request: null,
+    });
+  });
+
+  it('takes back an order whose give has a step of its own', () => {
+    const flow = flowOfLine({
+      ...DEFAULT_LINE,
+      given: { ...DEFAULT_LINE.given, order: { word: { vi: 'Đã giao tài', en: 'Given' } } },
+    });
+    const start = withNote('given', 'ready');
+    const back = by(start, flow, change(start));
+    expect(recordOf(back, 'order', 'O1')).not.toHaveProperty('status');
+    expect(recordOf(by(back, flow, cancelDelivery(back)), 'order', 'O1')).not.toHaveProperty(
+      'status',
+    );
   });
 });
 
@@ -1362,7 +1430,7 @@ describe('a press that names the status its stage is left at', () => {
 });
 
 describe('the flow engine on a company whose give lands on a step', () => {
-  const cloth = demoKindOf('cloth')!.flow!.config;
+  const cloth = DEMO_GIVEN_CONFIG;
   const given = (world: World, from?: string): FlowPress => ({
     kind: 'order',
     id: 'O1',
@@ -1395,15 +1463,37 @@ describe('the flow engine on a company whose give lands on a step', () => {
     expect(recordOf(done, 'order', 'O1')).toMatchObject({ state: 'fulfilled' });
   });
 
-  it('office-delivered#2: only a company that turns it on lets the office report a delivery, the cloth shop does, a company with none does not', () => {
-    expect(officeDelivers(cloth)).toBe(true);
-    expect(officeDelivers(DEMO_WAREHOUSE)).toBe(false);
-    expect(officeDelivers(DEFAULT_FLOW)).toBe(false);
-    expect(officeDelivers(BARE_FLOW)).toBe(false);
-  });
-
   it('given-status#4: a company with none gives no status, and an order with no given step keeps the carrier’s own rule', () => {
     expect(givenAt(DEMO_WAREHOUSE)).toBeUndefined();
     expect(outsideSentAt(cloth)).toBe('on-the-way');
+  });
+});
+
+describe('a status of a company’s own before the confirm, which a line cannot say', () => {
+  it('own-statuses#8: moves a draft inside its stage, and the confirm clears the status', () => {
+    const config: FlowConfig = {
+      kinds: {
+        order: {
+          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
+          moves: [['draft', 'checked']],
+        },
+      },
+      rules: [],
+    };
+    const world = worldOf(['order', { id: 'O1', state: 'draft', request: null, lines: [] }]);
+    const moved = after(
+      world,
+      run(FLOW_KINDS, config, world, [{ kind: 'order', id: 'O1', move: 'checked' }]),
+    );
+    const checked = recordOf(moved, 'order', 'O1');
+    expect(checked).toMatchObject({ state: 'draft', status: 'checked' });
+    const done = after(
+      moved,
+      run(FLOW_KINDS, config, moved, [
+        { kind: 'order', id: 'O1', button: 'confirm', next: checked },
+      ]),
+    );
+    expect(recordOf(done, 'order', 'O1')).toMatchObject({ state: 'confirmed' });
+    expect(recordOf(done, 'order', 'O1')).not.toHaveProperty('status');
   });
 });

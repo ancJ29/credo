@@ -1,0 +1,104 @@
+import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { draw } from '../../tests/render';
+import { DICTIONARIES } from '../i18n';
+import { slipOf } from '../slip';
+import { SlipPaper } from './SlipPaper';
+
+const words = DICTIONARIES.vi;
+const note = DEMO_DELIVERIES.find((one) => one.day === DEMO_TODAY && one.state === 'waiting')!;
+const paper = (prices: boolean) =>
+  draw(
+    <SlipPaper
+      shop={{ name: 'Shop', logo: null, address: undefined, phone: undefined, language: 'vi' }}
+      slips={[
+        slipOf(note, {
+          fields: { order: [], note: [] },
+          codeOf: (line) => line.code,
+          language: 'vi',
+          prices,
+          collects: true,
+        }),
+      ]}
+    />,
+  );
+const number = (value: number) => new Intl.NumberFormat('vi').format(value);
+
+describe('the paper slip', () => {
+  it('writes each line’s price and amount only for who sees prices, the money to collect and both places to sign for all', () => {
+    const priced = paper(true);
+    expect(screen.getByRole('columnheader', { name: words.slip.price })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: words.slip.amount })).toBeTruthy();
+    expect(screen.getAllByText(number(note.lines[0].amount!))).toHaveLength(1);
+    priced.unmount();
+
+    paper(false);
+    expect(screen.queryByRole('columnheader', { name: words.slip.price })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: words.slip.amount })).toBeNull();
+    expect(screen.queryByText(number(note.lines[0].amount!))).toBeNull();
+    expect(screen.getByText(new RegExp(`^${words.orders.collectTotal}: `))).toBeTruthy();
+    expect(screen.getByText(words.slip.giver)).toBeTruthy();
+    expect(screen.getByText(words.slip.receiver)).toBeTruthy();
+  });
+
+  it('heads it with the shop as far as it is set, names the picks, and drops a logo that fails', () => {
+    const slip = slipOf(note, {
+      fields: { order: [], note: [] },
+      codeOf: (line) => line.code,
+      language: 'vi',
+      prices: true,
+      collects: true,
+    });
+    const drawn = draw(
+      <SlipPaper
+        shop={{
+          name: 'Shop',
+          logo: 'data:,',
+          address: '1 Lê Lợi',
+          phone: '0907500001',
+          language: 'vi',
+        }}
+        slips={[
+          {
+            ...slip,
+            total: 5000,
+            collect: 0,
+            lines: [{ ...slip.lines[0], picks: ['Màu: đỏ'] }],
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('1 Lê Lợi')).toBeTruthy();
+    expect(screen.getByText('Màu: đỏ')).toBeTruthy();
+    expect(
+      screen.getByText(`${words.orders.collectTotal}: ${words.myDeliveries.noCollect}`),
+    ).toBeTruthy();
+    expect(screen.getByText(words.orders.money.replace('{{amount}}', number(5000)))).toBeTruthy();
+    fireEvent.error(drawn.container.querySelector('img')!);
+    expect(drawn.container.querySelector('img')).toBeNull();
+    expect(screen.getByText('Shop')).toBeTruthy();
+  });
+
+  it('writes the company’s own fields under who it goes to, and leaves empty a price a line lacks', () => {
+    const slip = slipOf(note, {
+      fields: { order: [], note: [] },
+      codeOf: (line) => line.code,
+      language: 'vi',
+      prices: true,
+      collects: false,
+    });
+    const [{ price: _price, amount: _amount, ...line }] = slip.lines;
+    draw(
+      <SlipPaper
+        shop={{ name: 'Shop', logo: null, address: undefined, phone: undefined, language: 'vi' }}
+        slips={[{ ...slip, fields: [{ key: 'f', label: 'Cổng', value: 'B2' }], lines: [line] }]}
+      />,
+    );
+
+    expect(screen.getByText('Cổng: B2')).toBeTruthy();
+    const cells = screen.getAllByRole('cell').map((cell) => cell.textContent);
+    expect(cells.slice(-2)).toEqual(['', '']);
+  });
+});

@@ -16,33 +16,69 @@ const zone = async () =>
     'section',
   ) as HTMLElement;
 
-describe('the danger zone on a person’s page', () => {
-  it('the root sees the card on the profile tab, with the lock row named and worded as the old app draws it', async () => {
-    open('EMP-0006');
-    await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
+/** "⋯" of the head's row, opened: from 768 several dangerous acts all stand in it, red. */
+const menu = async () => {
+  await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
+  return within(await screen.findByRole('menu'));
+};
+const titled = (name: string) => screen.findByRole('heading', { level: 2, name });
+const lock = () => screen.queryByRole('button', { name: words.person.switchOff });
 
-    const card = within(await zone());
+/** A phone's zone is folded: its acts are there once its title is pressed. */
+const unfolded = async () => {
+  const card = await zone();
+  await user.click(within(card).getByRole('button', { name: words.parts.dangerZone }));
+  await within(card).findByRole('button', { name: words.person.switchOff });
+  return within(card);
+};
+
+describe('the danger zone on a person’s page', () => {
+  it('on a phone the root sees the card on the profile tab, with the lock row named and worded as the old app draws it', async () => {
+    atWidth('phone');
+    open('EMP-0006');
+    await titled('Đặng Hoài Nam');
+
+    const card = await unfolded();
     expect(card.getByText(words.person.switchOff)).toBeTruthy();
     expect(card.getByText(words.person.lockLine)).toBeTruthy();
     expect(card.getByRole('button', { name: words.person.switchOff })).toBeTruthy();
   });
 
-  it('a person allowed to lock but not the root sees the card too', async () => {
-    open('EMP-0006', { as: 'EMP-0001' });
-    await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-
-    expect(within(await zone()).getByRole('button', { name: words.person.switchOff })).toBeTruthy();
-  });
-
-  it('a person who may not lock sees no card', async () => {
-    open('EMP-0006', { as: 'EMP-0004' });
-    await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
+  it('from 768 the root’s lock and delete stand in "⋯", with no zone and neither on the row', async () => {
+    open('EMP-0006');
+    await titled('Đặng Hoài Nam');
 
     expect(screen.queryByRole('heading', { name: words.parts.dangerZone })).toBeNull();
-    expect(screen.queryByRole('button', { name: words.person.switchOff })).toBeNull();
+    expect(lock()).toBeNull();
+    const held = await menu();
+    expect(held.getByRole('menuitem', { name: words.person.switchOff })).toBeTruthy();
+    expect(held.getByRole('menuitem', { name: words.person.delete })).toBeTruthy();
   });
 
-  it('is drawn on the profile tab alone, and is hidden while the details are edited', async () => {
+  it('a person allowed to lock but not the root has the lock on the row, alone', async () => {
+    open('EMP-0006', { as: 'EMP-0001' });
+    await titled('Đặng Hoài Nam');
+
+    expect(lock()).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.delete })).toBeNull();
+  });
+
+  it('a person who may not lock sees no act that takes away, at a phone and from 768', async () => {
+    for (const width of ['phone', 'wide'] as const) {
+      atWidth(width);
+      const drawn = open('EMP-0006', { as: 'EMP-0004' });
+      await titled('Đặng Hoài Nam');
+
+      expect(screen.queryByRole('heading', { name: words.parts.dangerZone })).toBeNull();
+      expect(lock()).toBeNull();
+      expect(screen.queryByRole('button', { name: words.person.delete })).toBeNull();
+      expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+      drawn.unmount();
+    }
+  });
+
+  it('on a phone is drawn on the profile tab alone, and is hidden while the details are edited', async () => {
+    atWidth('phone');
     open('EMP-0006');
     await zone();
 
@@ -54,6 +90,15 @@ describe('the danger zone on a person’s page', () => {
     expect(screen.queryByRole('heading', { name: words.parts.dangerZone })).toBeNull();
   });
 
+  it('from 768 is out of reach while the details are edited', async () => {
+    open('EMP-0006', { as: 'EMP-0001' });
+    await titled('Đặng Hoài Nam');
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    expect(screen.queryByRole('heading', { name: words.parts.dangerZone })).toBeNull();
+    expect(lock()).toBeNull();
+  });
+
   it('is the last card of the tab on a phone, as of the right column', async () => {
     atWidth('phone');
     open('EMP-0006');
@@ -63,29 +108,30 @@ describe('the danger zone on a person’s page', () => {
     expect(sections.at(-1)).toBe(card);
   });
 
-  it('a locked person has no lock row and the header offers to unlock; the root’s card holds the delete row alone', async () => {
+  it('a locked person has no lock and the row offers to unlock; the root’s delete stands alone on it', async () => {
     open('EMP-0008');
-    await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
+    await titled('Hoàng Gia Huy');
 
-    const card = within(await zone());
-    expect(card.queryByRole('button', { name: words.person.switchOff })).toBeNull();
-    expect(card.getByRole('button', { name: words.person.delete })).toBeTruthy();
+    expect(lock()).toBeNull();
+    expect(screen.getByRole('button', { name: words.person.delete })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.person.switchOn })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
   });
 
-  it('a person allowed to lock, viewing a locked person, has no card and the header offers to unlock', async () => {
+  it('a person allowed to lock, viewing a locked person, has nothing that takes away and the row offers to unlock', async () => {
     open('EMP-0008', { as: 'EMP-0001' });
-    await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
+    await titled('Hoàng Gia Huy');
 
     expect(screen.queryByRole('heading', { name: words.parts.dangerZone })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.delete })).toBeNull();
     expect(screen.getByRole('button', { name: words.person.switchOn })).toBeTruthy();
   });
 
-  it('the lock row opens the confirm, worded as a lock', async () => {
+  it('the lock in "⋯" opens the confirm, worded as a lock', async () => {
     open('EMP-0006');
-    await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
+    await titled('Đặng Hoài Nam');
 
-    await user.click(within(await zone()).getByRole('button', { name: words.person.switchOff }));
+    await user.click((await menu()).getByRole('menuitem', { name: words.person.switchOff }));
 
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByText(new RegExp(words.person.switchOffTitle))).toBeTruthy();

@@ -5,6 +5,7 @@ import {
   type DayCopy,
   type HeldCopies,
   markedVersion,
+  orderFieldsVersion,
   personalVersion,
   type PriceSight,
   recordKeys,
@@ -17,6 +18,7 @@ import type { TenantStorage } from './records';
 import { readListFields } from './list-setup';
 import { CUSTOMER_LIST, PRODUCT_LIST } from './lists';
 import { ordersOf } from './orders';
+import { ROUND_LIST } from './rounds';
 import { STOCK_LIST } from './stock';
 import { STAFF_LIST, staffPeople } from './staff-list';
 import { readSetup } from './staff-records';
@@ -26,17 +28,21 @@ import { READ_TOGETHER, readWhole, sizeOf, type WholeList } from './whole';
  * guard's own for a staff member) that one, else one read of the settings record. */
 type SetupOf = () => Promise<Awaited<ReturnType<typeof readSetup>>>;
 
+/** Who a copy is read for, where its data differs by the reader (`list-fields`). */
+type Reader = Parameters<typeof readListFields>[1];
 /** What a kind of copy is made from, by the names the store gives tags of; its version now from those
  * tags, in their order (`''` for a record not there), the BFF's build and, for the staff's, the setup
  * read; and its data at them. */
 type Versioned = {
   names: (tenantId: string) => string[];
   version: (tags: string[], build: string, setup: SetupOf) => string | Promise<string>;
-  data: (storage: TenantStorage, tags: string[], setup: SetupOf) => Promise<object>;
+  data: (storage: TenantStorage, tags: string[], setup: SetupOf, reader: Reader) => Promise<object>;
   /** Whether the list holds money, so that its version tells who is sent every price from who is not. */
   priced?: true;
   /** Whether the list holds people's personal items, so that its version tells who is sent them from who is not. */
   personal?: true;
+  /** Whether the list holds orders, so that its version tells who is sent their own fields from who is not. */
+  ordered?: true;
 };
 /** A list kept whole is one record, and its version the record's tag. */
 const whole = <R extends { id: string }>(list: WholeList<R>, priced?: true): Versioned => ({
@@ -63,12 +69,13 @@ const STAFF: Versioned = {
   },
 };
 /** The own fields of the lists, for everybody who signs in: made from the settings record alone, so its
- * version is that record's tag (a colour saved sends it again, a few KB) and its data one read of it.
+ * version is that record's tag (a colour saved sends it again, a few KB) and its data one read of it; the
+ * lists of who presses are read for `reader`, the person asking.
  * A part that does not parse fails this copy alone. */
 const LIST_FIELDS: Versioned = {
   names: (tenantId) => [recordKeys.tenant(tenantId).settings],
   version: ([tag]) => tag,
-  data: async (storage) => await readListFields(storage),
+  data: async (storage, _tags, _setup, reader) => await readListFields(storage, reader),
 };
 const WHOLE = {
   staff: STAFF,
@@ -76,9 +83,10 @@ const WHOLE = {
   products: whole(PRODUCT_LIST, true),
   stock: whole(STOCK_LIST),
   'list-fields': LIST_FIELDS,
+  rounds: whole(ROUND_LIST),
 };
 const DAYS: Record<DayCopy, (day: string) => Versioned> = {
-  orders: (day) => whole(ordersOf(day), true),
+  orders: (day) => ({ ...whole(ordersOf(day), true), ordered: true }),
   deliveries: (day) => whole(deliveriesOf(day), true),
   'closed-days': (day) => whole(closedDaysOf(day), true),
 };
@@ -113,15 +121,20 @@ export function toldVersion(
     sight,
     sent,
     personalSent = true,
+    ordered = false,
+    fieldsSent = true,
   }: {
     priced?: boolean;
     personal?: boolean;
     sight: PriceSight;
     sent: boolean;
     personalSent?: boolean;
+    ordered?: boolean;
+    fieldsSent?: boolean;
   },
 ) {
-  const money = priced ? markedVersion(version, sight) : version;
+  const priceMarked = priced ? markedVersion(version, sight) : version;
+  const money = ordered ? orderFieldsVersion(priceMarked, fieldsSent) : priceMarked;
   const marked = personal ? personalVersion(money, personalSent) : money;
   return { version: sent ? marked : withheldVersion(marked), withheld: !sent };
 }
@@ -135,11 +148,15 @@ export async function copyNow(
   name: CopyName,
   build: string,
   handed?: Awaited<ReturnType<typeof readSetup>>,
+  reader: Reader = null,
 ) {
   const { names, version, data } = versionedOf(name);
   const setup = setupOnce(storage, handed);
   const tags = await storage.tags(names(storage.tenantId));
-  return { version: await version(tags, build, setup), data: () => data(storage, tags, setup) };
+  return {
+    version: await version(tags, build, setup),
+    data: () => data(storage, tags, setup, reader),
+  };
 }
 
 /** The most text of copies one answer holds: what a Lambda may send is 6 MB, and the text is sealed and
@@ -160,6 +177,8 @@ export async function movedOf(
   sight: PriceSight = 'prices',
   sentTo: SentTo = EVERYBODY,
   personalSent = true,
+  reader: Reader = null,
+  fieldsSent = true,
 ): Promise<Pick<CopiesReply, 'moved' | 'left'> & { faults: Map<CopyName, unknown> }> {
   const asked = (Object.keys(held) as CopyName[]).map((name) => {
     const versioned = versionedOf(name);
@@ -189,6 +208,8 @@ export async function movedOf(
       sight,
       sent: sentTo(name),
       personalSent,
+      ordered: versioned.ordered,
+      fieldsSent,
     });
     return held[name] === told.version
       ? []
@@ -198,7 +219,7 @@ export async function movedOf(
             version: told.version,
             // A copy kept from the person is read as empty: no list is read for it.
             data: async () =>
-              told.withheld ? WITHHELD_DATA : await versioned.data(storage, tags, setup),
+              told.withheld ? WITHHELD_DATA : await versioned.data(storage, tags, setup, reader),
           },
         ];
   });

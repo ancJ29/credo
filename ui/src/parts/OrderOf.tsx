@@ -1,45 +1,48 @@
 import {
   can,
   correctable,
-  FLOW_KINDS,
-  statusOf,
-  statusTurn,
+  dayCopy,
+  madeOn,
   orderDayOf,
-  phoneShown,
   type EmployeeDoc,
   type Language,
   orderOpen,
+  type SavedOrder,
 } from '@credo/shared';
 import { useOrderOf } from './useOrderOf';
+import { orderIsLate } from '../orderFilter';
 import { useTranslation } from 'react-i18next';
-import { Box, Text } from '@mantine/core';
-import { IconCalendarEvent, IconCopy, IconPencil, IconPhone } from '@tabler/icons-react';
+import { Box, Group, Text } from '@mantine/core';
+import { IconCopy, IconPencil } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
 import { type SendChoice } from './OrderSend';
 import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
-import { orderCallHref, OrderStatusRow, useReopenAct } from './OrderSteps';
-import { Dialog } from '../components/organisms/Dialog';
-import { customerPathFor } from './personPaths';
-import { putOrder } from '../copies';
+import { OrderStatusRow, useReopenAct } from './OrderSteps';
+import { useBackAct } from './StatusMoves';
+import { deliveryPathFor } from './personPaths';
+import { putDoc, putOrder } from '../copies';
 import { NoteMark } from '../components/atoms/NoteMark';
-import { PersonName } from '../components/atoms/PersonName';
+import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
-import { textIn } from '../listSheet';
-import { CustomerReturn } from './CustomerReturn';
+import { mayReturnOf, useCustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
-import { OrderCorrected } from './CorrectedNotice';
-import { DeliveryDayMove } from './DeliveryDayMove';
+import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
+import { UnsavedEdit } from './UnsavedOrders';
+import { linesAndNoteAlone } from './useTypedOrder';
 import { PaymentTag } from './OrderPayments';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
+import { useWide } from '../useWide';
 import { NotThere } from './NotThere';
 import { SaveMessage, type RecordOutcome } from '../components/organisms/SaveMessage';
 import { type EditAct } from '../components/molecules/RecordActs';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { useListFields } from '../listFields';
+import { useOwnWindow } from './RecordOwn';
 import { OrderHead } from './OrderHead';
 import { shownDay } from '../day';
 import { seesPrices } from '../sees';
@@ -99,18 +102,17 @@ function AddingPerson({ page, choice }: { page: PageProps; choice: SendChoice })
 /** The page of an order whose id is one, its day read from it. */
 export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }) {
   const { t } = useTranslation();
+  const wide = useWide();
   const {
     client,
     copy,
     doc,
     done,
     editor,
-    canceller,
+    presses,
     words,
     stateWord,
-    turns,
     held,
-    confirmFirst,
     phone,
     tablet,
     money,
@@ -126,8 +128,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     setCorrecting,
     askedCorrect,
     setAskedCorrect,
-    movingDay,
-    setMovingDay,
     asking,
     setAsking,
     editing,
@@ -137,8 +137,25 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     onTheirs,
     urgent,
     outside,
+    rowsAt,
+    kept,
     save,
   } = useOrderOf(page, id, day);
+  // The delivery's day is changed beside the day, in the information tab: the window and its message are the page's.
+  const dayMove = useDayMove(page, copy.live ?? null, (current) =>
+    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
+  );
+
+  // The order's own values are changed in a window of the page's, on any order not cancelled; a draft's are boxes of its form.
+  const ownFields = useListFields('orders', page).fields;
+  const ownWindow = useOwnWindow(page, {
+    fields: ownFields,
+    record: doc && { v: doc.v, extra: doc.record.extra },
+    may: editor && doc !== null && !['draft', 'cancelled'].includes(doc.record.state),
+    write: (extra, version) => page.api.saveOrderFields(id, { version, extra }),
+    onSaved: (saved: SavedOrder) => putOrder(client, saved),
+    onTheirs,
+  });
 
   const navigate = useNavigate();
   // Whoever may create orders may copy this one: the new order's form opens filled from it.
@@ -152,9 +169,53 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       ]
     : [];
   const mayCorrect = doc !== null && editor && correctable(doc.record, copy.live?.record);
+  // An open correction goes when the order can no longer be changed: a delivery not read yet locks nothing.
+  const correctLocked = !(
+    doc !== null &&
+    editor &&
+    correctable(doc.record, copy.live?.record ?? { state: 'waiting' })
+  );
+  // A draft's form, kept while something typed stands in it, even once the order is no draft any more.
+  const keptForm = !correcting && (drafting ? !phone || editing : typed);
+  // An edit that came back: a draft's form takes it, a confirmed order's correction its lines and note.
+  const mayGoOn = drafting || (!correctLocked && !!kept.kept && linesAndNoteAlone(kept.kept));
+  const unsavedEdit = doc && kept.came && kept.kept && !correcting && !(phone && keptForm) && (
+    <UnsavedEdit
+      page={page}
+      at={kept.kept.at}
+      subject={t('orders.sendSubject', {
+        number: doc.record.number,
+        name: doc.record.customer.name,
+      })}
+      locked={!mayGoOn && !keptForm}
+      // a draft's kept edit on an order confirmed since: it cannot go on, and the order is still put right
+      confirmed={mayCorrect}
+      onGoOn={
+        !mayGoOn || keptForm
+          ? undefined
+          : drafting
+            ? () => record.edit(true)
+            : () => setAskedCorrect((was) => was + 1)
+      }
+      onLetGo={() => {
+        kept.drop();
+        record.restart();
+      }}
+    />
+  );
   const mayMoveDay = editor && !!copy.live;
-  const call = doc ? orderCallHref(doc) : undefined;
-  const reopen = useReopenAct(page, doc, editor);
+  const reopen = useReopenAct(page, doc);
+  const returns = useCustomerReturn(page, doc, (saved) => putOrder(client, saved), onTheirs);
+  const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
+  // the step before is a menu act too, pressed at once
+  const back = useBackAct(
+    page,
+    'order',
+    doc,
+    (status) => page.api.moveOrderStatus(doc!.record.id, { version: doc!.v, status }),
+    stored,
+    onTheirs,
+  );
   // "Chuyển về nháp" is a menu act at every width, after the copy.
   const reopenActs = reopen
     ? [
@@ -165,10 +226,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         },
       ]
     : [];
-  // The acts after the copy, at every width: the correction and the delivery's day.
-  const orderActs = [
-    ...copyAct,
-    ...(mayCorrect
+  // "Sửa đơn" leads the menu; then, at every width, the copy, the move back and the reopen.
+  const correctActs =
+    mayCorrect && !(typed && !drafting)
       ? [
           {
             label: t('orders.correct'),
@@ -176,28 +236,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             onClick: () => setAskedCorrect((was) => was + 1),
           },
         ]
-      : []),
-    ...(mayMoveDay
-      ? [
-          {
-            label: t('orders.moveDay'),
-            icon: <IconCalendarEvent size={ICON_SIZES.button} />,
-            onClick: () => setMovingDay(true),
-          },
-        ]
-      : []),
-    ...reopenActs,
-  ];
-  // The call is a phone's act alone.
-  const callActs = call
-    ? [
-        {
-          label: t('staff.call'),
-          icon: <IconPhone size={ICON_SIZES.button} />,
-          onClick: () => window.location.assign(call),
-        },
-      ]
-    : [];
+      : [];
+  const orderActs = [...copyAct, ...back.acts, ...reopenActs];
   const edit: EditAct | undefined = drafting
     ? {
         editing,
@@ -208,7 +248,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       }
     : undefined;
 
-  // The "⋯" menu: the copy, the correction, the day and the move back to draft at every width; a phone adds the edit of a draft first, and the call last.
+  // The "⋯" menu: the copy, the correction and the move back to draft at every width; a phone adds the edit of a draft first.
   const menuActs = phone
     ? [
         ...(edit && !edit.editing
@@ -220,57 +260,66 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               },
             ]
           : []),
+        ...correctActs,
         ...(urgent.act
-          ? [{ label: urgent.act.word, icon: urgent.act.icon, onClick: urgent.act.onPress }]
+          ? [
+              {
+                label: urgent.act.word,
+                icon: urgent.act.icon,
+                onClick: urgent.act.onPress,
+                disabled: urgent.act.disabled,
+              },
+            ]
           : []),
         ...orderActs,
-        ...callActs,
       ]
-    : orderActs;
+    : [...correctActs, ...orderActs];
 
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
-  // Where a company confirms first, a confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
+  // A confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
   const otherMain =
     doc !== null &&
-    (correcting ||
-      (doc.record.state === 'confirmed' &&
-        doc.record.request !== null &&
-        opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
-      (editor &&
-        (doc.record.state === 'draft' ||
-          (doc.record.state === 'confirmed' &&
-            doc.record.request === null &&
-            doc.record.outside === undefined &&
-            !confirmFirst))));
+    ((doc.record.state === 'confirmed' &&
+      doc.record.request !== null &&
+      opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' }, wide)) ||
+      (doc.record.state === 'draft' && presses.may({ press: 'confirm' }, doc.record)));
 
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
   const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);
-  // the department whose turn the order's status is reads the mark away; anybody where no turn is set
-  const mayRead =
-    doc !== null &&
-    (statusTurn(words.flow, 'order', statusOf(FLOW_KINDS, words.flow, 'order', doc.record)) ===
-      undefined ||
-      turns.isMine(doc.record));
-  const seenMain = doc?.record.corrected !== undefined && mayRead && !otherMain && !backMain;
 
-  const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
+  // The one act the "⋯" menu would hold stands with the order's other presses: in the status row; on a delivered order
+  // beside "Khách trả hàng"; on a cancelled one under its box.
+  const lone = menuActs.length === 1 && !correcting ? menuActs[0] : undefined;
+  // From 768 every act stands in the head's one row, so the lone one is there too.
+  const lonePlace = !phone
+    ? 'row'
+    : doc && mayReturnOf(page.user, doc.record)
+      ? 'return'
+      : doc?.record.state === 'cancelled' && !keptForm
+        ? 'box'
+        : 'row';
+  const lonePress = lone && lonePlace !== 'row' && (
+    <ActionButton meaning="other" icon={lone.icon} onClick={lone.onClick}>
+      {lone.label}
+    </ActionButton>
+  );
 
   // Every status button of the order in one row, at the top of the page under the customer's line, at every width.
   const statusRow = doc && (
     <OrderStatusRow
-      key={`moves:${doc.v}`}
+      key={`moves:${rowsAt}`}
       page={page}
       doc={doc}
       steps={steps}
       choice={choice}
-      unsaved={typed}
-      plain={correcting}
-      filled={!otherMain && !backMain && !seenMain}
-      confirmFirst={confirmFirst}
-      mayEdit={editor}
-      mayCancel={canceller}
+      inline={!phone}
+      unsaved={typed && drafting}
+      filled={!otherMain && !backMain}
       urgent={phone ? undefined : urgent.act}
+      lone={lonePlace === 'row' ? lone : undefined}
       outside={outside}
+      back={back}
+      says={urgent.says}
       asking={asking}
       onAsk={setAsking}
       onDone={stored}
@@ -278,26 +327,38 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     />
   );
 
-  // The take-away ("Hủy") is the page's last part, after the tabs and their open panel, at every width.
+  // The take-away ("Hủy"): a phone's last part, after the tabs and their open panel; from 768 at the end of the acts' row.
   const cancelRow = doc && (
     <OrderStatusRow
-      key={`cancel:${doc.v}`}
+      key={`cancel:${rowsAt}`}
       part="cancel"
+      inline={!phone}
       page={page}
       doc={doc}
       steps={steps}
       choice={choice}
-      unsaved={typed}
-      plain={correcting}
+      unsaved={typed && drafting}
       filled={false}
       asking={asking}
       onAsk={setAsking}
-      confirmFirst={confirmFirst}
-      mayEdit={editor}
-      mayCancel={canceller}
       onDone={stored}
       onTheirs={onTheirs}
     />
+  );
+
+  const toDriver = doc?.record.state === 'confirmed' && doc.record.request && (
+    <OpenToDeliver page={page} request={{ ...doc.record.request, state: 'waiting' }} />
+  );
+  // From 768 the head holds every act in one row: the steps', the press to the driver's page, the return, "⋯", the take-away.
+  const acts = phone ? (
+    statusRow
+  ) : (
+    <>
+      {statusRow}
+      <div data-act="press">{toDriver}</div>
+      <div data-act="press">{returns.press}</div>
+      {cancelRow}
+    </>
   );
 
   return (
@@ -307,64 +368,72 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           {t('orders.orderNotThere')}
         </NotThere>
       ) : (
-        <Box maw={tablet ? 640 : undefined}>
+        // a tablet holds a draft's form and the correction to a column; the order read takes the page's width
+        <Box maw={tablet && (keptForm || correcting) ? 640 : undefined}>
           <PageShell
             title={t('orders.orderTitle', { number: doc.record.number })}
             back={{ href: '/orders', children: t('orders.back') }}
             head={
-              <OrderHead
-                number={t('orders.orderTitle', { number: doc.record.number })}
-                code={doc.record.number}
-                status={doc.record.state}
-                statusWord={words.of('order', doc.record)}
-                statusColour={words.colourOf('order', doc.record)}
-                statusIcon={words.iconOf('order', doc.record)}
-                facts={[
-                  shownDay(orderDayOf(doc.record), i18n.language as Language),
-                  ...(seesPrices(page.user) && doc.record.total !== undefined
-                    ? [money(doc.record.total)]
-                    : []),
-                ].join(' · ')}
-                menu={
-                  menuActs.length > 0 ? (
-                    <ActionMenu label={t('person.moreActs')} acts={menuActs} />
-                  ) : undefined
-                }
-                customer={{
-                  name: doc.record.customer.name,
-                  to: customerPathFor(page.user, doc.record.customer),
-                  reach: [
-                    phoneShown(textIn(doc.record.customer.extra['phone'])),
-                    textIn(doc.record.customer.extra['address']),
-                  ]
-                    .filter((one) => one !== '')
-                    .join(' · '),
-                }}
-                back={{
-                  href: '/orders',
-                  children: t('orders.back'),
-                  parent: t('nav.orders'),
-                }}
-                stopEdit={
-                  phone && editing && drafting ? (
-                    <ActionButton meaning="quiet" onClick={() => record.edit(false)}>
-                      {t('person.stopEdit')}
-                    </ActionButton>
-                  ) : undefined
-                }
-                tags={
-                  <>
-                    {doc.record.urgent === true && orderOpen(doc.record) && (
-                      <NoteMark kind="urgent" />
-                    )}
-                    {held ? (
-                      <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>
-                    ) : null}
-                    <PaymentTag order={doc.record} />
-                  </>
-                }
-                buttons={statusRow}
-              />
+              // from 768 what comes under the acts stands as far from them as under a note's
+              <Box mb={phone ? undefined : 'xs'}>
+                <OrderHead
+                  number={t('orders.orderTitle', { number: doc.record.number })}
+                  code={doc.record.number}
+                  status={doc.record.state}
+                  statusWord={words.of('order', doc.record)}
+                  statusColour={words.colourOf('order', doc.record)}
+                  statusIcon={words.iconOf('order', doc.record)}
+                  // from 768 the day stands in the card, and the total in the goods' table
+                  facts={
+                    phone
+                      ? [
+                          shownDay(orderDayOf(doc.record), i18n.language as Language),
+                          ...(seesPrices(page.user) && doc.record.total !== undefined
+                            ? [money(doc.record.total)]
+                            : []),
+                        ].join(' · ')
+                      : ''
+                  }
+                  menu={
+                    menuActs.length > 1 && !correcting ? (
+                      <ActionMenu label={t('person.moreActs')} acts={menuActs} />
+                    ) : undefined
+                  }
+                  back={{
+                    href: '/orders',
+                    children: t('orders.back'),
+                    parent: t('nav.orders'),
+                  }}
+                  stopEdit={
+                    phone && editing && drafting ? (
+                      <ActionButton
+                        meaning="quiet"
+                        onClick={() => {
+                          kept.drop();
+                          record.edit(false);
+                        }}
+                      >
+                        {t('person.stopEdit')}
+                      </ActionButton>
+                    ) : undefined
+                  }
+                  tags={
+                    <>
+                      {page.owedLate && orderIsLate(doc.record, page.today(), true) && (
+                        <NoteMark kind="late" />
+                      )}
+                      {doc.record.urgent === true && orderOpen(doc.record) && (
+                        <NoteMark kind="urgent" />
+                      )}
+                      {held ? (
+                        <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>
+                      ) : null}
+                      <PaymentTag order={doc.record} />
+                    </>
+                  }
+                  buttons={correcting ? undefined : acts}
+                />
+              </Box>
             }
             card={{
               words: doc.record.customer.name,
@@ -384,12 +453,22 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               </Text>
             )}
             <CopyFailed failed={copy.checkFailed} />
-            {done && (
+            {/* a cancel is said by the badge and the box under the head */}
+            {done && done.what !== 'cancelled' && (
               <FormMessage kind="success">
-                {t(`orders.done.${done.what}`, {
-                  number: doc.record.request?.number,
-                  step: words.of('order', done.record) ?? stateWord(done.record.state),
-                })}
+                <NamedIn
+                  quiet
+                  sentence={t(`orders.done.${done.what}`, {
+                    number: NAME_MARK,
+                    step: words.of('order', done.record) ?? stateWord(done.record.state),
+                  })}
+                  name={doc.record.request?.number ?? ''}
+                  to={
+                    (done.what === 'given' || done.what === 'sent') && doc.record.request
+                      ? deliveryPathFor(page.user, doc.record.request.id)
+                      : undefined
+                  }
+                />
               </FormMessage>
             )}
             {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
@@ -398,41 +477,41 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               detail={record.detail}
               onReload={() => record.theirs && onTheirs(record.theirs)}
             />
-            {steps.refusal && <FormMessage kind="error">{t(steps.refusal)}</FormMessage>}
-            {urgent.says}
-            {doc.record.state === 'confirmed' && doc.record.request && (
-              <OpenToDeliver
-                page={page}
-                plain={correcting}
-                request={{ ...doc.record.request, state: 'waiting' }}
-              />
+            {steps.refusal && (
+              <FormMessage kind="error">
+                {t(presses.on ? 'orders.pressForbidden' : steps.refusal)}
+              </FormMessage>
             )}
-            <GoodsBack
-              key={`back:${doc.v}`}
-              page={page}
-              doc={doc}
-              filled={backMain}
-              onDone={(saved) => putOrder(client, saved)}
-              onTheirs={onTheirs}
-            />
-            <OrderCorrected
-              key={`corrected:${doc.v}`}
-              page={page}
-              doc={doc}
-              mayRead={mayRead}
-              filled={seenMain}
-              onDone={(saved) => putOrder(client, saved)}
-              onTheirs={onTheirs}
-            />
-            <CustomerReturn
-              page={page}
-              doc={doc}
-              onDone={(saved) => putOrder(client, saved)}
-              onTheirs={onTheirs}
-            />
-            {mayCorrect && (
+            {unsavedEdit}
+            {dayMove.says}
+            {ownWindow.says}
+            {/* A correction is an edit: the head and the correction alone, no press on the order beside it until it is saved or cancelled. */}
+            {!correcting && (
+              <>
+                {phone && toDriver}
+                <GoodsBack
+                  key={`back:${doc.v}`}
+                  page={page}
+                  doc={doc}
+                  filled={backMain}
+                  onDone={(saved) => putOrder(client, saved)}
+                  onTheirs={onTheirs}
+                />
+                {returns.says}
+                {phone && returns.press && (
+                  <Group gap="xs">
+                    {returns.press}
+                    {lonePlace === 'return' && lonePress}
+                  </Group>
+                )}
+                {returns.window}
+              </>
+            )}
+            {(mayCorrect || correcting) && (
               <OrderCorrect
-                key={`correct:${doc.v}`}
+                key={`correct:${doc.record.id}`}
+                locked={correctLocked}
+                edit={kept}
                 page={page}
                 doc={doc}
                 onDone={(saved) => putOrder(client, saved)}
@@ -441,29 +520,19 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 pressed={askedCorrect}
               />
             )}
-            {/* quiet: the box's calendar opens at a press, never by the window's own focus */}
-            {mayMoveDay && movingDay && (
-              <Dialog
-                opened
-                sheet
-                quiet
-                onClose={() => setMovingDay(false)}
-                title={t('orders.moveDay')}
-              >
-                <DeliveryDayMove page={page} doc={copy.live!} />
-              </Dialog>
-            )}
-            {drafting && (!phone || editing) ? (
-              <RecordSections editing nothing={t('person.nothingYet')}>
+            {mayMoveDay && dayMove.window}
+            {ownWindow.window}
+            {keptForm && !kept.ready ? null : keptForm ? (
+              <RecordSections editing foldEditing={phone} nothing={t('person.nothingYet')}>
                 <Editor
                   key={`${doc.record.id}:${record.formKey}`}
                   page={page}
-                  existing={{ doc, onDirty: setTyped }}
+                  existing={{ doc, onDirty: setTyped, edit: kept, mayCorrect }}
                   saving={record.saving}
                   onSave={save}
                 />
               </RecordSections>
-            ) : (
+            ) : correcting ? null : (
               <OrderView
                 doc={doc}
                 mayOpenRequest={can(page.user, 'deliveries.canView')}
@@ -471,9 +540,13 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 viewer={page}
                 tab={tab}
                 onTab={onTab}
+                onMoveDay={mayMoveDay ? dayMove.ask : undefined}
+                own={ownWindow.act}
+                onMend={outside.mend}
+                underBox={lonePlace === 'box' && lonePress && <Group>{lonePress}</Group>}
               />
             )}
-            {cancelRow}
+            {phone && !correcting && cancelRow}
             <AddingPerson page={page} choice={choice} />
           </PageShell>
         </Box>

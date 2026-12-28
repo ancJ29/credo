@@ -1,4 +1,4 @@
-import { Box, Button, Divider, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Button, Divider, Stack, TextInput } from '@mantine/core';
 import { IconCircleCheck, IconKeyboard, IconQrcode } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -15,19 +15,13 @@ export type ScanState =
 
 /** The camera's window as the page draws it, the frame alone: a bordered square with the hint beneath, no picture from a camera. */
 function CameraFrame() {
-  const { t } = useTranslation();
   return (
-    <Stack gap="xs" align="center" w="100%">
-      <Box
-        w="100%"
-        h={220}
-        style={{ border: '2px dashed var(--mantine-color-gray-5)', borderRadius: RADII.md }}
-        aria-hidden
-      />
-      <Text size="sm" c="dimmed" ta="center">
-        {t('qrScan.scanning')}
-      </Text>
-    </Stack>
+    <Box
+      w="100%"
+      h={220}
+      style={{ border: '2px dashed var(--mantine-color-gray-5)', borderRadius: RADII.md }}
+      aria-hidden
+    />
   );
 }
 
@@ -76,6 +70,7 @@ export function ScanCard({ state }: { state: ScanState }) {
           <>
             <DoorHeading title={t('qrScan.title')} />
             <CameraFrame />
+            <PictureChoice />
           </>
         )}
         {state === 'picture' && (

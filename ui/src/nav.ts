@@ -1,4 +1,4 @@
-import { can, FLOW_KINDS, type PermissionId, type PermissionLayer } from '@credo/shared';
+import { can, type PermissionId, type PermissionLayer } from '@credo/shared';
 import {
   IconAddressBook,
   IconHome,
@@ -10,7 +10,6 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import type { ParseKeys } from 'i18next';
-import { createElement, type ReactNode } from 'react';
 import { LISTS, type ListKind } from './listSheet';
 
 /** Where the home page is: the dock's home button leads there. */
@@ -127,13 +126,20 @@ const TABLE = [
   { id: 'passkey', path: '/passkey', guard: own },
   { id: 'passkeys', path: '/passkeys', guard: own },
   { id: 'more', path: '/more', guard: own },
-  { id: 'my-delivery', path: '/my-deliveries/:id', guard: area('my-deliveries'), record: true },
+  {
+    id: 'my-delivery',
+    path: '/my-deliveries/:id',
+    guard: area('my-deliveries'),
+    record: true,
+    phoneOnly: true,
+  },
   // The address of before, with the day in it, which a kept link may still hold: its page reads the id, which says no day, as none.
   {
     id: 'my-delivery-before',
     path: '/my-deliveries/:day/:id',
     guard: area('my-deliveries'),
     record: true,
+    phoneOnly: true,
   },
   {
     id: 'order-new',
@@ -141,6 +147,16 @@ const TABLE = [
     guard: { kind: 'areaAndPermission', area: 'orders', permission: 'orders.canCreate' },
   },
   { id: 'order', path: '/orders/:id', guard: area('orders'), record: true },
+  // The sort mode: the office puts one driver's day in order, the driver and the day in the address. Before `delivery`, which would read "sort" as an id.
+  {
+    id: 'delivery-sort',
+    path: '/deliveries/sort',
+    guard: {
+      kind: 'areaAndPermission',
+      area: 'deliveries',
+      permission: 'deliveries.canArrange',
+    },
+  },
   {
     id: 'driver-day',
     path: '/deliveries/:day/drivers/:driverId',
@@ -173,6 +189,7 @@ type Kinded<Verb extends string> = {
   guard: Guard;
   record?: true;
   pcOnly?: true;
+  phoneOnly?: true;
 };
 
 /** Each kind's add, record and import routes. */
@@ -198,6 +215,7 @@ export type ClientRoute = {
   guard: Guard;
   record?: true;
   pcOnly?: true;
+  phoneOnly?: true;
 };
 
 /** Every route's id: `ClientApp` binds a page to each, in one record tsc holds whole. */
@@ -226,18 +244,6 @@ export const pagesOf = (user: Person): readonly Page[] => {
   const rest = listed.filter((page) => page.id !== 'my-deliveries');
   // Settings is the last page of the menu, and the root holds it whatever the layers say.
   return [...rest.slice(0, -1), ...mine, ...rest.slice(-1)];
-};
-
-/** The menu page each kind of the flow lives in, whose icon the statuses and rules page draws beside the kind's name. */
-const FLOW_PAGES = { order: 'orders', request: 'deliveries' } as const satisfies Record<
-  keyof typeof FLOW_KINDS,
-  Page['id']
->;
-
-/** The icon a kind of the flow has in the menu, drawn at a size; none for a kind the menu has no page for. */
-export const flowKindIcon = (kind: string, size: number): ReactNode => {
-  const page = PAGES.find((one) => one.id === FLOW_PAGES[kind as keyof typeof FLOW_PAGES]);
-  return page ? createElement(page.icon, { size, 'aria-hidden': true }) : null;
 };
 
 const opens = (user: Person, id: string) =>

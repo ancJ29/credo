@@ -1,0 +1,29 @@
+info:
+  name: Pin a delivery's location
+  type: http
+  seq: 17
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deliveries/:id/point"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{deliveryId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "point": { "lat": 10.8657, "lng": 106.6372 } }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Sets the point of a waiting delivery's address, on the delivery alone. Send "A made-day's copy" first: it keeps the delivery and its version. A delivery that no longer waits, or a version that moved, is a 409 holding it as it is now.

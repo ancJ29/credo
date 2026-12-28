@@ -6,22 +6,28 @@ import {
   AUTH_HEADER,
   CLIENT_HEADER,
   copyRoute,
+  configDocSchema,
   type CStorageClient,
   customerPlaces,
-  DEFAULT_FLOW,
+  type CustomField,
+  DEFAULT_LINE,
   DEVICE_HEADER,
   deliveryRoutes,
   type Employee,
   FLOW_KINDS,
   type FlowConfig,
+  flowOfLine,
   type FlowRecord,
   type FlowWho,
   IMPORT_CALL_ROWS,
+  keepsUsualPlaces,
+  type Line,
   listImportRoute,
   movesFrom,
   newFiledId,
   orderRoutes,
   type PhotoAddressReply,
+  pointOf,
   ROUTES,
   type SavedDelivery,
   type SavedOrder,
@@ -30,10 +36,20 @@ import {
   statusOf,
   type StoredCustomers,
   type StoredProducts,
+  usualPlaceOf,
   vietnamAt,
   vietnamDay,
 } from '@credo/shared';
-import { between, type DemoDays, type PlannedOrder, planDays } from './days-plan';
+import type { DaysAt } from './days-pace';
+import {
+  askedCells,
+  asSent,
+  between,
+  type DemoDays,
+  type PlannedOrder,
+  planDays,
+  readyOrders,
+} from './days-plan';
 import { type PhotoSink, sendPicture } from './running/photo-store';
 
 /** The device every act of the days is signed in on. */
@@ -41,13 +57,40 @@ const DEVICE = 'device-local-days';
 
 /** The two invented pictures a delivery goes with: its slip always, the packed goods besides for some. */
 const PICTURES = ['delivery-slip.jpg', 'delivery-packs.jpg'];
-const pictures = () =>
+export const pictures = () =>
   Promise.all(
     PICTURES.map(async (name) => {
       const bytes = await readFile(new URL(`./days-photos/${name}`, import.meta.url));
       return `data:image/jpeg;base64,${bytes.toString('base64')}`;
     }),
   );
+
+/** The calls of one company's own people on the app in this process: each as the signed-in person named by `authId`
+ * (none for the sign-in), and `signIn`, which answers that id. A refusal throws, with the call. */
+export function companyCalls(app: ReturnType<typeof buildApp>, code: string) {
+  const call = async <T>(
+    method: 'GET' | 'POST' | 'PUT',
+    url: string,
+    authId: string | null,
+    payload?: object,
+  ) => {
+    const reply = await app.inject({
+      method,
+      url,
+      headers: {
+        [CLIENT_HEADER]: code,
+        [DEVICE_HEADER]: DEVICE,
+        ...(authId ? { [AUTH_HEADER]: authId } : {}),
+      },
+      payload,
+    });
+    if (reply.statusCode >= 300) throw new Error(`${method} ${url} answered ${reply.statusCode}`);
+    return reply.json<T>();
+  };
+  const signIn = async (name: string, password: string) =>
+    (await call<SessionReply>('POST', ROUTES.signIn, null, { name, password })).authId;
+  return { call, signIn };
+}
 
 /** A company's own steps a record goes through inside the stage it stands at, in the order its buttons are offered. */
 export function ownSteps(
@@ -74,7 +117,8 @@ type Act = { at: number; run: () => Promise<unknown> };
  * A shop just made and filled, given the orders of its last days (`planDays`): the product's own back end in this
  * process, its clock at each act's time, each act made by the person who would do it, signed in, so every id, number,
  * rule and line of the log is the product's own. An act later than `now` is left undone, so the newest orders stand
- * where their day has got to. Answers how many orders were written; a failure says how far it got.
+ * where their day has got to. Answers how many orders were written; a failure says how far it got. `watch`, where
+ * given, is told after each act where the days stand, and stops them by throwing (`daysPace`).
  */
 export async function makeDays({
   storage,
@@ -84,6 +128,7 @@ export async function makeDays({
   now,
   activity,
   photos,
+  watch,
 }: {
   storage: CStorageClient;
   code: string;
@@ -93,6 +138,7 @@ export async function makeDays({
   now: number;
   activity: ActivityClient;
   photos: PhotoSink;
+  watch?: ((at: DaysAt) => void) | undefined;
 }): Promise<number> {
   let clock = now;
   const app = buildApp({
@@ -104,28 +150,10 @@ export async function makeDays({
     serviceKey: 'the local shops',
     logger: false,
   });
-  const call = async <T>(
-    method: 'GET' | 'POST',
-    url: string,
-    authId: string | null,
-    payload?: object,
-  ) => {
-    const reply = await app.inject({
-      method,
-      url,
-      headers: {
-        [CLIENT_HEADER]: code,
-        [DEVICE_HEADER]: DEVICE,
-        ...(authId ? { [AUTH_HEADER]: authId } : {}),
-      },
-      payload,
-    });
-    if (reply.statusCode >= 300) throw new Error(`${method} ${url} answered ${reply.statusCode}`);
-    return reply.json<T>();
-  };
+  const calls = companyCalls(app, code);
+  const { call } = calls;
   // Signed in at the moment of the run, the latest of the clock's times, so each session holds for every act before it.
-  const signIn = async (name: string) =>
-    (await call<SessionReply>('POST', ROUTES.signIn, null, { name, password })).authId;
+  const signIn = (name: string) => calls.signIn(name, password);
   let written = 0;
   let planned = 0;
   try {
@@ -136,8 +164,10 @@ export async function makeDays({
 
     // The customers the days need, written before the first order.
     clock = vietnamAt(vietnamDay(now - days.back * 24 * 60 * 60 * 1000), '07:30');
-    for (let from = 0; from < days.customers.length; from += IMPORT_CALL_ROWS) {
-      const rows = days.customers.slice(from, from + IMPORT_CALL_ROWS);
+    const extraCustomer = days.ready?.customer;
+    const imported = [...days.customers, ...(extraCustomer ? [extraCustomer] : [])];
+    for (let from = 0; from < imported.length; from += IMPORT_CALL_ROWS) {
+      const rows = imported.slice(from, from + IMPORT_CALL_ROWS);
       await call('POST', listImportRoute('customers'), root, { rows });
     }
     clock = now;
@@ -158,18 +188,40 @@ export async function makeDays({
       ({ record }) => record,
     );
     const products = (await copy<StoredProducts>('products')).records.map(({ record }) => record);
-    const flow = (await copy<{ flow?: FlowConfig }>('list-fields')).flow ?? DEFAULT_FLOW;
+    const fields = await copy<{ line?: Line; products: CustomField[] }>('list-fields');
+    const flow = flowOfLine(fields.line ?? DEFAULT_LINE);
+    // where the company picks both fields the entry names on an order's line, the figures go there, not in the note
+    const picked = [days.note.sizes, days.note.colours].every((key) =>
+      fields.products.some((field) => field.key === key && field.pickedOnOrder),
+    );
     const values = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
-    const plan = planDays(
+    const { config } = configDocSchema.parse(await call('GET', ROUTES.config, root));
+    // where a customer's goods go that is not their own address (a carrier's depot): the usual one of their book, and where
+    // the company keeps none, the book's first
+    const depotOf = (customer: StoredCustomers['records'][number]['record']) =>
+      keepsUsualPlaces(config)
+        ? usualPlaceOf(customer)
+        : customerPlaces(customer).find((place) => place.id !== undefined);
+    const goods = products.map((one) => ({
+      code: one.code,
+      sizes: values(one.extra[days.note.sizes]),
+      colours: values(one.extra[days.note.colours]),
+    }));
+    const drawn = planDays(
       today,
       days,
-      customers.map((one) => one.code).sort(),
-      products.map((one) => ({
-        code: one.code,
-        sizes: values(one.extra[days.note.sizes]),
-        colours: values(one.extra[days.note.colours]),
-      })),
-    ).filter((order) => order.made <= now);
+      // the ready orders' own customer is left out: one more would draw the whole month anew
+      customers
+        .map((one) => one.code)
+        .filter((code) => code !== extraCustomer?.code)
+        .sort(),
+      goods,
+      { cancel: config.cancelReasons ?? [], fail: config.failReasons ?? [] },
+      new Set(customers.filter((one) => depotOf(one) !== undefined).map((one) => one.code)),
+    );
+    const plan = asSent(drawn, readyOrders(today, days, drawn, goods, drivers.length)).filter(
+      (order) => order.made <= now,
+    );
     planned = plan.length;
 
     const orderSteps = ownSteps(
@@ -192,10 +244,7 @@ export async function makeDays({
       const helper = share(writers, order.helper).authId;
       const driver = share(drivers, order.driver);
       const customer = customers.find((one) => one.code === order.customer)!;
-      // a place of the customer's book (a carrier's depot), the usual one for who has one
-      const depot = order.ownAddress
-        ? undefined
-        : customerPlaces(customer).find((place) => place.id !== undefined);
+      const depot = depotOf(customer);
       let saved: SavedOrder;
       let note: { id: string; v: string };
       const id = () => saved.record.id;
@@ -203,15 +252,18 @@ export async function makeDays({
         {
           at: order.made,
           run: async () => {
+            const note = picked ? order.remark : order.note;
             saved = await call<SavedOrder>('POST', ROUTES.orders, writer, {
               id: newFiledId('orders', order.day, newId()),
               customerId: customer.id,
-              lines: order.lines.map(({ code: of, quantity }) => ({
+              lines: order.lines.map(({ code: of, quantity, cells }) => ({
                 productId: products.find((one) => one.code === of)!.id,
                 quantity,
+                ...(picked ? askedCells(cells, days.note) : {}),
               })),
-              extra: {},
-              note: order.note,
+              extra: order.extra ?? {},
+              ...(note === undefined ? {} : { note }),
+              ...(order.promised === undefined ? {} : { deliverOn: order.promised }),
               ...(order.urgent ? { urgent: true } : {}),
             });
             written += 1;
@@ -244,28 +296,58 @@ export async function makeDays({
             run: () =>
               call('POST', orderRoutes.cancel(id()), writer, {
                 version: saved.v,
-                reason: cancelled.reason,
+                ...(cancelled.reason === undefined ? {} : { reason: cancelled.reason }),
               }),
           },
         ];
       }
-      acts.push({
-        at: order.given,
+      const { carrier } = order;
+      if (carrier) {
+        return [
+          ...acts,
+          {
+            at: order.given,
+            run: () =>
+              call('POST', orderRoutes.outside(id()), root, {
+                version: saved.v,
+                outside: { how: 'carrier', carrier: carrier.name, code: carrier.code },
+              }),
+          },
+        ];
+      }
+      /** Given to its driver at the instant, for the day. */
+      const give = (at: number, day: string): Act => ({
+        at,
         run: async () => {
-          const on = vietnamDay(order.given);
+          const on = vietnamDay(at);
           saved = await call<SavedOrder>('POST', orderRoutes.send(id()), helper, {
             id: newFiledId('deliveries', on, newId()),
             version: saved.v,
             driverId: driver.person.id,
-            day: order.sentFor,
-            ...(depot ? { place: { address: depot.address, mapUrl: depot.mapUrl } } : {}),
+            day,
+            ...(depot
+              ? { place: { address: depot.address, mapUrl: depot.mapUrl, ...pointOf(depot) } }
+              : {}),
+            ...(order.driverNote === undefined ? {} : { driverNote: order.driverNote }),
+            ...(order.noteExtra ? { extra: order.noteExtra } : {}),
           });
           note = { id: saved.request!.record.id, v: saved.request!.v };
         },
       });
+      acts.push(give(order.given, order.sentFor));
       const pressNote = async (url: string, authId: string, body: object) => {
         const reply = await call<SavedDelivery>('POST', url, authId, { version: note.v, ...body });
         note = { id: note.id, v: reply.v };
+        return reply;
+      };
+      /** The note's own steps (loaded, left), close before the driver is at the door, on that day. */
+      const setOff = (from: number, there: number): Act[] => {
+        const leaves = Math.max(between(from, there, 0.8), there - 3_600_000);
+        const gap = (there - leaves) / (noteSteps.length + 1);
+        return noteSteps.map((status, at) => ({
+          at: Math.round(leaves + gap * at),
+          run: () => pressNote(deliveryRoutes.status(note.id), driver.authId, { status }),
+        }));
       };
       if (order.moved !== undefined) {
         acts.push({
@@ -275,33 +357,38 @@ export async function makeDays({
         });
       }
       if (order.late) return acts;
-      // The note's own steps (loaded, left) stand close before the delivery, on its day.
-      const setOff = Math.max(
-        between(order.given, order.delivered, 0.8),
-        order.delivered - 3_600_000,
-      );
-      const gap = (order.delivered - setOff) / (noteSteps.length + 1);
-      acts.push(
-        ...noteSteps.map((status, at) => ({
-          at: Math.round(setOff + gap * at),
-          run: () => pressNote(deliveryRoutes.status(note.id), driver.authId, { status }),
-        })),
-        {
-          at: order.delivered,
-          run: async () => {
-            const kept: string[] = [];
-            for (const picture of images.slice(0, order.packs ? 2 : 1)) {
-              kept.push(
-                await sendPicture(photos, picture, order.delivered, async (body) => {
-                  const url = deliveryRoutes.photoAddress(note.id);
-                  return (await call<PhotoAddressReply>('POST', url, driver.authId, body)).url;
-                }),
-              );
-            }
-            await pressNote(deliveryRoutes.deliver(note.id), driver.authId, { photos: kept });
+      const { failed } = order;
+      if (failed) {
+        acts.push(
+          ...setOff(order.given, failed.at),
+          {
+            at: failed.at,
+            run: async () => {
+              const { reason } = failed;
+              const reply = await pressNote(deliveryRoutes.fail(note.id), driver.authId, {
+                reason,
+              });
+              saved = { ...saved, v: reply.order!.v };
+            },
           },
+          give(failed.again, failed.sentFor),
+        );
+      }
+      acts.push(...setOff(failed?.again ?? order.given, order.delivered), {
+        at: order.delivered,
+        run: async () => {
+          const kept: string[] = [];
+          for (const picture of images.slice(0, order.packs ? 2 : 1)) {
+            kept.push(
+              await sendPicture(photos, picture, order.delivered, async (body) => {
+                const url = deliveryRoutes.photoAddress(note.id);
+                return (await call<PhotoAddressReply>('POST', url, driver.authId, body)).url;
+              }),
+            );
+          }
+          await pressNote(deliveryRoutes.deliver(note.id), driver.authId, { photos: kept });
         },
-      );
+      });
       return acts;
     };
 
@@ -310,9 +397,10 @@ export async function makeDays({
       .flatMap(actsOf)
       .filter((act) => act.at <= now)
       .sort((a, b) => a.at - b.at);
-    for (const act of acts) {
+    for (const [at, act] of acts.entries()) {
       clock = act.at;
       await act.run();
+      watch?.({ done: at + 1, acts: acts.length, written, planned });
     }
     return written;
   } catch (error) {

@@ -200,6 +200,11 @@ describe('Gallery', () => {
           docMatch,
           `${path}: a one-block doc comment over \`export function\``,
         ).not.toBeNull();
+        // A part that takes nothing (`TurnUpright`) has no props to show.
+        if (text.includes(`export function ${name}() {`)) {
+          expect(docMatch![1], path).toBe(SEE_ENTRY);
+          continue;
+        }
         // The part's own function: a file may export a helper before it (`StatusButton`, above `ActionButton`).
         const typedMatch = new RegExp(
           `export function ${name}\\(\\{[^}]*\\}: \\{([\\s\\S]*?)\\}\\) \\{`,
@@ -301,7 +306,8 @@ describe('Gallery', () => {
     (part) => {
       const text = sourceOf(part);
       expect(text, `${part}: a file`).toBeDefined();
-      const typed = typedBlock(text!, part);
+      // A part that takes nothing has an empty block.
+      const typed = text!.includes(`export function ${part}() {`) ? '' : typedBlock(text!, part);
       expect(typed, `${part}: props typed inline`).toBeDefined();
       const takes = GUIDELINE.contracts.find((contract) => contract.part === part)!.takes;
       expect(
@@ -530,7 +536,11 @@ describe('Gallery', () => {
     ).toBe(false);
     expect(ticks.getByRole('checkbox', { name: vi.permissions.orders_canEdit })).toBeDefined();
     expect(
-      ticks.getByText(vi.permissions.needs.replace('{{what}}', vi.permissions.orders_canView)),
+      ticks.getByText(
+        vi.permissions.needs
+          .replace('{{rights}}', vi.permissions.act.edit)
+          .replace('{{what}}', `“${vi.permissions.act.view}”`),
+      ),
     ).toBeDefined();
 
     const switches = plate('Switches').getAllByRole<HTMLInputElement>('switch');
@@ -1021,15 +1031,16 @@ describe('Gallery', () => {
     expect(
       rows.getByRole('button', { name: dict.operator.approve }).getAttribute('data-variant'),
     ).toBe('filled');
-    expect(rows.getByRole('button', { name: dict.person.moreActs })).toBeDefined();
+    // the one act left, the refusal, is its own press: no menu stands for it alone
+    expect(rows.getByRole('button', { name: dict.operator.refuse })).toBeDefined();
     expect(rows.queryByRole('dialog')).toBeNull();
     fireEvent.click(rows.getByRole('button', { name: dict.operator.approve }));
-    const asked = barIn('A refusal asked');
-    expect(
-      asked.getByRole('dialog', {
+    // read inside the dialog: the row behind it has a press of the same word
+    const asked = within(
+      barIn('A refusal asked').getByRole('dialog', {
         name: new RegExp(fill(dict.operator.refuseTitle, { name: NAME })),
       }),
-    ).toBeDefined();
+    );
     expect(asked.getByText(dict.operator.refuseAsk)).toBeDefined();
     expect(asked.getByRole('button', { name: dict.operator.refuseConfirm })).toBeDefined();
     expect(asked.getByRole('button', { name: dict.operator.refuseCancel })).toBeDefined();
@@ -1039,7 +1050,7 @@ describe('Gallery', () => {
         name: new RegExp(fill(dict.operator.approvedTitle, { name: NAME })),
       }),
     ).toBeDefined();
-    expect(made.getByLabelText(dict.operator.firstPassword)).toBeDefined();
+    expect(made.getByLabelText(dict.invite.message)).toBeDefined();
     expect(made.getByRole('button', { name: dict.parts.done })).toBeDefined();
     // 4. The words: Vietnamese beside English.
     expect(words.signUp.title).toBe('Đăng ký công ty của bạn');

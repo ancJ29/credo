@@ -21,6 +21,10 @@ export type RowAct = {
   /** The press's own icon, drawn in place of the give's (a plain press that moves no status). */
   symbol?: ReactNode;
   main?: boolean;
+  /** Stays open while the other presses are held (it saves nothing of the record). */
+  open?: boolean;
+  /** Moves the record nowhere (the urgent mark): in the arranged row it stands after every press that does. */
+  aside?: boolean;
   onPress: () => void;
 };
 
@@ -38,6 +42,7 @@ export function MoveRow({
   acts = [],
   take,
   arranged = false,
+  inline = false,
   onMove,
   says,
 }: {
@@ -51,6 +56,8 @@ export function MoveRow({
   take?: RowTake;
   /** The order page's row: the main step, the plain press ("Giao đơn này"), then the outlined ones and the take-away, in two rows below 1200 and in one line from it. */
   arranged?: boolean;
+  /** The row has no box of its own: its presses join the acts row it stands in, as wide as their words, and what it says goes under that row (`data-act`). */
+  inline?: boolean;
   onMove: (key: string) => void;
   says?: ReactNode;
 }) {
@@ -91,6 +98,7 @@ export function MoveRow({
       actIcon={icon}
       icon={symbol}
       busy={busy}
+      tall={arranged || inline}
       disabled={open === true ? undefined : disabled}
       onClick={onPress}
     >
@@ -103,6 +111,17 @@ export function MoveRow({
       {says}
     </>
   );
+  const joined = (presses: Press[]) => (
+    <div data-act="through" role="group" aria-label={label}>
+      {presses.map((press) => (
+        <div key={press.key} data-act="press">
+          {button(press, false)}
+        </div>
+      ))}
+      <div data-act="under">{under}</div>
+    </div>
+  );
+  if (!arranged && inline) return joined([...offered, ...taken]);
   if (!arranged)
     // The moves and the take-away, in one wrapped line.
     return (
@@ -115,7 +134,7 @@ export function MoveRow({
         {under}
       </Stack>
     );
-  // The order page's row, in the fixed order: the next step (filled), the plain press, the other moves and presses (outlined), the take-away.
+  // The order page's row, in the fixed order: the next step (filled), the plain press, the other moves and presses (outlined), what moves nothing, the take-away. Every press is one size.
   const filled = acts.find((act) => act.main === true);
   const next =
     main !== undefined
@@ -123,18 +142,25 @@ export function MoveRow({
       : filled !== undefined
         ? { ...own(filled, 'main'), key: 'main', symbol: undefined }
         : undefined;
-  const shown = acts.filter((act) => act !== filled || main !== undefined);
+  const rowed = acts.filter((act) => act !== filled || main !== undefined);
+  const shown = rowed.filter((act) => act.aside !== true);
   const all = [
     ...(next === undefined ? [] : [next]),
     ...shown.filter((act) => act.colour === undefined).map((act) => own(act, 'plain')),
     ...offered,
     ...shown.filter((act) => act.colour !== undefined).map((act) => own(act, 'other')),
+    ...rowed.filter((act) => act.aside === true).map((act) => own(act, 'plain')),
     ...taken,
   ];
+  if (inline) return joined(all);
   let buttons: ReactNode;
   if (stacked) {
     // Row 1: the main beside the plain press, each as wide as its words (never cut), the two sharing the line when they fit and one a line when they do not; the rest in rows of two (halves where the words allow), a lone one the whole width.
-    const first = all.filter((press) => press.meaning !== 'other').slice(0, 2);
+    // What moves nothing is not drawn up beside the main one, past a move still below it.
+    const outlined = all.some((press) => press.meaning === 'other' && press.key !== 'take');
+    const first = all
+      .filter((press) => press.meaning !== 'other' && !(outlined && press.aside === true))
+      .slice(0, 2);
     const rest = all.filter((press) => !first.includes(press));
     const rows = [
       ...(first.length > 0 ? [first] : []),
@@ -152,11 +178,13 @@ export function MoveRow({
         {row.map((press) => (
           <div
             key={press.key}
-            style={
-              at === 0 && first.length === 2
+            // a grid, so that the press is as high as the one beside it (a phone's main one is 48)
+            style={{
+              display: 'grid',
+              ...(at === 0 && first.length === 2
                 ? { flex: '1 1 auto', whiteSpace: 'nowrap' }
-                : { flex: '1 1 0', minWidth: row.length === 2 ? 'fit-content' : 0 }
-            }
+                : { flex: '1 1 0', minWidth: row.length === 2 ? 'fit-content' : 0 }),
+            }}
           >
             {button(press, true)}
           </div>
@@ -196,5 +224,6 @@ type Press = {
   icon?: FlowIcon | undefined;
   symbol?: ReactNode;
   open?: boolean;
+  aside?: boolean;
   onPress: () => void;
 };

@@ -1,31 +1,27 @@
-import { DEFAULT_FLOW, FLOW_COLOURS } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_OWN_STATUSES, DEMO_TODAY } from '@credo/shared/demo';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { DEFAULT_LINE, type Line, LINE_STEPS_MAX } from '@credo/shared';
+import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
-import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
-import { flowTone } from '../design-system/tokens';
 import { DICTIONARIES } from '../i18n';
 
 const words = DICTIONARIES.en;
-const edit = words.flow.edit;
 const PATH = '/settings/flow';
 const user = userEvent.setup({ delay: null });
+const editOf = (name: string) => words.flow.sheet.edit.replace('{{name}}', name);
+const box = (label: string, language = 'Tiếng Việt') =>
+  within(screen.getByRole('dialog')).getByRole('textbox', { name: `${label} (${language})` });
+const retype = async (input: HTMLElement, text: string) => {
+  await user.clear(input);
+  await user.type(input, text);
+};
+const save = () => user.click(screen.getByRole('button', { name: words.parts.save }));
 const ready = async () => await screen.findByRole('list', { name: words.flow.kind.order });
-const press = async (name: string) => await user.click(await screen.findByRole('button', { name }));
-/** The “+” after the orders' step where work goes on: the second of the three (after the draft, after the confirmed, after the delivery's own). */
-const addInOrders = async () =>
-  await user.click((await screen.findAllByRole('button', { name: /^Add a step after/ }))[1]);
-/** The name box the page opened for a new step: one where the company uses one language, the Vietnamese of two otherwise. */
-const NAME_BOX = new RegExp(`^(${edit.name}|${words.setup.ownNameVi})$`);
-const nameBox = () => screen.getByRole<HTMLInputElement>('textbox', { name: NAME_BOX });
-/** A new step given its name in the box the page opened for it. */
-const nameIt = async (name: string) =>
-  await user.type(await screen.findByRole('textbox', { name: NAME_BOX }), name);
+
+/** A line about the leaving going, which names the step by the note’s own word at it. */
+const goes = (line: string, name = 'Shipped') => line.replace('{{name}}', name);
 
 describe('Settings › Statuses and rules', () => {
   it('own-statuses#flow-screen: tells a company that set nothing it uses credo’s default, with today’s statuses and no key, and leads back to Settings', async () => {
@@ -36,7 +32,7 @@ describe('Settings › Statuses and rules', () => {
     ).toBeTruthy();
     await ready();
     expect(screen.getByText(words.flow.default)).toBeTruthy();
-    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
     expect(
       screen
         .getAllByRole('link', { name: words.settings.title })
@@ -45,20 +41,22 @@ describe('Settings › Statuses and rules', () => {
     ).toContain('/settings');
     expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     expect(screen.queryByText('on-the-way')).toBeNull();
-    // it reads the config on its own route, with the version a save goes out over
+    // it reads the line on its own route
     expect(api.getFlowSetup).toHaveBeenCalled();
     expect(api.getFlow).not.toHaveBeenCalled();
   });
 
-  it('own-statuses#flow-screen: draws the company’s own statuses and its rules in its own words, without their keys', async () => {
+  it('own-statuses#flow-screen: draws the company’s own line in its own words, without its keys', async () => {
     openApp(PATH, { ownStatuses: true });
 
     const orders = await ready();
     expect(screen.queryByText(words.flow.default)).toBeNull();
-    expect(within(orders).getAllByText('On its way').length).toBeGreaterThan(0);
     expect(within(orders).getAllByText('To deliver').length).toBeGreaterThan(0);
-    expect(screen.queryByText('on-the-way')).toBeNull();
-    expect(screen.getByRole('list', { name: words.flow.kind.request })).toBeTruthy();
+    expect(
+      within(screen.getByRole('list', { name: words.flow.kind.request })).getAllByText('On its way')
+        .length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText('confirmed')).toBeNull();
   });
 
   it('own-statuses#flow-screen: says in Vietnamese what a company that set nothing reads', async () => {
@@ -67,7 +65,7 @@ describe('Settings › Statuses and rules', () => {
     const vi = DICTIONARIES.vi;
     expect(await screen.findByRole('list', { name: vi.flow.kind.request })).toBeTruthy();
     expect(screen.getByText(vi.flow.default)).toBeTruthy();
-    expect(screen.getByText(vi.flow.always.order.cancelled)).toBeTruthy();
+    expect(screen.getByText(vi.flow.line.cancelled)).toBeTruthy();
   });
 
   it('own-statuses#flow-screen: says it could not be read where the config fails, and reads again at the press', async () => {
@@ -82,458 +80,526 @@ describe('Settings › Statuses and rules', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(0);
   });
 
-  it('flow-editor#13: reads, opens at “Edit” with “Cancel” in its place, and “Cancel” goes back to reading with nothing saved', async () => {
+  it('saves one step’s name and button over the version read, the other steps and its key untouched', async () => {
     const { api } = openApp(PATH);
     await ready();
 
-    await press(words.person.edit);
-    await addInOrders();
-    await nameIt('Đã soạn hàng');
-    expect(await screen.findByText(words.settings.dirtyAny)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
+    await user.click(screen.getByRole('button', { name: editOf('In stock') }));
+    await retype(box(words.flow.sheet.name, 'English'), 'Packed');
+    await retype(box(words.flow.sheet.button, 'English'), 'Pack');
+    await save();
 
-    await press(words.person.stopEdit);
-    await ready();
-    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
-    expect(screen.queryByText('Đã soạn hàng')).toBeNull();
-    expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
-    expect(api.saveFlowSetup).not.toHaveBeenCalled();
-  });
-
-  it('flow-editor#13: saves what was added as one config over the version read, says so, and reads the new status', async () => {
-    const { api } = openApp(PATH);
-    await ready();
-
-    await press(words.person.edit);
-    await addInOrders();
-    await nameIt('Đã soạn hàng');
-    await press(words.settings.save);
-
-    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
-    expect(api.saveFlowSetup).toHaveBeenCalledTimes(1);
-    const sent = api.saveFlowSetup.mock.calls[0][0];
-    expect(sent.version).toBeNull();
-    expect(sent.flow.kinds.order.statuses.map(({ key }) => key)).toContain('da-soan-hang');
-    // read again, with the status in the table and the edit ended
-    expect(within(await ready()).getAllByText('Đã soạn hàng').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [first, second] = DEFAULT_LINE.steps;
+    expect(api.saveFlowSetup).toHaveBeenCalledExactlyOnceWith({
+      line: {
+        ...DEFAULT_LINE,
+        steps: [
+          first,
+          { ...second, word: { vi: 'Có hàng', en: 'Packed' }, act: { vi: 'Có hàng', en: 'Pack' } },
+        ],
+      },
+      version: null,
+    });
+    expect(await screen.findByRole('button', { name: editOf('Packed') })).toBeTruthy();
     expect(screen.queryByText(words.flow.default)).toBeNull();
   });
 
-  it('whose-turn#2: names a department of the staff’s setup at a status, saves it, and reads it in the department’s colour', async () => {
-    const { api } = openApp(PATH, { bareFlow: true });
+  it('gives a step another colour, and writes nothing for a sheet saved as it opened', async () => {
+    const { api } = openApp(PATH);
     await ready();
 
-    await press(words.person.edit);
-    await user.click(
-      (
-        await screen.findAllByRole('button', {
-          name: words.setup.edit.replace('{{name}}', words.orders.state.confirmed),
-        })
-      )[0],
-    );
-    const turn = await screen.findByRole<HTMLInputElement>('combobox', { name: words.flow.turn });
-    expect(turn.value).toBe(words.flow.turnNone);
-    await choose(user, turn, 'Kho');
-    await press(words.settings.save);
+    await user.click(screen.getByRole('button', { name: editOf('New') }));
+    await save();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
 
-    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
-    const sent = api.saveFlowSetup.mock.calls[0][0];
-    const named = sent.flow.kinds.order.statuses.find(({ key }) => key === 'confirmed');
-    expect(named?.turn).toBeTruthy();
-    const reading = await screen.findAllByText('Kho');
-    expect(reading.some((one) => one.getAttribute('style')?.includes('--credo-dept-'))).toBe(true);
+    await user.click(screen.getByRole('button', { name: editOf('New') }));
+    const sheet = () => screen.getByRole('dialog');
+    await user.click(
+      within(sheet()).getByRole('button', {
+        name: words.flow.edit.colourOf.replace('{{name}}', 'New'),
+      }),
+    );
+    const swatches = await screen.findByRole('group', {
+      name: words.flow.edit.colourOf.replace('{{name}}', 'New'),
+    });
+    await user.click(within(swatches).getAllByRole('button', { pressed: false })[0]);
+    await save();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [{ line }] = api.saveFlowSetup.mock.calls[0];
+    expect(line.confirmed!.colour).not.toBe(DEFAULT_LINE.confirmed!.colour);
+    expect(line.confirmed!.word).toEqual(DEFAULT_LINE.confirmed!.word);
   });
 
-  it('flow-editor#13: keeps what was typed where the save fails or the server refuses it, and says which', async () => {
+  it('shows the newer line where someone else saved first, keeps what was typed, and saves over theirs at the next press', async () => {
+    const theirs = {
+      line: { ...DEFAULT_LINE, confirmed: { word: { vi: 'Đã nhận', en: 'Received' } } },
+      version: 'theirs',
+    };
     const { api } = openApp(PATH, {
-      override: (spied) => {
-        spied.saveFlowSetup
-          .mockRejectedValueOnce(new ApiError(500, false))
-          .mockRejectedValueOnce(new ApiError(400, true));
-      },
+      override: (spied) =>
+        spied.saveFlowSetup.mockResolvedValueOnce({ kind: 'conflict', current: theirs }),
     });
     await ready();
-    await press(words.person.edit);
-    await addInOrders();
-    await nameIt('Đã soạn hàng');
 
-    await press(words.settings.save);
+    await user.click(screen.getByRole('button', { name: editOf('In stock') }));
+    await retype(box(words.flow.sheet.name, 'English'), 'Packed');
+    await save();
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+    expect(screen.getAllByText('Received').length).toBeGreaterThan(0);
+    await save();
+
+    expect(api.saveFlowSetup.mock.calls[1][0].version).toBe('theirs');
+    expect(api.saveFlowSetup.mock.calls[1][0].line.confirmed).toEqual(theirs.line.confirmed);
+  });
+
+  it('says a save that failed in the sheet, and one with no name cannot be pressed', async () => {
+    openApp(PATH, {
+      override: (spied) => spied.saveFlowSetup.mockRejectedValue(new ApiError(503)),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('In stock') }));
+    await retype(box(words.flow.sheet.name, 'English'), 'Packed');
+    await save();
     expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
-    await press(words.settings.save);
-    expect(await screen.findByText(edit.refused)).toBeTruthy();
-    expect(nameBox().value).toBe('Đã soạn hàng');
-    expect(api.saveFlowSetup).toHaveBeenCalledTimes(2);
-  });
 
-  it('stock-steps#2: a company that keeps no stock reads no goods, edits with no tick for them, and a save keeps the stored table', async () => {
-    const { api } = openApp(PATH, { ownStatuses: 'prepared', stock: 'off' });
-    await ready();
-    expect(screen.queryByText(words.flow.goods.held)).toBeNull();
-    await press(words.person.edit);
-    expect(screen.queryByRole('checkbox', { name: edit.goodsKeep })).toBeNull();
-    await addInOrders();
-    await nameIt('Đã đóng gói');
-    await press(words.settings.save);
-
-    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalledTimes(1));
-    expect(api.saveFlowSetup.mock.calls[0][0].flow.kinds.order.goods).toBeDefined();
-  });
-
-  it('flow-editor#13: keeps what was typed where somebody saved first, then shows theirs at “Load latest settings”', async () => {
-    openApp(PATH, {
-      override: (spied) => {
-        spied.saveFlowSetup.mockResolvedValue({
-          kind: 'conflict',
-          current: { flow: DEMO_OWN_STATUSES, version: 'v9' },
-        });
-      },
-    });
-    await ready();
-    await press(words.person.edit);
-    await addInOrders();
-    await nameIt('Đã soạn hàng');
-    await press(words.settings.save);
-
-    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
-    expect(nameBox().value).toBe('Đã soạn hàng');
-    await press(words.setup.conflictReload);
-
-    // theirs replaces what was typed: the other company's statuses, no new one
-    await waitFor(() => expect(screen.queryByText(words.setup.conflict)).toBeNull());
-    await waitFor(() =>
-      expect(screen.getAllByRole('button', { name: /^Edit To deliver/ }).length).toBeGreaterThan(0),
+    await user.clear(box(words.flow.sheet.name, 'English'));
+    await user.clear(box(words.flow.sheet.name));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: words.parts.save }).disabled).toBe(
+      true,
     );
-    expect(screen.queryByRole('textbox', { name: NAME_BOX })).toBeNull();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('flow-editor#13: goes over the version the form was drawn from: a second press after a conflict, before the reload, still goes over the old one, and after the reload over theirs', async () => {
-    const { api } = openApp(PATH, {
-      override: (spied) => {
-        spied.saveFlowSetup.mockResolvedValue({
-          kind: 'conflict',
-          current: { flow: DEMO_OWN_STATUSES, version: 'v9' },
-        });
-      },
-    });
-    await ready();
-    await press(words.person.edit);
-    await addInOrders();
-    await nameIt('Đã soạn hàng');
-    await press(words.settings.save);
-    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
-
-    // pressed again before the reload: over the old version, and a conflict again
-    await press(words.settings.save);
-    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalledTimes(2));
-    expect(api.saveFlowSetup.mock.calls[1][0].version).toBeNull();
-    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
-
-    // after the reload, changed and saved: over theirs
-    await press(words.setup.conflictReload);
-    await waitFor(() => expect(screen.queryByText(words.setup.conflict)).toBeNull());
-    await addInOrders();
-    await nameIt('Đóng gói');
-    await press(words.settings.save);
-    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalledTimes(3));
-    expect(api.saveFlowSetup.mock.calls[2][0].version).toBe('v9');
-  });
-
-  it('flow-editor#13: goes back to credo’s default as a draft, saved only at the save and undone by “Undo”', async () => {
-    const { api } = openApp(PATH, { ownStatuses: true });
-    await ready();
-    await press(words.person.edit);
-
-    await press(edit.default);
-    expect(await screen.findByText(words.settings.dirtyAny)).toBeTruthy();
-    expect(api.saveFlowSetup).not.toHaveBeenCalled();
-    await press(words.settings.undo);
-    await ready();
-    expect(screen.queryByText(words.flow.default)).toBeNull();
-
-    await press(words.person.edit);
-    await press(edit.default);
-    await press(words.settings.save);
-    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
-    expect(api.saveFlowSetup.mock.calls[0][0].flow).toEqual(DEFAULT_FLOW);
-    expect(await screen.findByText(words.flow.default)).toBeTruthy();
-  });
-
-  it('flow-editor#13: says the name that is missing in the save bar and keeps save off until it is given', async () => {
-    openApp(PATH);
-    await ready();
-    await press(words.person.edit);
-    await addInOrders();
-
-    const bar = await screen.findByTestId('save-bar');
-    expect(
-      within(bar).getByText(edit.nameMissing.replace('{{kind}}', words.flow.kind.order)),
-    ).toBeTruthy();
-    expect(
-      within(bar).getByRole<HTMLButtonElement>('button', { name: words.settings.save }).disabled,
-    ).toBe(true);
-    await nameIt('Đã soạn hàng');
-    await waitFor(() =>
-      expect(
-        within(screen.getByTestId('save-bar')).getByRole<HTMLButtonElement>('button', {
-          name: words.settings.save,
-        }).disabled,
-      ).toBe(false),
-    );
-  });
-  it('flow-editor#15: the root of a company adds “Đã soạn hàng” on a phone, reads what the page added by itself, saves, and moves an order there', async () => {
-    atWidth('phone');
+  it('opens every step on its own words, a button the company named none for showing what it says', async () => {
+    openApp(PATH, { language: 'vi' });
     const vi = DICTIONARIES.vi;
-    const order = DEMO_DELIVERIES.find(
-      (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
-    )!.order;
-    openApp(PATH, {
-      ownStatuses: true,
-      language: 'vi',
-      beside: <Link to={`/orders/${order.id}`}>order</Link>,
-    });
-    await user.click(await screen.findByRole('button', { name: vi.person.edit }));
-    await user.click((await screen.findAllByRole('button', { name: /^Thêm bước sau/ }))[1]);
-    await user.type(
-      await screen.findByRole('textbox', {
-        name: new RegExp(`^(${vi.flow.edit.name}|${vi.setup.ownNameVi})$`),
-      }),
-      'Đã soạn hàng',
-    );
-
-    // the new step has every way both ways, said as one line, and what is unsaved is counted
-    expect(
-      screen.getByText(vi.flow.edit.waysAll.replace('{{names}}', 'Chờ giao, Đang giao')),
-    ).toBeTruthy();
-    expect(within(screen.getByTestId('save-bar')).getByText(vi.settings.dirtyAny)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: vi.settings.save }));
-    expect(await screen.findByText(vi.settings.savedMark)).toBeTruthy();
-
-    // an order at “Chờ giao” now offers it, in the path's order: the new step comes before “Đang giao” (the way back to draft is in the ⋯ menu and the cancel is the page's last part)
-    await user.click(screen.getByRole('link', { name: 'order' }));
-    const moves = await screen.findByRole('group', { name: vi.orders.statusMoves });
-    await waitFor(() =>
-      expect(
-        within(moves)
-          .getAllByRole('button')
-          .map((one) => one.textContent),
-      ).toEqual(['Chuyển sang Đã soạn hàng', 'Bắt đầu giao']),
-    );
-    await user.click(within(moves).getByRole('button', { name: 'Chuyển sang Đã soạn hàng' }));
-    await waitFor(() =>
-      expect([...document.querySelectorAll('[data-status]')].map((one) => one.textContent)).toEqual(
-        ['Đã soạn hàng'],
-      ),
-    );
-  });
-  it('status-colors#S10: the root gives “Chờ giao” a colour on a phone, saves, and the orders list and an order’s page draw the order in it', async () => {
-    atWidth('phone');
-    const vi = DICTIONARIES.vi;
-    const order = DEMO_DELIVERIES.find(
-      (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
-    )!.order;
-    // each badge's colour, read from its ground: the one name of the thirteen whose tint it is
-    const hues = () =>
-      [...document.querySelectorAll('[data-status]')].map(
-        (one) =>
-          FLOW_COLOURS.find((colour) =>
-            (one.getAttribute('style') ?? '').includes(`--badge-bg: ${flowTone(colour)!.tint}`),
-          ) ?? '-',
-      );
-    openApp(PATH, {
-      ownStatuses: true,
-      language: 'vi',
-      beside: (
-        <>
-          <Link to="/orders">orders</Link>
-          <Link to={`/orders/${order.id}`}>order</Link>
-        </>
-      ),
-    });
-    await user.click(await screen.findByRole('button', { name: vi.person.edit }));
-    // the step's picker on its line: the swatch of the fourth hue
-    await user.click(
-      (
-        await screen.findAllByRole('button', {
-          name: vi.flow.edit.colourOf.replace('{{name}}', 'Chờ giao'),
-        })
-      )[0],
-    );
-    await user.click(
-      await within(
-        await screen.findByRole('group', {
-          name: vi.flow.edit.colourOf.replace('{{name}}', 'Chờ giao'),
-        }),
-      ).findByRole('button', {
-        name: 'Hồng',
-      }),
-    );
-    await user.click(screen.getByRole('button', { name: vi.settings.save }));
-    expect(await screen.findByText(vi.settings.savedMark)).toBeTruthy();
-
-    await user.click(screen.getByRole('link', { name: 'orders' }));
-    await waitFor(() => expect(hues()).toContain('hue-4'));
-    await user.click(screen.getByRole('link', { name: 'order' }));
-    await waitFor(() => expect(hues()).toEqual(['hue-4']));
-  });
-  it('status-colors#S10: the root names the buttons of “Đang giao” and “Chờ giao” on a phone, saves, and a draft, the order and the delivery offer those names while the badges keep the steps’ names', async () => {
-    atWidth('phone');
-    const vi = DICTIONARIES.vi;
-    const delivery = DEMO_DELIVERIES.find(
-      (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
-    )!;
-    const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
-    const chips = () =>
-      [...document.querySelectorAll('[data-status]')].map((one) => one.textContent);
-    openApp(PATH, {
-      ownStatuses: true,
-      language: 'vi',
-      beside: (
-        <>
-          <Link to={`/orders/${draft.id}`}>draft</Link>
-          <Link to={`/orders/${delivery.order.id}`}>order</Link>
-          <Link to={`/deliveries/${delivery.id}`}>delivery</Link>
-        </>
-      ),
-    });
-    await user.click(await screen.findByRole('button', { name: vi.person.edit }));
-    const actBox = async () =>
-      await screen.findByRole<HTMLInputElement>('textbox', { name: vi.flow.edit.actVi });
-    const open = async (name: string) =>
+    await screen.findByRole('list', { name: vi.flow.kind.order });
+    const hints: (string | null)[] = [];
+    for (const name of ['Nháp', 'Mới', 'Có hàng', 'Đang chờ giao', 'Đã gửi', 'Đã giao', 'Đã hủy']) {
       await user.click(
-        (
-          await screen.findAllByRole('button', { name: vi.setup.edit.replace('{{name}}', name) })
-        )[0],
+        screen.getByRole('button', { name: vi.flow.sheet.edit.replace('{{name}}', name) }),
       );
-    await open('Đang giao');
-    await user.clear(await actBox());
-    await user.type(await actBox(), 'Giao ngay');
-    await open('Chờ giao');
-    await user.type(await actBox(), 'Chốt đơn');
-    await user.click(screen.getByRole('button', { name: vi.settings.save }));
-    expect(await screen.findByText(vi.settings.savedMark)).toBeTruthy();
+      const sheet = screen.getByRole('dialog');
+      hints.push(
+        within(sheet)
+          .getByRole('textbox', { name: `${vi.flow.sheet.button} (Tiếng Việt)` })
+          .getAttribute('placeholder'),
+      );
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
 
-    // a draft offers the confirm by its act; the window it opens is credo's own "Tạo phiếu giao"
-    await user.click(screen.getByRole('link', { name: 'draft' }));
-    await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
-    expect(
-      within(await screen.findByRole('dialog')).getByRole('heading', {
-        name: new RegExp(`^${vi.orders.confirm}`),
+    expect(hints).toEqual([
+      vi.flow.button.order.reopen,
+      vi.orders.confirmAlone,
+      vi.orders.nextTo.replace('{{status}}', 'Có hàng'),
+      vi.orders.confirm,
+      vi.orders.nextTo.replace('{{status}}', 'Đã gửi'),
+      vi.flow.button.request.deliver,
+      vi.flow.button.order.cancel,
+    ]);
+  });
+
+  it('opens a step the line says nothing of on the state’s own word', async () => {
+    openApp(PATH, { ownStatuses: true, language: 'vi' });
+    const vi = DICTIONARIES.vi;
+    await screen.findByRole('list', { name: vi.flow.kind.order });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: vi.flow.sheet.edit.replace('{{name}}', vi.orders.state.draft),
       }),
+    );
+
+    expect(
+      within(screen.getByRole('dialog')).getByRole<HTMLInputElement>('textbox', {
+        name: `${vi.flow.sheet.name} (Tiếng Việt)`,
+      }).value,
+    ).toBe(vi.orders.state.draft);
+  });
+});
+
+describe('Settings › the shop’s own steps', () => {
+  const sheet = () => screen.getByRole('dialog');
+  const inSheet = (name: string) => within(sheet()).getByRole('button', { name });
+  const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const stepNames = () =>
+    within(screen.getByRole('list', { name: words.flow.kind.order }))
+      .getAllByRole('listitem')
+      .map((one) => one.querySelector('[data-status]')!.textContent);
+  const saved = (api: { saveFlowSetup: { mock: { calls: [{ line: Line }][] } } }) =>
+    api.saveFlowSetup.mock.calls.at(-1)![0].line;
+
+  it('adds a step after the last in one sheet, moves it up and removes it, each saved on its own', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: words.parts.save }).disabled).toBe(
+      true,
+    );
+    await user.type(box(words.flow.sheet.name, 'English'), 'Packed');
+    await user.type(box(words.flow.sheet.button, 'English'), 'Pack');
+    await save();
+    await closed();
+    expect(stepNames()).toEqual(['Draft', 'New', 'Confirmed', 'In stock', 'Packed']);
+    const added = saved(api).steps[2];
+    expect(added).toEqual({
+      key: expect.stringMatching(/^step-[a-z0-9]{8}$/) as string,
+      word: { vi: 'Packed', en: 'Packed' },
+      act: { vi: 'Pack', en: 'Pack' },
+      colour: 'hue-3',
+    });
+
+    await user.click(screen.getByRole('button', { name: editOf('Packed') }));
+    expect(within(sheet()).queryByRole('button', { name: words.flow.sheet.down })).toBeNull();
+    await user.click(inSheet(words.flow.sheet.up));
+    await waitFor(() => expect(stepNames()[3]).toBe('Packed'));
+    await user.click(await waitFor(() => inSheet(words.flow.sheet.down)));
+    await waitFor(() => expect(stepNames()[4]).toBe('Packed'));
+
+    await user.click(inSheet(words.flow.sheet.remove));
+    expect(
+      within(sheet()).getByText(words.flow.sheet.removed.replace('{{name}}', 'New')),
+    ).toBeTruthy();
+    await user.click(inSheet(words.parts.cancel));
+    await user.click(inSheet(words.flow.sheet.remove));
+    await user.click(inSheet(words.flow.sheet.remove));
+    await closed();
+    expect(stepNames()).toEqual(['Draft', 'New', 'Confirmed', 'In stock']);
+    expect(saved(api)).toEqual(DEFAULT_LINE);
+    expect(saved(api)).not.toHaveProperty('stock');
+  });
+
+  it('says whose list goes with a step removed, and does not remove the one goods are held from', async () => {
+    const { api } = openApp(PATH, {
+      ownStatuses: 'warehouse',
+      override: (spied) =>
+        spied.getPresses.mockResolvedValue({
+          presses: {
+            'order/prepared': {
+              departments: [DEMO_STAFF_SETUP.departments[0].id],
+              people: [],
+              without: [],
+            },
+          },
+          version: 'v1',
+        }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('Prepared') }));
+    await user.click(inSheet(words.flow.sheet.remove));
+    expect(
+      within(sheet()).getByText(/This step’s list of who may press \(.+\) is no longer used/),
     ).toBeTruthy();
     await user.keyboard('{Escape}');
-
-    // the order at “Chờ giao” offers “Giao ngay”, which moves it to “Đang giao”, and then the way back by “Chuyển sang”
-    await user.click(screen.getByRole('link', { name: 'order' }));
-    const moves = await screen.findByRole('group', { name: vi.orders.statusMoves });
-    await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
-    await user.click(await within(moves).findByRole('button', { name: 'Giao ngay' }));
-    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    expect(
-      within(await screen.findByRole('group', { name: vi.orders.statusMoves }))
-        .getAllByRole('button')
-        .map((one) => one.textContent),
-    ).toEqual(['Chuyển sang Chờ giao']);
-
-    // the delivery's step keeps the name the demo gave it
-    await user.click(screen.getByRole('link', { name: 'delivery' }));
-    expect(await screen.findByRole('button', { name: 'Đã lấy hàng' })).toBeTruthy();
+    await closed();
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
   });
 
-  it('status-colors#S10: the root gives the delivery’s “Đang giao” step a colour on a phone, saves, and the delivery offers its button outlined in that colour', async () => {
-    atWidth('phone');
-    const vi = DICTIONARIES.vi;
-    const delivery = DEMO_DELIVERIES.find(
-      (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
-    )!;
+  it('refuses the removal of the step goods are held from, saying why', async () => {
+    const line: Line = {
+      steps: [{ key: 'packed', word: { vi: 'Đã gói', en: 'Packed' } }],
+      stock: { hold: 'packed', out: 'delivered' },
+    };
     openApp(PATH, {
-      ownStatuses: true,
-      language: 'vi',
-      beside: <Link to={`/deliveries/${delivery.id}`}>delivery</Link>,
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
     });
-    await user.click(await screen.findByRole('button', { name: vi.person.edit }));
-    // the delivery's “Đang giao” is the second of that name: its picker, then the amber swatch
-    const name = vi.flow.edit.colourOf.replace('{{name}}', 'Đang giao');
-    await user.click((await screen.findAllByRole('button', { name }))[1]);
-    await user.click(
-      await within(await screen.findByRole('group', { name })).findByRole('button', {
-        name: 'Hổ phách',
-      }),
-    );
-    await user.click(screen.getByRole('button', { name: vi.settings.save }));
-    expect(await screen.findByText(vi.settings.savedMark)).toBeTruthy();
+    await ready();
 
-    // the delivery offers “Đã lấy hàng” outlined in the colour picked
-    await user.click(screen.getByRole('link', { name: 'delivery' }));
-    const moves = await screen.findByRole('group', { name: vi.orders.statusMoves });
-    const picked = await within(moves).findByRole('button', { name: 'Đã lấy hàng' });
-    expect(picked.getAttribute('data-colour')).toBe('warning');
-    expect(picked.getAttribute('data-look')).toBe('outline');
+    await user.click(screen.getByRole('button', { name: editOf('Packed') }));
+
+    expect(within(sheet()).getByText(words.flow.sheet.holds)).toBeTruthy();
+    expect(within(sheet()).queryByRole('button', { name: words.flow.sheet.remove })).toBeNull();
   });
 
-  it('status-colors#S9: says a button name used for two steps in the save bar, and sends nothing until it is changed', async () => {
-    const vi = DICTIONARIES.vi;
-    const { api } = openApp(PATH, { ownStatuses: true, language: 'vi' });
-    await screen.findByRole('list', { name: vi.flow.kind.order });
-    await user.click(await screen.findByRole('button', { name: vi.person.edit }));
-    // “Chờ giao” is named like “Đang giao”'s button
-    await user.click(
-      (
-        await screen.findAllByRole('button', {
-          name: vi.setup.edit.replace('{{name}}', 'Chờ giao'),
-        })
-      )[0],
-    );
-    await user.type(
-      await screen.findByRole('textbox', { name: vi.flow.edit.actVi }),
-      'Bắt đầu giao',
-    );
+  it('names the order’s own word at a delivery step, and stops recording the leaving, saying what goes', async () => {
+    const { api } = openApp(PATH);
+    await ready();
 
-    const bar = await screen.findByTestId('save-bar');
+    await user.click(screen.getByRole('button', { name: editOf('Waiting') }));
+    await user.type(box(words.flow.sheet.orderName, 'English'), 'Being sent');
+    await save();
+    await closed();
+    expect(saved(api).given!.order).toEqual({
+      word: { vi: 'Being sent', en: 'Being sent' },
+      colour: 'hue-9',
+      icon: 'clock',
+    });
     expect(
-      within(bar).getByText(vi.flow.edit.actTwice.replace('{{name}}', 'Bắt đầu giao')),
+      screen.getByText(words.flow.line.onOrder.replace('{{name}}', 'Being sent')),
     ).toBeTruthy();
-    // the press that opens the step names the step (“Đang giao”, the later of the two), not its button
+
+    await user.click(screen.getByRole('button', { name: editOf('Waiting') }));
+    await user.clear(box(words.flow.sheet.orderName, 'English'));
+    await user.clear(box(words.flow.sheet.orderName));
+    // the give's order name emptied says what its open orders, and a carrier's, will read
+    const carrier = words.flow.sheet.carrierReads.replace('{{name}}', 'New');
+    expect(within(sheet()).getByText(words.flow.sheet.unnamed)).toBeTruthy();
+    expect(within(sheet()).queryByText(carrier)).toBeNull();
+    await user.click(within(sheet()).getByRole('switch', { name: words.flow.sheet.records }));
+    expect(within(sheet()).getByText(goes(words.flow.sheet.leftOff))).toBeTruthy();
+    expect(within(sheet()).getByText(carrier)).toBeTruthy();
+    await save();
+    await closed();
+    expect(saved(api)).not.toHaveProperty('left');
+  });
+
+  it('says of the order, as the leaving goes, only where the order has a step of its own for it', async () => {
+    // the order reads "on its way" from the give, so no step of its own goes with the leaving
+    const onItsWay = { vi: 'Đang giao', en: 'On its way' };
+    const line: Line = {
+      steps: [],
+      given: { note: { word: { vi: 'Nháp', en: 'Draft' } }, order: { word: onItsWay } },
+      left: { note: { word: onItsWay } },
+    };
+    openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('On its way') }));
+    await user.click(within(sheet()).getByRole('switch', { name: words.flow.sheet.records }));
+
+    expect(within(sheet()).getByText(goes(words.flow.sheet.leftOffNote, onItsWay.en))).toBeTruthy();
+    expect(within(sheet()).queryByText(goes(words.flow.sheet.leftOff, onItsWay.en))).toBeNull();
+  });
+
+  it('says a step someone else took away is gone, saving nothing under its key’s name', async () => {
+    const { left: _left, ...without } = DEFAULT_LINE;
+    const theirs = { line: without, version: 'v2' };
+    const { api } = openApp(PATH, {
+      override: (spied) =>
+        spied.saveFlowSetup.mockResolvedValue({ kind: 'conflict', current: theirs }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('Shipped') }));
+    await retype(box(words.flow.sheet.name, 'English'), 'Sent');
+    await save();
+
+    expect(await within(sheet()).findByText(words.flow.sheet.gone)).toBeTruthy();
+    expect(within(sheet()).queryByRole('button', { name: words.parts.save })).toBeNull();
+    await user.click(within(sheet()).getAllByRole('button', { name: words.parts.close }).at(-1)!);
+    await closed();
+    expect(api.saveFlowSetup).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes the step goods are held from where the shop keeps no stock, the goods then held from the confirm', async () => {
+    const line: Line = {
+      steps: [{ key: 'packed', word: { vi: 'Đã gói', en: 'Packed' } }],
+      stock: { hold: 'packed', out: 'delivered' },
+    };
+    const { api } = openApp(PATH, {
+      stock: 'off',
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('Packed') }));
+    await user.click(inSheet(words.flow.sheet.remove));
+    await user.click(inSheet(words.flow.sheet.remove));
+
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalled());
+    expect(saved(api)).toEqual({ steps: [], stock: { hold: 'confirmed', out: 'delivered' } });
+  });
+
+  it('refuses a name or a button another step of the order bears, saying which, and saves nothing', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+    const said = (which: string, name: string) => which.replace('{{name}}', name);
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    await user.type(box(words.flow.sheet.name, 'English'), 'in stock ');
+    await save();
+    expect(within(sheet()).getByText(said(words.flow.sheet.sameName, 'in stock'))).toBeTruthy();
+    await retype(box(words.flow.sheet.name, 'English'), 'Packed');
+    await user.type(box(words.flow.sheet.button, 'English'), 'Confirm');
+    await save();
+    expect(within(sheet()).getByText(said(words.flow.sheet.sameAct, 'Confirm'))).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await closed();
+
+    // the order's own name at a delivery step, and a delivery button said twice
+    await user.click(screen.getByRole('button', { name: editOf('Waiting') }));
+    await user.type(box(words.flow.sheet.orderName, 'English'), 'New');
+    await save();
+    expect(within(sheet()).getByText(said(words.flow.sheet.sameName, 'New'))).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await closed();
+    await user.click(screen.getByRole('button', { name: editOf('Shipped') }));
+    await retype(box(words.flow.sheet.orderName, 'English'), 'Confirmed');
+    await save();
+    expect(within(sheet()).getByText(said(words.flow.sheet.sameName, 'Confirmed'))).toBeTruthy();
+    await retype(box(words.flow.sheet.orderName, 'English'), 'Shipped');
+    await retype(box(words.flow.sheet.button, 'English'), words.flow.button.request.deliver);
+    await save();
     expect(
-      within(bar).getByRole('button', {
-        name: vi.flow.edit.openStep.replace('{{name}}', 'Đang giao'),
-      }),
+      within(sheet()).getByText(said(words.flow.sheet.sameAct, words.flow.button.request.deliver)),
     ).toBeTruthy();
-    fireEvent.submit(bar.closest('form')!);
     expect(api.saveFlowSetup).not.toHaveBeenCalled();
   });
 
-  it('flow-editor#13: says a name used twice in the save bar, and sends nothing where the form is submitted with something still to give', async () => {
-    const { api } = openApp(PATH, { ownStatuses: true });
+  it('refuses a name the orders already read at a delivery step, for any step but that one', async () => {
+    const { api } = openApp(PATH);
     await ready();
-    await press(words.person.edit);
-    await addInOrders();
-    await nameIt('Chờ giao');
+    const said = (name: string) => words.flow.sheet.sameName.replace('{{name}}', name);
 
-    const bar = await screen.findByTestId('save-bar');
-    expect(within(bar).getByText(edit.nameTwice.replace('{{name}}', 'Chờ giao'))).toBeTruthy();
-    fireEvent.submit(bar.closest('form')!);
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    await user.type(box(words.flow.sheet.name, 'English'), 'shipped');
+    await save();
+    expect(within(sheet()).getByText(said('shipped'))).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await closed();
+    // typed as the order's own name at another delivery step
+    await user.click(screen.getByRole('button', { name: editOf('Waiting') }));
+    await user.type(box(words.flow.sheet.orderName, 'English'), 'Delivered');
+    await save();
+    expect(within(sheet()).getByText(said('Delivered'))).toBeTruthy();
     expect(api.saveFlowSetup).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    await closed();
+    // the step's own name at its own delivery step is no second one
+    await user.click(screen.getByRole('button', { name: editOf('Shipped') }));
+    await retype(box(words.flow.sheet.name, 'English'), 'Sent');
+    await retype(box(words.flow.sheet.orderName, 'English'), 'Sent');
+    await save();
+
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalled());
   });
 
-  it('flow-ux#16: the save bar’s press opens the step it names and puts the cursor in its name box, and a step whose name is used twice in a language the company does not use is not refused', async () => {
-    openApp(PATH, { ownStatuses: true });
+  it('opens and saves a line already stored with a name said twice', async () => {
+    const twin = { word: { vi: 'Đã gói', en: 'Packed' } };
+    const line: Line = {
+      steps: [
+        { key: 'a', ...twin },
+        { key: 'b', ...twin },
+      ],
+    };
+    const { api } = openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
     await ready();
-    await press(words.person.edit);
-    await addInOrders();
-    await nameIt('Chờ giao');
-    // the step is closed again, so that the press has something to open
-    await user.click(
-      screen
-        .getAllByRole('button', { name: /^Edit Chờ giao/ })
-        .find((one) => one.getAttribute('aria-expanded') === 'true')!,
-    );
-    expect(screen.queryByRole('textbox', { name: NAME_BOX })).toBeNull();
 
-    const bar = await screen.findByTestId('save-bar');
-    await user.click(
-      within(bar).getByRole('button', { name: edit.openStep.replace('{{name}}', 'Chờ giao') }),
+    // the Vietnamese box left as stored is not judged again
+    await user.click(screen.getAllByRole('button', { name: editOf('Packed') })[0]);
+    await retype(box(words.flow.sheet.name, 'English'), 'Boxed');
+    await save();
+
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalled());
+  });
+
+  it('shows faint credo’s own name for an end whose order name is emptied', async () => {
+    openApp(PATH, { ownStatuses: 'warehouse' });
+    await ready();
+
+    for (const [step, state] of [
+      ['Delivered', 'fulfilled'],
+      ['Cancelled', 'cancelled'],
+    ] as const) {
+      await user.click(screen.getByRole('button', { name: editOf(step) }));
+      const name = box(words.flow.sheet.orderName, 'English') as HTMLInputElement;
+      expect(name.placeholder).toBe(words.orders.state[state]);
+      await user.keyboard('{Escape}');
+      await closed();
+    }
+  });
+
+  it('takes credo’s default again after saying what is lost', async () => {
+    const { api } = openApp(PATH, { ownStatuses: 'warehouse' });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: words.flow.reset.title }));
+    for (const line of [words.flow.reset.words, words.flow.reset.steps, words.flow.reset.stock]) {
+      expect(within(sheet()).getByText(line)).toBeTruthy();
+    }
+    await user.click(inSheet(words.flow.reset.confirm));
+    await closed();
+
+    expect(saved(api)).toEqual(DEFAULT_LINE);
+    expect(screen.getByText(words.flow.default)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.flow.reset.title })).toBeNull();
+  });
+
+  it('adds a step with no button name beside lists that name steps, and says what turning the leaving off takes with it', async () => {
+    const list = {
+      departments: [DEMO_STAFF_SETUP.departments[0].id],
+      people: [],
+      without: [],
+    };
+    const { api } = openApp(PATH, {
+      ownStatuses: 'warehouse',
+      override: (spied) =>
+        spied.getPresses.mockResolvedValue({
+          presses: { 'order/prepared': list, 'request/left': list },
+          version: 'v1',
+        }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('With the warehouse') }));
+    await user.keyboard('{Escape}');
+    await closed();
+    await user.click(screen.getByRole('button', { name: editOf('To pick up') }));
+    await user.click(within(sheet()).getByRole('switch', { name: words.flow.sheet.records }));
+    expect(within(sheet()).getByText(words.flow.sheet.leftStock)).toBeTruthy();
+    expect(
+      within(sheet()).getByText(/The list of who may press “On its way” \(.+\) is no longer used/),
+    ).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await closed();
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    await user.type(box(words.flow.sheet.name, 'English'), 'Packed');
+    await save();
+    await closed();
+    expect(saved(api).steps.at(-1)).not.toHaveProperty('act');
+  });
+
+  it('offers no new step past the most a line holds, and says of a default with other names only what is lost', async () => {
+    const full: Line = {
+      steps: Array.from({ length: LINE_STEPS_MAX }, (_, at) => ({
+        key: `s${at}`,
+        word: { vi: `${at}`, en: `Step ${at}` },
+      })),
+    };
+    openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line: full, version: 'v1' }),
+    });
+    await ready();
+    expect(screen.queryByRole('button', { name: words.flow.sheet.add })).toBeNull();
+    expect(
+      screen.getByText(words.flow.sheet.full.replace('{{count}}', String(LINE_STEPS_MAX))),
+    ).toBeTruthy();
+  });
+
+  it('says nothing of steps or stock it does not lose', async () => {
+    openApp(PATH, {
+      override: (spied) =>
+        spied.getFlowSetup.mockResolvedValue({ line: { steps: [] }, version: 'v1' }),
+    });
+    await ready();
+
+    // an end the line names nothing of shows the state's word as the order's name
+    await user.click(screen.getByRole('button', { name: editOf('Delivered') }));
+    expect((box(words.flow.sheet.orderName, 'English') as HTMLInputElement).value).toBe(
+      words.orders.state.fulfilled,
     );
-    expect(document.activeElement).toBe(nameBox());
+    await user.keyboard('{Escape}');
+    await closed();
+
+    await user.click(screen.getByRole('button', { name: words.flow.reset.title }));
+
+    expect(within(sheet()).getByText(words.flow.reset.words)).toBeTruthy();
+    expect(within(sheet()).queryByText(words.flow.reset.steps)).toBeNull();
+    expect(within(sheet()).queryByText(words.flow.reset.stock)).toBeNull();
+    await user.keyboard('{Escape}');
+    await closed();
   });
 });

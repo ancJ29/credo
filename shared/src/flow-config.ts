@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { idSchema } from './ids';
 
 /** A record as the engine sees it: its id, its stage (`state`) and, where it is not its stage's own,
  * its status. Every other field is the kind's. */
@@ -47,6 +46,10 @@ export type FlowKind = {
       get: (kind: string, id: string) => FlowRecord | undefined,
     ) => FlowEffect[]
   >;
+  /** The status a record stood at of its own before the record linked to it took it elsewhere. */
+  stood?: (record: FlowRecord) => string;
+  /** The record as a person's move to `status` leaves it, beyond the status itself. */
+  moved?: (record: FlowRecord, status: string) => FlowRecord;
   /** What a record of this kind carries that a company may set aside or send out; none, a kind with no goods. */
   goods?: GoodsKind;
 };
@@ -131,8 +134,6 @@ export const flowStatusSchema = z.strictObject({
   key: flowKeySchema,
   stage: flowKeySchema,
   word: z.strictObject({ vi: wordSchema, en: wordSchema }),
-  /** Whose turn it is while a record stands here: a department of the staff setup, by its id. Not checked against the departments here (another part of the settings); a department gone reads as none. */
-  turn: idSchema.optional(),
   /** The colour the status is drawn in, wherever it shows; none, its stage's colour. */
   colour: z.enum(FLOW_COLOURS).optional(),
   /** The icon the status's badge draws before its word, wherever it shows; none, no icon. */
@@ -141,9 +142,13 @@ export const flowStatusSchema = z.strictObject({
   act: z.strictObject({ vi: wordSchema, en: wordSchema }).optional(),
   /** Kept readable so no stored company breaks; it no longer changes a look: the button that brings a record here is drawn in the status's own `colour`. */
   actColour: z.enum(FLOW_COLOURS).optional(),
+  /** Whose turn it was, as an older version saved it: read and dropped. Who presses each step says it (`presses`). */
+  turn: z.unknown().optional(),
 });
-const kindConfigSchema = z.strictObject({
-  statuses: z.array(flowStatusSchema).max(FLOW_LIMITS.statuses),
+/** A status as it is read: what an older version saved and nothing asks any more is left behind. */
+const readStatusSchema = flowStatusSchema.transform(({ turn: _turn, ...status }) => status);
+const savedKindSchema = z.strictObject({
+  statuses: z.array(readStatusSchema).max(FLOW_LIMITS.statuses),
   moves: z.array(z.tuple([flowKeySchema, flowKeySchema])).max(FLOW_LIMITS.moves),
   /** At each status, where the goods of a record are: a word of `GOODS`, which the check reads. */
   goods: z.record(flowKeySchema, z.string().max(20)).optional(),
@@ -153,13 +158,22 @@ const kindConfigSchema = z.strictObject({
   given: flowKeySchema.optional(),
   /** The status a carrier's send lands the order on: a status of the confirmed stage, or `null` for none (the order keeps its step). Not set, `outsideSentAt` says which. */
   carrierSent: flowKeySchema.nullable().optional(),
-  /** The office may mark a waiting delivery note delivered in its driver's place: a switch of the company's, off by default. */
-  officeDelivered: z.literal(true).optional(),
+  /** The office's report of a delivery, as an older version switched it on: read and dropped. A list at the note's
+   * "delivered" says who of the office may report one (`presses`). */
+  officeDelivered: z.unknown().optional(),
 });
+const kindConfigSchema = savedKindSchema.transform(({ officeDelivered: _office, ...kind }) => kind);
 export const flowRuleSchema = z.strictObject({
   key: flowKeySchema,
   when: z.strictObject({ kind: flowKeySchema, status: flowKeySchema }),
-  then: z.strictObject({ link: flowKeySchema, status: flowKeySchema }),
+  then: z.strictObject({
+    link: flowKeySchema,
+    status: flowKeySchema,
+    /** The rule is credo's own: it needs no way among the moves, which are what a person presses. */
+    jumps: z.literal(true).optional(),
+    /** The linked record goes back where it stood (`FlowKind.stood`), and `status` is not read. */
+    back: z.literal(true).optional(),
+  }),
 });
 /** A company's statuses and moves for each kind, and its rules between kinds. */
 export const flowConfigSchema = z.strictObject({
@@ -191,8 +205,7 @@ export type FlowProblem =
   | 'goods-unsaid'
   | 'confirm-first'
   | 'given-status'
-  | 'carrier-status'
-  | 'office-delivered';
+  | 'carrier-status';
 export type FlowChecked = { flow: FlowConfig } | { problem: FlowProblem; at: string };
 
 /** Every status of a kind and its stage: each stage's own (its key is the stage's name), then the company's. A kind this version does not know has none. */
@@ -207,7 +220,9 @@ export const statusStages = (kinds: FlowKinds, config: FlowConfig, kind: string)
   );
 
 /** The static check: a config the kinds can run, or the first thing wrong with it and where. It reads
- * only the kinds' declarations, so a config it passes never refuses a person's press for a rule. */
+ * only the kinds' declarations, so a config it passes never refuses a person's press for a rule. Nothing
+ * outside the tests calls it: a company stores its line, and the tests prove with it that `flowOfLine`
+ * makes a config the kinds can run. */
 export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
   const parsed = flowConfigSchema.safeParse(input);
   if (!parsed.success) return { problem: 'shape', at: parsed.error.issues[0].path.join('.') };
@@ -219,16 +234,13 @@ export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
  * strict shape a request is read by. */
 export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecked {
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
-  for (const [
-    kind,
-    { statuses, moves, goods, confirmFirst, given, carrierSent, officeDelivered },
-  ] of Object.entries(flow.kinds)) {
+  for (const [kind, { statuses, moves, goods, confirmFirst, given, carrierSent }] of Object.entries(
+    flow.kinds,
+  )) {
     if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
     // confirming first is asked of a kind with a confirm button
     if (confirmFirst && !kinds[kind].buttons.confirm) return bad('confirm-first', kind);
-    // the office marks a note delivered on a kind whose confirmed orders are sent to a driver
-    if (officeDelivered && !kinds[kind].buttons.send) return bad('office-delivered', kind);
     // the given status is one of the confirmed stage, on a kind whose confirmed orders are sent
     if (given !== undefined) {
       const at = statuses.find(({ key }) => key === given);
@@ -258,9 +270,15 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
       if (from === to || all.get(from) !== all.get(to))
         return bad('bad-move', `${kind}/${from}>${to}`);
     }
+    // where a rule of credo's own takes a record: reached with no way among the moves
+    const jumped = flow.rules
+      .filter(({ then }) => then.link === kind && (then.jumps === true || then.back === true))
+      .map(({ then }) => then.status);
+    // with such a rule, the step a give lands on is one too: the give reaches it, never a move
+    const own = jumped.length > 0 && given !== undefined ? [...jumped, given] : jumped;
     for (const [key, stage] of all) {
       // reach every status from its stage's own by the moves
-      const reached = new Set([stage]);
+      const reached = new Set([stage, ...own]);
       for (let grew = true; grew;) {
         grew = false;
         for (const [from, to] of moves) {
@@ -307,7 +325,9 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
     keys.add(slot).add(key);
     const stands = kind.stands[from];
     if (stands === null) return bad('never-found', key);
-    if (to === stands) {
+    if (then.jumps === true || then.back === true) {
+      // credo's own rule between a note and its order: no way among the moves is asked of it
+    } else if (to === stands) {
       for (const [other, stage] of held(then.link)) {
         const way = moves(then.link).some(([f, t]) => f === other && t === then.status);
         if (stage === stands && other !== then.status && !way) return bad('no-way', key);

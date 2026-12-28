@@ -92,8 +92,8 @@ describe('Gallery', () => {
     const kept = person.getAllByRole('img', { name: SAMPLES.vi.person });
     expect(kept).toHaveLength(2);
     expect(kept[0].getAttribute('src')).toContain('data:image/svg+xml');
-    expect(person.getByText(words.person.photoLarge)).toBeDefined();
-    expect(person.getByText(words.person.photoSmall)).toBeDefined();
+    expect(person.getByRole('group', { name: words.person.photoLarge })).toBeDefined();
+    expect(person.getByRole('group', { name: words.person.photoSmall })).toBeDefined();
     expect(person.getByRole('button', { name: words.person.photoChoose })).toBeDefined();
     const proof = within(part().getByRole('figure', { name: 'A delivery’s proof' }));
     expect(proof.getByRole('heading', { level: 3, name: words.orders.proofTitle })).toBeDefined();
@@ -144,7 +144,7 @@ describe('Gallery', () => {
     expect(first.getByRole('button', { name: words.qrScan.scan })).toBeDefined();
     expect(first.getByRole('button', { name: words.qrScan.byHand })).toBeDefined();
     const camera = view('The camera');
-    expect(camera.getByText(words.qrScan.scanning)).toBeDefined();
+    expect(camera.getByText(words.qrScan.choose)).toBeDefined();
     expect(camera.queryByRole('button', { name: words.qrScan.scan })).toBeNull();
     expect(view('A picture').getByRole('button', { name: words.qrScan.choose })).toBeDefined();
     const paste = view('Paste the link');
@@ -250,7 +250,9 @@ describe('Gallery', () => {
 
     it('a confirm lists what it asks and closes on Cancel', async () => {
       const confirm = await press('A confirm');
-      expect(confirm.getAllByRole('listitem')).toHaveLength(2);
+      expect(confirm.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        words.person.switchOffSignOut.replace('{{name}}', SAMPLES.vi.shortName),
+      ]);
       expect(confirm.getByRole('button', { name: words.person.switchOffConfirm })).toBeDefined();
       await user.click(confirm.getByRole('button', { name: words.parts.cancel }));
       await waitFor(() => expect(state('A confirm').queryByRole('dialog')).toBeNull());
@@ -307,6 +309,7 @@ describe('Gallery', () => {
       'Another open',
       'On a phone',
       'Four long tabs, on a phone',
+      'Tallies, on a phone',
     ]);
     const first = within(part().getByRole('figure', { name: 'First open' }));
     expect(first.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
@@ -348,12 +351,7 @@ describe('Gallery', () => {
   it('the save bar says its changes, and a problem says its refusal and disables Save', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/save-bar`);
-    expect(stateNames()).toEqual([
-      'Changes',
-      'Changes, not counted',
-      'A problem',
-      'A problem at a step',
-    ]);
+    expect(stateNames()).toEqual(['Changes', 'Changes, not counted', 'A problem']);
     const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
       words.settings.dirtyMany.replace('{{count}}', '2'),
@@ -368,11 +366,6 @@ describe('Gallery', () => {
     expect(
       problem.getByRole('button', { name: words.settings.save }).hasAttribute('disabled'),
     ).toBe(true);
-    // the problem at a step carries a press that opens it; the other problem carries none
-    expect(problem.queryByRole('button', { name: words.flow.edit.open })).toBeNull();
-    const atStep = barIn('A problem at a step');
-    expect(atStep.getByText(words.fields.invalidDate)).toBeDefined();
-    expect(atStep.getByRole('button', { name: words.flow.edit.open })).toBeDefined();
   });
 
   it('the page header draws the person’s name and edit act', () => {
@@ -392,6 +385,8 @@ describe('Gallery', () => {
       'On a phone',
       'With its own act',
       'With its own act, on a phone',
+      'With a pencil',
+      'With a pencil, on a phone',
     ]);
     const mark = within(part().getByRole('figure', { name: 'With a mark' }));
     expect(mark.getByText(words.person.licenceLeft.replace('{{count}}', '78'))).toBeDefined();
@@ -480,9 +475,12 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Working', 'Left']);
     const working = within(part().getByRole('figure', { name: 'Working' }));
     expect(working.getByRole<HTMLInputElement>('switch').checked).toBe(true);
-    expect(working.getByText(words.staff.chipActive)).toBeDefined();
+    // working is the normal state and is not said; the locked one is
+    expect(working.queryByText(words.staff.chipActive)).toBeNull();
+    expect(working.queryByText(words.staff.chipInactive)).toBeNull();
     fireEvent.click(working.getByRole('switch'));
     expect(working.getByRole<HTMLInputElement>('switch').checked).toBe(false);
+    expect(working.getByText(words.staff.chipInactive)).toBeDefined();
     const left = within(part().getByRole('figure', { name: 'Left' }));
     expect(left.getByRole<HTMLInputElement>('switch').checked).toBe(false);
   });
@@ -925,12 +923,13 @@ describe('Gallery', () => {
       expect(read.queryAllByRole('textbox')).toHaveLength(0);
     });
 
-    it('closes the act menu on an act, which does nothing', async () => {
+    it('draws no act menu in the head: the email held is changed by its pencil in the sign-in tab', () => {
       openRecordPage();
       const read = barIn('Read first');
-      await user.click(read.getByRole('button', { name: en.person.moreActs }));
-      await user.click(read.getByRole('menuitem', { name: en.person.emailChange }));
-      expect(read.queryByRole('menuitem')).toBeNull();
+      expect(read.queryByRole('button', { name: en.person.moreActs })).toBeNull();
+      expect(read.queryByRole('button', { name: en.person.emailChange })).toBeNull();
+      fireEvent.click(read.getByRole('tab', { name: en.person.tab.signIn }));
+      expect(read.getByRole('button', { name: en.person.emailChange })).toBeDefined();
     });
 
     it('on a phone draws each tab from its part: the email’s act at its row’s end, a permission’s source, a day’s heading', async () => {
@@ -1057,14 +1056,12 @@ describe('Gallery', () => {
         for (const name of [en.orders.tabInfo, en.orders.lines, en.history.title]) {
           expect(onPhone.getByRole('tab', { name })).toBeDefined();
         }
-        const rows = [
-          [en.orders.daysTitle, '23 Nov 2026'],
-          [en.orders.sentTitle, en.orders.byDriver.replace('{{name}}', SAMPLES.en.people[1].name)],
-        ];
-        for (const [title, line] of rows) {
-          const row = onPhone.getByRole('button', { name: title, expanded: false });
-          expect(row.textContent).toContain(line);
-        }
+        // the day is said once, in the head, and the delivery's own row is closed with its driver
+        expect(onPhone.getByText('23 Nov 2026 · 945,000 VND')).toBeDefined();
+        const row = onPhone.getByRole('button', { name: en.orders.sentTitle, expanded: false });
+        expect(row.textContent).toContain(
+          en.orders.byDriver.replace('{{name}}', SAMPLES.en.people[1].name),
+        );
         const buttons = onPhone.getAllByRole('button');
         expect(buttons.at(-1)!.textContent).toBe(en.orders.cancelOrder);
       });
@@ -1081,10 +1078,10 @@ describe('Gallery', () => {
         ).toBe(true);
 
         // the main goes once a driver is picked, and the dialog closes with it; the quick act asks again
-        fireEvent.click(dialog.getByRole('combobox', { name: new RegExp(`^${en.orders.driver}`) }));
-        fireEvent.click(
-          onPhone.getByRole('option', { name: new RegExp(SAMPLES.en.people[1].name) }),
-        );
+        // on a phone the box is a press that opens the pick's own sheet
+        fireEvent.click(dialog.getByRole('button', { name: new RegExp(`^${en.orders.driver}`) }));
+        // the sheet is put at the page's end, outside the frame
+        fireEvent.click(screen.getByRole('radio', { name: new RegExp(SAMPLES.en.people[1].name) }));
         fireEvent.click(dialog.getByRole('button', { name: en.orders.confirmSubmit }));
         expect(onPhone.queryByRole('dialog')).toBeNull();
         fireEvent.click(onPhone.getByRole('button', { name: en.orders.confirm }));
@@ -1273,7 +1270,7 @@ describe('Gallery', () => {
     const { spacing, widths, icons, corners, shadows, formats } = GUIDELINE.values;
     const tables = [
       [spacing, Object.keys(SPACING), 5],
-      [widths, Object.keys(WIDTHS), 16],
+      [widths, Object.keys(WIDTHS), 18],
       [icons, Object.keys(ICON_SIZES), 5],
       [corners, Object.keys(RADII), 5],
       [shadows, ['lg', 'xl'], 2],
@@ -1960,12 +1957,11 @@ describe('Gallery', () => {
     const files = [
       ...new Set(named.map(({ name }) => fileOf(name, PARTS)!.split('/').pop())),
     ].sort();
-    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, FlowEditor, ProductStock and MadeDays
+    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, ProductStock, MadeDays, StepPeople, StepSheet and StockChoices
     expect(files).toEqual([
       'BrandPreview.tsx',
       'CopyAge.tsx',
       'DetailCards.tsx',
-      'FlowEditor.tsx',
       'FlowView.tsx',
       'IconPreview.tsx',
       'IdentityFields.tsx',
@@ -1973,13 +1969,16 @@ describe('Gallery', () => {
       'PageShell.tsx',
       'PictureField.tsx',
       'ProductStock.tsx',
+      'RecordOwn.tsx',
+      'StepPeople.tsx',
+      'StepSheet.tsx',
+      'StockChoices.tsx',
     ]);
     expect(named.map(({ name }) => name).sort()).toEqual([
       'BrandPreview',
       'CopyAge',
       'DetailColumns',
       'FieldPair',
-      'FlowEditor',
       'FlowView',
       'IconPreview',
       'IdentityFields',
@@ -1987,6 +1986,10 @@ describe('Gallery', () => {
       'PageShell',
       'PictureField',
       'ProductStock',
+      'RecordOwn',
+      'StepPeople',
+      'StepSheet',
+      'StockChoices',
     ]);
   });
 

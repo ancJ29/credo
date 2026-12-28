@@ -3,7 +3,7 @@ import { act, renderHook, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { addDays, SEND_AHEAD_DAYS, SEND_BEHIND_DAYS, sendableOn } from '@credo/shared';
+import { addDays, NOTE_MAX, SEND_AHEAD_DAYS, SEND_BEHIND_DAYS, sendableOn } from '@credo/shared';
 import { DEMO_TODAY } from '@credo/shared/demo';
 import type { PageProps } from '../page';
 import { draw as drawScreen } from '../../tests/render';
@@ -193,5 +193,44 @@ describe('the focus after the window that adds a person closes', () => {
     vi.useRealTimers();
 
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('the memo for the driver in the send’s form', () => {
+  it('ends the form where a change is taken, is kept with the other choices, is said trimmed, none for spaces, and goes at a reset', async () => {
+    held.drivers = [ann];
+    const view = draw([ann]);
+    expect(view.result.current.boxes.memo).toBeUndefined();
+    act(() => view.result.current.choice.onDriverNote('  Đi cổng sau '));
+    expect(now([ann], view).driverNote).toBe('  Đi cổng sau ');
+    expect(now([ann], view).memo).toBe('Đi cổng sau');
+    act(() => view.result.current.choice.onDriverNote('   '));
+    expect(view.result.current.boxes.memo).toBeUndefined();
+    act(() => view.result.current.choice.onDriverNote('Gọi trước'));
+    act(() => view.result.current.choice.reset());
+    expect(view.result.current.boxes.driverNote).toBe('');
+
+    const onDriverNote = vi.fn();
+    drawScreen(
+      <SendForm
+        drivers={[ann]}
+        driverId="a"
+        day={DEMO_TODAY}
+        minDay={DEMO_TODAY}
+        maxDay={addDays(DEMO_TODAY, SEND_AHEAD_DAYS)}
+        driverNote="Gọi"
+        onDriverNote={onDriverNote}
+        onDriver={vi.fn()}
+        onDay={vi.fn()}
+      />,
+      'vi',
+    );
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: DICTIONARIES.vi.orders.driverNote,
+    });
+    expect(box.value).toBe('Gọi');
+    expect(box.maxLength).toBe(NOTE_MAX);
+    await user.type(box, '!');
+    expect(onDriverNote).toHaveBeenLastCalledWith('Gọi!');
   });
 });

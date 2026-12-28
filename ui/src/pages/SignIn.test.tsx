@@ -186,6 +186,24 @@ describe('SignIn', () => {
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith('root', 'secret', true);
   });
 
+  it('sends nothing while a box is empty, and says which under each', async () => {
+    const onSubmit = vi.fn();
+    draw(<SignIn brand={brand} status="idle" onSubmit={onSubmit} />);
+    const press = () => userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
+
+    await press();
+
+    expect(screen.getByText(words.auth.usernameNeeded)).toBeTruthy();
+    expect(screen.getByText(words.auth.passwordNeeded)).toBeTruthy();
+
+    await user.type(screen.getByLabelText(labelled(words.auth.username)), 'root');
+    await press();
+
+    expect(screen.queryByText(words.auth.usernameNeeded)).toBeNull();
+    expect(screen.getByText(words.auth.passwordNeeded)).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('starts with “Remember me” ticked, and sends the tick as it stands', async () => {
     const onSubmit = vi.fn();
     draw(<SignIn brand={brand} status="idle" onSubmit={onSubmit} />);
@@ -246,12 +264,10 @@ describe('SignIn', () => {
     ).toBe(true);
   });
 
-  it('is the old card: a title over the two fields with their placeholders, the one tick and no extras', () => {
+  it('is the old card: a title over the two fields, the one tick and no extras', () => {
     draw(<SignIn brand={brand} status="idle" onSubmit={vi.fn()} />);
 
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(words.auth.title);
-    expect(screen.getByPlaceholderText(words.auth.usernamePlaceholder)).toBeTruthy();
-    expect(screen.getByPlaceholderText(words.auth.passwordPlaceholder)).toBeTruthy();
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });

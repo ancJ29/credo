@@ -1,7 +1,9 @@
 import type { TenantConfig } from './config';
+import type { Presses } from './presses';
 import { DEMO_PROOFS } from './demo-proofs';
 import type { CustomField, StaffSwitches } from './fields';
 import type { FlowColour, FlowConfig } from './flow-config';
+import { type Line } from './line';
 import { newFiledId } from './ids';
 import type { Customer, Product } from './lists';
 import {
@@ -1323,36 +1325,117 @@ export const DEMO_WAREHOUSE: FlowConfig = {
   ),
 };
 
-/** A fifth company: the fourth, each of whose statuses says whose turn it is: the warehouse prepares ("Chờ kho"), the office gives the order to a driver ("Đã soạn hàng"), the drivers deliver ("Đang giao"). */
-export const DEMO_TURNS: FlowConfig = {
-  ...DEMO_WAREHOUSE,
-  kinds: {
-    ...DEMO_WAREHOUSE.kinds,
-    order: {
-      ...DEMO_WAREHOUSE.kinds.order,
-      statuses: DEMO_WAREHOUSE.kinds.order.statuses.map((one) => {
-        // each step takes its department's turn and its department's hue (colour slots 1, 7 and 5 of the staff above)
-        const turn: Record<string, [string, FlowColour]> = {
-          confirmed: [DEPARTMENTS.warehouse, 'hue-1'],
-          prepared: [DEPARTMENTS.office, 'hue-7'],
-          'on-the-way': [DEPARTMENTS.delivery, 'hue-5'],
-        };
-        const given = turn[one.key];
-        return given === undefined ? one : { ...one, turn: given[0], colour: given[1] };
-      }),
+/** A fifth company: the fourth, which says who presses its steps: the warehouse marks an order prepared ("Đã soạn
+ * hàng"), the office gives it to a driver. Each step's status takes the hue of the department that works it (colour slots
+ * 1, 7 and 5 of the staff above). */
+export const DEMO_TURNS: { flow: FlowConfig; presses: Presses } = {
+  flow: {
+    ...DEMO_WAREHOUSE,
+    kinds: {
+      ...DEMO_WAREHOUSE.kinds,
+      order: {
+        ...DEMO_WAREHOUSE.kinds.order,
+        statuses: DEMO_WAREHOUSE.kinds.order.statuses.map((one) => {
+          const hues: Record<string, FlowColour> = {
+            confirmed: 'hue-1',
+            prepared: 'hue-7',
+            'on-the-way': 'hue-5',
+          };
+          const colour = hues[one.key];
+          return colour === undefined ? one : { ...one, colour };
+        }),
+      },
     },
+  },
+  presses: {
+    'order/prepared': { departments: [DEPARTMENTS.warehouse], people: [], without: [] },
+    'request/waiting': { departments: [DEPARTMENTS.office], people: [], without: [] },
   },
 };
 
-/** The company of an `own-statuses` choice: the second config, or the third (`prepared`) or the fourth (`warehouse`). */
-export const ownFlowOf = (which: unknown): FlowConfig =>
+const ON_ITS_WAY = { vi: 'Đang giao', en: 'On its way' };
+/** The delivery steps of the test companies that keep stock. */
+const DELIVERY: Pick<Line, 'given' | 'left' | 'delivered'> = {
+  given: { note: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' } } },
+  left: {
+    note: { word: ON_ITS_WAY, act: { vi: 'Đã lấy hàng', en: 'Picked up' }, colour: 'hue-3' },
+    order: { word: ON_ITS_WAY },
+  },
+  delivered: { order: { word: { vi: 'Hoàn tất', en: 'Done' } } },
+};
+const PREPARED_STEP = { key: 'prepared', word: { vi: 'Đã soạn hàng', en: 'Prepared' } };
+
+/** The second company as a line: goods set aside at the confirm, taken out when delivered. */
+export const DEMO_OWN_LINE: Line = {
+  confirmed: { word: { vi: 'Chờ giao', en: 'To deliver' } },
+  steps: [],
+  ...DELIVERY,
+  left: {
+    ...DELIVERY.left!,
+    order: {
+      word: ON_ITS_WAY,
+      act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+      colour: 'hue-3',
+    },
+  },
+  stock: { hold: 'confirmed', out: 'delivered' },
+};
+
+/** The third company as a line: goods set aside when prepared, out when they leave. */
+export const DEMO_PREPARED_LINE: Line = {
+  confirmed: { word: { vi: 'Đã xác nhận', en: 'Confirmed' } },
+  steps: [PREPARED_STEP],
+  ...DELIVERY,
+  stock: { hold: 'prepared', out: 'left' },
+};
+
+/** The fourth company as a line: goods set aside at the confirm, out when they leave. */
+export const DEMO_WAREHOUSE_LINE: Line = {
+  confirmed: { word: { vi: 'Chờ kho', en: 'With the warehouse' } },
+  steps: [PREPARED_STEP],
+  ...DELIVERY,
+  stock: { hold: 'confirmed', out: 'left' },
+};
+
+/** The fifth company as a line: the fourth, each step in the hue of the department that works it. */
+export const DEMO_TURNS_LINE: Line = {
+  ...DEMO_WAREHOUSE_LINE,
+  confirmed: { ...DEMO_WAREHOUSE_LINE.confirmed!, colour: 'hue-1' },
+  steps: [{ ...PREPARED_STEP, colour: 'hue-7' }],
+  left: {
+    ...DELIVERY.left!,
+    order: { word: ON_ITS_WAY, colour: 'hue-5' },
+  },
+};
+
+/** The second company with "Đang giao" a step of the order's own, pressed by hand: what the pages draw of a
+ * company's own step. A note's goods leaving moves no order here. */
+export const DEMO_HAND_LINE: Line = {
+  ...DEMO_OWN_LINE,
+  steps: [
+    {
+      key: 'on-the-way',
+      word: ON_ITS_WAY,
+      act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+      colour: 'hue-3',
+    },
+  ],
+  left: { note: DELIVERY.left!.note },
+  stock: { hold: 'confirmed', out: 'delivered' },
+};
+
+/** The line of an `own-statuses` choice: the second company's, or the third (`prepared`), the fourth
+ * (`warehouse`) or the fifth (`turns`); `hand` is the second with a step of its own. */
+export const companyLineOf = (which: unknown): Line =>
   which === 'prepared'
-    ? DEMO_PREPARED
+    ? DEMO_PREPARED_LINE
     : which === 'warehouse'
-      ? DEMO_WAREHOUSE
+      ? DEMO_WAREHOUSE_LINE
       : which === 'turns'
-        ? DEMO_TURNS
-        : DEMO_OWN_STATUSES;
+        ? DEMO_TURNS_LINE
+        : which === 'hand'
+          ? DEMO_HAND_LINE
+          : DEMO_OWN_LINE;
 
 /** What the second config does, one press at a time, as the one table the BFF's route test and the fake's test both
  * run (own-statuses C8): the press, then the status each record stands at after it (a record's own `status`, else its
@@ -1380,6 +1463,76 @@ export const OWN_STATUSES_STORIES: Record<string, OwnStatusesStep[]> = {
     { press: 'move-delivery:picked-up', order: 'on-the-way', delivery: 'picked-up' },
     { press: 'cancel-order', order: 'cancelled', delivery: 'cancelled' },
   ],
+};
+
+/** A company as a config of the engine that a line cannot say in these keys: its give lands on a step a person
+ * may also move to and from. The engine's tests run it. */
+export const DEMO_GIVEN_CONFIG: FlowConfig = {
+  kinds: {
+    order: {
+      statuses: [
+        { key: 'draft', stage: 'draft', word: { vi: 'Nháp', en: 'Draft' } },
+        {
+          key: 'confirmed',
+          stage: 'confirmed',
+          word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
+          act: { vi: 'Xác nhận', en: 'Confirm' },
+        },
+        {
+          key: 'prepared',
+          stage: 'confirmed',
+          word: { vi: 'Có hàng', en: 'Ready' },
+          act: { vi: 'Soạn', en: 'Prepare' },
+        },
+        {
+          key: 'on-the-way',
+          stage: 'confirmed',
+          word: { vi: 'Đang giao', en: 'On its way' },
+          act: { vi: 'Giao', en: 'Deliver' },
+        },
+        {
+          key: 'fulfilled',
+          stage: 'fulfilled',
+          word: { vi: 'Hoàn tất', en: 'Done' },
+          act: { vi: 'Đã giao', en: 'Delivered' },
+        },
+      ],
+      moves: [
+        ['confirmed', 'prepared'],
+        ['prepared', 'on-the-way'],
+        ['on-the-way', 'prepared'],
+      ],
+      confirmFirst: true,
+      given: 'on-the-way',
+    },
+    request: {
+      statuses: [
+        { key: 'waiting', stage: 'waiting', word: { vi: 'Nháp', en: 'Draft' } },
+        {
+          key: 'picked-up',
+          stage: 'waiting',
+          word: { vi: 'Đang giao', en: 'On its way' },
+          colour: 'hue-3',
+          act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+          actColour: 'hue-3',
+        },
+        {
+          key: 'delivered',
+          stage: 'delivered',
+          word: { vi: 'Đã giao', en: 'Delivered' },
+          act: { vi: 'Đã giao', en: 'Delivered' },
+        },
+      ],
+      moves: [['waiting', 'picked-up']],
+    },
+  },
+  rules: DEMO_OWN_STATUSES.rules
+    .filter((rule) => rule.key !== 'back-to-wait' && rule.key !== 'on-its-way')
+    .map((rule) =>
+      rule.key === 'cancelled-frees'
+        ? { ...rule, then: { link: 'order', status: 'prepared' } }
+        : rule,
+    ),
 };
 
 /** The goods of the stock stories: 10 in the warehouse, an order of 3 of one product. */
@@ -1484,3 +1637,48 @@ export const OWN_STOCK_STORIES: Record<
       ],
     },
 };
+
+/** Who presses, for the company of `?presses`: the warehouse gives and prepares (one of its people left
+ * out of preparing), and nobody is named to cancel, which is the owner's alone. */
+export const DEMO_PRESSES: Presses = {
+  'order/prepared': { departments: [DEPARTMENTS.warehouse], people: [], without: [demoId(104)] },
+  'request/waiting': { departments: [DEPARTMENTS.warehouse], people: [], without: [] },
+  'order/fulfilled': { departments: [DEPARTMENTS.warehouse], people: [], without: [] },
+  'order/cancelled': { departments: [], people: [], without: [] },
+};
+
+/** A record's status as the two companies' lines name it: the goods having left is `left`, on the order and
+ * on the note alike. */
+const onLine = (status: string) =>
+  status.replace('on-the-way', 'left').replace('picked-up', 'left');
+const stepOnLine = <Step extends { press: string; order: string; delivery: string }>(
+  step: Step,
+): Step => ({
+  ...step,
+  press: onLine(step.press),
+  order: onLine(step.order),
+  delivery: onLine(step.delivery),
+});
+
+/** `OWN_STATUSES_STORIES` on `DEMO_OWN_LINE`. */
+export const OWN_LINE_STATUSES_STORIES = Object.fromEntries(
+  Object.entries(OWN_STATUSES_STORIES).map(([name, steps]) => [name, steps.map(stepOnLine)]),
+);
+
+/** `OWN_STOCK_STORIES` on the two companies' lines, where a cancelled delivery leaves the order at the step it
+ * really stood at: the third company's order, prepared while its delivery waited, stays prepared. */
+export const OWN_LINE_STOCK_STORIES: typeof OWN_STOCK_STORIES = Object.fromEntries(
+  Object.entries(OWN_STOCK_STORIES).map(([name, { company, steps }]) => [
+    name,
+    {
+      company,
+      steps: steps
+        .map(stepOnLine)
+        .map((step) =>
+          company === 'prepared' && step.press === 'cancel-delivery'
+            ? { ...step, order: 'prepared' }
+            : step,
+        ),
+    },
+  ]),
+);

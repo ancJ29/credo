@@ -300,3 +300,64 @@ describe('the orders’ marks and filters', () => {
     await waitFor(() => expect(chips()).not.toBeNull());
   });
 });
+
+describe('the phone’s drawer once its draft names days the list has not read', () => {
+  it('tells no count, and offers no driver of the old days to a person who may not read the staff', async () => {
+    atWidth('phone');
+    const { api, shrink } = sceneParts({ language: 'en' });
+    const viewer = { name: 'An', root: false, permissions: { 'orders.canView': true } };
+    draw(
+      <OrdersPage
+        api={api}
+        user={viewer}
+        onSignedOut={() => {}}
+        onForbidden={() => {}}
+        today={() => DEMO_TODAY}
+        shrink={shrink}
+      />,
+      'en',
+      '/orders',
+    );
+    await screen.findByText(new RegExp(ord(16)), {}, SLOW);
+    await drawer();
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByRole('heading', { name: words.orders.driver })).toBeTruthy();
+
+    await user.click(within(sheet).getAllByRole('radio', { name: words.fields.presetLastWeek })[0]);
+    expect(within(sheet).queryByRole('heading', { name: words.orders.driver })).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: words.orders.filterShowDays }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('opened while the orders are still being read, takes the sections that come with them', async () => {
+    atWidth('phone');
+    const { api, shrink } = sceneParts({ language: 'en' });
+    const read = api.ordersCopy.bind(api);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    api.ordersCopy = (day, version) => held.then(() => read(day, version));
+    draw(
+      <OrdersPage
+        api={api}
+        user={root}
+        onSignedOut={() => {}}
+        onForbidden={() => {}}
+        today={() => DEMO_TODAY}
+        shrink={shrink}
+      />,
+      'en',
+      '/orders',
+    );
+    await screen.findByRole('button', { name: new RegExp(words.staff.filterButton) });
+    await drawer();
+    const sheet = await screen.findByRole('dialog');
+    const payment = { name: words.payments.filter };
+    expect(within(sheet).queryByRole('heading', payment)).toBeNull();
+
+    answer();
+    await within(sheet).findByRole('heading', payment, SLOW);
+    const unpaid = within(sheet).getByRole('checkbox', { name: words.payments.state.unpaid });
+    await user.click(unpaid);
+    expect(unpaid.getAttribute('aria-checked')).toBe('true');
+  });
+});

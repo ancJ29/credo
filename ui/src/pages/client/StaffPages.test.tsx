@@ -50,6 +50,16 @@ const recordOf = async (name: string) => {
 /** A card of a detail page, by its title. */
 const cardOf = async (title: string) =>
   (await screen.findByRole('heading', { level: 3, name: title })).closest('section') as HTMLElement;
+/** The one card of a person read from 768, waited for. */
+const facts = () =>
+  waitFor(() => {
+    const card = document.querySelector<HTMLElement>('[data-part="record-facts"]');
+    expect(card).not.toBeNull();
+    return card!;
+  });
+/** The head's row of acts, from 768. */
+const actsRow = () =>
+  screen.getByRole('button', { name: words.person.edit }).closest('[data-act]')!.parentElement!;
 const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
 /** The add dialog's fold of the rest, opened by a press, as a person does before typing in it. */
 const openMore = () =>
@@ -94,9 +104,11 @@ describe('the staff list', () => {
       '0903-111-001',
       '—',
       '—',
-      words.staff.chipActive,
+      // working is not said: the switch alone shows it
+      '',
       '',
     ]);
+    expect(within(lan).getByRole<HTMLInputElement>('switch').checked).toBe(true);
     const codeOf = (row: HTMLElement) =>
       /EMP-\d{4}/.exec(within(row).getAllByRole('cell')[0]?.textContent ?? '')?.[0];
     const codes = screen
@@ -382,17 +394,12 @@ describe('the staff list', () => {
     expect(screen.getByRole('menuitem', { name: words.person.openPassword })).toBeTruthy();
   });
 
-  it('A person who may only view sees the status as a chip, with no switch, no quick act and a menu of the two ways to look', async () => {
+  it('A person who may only view sees no status word on a working person, no switch, no quick act and a menu of the two ways to look', async () => {
     openApp('/staff', { as: 'EMP-0004' });
     const lan = await rowOf('Nguyễn Thị Lan');
 
     expect(within(lan).queryByRole('switch')).toBeNull();
-    expect(
-      within(lan)
-        .getByText(words.staff.chipActive)
-        .closest('.mantine-Badge-root')
-        ?.getAttribute('data-status'),
-    ).toBe('active');
+    expect(within(lan).queryByText(words.staff.chipActive)).toBeNull();
     expect(within(lan).queryByRole('button', { name: words.person.openQr })).toBeNull();
     expect(within(lan).queryByRole('button', { name: words.person.openPassword })).toBeNull();
     await user.click(within(lan).getByRole('button', { name: words.person.moreActs }));
@@ -454,7 +461,11 @@ describe('the staff list', () => {
       screen.getByRole('textbox', { name: words.staff.search }),
       'không có ai tên như vậy',
     );
-    expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        words.staff.noMatchSearch.replace('{{q}}', 'không có ai tên như vậy'),
+      ),
+    ).toBeTruthy();
 
     expect(screen.getAllByRole('button', { name: words.staff.filtersClear })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
@@ -598,9 +609,8 @@ describe('the staff list', () => {
         name: words.staff.openFull,
       }),
     );
-    expect(
-      await screen.findByRole('heading', { level: 3, name: words.person.contacts }),
-    ).toBeTruthy();
+    expect(await facts()).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Trần Văn Hùng' })).toBeTruthy();
     expect(document.activeElement).not.toBe(name);
   });
 
@@ -984,7 +994,6 @@ describe('a person added', () => {
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByRole('heading', { name: new RegExp(words.addPerson.title) })).toBeTruthy();
     expect(await rowOf('Nguyễn Thị Lan')).toBeTruthy();
-    expect(dialog.getByText(words.addPerson.passwordNote)).toBeTruthy();
     // the fold is closed, and says no more than its title
     const fold = dialog.getByRole('button', { name: new RegExp(words.addPerson.more) });
     expect(fold.getAttribute('aria-expanded')).toBe('false');
@@ -1127,7 +1136,9 @@ describe('a person added', () => {
     await press();
     await screen.findByLabelText(words.addPerson.firstPassword);
 
-    await user.click(screen.getByRole('button', { name: words.parts.close }));
+    // shut by its own button alone: no ✕ over a password shown once
+    expect(screen.queryByRole('button', { name: words.parts.close })).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.parts.done }));
 
     expect(await rowOf('Mai Linh')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1140,7 +1151,6 @@ describe('a person added', () => {
     const form = within(screen.getByRole('dialog'));
     expect(form.queryByLabelText(words.addPerson.department)).toBeNull();
     expect(form.queryByLabelText(words.addPerson.position)).toBeNull();
-    expect(form.queryByText(words.addPerson.passwordNote)).toBeNull();
 
     await press();
 
@@ -1274,18 +1284,18 @@ describe('a person’s page', () => {
     ).toBe('Trần Văn Hùng');
     // read first: the details are text, with no box and no bar
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
-    // in the head's line, a piece of its own, and in the contact card
-    expect(screen.getAllByText('0903-111-002')).toHaveLength(2);
+    // the number stands once, in the card
+    expect(screen.getAllByText('0903-111-002')).toHaveLength(1);
+    expect(within(await facts()).getByText('0903-111-002')).toBeTruthy();
     expect(screen.getByText(/Được lưu trữ/)).toBeTruthy();
     expect(screen.queryByTestId('save-bar')).toBeNull();
     // the Sign-in tab says whether they can sign in; the code they type stands in the head alone
     await toTab(words.person.tab.signIn);
-    const signIn = await cardOf(words.person.tab.signIn);
+    const signIn = await screen.findByRole('tabpanel');
     expect(within(signIn).queryByText('EMP-0002')).toBeNull();
     expect(within(signIn).queryByText(words.person.signInNotYet)).toBeNull();
     // someone who may change a person changes their details, and no more: no permissions tab
     expect(screen.queryByRole('tab', { name: words.person.tab.permissions })).toBeNull();
-    await toTab(words.person.tab.profile);
     expect(screen.queryByText(words.person.password, { selector: 'h3' })).toBeNull();
 
     await startEditing();
@@ -1367,7 +1377,9 @@ describe('a person’s page', () => {
     await screen.findByRole('heading', { level: 2, name: 'Phạm Quốc Bảo' });
     await toTab(words.person.tab.permissions);
     const tick = (label: string) => screen.getByRole('checkbox', { name: label });
-    const line = words.permissions.needs.replace('{{what}}', words.permissions.staff_canView);
+    const line = words.permissions.needs
+      .replace('{{rights}}: ', '')
+      .replace('{{what}}', `“${words.permissions.act.view}”`);
     // a box's line at its foot names the right, then what it needs
     const needs = () => screen.queryAllByText((text) => text.endsWith(`: ${line}`));
     // the warehouse allows seeing, so an added right has what it needs
@@ -1427,7 +1439,7 @@ describe('a person’s page', () => {
     expect(ticked()).toHaveLength(
       Object.values(DEMO_STAFF_SETUP.departments[0].permissions).filter(Boolean).length,
     );
-    expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS - 1);
     expect(dots()).toHaveLength(0);
 
     // the person's own: allow archiving, which nothing above allows; seeing refused and then pressed back to what the department gives, which stores nothing
@@ -1472,9 +1484,8 @@ describe('a person’s page', () => {
     await user.click(edit);
     expect(edit.checked).toBe(true);
     expect(dots()).toHaveLength(1);
-    expect(screen.getByTestId('save-bar').textContent).toContain(
-      words.settings.dirty.replace('{{count}}', '1'),
-    );
+    // the rights are one set: the bar gives no number
+    expect(screen.getByTestId('save-bar').textContent).toContain(words.settings.dirtyAny);
     await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     // what the levels above refuse, the person's Allow differs from, so it is stored
@@ -1510,7 +1521,7 @@ describe('a person’s page', () => {
     await choose(
       user,
       screen.getByRole('combobox', { name: words.person.department }),
-      words.person.noneChosen,
+      words.staff.noDepartment,
     );
     await user.click(screen.getByRole('button', { name: words.settings.save }));
     await waitFor(async () =>
@@ -1535,9 +1546,15 @@ describe('a person’s page', () => {
     expect(api.saveEmployee.mock.calls[0][1]).not.toHaveProperty('permissions');
   });
 
-  /** The danger zone's row, pressed. */
-  const fromZone = async (name: string) => {
-    await user.click(screen.getByRole('button', { name }));
+  /** A dangerous act pressed: alone it is on the row, of several it stands in "⋯". */
+  const takeAway = async (name: string, more: string = words.person.moreActs) => {
+    const menuButton = screen.queryByRole('button', { name: more });
+    if (menuButton === null) {
+      await user.click(screen.getByRole('button', { name }));
+      return;
+    }
+    await user.click(menuButton);
+    await user.click(await screen.findByRole('menuitem', { name }));
   };
   const inDialog = () => within(screen.getByRole('dialog'));
 
@@ -1553,11 +1570,13 @@ describe('a person’s page', () => {
     await user.click(inDialog().getByText(words.person.passwordTyped));
     const set = () =>
       inDialog().getByRole<HTMLButtonElement>('button', { name: words.person.passwordSet });
-    await user.type(inDialog().getByLabelText(words.person.passwordNew), 'weak');
+    const first = () => inDialog().getByLabelText(starting(words.person.passwordNew));
+    const second = () => inDialog().getByLabelText(starting(words.person.passwordAgain));
+    await user.type(first(), 'weak');
     expect(set().disabled).toBe(true);
-    await user.clear(inDialog().getByLabelText(words.person.passwordNew));
-    await user.type(inDialog().getByLabelText(words.person.passwordNew), 'Abcdef1!');
-    await user.type(inDialog().getByLabelText(words.person.passwordAgain), 'Abcdef1!');
+    await user.clear(first());
+    await user.type(first(), 'Abcdef1!');
+    await user.type(second(), 'Abcdef1!');
     await user.click(set());
     expect(await inDialog().findByDisplayValue('Abcdef1!')).toBeTruthy();
     expect(api.setPassword).toHaveBeenCalledExactlyOnceWith(person('EMP-0007').id, 'Abcdef1!');
@@ -1588,7 +1607,7 @@ describe('a person’s page', () => {
     expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.passwordFailed);
   });
 
-  it('The root’s header offers the QR code, the password and the email’s own button, no menu of one, under the working status, and the lock in the danger zone', async () => {
+  it('The root’s header offers the QR code, the password and the email’s own button, no menu of one, under the working status, and the lock with the delete in “⋯”', async () => {
     open('EMP-0006');
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
@@ -1596,10 +1615,14 @@ describe('a person’s page', () => {
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
     // a working person shows no tag: only a locked one does
     expect(screen.queryByText(words.staff.chipActive)).toBeNull();
-    expect(screen.getByRole('button', { name: words.person.emailAdd })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
-    // the lock is the danger zone's, on the profile tab, never the head's
-    expect(screen.getByRole('button', { name: words.person.switchOff })).toBeTruthy();
+    expect(within(actsRow()).getByRole('button', { name: words.person.emailAdd })).toBeTruthy();
+    // two acts that take away: neither on the row, both under "⋯"
+    expect(screen.queryByRole('button', { name: words.person.switchOff })).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.person.switchOff,
+      words.person.delete,
+    ]);
   });
 
   it('A company with QR sign-in off has no QR code in the header, and the password is still offered', async () => {
@@ -1616,7 +1639,7 @@ describe('a person’s page', () => {
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
   });
 
-  it('Someone allowed to switch people off but not the root has only that, in the danger zone, and no ⋯ menu', async () => {
+  it('Someone allowed to switch people off but not the root has only that, on the row, and no ⋯ menu', async () => {
     open('EMP-0006', { as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
@@ -1643,7 +1666,7 @@ describe('a person’s page', () => {
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
     // the check first: nothing is switched off until it is answered
-    await fromZone(words.person.switchOff);
+    await takeAway(words.person.switchOff);
     expect(
       screen.getByRole('dialog', {
         name: new RegExp(words.person.switchOffTitle),
@@ -1652,10 +1675,10 @@ describe('a person’s page', () => {
     expect(api.archiveEmployee).not.toHaveBeenCalled();
     await user.click(inDialog().getByRole('button', { name: words.parts.cancel }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    await fromZone(words.person.switchOff);
+    await takeAway(words.person.switchOff);
     await user.click(inDialog().getByRole('button', { name: words.person.switchOffConfirm }));
 
-    expect(await screen.findByText(words.person.archived)).toBeTruthy();
+    expect(await screen.findByText(words.staff.chipInactive)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.archiveEmployee).toHaveBeenCalledOnce();
     // the status says so, the acts of a working person are gone and "bring back" is offered
@@ -1679,14 +1702,14 @@ describe('a person’s page', () => {
   it('A switching off that fails says so inside the dialog, and one over a newer record says another change came first, the next press going over it', async () => {
     const failing = open('EMP-0006', { cue: 'archiveEmployee:503' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    await fromZone(words.person.switchOff);
+    await takeAway(words.person.switchOff);
     await user.click(inDialog().getByRole('button', { name: words.person.switchOffConfirm }));
     expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.archiveFailed);
     failing.unmount();
 
     const stale = open('EMP-0006', { cue: 'archiveEmployee:409' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    await fromZone(words.person.switchOff);
+    await takeAway(words.person.switchOff);
     await user.click(inDialog().getByRole('button', { name: words.person.switchOffConfirm }));
     expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.dialogConflict);
     // the copy took the newer person the refusal carried, and the dialog stays for the next press
@@ -1717,7 +1740,6 @@ describe('a person’s page', () => {
     expect(api.restoreEmployee).toHaveBeenCalledOnce();
     expect(screen.queryByText(words.staff.chipInactive)).toBeNull();
     expect(screen.queryByText(words.staff.chipActive)).toBeNull();
-    expect(screen.queryByText(words.person.archived)).toBeNull();
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.switchOn })).toBeNull();
     expect((await personOf(api, person('EMP-0008').id)).employee).toMatchObject({
@@ -1775,7 +1797,7 @@ describe('a person’s page', () => {
 
     open('EMP-0006', { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    await user.click(screen.getByRole('button', { name: wordsVi.person.switchOff }));
+    await takeAway(wordsVi.person.switchOff, wordsVi.person.moreActs);
     expect(inDialog().getByRole('button', { name: wordsVi.person.switchOffConfirm })).toBeTruthy();
   });
 
@@ -1874,9 +1896,11 @@ describe('the personal card: the ID card, the licence, the two dates and the add
     });
 
     // the items are read as text, whatever the router asked: no box opens, and there is no Edit
-    const card = await cardOf(words.fields.personalCard);
+    const card = await facts();
     expect(within(card).getByText('45 Lê Lợi, Quận 3, TP. Hồ Chí Minh')).toBeTruthy();
-    expect(within(card).getByText('21 Aug 2023')).toBeTruthy();
+    // in the start date's own cell: the card holds the company's own fields beside the items
+    const cell = within(card).getByText(words.fields.startDate).parentElement!;
+    expect(within(cell).getByText('21 Aug 2023')).toBeTruthy();
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
     reader.unmount();
@@ -1888,7 +1912,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
         });
       },
     });
-    await cardOf(words.person.contacts);
+    await facts();
     expect(screen.queryByText('45 Lê Lợi, Quận 3, TP. Hồ Chí Minh')).toBeNull();
     expect(screen.queryByRole('heading', { level: 3, name: words.fields.personalCard })).toBeNull();
   });

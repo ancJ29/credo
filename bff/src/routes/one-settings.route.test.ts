@@ -156,13 +156,18 @@ const CLOSED: Record<PartName, string[]> = {
   // read by the root's page and the copy of the lists' own fields alone: no call here
   'customer-setup': [],
   'product-setup': [],
+  // read by the root's page, the list-fields copy, and a give or a change of an order that holds a value
+  'order-fields': [],
+  'delivery-fields': [],
   // read by the root's two code pages and the add and the confirm of an order alone: no call here
   'order-setup': [],
   'delivery-setup': [],
   // read at the owner's opening alone, and a part that does not read is no one asked
   'first-setup': [],
-  // read at a press that runs the flow alone: none of these calls
-  flow: [],
+  // read at a press that runs the line of steps and by the lists' copy alone: none of these calls
+  line: [],
+  // read by the lists' copy, the root's own route and a press on an order or a delivery alone: none of these calls
+  presses: [],
 };
 /** What a part not there answers: the settings are a 404 at the page, the phone app's description and
  * the drawn icons, and a save over them a 409; the groups shown, which every group is shown without, and
@@ -176,10 +181,13 @@ const ABSENT: Record<PartName, Record<string, number>> = {
   'staff-setup': {},
   'customer-setup': {},
   'product-setup': {},
+  'order-fields': {},
+  'delivery-fields': {},
   'order-setup': {},
   'delivery-setup': {},
   'first-setup': {},
-  flow: {},
+  line: {},
+  presses: {},
 };
 
 async function probes(t: Awaited<ReturnType<typeof setup>>, clerk: { authId: string }) {

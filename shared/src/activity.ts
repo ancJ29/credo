@@ -42,6 +42,7 @@ export const ACTIONS = {
   'order.status': 'order moved to another status',
   'order.received-back': 'goods received back',
   'order.correct': 'order corrected',
+  'order.fields': 'order’s own fields changed',
   'order.seen': 'order correction read',
   'order.urgent': 'order marked urgent or not',
   'order.return': 'goods returned by a customer',
@@ -49,10 +50,18 @@ export const ACTIONS = {
   'order.paymentCancel': 'payment cancelled',
   'order.outside': 'order handed over outside the company',
   'order.outside-done': 'order sent outside marked delivered',
+  'order.carrier': 'order’s carrier or tracking code changed',
   'order.delivered': 'delivery note marked delivered by the office',
   'delivery.deliver': 'delivery done',
   'delivery.cancel': 'delivery cancelled',
   'delivery.day': 'delivery day changed',
+  'delivery.driver': 'delivery’s driver changed',
+  'delivery.driverNote': 'delivery’s note for the driver changed',
+  'delivery.first': 'delivery’s “deliver first” changed',
+  'delivery.arrange': 'delivery route arranged',
+  'delivery.order': 'delivery order changed by hand',
+  'delivery.point': 'delivery’s location pinned',
+  'delivery.fields': 'delivery’s own fields changed',
   'delivery.seen': 'delivery correction read',
   'delivery.status': 'delivery moved to another status',
   'delivery.photo': 'delivery photo asked for',
@@ -66,6 +75,7 @@ export const ACTIONS = {
   'employee.password': 'password changed',
   'employee.code': 'code changed',
   'employee.photo': 'photo changed',
+  'employee.photoRemove': 'photo removed',
   'employee.email': 'email changed',
   'employee.qr': 'QR sign-in issued',
   'employee.invite': 'invitation issued',
@@ -77,8 +87,11 @@ export const ACTIONS = {
   'customer.setup': 'customer settings saved',
   'product.setup': 'product settings saved',
   'order.setup': 'order code format saved',
+  'order.fieldSetup': 'order fields saved',
   'delivery.setup': 'delivery request code format saved',
+  'delivery.fieldSetup': 'delivery fields saved',
   'flow.setup': 'statuses and rules saved',
+  'flow.presses': 'who presses each step saved',
   'config.save': 'settings saved',
   'config.picture': 'picture saved',
   'client.create': 'client made',
@@ -90,10 +103,13 @@ export const ACTIONS = {
   'client.customerSetup': 'customer settings set',
   'client.productSetup': 'product settings set',
   'client.orderSetup': 'order code format set',
+  'client.orderFieldSetup': 'order fields set',
   'client.deliverySetup': 'delivery request code format set',
+  'client.deliveryFieldSetup': 'delivery fields set',
   'client.signInMethods': 'sign-in methods set',
   'client.settingsShown': 'settings shown set',
   'client.flow': 'statuses and rules set',
+  'client.presses': 'who presses each step set',
   'client.settings': 'settings saved',
   'client.picture': 'picture saved',
 } as const;
@@ -293,6 +309,19 @@ export async function readEntriesByTarget(
   return parsed.data.activities;
 }
 
+const failedSchema = z.looseObject({ failed: z.literal(true) });
+
+/** Whether a delivery's cancel was its driver's report that they could not make it, as the record after it holds. */
+export const reportedFailed = (after: unknown) => failedSchema.safeParse(after).success;
+
+const standsSchema = z.looseObject({ state: z.string() });
+
+/** Whether an order's cancel took only its rest, as the record after it holds: an order not cancelled by it stands. */
+export const cancelledRest = (after: unknown) => {
+  const stands = standsSchema.safeParse(after);
+  return stands.success && stands.data.state !== 'cancelled';
+};
+
 /** What every memo carries: who made the change, as shown then, and the record before and after. */
 const printedMemoSchema = z.looseObject({
   by: z.string(),
@@ -346,6 +375,13 @@ export function entryLine(entry: ReadEntry): string {
  * the BFF that logs it, the fake that enters it and the read of what the person did. */
 export const personActorId = (id: string) => `employee.${id}`;
 
+/** The person an actor id names, for a history line's link to their page: none for the account's owner with no
+ * person (`root`) or an operator. */
+export const personIdOf = (actorId: string) => {
+  const of = personActorId('');
+  return actorId.startsWith(of) ? actorId.slice(of.length) || undefined : undefined;
+};
+
 /** The most lines a person's history shows at once; "more" asks for as many again. */
 export const HISTORY_PAGE = 20;
 
@@ -363,6 +399,7 @@ export const PERSON_ACTIONS = [
   'employee.password',
   'employee.code',
   'employee.photo',
+  'employee.photoRemove',
   'employee.email',
   'employee.qr',
   'employee.invite',
@@ -399,6 +436,8 @@ export const personLineSchema = z.strictObject({
   id: z.string(),
   action: personActionSchema,
   by: z.string(),
+  /** The id of the person `by` names; none where no person did it, or a back end that does not say. */
+  byId: z.string().optional(),
   at: z.string(),
   changed: z.array(changedSchema).optional(),
 });
@@ -467,6 +506,7 @@ function shown(
   const { fields } = staffConfig(setup);
   switch (action) {
     case 'employee.photo':
+    case 'employee.photoRemove':
       return fields.avatar;
     case 'employee.email':
       return fields.email;
@@ -493,7 +533,14 @@ export function personLineOf(
   const memo = printedMemoSchema.safeParse(entry.memo);
   if (!action.success || !memo.success || memo.data.outcome === 'refused') return null;
   if (!shown(action.data, viewer)) return null;
-  const line = { id: entry.id, action: action.data, by: memo.data.by, at: entry.createdAt };
+  const byId = personIdOf(entry.actorId);
+  const line = {
+    id: entry.id,
+    action: action.data,
+    by: memo.data.by,
+    ...(byId === undefined ? {} : { byId }),
+    at: entry.createdAt,
+  };
   if (action.data !== 'employee.save') return line;
   const changed = changedNames(memo.data.before, memo.data.after, viewer);
   return changed.length === 0 ? line : { ...line, changed };
@@ -513,10 +560,13 @@ export const OPERATOR_ACTIONS = [
   'client.customerSetup',
   'client.productSetup',
   'client.orderSetup',
+  'client.orderFieldSetup',
   'client.deliverySetup',
+  'client.deliveryFieldSetup',
   'client.signInMethods',
   'client.settingsShown',
   'client.flow',
+  'client.presses',
   'client.settings',
   'client.picture',
 ] as const satisfies readonly ActionId[];
@@ -543,6 +593,7 @@ export const OWN_ACTIONS = [
   'order.status',
   'order.received-back',
   'order.correct',
+  'order.fields',
   'order.seen',
   'order.urgent',
   'order.return',
@@ -550,10 +601,18 @@ export const OWN_ACTIONS = [
   'order.paymentCancel',
   'order.outside',
   'order.outside-done',
+  'order.carrier',
   'order.delivered',
   'delivery.deliver',
   'delivery.cancel',
   'delivery.day',
+  'delivery.driver',
+  'delivery.driverNote',
+  'delivery.first',
+  'delivery.arrange',
+  'delivery.order',
+  'delivery.point',
+  'delivery.fields',
   'delivery.seen',
   'delivery.status',
   'delivery.photo',
@@ -563,8 +622,11 @@ export const OWN_ACTIONS = [
   'customer.setup',
   'product.setup',
   'order.setup',
+  'order.fieldSetup',
   'delivery.setup',
+  'delivery.fieldSetup',
   'flow.setup',
+  'flow.presses',
   'config.save',
   'config.picture',
 ] as const satisfies readonly ActionId[];
@@ -608,6 +670,9 @@ export const ownLineSchema = z.strictObject({
   target: z.string().optional(),
   changed: z.array(changedSchema).optional(),
   ref: refSchema.optional(),
+  /** As an order's history line says them (`orderActSchema`): a driver's report, and a cancel of the rest alone. */
+  failed: z.literal(true).optional(),
+  rest: z.literal(true).optional(),
 });
 export type OwnLine = z.infer<typeof ownLineSchema>;
 
@@ -692,7 +757,17 @@ export function ownLineOf(
   // The close wrote a cancel for each delivery so that the order's history can say it; the person's own page
   // has the close's line, which says the same once.
   if (memo.data.byClose === true) return null;
-  const line: OwnLine = { id: entry.id, action: action.data, at: entry.createdAt };
+  const line: OwnLine = {
+    id: entry.id,
+    action: action.data,
+    at: entry.createdAt,
+    ...(action.data === 'delivery.cancel' && reportedFailed(memo.data.after)
+      ? { failed: true as const }
+      : {}),
+    ...(action.data === 'order.cancel' && cancelledRest(memo.data.after)
+      ? { rest: true as const }
+      : {}),
+  };
   if (!action.data.startsWith('employee.')) {
     const ref = refOf(entry, memo.data);
     return ref !== null && viewer.opens?.(ref.kind) ? { ...line, ref } : line;

@@ -1,10 +1,10 @@
-import { DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { DEFAULT_LINE, type Line } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_EMPLOYEES } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { changeRequests } from '../../../tests/deliveries';
-import { byRoot, openApp, type Spied } from '../../../tests/open';
+import { byRoot, openApp, saves, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { dayOf, minuteOf } from '../../day';
@@ -31,47 +31,34 @@ const marked = (request: typeof delivered) => ({
   deliveredAt: request.deliveredAt!,
 });
 
-/** The company's flow with the office's report of a delivery on, and the delivered step's act where one is given. */
-const on =
-  (act?: { vi: string; en: string }) =>
-  (flow: FlowConfig): FlowConfig => ({
-    ...flow,
-    kinds: {
-      ...flow.kinds,
-      order: {
-        ...flow.kinds['order'],
-        officeDelivered: true,
-        statuses: flow.kinds['order'].statuses.map((status) =>
-          act !== undefined && status.key === 'fulfilled' ? { ...status, act } : status,
-        ),
-      },
+/** The company's line with the delivered step's act where one is given. */
+const on = (act?: { vi: string; en: string }): Line | undefined =>
+  act && {
+    ...DEFAULT_LINE,
+    delivered: {
+      ...DEFAULT_LINE.delivered,
+      order: { ...DEFAULT_LINE.delivered!.order!, act },
     },
-  });
-/** The page reads the company's flow as `change` leaves it, and so does the fake's own press. */
-const flowIs =
-  (change: (flow: FlowConfig) => FlowConfig) =>
-  (spied: Spied, original: Api, device: DeviceStore) => {
-    spied.listFieldsCopy.mockImplementation(async (version) => {
-      const read = await original.listFieldsCopy(version);
-      return read.changed
-        ? { ...read, data: { ...read.data, flow: change(read.data.flow ?? DEFAULT_FLOW) } }
-        : read;
-    });
-    spied.markDelivered.mockImplementation(async (id, request) => {
-      const own = await byRoot(device, () => original.getFlowSetup());
-      await byRoot(device, () =>
-        original.saveFlowSetup({ flow: change(own.flow), version: own.version }),
-      );
-      return await original.markDelivered(id, request);
-    });
   };
+/** A company that names Lan of the office at the note's "delivered", on the line it saved where one is given. */
+const flowIs = (line: Line | undefined) => (spied: Spied, original: Api, device: DeviceStore) => {
+  void byRoot(device, () =>
+    original.savePresses({
+      presses: {
+        'request/delivered': { departments: [], people: [DEMO_EMPLOYEES[0].id], without: [] },
+      },
+      version: null,
+    }),
+  );
+  if (line) saves(line)(spied, original, device);
+};
 
 describe('the order page’s report of a delivery, in the driver’s place', () => {
   it.each([
     ['a phone', 'phone'],
     ['a PC', 'wide'],
   ] as const)(
-    'on %s: a company that turned it on offers the press on an order whose note waits, and one press finishes the order',
+    'on %s: a company that names who may offers the press on an order whose note waits, and one press finishes the order',
     async (_name, width) => {
       atWidth(width);
       const drawn = openApp(`/orders/${order.id}`, {
@@ -81,6 +68,17 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
       });
 
       await user.click(await plain(words.orders.outsideDone));
+      // asked first, naming the driver reported for
+      const question = within(await screen.findByRole('dialog'));
+      expect(
+        question.getByText(
+          words.orders.doneByDriver.replace(
+            '{{name}}',
+            DEMO_EMPLOYEES.find(({ code }) => code === TUNG)!.name,
+          ),
+        ),
+      ).toBeTruthy();
+      await user.click(question.getByRole('button', { name: words.orders.outsideDone }));
 
       await waitFor(() => expect(drawn.api.markDelivered).toHaveBeenCalledOnce());
       const [id, asked] = drawn.api.markDelivered.mock.lastCall!;
@@ -98,14 +96,14 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
     openApp(`/orders/${order.id}`, {
       as: LAN,
       language: 'vi',
-      override: flowIs(on({ vi: 'Đã giao', en: 'Delivered' })),
+      override: flowIs(on({ vi: 'Giao xong', en: 'Handed over' })),
     });
 
-    expect(await plain('Đã giao')).toBeTruthy();
+    expect(await plain('Giao xong')).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull();
   });
 
-  it('draws no press in a company that turned nothing on, and a press is never made', async () => {
+  it('draws no press in a company that names nobody, and a press is never made', async () => {
     atWidth('wide');
     const drawn = openApp(`/orders/${order.id}`, { as: LAN, language: 'vi' });
 
@@ -139,14 +137,55 @@ describe('a note the office marked delivered', () => {
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
   });
 
+  it('names who marked it as the link to their page where they have one', async () => {
+    atWidth('wide');
+    openApp(`/orders/${delivered.order.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id
+            ? { ...marked(request), markedBy: { id: delivered.driver.id, name: MARKED.name } }
+            : request,
+        ),
+    });
+
+    const link = await screen.findByRole('link', { name: MARKED.name });
+    expect(link.getAttribute('href')).toBe(`/staff/${delivered.driver.id}`);
+    expect(link.parentElement!.textContent).toBe(said);
+  });
+
+  it('names a marker who holds no person’s record in words, with no link', async () => {
+    atWidth('phone');
+    openApp(`/orders/${delivered.order.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id
+            ? { ...marked(request), markedBy: { id: null, name: MARKED.name } }
+            : request,
+        ),
+    });
+
+    // on a phone the delivery's words are in the fold of who it was sent with
+    await user.click(await screen.findByRole('button', { name: words.orders.sentTitle }));
+    await waitFor(() =>
+      expect(document.querySelector(`a[href="/deliveries/${delivered.id}"]`)).toBeTruthy(),
+    );
+    expect(screen.getAllByText(new RegExp(MARKED.name)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: MARKED.name })).toBeNull();
+  });
+
   it('reads who marked it once on the note’s office page, which has no proof tab', async () => {
     atWidth('wide');
     openApp(`/deliveries/${delivered.id}`, {
       language: 'vi',
-      override: (spied, original) =>
+      override: (spied, original) => {
+        // the office took no picture
+        spied.getDeliveryPhoto.mockResolvedValue({ photos: [] });
         changeRequests(spied, original, (request) =>
           request.id === delivered.id ? marked(request) : request,
-        ),
+        );
+      },
     });
 
     // `findByText` refuses a second copy
@@ -160,14 +199,18 @@ describe('a note the office marked delivered', () => {
     openApp(`/my-deliveries/${delivered.id}`, {
       as: TUNG,
       language: 'vi',
-      override: (spied, original) =>
+      override: (spied, original) => {
+        spied.getDeliveryPhoto.mockResolvedValue({ photos: [] });
         changeRequests(spied, original, (request) =>
           request.id === delivered.id ? marked(request) : request,
-        ),
+        );
+      },
     });
 
     expect(await screen.findByText(said)).toBeTruthy();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
+    // the first photo of it, so the press takes one rather than another
+    expect(await screen.findByRole('button', { name: words.myDeliveries.takePhoto })).toBeTruthy();
   });
 
   it('a note its driver delivered reads as before, with its photo', async () => {

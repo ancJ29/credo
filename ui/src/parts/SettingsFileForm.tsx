@@ -3,11 +3,13 @@ import {
   MAX_CUSTOM_FIELDS,
   mergeFields,
   mergeStaff,
+  filePressesOf,
+  mergePresses,
+  pressesProblems,
   pictureCopies,
   picturesAgainst,
   picturesOf,
   readSettingsFile,
-  SETTINGS_FILE_MAX_BYTES,
   settingsAfterFile,
   STAFF_PARTS,
   staffPartsOf,
@@ -19,16 +21,20 @@ import {
   type ConfigDoc,
   type CustomField,
   type FilePart,
+  type Language,
   type ListFieldPart,
   type ListSetupDoc,
   type PictureKind,
+  type ClientPressesDoc,
   type StaffSwitchesReply,
+  flowOfLine,
 } from '@credo/shared';
 import { type SubmitEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { companyAddress } from '../companyGroups';
 import { ApiError, type Api } from '../api';
+import { chosenText } from '../chosenFile';
 import { type ClientFormProps, useLoad } from '../page';
 import {
   changedItems,
@@ -36,11 +42,13 @@ import {
   partName,
   pictureName,
   SettingsFile,
+  stepName,
   type ChosenRead,
 } from './SettingsFile';
 import { TicksPage, useSavedFades } from './TicksPage';
 import { SETUP_CALLS } from '../setupCalls';
 import { useSave } from '../useSave';
+import { useStateWord } from '../flow';
 
 export type Docs = {
   settings: ConfigDoc;
@@ -50,12 +58,27 @@ export type Docs = {
   staff: ClientStaffSetupReply;
   customers: ListSetupDoc;
   products: ListSetupDoc;
+  orders: ListSetupDoc;
+  deliveries: ListSetupDoc;
   flow: ClientFlowReply;
+  presses: ClientPressesDoc;
 };
 
 /** Every part of the client as the operator's routes serve it now, each with its version. */
 export const readDocs = async (api: Api, code: string): Promise<Docs> => {
-  const [settings, shown, methods, switches, staff, customers, products, flow] = await Promise.all([
+  const [
+    settings,
+    shown,
+    methods,
+    switches,
+    staff,
+    customers,
+    products,
+    orders,
+    deliveries,
+    flow,
+    presses,
+  ] = await Promise.all([
     api.getClientSettings(code),
     api.getSettingsShown(code),
     api.getClientSignInMethods(code),
@@ -63,9 +86,24 @@ export const readDocs = async (api: Api, code: string): Promise<Docs> => {
     api.getClientStaffSetup(code),
     SETUP_CALLS.customers.getFor(api, code),
     SETUP_CALLS.products.getFor(api, code),
+    SETUP_CALLS.orders.getFor(api, code),
+    SETUP_CALLS.deliveries.getFor(api, code),
     api.getFlow(code),
+    api.getClientPresses(code),
   ]);
-  return { settings, shown, methods, switches, staff, customers, products, flow };
+  return {
+    settings,
+    shown,
+    methods,
+    switches,
+    staff,
+    customers,
+    products,
+    orders,
+    deliveries,
+    flow,
+    presses,
+  };
 };
 
 /** The client's parts as the file writes them. */
@@ -78,7 +116,14 @@ const configurationOf = (docs: Docs, code: string): ClientConfiguration => ({
   ...staffPartsOf(docs.staff.setup),
   customerFields: docs.customers.setup.customFields,
   productFields: docs.products.setup.customFields,
-  flow: docs.flow.flow,
+  orderFields: docs.orders.setup.customFields,
+  deliveryFields: docs.deliveries.setup.customFields,
+  line: docs.flow.line,
+  presses: filePressesOf(
+    docs.presses.presses,
+    docs.staff.setup.departments,
+    flowOfLine(docs.flow.line),
+  ),
 });
 
 /** The clients the file's pictures name, other than this one. */
@@ -119,7 +164,10 @@ const SAVE_ORDER: readonly (readonly FilePart[])[] = [
   STAFF_PARTS,
   ['customerFields'],
   ['productFields'],
-  ['flow'],
+  ['orderFields'],
+  ['deliveryFields'],
+  ['line'],
+  ['presses'],
   ['staffSwitches'],
   ['signInMethods'],
   ['shown'],
@@ -201,9 +249,22 @@ async function savePart(
     const saved = await SETUP_CALLS[list].saveFor(api, code, { customFields }, doc.version);
     return after(docs, list, saved);
   }
-  if (part === 'flow') {
-    const flow = file.flow as ClientConfiguration['flow'];
-    return after(docs, 'flow', await api.setFlow(code, { flow, version: docs.flow.version }));
+  if (part === 'line') {
+    const line = file.line as ClientConfiguration['line'];
+    return after(docs, 'flow', await api.setFlow(code, { line, version: docs.flow.version }));
+  }
+  if (part === 'presses') {
+    // after the staff's and the statuses' steps: the departments have their ids and the steps are there
+    const presses = mergePresses(
+      file.presses as NonNullable<ClientConfiguration['presses']>,
+      docs.presses.presses,
+      docs.staff.setup.departments,
+    );
+    return after(
+      docs,
+      'presses',
+      await api.setClientPresses(code, { presses, version: docs.presses.version }),
+    );
   }
   if (part === 'staffSwitches') {
     const switches = file.staffSwitches as ClientConfiguration['staffSwitches'];
@@ -230,18 +291,10 @@ async function savePart(
   );
 }
 
-/** A chosen file read at once: refused unread when it is over the bound, a decode that fails (not UTF-8) read as text that is not JSON, else the file's text read. (Never `FileReader`: the walks page's jsdom refuses it for a file of another realm.) */
+/** A chosen file read at once. */
 async function readChosen(file: File): Promise<ChosenRead> {
-  if (file.size > SETTINGS_FILE_MAX_BYTES) {
-    return { kind: 'refused', problems: [{ kind: 'tooBig' }] };
-  }
-  let text: string;
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-  } catch {
-    return { kind: 'refused', problems: [{ kind: 'not-json' }] };
-  }
-  return readSettingsFile(text);
+  const chosen = await chosenText(file);
+  return chosen.kind === 'refused' ? chosen : readSettingsFile(chosen.text);
 }
 
 /** The file read, without the pictures copied from it: each is at a version of its own here, never its source's, so the compare would name it again. */
@@ -254,7 +307,7 @@ const withoutPictures = (
 };
 
 /**
- * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the customers' own fields, the products' own fields, the statuses and rules, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
+ * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the customers' own fields, the products' own fields, the statuses and rules, who presses each step, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
  */
 export function SettingsFileForm({
   api,
@@ -264,7 +317,8 @@ export function SettingsFileForm({
   check,
   onSignedOut,
 }: ClientFormProps<Docs>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const stateWord = useStateWord();
   const [read, setRead] = useState<ChosenRead | null>(null);
   /** Counts the files cleared, so the file field starts empty again. */
   const [cleared, setCleared] = useState(0);
@@ -296,7 +350,7 @@ export function SettingsFileForm({
     ...(merged && merged.fieldCount > MAX_CUSTOM_FIELDS
       ? [{ kind: 'fieldsMost' as const, count: merged.fieldCount, most: MAX_CUSTOM_FIELDS }]
       : []),
-    ...(['customerFields', 'productFields'] as const).flatMap((part) => {
+    ...(Object.keys(LIST_FIELD_PARTS) as ListFieldPart[]).flatMap((part) => {
       const list = LIST_FIELD_PARTS[part];
       const count = file?.[part]
         ? mergeFields(docs[list].setup.customFields, file[part]).length
@@ -304,6 +358,11 @@ export function SettingsFileForm({
       return count > MAX_CUSTOM_FIELDS
         ? [{ kind: 'fieldsMost' as const, count, most: MAX_CUSTOM_FIELDS, part }]
         : [];
+    }),
+    ...pressesProblems(file?.presses, {
+      stored: docs.presses.presses,
+      departments: merged?.setup.departments ?? [],
+      flow: flowOfLine(file?.line ?? docs.flow.line),
     }),
     ...against.problems,
   ];
@@ -314,6 +373,11 @@ export function SettingsFileForm({
         ? null
         : read;
   const changes = file && problems.length === 0 ? changedItems(config, file) : [];
+  const step = stepName(
+    flowOfLine(file?.line ?? docs.flow.line),
+    i18n.language as Language,
+    stateWord,
+  );
   /** The file chosen last: a read that ends after another choice is not of it and is dropped. */
   const chosenLast = useRef<File | null>(null);
   const choose = (picked: File | null) => {
@@ -411,14 +475,16 @@ export function SettingsFileForm({
       back={{ href: companyAddress(client.code), children: client.name }}
       saved={saved === 'saved'}
       message={message}
-      changed={changes.map((change) => changeName(t, change))}
+      changed={changes.map((change) => changeName(t, change, step))}
       busy={busy}
       onUndo={drop}
       onSubmit={(event) => void save(event)}
     >
       <SettingsFile
         key={cleared}
+        step={step}
         config={config}
+        namesPeople={Object.values(docs.presses.presses).some(({ people }) => people > 0)}
         code={client.code}
         read={shownRead}
         pictures={against.rows}

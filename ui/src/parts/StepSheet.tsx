@@ -1,0 +1,303 @@
+import { FLOW_LIMITS, type FlowColour, type Language, LANGUAGES } from '@credo/shared';
+import { Group, Stack, Text, TextInput } from '@mantine/core';
+import { IconArrowDown, IconArrowUp, IconTrash } from '@tabler/icons-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { SettingSwitch } from '../components/atoms/SettingSwitch';
+import { Dialog } from '../components/organisms/Dialog';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { LANGUAGE_NAMES } from '../i18n';
+import type { StepChange, Words } from '../lineView';
+import { ColourPicker } from './ColourPicker';
+
+/** A step as its sheet opens on it: its name, the company's words for its button (empty where the button says credo's), what the button says then, and its colour. */
+export type StepDraft = {
+  name: Words;
+  act: Words;
+  hint: Words;
+  colour: FlowColour;
+  /** The order's own name at a delivery step, empty where the order reads none; what it reads then. None on an order's step. */
+  orderName?: { value: Words; hint: Words };
+  /** Whether the shop records that the goods left, on the two sheets that ask it. */
+  records?: boolean;
+};
+
+/** "Xóa bước": what a removal brings, said before it is pressed again; or why the step stays. */
+export type Removal = { lines: string[]; onRemove: () => void } | { refused: string };
+
+const blank = (words: Words) => words.vi.trim() === '' && words.en.trim() === '';
+
+/** What was typed, a language left empty taking the other's words. */
+const filled = ({ vi, en }: Words): Words => ({
+  vi: vi.trim() || en.trim(),
+  en: en.trim() || vi.trim(),
+});
+
+/**
+ * "Sửa bước": one step's name, its button's name and its colour, a sheet on a phone and a window from 768; a
+ * delivery step the order's own name too, and on two of them whether the goods' leaving is recorded; a step of
+ * the shop's own its places up and down and its removal. A box a language where the company uses both; with one,
+ * what is typed is said in both. Only what was changed is saved. Mount it anew for each step.
+ */
+export function StepSheet({
+  draft,
+  languages = LANGUAGES,
+  keys,
+  busy,
+  problem,
+  adding,
+  onUp,
+  onDown,
+  removal,
+  offLines = [],
+  unnamedLines = [],
+  onSave,
+  onClose,
+}: {
+  draft: StepDraft;
+  /** The languages the company uses. */
+  languages?: readonly Language[];
+  /** Each colour's code name beside its own, for the one who writes the file. */
+  keys?: boolean;
+  busy?: boolean;
+  problem?: string;
+  /** A new step, not one that is there. */
+  adding?: boolean;
+  /** One place up or down among the shop's own steps, saved at once; none where it cannot go. */
+  onUp?: () => void;
+  onDown?: () => void;
+  removal?: Removal;
+  /** What is said as the goods' leaving is switched off. */
+  offLines?: string[];
+  /** What is said as the order's own name, there as the sheet opened, is emptied. */
+  unnamedLines?: string[];
+  onSave: (change: StepChange) => void;
+  onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  // the step is called by its name in the language read
+  const called = draft.name[i18n.language as Language];
+  const [name, setName] = useState(draft.name);
+  const [act, setAct] = useState(draft.act);
+  const [colour, setColour] = useState(draft.colour);
+  const [orderName, setOrderName] = useState(draft.orderName?.value);
+  const [records, setRecords] = useState(draft.records);
+  const [removing, setRemoving] = useState(false);
+  const single = languages.length === 1;
+  const typed = (was: Words, language: Language, text: string): Words =>
+    single ? { vi: text, en: text } : { ...was, [language]: text };
+  const labelOf = (
+    label: 'flow.sheet.name' | 'flow.sheet.button' | 'flow.sheet.orderName',
+    language: Language,
+  ) => (single ? t(label) : `${t(label)} (${LANGUAGE_NAMES[language]})`);
+
+  const save = () => {
+    const change: StepChange = {
+      ...(name === draft.name ? {} : { word: filled(name) }),
+      ...(act === draft.act ? {} : { act: blank(act) ? null : filled(act) }),
+      ...(colour === draft.colour ? {} : { colour }),
+      ...(orderName === undefined || orderName === draft.orderName!.value
+        ? {}
+        : { orderWord: blank(orderName) ? null : filled(orderName) }),
+      ...(records === undefined || records === draft.records ? {} : { records }),
+    };
+    onSave(change);
+  };
+
+  // The removal's question takes the window alone: what it brings, "Xóa bước", and "Hủy" back to the boxes.
+  if (removing && removal && !('refused' in removal))
+    return (
+      <Dialog
+        opened
+        sheet
+        onClose={onClose}
+        title={t('flow.sheet.remove')}
+        subject={called}
+        problem={problem}
+        acts={{
+          danger: true,
+          main: { label: t('flow.sheet.remove'), onClick: removal.onRemove, busy },
+          others: [{ label: t('parts.cancel'), onClick: () => setRemoving(false) }],
+        }}
+        confirm={{
+          tone: 'danger',
+          icon: <IconTrash size={ICON_SIZES.button} />,
+          lines: removal.lines,
+        }}
+      />
+    );
+
+  return (
+    <Dialog
+      opened
+      onClose={onClose}
+      title={t(adding ? 'flow.sheet.add' : 'flow.sheet.title')}
+      subject={adding ? undefined : called}
+      problem={problem}
+      acts={{
+        main: { label: t('parts.save'), onClick: save, busy, disabled: blank(name) },
+        others: [{ label: t('parts.cancel'), onClick: onClose }],
+      }}
+    >
+      <Stack gap="md">
+        {languages.map((language) => (
+          <TextInput
+            key={`name-${language}`}
+            label={labelOf('flow.sheet.name', language)}
+            withAsterisk
+            maxLength={FLOW_LIMITS.name}
+            value={name[language]}
+            onChange={({ currentTarget }) => setName(typed(name, language, currentTarget.value))}
+          />
+        ))}
+        {languages.map((language) => (
+          <TextInput
+            key={`act-${language}`}
+            label={labelOf('flow.sheet.button', language)}
+            maxLength={FLOW_LIMITS.name}
+            placeholder={draft.hint[language]}
+            value={act[language]}
+            onChange={({ currentTarget }) => setAct(typed(act, language, currentTarget.value))}
+          />
+        ))}
+        <Group gap="sm">
+          <Text span>{t('flow.sheet.colour')}</Text>
+          <ColourPicker
+            value={colour}
+            name={adding ? name[i18n.language as Language] : called}
+            onChange={setColour}
+            keys={keys}
+          />
+        </Group>
+        {orderName !== undefined &&
+          languages.map((language) => (
+            <TextInput
+              key={`order-${language}`}
+              label={labelOf('flow.sheet.orderName', language)}
+              maxLength={FLOW_LIMITS.name}
+              placeholder={draft.orderName!.hint[language]}
+              value={orderName[language]}
+              onChange={({ currentTarget }) =>
+                setOrderName(typed(orderName, language, currentTarget.value))
+              }
+            />
+          ))}
+        {orderName !== undefined &&
+          blank(orderName) &&
+          !blank(draft.orderName!.value) &&
+          unnamedLines.map((line) => (
+            <Text key={line} {...TYPE.caption}>
+              {line}
+            </Text>
+          ))}
+        {records !== undefined && (
+          <Stack gap="xs">
+            <SettingSwitch
+              label={t('flow.sheet.records')}
+              checked={records}
+              onChange={setRecords}
+            />
+            {draft.records === true &&
+              !records &&
+              offLines.map((line) => (
+                <Text key={line} {...TYPE.caption}>
+                  {line}
+                </Text>
+              ))}
+          </Stack>
+        )}
+        {(onUp || onDown) && (
+          <Group gap="sm">
+            {onUp && (
+              <ActionButton
+                meaning="other"
+                icon={<IconArrowUp size={ICON_SIZES.button} />}
+                disabled={busy}
+                onClick={onUp}
+              >
+                {t('flow.sheet.up')}
+              </ActionButton>
+            )}
+            {onDown && (
+              <ActionButton
+                meaning="other"
+                icon={<IconArrowDown size={ICON_SIZES.button} />}
+                disabled={busy}
+                onClick={onDown}
+              >
+                {t('flow.sheet.down')}
+              </ActionButton>
+            )}
+          </Group>
+        )}
+        {removal &&
+          ('refused' in removal ? (
+            <Text {...TYPE.caption}>{removal.refused}</Text>
+          ) : (
+            <Group>
+              <ActionButton
+                meaning="quietDanger"
+                icon={<IconTrash size={ICON_SIZES.button} />}
+                onClick={() => setRemoving(true)}
+              >
+                {t('flow.sheet.remove')}
+              </ActionButton>
+            </Group>
+          ))}
+      </Stack>
+    </Dialog>
+  );
+}
+
+/** A step's sheet whose step someone else has taken away meanwhile: said, and nothing of it is saved. */
+export function StepGone({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Dialog
+      opened
+      onClose={onClose}
+      title={t('flow.sheet.title')}
+      acts={{ main: { label: t('parts.close'), onClick: onClose } }}
+    >
+      <Text>{t('flow.sheet.gone')}</Text>
+    </Dialog>
+  );
+}
+
+/** "Dùng lại mặc định của Credo": what is lost is said, and only the second press saves. */
+export function ResetAsk({
+  lines,
+  busy,
+  problem,
+  onConfirm,
+  onClose,
+}: {
+  lines: string[];
+  busy?: boolean;
+  problem?: string;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog
+      opened
+      onClose={onClose}
+      title={t('flow.reset.title')}
+      problem={problem}
+      sheet
+      acts={{
+        danger: true,
+        main: { label: t('flow.reset.confirm'), onClick: onConfirm, busy },
+        others: [{ label: t('parts.cancel'), onClick: onClose }],
+      }}
+    >
+      <Stack gap="sm">
+        {lines.map((line) => (
+          <Text key={line}>{line}</Text>
+        ))}
+      </Stack>
+    </Dialog>
+  );
+}

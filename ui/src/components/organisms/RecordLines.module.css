@@ -13,6 +13,22 @@
   border-bottom: 1px solid var(--credo-border);
 }
 
+/* Under a tab's line: a delivery note's rows (`LineRows`), inside the page's edges, a line between rows alone. */
+.list[data-under] {
+  margin-inline: 0;
+  border-top: none;
+}
+
+.list[data-under] > .row {
+  padding: var(--mantine-spacing-sm) 0;
+  border-top: 1px solid var(--credo-border);
+  border-bottom: none;
+}
+
+.list[data-under] > .row:first-child {
+  border-top: none;
+}
+
 .name {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -33,6 +49,12 @@
 }
 
 /* The act is 44 px high on a phone, the touch size. */
+.name .act button,
 .end .act button {
   min-height: var(--credo-press);
+}
+
+/* A line of a line's picks: the one look every screen gives it. */
+.pickLine {
+  composes: line from '../atoms/pickLines.module.css';
 }

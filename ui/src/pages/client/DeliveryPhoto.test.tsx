@@ -1,3 +1,4 @@
+import { DEFAULT_LINE } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -21,19 +22,21 @@ afterEach(() => {
 });
 
 describe('the photo and its buttons on one screen', () => {
-  it('draws the picture with its count, and Send and Retake in the driver’s fixed bar, the way to take the photo gone', async () => {
+  it('draws the picture with its count, Send in the driver’s fixed bar and one more photo in the page, the way to take the first gone', async () => {
     atWidth('phone');
     openApp(`/my-deliveries/${waiting.id}`, { as: 'EMP-0005' });
     const bar = await screen.findByTestId('bottom-bar');
-    expect(within(bar).getByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
+    // the start is at the foot while it is not taken, the way to the photo in the page
+    await within(bar).findByRole('button', { name: DEFAULT_LINE.left!.note.act!.en });
+    expect(screen.getByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
     await userEvent.upload(await screen.findByLabelText(words.myDeliveries.photoField), picture());
 
     const image = await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
     expect(image.closest('[data-testid="bottom-bar"]')).toBeNull();
     expect(screen.getByText('Photo 1/5')).toBeTruthy();
-    for (const name of [words.myDeliveries.send, words.myDeliveries.addPhoto]) {
-      expect(within(bar).getByRole('button', { name })).toBeTruthy();
-    }
+    expect(within(bar).getByRole('button', { name: words.myDeliveries.send })).toBeTruthy();
+    const more = screen.getByRole('button', { name: words.myDeliveries.addPhoto });
+    expect(more.closest('[data-testid="bottom-bar"]')).toBeNull();
     expect(within(bar).queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
   });
 

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { PageProps } from '../page';
+import { useMayDeliver } from '../sees';
 import { personLine, spokenName } from '../staffNames';
 import { useSave } from '../useSave';
 
@@ -28,6 +29,7 @@ export function SwitchOffDialog({
 }) {
   const { t } = useTranslation();
   const name = spokenName(person);
+  const delivers = useMayDeliver(page, person.id);
   const { busy, outcome, run } = useSave<EmployeeDoc>(page);
   const failed = back ? 'person.restoreFailed' : 'person.archiveFailed';
 
@@ -73,7 +75,10 @@ export function SwitchOffDialog({
           : {
               tone: 'danger',
               icon: <IconLock size={ICON_SIZES.mark} />,
-              lines: [t('person.switchOffSignOut', { name }), t('person.switchOffKept')],
+              lines: [
+                t('person.switchOffSignOut', { name }),
+                ...(delivers ? [t('person.stillWaiting', { name })] : []),
+              ],
             }
       }
     />

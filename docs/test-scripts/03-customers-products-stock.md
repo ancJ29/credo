@@ -71,7 +71,7 @@
 
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
-| 31 | Open `Cửa hàng Thử Nghiệm`, open the part "Khu vực nguy hiểm" (Danger zone) and press "Xóa khách hàng" (Delete customer) | The question "Xóa Cửa hàng Thử Nghiệm?" with "Không thể hoàn tác. Các đơn hàng đã lập vẫn giữ thông tin như lúc lập." (It cannot be undone. Orders already made keep their information) | Both | [ ] | Note: |
+| 31 | Open `Cửa hàng Thử Nghiệm` and press "Xóa khách hàng" (Delete customer): on a computer it is at the page's head, on a phone in the part "Khu vực nguy hiểm" (Danger zone) at its foot | The question "Xóa Cửa hàng Thử Nghiệm?" with "Không thể hoàn tác. Các đơn hàng đã lập vẫn giữ thông tin như lúc lập." (It cannot be undone. Orders already made keep their information) | Both | [ ] | Note: |
 | 32 | Press "Xóa" | "Đã xóa Cửa hàng Thử Nghiệm." and the customer is out of the list | Both | [ ] | Note: |
 
 Keep `Gạch ống 4 lỗ` and `Xi măng PCB40`: script 04 uses `Xi măng PCB40` and the customers `Cửa hàng Vật liệu Hưng Thịnh` (KH-001) and `Công ty Xây dựng An Phú` (KH-002).

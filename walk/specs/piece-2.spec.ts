@@ -13,7 +13,9 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   historyWhen,
   holdStill,
+  fillDay,
   openRecord,
+  pickFrom,
   recordAct,
   recordWith,
   required,
@@ -270,6 +272,17 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       })
       .click();
   };
+  /** A dangerous act of a person's page: on a phone a press of the fold at the page's foot; from 768 a row of the head's
+   * "⋯", where a person holds more than one such act, as the walk's people do. */
+  const dangerAct = async (act: string) => {
+    if (width < WIDTHS.tablet) {
+      await unfold(words.parts.dangerZone);
+      await press(act);
+      return;
+    }
+    await press(words.person.moreActs);
+    await page.getByRole('menuitem', { name: act, exact: true }).click();
+  };
   /** A form's heading is clicked, so no field is left focused for the picture. `.first()`: a second heading may pass for an instant as the page changes (strict mode failed on it). */
   const unfocus = async () => {
     // On a phone a field's form is a full-screen step standing over the page: its own heading is the one a person sees.
@@ -308,14 +321,17 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   };
   /** The add dialog's fold of the rest, opened. */
   const openMore = () => press(words.addPerson.more);
-  /** One of the dialog's drop-downs, picked as a person does: the box pressed, then its option (the list is drawn outside the dialog). */
-  const pick = async (label: string, option: string) => {
-    await page
-      .getByRole('dialog')
-      .getByRole('combobox', { name: exactly(label) })
-      .click();
-    await page.getByRole('option', { name: option, exact: true }).click();
-  };
+  /** One of the dialog's drop-downs, picked as a person does: the box pressed, then its option (the list is drawn outside
+   * the dialog); on a phone the box is a press that names its label and value, and its choices are a sheet's rows. */
+  const pick = (label: string, option: string) =>
+    pickFrom(
+      page,
+      width < WIDTHS.tablet
+        ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |\\s*\\*|$)`)
+        : exactly(label),
+      new RegExp(`^${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
+      page.getByRole('dialog'),
+    );
   /** One of the company's own fields in the open dialog, by its whole name: at 1280 the staff table behind
    * the dialog has a filter button and a width grip whose labels hold the same name ("Filter by Contract
    * date"), and a bare `getByLabel` matches those too. */
@@ -455,8 +471,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
     // 3. Added: the sign-in name and a first password, shown once; the password is masked, since the
     // full run's is minted (QA rule 7). Held by bff/src/routes/employees.route.test.ts: "answers 201 with the
-    // first password, and lists the person once, …", and bff/src/calling/password.test.ts: "holds a capital, a
-    // small letter, a digit and one of @$!%*?& in 12 characters, and differs each time".
+    // first password, and lists the person once, …", and bff/src/calling/password.test.ts: "is a capital, nine
+    // small letters, “!” and four digits, no vowel, w or d, and differs each time".
     await press(words.addPerson.submit);
     await expect(title(words.addPerson.madeTitle)).toBeVisible();
     await at('staff-3-added', [page.getByLabel(words.addPerson.firstPassword)]);
@@ -498,8 +514,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 7. Locking the account from the person's danger zone, after a check in a dialog.
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Đặng Hoài Nam', language);
-    await unfold(words.parts.dangerZone);
-    await press(words.person.switchOff);
+    await dangerAct(words.person.switchOff);
     await expect(
       page
         .getByRole('dialog')
@@ -567,7 +582,14 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await typed(words.addPerson.personalPhone, '0909 555 666');
     await ownField('plate').fill('51C-999.99');
     await ownField('dependants').fill('1');
-    await ownField('started').fill('01/10/2026');
+    await fillDay(page, ownField('started'), '01/10/2026', {
+      wheels: {
+        day: words.fields.wheelDay,
+        month: words.fields.wheelMonth,
+        year: words.fields.wheelYear,
+      },
+      done: words.parts.done,
+    });
     await pick(words.addPerson.department, 'Kho');
     await pick(words.addPerson.position, 'Nhân viên');
     await unfocusDialog();
@@ -756,11 +778,11 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await page.getByRole('banner').getByRole('button', { name: 'root', exact: true }).click();
     await userMenuRow(page, words.user.signOut).click();
     await typed(words.auth.username, 'hung@minh-phat.example');
-    // The stack types the 12 characters `madePassword` makes (bff/src/calling/password.ts); the fake
+    // The stack types the 15 characters `madePassword` makes (bff/src/calling/password.ts); the fake
     // types 12 as well, so the masked box draws the same dots in both.
     await page
       .getByLabel(exactly(words.auth.password))
-      .fill(company?.people['EMP-0002'] ?? 'Fake-pass-1!');
+      .fill(company?.people['EMP-0002'] ?? 'Tbnkhmvrqc!4827');
     await at('staff-24-email-sign-in');
     await press(words.auth.submit);
     // On a phone he signed out from the staff list, so he lands there, not on his page: his name in the banner proves it.
@@ -834,8 +856,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 32. The press to remove them all asks first.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
-  await unfold(words.parts.dangerZone);
-  await press(words.person.passkeysRemoveAll);
+  await dangerAct(words.person.passkeysRemoveAll);
   await expect(
     page
       .getByRole('dialog')
@@ -846,8 +867,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 33. Removed: the person is signed out everywhere, said by name.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
-  await unfold(words.parts.dangerZone);
-  await press(words.person.passkeysRemoveAll);
+  await dangerAct(words.person.passkeysRemoveAll);
   await pressInDialog(words.person.passkeysConfirm);
   await expect(page.getByRole('status')).toHaveText(
     words.person.passkeysRemoved.replace('{{name}}', 'Lan'),
@@ -874,9 +894,18 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await expect(
     page.getByRole('heading', { level: 3, name: words.fields.personalCard }),
   ).toHaveCount(0);
-  // the data set's person's own number, twice at every width: in the head's line and the contacts card, or on a phone in the folded contacts head and in the section under it
+  // from 768 the one card of facts, with no item of the personal ones
+  if (width >= WIDTHS.tablet) {
+    await expect(
+      page.locator('[data-part="record-facts"]').getByText(words.fields.idCard, {
+        exact: true,
+      }),
+    ).toHaveCount(0);
+  }
+  // the data set's person's own number: once from 768, in the card of facts; on a phone twice, in the folded contacts
+  // head and in the section under it
   await expect(page.getByText(phoneShown(String(tung.extra.phone)), { exact: true })).toHaveCount(
-    2,
+    width < WIDTHS.tablet ? 2 : 1,
   );
   await at('staff-35-no-personal');
 
@@ -988,7 +1017,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     const switchOf = page.getByRole('switch', {
       name: words.staff.switchFor.replace('{{name}}', 'Đặng Hoài Nam'),
     });
-    await switchOf.click();
+    // pressed on its label, which holds the drawn track: the track lies over the unseen input
+    await switchOf.locator('..').click();
     await expect(
       page
         .getByRole('dialog')
@@ -1054,8 +1084,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // the red button is pressed, and with no picture the list's line is seen and the person is not in the list.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Bùi Ngọc Anh', language);
-  await unfold(words.parts.dangerZone);
-  await press(words.person.delete);
+  await dangerAct(words.person.delete);
   await typed(words.person.deleteCodeLabel, 'EMP-0007');
   await expect(
     page.getByRole('dialog').getByRole('button', { name: words.person.delete, exact: true }),
@@ -1145,7 +1174,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await page.getByLabel(exactly(words.ownPassword.new)).fill('New-password-2@');
   await page.getByLabel(exactly(words.ownPassword.again)).fill('New-password-2@');
   await press(words.ownPassword.submit);
-  await expect(page.getByRole('alert')).toHaveText(words.ownPassword.wrong);
+  // said under the box of the current password
+  await expect(page.getByText(words.ownPassword.wrong, { exact: true })).toBeVisible();
   await unfocus();
   await at('office-7-password-wrong');
 

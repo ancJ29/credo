@@ -14,6 +14,7 @@ import {
   type SchemaForm,
   type StaffCopy,
   type UserView,
+  stamped,
 } from '@credo/shared';
 import { DEMO_DELIVERIES, demoId } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -31,6 +32,7 @@ import {
   endCopies,
   CHECK_EVERY_MS,
   type KeyValue,
+  ordersHeld,
   persistCopies,
   RENEW_AFTER_MS,
   dropDoc,
@@ -193,6 +195,18 @@ describe('the staff copy as one load', () => {
     next = () => Promise.resolve(whole(VERSION, doc(1)));
     act(() => result.current.reload());
     await waitFor(() => expect(result.current.status).toBe('ready'));
+  });
+});
+
+describe('the orders held', () => {
+  it('are none for a day still being read', async () => {
+    const client = makeQueryClient();
+    void client.prefetchQuery({
+      queryKey: [...COPIES.orders.key, TODAY],
+      queryFn: () => new Promise<never>(() => {}),
+    });
+    expect(ordersHeld(client)).toEqual([]);
+    await client.cancelQueries();
   });
 });
 
@@ -695,7 +709,12 @@ describe('the app’s one ask each minute, for every copy it holds', () => {
   const [A, B] = ['a'.repeat(64), 'b'.repeat(64)];
   const customer: CustomerDoc = {
     v: 'c1',
-    record: { id: demoId(1), code: 'KH-1', name: 'Customer 1', extra: {} },
+    record: stamped(CUSTOMER_KIND, {
+      id: demoId(1),
+      code: 'KH-1',
+      name: 'Customer 1',
+      extra: {},
+    }),
   };
   /** The page in or out of view, as the browser says it. */
   const inView = (visible: boolean) => {

@@ -24,6 +24,7 @@ import { conflict, HttpError, parse } from '../errors';
 import type { Entry } from '../audit';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { newId } from '../ids';
+import { byItself } from '../records/asked';
 import { closedDayOf, closedDaysOf } from '../records/closed-days';
 import { readSettingOn } from '../records/config';
 import { deliveriesFor, deliveriesOf, latestMadeDay, waitingToCancel } from '../records/deliveries';
@@ -305,6 +306,7 @@ export function registerReconciliationRoutes(
             }));
           },
           stampOf(whoOf(request), now(), dateNow()),
+          byItself(),
         );
         await changeAll(request, act.parts, act.fresh);
         cancelled.push(...batch);

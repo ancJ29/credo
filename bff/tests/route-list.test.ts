@@ -22,6 +22,11 @@ function ruleOf(guard: Guard): Rule {
       return 'operator';
     case 'right':
       return guard.rights.length === 1 ? guard.rights[0] : guard.rights;
+    case 'step':
+      return {
+        step: guard.rights.length === 1 ? guard.rights[0] : guard.rights,
+        sees: guard.sees,
+      };
   }
 }
 
@@ -73,9 +78,9 @@ describe('The route list: every route names who may call it, and every route tha
     const exempt = changing.filter((one) => one.exempt);
     expect(declared.length + exempt.length).toBe(changing.length);
     expect({ declared: declared.length, exempt: exempt.length, total: changing.length }).toEqual({
-      declared: 77,
-      exempt: 24,
-      total: 101,
+      declared: 92,
+      exempt: 26,
+      total: 118,
     });
   });
 
@@ -87,7 +92,7 @@ describe('The route list: every route names who may call it, and every route tha
     }
   });
 
-  it('exempts only the routes that change no client’s data: sign-in, sign-out, the operator’s own account, the read of a device’s copies and the tunnel, whose inner call declares its own entry', () => {
+  it('exempts only the routes that change no client’s data: sign-in, sign-out, the operator’s own account, the read of a device’s copies the tunnel, whose inner call declares its own entry, a photo’s arrival, whose ask is the entry, and a question the operator asks', () => {
     expect(
       changing
         .filter((one) => one.exempt)
@@ -104,11 +109,13 @@ describe('The route list: every route names who may call it, and every route tha
       'POST /api/auth/sign-in-qr',
       'POST /api/auth/sign-out',
       'POST /api/copies',
+      'POST /api/deliveries/:id/photo-sent',
       'POST /api/first-setup/quiet',
       'POST /api/operator/join',
       'POST /api/operator/join/options',
       'POST /api/operator/operators',
       'POST /api/operator/operators/:id/link',
+      'POST /api/operator/owner-phone',
       'POST /api/operator/passkey/options',
       'POST /api/operator/passkey/sign-in',
       'POST /api/operator/passkeys',

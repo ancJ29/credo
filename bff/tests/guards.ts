@@ -2,9 +2,17 @@ import type { PermissionId } from '@credo/shared';
 
 /** Who may call a route: `open` anybody, `company` anybody who names a company, `person` whoever
  * is signed in to the company, `root` the company's root, `operator` a signed-in operator, or the
- * right (or any one of the rights) a person holds, the root always. */
+ * right (or any one of the rights) a person holds, the root always; `step` a press a company's list may
+ * give to somebody else: that right, or, where the company has a list, whoever holds `sees` and is named. */
 export type Rule =
-  'open' | 'company' | 'person' | 'root' | 'operator' | PermissionId | readonly PermissionId[];
+  | 'open'
+  | 'company'
+  | 'person'
+  | 'root'
+  | 'operator'
+  | PermissionId
+  | readonly PermissionId[]
+  | { step: PermissionId | readonly PermissionId[]; sees: PermissionId };
 
 /** Every route and who may call it: one line a route, the one place a reviewer reads it. The
  * route-list test holds it to the routes the app registers, and the rights test calls each one. */
@@ -35,6 +43,7 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/employees': 'staff.canCreate',
   'PUT /api/employees/:id': 'staff.canEdit',
   'PUT /api/employees/names': 'staff.canEdit',
+  'DELETE /api/employees/:id/photo': 'staff.canEdit',
   'PUT /api/employees/:id/photo': 'staff.canEdit',
   'POST /api/employees/:id/archive': 'staff.canDelete',
   'POST /api/employees/:id/restore': 'staff.canDelete',
@@ -45,10 +54,16 @@ export const GUARDS: Record<string, Rule> = {
   'PUT /api/product-setup': 'root',
   'GET /api/order-setup': 'root',
   'PUT /api/order-setup': 'root',
+  'GET /api/order-fields': 'root',
+  'PUT /api/order-fields': 'root',
+  'GET /api/delivery-fields': 'root',
+  'PUT /api/delivery-fields': 'root',
   'GET /api/delivery-setup': 'root',
   'PUT /api/delivery-setup': 'root',
   'GET /api/flow-setup': 'root',
   'PUT /api/flow-setup': 'root',
+  'GET /api/flow-setup/presses': 'root',
+  'PUT /api/flow-setup/presses': 'root',
   'POST /api/employees/import': 'root',
   'POST /api/first-setup': 'root',
   'POST /api/first-setup/quiet': 'root',
@@ -67,6 +82,7 @@ export const GUARDS: Record<string, Rule> = {
   'GET /api/copies/products': 'person',
   'GET /api/copies/stock': 'person',
   'GET /api/copies/list-fields': 'person',
+  'GET /api/copies/rounds': 'person',
   'GET /api/copies/orders/:day': 'person',
   'GET /api/copies/deliveries/:day': 'person',
   'GET /api/copies/closed-days/:day': 'person',
@@ -83,15 +99,18 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/products/import': 'root',
   'POST /api/orders': 'orders.canCreate',
   'PUT /api/orders/:id': 'orders.canEdit',
-  'POST /api/orders/:id/confirm': 'orders.canEdit',
-  'POST /api/orders/:id/send': 'orders.canEdit',
-  'POST /api/orders/:id/cancel': 'orders.canDelete',
-  'POST /api/orders/:id/reopen': 'orders.canEdit',
+  'POST /api/orders/:id/confirm': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/send': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/cancel': { step: 'orders.canDelete', sees: 'orders.canView' },
+  'POST /api/orders/:id/reopen': { step: 'orders.canEdit', sees: 'orders.canView' },
   'POST /api/orders/:id/urgent': 'orders.canEdit',
-  'POST /api/orders/:id/outside': 'orders.canEdit',
-  'POST /api/orders/:id/outside-done': 'orders.canEdit',
-  'POST /api/orders/:id/delivered': 'orders.canEdit',
-  'POST /api/orders/:id/status': 'orders.canEdit',
+  'POST /api/orders/:id/fields': 'orders.canEdit',
+  'POST /api/deliveries/:id/fields': 'orders.canEdit',
+  'POST /api/orders/:id/outside': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/carrier': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/outside-done': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/delivered': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/status': { step: 'orders.canEdit', sees: 'orders.canView' },
   'POST /api/orders/:id/received-back': 'products.canEdit',
   'PUT /api/orders/:id/correct': 'orders.canEdit',
   'POST /api/orders/:id/seen': 'orders.canView',
@@ -100,12 +119,24 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/orders/:id/payments/:paymentId/cancel': 'payments.canEdit',
   'GET /api/orders/:id/history': 'orders.canView',
   'POST /api/deliveries/:id/deliver': 'deliveries.canDeliver',
-  'POST /api/deliveries/:id/cancel': 'deliveries.canDelete',
+  'POST /api/deliveries/:id/cancel': {
+    step: 'deliveries.canDelete',
+    sees: 'deliveries.canView',
+  },
   'POST /api/deliveries/:id/fail': 'deliveries.canDeliver',
   'POST /api/deliveries/:id/seen': 'deliveries.canDeliver',
-  'POST /api/deliveries/:id/status': ['deliveries.canDeliver', 'deliveries.canEdit'],
+  'POST /api/deliveries/:id/status': {
+    step: ['deliveries.canDeliver', 'deliveries.canEdit'],
+    sees: 'deliveries.canView',
+  },
   'POST /api/deliveries/:id/day': 'orders.canEdit',
+  'POST /api/deliveries/:id/driver-note': 'orders.canEdit',
+  'POST /api/deliveries/:id/point': 'orders.canEdit',
+  'POST /api/rounds/:day/order': 'deliveries.canArrange',
+  'POST /api/deliveries/:id/driver': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/rounds/:day/driver': { step: 'orders.canEdit', sees: 'orders.canView' },
   'POST /api/deliveries/:id/photo-address': 'deliveries.canDeliver',
+  'POST /api/deliveries/:id/photo-sent': 'deliveries.canDeliver',
   'GET /api/deliveries/:id/photo': ['deliveries.canView', 'deliveries.canDeliver'],
   'POST /api/reconciliations/:day/:driverId/close': 'deliveries.canEdit',
   'POST /api/request': 'open',
@@ -133,6 +164,7 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/operator/clients': 'operator',
   'GET /api/operator/services': 'operator',
   'GET /api/operator/boxes': 'operator',
+  'POST /api/operator/owner-phone': 'operator',
   'GET /api/operator/clients/:code/staff-switches': 'operator',
   'PUT /api/operator/clients/:code/staff-switches': 'operator',
   'GET /api/operator/clients/:code/sign-in-methods': 'operator',
@@ -141,6 +173,8 @@ export const GUARDS: Record<string, Rule> = {
   'PUT /api/operator/clients/:code/settings-shown': 'operator',
   'GET /api/operator/clients/:code/flow': 'operator',
   'PUT /api/operator/clients/:code/flow': 'operator',
+  'GET /api/operator/clients/:code/flow/presses': 'operator',
+  'PUT /api/operator/clients/:code/flow/presses': 'operator',
   'GET /api/operator/clients/:code/settings': 'operator',
   'PUT /api/operator/clients/:code/settings': 'operator',
   'PUT /api/operator/clients/:code/pictures/:kind': 'operator',
@@ -152,6 +186,10 @@ export const GUARDS: Record<string, Rule> = {
   'PUT /api/operator/clients/:code/product-setup': 'operator',
   'GET /api/operator/clients/:code/order-setup': 'operator',
   'PUT /api/operator/clients/:code/order-setup': 'operator',
+  'GET /api/operator/clients/:code/order-fields': 'operator',
+  'PUT /api/operator/clients/:code/order-fields': 'operator',
+  'GET /api/operator/clients/:code/delivery-fields': 'operator',
+  'PUT /api/operator/clients/:code/delivery-fields': 'operator',
   'GET /api/operator/clients/:code/delivery-setup': 'operator',
   'PUT /api/operator/clients/:code/delivery-setup': 'operator',
   'DELETE /api/operator/clients/:code': 'operator',

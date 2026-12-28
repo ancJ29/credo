@@ -1,4 +1,12 @@
-import { type DeliveredPart, type Language, type Order } from '@credo/shared';
+import {
+  type DeliveredPart,
+  type DeliveryRequest,
+  isWalkIn,
+  type Language,
+  type Order,
+  type OrderLine,
+  picksShown,
+} from '@credo/shared';
 import { numberOf } from '../number';
 import { Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
@@ -7,89 +15,119 @@ import { MenuRow } from '../components/atoms/MenuRow';
 import { dayOf, minuteOf, shownDay } from '../day';
 import type { PageProps } from '../page';
 import { textIn } from '../listSheet';
-import { customerCodeNow, useCodesNow } from '../codeNow';
 import { useDelivery } from '../sees';
-import { ContactBlock } from './CustomerContact';
+import { CallAndMap } from './CallAndMap';
+import { FilledCustomer } from './CustomerContact';
 import { deliveryPath } from './DayDeliveries';
-import { CustomerBlock } from './OrderParts';
+import { CustomerCard } from './DeliveryNote';
 import { ProofPhotos } from './ProofPhotos';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
-import { customerPathFor, staffPathFor } from './personPaths';
+import { staffPathFor } from './personPaths';
 
 /**
- * The customer of an order as its page draws them. A confirmed order's copy has its empty phone and address
- * filled on the screen from the customer's list (for whoever may see and change customers); a delivered one
- * draws the delivery's copy, which the press "Mark as delivered" fixed, for whoever may see deliveries; any
- * other the copy the order kept.
+ * The order's live delivery as read, given to `children`, for whoever may see deliveries (`sees`). None for anyone else
+ * (nothing is then read), for an order with no live delivery, while it is not read or its read failed, and where the day held
+ * is out of date: it has the delivery as cancelled, or as still waiting under a delivered order.
+ */
+export function LiveNote({
+  page,
+  order,
+  sees,
+  children,
+}: {
+  page: PageProps | undefined;
+  order: Order;
+  sees: boolean;
+  children: (note: DeliveryRequest | undefined) => ReactNode;
+}) {
+  if (!page || !sees || !order.request) return <>{children(undefined)}</>;
+  return <ReadNote page={page} order={order} request={order.request} children={children} />;
+}
+
+function ReadNote({
+  page,
+  order,
+  request,
+  children,
+}: {
+  page: PageProps;
+  order: Order;
+  request: NonNullable<Order['request']>;
+  children: (note: DeliveryRequest | undefined) => ReactNode;
+}) {
+  const note = useDelivery(page, request).doc?.record;
+  const old =
+    note?.state === 'cancelled' || (order.state === 'fulfilled' && note?.state === 'waiting');
+  return <>{children(old ? undefined : note)}</>;
+}
+
+/**
+ * The customer of an order as its page draws them, on the card a delivery note has: the name, the whole address and the phone,
+ * then the call (a phone alone) and the map. While the order has a live delivery, or was delivered in one, this is the
+ * delivery's customer, where the goods go, for whoever may see deliveries; else the copy the order kept. As on the delivery's
+ * own page, the empty phone and address of a waiting delivery, or of a confirmed order with none read, are filled on the
+ * screen from the customer's list (for whoever may see and change customers).
  */
 export function OrderCustomer({
   page,
   order,
   seesDeliveries,
-  labelled = false,
-  headed = false,
 }: {
   page: PageProps;
   order: Order;
   seesDeliveries: boolean;
-  /** The customer, the phone and the address as labelled rows (the order's information tab). Left out, the plain block. */
-  labelled?: boolean;
-  /** With `labelled`: the page's head draws the order's customer (name, phone and address), so the rows hold only what it lacks. */
-  headed?: boolean;
 }) {
-  const said = headed
-    ? {
-        phone: textIn(order.customer.extra['phone']),
-        address: textIn(order.customer.extra['address']),
-      }
-    : undefined;
-  if (order.state === 'confirmed') {
-    return <ContactBlock page={page} customer={order.customer} labelled={labelled} headed={said} />;
-  }
-  if (order.state === 'fulfilled' && order.request && seesDeliveries) {
-    return <DeliveredCustomer page={page} order={order} labelled={labelled} headed={said} />;
-  }
-  return <KeptCustomer page={page} customer={order.customer} labelled={labelled} headed={said} />;
-}
-
-/** A customer as the document kept them, their code as it is today. */
-function KeptCustomer({
-  page,
-  customer,
-  labelled,
-  headed,
-}: {
-  page: PageProps;
-  customer: Order['customer'];
-  labelled: boolean;
-  headed: { phone: string; address: string } | undefined;
-}) {
-  const codes = useCodesNow(page, ['customers']);
   return (
-    <CustomerBlock
-      customer={customer}
-      code={customerCodeNow(codes, customer)}
-      to={customerPathFor(page.user, customer)}
-      labelled={labelled}
-      headed={headed}
-    />
+    <OrderGoesTo page={page} order={order} sees={seesDeliveries}>
+      {(customer) => <OrderCustomerCard page={page} customer={customer} />}
+    </OrderGoesTo>
   );
 }
 
-function DeliveredCustomer({
+/** Who the goods go to, as `OrderCustomer` says it, and the live delivery where it is read, given to `children`: the one
+ * home of which copy of the customer an order's page draws. */
+export function OrderGoesTo({
   page,
   order,
-  labelled,
-  headed,
+  sees,
+  children,
 }: {
   page: PageProps;
   order: Order;
-  labelled: boolean;
-  headed: { phone: string; address: string } | undefined;
+  sees: boolean;
+  children: (customer: Order['customer'], note: DeliveryRequest | undefined) => ReactNode;
 }) {
-  const { doc } = useDelivery(page, order.request!);
-  const { customer } = doc?.record.state === 'delivered' ? doc.record : order;
-  return <KeptCustomer page={page} customer={customer} labelled={labelled} headed={headed} />;
+  return (
+    <LiveNote page={page} order={order} sees={sees}>
+      {(note) => {
+        const customer = note?.customer ?? order.customer;
+        const filled = note ? note.state === 'waiting' : order.state === 'confirmed';
+        return filled ? (
+          <FilledCustomer page={page} customer={customer}>
+            {(one) => children(one, note)}
+          </FilledCustomer>
+        ) : (
+          children(customer, note)
+        );
+      }}
+    </LiveNote>
+  );
+}
+
+function OrderCustomerCard({ page, customer }: { page: PageProps; customer: Order['customer'] }) {
+  // a buyer at the counter who left neither is said in one line, with nothing missing
+  const reached = [customer.extra['phone'], customer.extra['address']].some(
+    (one) => textIn(one) !== '',
+  );
+  return (
+    <CustomerCard
+      page={page}
+      customer={customer}
+      acts={
+        isWalkIn(customer) && !reached ? null : <CallAndMap customer={customer} callOnPhoneAlone />
+      }
+    />
+  );
 }
 
 /**
@@ -115,13 +153,26 @@ export function DeliveredBody({
   return (
     <Stack gap="sm">
       {delivery.markedBy ? (
-        <Text>
-          {t('orders.markedDelivered', {
-            name: delivery.markedBy.name,
-            time: minuteOf(at, language),
-            day: dayOf(at, language),
-          })}
-        </Text>
+        <>
+          <Text>
+            <NamedIn
+              quiet
+              sentence={t('orders.markedDelivered', {
+                name: NAME_MARK,
+                time: minuteOf(at, language),
+                day: dayOf(at, language),
+              })}
+              name={delivery.markedBy.name}
+              to={
+                delivery.markedBy.id === null
+                  ? undefined
+                  : staffPathFor(page.user, delivery.markedBy.id)
+              }
+            />
+          </Text>
+          {/* what its driver photographed after the office marked it */}
+          <ProofPhotos page={page} id={delivery.id} grid />
+        </>
       ) : (
         <>
           <Text>
@@ -135,11 +186,11 @@ export function DeliveredBody({
               to={staffPathFor(page.user, delivery.driver.id)}
             />
           </Text>
-          <ProofPhotos page={page} id={delivery.id} />
+          <ProofPhotos page={page} id={delivery.id} grid />
         </>
       )}
-      <MenuRow inset to={to} line={delivery.number}>
-        {t('orders.sentTitle')}
+      <MenuRow inset to={to}>
+        {delivery.number}
       </MenuRow>
     </Stack>
   );
@@ -151,10 +202,13 @@ export function DeliveredBody({
  */
 export function DeliveredParts({
   parts,
+  lines = [],
   mayOpen,
   rest,
 }: {
   parts: readonly DeliveredPart[];
+  /** The order's own lines: a part's colours read in their line's order. */
+  lines?: readonly OrderLine[];
   mayOpen: boolean;
   rest: ReactNode;
 }) {
@@ -164,7 +218,12 @@ export function DeliveredParts({
     <Stack gap="sm">
       {parts.map((part) => {
         const goods = part.lines
-          .map((line) => `${line.name} ${numberOf(line.quantity, language)} ${line.unit}`)
+          .map((line) => {
+            const said = `${line.name} ${numberOf(line.quantity, language)} ${line.unit}`;
+            if (!line.picks) return said;
+            const ordered = lines.find((one) => one.productId === line.productId)?.picks?.cells;
+            return `${said} (${picksShown(line.picks, language, ordered).join(' · ')})`;
+          })
           .join(', ');
         const day = shownDay(part.day, language);
         if (!mayOpen) return <Text key={part.id}>{`${part.number} · ${day} · ${goods}`}</Text>;

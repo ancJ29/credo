@@ -4,8 +4,9 @@ import {
   employeeCodeIsValid,
   SHORT_NAME_MAX,
   staffConfig,
+  nameSchema,
 } from '@credo/shared';
-import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +15,7 @@ import { Fold } from '../components/atoms/Fold';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { CopyCard } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
-import { PHONE_QUERY, TYPE } from '../design-system/tokens';
+import { PHONE_QUERY } from '../design-system/tokens';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
 import { putDoc } from '../copies';
@@ -31,6 +32,7 @@ import { newId } from '../ids';
 import { beforeState } from '../useBefore';
 import { useMatches } from '../useMatches';
 import { useSave } from '../useSave';
+import { PickBox } from './PickBox';
 
 const EMPTY = {
   name: '',
@@ -91,6 +93,7 @@ export function AddPersonDialog({
   const department = chosen ?? '';
   // An empty code is the next number, which the BFF counts.
   const codeOk = form.code.trim() === '' || employeeCodeIsValid(form.code);
+  const nameOk = nameSchema.safeParse(form.name).success;
   // A value refused after a try is said at its field until it fits.
   const refused = tried ? refusedFields(i18n.language, customFields, own) : [];
   // The personal card is drawn for whoever may see it, while the company keeps any item.
@@ -121,6 +124,7 @@ export function AddPersonDialog({
   async function submit() {
     setTried(true);
     if (
+      !nameOk ||
       !codeOk ||
       staffDraftRefused(
         { fields, customFields },
@@ -203,6 +207,7 @@ export function AddPersonDialog({
           next: over
             ? { label: over.back, onClick: onClose }
             : { label: t('addPerson.another'), onClick: another },
+          done: !over,
         }}
         onClose={onClose}
       />
@@ -214,6 +219,8 @@ export function AddPersonDialog({
       <Dialog
         opened
         onClose={onClose}
+        // The password is shown once: the window is shut by its own buttons alone.
+        hold
         title={t('addPerson.madeTitle')}
         acts={
           over
@@ -223,7 +230,10 @@ export function AddPersonDialog({
                   label: t('addPerson.open'),
                   onClick: () => void navigate(`/staff/${made.employee.employee.id}`),
                 },
-                others: [{ label: t('addPerson.another'), onClick: another }],
+                others: [
+                  { label: t('parts.done'), onClick: onClose },
+                  { label: t('addPerson.another'), onClick: another },
+                ],
               }
         }
       >
@@ -269,7 +279,7 @@ export function AddPersonDialog({
     />
   );
   const departmentBox = (
-    <Select
+    <PickBox
       label={t('addPerson.department')}
       searchable
       allowDeselect={false}
@@ -309,6 +319,7 @@ export function AddPersonDialog({
           <TextInput
             label={t('addPerson.name')}
             required
+            error={tried && !nameOk ? t('person.nameNeeded') : undefined}
             value={form.name}
             onChange={(event) => change({ name: event.currentTarget.value })}
           />
@@ -322,7 +333,7 @@ export function AddPersonDialog({
                   <FieldPair>
                     {setup.departments.length > 0 && departmentBox}
                     {setup.positions.length > 0 && (
-                      <Select
+                      <PickBox
                         label={t('addPerson.position')}
                         searchable
                         value={form.position}
@@ -335,7 +346,6 @@ export function AddPersonDialog({
                     )}
                   </FieldPair>
                 )}
-              {user.root && <Text {...TYPE.caption}>{t('addPerson.passwordNote')}</Text>}
             </>
           )}
           <Fold title={t('addPerson.more')} open={short && foldRefused} last={phone}>

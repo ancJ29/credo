@@ -97,3 +97,24 @@ describe('ownFieldsFrom, the options of a choice', () => {
     expect(ownFieldsFrom([text]).success).toBe(true);
   });
 });
+
+describe('ownFieldsFrom, the tick "picked on orders"', () => {
+  const many = customFieldSchema.parse({
+    key: 'size',
+    label: { vi: 'Size', en: 'Size' },
+    kind: 'words',
+    pickedOnOrder: true,
+  });
+  const savedAs = (draft: OwnDraft) => {
+    const result = ownFieldsFrom([draft]);
+    return result.success ? result.data[0] : null;
+  };
+
+  it('is read back and saved where ticked, and no key where it is not or the kind holds one value', () => {
+    const [draft] = ownDraftsOf([many]);
+    expect(savedAs(draft)).toEqual(many);
+    expect(savedAs({ ...draft, pickedOnOrder: false })).not.toHaveProperty('pickedOnOrder');
+    expect(savedAs({ ...draft, kind: 'text' })).not.toHaveProperty('pickedOnOrder');
+    expect(savedAs(ownDraftsOf([saved])[0])).not.toHaveProperty('pickedOnOrder');
+  });
+});

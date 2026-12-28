@@ -1,7 +1,7 @@
-/* The call and the map, side by side. */
+/* The call and the map, side by side, one over the other where the width cannot hold both (a larger text size). */
 .pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   gap: var(--credo-px-10);
 }
 

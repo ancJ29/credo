@@ -1,3 +1,4 @@
+import { type Line, madeOn } from '@credo/shared';
 import { DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -44,9 +45,11 @@ type Options = {
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
-  ownStatuses?: boolean | 'prepared' | 'warehouse' | 'turns';
-  /** The company runs credo's own confirm and give press: the legacy statuses without confirm-first. */
-  bareFlow?: true;
+  ownStatuses?: boolean | 'hand' | 'prepared' | 'warehouse' | 'turns';
+  /** The company saved a line with no steps of its own and no words: credo's words alone on every press. */
+  plain?: true;
+  /** A plain company, and the draft the address names confirmed before the page reads it: a confirmed order with no driver yet. */
+  confirmed?: true;
   /** The company chose prices optional (`off`), and holds the first product's price alone (`some`) or none (`none`). */
   prices?: 'off' | 'some' | 'none';
   /** The company turned inventory off. */
@@ -58,6 +61,8 @@ type Options = {
   today?: string | (() => string);
   /** Where the app keeps the staff copy; in memory only when none is given. */
   copyStore?: KeyValue;
+  /** Where a driver's photos not sent yet are kept; in the page alone when none is given. */
+  heldStore?: KeyValue;
   /** The clock a photo's stamp is written from: the browser's own unless given. */
   now?: () => number;
   /** What makes a delivery's photo small: the scene's stand-in unless given. */
@@ -108,7 +113,8 @@ export function openApp(
     firstSetup,
     photoLost,
     ownStatuses,
-    bareFlow,
+    plain,
+    confirmed,
     prices,
     stock,
     reconcile,
@@ -121,6 +127,7 @@ export function openApp(
     placeWords,
     override,
     copyStore,
+    heldStore,
     beside,
     pageIsOld,
   }: Options = {},
@@ -137,7 +144,6 @@ export function openApp(
     firstSetup,
     photoLost,
     ownStatuses,
-    bareFlow,
     prices,
     stock,
     reconcile,
@@ -154,6 +160,11 @@ export function openApp(
   for (const name of Object.keys(api) as (keyof Api)[]) vi.spyOn(api, name);
   const spied = api as unknown as Spied;
   override?.(spied, original, device);
+  if (plain || confirmed) {
+    void byRoot(device, () => original.saveFlowSetup({ line: { steps: [] }, version: null }));
+  }
+  const named = typeof path === 'string' ? /^\/orders\/(O[0-9A-Za-z]+)/.exec(path)?.[1] : undefined;
+  if (confirmed && named) void confirmDraft(original, named);
   return {
     api: spied,
     device,
@@ -173,6 +184,7 @@ export function openApp(
           place={place ?? parts.place}
           placeWords={placeWords === null ? undefined : (placeWords ?? parts.placeWords)}
           copyStore={copyStore}
+          heldStore={heldStore}
           pageIsOld={pageIsOld}
           test
         />
@@ -180,6 +192,13 @@ export function openApp(
       path,
     ),
   };
+}
+
+/** The press a draft's writer makes, made ahead of the page. */
+async function confirmDraft(api: Api, id: string) {
+  const read = await api.ordersCopy(madeOn(id)!, '');
+  const held = read.changed ? read.data.records.find(({ record }) => record.id === id) : undefined;
+  if (held?.record.state === 'draft') await api.confirmOrder(id, { version: held.v });
 }
 
 type CopyData = Extract<Awaited<ReturnType<Api['staffCopy']>>, { changed: true }>['data'];
@@ -238,3 +257,7 @@ export async function openFromList(name: string, language: 'en' | 'vi' = 'en') {
     await screen.findByRole('button', { name: DICTIONARIES[language].staff.openFull }),
   );
 }
+
+/** The company saved this line before the page reads it: for a company that saved none yet. */
+export const saves = (line: Line) => (_spied: Spied, original: Api, device: DeviceStore) =>
+  void byRoot(device, () => original.saveFlowSetup({ line, version: null }));

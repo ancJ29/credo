@@ -1,3 +1,4 @@
+import { goneProduct } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -64,18 +65,6 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
     expect(drafted.api.confirmOrder).not.toHaveBeenCalled();
   });
 
-  it('offers no “Lưu” where the company does not confirm first: its one press, “Lưu nháp”, is the main one and only saves', async () => {
-    atWidth('wide');
-    const bare = openApp('/orders/new', { as: LAN, language: 'vi', bareFlow: true });
-    await filled();
-
-    expect(screen.queryByRole('button', { name: words.orders.saveOrder })).toBeNull();
-    await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }));
-
-    await waitFor(() => expect(bare.api.createOrder).toHaveBeenCalledOnce());
-    expect(bare.api.confirmOrder).not.toHaveBeenCalled();
-  });
-
   it('keeps the saved draft and says the move did not take: refused where the order moved under it, not allowed, or not done', async () => {
     atWidth('wide');
     const cases: [(spied: Spied) => void, string][] = [
@@ -133,6 +122,31 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
     );
     expect(drawn.api.confirmOrder).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('heading', { level: 2, name: ordered })).toBe(title);
+  });
+
+  it('a draft’s confirm refused because a product of it was deleted says which, and the order stays a draft', async () => {
+    atWidth('wide');
+    openApp('/orders/new', {
+      as: LAN,
+      language: 'vi',
+      override: (spied) =>
+        spied.confirmOrder
+          .mockRejectedValueOnce(new ApiError(503))
+          .mockRejectedValue(
+            new ApiError(400, false, null, goneProduct(DEMO_PRODUCTS[0].id, 'VT-001')),
+          ),
+    });
+    await filled();
+    await user.click(await screen.findByRole('button', { name: words.orders.saveOrder }));
+    expect(await savedNotMoved()).toBeTruthy();
+
+    await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
+
+    const gone = words.orders.productGone.replace('{{code}}', 'VT-001');
+    expect(await screen.findByText(new RegExp(gone))).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
   });
 
   it('a new order made urgent with its switch is created with the flag, and one not made so has none', async () => {

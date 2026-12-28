@@ -13,13 +13,15 @@ import {
   phoneIsValid,
   phoneShown,
   samePlace,
+  pointOf,
 } from '@credo/shared';
-import { Stack, Text, TextInput } from '@mantine/core';
+import { Stack, Text, Textarea } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { MenuAct } from '../components/atoms/ActionMenu';
+import { oneLineBox } from '../oneLineBox';
 import { ICON_SIZES } from '../design-system/tokens';
 import { MapLink } from '../components/atoms/MapLink';
 import { PersonName } from '../components/atoms/PersonName';
@@ -33,11 +35,8 @@ import { putDoc, useCopy } from '../copies';
 import { textIn } from '../listSheet';
 import { mergeExtra } from '../ownTexts';
 import type { PageProps } from '../page';
+import { ownMapOf } from './OrderParts';
 import { useSave } from '../useSave';
-import { usePhone } from '../usePhone';
-import { customerCodeNow, useCodesNow } from '../codeNow';
-import { CustomerBlock } from './OrderParts';
-import { customerPathFor } from './personPaths';
 
 type Place = 'phone' | 'address';
 const PLACES: readonly Place[] = ['phone', 'address'];
@@ -49,7 +48,7 @@ const valueOf = (customer: Pick<Customer, 'extra'>, place: Place) =>
     : textIn(customer.extra['address']).trim();
 
 /** Whether the person may fill and add a customer's contact on the screen: the right to see customers and to change them. */
-const mayFill = (user: PageProps['user']) =>
+export const mayFill = (user: PageProps['user']) =>
   can(user, 'customers.canView') && can(user, 'customers.canEdit');
 
 /**
@@ -183,75 +182,13 @@ function CustomerContact({
           />
         )}
         {places.includes('address') && (
-          <TextInput
+          <Textarea
             label={t('lists.columns.address')}
-            value={typed.address}
-            onChange={(event) => setTyped({ ...typed, address: event.currentTarget.value })}
+            {...oneLineBox(typed.address, (address) => setTyped({ ...typed, address }))}
           />
         )}
       </Stack>
     </Dialog>
-  );
-}
-
-/**
- * The customer of a delivery or an order as it is read: the copy it kept (its code as it is today), its empty phone and address
- * filled on the screen from the customer's record as the list holds it now (a place the copy holds is never changed).
- * For one without the right to see and change customers it is the copy alone, the code too where they may not even see the list, and no call is made for it.
- */
-export function ContactBlock({
-  page,
-  customer,
-  labelled,
-  headed,
-}: {
-  page: PageProps;
-  customer: OrderCustomer;
-  /** The block as labelled rows (see `CustomerBlock`'s `labelled`). */
-  labelled?: boolean;
-  /** What the page's head already says (see `CustomerBlock`'s `headed`). */
-  headed?: { phone: string; address: string } | undefined;
-}) {
-  const code = customerCodeNow(useCodesNow(page, ['customers']), customer);
-  if (!mayFill(page.user)) {
-    return (
-      <CustomerBlock
-        customer={customer}
-        code={code}
-        to={customerPathFor(page.user, customer)}
-        labelled={labelled}
-        headed={headed}
-      />
-    );
-  }
-  return (
-    <FilledBlock page={page} customer={customer} code={code} labelled={labelled} headed={headed} />
-  );
-}
-
-function FilledBlock({
-  page,
-  customer,
-  code,
-  labelled,
-  headed,
-}: {
-  page: PageProps;
-  customer: OrderCustomer;
-  code: string;
-  labelled?: boolean | undefined;
-  headed?: { phone: string; address: string } | undefined;
-}) {
-  const copy = useCopy('customers', page, { every: true });
-  const doc = copy.data?.records.find(({ record }) => record.id === customerIdOf(customer)) ?? null;
-  return (
-    <CustomerBlock
-      customer={filledFrom(customer, doc?.record)}
-      code={code}
-      to={customerPathFor(page.user, customer)}
-      labelled={labelled}
-      headed={headed}
-    />
   );
 }
 
@@ -338,7 +275,6 @@ export function KeepPlace({ page, customer }: { page: PageProps; customer: Order
 function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
   const { api } = page;
   const { t } = useTranslation();
-  const phone = usePhone();
   const client = useQueryClient();
   const copy = useCopy('customers', page, { every: true });
   const { busy, outcome, run } = useSave<null>(page);
@@ -348,6 +284,8 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
   const doc = copy.data?.records.find(({ record }) => record.id === customer.id) ?? null;
   const address = textIn(customer.extra['address']).trim();
   const mapUrl = textIn(customer.extra['mapUrl']).trim();
+  const point = pointOf(customer.extra);
+  const href = ownMapOf(customer.extra);
   const places = doc === null ? [] : customerPlaces(doc.record);
   const hasMain = doc !== null && textIn(doc.record.extra['address']).trim() !== '';
   const book = places.slice(hasMain ? 1 : 0);
@@ -360,9 +298,14 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
     const extra = hasMain
       ? {
           ...target.record.extra,
-          addresses: [...book, { id: newId(), address, ...(mapUrl ? { mapUrl } : {}) }],
+          addresses: [...book, { id: newId(), address, ...(mapUrl ? { mapUrl } : {}), ...point }],
         }
-      : mergeExtra(target.record.extra, { address, mapUrl: mapUrl || undefined });
+      : mergeExtra(target.record.extra, {
+          address,
+          mapUrl: mapUrl || undefined,
+          lat: point?.lat,
+          lng: point?.lng,
+        });
     const sent = await run(async () => {
       const result = await api.saveCustomer(target.record.id, {
         version: target.v,
@@ -404,7 +347,6 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
         <>
           <ActionButton
             meaning="other"
-            wide={phone}
             disabled={full}
             onClick={() => {
               setSaved(false);
@@ -435,7 +377,7 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
         >
           <Stack gap="xs">
             <Text>{address}</Text>
-            {mapUrl !== '' && <MapLink url={mapUrl} />}
+            {href !== '' && <MapLink url={href} />}
           </Stack>
         </Dialog>
       )}

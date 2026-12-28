@@ -87,6 +87,8 @@ const MAIN_MORE_THAN_ONCE: Record<string, number> = {
   'parts/OrderForm.tsx': 2,
   // The empty list's add, and the page head's where the list holds something: two states of one page, never drawn together.
   'pages/client/OrdersPage.tsx': 2,
+  // The same two states on the customers' and the products' page.
+  'pages/client/ListPage.tsx': 2,
   // The invitation's "enter", and the refused page's way to the password: two states of one page, never drawn together.
   'pages/client/QrLanding.tsx': 2,
   // The scan's start and the paste's read: two views of one sign-in page, one drawn at a time.
@@ -377,6 +379,7 @@ type RawCounts = Record<string, number>;
  */
 const RAW_DRAWN: Record<string, RawCounts> = {
   'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 }, // open item 704: no piece cut yet
+  'parts/PickBox.tsx': { 'a Pill': 1 }, // the phone's box draws the picks as the computer's MultiSelect does
   'parts/ExcelImport.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
 };

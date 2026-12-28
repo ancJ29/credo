@@ -28,6 +28,9 @@ import {
   IconArrowLeft,
 } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { RecordFacts } from '../components/organisms/RecordFacts';
+import { TurnUpright } from '../components/organisms/TurnUpright';
+import { everyMatch, WindowRoot } from '../useMatches';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { CheckList } from '../components/atoms/CheckList';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
@@ -47,7 +50,7 @@ import { MapLink } from '../components/atoms/MapLink';
 import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import { RightsBox, RightsKey } from '../components/organisms/RightsBox';
-import { PERMISSION_LABEL, rightsBoxes } from '../permissionLabels';
+import { rightsBoxes } from '../permissionLabels';
 import { differs, type Parent, pressed, pressedAll, shownOf } from '../rightsParent';
 import { UnitWords } from '../components/atoms/UnitWords';
 import { ValueBadge } from '../components/atoms/ValueBadge';
@@ -127,6 +130,8 @@ export function ContractPanel({ contract, built }: { contract: Contract; built?:
 const PHONE_STATES = new Set([
   'On a phone',
   'Four long tabs, on a phone',
+  'Tallies, on a phone',
+  'With a note, on a phone',
   'Wide, on a phone',
   'A phone’s folded rows',
   'No match, on a phone',
@@ -729,7 +734,11 @@ export const MapLinkStates = platesOf('MapLink', () => (
 
 /** A person's name as an order names them: a link to their page, and the name alone. */
 export const PersonNameStates = platesOf('PersonName', (state) => (
-  <PersonName name="Nguyễn Văn An" to={state.name === 'A link' ? '#' : undefined} />
+  <PersonName
+    name="Nguyễn Văn An"
+    to={state.name === 'The name alone' ? undefined : '#'}
+    quiet={state.name === 'A quiet link'}
+  />
 ));
 
 /** A tag in the brand's tone, one in each meaning's, and one with a value. */
@@ -793,7 +802,7 @@ function OpenableRowSample({ name }: { name: string }) {
         openLabel={t('setup.edit', { name: words.shop })}
       >
         {name === 'Open, refused' ? (
-          <FormMessage kind="warning">{t('setup.stillPeople', { count: 5 })}</FormMessage>
+          <FormMessage kind="warning">{t('setup.stillInDepartment', { count: 5 })}</FormMessage>
         ) : (
           <Text>{t('setup.name')}</Text>
         )}
@@ -1198,7 +1207,7 @@ function RightsBoxSample({ name }: { name: string }) {
         )}
         needs={(id) =>
           layer[id] === true && layer['customers.canView'] === false && id !== 'customers.canView'
-            ? t('permissions.needs', { what: t(PERMISSION_LABEL['customers.canView']) })
+            ? `“${t('permissions.act.view')}”`
             : undefined
         }
         reading={name === 'A box read only' || name === 'Folded on a phone'}
@@ -1351,6 +1360,20 @@ function PageTabsSample({ name }: { name: string }) {
       />
     );
   }
+  if (name === 'Tallies, on a phone')
+    return (
+      <PageTabs
+        tally
+        tabs={words.stepTabs.slice(0, 3).map((label, index) => ({
+          value: String(index),
+          label: label.split(' · ')[0],
+          count: Number(label.split(' · ')[1]),
+          panel: <Text>{label}</Text>,
+        }))}
+        value={step}
+        onChange={setStep}
+      />
+    );
   const counted = name === 'With counts';
   const tab = (value: 'profile' | 'signIn' | 'permissions' | 'history', count: number) => ({
     value,
@@ -1372,21 +1395,14 @@ function PageTabsSample({ name }: { name: string }) {
 /** The tabs open on the first and on a later one. */
 export const PageTabsStates = platesOf('PageTabs', ({ name }) => <PageTabsSample name={name} />);
 
-/** The save bar at each state, in a form: counting changes, holding the save back for a problem, and a problem with a press to the step it names. */
+/** The save bar at each state, in a form: counting changes and holding the save back for a problem. */
 function SaveBarSample({ name }: { name: string }) {
   const { t } = useTranslation();
   return (
     <Stack w={640} maw="100%">
       <SaveBar
         fields={[t('person.phone'), t('person.note')]}
-        problem={
-          name === 'A problem' || name === 'A problem at a step' ? t('fields.invalidDate') : null
-        }
-        problemAct={
-          name === 'A problem at a step'
-            ? { label: t('flow.edit.open'), name: t('flow.edit.open'), onPress: NOTHING }
-            : undefined
-        }
+        problem={name === 'A problem' ? t('fields.invalidDate') : null}
         count={name !== 'Changes, not counted'}
         busy={false}
         onUndo={NOTHING}
@@ -1442,11 +1458,14 @@ function RecordDockSample() {
 export const RecordDockStates = platesOf('RecordDock', () => <RecordDockSample />);
 
 /** A page's bottom bar, on a phone: the back press and the main press filling the rest; drawn by the part at its measures. */
-function BottomBarSample() {
+function BottomBarSample({ name }: { name: string }) {
   const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
   return (
     <Stack w={394} maw="100%" mih={120} justify="flex-end">
-      <BottomBar>
+      <BottomBar
+        note={name === 'With a note, on a phone' && <Text size="sm">{words.shopAddress}</Text>}
+      >
         <ActionIcon variant="default" aria-label={t('dock.back')} onClick={NOTHING}>
           <IconArrowLeft aria-hidden />
         </ActionIcon>
@@ -1458,7 +1477,7 @@ function BottomBarSample() {
   );
 }
 
-export const BottomBarStates = platesOf('BottomBar', () => <BottomBarSample />);
+export const BottomBarStates = platesOf('BottomBar', ({ name }) => <BottomBarSample name={name} />);
 
 /** The line over a list read in days, growing, stopped at a day it could not read, and whole. */
 function MadeDaysSample({ name }: { name: string }) {
@@ -1477,3 +1496,53 @@ function MadeDaysSample({ name }: { name: string }) {
 }
 
 export const MadeDaysStates = platesOf('MadeDays', ({ name }) => <MadeDaysSample name={name} />);
+
+/** A record's card: a customer's facts with a pencil, a choice as a badge and a full row, and two subjects with a foot. */
+function RecordFactsSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const cells = [
+    {
+      key: 'phone',
+      label: t('person.phone'),
+      value: words.phone,
+      act: { words: t('person.edit'), onPress: NOTHING, pencil: true },
+    },
+    { key: 'department', label: t('person.department'), value: words.departmentValue, badge: true },
+    { key: 'address', node: <Text size="sm">{words.shopAddress}</Text>, full: true },
+  ];
+  return (
+    <Stack w={720} maw="100%">
+      <RecordFacts
+        groups={
+          name === 'Two subjects'
+            ? [
+                { key: 'who', facts: cells },
+                {
+                  key: 'own',
+                  facts: [{ key: 'name', label: t('addPerson.name'), value: words.person }],
+                  foot: (
+                    <ActionButton meaning="quiet" onClick={NOTHING}>
+                      {t('person.edit')}
+                    </ActionButton>
+                  ),
+                },
+              ]
+            : [{ key: 'who', facts: cells }]
+        }
+      />
+    </Stack>
+  );
+}
+
+export const RecordFactsStates = platesOf('RecordFacts', ({ name }) => (
+  <RecordFactsSample name={name} />
+));
+
+export const TurnUprightStates = platesOf('TurnUpright', () => (
+  <WindowRoot value={everyMatch}>
+    <Box h={320}>
+      <TurnUpright />
+    </Box>
+  </WindowRoot>
+));

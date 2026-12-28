@@ -1,4 +1,4 @@
-import { DAY_CLOSED, madeOn, type OrderDoc, addDays } from '@credo/shared';
+import { DAY_CLOSED, type OrderDoc, addDays } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -8,6 +8,7 @@ import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
 import { changeOrders, orderDocsOn } from '../../../tests/orders';
 import { menuAct, pressMenuAct } from '../../../tests/orderMenu';
+import { shownDay } from '../../day';
 import { typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
@@ -18,7 +19,7 @@ const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const TUNG = 'EMP-0005';
 const OFFICE = 'EMP-0001';
-const [WAREHOUSE, DESK] = ['EMP-0004', 'EMP-0002'];
+const WAREHOUSE = 'EMP-0004';
 const mine = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === TUNG,
 )!;
@@ -86,7 +87,7 @@ describe('order-correct: a confirmed order put right', () => {
   });
 
   it('a product is added with its own quantity, a row is removed (never the last one), and a quantity that is no quantity shuts the save', async () => {
-    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
+    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', confirmed: true });
     await heading(order.number);
     await pressMenuAct(user, words.orders.correct);
     const rowBox = (await screen.findAllByLabelText(words.orders.quantity))[0];
@@ -162,13 +163,27 @@ describe('order-correct: a confirmed order put right', () => {
     );
     failing.unmount();
 
-    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', cue: 'correctOrder:409' });
+    // somebody else writes the note between the form's read and its save
+    openApp(`/orders/${order.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      override: (spied, original) =>
+        spied.correctOrder.mockImplementationOnce(async (id, request) => {
+          await original.correctOrder(id, { ...request, note: 'Của người khác' });
+          return original.correctOrder(id, request);
+        }),
+    });
     await heading(order.number);
     await pressMenuAct(user, words.orders.correct);
     await user.type(await screen.findByLabelText(words.orders.note), 'x');
     await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
-    await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
+    // what changed is said line by line, the form stays and keeps what was typed
+    expect(await screen.findByText(words.orders.moved)).toBeTruthy();
+    expect(screen.getByText(/Của người khác/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: words.orders.correct })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(
+      `${order.note ?? ''}x`,
+    );
   });
 
   /** The form's own "Hủy": the status row's cancel reads the same. */
@@ -212,12 +227,14 @@ describe('order-correct: a confirmed order put right', () => {
     expect(screen.queryByText(words.orders.correctFailed)).toBeNull();
   });
 
-  it('"Sửa đơn" pressed again while the form is open keeps what was typed', async () => {
+  it('"Sửa đơn" is not offered again while the form is open, and what was typed stays', async () => {
     openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
     await pressMenuAct(user, words.orders.correct);
     await user.type(await screen.findByLabelText(words.orders.note), 'Gọi trước');
-    await pressMenuAct(user, words.orders.correct);
+    // while the form is open the page draws no press beside it, so nothing can start it over
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.correct })).toBeNull();
     expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(
       `${order.note ?? ''}Gọi trước`,
     );
@@ -343,21 +360,155 @@ describe('order-correct: a confirmed order put right', () => {
   });
 });
 
-describe('order-correct: the day moved from the order’s page', () => {
-  it('draws the delivery’s day card on the order and moves the day over the delivery’s version, the order reading the new day', async () => {
+describe('a correction that meets a newer order', () => {
+  /** The note typed, then saved while the server has moved on as `meanwhile` leaves it. */
+  const saveOver = async (
+    meanwhile: (spied: Spied, original: Api) => void,
+    override: { confirmed?: true } = {},
+  ) => {
+    const drawn = openApp(`/orders/${order.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      ...override,
+      override: meanwhile,
+    });
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    await user.type(await screen.findByLabelText(words.orders.note), 'x');
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    return drawn;
+  };
+  /** A colleague marks it urgent, which moves the version and changes nothing of the form. */
+  const touch = async (original: Api) => {
+    const [doc] = (await orderDocsOn(original, order.day)).filter(
+      (one) => one.record.id === order.id,
+    );
+    await original.markOrderUrgent(order.id, {
+      version: doc.v,
+      urgent: doc.record.urgent !== true,
+    });
+  };
+  const typedNote = `${order.note ?? ''}x`;
+
+  it('goes again by itself over the newer version where nothing of the form changed', async () => {
+    const drawn = await saveOver((spied, original) =>
+      spied.correctOrder.mockImplementationOnce(async (id, request) => {
+        await touch(original);
+        return original.correctOrder(id, request);
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: words.orders.correct })).toBeNull(),
+    );
+    expect(drawn.api.correctOrder).toHaveBeenCalledTimes(2);
+    const [first, again] = drawn.api.correctOrder.mock.calls.map(([, request]) => request);
+    expect([again.note, again.lines]).toEqual([first.note, first.lines]);
+    expect(again.version).not.toBe(first.version);
+  });
+
+  it('that moves again as it goes again keeps what was typed and says nothing changed by line', async () => {
+    await saveOver((spied, original) =>
+      spied.correctOrder.mockImplementation(async (id, request) => {
+        await touch(original);
+        return original.correctOrder(id, request);
+      }),
+    );
+    expect(await screen.findByText(words.orders.conflict)).toBeTruthy();
+    expect(screen.queryByText(words.orders.moved)).toBeNull();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(typedNote);
+  });
+
+  it('cancelled meanwhile is not sent again, and what was typed stays with the save shut', async () => {
+    const drawn = await saveOver((spied, original) =>
+      spied.correctOrder.mockImplementationOnce(async (id, request) => {
+        const [doc] = (await orderDocsOn(original, order.day)).filter(
+          (one) => one.record.id === id,
+        );
+        await original.cancelOrder(id, { version: doc.v });
+        return original.correctOrder(id, request);
+      }),
+    );
+    expect(await screen.findByText(words.orders.locked)).toBeTruthy();
+    expect(drawn.api.correctOrder).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(typedNote);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: words.orders.correctSave }).disabled,
+    ).toBe(true);
+  });
+
+  it('that changed the note while the typed correction was away says theirs', async () => {
+    const held = new Map<string, string>();
+    const heldStore = {
+      get: (key: string) => Promise.resolve(held.get(key)),
+      set: (key: string, value: string) => Promise.resolve(held.set(key, value)),
+      del: (key: string) => Promise.resolve(held.delete(key)),
+      keys: () => Promise.resolve([...held.keys()]),
+    };
+    const open = (override?: (spied: Spied, original: Api) => void) =>
+      openApp(`/orders/${order.id}`, {
+        as: OFFICE,
+        language: 'vi',
+        heldStore,
+        ...(override ? { override } : {}),
+      });
+    const first = open();
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    await user.type(await screen.findByLabelText(words.orders.note), 'x');
+    await waitFor(() => expect(held.size).toBe(1));
+    first.unmount();
+
+    open((spied, original) =>
+      changeOrders(spied, original, (doc) =>
+        doc.record.id === order.id
+          ? { v: `${doc.v}0`, record: { ...doc.record, note: 'Của người khác' } }
+          : doc,
+      ),
+    );
+    await user.click(await screen.findByRole('button', { name: words.orders.editGoOn }));
+    expect(await screen.findByText(words.orders.moved)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(typedNote);
+  });
+
+  it('nothing to do with a press of Enter in a line’s box: the form is not saved by it', async () => {
     const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
-    await pressMenuAct(user, words.orders.moveDay);
+    await pressMenuAct(user, words.orders.correct);
+    const box = (await screen.findAllByLabelText(words.orders.quantity))[0];
+    await user.clear(box);
+    await user.type(box, '7{Enter}');
+    expect(drawn.api.correctOrder).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: words.orders.correct })).toBeTruthy();
+  });
+});
+
+describe('order-correct: the day moved from the order’s page', () => {
+  it('moves the day by the pencil beside it, in a window, over the delivery’s version, the order reading the new day', async () => {
+    const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
+    await heading(order.number);
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
     const later = addDays(mine.day, 2);
     typeDay(box, later);
-    await user.click(await screen.findByRole('button', { name: words.orders.moveDaySubmit }));
+    await user.click(await screen.findByRole('button', { name: words.parts.save }));
     await waitFor(() => expect(drawn.api.moveDelivery).toHaveBeenCalledOnce());
     const [at, body] = drawn.api.moveDelivery.mock.calls[0];
     expect([at, body.day, body.version.length > 0]).toEqual([mine.id, later, true]);
-    expect((await screen.findAllByRole('status')).length).toBeGreaterThan(0);
+    // the window closes and the page says it
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await screen.findByRole('status')).textContent).toContain(
+      words.orders.dayMoved.replace('{{day}}', shownDay(later, 'vi')),
+    );
+  });
+
+  it('has no pencil for someone who may not change an order', async () => {
+    openApp(`/orders/${order.id}`, { as: 'EMP-0004', language: 'vi' });
+    await heading(order.number);
+
+    expect(await screen.findByText(words.orders.deliverOn)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.orders.moveDay })).toBeNull();
   });
 
   it('says the driver’s day is closed where the BFF refuses the move for it', async () => {
@@ -368,12 +519,12 @@ describe('order-correct: the day moved from the order’s page', () => {
         spied.moveDelivery.mockRejectedValue(new ApiError(400, true, null, DAY_CLOSED)),
     });
     await heading(order.number);
-    await pressMenuAct(user, words.orders.moveDay);
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
     typeDay(box, addDays(mine.day, 2));
-    await user.click(await screen.findByRole('button', { name: words.orders.moveDaySubmit }));
+    await user.click(await screen.findByRole('button', { name: words.parts.save }));
     expect((await screen.findAllByRole('alert')).map((one) => one.textContent)).toContain(
       words.orders.moveClosed,
     );
@@ -382,185 +533,50 @@ describe('order-correct: the day moved from the order’s page', () => {
   it('says it could not be moved, and offers their newer delivery', async () => {
     openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', cue: 'moveDelivery:409' });
     await heading(order.number);
-    await pressMenuAct(user, words.orders.moveDay);
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
     typeDay(box, addDays(mine.day, 2));
-    await user.click(await screen.findByRole('button', { name: words.orders.moveDaySubmit }));
+    await user.click(await screen.findByRole('button', { name: words.parts.save }));
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
   });
 });
 
-describe('order-correct: the next person told', () => {
+describe('a correction is told by no line', () => {
   const marked = (doc: OrderDoc): OrderDoc =>
     doc.record.id === order.id
-      ? {
-          ...doc,
-          record: { ...doc.record, request: null, corrected: mark },
-        }
+      ? { ...doc, record: { ...doc.record, request: null, corrected: mark } }
       : doc;
+  /** The driver's waiting note as the server keeps it after a correction, its mark on. */
+  const corrected = (spied: Spied, original: Api) =>
+    spied.deliveriesCopy.mockImplementation(async (day, version) => {
+      const answer = await original.deliveriesCopy(day, version);
+      if (!answer.changed) return answer;
+      const records = answer.data.records.map((doc) =>
+        doc.record.id === mine.id ? { ...doc, record: { ...doc.record, corrected: mark } } : doc,
+      );
+      return { ...answer, data: { ...answer.data, records } };
+    });
+  const told = () => screen.queryByText(/Đơn vừa được sửa/);
 
-  it('the driver reads "Đơn vừa được sửa lúc …" on the page and the card of a waiting delivery, and "Đã hiểu" sends the version and clears the line', async () => {
-    let read = false;
-    const corrected = (spied: Spied, original: Api) =>
-      spied.deliveriesCopy.mockImplementation(async (day, version) => {
-        const answer = await original.deliveriesCopy(day, version);
-        if (!answer.changed) return answer;
-        const records = answer.data.records.map((doc) =>
-          doc.record.id === mine.id && !read
-            ? { ...doc, record: { ...doc.record, corrected: mark } }
-            : doc,
-        );
-        return { ...answer, data: { ...answer.data, records } };
-      });
+  it('not on the order’s page, on the driver’s list or on the driver’s page, while the record holds the mark', async () => {
+    const office = openApp(`/orders/${order.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      override: (spied, original) => changeOrders(spied, original, marked),
+    });
+    await heading(order.number);
+    expect(told()).toBeNull();
+    office.unmount();
+
     const list = openApp('/my-deliveries', { as: TUNG, language: 'vi', override: corrected });
-    expect(
-      (await screen.findAllByText(/^Đơn vừa được sửa lúc \d\d:\d\d\.$/)).length,
-    ).toBeGreaterThan(0);
+    expect(await screen.findByRole('link', { name: new RegExp(mine.number) })).toBeTruthy();
+    expect(told()).toBeNull();
     list.unmount();
 
-    const drawn = openApp(`/my-deliveries/${mine.id}`, {
-      as: TUNG,
-      language: 'vi',
-      override: (spied, original) => {
-        corrected(spied, original);
-        spied.seenDelivery.mockImplementation(async (id) => {
-          read = true;
-          const answer = await original.deliveriesCopy(madeOn(id)!, '');
-          const doc = answer.changed
-            ? answer.data.records.find(({ record }) => record.id === id)!
-            : expect.unreachable();
-          return {
-            kind: 'done',
-            doc: { ...doc, copy: { before: '', after: '' }, order: null },
-          } as never;
-        });
-      },
-    });
-    const line = await screen.findByText(/^Đơn vừa được sửa lúc \d\d:\d\d\.$/);
-    expect(line.textContent).toBeTruthy();
-    await user.click(await screen.findByRole('button', { name: words.orders.seen }));
-    await waitFor(() => expect(drawn.api.seenDelivery).toHaveBeenCalledOnce());
-    expect(drawn.api.seenDelivery.mock.calls[0][0]).toBe(mine.id);
-    await waitFor(() => expect(screen.queryByText(/^Đơn vừa được sửa lúc/)).toBeNull());
-  });
-
-  it('an order put right with no delivery live carries the line, read away by anybody where no turn is set', async () => {
-    const drawn = openApp(`/orders/${order.id}`, {
-      as: OFFICE,
-      language: 'vi',
-      override: (spied, original) => {
-        changeOrders(spied, original, marked);
-        spied.seenOrder.mockImplementation(async (id) => {
-          const read = await original.ordersCopy(order.day, '');
-          const doc = read.changed
-            ? read.data.records.find(({ record }) => record.id === id)!
-            : expect.unreachable();
-          const { corrected: _gone, ...record } = doc.record;
-          changeOrders(spied, original, (one) => (one.record.id === id ? { ...one, record } : one));
-          return {
-            kind: 'done',
-            doc: { ...doc, record, copy: { before: '', after: '' }, request: null },
-          } as never;
-        });
-      },
-    });
-    await heading(order.number);
-    expect(await screen.findByText(/^Đơn vừa được sửa lúc \d\d:\d\d\.$/)).toBeTruthy();
-    await user.click(await screen.findByRole('button', { name: words.orders.seen }));
-    await waitFor(() => expect(drawn.api.seenOrder).toHaveBeenCalledOnce());
-    expect(drawn.api.seenOrder.mock.calls[0][0]).toBe(order.id);
-    await waitFor(() => expect(screen.queryByText(/^Đơn vừa được sửa lúc/)).toBeNull());
-  });
-
-  it('shows their newer record where a press to read meets one', async () => {
-    const first = openApp(`/orders/${order.id}`, {
-      as: OFFICE,
-      language: 'vi',
-      cue: 'seenOrder:409',
-      override: (spied, original) => changeOrders(spied, original, marked),
-    });
-    await heading(order.number);
-    await user.click(await screen.findByRole('button', { name: words.orders.seen }));
-    await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
-    expect(await screen.findByRole('button', { name: words.orders.seen })).toBeTruthy();
-    first.unmount();
-
-    openApp(`/my-deliveries/${mine.id}`, {
-      as: TUNG,
-      language: 'vi',
-      cue: 'seenDelivery:409',
-      override: (spied, original) =>
-        spied.deliveriesCopy.mockImplementation(async (day, version) => {
-          const answer = await original.deliveriesCopy(day, version);
-          if (!answer.changed) return answer;
-          const records = answer.data.records.map((doc) =>
-            doc.record.id === mine.id
-              ? { ...doc, record: { ...doc.record, corrected: mark } }
-              : doc,
-          );
-          return { ...answer, data: { ...answer.data, records } };
-        }),
-    });
-    await user.click(await screen.findByRole('button', { name: words.orders.seen }));
-    await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
-    // their newer delivery holds no mark: the line is gone
-    await waitFor(() => expect(screen.queryByText(/^Đơn vừa được sửa lúc/)).toBeNull());
-  });
-
-  it('says it could not be recorded where the press fails', async () => {
-    openApp(`/orders/${order.id}`, {
-      as: OFFICE,
-      language: 'vi',
-      cue: 'seenOrder:503',
-      override: (spied, original) => changeOrders(spied, original, marked),
-    });
-    await heading(order.number);
-    await user.click(await screen.findByRole('button', { name: words.orders.seen }));
-    expect((await screen.findAllByRole('alert')).map((one) => one.textContent)).toContain(
-      words.orders.seenFailed,
-    );
-  });
-
-  it('where the order’s status is a department’s turn, that department reads it away and others only read the line', async () => {
-    const turnOf = (doc: OrderDoc): OrderDoc =>
-      doc.record.id === order.id
-        ? {
-            ...doc,
-            record: (({ goods: _held, ...rest }) => rest)({
-              ...doc.record,
-              request: null,
-              corrected: mark,
-              status: undefined,
-            }),
-          }
-        : doc;
-    const other = openApp(`/orders/${order.id}`, {
-      as: DESK,
-      language: 'vi',
-      ownStatuses: 'turns',
-      override: (spied, original) => changeOrders(spied, original, turnOf),
-    });
-    await heading(order.number);
-    expect(await screen.findByText(/^Đơn vừa được sửa lúc/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.orders.seen })).toBeNull();
-    other.unmount();
-
-    openApp(`/orders/${order.id}`, {
-      as: WAREHOUSE,
-      language: 'vi',
-      ownStatuses: 'turns',
-      override: (spied, original) => changeOrders(spied, original, turnOf),
-    });
-    await heading(order.number);
-    await waitFor(() => {
-      const alert = screen.getByText(/^Đơn vừa được sửa lúc/);
-      expect(
-        within(alert.closest('[role="note"]') as HTMLElement).getByRole('button', {
-          name: words.orders.seen,
-        }),
-      ).toBeTruthy();
-    });
+    openApp(`/my-deliveries/${mine.id}`, { as: TUNG, language: 'vi', override: corrected });
+    expect(await screen.findByText(mine.customer.name)).toBeTruthy();
+    expect(told()).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { LICENCE_CLASSES, type StaffFields } from '@credo/shared';
-import { Select, TextInput } from '@mantine/core';
+import { TextInput } from '@mantine/core';
 import { IconId } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { DayBox } from './DayBox';
@@ -7,6 +7,7 @@ import { FieldPair } from './DetailCards';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { PersonalKey, PersonalTexts } from '../sees';
+import { PickBox } from './PickBox';
 
 type Key = PersonalKey;
 
@@ -16,6 +17,9 @@ type ErrorWord =
   | 'fields.invalidLicenceNumber'
   | 'fields.invalidDate'
   | 'fields.invalidText';
+
+/** How far back a phone's wheels open on an empty birth date. */
+const BIRTH_YEARS_BACK = 30;
 
 type Props = {
   fields: StaffFields;
@@ -63,6 +67,7 @@ export function PersonalCard({
       description={newer[key]}
       value={texts[key] || null}
       onChange={(day) => onChange({ [key]: day ?? '' })}
+      opensYearsBack={key === 'birthDate' ? BIRTH_YEARS_BACK : undefined}
     />
   );
   return (
@@ -77,7 +82,7 @@ export function PersonalCard({
       {fields.licence && (
         <FieldPair>
           {input('licenceNumber', 'fields.invalidLicenceNumber')}
-          <Select
+          <PickBox
             label={t('fields.licenceClass')}
             disabled={readOnly}
             description={newer.licenceClass}

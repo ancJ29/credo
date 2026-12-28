@@ -1,23 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { CREDO_COLOUR, startingConfig, tenantConfigSchema } from './config';
-import { DEMO_KINDS, demoKindOf } from './demo-kinds';
-import { DEMO_WAREHOUSE, demoId } from './demo';
+import { CREDO_COLOUR, shopPlaceSchema, startingConfig, tenantConfigSchema } from './config';
+import { DEMO_KINDS, demoKindOf, demoSteps } from './demo-kinds';
+import { demoId } from './demo';
 import { fieldValueIsValid, fieldValueToText } from './fields';
-import { checkFlow } from './flow-config';
-import { FLOW_KINDS } from './kinds';
 import { saveClientFlowRequestSchema } from './flow-setting';
+import type { FlowRecord } from './flow-config';
+import { movesFrom, statusColour } from './flow-read';
+import { checkLine, flowOfLine, type Look } from './line';
+import { mayPress, savePressesRequestSchema, stepsOf } from './presses';
 import {
   addCustomerRequestSchema,
   addProductRequestSchema,
   customerPlaces,
   deliveryPlaceSchema,
   mapUrlIsValid,
+  usualPlaceOf,
 } from './lists';
 import { saveListSetupRequestSchema } from './list-setup';
 import { receiveRequestSchema } from './stock';
 import { layersOf, PERMISSIONS, resolvePermissions } from './permissions';
 import { normalisePhone, phoneIsValid } from './phone';
-import { addEmployeeRequestSchema, saveStaffSetupRequestSchema } from './staff';
+import { pointOf } from './point';
+import { addEmployeeRequestSchema, assignColourSlot, saveStaffSetupRequestSchema } from './staff';
 
 describe('the kinds of company a seed fills', () => {
   it('are named once each, the first being today’s demo, and one is found by its word alone', () => {
@@ -87,7 +91,17 @@ describe('the kinds of company a seed fills', () => {
             list,
           ).toBe(true);
           const keys = kind[list].fields.map((field) => field.key);
-          const own = new Set([...keys, 'phone', 'address', 'addresses', 'mapUrl', 'note']);
+          const own = new Set([
+            ...keys,
+            'phone',
+            'address',
+            'lat',
+            'lng',
+            'addresses',
+            'usualPlace',
+            'mapUrl',
+            'note',
+          ]);
           for (const record of kind[list].records) {
             for (const [key, value] of Object.entries(record.extra)) {
               expect(own.has(key), `${record.code} ${key}`).toBe(true);
@@ -138,38 +152,41 @@ describe('the kinds of company a seed fills', () => {
         }
       });
 
-      it('holds steps the check passes once every turn is a department’s id, each turn naming a department and a step of the entry', () => {
+      it('holds steps and lists the save takes once every name is a department’s id, each naming a department and a step of the entry', () => {
         if (kind.flow === null) return;
-        const ids = Object.fromEntries(departmentNames.map((name, at) => [name, demoId(at + 1)]));
-        const config = {
-          ...kind.flow.config,
-          kinds: Object.fromEntries(
-            Object.entries(kind.flow.config.kinds).map(([name, one]) => [
-              name,
-              {
-                ...one,
-                statuses: one.statuses.map((status) => {
-                  const turn = kind.flow?.turns[`${name}/${status.key}`];
-                  return turn === undefined ? status : { ...status, turn: ids[turn] };
-                }),
-              },
-            ]),
-          ),
-        };
-        expect(saveClientFlowRequestSchema.safeParse({ flow: config, version: null }).success).toBe(
-          true,
-        );
-        for (const [turn, department] of Object.entries(kind.flow.turns)) {
-          const [name, key] = turn.split('/');
-          expect(departmentNames, turn).toContain(department);
-          expect(
-            kind.flow.config.kinds[name].statuses.some((status) => status.key === key),
-            turn,
-          ).toBe(true);
+        const departments = departmentNames.map((name, at) => ({
+          name,
+          id: demoId(at + 1),
+          colourSlot: at + 1,
+        }));
+        const { line, presses, missing } = demoSteps(kind.flow, departments);
+        expect(missing).toEqual([]);
+        expect(saveClientFlowRequestSchema.safeParse({ line, version: null }).success).toBe(true);
+        expect(savePressesRequestSchema.safeParse({ presses, version: null }).success).toBe(true);
+        const steps = stepsOf(flowOfLine(line));
+        for (const [step, department] of Object.entries(kind.flow.presses)) {
+          expect(departmentNames, step).toContain(department);
+          expect(steps.has(step), step).toBe(true);
+        }
+        for (const [status, department] of Object.entries(kind.flow.hues)) {
+          expect(departmentNames, status).toContain(department);
+          expect(steps.has(status), status).toBe(true);
         }
       });
     });
   }
+
+  it('names the departments a company does not hold, and gives their steps no list and no hue', () => {
+    const flow = demoKindOf('hardware')!.flow!;
+    const { line, presses, missing } = demoSteps(flow, []);
+    expect(missing).toEqual(['Kho', 'Kinh doanh', 'Giao hàng']);
+    expect(presses).toEqual({});
+    expect(line).toEqual(flow.line);
+    // a line that leaves credo's words to the confirmed step is left so
+    expect(demoSteps({ line: { steps: [] }, presses: {}, hues: {} }, []).line).toEqual({
+      steps: [],
+    });
+  });
 
   it('the demo keeps credo’s own steps, and its departments and people are today’s', () => {
     const demo = DEMO_KINDS[0];
@@ -303,64 +320,39 @@ describe('the kinds of company a seed fills', () => {
       });
     });
 
-    it('prepares in the shop’s turn and delivers in the drivers’, giving the order its steps and the note its own', () => {
+    it('prepares and delivers in the shop’s own steps, giving the order its steps and the note its own', () => {
       const flow = cloth.flow!;
-      expect(flow.turns).toEqual({
+      expect(flow.hues).toEqual({
         'order/confirmed': 'Nhân viên',
         'order/prepared': 'Nhân viên',
-        'order/on-the-way': 'Giao hàng',
+        'order/given': 'Giao hàng',
       });
-      expect(
-        flow.config.kinds['order'].statuses.map((status) => [
-          status.key,
-          status.stage,
-          status.word.vi,
-          status.act?.vi,
-        ]),
-      ).toEqual([
-        ['draft', 'draft', 'Nháp', undefined],
-        ['confirmed', 'confirmed', 'Chờ soạn hàng', 'Xác nhận'],
-        ['prepared', 'confirmed', 'Có hàng', 'Soạn'],
-        ['on-the-way', 'confirmed', 'Đang giao', 'Giao'],
-        ['fulfilled', 'fulfilled', 'Hoàn tất', 'Đã giao'],
+      expect(flow.presses).toEqual({
+        'order/prepared': 'Nhân viên',
+        'request/waiting': 'Nhân viên',
+        'request/delivered': 'Nhân viên',
+      });
+      const { draft, confirmed, steps, given, left, delivered, stock } = flow.line;
+      const said = (look: Look | undefined) => [look?.word.vi, look?.word.en, look?.act?.vi];
+      expect([draft, confirmed, ...steps, given?.order, delivered?.order].map(said)).toEqual([
+        ['Nháp', 'Draft', undefined],
+        ['Chờ soạn hàng', 'To prepare', 'Xác nhận'],
+        ['Có hàng', 'Ready', 'Soạn'],
+        ['Đang giao', 'On its way', undefined],
+        ['Hoàn tất', 'Done', 'Đã giao'],
       ]);
-      expect(flow.config.kinds['order'].statuses.map((status) => status.word.en)).toEqual([
-        'Draft',
-        'To prepare',
-        'Ready',
-        'On its way',
-        'Done',
+      expect([given?.note, left?.note, delivered?.note].map(said)).toEqual([
+        ['Nháp', 'Draft', 'Giao'],
+        ['Đang giao', 'On its way', 'Bắt đầu giao'],
+        ['Đã giao', 'Delivered', 'Đã giao'],
       ]);
-      expect(flow.config.kinds['order'].moves).toEqual([
-        ['confirmed', 'prepared'],
-        ['prepared', 'on-the-way'],
-        ['on-the-way', 'prepared'],
-      ]);
-      expect(flow.config.kinds['order'].given).toBe('on-the-way');
-      expect(flow.config.kinds['order'].officeDelivered).toBe(true);
-      expect(flow.config.kinds['order'].goods).toBeUndefined();
-      expect(flow.config.kinds['order'].confirmFirst).toBe(true);
-      expect(
-        flow.config.kinds['request'].statuses.map((status) => [
-          status.key,
-          status.stage,
-          status.word.vi,
-          status.act?.vi,
-        ]),
-      ).toEqual([
-        ['waiting', 'waiting', 'Nháp', undefined],
-        ['picked-up', 'waiting', 'Đang giao', 'Bắt đầu giao'],
-        ['delivered', 'delivered', 'Đã giao', 'Đã giao'],
-      ]);
-      expect(flow.config.kinds['request'].moves).toEqual([['waiting', 'picked-up']]);
-      expect(flow.config.rules.map((rule) => [rule.key, rule.then.status])).toEqual([
-        ['delivered-fulfils', 'fulfilled'],
-        ['cancelled-frees', 'prepared'],
-      ]);
+      // the order reads "Đang giao" from the give, so it has no step of its own for the goods leaving
+      expect(left).not.toHaveProperty('order');
+      expect(stock).toBeUndefined();
     });
 
-    it('passes the flow check', () => {
-      expect(checkFlow(FLOW_KINDS, cloth.flow!.config)).toEqual({ flow: cloth.flow!.config });
+    it('passes the line check', () => {
+      expect(checkLine(cloth.flow!.line)).toEqual({ line: cloth.flow!.line });
     });
   });
 
@@ -438,17 +430,23 @@ describe('the kinds of company a seed fills', () => {
       expect(flowers.products.records[6].extra).toEqual({});
     });
 
-    it('arranges in the shop’s turn and delivers in the drivers’, in four steps', () => {
+    it('arranges and delivers, in four steps', () => {
       const flow = flowers.flow!;
-      expect(flow.turns).toEqual(DEMO_KINDS[1].flow!.turns);
-      expect(flow.config.kinds['order'].statuses.map((status) => status.word.vi)).toEqual([
-        'Chờ cắm hoa',
-        'Đã cắm xong',
-        'Đang giao',
-        'Hoàn tất',
-      ]);
-      expect(flow.config.kinds['order'].statuses[1].act?.vi).toBe('Cắm xong');
-      expect(flow.config.rules).toEqual(DEMO_WAREHOUSE.rules);
+      expect(flow.hues).toEqual({
+        'order/confirmed': 'Nhân viên',
+        'order/prepared': 'Nhân viên',
+        'order/left': 'Giao hàng',
+      });
+      expect(flow.presses).toEqual({
+        'order/prepared': 'Nhân viên',
+        'request/waiting': 'Nhân viên',
+      });
+      const { confirmed, steps, left, delivered } = flow.line;
+      expect(
+        [confirmed, ...steps, left?.order, delivered?.order].map((look) => look?.word.vi),
+      ).toEqual(['Chờ cắm hoa', 'Đã cắm xong', 'Đang giao', 'Hoàn tất']);
+      expect(steps[0].act?.vi).toBe('Cắm xong');
+      expect(flow.line).not.toHaveProperty('stock');
     });
   });
 
@@ -535,44 +533,174 @@ describe('the kinds of company a seed fills', () => {
       expect(hardware.products.start['SP-006']).toBe(25);
     });
 
-    it('holds an order’s goods at "Chờ kho" and "Đã soạn hàng" and takes them out at "Đang giao", each step in its department’s turn, in eight steps with the note’s', () => {
+    it('holds an order’s goods at "Chờ kho" and "Đã soạn hàng" and takes them out at "Đang giao", the warehouse preparing and sales giving, in eight steps with the note’s', () => {
       const flow = hardware.flow!;
-      expect(flow.turns).toEqual({
+      expect(flow.hues).toEqual({
         'order/confirmed': 'Kho',
         'order/prepared': 'Kinh doanh',
-        'order/on-the-way': 'Giao hàng',
+        'order/left': 'Giao hàng',
       });
-      const order = flow.config.kinds['order'];
-      expect(order.statuses.map((status) => status.word.vi)).toEqual([
-        'Chờ kho',
-        'Đã soạn hàng',
-        'Đang giao',
-        'Hoàn tất',
-      ]);
-      expect(order.statuses[1].act?.vi).toBe('Soạn xong');
-      expect(order.goods).toEqual({
-        confirmed: 'held',
-        prepared: 'held',
-        'on-the-way': 'out',
-        fulfilled: 'out',
-      });
-      expect(flow.config.rules).toEqual(DEMO_WAREHOUSE.rules);
-      expect(DEMO_KINDS[1].flow!.config.kinds['order'].goods).toBeUndefined();
-      // a carrier's send leaves the warehouse as a driver's give does; the other shops name no such step
-      expect(order.carrierSent).toBe('on-the-way');
-      for (const other of DEMO_KINDS.slice(1, 3)) {
-        expect(other.flow!.config.kinds['order']).not.toHaveProperty('carrierSent');
-      }
+      expect(flow.presses).toEqual({ 'order/prepared': 'Kho', 'request/waiting': 'Kinh doanh' });
+      const { confirmed, steps, left, delivered, stock } = flow.line;
+      expect(
+        [confirmed, ...steps, left?.order, delivered?.order].map((look) => look?.word.vi),
+      ).toEqual(['Chờ kho', 'Đã soạn hàng', 'Đang giao', 'Hoàn tất']);
+      expect(steps[0].act?.vi).toBe('Soạn xong');
+      // held from "Chờ kho", gone as the goods leave: by a driver or a carrier
+      expect(stock).toEqual({ hold: 'confirmed', out: 'left' });
+      expect(DEMO_KINDS[1].flow!.line.stock).toBeUndefined();
     });
   });
 
   describe('the sportswear shop', () => {
     const sportswear = DEMO_KINDS[4];
 
-    it('is a first day’s company: no prices, credo’s colour, no steps of its own', () => {
-      expect(sportswear.settings).toEqual({ colour: CREDO_COLOUR, prices: false });
-      expect(sportswear.flow).toBeNull();
+    it('is a first day’s company: no prices, credo’s colour, its own reasons for a delivery not made and a cancelled order', () => {
+      expect(sportswear.settings).toEqual({
+        colour: CREDO_COLOUR,
+        prices: false,
+        failReasons: [
+          'Khách vắng',
+          'Khách hẹn ngày khác',
+          'Khách không nhận',
+          'Sai địa chỉ',
+          'Trễ giờ nhà xe',
+          'Nhà xe không nhận',
+        ],
+        cancelReasons: [
+          'Khách đổi ý',
+          'Đặt trùng đơn',
+          'Khách hết vốn, hẹn đợt sau',
+          'Hết mẫu khách cần',
+        ],
+        shopPlace: {
+          address: '411/70 Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',
+          lat: 10.86878,
+          lng: 106.633831,
+        },
+        speakToType: true,
+        changeDriver: true,
+        quantityPicks: [10, 20, 50, 100, 1000],
+        owedLate: true,
+        repackOnCorrect: true,
+        usualPlaces: true,
+        deliverySlip: { on: true, phone: '0907500001' },
+      });
+      // no other kind turns on a rule of orders
+      for (const rule of ['owedLate', 'repackOnCorrect', 'usualPlaces'] as const) {
+        expect(DEMO_KINDS.filter((kind) => kind.settings[rule] !== undefined)).toEqual([
+          sportswear,
+        ]);
+      }
+      // no other kind prints a paper slip
+      expect(DEMO_KINDS.filter((kind) => kind.settings.deliverySlip !== undefined)).toEqual([
+        sportswear,
+      ]);
+      // no other kind offers ready numbers
+      expect(DEMO_KINDS.filter((kind) => kind.settings.quantityPicks !== undefined)).toEqual([
+        sportswear,
+      ]);
+      // no other kind says words in place of typing
+      expect(DEMO_KINDS.filter((kind) => kind.settings.speakToType !== undefined)).toEqual([
+        sportswear,
+      ]);
+      // no other kind changes a note’s driver
+      expect(DEMO_KINDS.filter((kind) => kind.settings.changeDriver !== undefined)).toEqual([
+        sportswear,
+      ]);
+      expect(shopPlaceSchema.safeParse(sportswear.settings.shopPlace).success).toBe(true);
       expect(sportswear).not.toHaveProperty('reconcile');
+    });
+
+    it('goes "Chờ soạn hàng", "Có hàng", keeps its step while the note waits, then "Đang giao" and "Hoàn tất", no goods touched', () => {
+      const flow = sportswear.flow!;
+      expect(checkLine(flow.line)).toEqual({ line: flow.line });
+      const { draft, confirmed, steps, given, left, delivered, stock } = flow.line;
+      expect([draft, confirmed, ...steps].map((look) => [look?.word.vi, look?.act?.vi])).toEqual([
+        ['Nháp', undefined],
+        ['Chờ soạn hàng', 'Xác nhận'],
+        ['Có hàng', 'Soạn'],
+      ]);
+      expect(given?.order).toBeUndefined();
+      expect([given?.note?.word.vi, given?.note?.act?.vi]).toEqual(['Chờ lấy hàng', 'Giao']);
+      expect([left?.note.word.vi, left?.note.act?.vi, left?.order?.word.vi]).toEqual([
+        'Đang giao',
+        'Bắt đầu giao',
+        'Đang giao',
+      ]);
+      expect([
+        delivered?.order?.word.vi,
+        delivered?.note?.word.vi,
+        delivered?.note?.act?.vi,
+      ]).toEqual(['Hoàn tất', 'Đã giao', 'Đã giao']);
+      expect(stock).toBeUndefined();
+      // the staff prepare, give and report a delivery in a driver's place
+      expect(flow.presses).toEqual({
+        'order/prepared': 'Nhân viên',
+        'request/waiting': 'Nhân viên',
+        'request/left': 'Giao hàng',
+        'request/delivered': 'Nhân viên',
+      });
+    });
+
+    it('reads by colour: one for "Đang giao" on the order and its note, no two steps alike, whatever its departments’ hues', () => {
+      // the server gives a department its hue by its name: here the staff's is the purple of "Đang giao"
+      const departments = sportswear.staff.departments.map((unit, at) => ({
+        ...unit,
+        id: demoId(at + 1),
+        colourSlot: assignColourSlot(unit.name, []),
+      }));
+      const config = flowOfLine(demoSteps(sportswear.flow!, departments).line);
+      const of = (kind: string, status: string) => statusColour(config, kind, status);
+
+      expect(of('order', 'left')).toBe(of('request', 'left'));
+      const steps = [
+        of('order', 'draft'),
+        of('order', 'confirmed'),
+        of('order', 'prepared'),
+        of('request', 'waiting'),
+        of('order', 'left'),
+        of('request', 'delivered'),
+        of('order', 'cancelled'),
+      ];
+      expect(new Set(steps).size).toBe(steps.length);
+      // "info" is credo's own for a confirmed order: no step of this shop takes it
+      expect(steps).not.toContain('info');
+    });
+
+    it('leaves "Bắt đầu giao" to the driver: the office is not offered it, nor a carrier’s send, the owner is, and the counter stays the staff’s', () => {
+      const departments = sportswear.staff.departments.map((unit, at) => ({
+        ...unit,
+        id: demoId(at + 1),
+        colourSlot: at + 1,
+      }));
+      const setup = { departments, positions: [], base: sportswear.staff.base };
+      const { line, presses } = demoSteps(sportswear.flow!, departments);
+      const flow = flowOfLine(line);
+      const of = (name: string, employeeId = 'p') => {
+        const unit = departments.find((one) => one.name === name)!;
+        const permissions = resolvePermissions(
+          layersOf(setup, { departmentId: unit.id, positionId: undefined, own: {} }),
+        );
+        return { root: false, permissions, employeeId, department: unit.id };
+      };
+      const owner = { root: true, permissions: {}, employeeId: 'own' };
+      const note = { id: 'n', state: 'waiting', driver: { id: 'driver' } };
+      const offered = (who: Parameters<typeof movesFrom>[3]) =>
+        movesFrom(flow, 'request', note, who, 'vi', presses).map(({ key }) => key);
+
+      expect(offered(of('Nhân viên'))).toEqual([]);
+      expect(offered(owner)).toEqual(['left']);
+      // the note's own driver is never asked a list
+      expect(offered(of('Giao hàng', 'driver'))).toEqual(['left']);
+
+      const order = { id: 'o', state: 'confirmed', request: null } as unknown as FlowRecord;
+      const sends = (who: ReturnType<typeof of>, how: 'carrier' | 'counter') =>
+        mayPress(presses, flow, who, { press: 'outside', how }, order);
+      expect(sends(of('Nhân viên'), 'carrier')).toBe(false);
+      expect(sends(owner as ReturnType<typeof of>, 'carrier')).toBe(true);
+      // at the counter the goods pass the prepared step, the staff's
+      expect(sends(of('Nhân viên'), 'counter')).toBe(true);
     });
 
     it('has three departments, the owner’s with every right but delivering, the drivers’ with delivering alone', () => {
@@ -597,9 +725,75 @@ describe('the kinds of company a seed fills', () => {
         'deliveries.canView',
         'deliveries.canEdit',
         'deliveries.canDelete',
+        'deliveries.canArrange',
         'prices.canView',
       ]);
       expect(driver).toEqual({ 'deliveries.canDeliver': true });
+    });
+
+    it('keeps two fields of its own, one of its orders read on their delivery notes, one of the notes, neither required', () => {
+      const { orders, deliveries } = sportswear.documents!;
+      for (const fields of [orders!, deliveries!]) {
+        expect(
+          saveListSetupRequestSchema.safeParse({ setup: { customFields: fields }, version: '' })
+            .success,
+        ).toBe(true);
+      }
+      expect(orders!.map((one) => [one.key, one.label.vi, one.onNote])).toEqual([
+        ['channel', 'Kênh đặt hàng', true],
+      ]);
+      expect(orders![0].options.map((one) => one.label.vi)).toEqual([
+        'Zalo',
+        'Điện thoại',
+        'Tại cửa hàng',
+      ]);
+      expect(deliveries!.map((one) => [one.key, one.label.vi, one.kind])).toEqual([
+        ['parcels', 'Số kiện', 'number'],
+      ]);
+      expect(DEMO_KINDS.filter((kind) => kind.documents !== undefined)).toEqual([sportswear]);
+    });
+
+    it('has ready orders for today and the next day beside its accepted month, one of its own customer with no point, each value one its field takes', () => {
+      const { customer, today, next, carried } = sportswear.days!.ready!;
+      const known = [...sportswear.customers.records, ...sportswear.days!.customers];
+      expect(known.map((one) => one.code)).not.toContain(customer.code);
+      expect(customer.code).toBe('KH-041');
+      expect(addCustomerRequestSchema.safeParse(customer).success).toBe(true);
+      expect(pointOf(customer.extra)).toBeUndefined();
+      expect(customer.extra).not.toHaveProperty('addresses');
+      expect(today.map((one) => one.customer)).toEqual([
+        'KH-012',
+        'KH-014',
+        'KH-017',
+        'KH-005',
+        'KH-041',
+      ]);
+      expect(next.map((one) => one.customer)).toEqual([
+        'KH-010',
+        'KH-013',
+        'KH-018',
+        'KH-007',
+        'KH-041',
+      ]);
+      // an urgent order goes the next day at the latest, and one written yesterday for tomorrow would not
+      expect(today.filter((one) => one.urgent)).toHaveLength(1);
+      expect(next.filter((one) => one.urgent)).toHaveLength(0);
+      expect(today.flatMap((one) => one.driverNote ?? [])).toEqual([
+        'Gọi trước 15 phút',
+        'Giao cửa sau',
+      ]);
+      expect(known.map((one) => one.code)).toContain(carried!.customer);
+      expect(carried).toMatchObject({ carrier: 'Viettel Post' });
+      const { orders, deliveries } = sportswear.documents!;
+      for (const one of [...today, ...next]) {
+        expect(
+          fieldValueIsValid(orders![0], String(one.order!['channel']), 'vi'),
+          one.customer,
+        ).toBe(true);
+        // the parcels are worked from the pieces, as every note's
+        expect(one.delivery).toBeUndefined();
+      }
+      expect(deliveries![0].key).toBe(sportswear.days!.parcels!.field);
     });
 
     it('has five invented people, two on the staff and three drivers, none with the owner’s first code', () => {
@@ -645,6 +839,82 @@ describe('the kinds of company a seed fills', () => {
       ]);
     });
 
+    it('names each far one’s nhà xe as the usual place of its deliveries, no near one any, and no other kind does', () => {
+      const all = [...sportswear.customers.records, ...sportswear.days!.customers];
+      for (const { code, extra } of all) {
+        const [, depot] = customerPlaces({ extra });
+        expect(usualPlaceOf({ extra }), code).toEqual(depot);
+        expect('usualPlace' in extra, code).toBe(pointOf(extra) === undefined);
+      }
+      for (const kind of DEMO_KINDS.filter((one) => one.key !== 'sportswear')) {
+        const theirs = [...kind.customers.records, ...(kind.days?.customers ?? [])];
+        expect(
+          theirs.filter((one) => 'usualPlace' in one.extra),
+          kind.key,
+        ).toEqual([]);
+      }
+    });
+
+    it('stands its shops near at real addresses with their point, and sends every far one’s goods to a nhà xe that suits its road', () => {
+      const all = [...sportswear.customers.records, ...sportswear.days!.customers];
+      const near = all.filter((one) => pointOf(one.extra) !== undefined);
+      const far = all.filter((one) => pointOf(one.extra) === undefined);
+      expect([near.length, far.length]).toEqual([24, all.length - 24]);
+      for (const { code, extra } of near) {
+        expect(extra.address, code).toMatch(/Quận 12|Bình Dương/);
+        expect(extra, code).not.toHaveProperty('addresses');
+      }
+      const depots = new Map<string, string[]>();
+      for (const { code, extra } of far) {
+        const [, depot, ...more] = customerPlaces({ extra });
+        expect(more, code).toEqual([]);
+        expect(pointOf(depot), code).toBeDefined();
+        const [name] = depot.address.split(',');
+        depots.set(name, [...(depots.get(name) ?? []), extra.address as string]);
+      }
+      const towns = (name: string) =>
+        depots.get(name)!.map((address) =>
+          address
+            .split(', ')
+            .filter((part) => !part.startsWith('TP. Hồ'))
+            .at(-1),
+        );
+      expect(towns('Nhà xe Đông Hải')).toEqual(['Khánh Hòa', 'Bình Định', 'Bình Thuận']);
+      expect(towns('Nhà xe Kim Long')).toEqual(['Lâm Đồng', 'Đắk Lắk', 'Gia Lai', 'Đắk Nông']);
+      expect(towns('Nhà xe Thành Đạt')).toEqual(['Vũng Tàu']);
+      // each nhà xe says where the goods go on to: a town the customer's own address names, within an address's length
+      for (const { code, extra } of far) {
+        const [, depot] = customerPlaces({ extra });
+        const town = / \(gửi đi ([^)]+)\)$/.exec(depot.address)?.[1];
+        expect(String(extra.address).split(', '), code).toContain(town);
+        expect(deliveryPlaceSchema.safeParse(depot).success, code).toBe(true);
+      }
+      expect([...towns('Nhà xe An Phú'), ...towns('Nhà xe Tiến Phát')]).toHaveLength(8);
+      expect(depots.size).toBe(5);
+    });
+
+    it('says its days’ quantities, best sellers, buyers, fields, parcels and remarks, each naming what the shop holds', () => {
+      const days = sportswear.days!;
+      expect(days.quantities!.map(([quantity]) => quantity)).toEqual([10, 20, 30, 50, 100]);
+      const codes = sportswear.products.records.map((one) => one.code);
+      for (const code of Object.keys(days.popular!)) expect(codes).toContain(code);
+      const known = [...sportswear.customers.records, ...days.customers].map((one) => one.code);
+      const { often, every } = days.buyers!;
+      for (const code of [...Object.keys(often), ...Object.keys(every)]) {
+        expect(known).toContain(code);
+      }
+      for (const [key, values] of Object.entries(days.orderFields!)) {
+        const field = sportswear.documents!.orders!.find((one) => one.key === key)!;
+        for (const [value] of values) expect(fieldValueIsValid(field, value, 'vi')).toBe(true);
+      }
+      expect(days.parcels).toEqual({ field: 'parcels', pieces: 60 });
+      expect([days.promised, days.urgentNextDay]).toEqual([true, true]);
+      for (const reason of days.placeReasons!) {
+        expect(sportswear.settings.failReasons).toContain(reason);
+      }
+      expect(DEMO_KINDS.filter((kind) => kind.days !== undefined)).toEqual([sportswear]);
+    });
+
     it('holds twenty products with their sizes and colours, both fields in the list, no stock kept', () => {
       const { fields, records, start } = sportswear.products;
       expect(fields.map((field) => [field.label.vi, field.kind, field.inList])).toEqual([
@@ -660,6 +930,15 @@ describe('the kinds of company a seed fills', () => {
         '3XL',
         'FreeSize',
       ]);
+      // both are picked on an order's line; no other kind ticks a field
+      expect(fields.map((field) => field.pickedOnOrder)).toEqual([true, true]);
+      expect(
+        DEMO_KINDS.filter((kind) =>
+          [kind.customers, kind.products].some((list) =>
+            list.fields.some((field) => field.pickedOnOrder),
+          ),
+        ),
+      ).toEqual([sportswear]);
       expect(records).toHaveLength(20);
       expect(records.some((one) => one.stocked)).toBe(false);
       expect(start).toEqual({});

@@ -8,6 +8,7 @@ import { choose, named } from '../../../tests/choose';
 import { changeCodes } from '../../../tests/codes';
 import { changeRequests } from '../../../tests/deliveries';
 import { openApp, type Spied } from '../../../tests/open';
+import { pressBox } from '../../../tests/pickSheet';
 import { refusedWith } from '../../../tests/refused';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
@@ -65,7 +66,7 @@ const tomorrow = addDays(DEMO_TODAY, 1);
 /** The order is open at a computer's width, its confirm's (or give again's) dialog open, a driver chosen and the day moved to tomorrow. */
 async function chosen(path = at(draft), options: Parameters<typeof openApp>[1] = {}) {
   atWidth('wide');
-  const drawn = openApp(path, { as: LAN, language: 'vi', bareFlow: true, ...options });
+  const drawn = openApp(path, { as: LAN, language: 'vi', confirmed: true, ...options });
   // the confirm and the give open one dialog at every width
   const press = path === at(draft) ? words.orders.confirm : words.orders.sendAgain;
   await user.click(await screen.findByRole('button', { name: press }));
@@ -119,7 +120,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps a failed confirm’s message and the driver', async () => {
     await chosen(at(draft), {
-      override: (spied) => spied.confirmOrder.mockRejectedValue(new ApiError(500)),
+      override: (spied) => spied.sendOrder.mockRejectedValue(new ApiError(500)),
     });
     await user.click(confirm());
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
@@ -134,8 +135,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
   it('says a closed day in its words for a confirm and for a send, the real api keeping the refusal’s mark', async () => {
     const closed = refusedWith(DAY_CLOSED);
     await chosen(at(draft), {
-      override: (spied) =>
-        spied.confirmOrder.mockImplementation((...ask) => closed.confirmOrder(...ask)),
+      override: (spied) => spied.sendOrder.mockImplementation((...ask) => closed.sendOrder(...ask)),
     });
     await user.click(confirm());
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.moveClosed);
@@ -144,7 +144,11 @@ describe('what a person chose or typed on an order stays when the window’s wid
     await chosen(at(unsent), {
       override: (spied) => spied.sendOrder.mockImplementation((...ask) => closed.sendOrder(...ask)),
     });
-    await user.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: words.orders.sendAgainSubmit,
+      }),
+    );
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.moveClosed);
   });
 
@@ -165,7 +169,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps a draft’s unsaved line: at a phone’s width the form is still there with its Hủy, and back wide the line is still there', async () => {
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true });
+    openApp(at(draft), { as: LAN, language: 'vi', plain: true });
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
@@ -192,7 +196,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps a product chosen and a quantity typed in the add row, not added, through a phone’s width and back', async () => {
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true });
+    openApp(at(draft), { as: LAN, language: 'vi', plain: true });
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
@@ -211,66 +215,61 @@ describe('what a person chose or typed on an order stays when the window’s wid
     expect(quantityBox().value).toBe('7');
   });
 
-  it('keeps a product name typed and not chosen through a phone’s width and back, and does not take the box’s first emptying for the person’s', async () => {
+  it('keeps the line, the customer, the note and the days through a phone’s width and back, and gives the product box back empty of a half-typed name', async () => {
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true });
-    const productBox = () =>
-      screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product });
-    await user.type(await screen.findByRole('combobox', { name: words.orders.product }), 'zzz');
-    expect(productBox().value).toBe('zzz');
+    openApp(at(draft), { as: LAN, language: 'vi', plain: true });
+    const added = DEMO_PRODUCTS.find(
+      (one) => !draft.lines.some((line) => line.productId === one.id),
+    )!;
+    const box = (name: string) => screen.getByRole<HTMLInputElement>('combobox', { name });
+    const noteBox = () =>
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.orders.note });
+    const dayOf = (name: string) =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${name}`) });
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.orders.product }),
+      named(added.name),
+    );
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    await user.type(noteBox(), 'giao buổi sáng');
+    typeDay(dayOf(words.orders.deliverOn), tomorrow);
+    const customer = box(words.orders.customer).value;
+    expect(customer).not.toBe('');
+    await user.type(box(words.orders.product), 'zzz');
 
     turnTo('phone');
-    expect(screen.getByRole('button', { name: words.person.stopEdit })).toBeTruthy();
+    // a phone's box is pressed, never typed, so it holds no name: the half-typed search word is no typed work
     turnTo('wide');
 
-    expect(productBox().value).toBe('zzz');
-    // still the person's text: the name is refused, so a draft is not saved with it
+    expect(box(words.orders.product).value).toBe('');
+    expect(screen.getAllByText(added.name, { exact: false }).length).toBeGreaterThan(0);
+    expect(box(words.orders.customer).value).toBe(customer);
+    expect(noteBox().value).toContain('giao buổi sáng');
+    expect(dayOf(words.orders.deliverOn).value).toBe(boxDay(tomorrow));
     expect(
       screen.getByRole('button', { name: words.orders.saveDraft }).hasAttribute('disabled'),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('opens the confirm’s dialog at a phone’s width with the driver and the day chosen wide', async () => {
     await chosen();
 
-    // the dialog is the page's: it is still open on a phone's width, with no press
+    // the dialog is the page's: it is still open on a phone's width, with no press; a phone's boxes are presses
     turnTo('phone');
 
-    expect(await driverBox()).toBeTruthy();
-    expect(shown()).toEqual(KEPT);
+    expect((await pressBox(words.orders.driver)).textContent).toBe(DRIVER);
+    expect((await pressBox(words.orders.sendDay)).textContent).toBe(boxDay(tomorrow));
+    expect(confirm().hasAttribute('disabled')).toBe(false);
   });
 
-  it('keeps the driver and the day through this page’s own save: it is a new version, but her own', async () => {
-    await chosen();
-    // the dialog covers the form: it is closed to save, and the choice waits for the press again
-    await user.click(screen.getByRole('button', { name: words.parts.close }));
-    const added = DEMO_PRODUCTS.find(
-      (one) => !draft.lines.some((line) => line.productId === one.id),
-    )!;
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.orders.product }),
-      named(added.name),
-    );
-    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
-    holdClock();
-    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
-    expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
-
-    await pause(150);
-    // the dialog was closed by hand: the press opens it again, with the choice kept
-    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
-    expect(shown()).toEqual(KEPT);
-  });
-
-  it('starts fresh after “show theirs”', async () => {
-    await chosen(at(draft), { cue: 'confirmOrder:409' });
+  it('keeps what was chosen over “show theirs”', async () => {
+    await chosen(at(draft), { cue: 'sendOrder:409' });
     await user.click(confirm());
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
-    expect(shown()).toEqual({ driver: '', day: boxDay(DEMO_TODAY), confirm: 'off' });
+    expect(shown()).toEqual(KEPT);
   });
 });
 
@@ -284,7 +283,7 @@ describe('an order’s page starts fresh when the address goes straight to anoth
       return <button onClick={() => void navigate(at(other))}>go to the other order</button>;
     }
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true, beside: <Go /> });
+    openApp(at(draft), { as: LAN, language: 'vi', plain: true, beside: <Go /> });
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
@@ -335,12 +334,25 @@ describe('an old order shows the codes of today, and the kept ones where today�
     },
   };
 
+  /** The order's quick view, which says the customer's code; the page says the goods' alone. */
+  const sheetOfSent = async () => {
+    await user.click(await screen.findByRole('link', { name: sent.number }));
+    return within(
+      await screen.findByRole('dialog', {
+        name: words.orders.orderTitle.replace('{{number}}', sent.number),
+      }),
+    );
+  };
+
   it('reads the customer’s and the goods’ code as they are now, never the ones written', async () => {
     atWidth('wide');
-    openApp(at(sent), { as: LAN, language: 'vi', ...moved });
+    const listed = openApp('/orders', { as: LAN, language: 'vi', ...moved });
+    const sheet = await sheetOfSent();
+    expect(await sheet.findByText(now.customer)).toBeTruthy();
+    expect(sheet.queryByText(sentBuyer.code)).toBeNull();
+    listed.unmount();
 
-    expect(await screen.findByText(now.customer)).toBeTruthy();
-    expect(screen.queryByText(sentBuyer.code)).toBeNull();
+    openApp(at(sent), { as: LAN, language: 'vi', ...moved });
     await openLines();
     expect(await screen.findByText(`${now.product} · ${product.name}`)).toBeTruthy();
     expect(screen.queryByText(`${product.code} · ${product.name}`)).toBeNull();
@@ -348,6 +360,18 @@ describe('an old order shows the codes of today, and the kept ones where today�
 
   it('draws the kept codes at once, while the lists are not held, and the names as written', async () => {
     atWidth('wide');
+    const listed = openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        mapped(spied, original);
+        spied.customersCopy.mockImplementation(() => new Promise(() => undefined));
+        spied.productsCopy.mockImplementation(() => new Promise(() => undefined));
+      },
+    });
+    expect((await sheetOfSent()).getByText(sentBuyer.code)).toBeTruthy();
+    listed.unmount();
+
     openApp(at(sent), {
       as: LAN,
       language: 'vi',
@@ -357,14 +381,24 @@ describe('an old order shows the codes of today, and the kept ones where today�
         spied.productsCopy.mockImplementation(() => new Promise(() => undefined));
       },
     });
-
-    expect(await screen.findByText(sentBuyer.code)).toBeTruthy();
     await openLines();
     expect(await screen.findByText(`${product.code} · ${product.name}`)).toBeTruthy();
   });
 
   it('keeps the written codes where a list cannot be read', async () => {
     atWidth('wide');
+    const listed = openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        mapped(spied, original);
+        spied.customersCopy.mockRejectedValue(new ApiError(500));
+        spied.productsCopy.mockRejectedValue(new ApiError(500));
+      },
+    });
+    expect((await sheetOfSent()).getByText(sentBuyer.code)).toBeTruthy();
+    listed.unmount();
+
     openApp(at(sent), {
       as: LAN,
       language: 'vi',
@@ -374,19 +408,16 @@ describe('an old order shows the codes of today, and the kept ones where today�
         spied.productsCopy.mockRejectedValue(new ApiError(500));
       },
     });
-
-    expect(await screen.findByText(sentBuyer.code)).toBeTruthy();
     await openLines();
     expect(await screen.findByText(`${product.code} · ${product.name}`)).toBeTruthy();
   });
 
   it('does not take the code of whoever holds a deleted customer’s old code now, but shows the one written', async () => {
     atWidth('wide');
-    openApp(at(sent), {
+    openApp('/orders', {
       as: LAN,
       language: 'vi',
       override: (spied, original) => {
-        mapped(spied, original);
         spied.customersCopy.mockImplementation(async (version) => {
           const read = await original.customersCopy(version);
           if (!read.changed) return read;
@@ -401,8 +432,8 @@ describe('an old order shows the codes of today, and the kept ones where today�
       },
     });
 
-    const shown = await screen.findAllByText(sentBuyer.code);
-    expect(shown).toHaveLength(1);
-    await waitFor(() => expect(screen.getAllByText(sentBuyer.name).length).toBeGreaterThan(0));
+    const sheet = await sheetOfSent();
+    expect(await sheet.findAllByText(sentBuyer.code)).toHaveLength(1);
+    await waitFor(() => expect(sheet.getAllByText(sentBuyer.name).length).toBeGreaterThan(0));
   });
 });

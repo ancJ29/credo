@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROOT_ACTOR, type ReadEntry } from './activity';
 import {
+  deliveryActsOf,
   deliveryIdsOf,
   orderHistoryReplySchema,
   orderActOf,
@@ -49,6 +50,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
       action: 'order.create',
       at: '2026-12-13T09:00:00.000Z',
       by: 'Tuấn',
+      byId: 'p1',
     });
     expect(orderActOf(given('order.confirm', 'Bình'))).toMatchObject({ to: 'Bình' });
     expect(orderActOf(given('order.send', 'Cường'))).toMatchObject({
@@ -73,10 +75,75 @@ describe('One entry of an order or its delivery is one line of who did what', ()
       action: 'delivery.day',
       at: '2026-12-13T09:00:00.000Z',
       by: 'Tuấn',
+      byId: 'p1',
       delivery: 'o1',
       day: '2026-12-16',
     });
     expect(orderActOf(entry({ action: 'delivery.day' }))).toBeNull();
+  });
+
+  it('gives a change of driver the new driver’s name and id, and none for a memo with no driver', () => {
+    const changed = entry({
+      action: 'delivery.driver',
+      memo: {
+        by: 'Tuấn',
+        before: { driver: { id: 'x', name: 'Bình' } },
+        after: { driver: { id: 'y', name: 'Cường' } },
+        outcome: 'saved',
+      },
+    });
+    expect(orderActOf(changed)).toEqual({
+      id: changed.id,
+      action: 'delivery.driver',
+      at: '2026-12-13T09:00:00.000Z',
+      by: 'Tuấn',
+      byId: 'p1',
+      delivery: 'o1',
+      to: 'Cường',
+      toId: 'y',
+    });
+    expect(orderActOf(entry({ action: 'delivery.driver' }))).toBeNull();
+  });
+
+  it('gives the id of the person who did it, and of the driver given; an entry that kept no driver’s id names the driver alone', () => {
+    const made = given('order.send', 'Cường');
+    expect(orderActOf(made)).toMatchObject({ by: 'Tuấn', byId: 'p1', to: 'Cường', toId: 'x' });
+    const old = orderActOf(
+      entry({
+        action: 'order.confirm',
+        memo: { by: 'Tuấn', after: { request: { id: 'd1', driver: { name: 'Bình' } } } },
+      }),
+    );
+    expect(old).toMatchObject({ to: 'Bình' });
+    expect(old).not.toHaveProperty('toId');
+  });
+
+  it('gives no id for the account’s owner with no person, whose name is withheld too, nor for an operator or an actor that names nobody, on a press’s line and a rule’s', () => {
+    const moved = [{ kind: 'order', to: 'left', rule: 'on-its-way' }];
+    for (const actorId of [ROOT_ACTOR, 'operator.o1', 'employee.']) {
+      const one = entry({ actorId, memo: { by: 'Tuấn', after: {}, moved } });
+      for (const line of [orderActOf(one), ...ruleActsOf(one)]) {
+        expect(line, actorId).not.toHaveProperty('byId');
+        expect(line?.by).toBe(actorId === ROOT_ACTOR ? null : 'Tuấn');
+      }
+    }
+    const [ruled] = ruleActsOf(entry({ memo: { by: 'Tuấn', after: {}, moved } }));
+    expect(ruled).toMatchObject({ by: 'Tuấn', byId: 'p1' });
+  });
+
+  it('gives the change of a delivery’s memo for its driver a line with who made it, and nothing of its words', () => {
+    const changed = entry({
+      action: 'delivery.driverNote',
+      memo: { by: 'Tuấn', before: { number: 'GH-1' }, after: { number: 'GH-1' }, outcome: 'saved' },
+    });
+    expect(orderActOf(changed)).toEqual({
+      id: changed.id,
+      action: 'delivery.driverNote',
+      at: '2026-12-13T09:00:00.000Z',
+      by: 'Tuấn',
+      byId: 'p1',
+      delivery: 'o1',
+    });
   });
 
   it('order-correct#6: a correction is a line of the order’s history, with who made it', () => {
@@ -89,6 +156,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
       action: 'order.correct',
       at: '2026-12-13T09:00:00.000Z',
       by: 'Tuấn',
+      byId: 'p1',
     });
   });
 
@@ -149,6 +217,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
         action: 'delivery.deliver',
         at: '2026-12-13T09:00:00.000Z',
         by: 'Tuấn',
+        byId: 'p1',
         ruled: { status: 'fulfilled', rule: 'delivered-fulfils', kind: 'order' },
       },
       {
@@ -156,7 +225,9 @@ describe('One entry of an order or its delivery is one line of who did what', ()
         action: 'delivery.deliver',
         at: '2026-12-13T09:00:00.000Z',
         by: 'Tuấn',
+        byId: 'p1',
         ruled: { status: 'cancelled', rule: 'x', kind: 'request' },
+        delivery: press.targetId,
       },
     ]);
     expect(orderActsOf([press]).map((line) => line.ruled?.rule ?? line.action)).toEqual([
@@ -221,6 +292,24 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(order).not.toHaveProperty('byDriver');
   });
 
+  it('a change of driver to oneself is not the driver’s own act', () => {
+    const line = orderActOf(
+      entry({
+        actorId: 'employee.p1',
+        action: 'delivery.driver',
+        targetId: 'd1',
+        memo: {
+          by: 'Tuấn',
+          before: null,
+          after: { driver: { id: 'p1', name: 'Tuấn' } },
+          outcome: 'saved',
+        },
+      }),
+    );
+    expect(line).toMatchObject({ delivery: 'd1', toId: 'p1' });
+    expect(line).not.toHaveProperty('byDriver');
+  });
+
   it('a cancel of an order or a delivery says why, as the record after the act holds it, and one with none says none', () => {
     const cancel = (action: string, after: object) =>
       entry({
@@ -239,6 +328,23 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(orderActOf(cancel('order.confirm', { cancelReason: 'x' }))).not.toHaveProperty('reason');
   });
 
+  it('says a driver’s report, a cancel of the rest alone and the goods taken back as what they were', () => {
+    const act = (action: string, after: object) =>
+      orderActOf(
+        entry({
+          action,
+          targetId: 'x1',
+          memo: { by: 'Tuấn', before: null, after, outcome: 'saved' },
+        }),
+      );
+    expect(act('delivery.cancel', { failed: true })).toMatchObject({ failed: true });
+    expect(act('delivery.cancel', { state: 'cancelled' })).not.toHaveProperty('failed');
+    expect(act('order.cancel', { state: 'fulfilled' })).toMatchObject({ rest: true });
+    expect(act('order.cancel', { state: 'cancelled' })).not.toHaveProperty('rest');
+    expect(act('order.cancel', { number: 'DH-1' })).not.toHaveProperty('rest');
+    expect(act('order.received-back', {})).toMatchObject({ action: 'order.received-back' });
+  });
+
   it('an urgent act says whether the order stood urgent after it, as the record after the act holds it', () => {
     const urgent = (after: object) =>
       entry({
@@ -249,6 +355,32 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(orderActOf(urgent({ urgent: true }))).toMatchObject({ urgent: true });
     expect(orderActOf(urgent({ urgent: false }))).toMatchObject({ urgent: false });
     expect(orderActOf(urgent({ number: 'DH-1' }))).toMatchObject({ urgent: false });
+  });
+
+  it('a carrier put right says each thing that changed, from what to what; an act that changed neither has no line', () => {
+    const one = { how: 'carrier', carrier: 'GHN', code: 'A1' };
+    const put = (before: object | null, after: object) =>
+      orderActOf(
+        entry({
+          action: 'order.carrier',
+          memo: {
+            by: 'Tuấn',
+            before: before && { outside: before },
+            after: { outside: after },
+            outcome: 'saved',
+          },
+        }),
+      );
+    expect(put(one, { ...one, carrier: 'Xe' })).toMatchObject({
+      action: 'order.carrier',
+      mended: { carrier: { from: 'GHN', to: 'Xe' } },
+    });
+    expect(put(one, { ...one, code: 'A2' })?.mended).toEqual({ code: { from: 'A1', to: 'A2' } });
+    expect(put(one, { how: 'carrier', carrier: 'GHN' })?.mended).toEqual({ code: { from: 'A1' } });
+    expect(put({ how: 'carrier', carrier: 'GHN' }, one)?.mended).toEqual({ code: { to: 'A1' } });
+    expect(put(one, one)).toBeNull();
+    expect(put(null, one)).toBeNull();
+    expect(put(one, { how: 'counter' })).toBeNull();
   });
 
   it('an outside act says how the order left, with the carrier’s name and never its code; one with no such record has no line', () => {
@@ -354,5 +486,92 @@ describe('The entries of the order and its deliveries are one list, newest first
     const line = orderActOf(entry())!;
     expect(orderHistoryReplySchema.parse({ lines: [line] }).lines).toHaveLength(1);
     expect(() => orderHistoryReplySchema.parse({ lines: [{ ...line, total: 5 }] })).toThrow();
+  });
+});
+
+describe('One delivery’s part of its order’s history', () => {
+  const at = (minute: number, over: Partial<ReadEntry>) =>
+    entry({ ...over, createdAt: `2026-12-13T09:${String(minute).padStart(2, '0')}:00.000Z` });
+  const gives = (minute: number, action: 'order.confirm' | 'order.send', id: string) =>
+    at(minute, { action, memo: given(action, 'Bình', id).memo });
+  const of = (minute: number, action: string, id: string, more: object = {}) =>
+    at(minute, {
+      action,
+      targetId: id,
+      memo: {
+        by: 'Bình',
+        after: { state: 'waiting', status: 'left', day: '2026-12-14', driver: { id: 'x' } },
+        outcome: 'saved',
+        ...more,
+      },
+    });
+  const said = (entries: ReadEntry[], id: string) =>
+    deliveryActsOf(orderActsOf(entries), id).map((line) =>
+      line.ruled ? `${line.action}>${line.ruled.kind}` : line.action,
+    );
+
+  it('holds the press that gave it and its own lines, newest first, none of the order alone or of another delivery', () => {
+    const moved = [
+      { kind: 'order', to: 'left', rule: 'on-its-way' },
+      { kind: 'request', to: 'left', rule: 'with-it' },
+    ];
+    const entries = [
+      at(0, {}),
+      gives(1, 'order.confirm', 'd1'),
+      of(2, 'delivery.status', 'd1', { moved }),
+      of(3, 'delivery.cancel', 'd1'),
+      at(4, { action: 'order.urgent' }),
+      gives(5, 'order.send', 'd2'),
+      of(6, 'delivery.day', 'd2'),
+      of(7, 'delivery.deliver', 'd2'),
+    ];
+
+    expect(said(entries, 'd1')).toEqual([
+      'delivery.cancel',
+      'delivery.status>request',
+      'delivery.status',
+      'order.confirm',
+    ]);
+    expect(said(entries, 'd2')).toEqual(['delivery.deliver', 'delivery.day', 'order.send']);
+    expect(said(entries, 'none')).toEqual([]);
+  });
+
+  it('holds what was done to the order while it was the live one, and nothing after that ended it', () => {
+    const correct = (minute: number) => at(minute, { action: 'order.correct' });
+    const cancel = (minute: number) => at(minute, { action: 'order.cancel' });
+    const entries = [correct(0), gives(1, 'order.send', 'd1'), correct(2), cancel(3), cancel(4)];
+
+    expect(said(entries, 'd1')).toEqual(['order.cancel', 'order.correct', 'order.send']);
+  });
+
+  it('puts a rule’s line that names no delivery on the live one', () => {
+    const ruled = at(2, {
+      action: 'order.status',
+      memo: {
+        by: 'Tuấn',
+        after: { state: 'confirmed', status: 'packed' },
+        outcome: 'saved',
+        moved: [{ kind: 'request', to: 'ready', rule: 'r' }],
+      },
+    });
+    const entries = [gives(1, 'order.send', 'd1'), ruled, gives(3, 'order.send', 'd2')];
+
+    expect(said(entries, 'd1')).toEqual(['order.status>request', 'order.send']);
+    expect(said(entries, 'd2')).toEqual(['order.send']);
+  });
+
+  it('keeps the live delivery through a confirm that gave none', () => {
+    const confirmed = at(2, {
+      action: 'order.confirm',
+      memo: {
+        by: 'Tuấn',
+        after: { state: 'confirmed' },
+        outcome: 'saved',
+        moved: [{ kind: 'request', to: 'ready', rule: 'r' }],
+      },
+    });
+    const entries = [gives(1, 'order.send', 'd1'), confirmed];
+
+    expect(said(entries, 'd1')).toEqual(['order.confirm>request', 'order.send']);
   });
 });

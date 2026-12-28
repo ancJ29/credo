@@ -1,0 +1,65 @@
+/* The cells a record's card draws of its customer and its address. */
+.letters {
+  width: var(--credo-px-32);
+  height: var(--credo-px-32);
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--credo-brand-tint);
+  color: var(--credo-on-brand-tint);
+  font-size: var(--credo-fs-0_875rem);
+  font-weight: var(--credo-fw-700);
+}
+
+/* A name of one line stands level with the circle; of more, the circle stays at the first. */
+.words {
+  min-height: var(--credo-px-32);
+  align-content: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The map is a quiet link right after the address, on its last line where it fits. */
+.address {
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-sm);
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.map {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--credo-px-4);
+  white-space: nowrap;
+  margin-inline-start: var(--mantine-spacing-xs);
+}
+
+.map > svg {
+  align-self: center;
+}
+
+/* Below a computer's width the press reaches over and under its line without moving it. */
+@media (--not-wide) {
+  .map::after {
+    content: '';
+    position: absolute;
+    inset: calc((1lh - var(--credo-press)) / 2) 0;
+  }
+}
+
+/* A stack of what the page offers under the address: each that says something stands apart from what is over it, and
+ * one that draws nothing takes no room. */
+.under > * > :not(:empty) {
+  position: relative;
+  margin-top: var(--mantine-spacing-xs);
+}
+
+/* A quiet press under the own values or under the address: its words start where the text does, its padding reaching out of the card's text. */
+.flush > button,
+.under button[data-meaning='quiet'] {
+  margin-inline-start: calc(-1 * var(--button-padding-x-sm) - var(--credo-px-1));
+}

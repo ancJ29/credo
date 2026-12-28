@@ -57,6 +57,8 @@ describe('a company that confirms first, on a phone', () => {
     await user.click(await screen.findByRole('button', { name: 'Chuyển sang Đã soạn hàng' }));
     await waitFor(() => expect(screen.getAllByText('Đã soạn hàng').length).toBeGreaterThan(0));
     expect(await figures(drawn.api)).toEqual([10, quantity]);
+    // what the confirm said is not said of the order the next step left
+    expect(screen.queryByText(reached('Chờ kho'))).toBeNull();
 
     // then it is given to a driver and a day; its status stays "Đã soạn hàng"
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
@@ -65,9 +67,10 @@ describe('a company that confirms first, on a phone', () => {
     await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // a first give says the note was made, never "again"
-    expect(
-      screen.getByText(words.orders.done.given.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)),
-    ).toBeTruthy();
+    // one sentence, the note's number in it a link
+    expect(screen.getAllByRole('status').map((one) => one.textContent)).toContain(
+      words.orders.done.given.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER),
+    );
     expect(screen.getAllByText('Đã soạn hàng').length).toBeGreaterThan(0);
     expect(await figures(drawn.api)).toEqual([10, quantity]);
 
@@ -78,7 +81,7 @@ describe('a company that confirms first, on a phone', () => {
     if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the send was made');
     const taken = await drawn.api.moveDeliveryStatus(sent.doc.request.record.id, {
       version: sent.doc.request.v,
-      status: 'picked-up',
+      status: 'left',
     });
     expect(taken.kind).toBe('done');
     expect(await figures(drawn.api)).toEqual([10 - quantity, 0]);

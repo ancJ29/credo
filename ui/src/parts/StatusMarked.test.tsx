@@ -19,7 +19,7 @@ describe('StatusMarked', () => {
     expect(screen.getByText(words.state.confirmed)).toBeTruthy();
   });
 
-  it('confirm-first#4: draws "Trễ" and "Gấp" as before with no held days, and the held days beside them', () => {
+  it('confirm-first#4: draws "Quá hạn" and "Gấp" as before with no held days, and the held days beside them', () => {
     draw(<StatusMarked status="confirmed" late urgent held={null} />, 'vi');
     expect(screen.getByText(words.late)).toBeTruthy();
     expect(screen.getByText(words.urgent)).toBeTruthy();

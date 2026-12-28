@@ -1,5 +1,5 @@
 import { versionOf } from '../../../tests/staff';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PERMISSION_AREAS, staffConfig } from '@credo/shared';
@@ -21,31 +21,64 @@ const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
 const at = (code: string) => `/staff/${person(code).id}`;
 const toTab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
-/** A card of the page, by its title. */
-const cardOf = async (title: string) =>
-  (await screen.findByRole('heading', { level: 3, name: title })).closest('section') as HTMLElement;
+/** The one card of a person read from 768, waited for. */
+const facts = () =>
+  waitFor(() => {
+    const card = document.querySelector<HTMLElement>('[data-part="record-facts"]');
+    expect(card).not.toBeNull();
+    return card!;
+  });
+/** An act standing in "⋯" from 768, pressed. */
+const fromMenu = async (name: string) => {
+  await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
+  await user.click(await screen.findByRole('menuitem', { name }));
+};
+
+describe('the rights tab from 768', () => {
+  it('keeps its place when “Edit” is pressed on it, and a save refused at the profile’s boxes goes to them', async () => {
+    const { api } = openApp(at('EMP-0002'));
+    await toTab(words.person.tab.permissions);
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    const rights = () => screen.getByRole('tab', { name: words.person.tab.permissions });
+    expect(rights().getAttribute('aria-selected')).toBe('true');
+
+    await toTab(words.person.tab.profile);
+    await user.clear(screen.getByRole('textbox', { name: new RegExp(words.person.name) }));
+    await toTab(words.person.tab.permissions);
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    expect(
+      screen.getByRole('tab', { name: words.person.tab.profile }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(api.saveEmployee).not.toHaveBeenCalled();
+  });
+});
 
 describe('a person’s page, read first', () => {
-  it('shows the avatar’s letters, the name, the status and one line of who they are, the short name first, and four tabs for the root', async () => {
+  it('shows the avatar’s letters, the name, the status and one line of who they are, the short name first, and under the card three tabs for the root, the sign-in open', async () => {
     const hung = person('EMP-0002');
     openApp(at('EMP-0002'));
 
     const title = await screen.findByRole('heading', { level: 2, name: hung.name });
     // the heading, its tag and chip, the acts and the avatar's letters stand in one header
-    const header =
-      title.closest('div')!.parentElement!.parentElement!.parentElement!.parentElement!;
+    const header = screen.getByRole('button', { name: words.person.edit }).closest('[data-act]')!
+      .parentElement!.parentElement!;
+    expect(header.contains(title)).toBe(true);
     expect(within(header).getByText('H')).toBeTruthy();
     // a working person shows no status tag
     expect(within(header).queryByText(words.staff.chipActive)).toBeNull();
     // the short name and the code are words, the department and the position badges after them
-    for (const [at, part] of [hung.shortName, hung.code, '0903-111-002'].entries()) {
+    for (const [at, part] of [hung.shortName, hung.code].entries()) {
       // each part is a piece of its own, its " · " held to it
-      expect(within(header).getByText(at < 2 ? `${part} ·` : part!)).toBeTruthy();
+      expect(within(header).getByText(at < 1 ? `${part} ·` : part!)).toBeTruthy();
     }
+    // the number is the card's, not the head line's
+    expect(within(header).queryByText(/0903-111-002/)).toBeNull();
+    expect(within(await facts()).getByText('0903-111-002')).toBeTruthy();
     expect(within(header).getByText(hung.department!.name)).toBeTruthy();
     expect(within(header).getByText(hung.position!.name)).toBeTruthy();
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe(words.person.tab.signIn);
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      words.person.tab.profile,
       words.person.tab.signIn,
       words.person.tab.permissions,
       words.person.tab.history,
@@ -61,7 +94,7 @@ describe('a person’s page, read first', () => {
           personal: { ...employee.personal, licence: { number: 'C1', class: 'C', expires } },
         }));
     const soon = openApp(at('EMP-0005'), { override: ending('2026-12-24') });
-    const card = await cardOf(words.fields.personalCard);
+    const card = await facts();
     expect(within(card).getByText('000 100 000 005')).toBeTruthy();
     expect(within(card).getByText('C1 · Class C')).toBeTruthy();
     expect(within(card).getByText('24 Dec 2026')).toBeTruthy();
@@ -71,13 +104,11 @@ describe('a person’s page, read first', () => {
     soon.unmount();
 
     const ended = openApp(at('EMP-0005'), { override: ending('2026-10-01') });
-    expect(
-      await within(await cardOf(words.fields.personalCard)).findByText(words.person.licenceExpired),
-    ).toBeTruthy();
+    expect(await within(await facts()).findByText(words.person.licenceExpired)).toBeTruthy();
     ended.unmount();
 
     openApp(at('EMP-0005'), { override: ending('2027-12-24') });
-    const far = await cardOf(words.fields.personalCard);
+    const far = await facts();
     expect(within(far).queryByText(words.person.licenceExpired)).toBeNull();
     expect(within(far).queryByText(/days left$/)).toBeNull();
   });
@@ -160,16 +191,15 @@ describe('a person’s permissions tab', () => {
     expect(
       screen.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent),
     ).toEqual(PERMISSION_AREAS.map((area) => words.permissions.area[area]));
-    expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS - 1);
     expect(screen.queryByRole('table')).toBeNull();
     const tick = () =>
       screen.getByRole<HTMLInputElement>('checkbox', { name: words.permissions.staff_canDelete });
     expect(tick().checked).toBe(false);
     await user.click(tick());
     expect(tick().checked).toBe(true);
-    expect(screen.getByTestId('save-bar').textContent).toContain(
-      words.settings.dirty.replace('{{count}}', '1'),
-    );
+    // the rights are one set: the bar gives no number
+    expect(screen.getByTestId('save-bar').textContent).toContain(words.settings.dirtyAny);
 
     await user.click(screen.getByRole('button', { name: words.settings.undo }));
     expect(screen.queryByTestId('save-bar')).toBeNull();
@@ -287,7 +317,7 @@ describe('a person’s permissions pressed and pressed back', () => {
 describe('a person’s passkeys', () => {
   it('Escape leaves the confirm as it was, with the passkeys still held', async () => {
     const { api } = openApp(at('EMP-0001'));
-    await user.click(await screen.findByRole('button', { name: words.person.passkeysRemoveAll }));
+    await fromMenu(words.person.passkeysRemoveAll);
     expect(screen.getByRole('dialog')).toBeTruthy();
 
     await user.keyboard('{Escape}');
@@ -335,21 +365,20 @@ describe('a person’s page where the company or the person lacks something', ()
     );
   });
 
-  it('falls back to the profile when the tab open goes: a person switched off has no permissions tab', async () => {
+  it('falls back to the sign-in tab when the tab open goes: a person switched off has no permissions tab', async () => {
     openApp(at('EMP-0006'));
     await toTab(words.person.tab.permissions);
-    await toTab(words.person.tab.profile);
-    await user.click(await screen.findByRole('button', { name: words.person.switchOff }));
+    await fromMenu(words.person.switchOff);
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: words.person.switchOffConfirm,
       }),
     );
 
-    await screen.findByText(words.person.archived);
+    await screen.findAllByText(words.staff.chipInactive);
     expect(screen.queryByRole('tab', { name: words.person.tab.permissions })).toBeNull();
     expect(
-      screen.getByRole('tab', { name: words.person.tab.profile }).getAttribute('aria-selected'),
+      screen.getByRole('tab', { name: words.person.tab.signIn }).getAttribute('aria-selected'),
     ).toBe('true');
   });
 

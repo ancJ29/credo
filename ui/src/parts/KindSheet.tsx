@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { Sheet, type SheetSection } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { ListKind, Shown } from '../listSheet';
+import { addressWithMap } from './OrderParts';
 import { ownSection } from './ownFields';
 
 /** What a kind's quick view asks of its list: the record's page, or the page opened for editing. */
@@ -24,7 +25,11 @@ const KINDS: Record<
         title: t('lists.customers.contacts'),
         fields: [{ label: t('person.phone'), value: record.phone }],
       },
-      { title: t('lists.customers.address'), body: record.address },
+      {
+        title: t('lists.customers.address'),
+        body: addressWithMap({ extra: record.own }),
+        words: true,
+      },
       { title: t('lists.customers.note'), body: record.note },
     ],
     open: 'staff.openFull',
@@ -32,9 +37,8 @@ const KINDS: Record<
   products: {
     sections: (t, record, prices, stockKept) => [
       {
-        title: t(
-          prices && record.price !== undefined ? 'lists.products.unitPrice' : 'lists.columns.unit',
-        ),
+        // headed as the product's page heads it: by the right to see prices, with a price or none
+        title: t(prices ? 'lists.products.unitPrice' : 'lists.columns.unit'),
         fields: [
           { label: t('lists.columns.unit'), value: record.unit },
           ...(prices && record.price !== undefined

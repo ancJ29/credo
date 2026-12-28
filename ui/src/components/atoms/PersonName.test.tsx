@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { NAME_MARK, NamedIn, PersonName } from './PersonName';
 
 const user = userEvent.setup({ delay: null });
@@ -22,6 +23,41 @@ describe('PersonName', () => {
 
     expect(screen.getByText('Khách lẻ')).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('a quiet PersonName', () => {
+  it('draws the words alone, with no element of its own, where there is no page', () => {
+    const quiet = draw(<p data-testid="quiet">{<PersonName quiet name="An" />}</p>);
+
+    expect(screen.getByTestId('quiet').innerHTML).toBe('An');
+    quiet.unmount();
+  });
+
+  it('is a link of the weight around it, a press of 44 px by padding where a finger presses, and plain on a PC', () => {
+    atWidth('rows');
+    const tablet = draw(<PersonName quiet name="An" to="/staff/a" />);
+    const press = screen.getByRole('link', { name: 'An' });
+    expect(press.getAttribute('href')).toBe('/staff/a');
+    expect(press.style.paddingBlock).toBe('calc((var(--credo-press) - 1.15em) / 2)');
+    expect(press.style.fontWeight).toBe('');
+    tablet.unmount();
+    atWidth('wide');
+    draw(<PersonName quiet name="An" to="/staff/a" />);
+    expect(screen.getByRole('link').style.paddingBlock).toBe('');
+  });
+
+  it('draws a sentence with no page as one piece of text, and with a page its name as the link', () => {
+    const none = draw(
+      <p data-testid="said">
+        <NamedIn quiet sentence={`Giao cho ${NAME_MARK} hôm nay`} name="An" />
+      </p>,
+    );
+    expect(screen.getByTestId('said').childNodes).toHaveLength(1);
+    expect(screen.getByTestId('said').textContent).toBe('Giao cho An hôm nay');
+    none.unmount();
+    draw(<NamedIn quiet sentence={`Giao cho ${NAME_MARK} hôm nay`} name="An" to="/staff/a" />);
+    expect(screen.getByRole('link', { name: 'An' }).style.fontWeight).toBe('');
   });
 });
 

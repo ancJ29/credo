@@ -1,3 +1,4 @@
+import { confirmThenSend } from '../../../tests/give';
 import { newFiledId } from '@credo/shared';
 import { firstMade } from '../../../tests/made';
 import { newId } from '../../ids';
@@ -152,7 +153,7 @@ async function tuanGivesHerAnOrder(api: Spied, device: { setAuthId: (id: string)
       extra: {},
     }),
   );
-  const sent = await api.confirmOrder(order.record.id, {
+  const sent = await confirmThenSend(api, order.record.id, {
     id: newFiledId('deliveries', DEMO_TODAY, newId()),
     version: order.v,
     driverId: her.id,

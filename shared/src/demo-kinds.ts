@@ -5,17 +5,18 @@ import {
   DEMO_CUSTOMERS,
   DEMO_EMPLOYEES,
   DEMO_MORE_EMPLOYEES,
-  DEMO_OWN_STATUSES,
   DEMO_PRODUCT_FIELDS,
   DEMO_PRODUCTS,
   DEMO_STAFF_SETUP,
-  DEMO_WAREHOUSE,
+  DEMO_WAREHOUSE_LINE,
   demoId,
 } from './demo';
 import type { CustomField } from './fields';
-import type { FlowConfig } from './flow-config';
+import { hueOfSlot } from './flow-config';
+import type { Line } from './line';
 import type { Customer, Product } from './lists';
 import { PERMISSIONS, type PermissionLayer } from './permissions';
+import type { Presses } from './presses';
 import type { Employee, Personal, StaffUnit } from './staff';
 
 // The kinds of company `pnpm seed --kind <kind>` fills: a kind is what a company of that trade sets (its
@@ -40,20 +41,73 @@ export type DemoPerson = {
   permissions: PermissionLayer;
 };
 
-/** The steps of a kind: the config the engine runs, where a step's turn is the department's name (by
- * `kind/status`) and not the id the server mints. */
+/** The steps of a kind: its line, who presses the steps it limits, and the department whose hue each of the
+ * order's steps takes. Both name a department by its name, not by the id the server mints: `presses` by the step
+ * a press leads to, `hues` by `order/` and the step's key on the line. */
 export type DemoFlow = {
-  config: FlowConfig;
-  turns: Record<string, string>;
+  line: Line;
+  presses: Record<string, string>;
+  hues: Record<string, string>;
 };
+
+/** A kind's steps as a company with these departments saves them: each name its department's id and hue.
+ * `missing` are the departments named that the company does not hold, a name matched trimmed. */
+export function demoSteps(
+  flow: DemoFlow,
+  departments: readonly { id?: string | undefined; name: string; colourSlot: number }[],
+): { line: Line; presses: Presses; missing: string[] } {
+  const held = (name: string | undefined) => departments.find((one) => one.name.trim() === name);
+  const named = [...new Set([...Object.values(flow.presses), ...Object.values(flow.hues)])];
+  /** A step's look in its department's hue, where it takes one. */
+  const hued = <Step extends object>(look: Step, key: string): Step => {
+    const unit = held(flow.hues[`order/${key}`]);
+    return unit === undefined ? look : { ...look, colour: hueOfSlot(unit.colourSlot) };
+  };
+  const { confirmed, steps, given, left } = flow.line;
+  return {
+    line: {
+      ...flow.line,
+      ...(confirmed ? { confirmed: hued(confirmed, 'confirmed') } : {}),
+      steps: steps.map((step) => hued(step, step.key)),
+      ...(given?.order ? { given: { ...given, order: hued(given.order, 'given') } } : {}),
+      ...(left?.order ? { left: { ...left, order: hued(left.order, 'left') } } : {}),
+    },
+    presses: Object.fromEntries(
+      Object.entries(flow.presses).flatMap(([step, name]) => {
+        const id = held(name)?.id;
+        return id === undefined ? [] : [[step, { departments: [id], people: [], without: [] }]];
+      }),
+    ),
+    missing: named.filter((name) => held(name) === undefined),
+  };
+}
 
 export type DemoKind = {
   /** What `--kind` says. */
   key: string;
   /** The question's words, one line. */
   words: string;
-  /** The company's own settings a kind sets where the company has not chosen: its colour and whether a price is required. */
-  settings: Required<Pick<TenantConfig, 'colour' | 'prices'>>;
+  /** The company's own settings a kind sets where the company has not chosen: its colour, whether a price is required, its
+   * lists of reasons (a delivery not made, an order's cancel), left out for a kind that keeps credo's, and the shop's place,
+   * left out for a kind that puts no delivery note in order, and whether a driver may say a reason in place of typing it,
+   * left out for a kind that does not, and the ready numbers beside an order's quantity box, left out for a kind that
+   * offers none, the paper slip with the shop's phone on it, left out for a kind that prints none, and the three rules of an order (one past its day with no driver is late, a change of products takes it
+   * back a step, a customer's usual delivery address), each left out for a kind that does not use it, and whether a delivery
+   * not delivered may go to another driver, left out for a kind where it may not. */
+  settings: Required<Pick<TenantConfig, 'colour' | 'prices'>> &
+    Pick<
+      TenantConfig,
+      | 'failReasons'
+      | 'cancelReasons'
+      | 'shopPlace'
+      | 'speakToType'
+      | 'changeDriver'
+      | 'quantityPicks'
+      | 'owedLate'
+      | 'repackOnCorrect'
+      | 'usualPlaces'
+      | 'deliverySlip'
+    >;
   staff: {
     /** Quyền chung: what every person of the company may do, the lowest layer. */
     base: PermissionLayer;
@@ -73,6 +127,9 @@ export type DemoKind = {
     /** The first "Nhập hàng" of a stocked product, by its code: whole units in the product's own unit. A product not named holds no figures. */
     start: Record<string, number>;
   };
+  /** The company's own fields of its orders and of its delivery notes, laid down where the company holds none; left out for a
+   * kind with none. */
+  documents?: { orders?: CustomField[]; deliveries?: CustomField[] };
   /** Its own steps; none, a kind that keeps credo's. */
   flow: DemoFlow | null;
   /** The office closes its drivers' days (Cài đặt › Đối soát): a company made from now on starts with it off, and the seed turns it on for a kind that says so. */
@@ -93,7 +150,54 @@ export type DemoKind = {
     note: { sizes: string; colours: string };
     /** The customers these days need beside the entry's own. */
     customers: Pick<Customer, 'code' | 'name' | 'extra'>[];
+    /** Orders written beside the planned ones, all of yesterday and after them: given to a driver and never set off, so
+     * that there is always something waiting to work on; none for a kind that says nothing of it. */
+    ready?: {
+      /** One more customer, whom the planned days never draw. */
+      customer: Pick<Customer, 'code' | 'name' | 'extra'>;
+      /** The notes for today and for the next day: each list to one driver. */
+      today: ReadyOrder[];
+      next: ReadyOrder[];
+      /** One order sent with a carrier by the owner and not delivered. */
+      carried?: {
+        customer: string;
+        carrier: string;
+        code: string;
+        order?: Record<string, unknown>;
+      };
+    };
+    /** A line's quantity, a multiple of five, each with its weight; its figures by size and colour then read as a size run of
+     * fives, a product of one size written by colour alone. Left out, any quantity of a small run. */
+    quantities?: [quantity: number, weight: number][];
+    /** How much oftener a product is ordered, by its code; one not named weighs 1. */
+    popular?: Record<string, number>;
+    /** Who orders: how much oftener a customer does, by code (1 where not named), and those who order at most once in so many
+     * days, each on their own day. No customer then orders twice on one written day. Left out, the first eight order oftener. */
+    buyers?: { often: Record<string, number>; every: Record<string, number> };
+    /** Values of the company's own fields of an order, by the field's key, each with its weight. */
+    orderFields?: Record<string, [value: string, weight: number][]>;
+    /** Each order says the day it is meant to be delivered on, as it is written. */
+    promised?: true;
+    /** The delivery note's own field holding its number of parcels, and the pieces one parcel holds. */
+    parcels?: { field: string; pieces: number };
+    /** Short remarks, each said on a share of them: in an order's note, and in the note left for the driver of a delivery to a
+     * door or to a saved place of the customer's. */
+    remarks?: Record<'order' | 'door' | 'place', { share: number; words: string[] }>;
+    /** An urgent order is delivered the next day at the latest. */
+    urgentNextDay?: true;
+    /** The reasons for a delivery not made that are said at a saved place, the others at a door. */
+    placeReasons?: string[];
   };
+};
+
+/** One ready order: its customer by code, whether it is urgent, the values of the company's own fields on it (`order`) and
+ * on its delivery note (`delivery`), and the note left for its driver. */
+export type ReadyOrder = {
+  customer: string;
+  urgent?: true;
+  order?: Record<string, unknown>;
+  delivery?: Record<string, unknown>;
+  driverNote?: string;
 };
 
 /** Every right named off that a new company's layer ticks and a department may not need: the company's
@@ -194,121 +298,88 @@ const CLOTH_CUSTOMER_FIELDS: CustomField[] = [
   },
 ];
 
-/** The steps of a shop that prepares an order, then hands it to the drivers: the preparing step, the prepared one and the press that
- * makes it, in the shop's words. The turns and the note's steps are the same in every such shop. */
+/** The line of a shop that prepares an order, then hands it to the drivers: the preparing step, the prepared one and the press that
+ * makes it, in the shop's words. The note's steps are the same in every such shop. */
 type Word = { vi: string; en: string };
+const ON_ITS_WAY: Word = { vi: 'Đang giao', en: 'On its way' };
+const DONE: Word = { vi: 'Hoàn tất', en: 'Done' };
 
 const shopFlow = (
   preparing: Word,
   prepared: Word,
   act: Word,
-  /** Whose turn each step is, by department, where the order's goods are at each step (none: the shop keeps no stock), and the step a carrier's send lands on (none: the shop names none). */
+  /** Who presses and each step's hue, where they are not a shop's of the people who sell and the drivers, and when the order's goods are held and leave (none: the shop keeps no stock). */
   own: {
-    turns?: Record<string, string>;
-    goods?: Record<string, string>;
-    carrierSent?: string;
+    presses?: Record<string, string>;
+    hues?: Record<string, string>;
+    stock?: Line['stock'];
   } = {},
 ): DemoFlow => ({
-  config: {
-    kinds: {
-      order: {
-        statuses: [
-          { key: 'confirmed', stage: 'confirmed', word: preparing },
-          { key: 'prepared', stage: 'confirmed', word: prepared, act },
-          { key: 'on-the-way', stage: 'confirmed', word: { vi: 'Đang giao', en: 'On its way' } },
-          { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
-        ],
-        moves: DEMO_WAREHOUSE.kinds.order.moves,
-        ...(own.goods === undefined ? {} : { goods: own.goods }),
-        confirmFirst: true,
-        ...(own.carrierSent === undefined ? {} : { carrierSent: own.carrierSent }),
+  line: {
+    confirmed: { word: preparing },
+    steps: [{ key: 'prepared', word: prepared, act }],
+    given: { note: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' } } },
+    left: {
+      note: {
+        word: ON_ITS_WAY,
+        act: { vi: 'Đã lấy hàng', en: 'Picked up' },
+        colour: 'hue-3',
       },
-      request: DEMO_OWN_STATUSES.kinds.request,
+      order: { word: ON_ITS_WAY },
     },
-    rules: DEMO_WAREHOUSE.rules,
+    delivered: { order: { word: DONE } },
+    ...(own.stock === undefined ? {} : { stock: own.stock }),
   },
-  turns: own.turns ?? {
+  // the prepared step and the give are the sellers'
+  presses: own.presses ?? {
+    'order/prepared': 'Nhân viên',
+    'request/waiting': 'Nhân viên',
+  },
+  hues: own.hues ?? {
     'order/confirmed': 'Nhân viên',
     'order/prepared': 'Nhân viên',
-    'order/on-the-way': 'Giao hàng',
+    'order/left': 'Giao hàng',
   },
 });
 
 /** The cloth shop's steps, in its own words: an order is a draft, confirmed ("Xác nhận") into "Chờ soạn hàng", prepared ("Soạn")
  * into "Có hàng", then given ("Giao") to a driver, which is "Đang giao"; a note is a draft, started ("Bắt đầu giao") into "Đang giao", then delivered ("Đã giao"). */
 const CLOTH_FLOW: DemoFlow = {
-  config: {
-    kinds: {
-      order: {
-        statuses: [
-          { key: 'draft', stage: 'draft', word: { vi: 'Nháp', en: 'Draft' } },
-          {
-            key: 'confirmed',
-            stage: 'confirmed',
-            word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
-            act: { vi: 'Xác nhận', en: 'Confirm' },
-          },
-          {
-            key: 'prepared',
-            stage: 'confirmed',
-            word: { vi: 'Có hàng', en: 'Ready' },
-            act: { vi: 'Soạn', en: 'Prepare' },
-          },
-          {
-            key: 'on-the-way',
-            stage: 'confirmed',
-            word: { vi: 'Đang giao', en: 'On its way' },
-            act: { vi: 'Giao', en: 'Deliver' },
-          },
-          {
-            key: 'fulfilled',
-            stage: 'fulfilled',
-            word: { vi: 'Hoàn tất', en: 'Done' },
-            act: { vi: 'Đã giao', en: 'Delivered' },
-          },
-        ],
-        moves: [
-          ['confirmed', 'prepared'],
-          ['prepared', 'on-the-way'],
-          ['on-the-way', 'prepared'],
-        ],
-        confirmFirst: true,
-        given: 'on-the-way',
-        officeDelivered: true,
-      },
-      request: {
-        statuses: [
-          { key: 'waiting', stage: 'waiting', word: { vi: 'Nháp', en: 'Draft' } },
-          {
-            key: 'picked-up',
-            stage: 'waiting',
-            word: { vi: 'Đang giao', en: 'On its way' },
-            colour: 'hue-3',
-            act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
-            actColour: 'hue-3',
-          },
-          {
-            key: 'delivered',
-            stage: 'delivered',
-            word: { vi: 'Đã giao', en: 'Delivered' },
-            act: { vi: 'Đã giao', en: 'Delivered' },
-          },
-        ],
-        moves: [['waiting', 'picked-up']],
+  line: {
+    draft: { word: { vi: 'Nháp', en: 'Draft' } },
+    confirmed: {
+      word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
+      act: { vi: 'Xác nhận', en: 'Confirm' },
+    },
+    steps: [
+      { key: 'prepared', word: { vi: 'Có hàng', en: 'Ready' }, act: { vi: 'Soạn', en: 'Prepare' } },
+    ],
+    given: {
+      note: { word: { vi: 'Nháp', en: 'Draft' }, act: { vi: 'Giao', en: 'Deliver' } },
+      order: { word: ON_ITS_WAY },
+    },
+    left: {
+      note: {
+        word: ON_ITS_WAY,
+        act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+        colour: 'hue-3',
       },
     },
-    rules: DEMO_OWN_STATUSES.rules
-      .filter((rule) => rule.key !== 'back-to-wait' && rule.key !== 'on-its-way')
-      .map((rule) =>
-        rule.key === 'cancelled-frees'
-          ? { ...rule, then: { link: 'order', status: 'prepared' } }
-          : rule,
-      ),
+    delivered: {
+      note: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
+      order: { word: DONE, act: { vi: 'Đã giao', en: 'Delivered' } },
+    },
   },
-  turns: {
+  presses: {
+    'order/prepared': 'Nhân viên',
+    'request/waiting': 'Nhân viên',
+    // who of the office may report a delivery in the driver's place
+    'request/delivered': 'Nhân viên',
+  },
+  hues: {
     'order/confirmed': 'Nhân viên',
     'order/prepared': 'Nhân viên',
-    'order/on-the-way': 'Giao hàng',
+    'order/given': 'Giao hàng',
   },
 };
 
@@ -2139,18 +2210,21 @@ const HARDWARE: DemoKind = {
     },
   },
   flow: shopFlow(
-    DEMO_WAREHOUSE.kinds.order.statuses[0].word,
-    DEMO_WAREHOUSE.kinds.order.statuses[1].word,
+    DEMO_WAREHOUSE_LINE.confirmed!.word,
+    DEMO_WAREHOUSE_LINE.steps[0].word,
     { vi: 'Soạn xong', en: 'Prepared' },
     {
-      turns: {
+      // the warehouse prepares, sales gives the order to a driver
+      presses: {
+        'order/prepared': 'Kho',
+        'request/waiting': 'Kinh doanh',
+      },
+      hues: {
         'order/confirmed': 'Kho',
         'order/prepared': 'Kinh doanh',
-        'order/on-the-way': 'Giao hàng',
+        'order/left': 'Giao hàng',
       },
-      goods: DEMO_WAREHOUSE.kinds.order.goods,
-      // a carrier's goods have left the warehouse as a driver's have
-      carrierSent: 'on-the-way',
+      stock: { hold: 'confirmed', out: 'left' },
     },
   ),
 };
@@ -2184,55 +2258,175 @@ const SPORTSWEAR_NHAN_VIEN: PermissionLayer = {
   'deliveries.canView': true,
   'deliveries.canEdit': true,
   'deliveries.canDelete': true,
+  'deliveries.canArrange': true,
   'prices.canView': true,
 };
 
 /** The map link of every address of the sportswear shop, its customers' and their nhà xe's. */
 const SPORTSWEAR_MAP = 'https://maps.app.goo.gl/GwqtFBjJw6jmtRHLA';
 
-/** The carriers' depots the sportswear shop's far customers take their goods at, as the first four customers' books name them. */
+/** The carriers' depots the sportswear shop's far customers take their goods at, each with its point, as the first four customers' books name them. */
 const SPORTSWEAR_DEPOTS = [
-  'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
-  'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh',
-  'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh',
-  'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
+  {
+    address: 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
+    lat: 10.74008,
+    lng: 106.61918,
+  },
+  {
+    address: 'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh',
+    lat: 10.81494,
+    lng: 106.7107,
+  },
+  {
+    address: 'Nhà xe Kim Long, Bến xe An Sương, 16 Lê Quang Đạo (Quốc lộ 22), Bà Điểm, Hóc Môn',
+    lat: 10.84365,
+    lng: 106.61327,
+  },
+  {
+    address: 'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
+    lat: 10.74008,
+    lng: 106.61918,
+  },
+  {
+    address: 'Nhà xe Đông Hải, Bến xe Miền Đông mới, Xa lộ Hà Nội, Dĩ An, Bình Dương',
+    lat: 10.87955,
+    lng: 106.81619,
+  },
 ];
 
-/** KH-009 on, for the month of orders: name, address and, outside the city, the depot (1 to 4) its goods also go to. */
-const SPORTSWEAR_MORE: [string, string, number?][] = [
-  ['Shop Thể Thao Nhật Tân', '45 Nguyễn Trãi, Quận 5, TP. Hồ Chí Minh'],
-  ['Thể Thao Đại Phát', '312 Cách Mạng Tháng Tám, Quận 3, TP. Hồ Chí Minh'],
-  ['Shop Đồ Chạy Bộ Thanh Trúc', '78 Phan Đăng Lưu, Phú Nhuận, TP. Hồ Chí Minh'],
-  ['Thể Thao Vạn Lộc', '154 Lý Thường Kiệt, Quận 10, TP. Hồ Chí Minh'],
-  ['Shop Bóng Đá Kim Ngân', '23 Nguyễn Sơn, Tân Phú, TP. Hồ Chí Minh'],
-  ['Thể Thao Khải Hoàn', '401 Lê Đức Thọ, Gò Vấp, TP. Hồ Chí Minh'],
-  ['Shop Đồ Tập Mỹ Duyên', '92 Xô Viết Nghệ Tĩnh, Bình Thạnh, TP. Hồ Chí Minh'],
-  ['Thể Thao Trường An', '267 Kha Vạn Cân, Thủ Đức, TP. Hồ Chí Minh'],
-  ['Shop Thể Thao Việt Hùng', '18 Tân Sơn Nhì, Tân Phú, TP. Hồ Chí Minh'],
-  ['Thể Thao Ngọc Lan', '530 Huỳnh Tấn Phát, Quận 7, TP. Hồ Chí Minh'],
-  ['Shop Cầu Lông Đức Trí', '61 Hòa Bình, Quận 11, TP. Hồ Chí Minh'],
-  ['Thể Thao Phương Nam', '149 Âu Cơ, Tân Bình, TP. Hồ Chí Minh'],
-  ['Shop Đồ Gym Tuấn Kiệt', '205 Phạm Văn Đồng, Thủ Đức, TP. Hồ Chí Minh'],
-  ['Thể Thao Hải Yến', '34 Bình Long, Bình Tân, TP. Hồ Chí Minh'],
-  ['Shop Thể Thao An Khang', '117 Nguyễn Ảnh Thủ, Quận 12, TP. Hồ Chí Minh'],
-  ['Thể Thao Quốc Dũng', '82 Lê Văn Việt, TP. Thủ Đức, TP. Hồ Chí Minh'],
-  ['Shop Đồ Bơi Cẩm Tú', '256 Nơ Trang Long, Bình Thạnh, TP. Hồ Chí Minh'],
-  ['Thể Thao Thiên Ân', '71 Tỉnh Lộ 10, Bình Chánh, TP. Hồ Chí Minh'],
-  ['Shop Bóng Rổ Gia Bảo', '190 Hậu Giang, Quận 6, TP. Hồ Chí Minh'],
-  ['Thể Thao Mạnh Cường', '39 Trần Não, TP. Thủ Đức, TP. Hồ Chí Minh'],
-  ['Shop Thể Thao Sơn Hải', '15 Trần Phú, Nha Trang, Khánh Hòa', 1],
-  ['Thể Thao Lam Sơn', '88 Nguyễn Huệ, Quy Nhơn, Bình Định', 2],
-  ['Shop Đồ Tập Bích Phượng', '204 Hai Bà Trưng, Buôn Ma Thuột, Đắk Lắk', 3],
-  ['Thể Thao Minh Khôi', '57 Nguyễn Trung Trực, Rạch Giá, Kiên Giang', 4],
-  ['Shop Bóng Đá Phi Long', '126 Lý Bôn, Cà Mau', 1],
-  ['Thể Thao Thanh Bình', '73 Đại Lộ Đồng Khởi, Bến Tre', 2],
-  ['Shop Thể Thao Đại Dương', '41 Trần Hưng Đạo, Phan Thiết, Bình Thuận', 3],
-  ['Thể Thao Hồng Phúc', '162 Hùng Vương, Pleiku, Gia Lai', 4],
-  ['Shop Đồ Gym Anh Thư', '29 Phạm Ngũ Lão, Trà Vinh', 1],
-  ['Thể Thao Tây Đô', '305 Nguyễn Văn Cừ, Ninh Kiều, Cần Thơ', 2],
-  ['Shop Cầu Lông Vĩnh Phát', '96 Đinh Tiên Hoàng, Vĩnh Long', 3],
-  ['Thể Thao Cao Nguyên', '48 Nguyễn Tất Thành, Gia Nghĩa, Đắk Nông', 4],
+/** KH-009 on, for the month of orders: name, address and either the address's point (in and around the city) or, far away,
+ * the depot (1 to 5) its goods go to and the town they go on to from it. The points and the real addresses, here and above: © OpenStreetMap contributors, ODbL. */
+const SPORTSWEAR_MORE: [string, string, { lat: number; lng: number } | [number, string]][] = [
+  [
+    'Shop Thể Thao Nhật Tân',
+    '519A Lê Văn Khương, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.887678, lng: 106.647547 },
+  ],
+  [
+    'Thể Thao Đại Phát',
+    '32 Lê Văn Khương, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.863238, lng: 106.649716 },
+  ],
+  [
+    'Shop Đồ Chạy Bộ Thanh Trúc',
+    '586 Nguyễn Văn Quá, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.841914, lng: 106.630655 },
+  ],
+  [
+    'Thể Thao Vạn Lộc',
+    '163 Nguyễn Văn Quá, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.830991, lng: 106.627488 },
+  ],
+  [
+    'Shop Bóng Đá Kim Ngân',
+    '948 Nguyễn Văn Quá, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.849152, lng: 106.636574 },
+  ],
+  [
+    'Thể Thao Khải Hoàn',
+    '1034 Nguyễn Ảnh Thủ, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.870201, lng: 106.61866 },
+  ],
+  [
+    'Shop Đồ Tập Mỹ Duyên',
+    '469 Tô Ký, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.857384, lng: 106.619633 },
+  ],
+  [
+    'Thể Thao Trường An',
+    '29/4 Trường Chinh, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.830443, lng: 106.621624 },
+  ],
+  [
+    'Shop Thể Thao Việt Hùng',
+    '100 Gia Long, Lái Thiêu, Thuận An, Bình Dương',
+    { lat: 10.903084, lng: 106.695607 },
+  ],
+  [
+    'Thể Thao Ngọc Lan',
+    '125 Nguyễn Văn Tiết, Lái Thiêu, Thuận An, Bình Dương',
+    { lat: 10.911468, lng: 106.703856 },
+  ],
+  [
+    'Shop Cầu Lông Đức Trí',
+    '1283 Tỉnh lộ 43, Bình Hòa, Thuận An, Bình Dương',
+    { lat: 10.892366, lng: 106.723749 },
+  ],
+  [
+    'Thể Thao Phương Nam',
+    '186 Cách Mạng Tháng Tám, Thuận An, Bình Dương',
+    { lat: 10.934017, lng: 106.687577 },
+  ],
+  [
+    'Shop Đồ Gym Tuấn Kiệt',
+    '2/14A ĐT 743, Bình Hòa, Thuận An, Bình Dương',
+    { lat: 10.905374, lng: 106.727719 },
+  ],
+  [
+    'Thể Thao Hải Yến',
+    '119 Nguyễn An Ninh, Dĩ An, Bình Dương',
+    { lat: 10.900339, lng: 106.767796 },
+  ],
+  [
+    'Shop Thể Thao An Khang',
+    '109 Nguyễn Hữu Cảnh, Dĩ An, Bình Dương',
+    { lat: 10.900308, lng: 106.782303 },
+  ],
+  [
+    'Thể Thao Quốc Dũng',
+    '95 Huỳnh Thị Tươi, Tân Đông Hiệp, Dĩ An, Bình Dương',
+    { lat: 10.932824, lng: 106.772689 },
+  ],
+  [
+    'Shop Đồ Bơi Cẩm Tú',
+    '202 Trần Văn Ơn, Phú Lợi, Thủ Dầu Một, Bình Dương',
+    { lat: 10.981018, lng: 106.675561 },
+  ],
+  [
+    'Thể Thao Thiên Ân',
+    '297 Thích Quảng Đức, Thủ Dầu Một, Bình Dương',
+    { lat: 10.978185, lng: 106.658389 },
+  ],
+  [
+    'Shop Bóng Rổ Gia Bảo',
+    '272 Huỳnh Văn Lũy, Phú Lợi, Thủ Dầu Một, Bình Dương',
+    { lat: 10.996249, lng: 106.674884 },
+  ],
+  [
+    'Thể Thao Mạnh Cường',
+    '499 Lê Hồng Phong, Phú Lợi, Thủ Dầu Một, Bình Dương',
+    { lat: 10.973559, lng: 106.681854 },
+  ],
+  ['Shop Thể Thao Sơn Hải', '15 Trần Phú, Nha Trang, Khánh Hòa', [5, 'Nha Trang']],
+  ['Thể Thao Lam Sơn', '88 Nguyễn Huệ, Quy Nhơn, Bình Định', [5, 'Quy Nhơn']],
+  ['Shop Đồ Tập Bích Phượng', '204 Hai Bà Trưng, Buôn Ma Thuột, Đắk Lắk', [3, 'Buôn Ma Thuột']],
+  ['Thể Thao Minh Khôi', '57 Nguyễn Trung Trực, Rạch Giá, Kiên Giang', [1, 'Rạch Giá']],
+  ['Shop Bóng Đá Phi Long', '126 Lý Bôn, Cà Mau', [4, 'Cà Mau']],
+  ['Thể Thao Thanh Bình', '73 Đại Lộ Đồng Khởi, Bến Tre', [1, 'Bến Tre']],
+  ['Shop Thể Thao Đại Dương', '41 Trần Hưng Đạo, Phan Thiết, Bình Thuận', [5, 'Phan Thiết']],
+  ['Thể Thao Hồng Phúc', '162 Hùng Vương, Pleiku, Gia Lai', [3, 'Pleiku']],
+  ['Shop Đồ Gym Anh Thư', '29 Phạm Ngũ Lão, Trà Vinh', [4, 'Trà Vinh']],
+  ['Thể Thao Tây Đô', '305 Nguyễn Văn Cừ, Ninh Kiều, Cần Thơ', [1, 'Cần Thơ']],
+  ['Shop Cầu Lông Vĩnh Phát', '96 Đinh Tiên Hoàng, Vĩnh Long', [4, 'Vĩnh Long']],
+  ['Thể Thao Cao Nguyên', '48 Nguyễn Tất Thành, Gia Nghĩa, Đắk Nông', [3, 'Gia Nghĩa']],
 ];
+
+/** A ready order of the sportswear shop, by its customer's code, with how it came. */
+const ready = (customer: string, channel: string, more: Partial<ReadyOrder> = {}): ReadyOrder => ({
+  customer,
+  order: { channel },
+  ...more,
+});
+
+const sportswearCode = (at: number) => `KH-${String(at).padStart(3, '0')}`;
+/** The shop's far customers, whose goods go by nhà xe: the four of the books' first eight, and those of the month's. */
+const SPORTSWEAR_FAR = [
+  ...[5, 6, 7, 8],
+  ...SPORTSWEAR_MORE.flatMap(([, , where], at) => (Array.isArray(where) ? [at + 9] : [])),
+].map(sportswearCode);
+
+/** The reasons a delivery is not made that are a nhà xe's own. */
+const SPORTSWEAR_DEPOT_REASONS = ['Trễ giờ nhà xe', 'Nhà xe không nhận'];
 
 const SPORTSWEAR_DAYS: DemoKind['days'] = {
   back: 30,
@@ -2241,29 +2435,256 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
   writers: 'Nhân viên',
   drivers: 'Giao hàng',
   note: { sizes: 'size', colours: 'colour' },
-  customers: SPORTSWEAR_MORE.map(([name, address, depot], at) => ({
-    code: `KH-${String(at + 9).padStart(3, '0')}`,
+  quantities: [
+    [10, 25],
+    [20, 40],
+    [30, 20],
+    [50, 12],
+    [100, 3],
+  ],
+  // the plain T-shirts, socks and football sets well ahead, jackets few
+  popular: {
+    'AT-01': 6,
+    'AT-02': 4,
+    'VO-01': 6,
+    'BD-01': 5,
+    'BD-02': 2,
+    'AK-01': 0.3,
+    'AK-02': 0.3,
+  },
+  buyers: {
+    often: { 'KH-001': 3, 'KH-002': 3, 'KH-003': 3, 'KH-004': 3, 'KH-012': 2, 'KH-021': 2 },
+    every: Object.fromEntries(SPORTSWEAR_FAR.map((code) => [code, 7])),
+  },
+  orderFields: {
+    channel: [
+      ['zalo', 6],
+      ['phone', 3],
+      ['counter', 1],
+    ],
+  },
+  promised: true,
+  parcels: { field: 'parcels', pieces: 60 },
+  urgentNextDay: true,
+  placeReasons: SPORTSWEAR_DEPOT_REASONS,
+  remarks: {
+    order: {
+      share: 0.25,
+      words: [
+        'Thiếu màu thì báo lại em',
+        'Khách quen, gói kỹ',
+        'Gói riêng từng màu giúp em',
+        'Đếm lại trước khi đóng',
+        'Hết size thì gọi trước khi đổi',
+        'Gửi kèm phiếu giao',
+        'Kiểm size trước khi đóng',
+        'Gói chung một kiện nếu vừa',
+        'Màu nào hết thì để đợt sau',
+      ],
+    },
+    door: {
+      share: 0.2,
+      words: [
+        'Gọi trước 15 phút',
+        'Giao cửa sau',
+        'Giao buổi sáng giúp em',
+        'Nghỉ trưa từ 12h đến 13h',
+        'Vắng thì gửi bảo vệ',
+        'Hẻm nhỏ, xe máy vào được',
+        'Đến nơi gọi chị chủ',
+        'Nhận hàng ở kho phía sau',
+        'Đừng để hàng ngoài mưa',
+        'Giao trước 17h',
+      ],
+    },
+    place: {
+      share: 0.2,
+      words: [
+        'Xin biên nhận nhà xe',
+        'Xe chạy 17h',
+        'Giao trước 11h kịp xe',
+        'Gửi chuyến chiều nay',
+        'Ghi rõ tên, số điện thoại lên kiện',
+        'Cước người nhận trả',
+        'Cước bên mình trả trước',
+        'Chụp phiếu gửi cho khách',
+        'Bọc thêm ni lông chống mưa',
+        'Hỏi giờ xe tới nơi',
+        'Gửi xong nhắn khách',
+      ],
+    },
+  },
+  customers: SPORTSWEAR_MORE.map(([name, address, where], at) => ({
+    code: sportswearCode(at + 9),
     name,
     extra: {
       phone: `09085000${String(at + 9).padStart(2, '0')}`,
       address,
       mapUrl: SPORTSWEAR_MAP,
-      ...(depot === undefined
-        ? {}
-        : {
-            addresses: [{ ...nhaXe(at + 9, SPORTSWEAR_DEPOTS[depot - 1]), mapUrl: SPORTSWEAR_MAP }],
-          }),
+      ...(Array.isArray(where)
+        ? {
+            usualPlace: demoId(700 + at + 9),
+            addresses: [
+              {
+                ...nhaXe(at + 9, `${SPORTSWEAR_DEPOTS[where[0] - 1].address} (gửi đi ${where[1]})`),
+                lat: SPORTSWEAR_DEPOTS[where[0] - 1].lat,
+                lng: SPORTSWEAR_DEPOTS[where[0] - 1].lng,
+                mapUrl: SPORTSWEAR_MAP,
+              },
+            ],
+          }
+        : where),
     },
   })),
+  ready: {
+    // an invented stall at a market of the district, its number and its name made up; a map's lookup may well miss it, so it
+    // has no point and no nhà xe: the stop that cannot be arranged
+    customer: {
+      code: 'KH-041',
+      name: 'Thể Thao Bảo Trâm',
+      extra: {
+        phone: '0908500041',
+        address: 'Sạp 12, chợ Hiệp Thành, Nguyễn Ảnh Thủ, Quận 12, TP. Hồ Chí Minh',
+        mapUrl: SPORTSWEAR_MAP,
+      },
+    },
+    today: [
+      ready('KH-012', 'zalo', { driverNote: 'Gọi trước 15 phút' }),
+      ready('KH-014', 'phone', { driverNote: 'Giao cửa sau' }),
+      ready('KH-017', 'zalo', { urgent: true }),
+      // goes to its nhà xe at Miền Tây: the one to move to the first place by hand
+      ready('KH-005', 'phone'),
+      ready('KH-041', 'counter'),
+    ],
+    next: [
+      ready('KH-010', 'zalo'),
+      ready('KH-013', 'phone'),
+      ready('KH-018', 'zalo'),
+      // goes to its nhà xe at An Sương
+      ready('KH-007', 'counter'),
+      ready('KH-041', 'zalo'),
+    ],
+    carried: {
+      customer: 'KH-033',
+      carrier: 'Viettel Post',
+      code: 'VTP0012604851',
+      order: { channel: 'zalo' },
+    },
+  },
+};
+
+/** The sportswear shop's own fields: how an order came, read on its delivery notes too, and how many parcels a note has. */
+const SPORTSWEAR_DOCUMENTS: DemoKind['documents'] = {
+  orders: [
+    {
+      key: 'channel',
+      label: { vi: 'Kênh đặt hàng', en: 'Order channel' },
+      kind: 'choice',
+      options: [
+        { value: 'zalo', label: { vi: 'Zalo', en: 'Zalo' } },
+        { value: 'phone', label: { vi: 'Điện thoại', en: 'Phone' } },
+        { value: 'counter', label: { vi: 'Tại cửa hàng', en: 'At the shop' } },
+      ],
+      inList: false,
+      onNote: true,
+    },
+  ],
+  deliveries: [
+    {
+      key: 'parcels',
+      label: { vi: 'Số kiện', en: 'Parcels' },
+      kind: 'number',
+      options: [],
+      inList: false,
+    },
+  ],
+};
+
+/** The sportswear shop's steps, for wholesale to other shops: an order is a draft, confirmed ("Xác nhận") into "Chờ soạn hàng",
+ * prepared ("Soạn") into "Có hàng", then given ("Giao") to a driver, keeping its step while the note waits; "Đang giao" once the
+ * driver sets off ("Bắt đầu giao"), and done once delivered. A nhà xe is a place of the customer's book, not a step. */
+const SPORTSWEAR_FLOW: DemoFlow = {
+  line: {
+    draft: { word: { vi: 'Nháp', en: 'Draft' } },
+    confirmed: {
+      word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
+      act: { vi: 'Xác nhận', en: 'Confirm' },
+      colour: 'hue-7',
+    },
+    steps: [
+      {
+        key: 'prepared',
+        word: { vi: 'Có hàng', en: 'Ready' },
+        act: { vi: 'Soạn', en: 'Prepare' },
+        colour: 'hue-6',
+      },
+    ],
+    given: {
+      note: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' }, act: { vi: 'Giao', en: 'Deliver' } },
+    },
+    left: {
+      note: {
+        word: ON_ITS_WAY,
+        act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+        colour: 'hue-3',
+      },
+      order: { word: ON_ITS_WAY, colour: 'hue-3' },
+    },
+    delivered: {
+      note: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
+      order: { word: DONE, act: { vi: 'Đã giao', en: 'Delivered' } },
+    },
+  },
+  presses: {
+    'order/prepared': 'Nhân viên',
+    'request/waiting': 'Nhân viên',
+    // the driver sets off: nobody of the office in their place, the owner aside (the note's own driver is never
+    // asked); a carrier's send asks this list too, so it is the owner's alone
+    'request/left': 'Giao hàng',
+    // who of the office may report a delivery in the driver's place
+    'request/delivered': 'Nhân viên',
+  },
+  // each step's colour is its own, above: a department's hue would give two steps one colour
+  hues: {},
 };
 
 /** A wholesale sportswear shop on its first day: its owner's, staff's and drivers' departments with five people, eight customers
- * (four with a nhà xe) and its products without prices, in credo's own colour; no steps of its own yet. */
+ * (four with a nhà xe) and its products without prices, in credo's own colour. */
 const SPORTSWEAR: DemoKind = {
   key: 'sportswear',
   words:
     'sportswear: a wholesale sportswear shop (three departments, five people, eight customers, twenty products with sizes and colours, no prices)',
-  settings: { colour: CREDO_COLOUR, prices: false },
+  settings: {
+    colour: CREDO_COLOUR,
+    prices: false,
+    failReasons: [
+      'Khách vắng',
+      'Khách hẹn ngày khác',
+      'Khách không nhận',
+      'Sai địa chỉ',
+      ...SPORTSWEAR_DEPOT_REASONS,
+    ],
+    cancelReasons: [
+      'Khách đổi ý',
+      'Đặt trùng đơn',
+      'Khách hết vốn, hẹn đợt sau',
+      'Hết mẫu khách cần',
+    ],
+    // a wholesale order's usual quantities
+    quantityPicks: [10, 20, 50, 100, 1000],
+    // where a driver's round starts (© OpenStreetMap contributors, ODbL)
+    speakToType: true,
+    changeDriver: true,
+    owedLate: true,
+    repackOnCorrect: true,
+    usualPlaces: true,
+    deliverySlip: { on: true, phone: '0907500001' },
+    shopPlace: {
+      address: '411/70 Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',
+      lat: 10.86878,
+      lng: 106.633831,
+    },
+  },
   staff: {
     base: NO_COMMON,
     departments: [
@@ -2289,7 +2710,9 @@ const SPORTSWEAR: DemoKind = {
         name: 'Shop Thể Thao Minh Quân',
         extra: {
           phone: '0908500001',
-          address: '128 Lê Văn Sỹ, Phú Nhuận, TP. Hồ Chí Minh',
+          address: '327A Hà Huy Giáp, Quận 12, TP. Hồ Chí Minh',
+          lat: 10.866838,
+          lng: 106.679858,
           mapUrl: SPORTSWEAR_MAP,
         },
       },
@@ -2298,7 +2721,9 @@ const SPORTSWEAR: DemoKind = {
         name: 'Thể Thao Gia Huy',
         extra: {
           phone: '0908500002',
-          address: '56 Quang Trung, Gò Vấp, TP. Hồ Chí Minh',
+          address: '196 Hà Huy Giáp, Quận 12, TP. Hồ Chí Minh',
+          lat: 10.852644,
+          lng: 106.678988,
           mapUrl: SPORTSWEAR_MAP,
         },
       },
@@ -2307,7 +2732,9 @@ const SPORTSWEAR: DemoKind = {
         name: 'Shop Đồ Tập Hương Giang',
         extra: {
           phone: '0908500003',
-          address: '214 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh',
+          address: '125A Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',
+          lat: 10.861381,
+          lng: 106.631904,
           mapUrl: SPORTSWEAR_MAP,
         },
       },
@@ -2316,7 +2743,9 @@ const SPORTSWEAR: DemoKind = {
         name: 'Thể Thao Tân Tiến',
         extra: {
           phone: '0908500004',
-          address: '89 Võ Văn Ngân, Thủ Đức, TP. Hồ Chí Minh',
+          address: '187 Hiệp Thành 13, Quận 12, TP. Hồ Chí Minh',
+          lat: 10.87719,
+          lng: 106.637164,
           mapUrl: SPORTSWEAR_MAP,
         },
       },
@@ -2327,9 +2756,15 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500005',
           address: '37 Trần Hưng Đạo, Ninh Kiều, Cần Thơ',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(701),
           addresses: [
             {
-              ...nhaXe(1, 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+              ...nhaXe(
+                1,
+                'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân (gửi đi Cần Thơ)',
+              ),
+              lat: 10.74008,
+              lng: 106.61918,
               mapUrl: SPORTSWEAR_MAP,
             },
           ],
@@ -2342,9 +2777,15 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500006',
           address: '142 Lê Lợi, Vũng Tàu',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(702),
           addresses: [
             {
-              ...nhaXe(2, 'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh'),
+              ...nhaXe(
+                2,
+                'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh (gửi đi Vũng Tàu)',
+              ),
+              lat: 10.81494,
+              lng: 106.7107,
               mapUrl: SPORTSWEAR_MAP,
             },
           ],
@@ -2357,9 +2798,15 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500007',
           address: '65 Phan Chu Trinh, Đà Lạt, Lâm Đồng',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(703),
           addresses: [
             {
-              ...nhaXe(3, 'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh'),
+              ...nhaXe(
+                3,
+                'Nhà xe Kim Long, Bến xe An Sương, 16 Lê Quang Đạo (Quốc lộ 22), Bà Điểm, Hóc Môn (gửi đi Đà Lạt)',
+              ),
+              lat: 10.84365,
+              lng: 106.61327,
               mapUrl: SPORTSWEAR_MAP,
             },
           ],
@@ -2372,9 +2819,15 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500008',
           address: '210 Hùng Vương, Mỹ Tho, Tiền Giang',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(704),
           addresses: [
             {
-              ...nhaXe(4, 'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+              ...nhaXe(
+                4,
+                'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân (gửi đi Mỹ Tho)',
+              ),
+              lat: 10.74008,
+              lng: 106.61918,
               mapUrl: SPORTSWEAR_MAP,
             },
           ],
@@ -2393,6 +2846,7 @@ const SPORTSWEAR: DemoKind = {
           label: { vi: size, en: size },
         })),
         inList: true,
+        pickedOnOrder: true,
       },
       {
         key: 'colour',
@@ -2400,6 +2854,7 @@ const SPORTSWEAR: DemoKind = {
         kind: 'words',
         options: [],
         inList: true,
+        pickedOnOrder: true,
       },
     ],
     records: [
@@ -2522,7 +2977,8 @@ const SPORTSWEAR: DemoKind = {
     ],
     start: {},
   },
-  flow: null,
+  documents: SPORTSWEAR_DOCUMENTS,
+  flow: SPORTSWEAR_FLOW,
   days: SPORTSWEAR_DAYS,
 };
 

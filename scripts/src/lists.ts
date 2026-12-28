@@ -21,7 +21,7 @@ export const LISTED: Readonly<Record<string, readonly string[]>> = {
     'tests/rights.route.test.ts',
     'tests/every-change-audit.route.test.ts',
     'tests/bruno.test.ts',
-    'src/watch.test.ts',
+    'tests/unasked-presses.test.ts',
   ],
   scripts: [
     'src/lists.test.ts',

@@ -1,19 +1,32 @@
 import {
+  addDays,
   addQuantities,
+  type Language,
+  ORDER_AHEAD_DAYS,
+  ORDER_BEHIND_DAYS,
+  SEND_AHEAD_DAYS,
   amountOf,
   isWalkIn,
   normalisePhone,
   orderDayOf,
   QUANTITY_MAX,
+  sameValue,
   customerIdOf,
   type OrderCustomer,
   type OrderDoc,
   type OrderLine,
+  type PickCell,
+  picksOf,
+  type CustomField,
+  type Pin,
+  pinnedAt,
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
+import { shownDay } from '../day';
 import { textIn } from '../listSheet';
 import type { TypedQuantity } from '../number';
+import { pinOf } from '../pin';
 
 /** The state machine of the order form: what its boxes hold, what is worked out from them, and the
  * request a save sends. Pure, so the form draws and this decides. */
@@ -21,22 +34,31 @@ import type { TypedQuantity } from '../number';
 /** The stages a new order's form has on a phone: customer, day, products, note. */
 export const STAGES = 4;
 
-export type Lines = { productId: string; quantity: number }[];
+export type Lines = { productId: string; quantity: number; cells?: PickCell[] }[];
 
-/** A walk-in buyer as the four boxes hold them: the phone as its digits. */
-export type Buyer = { name: string; phone: string; address: string; mapUrl: string };
+/** A walk-in buyer as the four boxes hold them: the phone as its digits; and the pin of the address, where one was
+ * confirmed. */
+export type Buyer = {
+  name: string;
+  phone: string;
+  address: string;
+  mapUrl: string;
+  pin?: Pin | undefined;
+};
 const NO_BUYER: Buyer = { name: '', phone: '', address: '', mapUrl: '' };
 
 /** The buyer an order's customer copy holds, as the boxes hold them; none for a customer's copy. */
-export const buyerOf = (customer: OrderCustomer | undefined): Buyer =>
-  customer && isWalkIn(customer)
-    ? {
-        name: customer.name,
-        phone: normalisePhone(textIn(customer.extra['phone'])),
-        address: textIn(customer.extra['address']),
-        mapUrl: textIn(customer.extra['mapUrl']),
-      }
-    : NO_BUYER;
+export const buyerOf = (customer: OrderCustomer | undefined): Buyer => {
+  if (!customer || !isWalkIn(customer)) return NO_BUYER;
+  const pin = pinOf(customer.extra);
+  return {
+    name: customer.name,
+    phone: normalisePhone(textIn(customer.extra['phone'])),
+    address: textIn(customer.extra['address']),
+    mapUrl: textIn(customer.extra['mapUrl']),
+    ...(pin ? { pin } : {}),
+  };
+};
 
 /** What the customer box holds for an order: the customer's id, none for a walk-in buyer (the switch holds that). */
 export const choiceOf = (customer: OrderCustomer | undefined) =>
@@ -55,9 +77,20 @@ export type CopyStart = {
   from: { id: string; number: string };
 };
 
-/** A product added twice is one line: its quantity grows, up to the most a line holds. */
-export function joined(lines: Lines, productId: string, quantity: number): Lines {
+/** A product added twice is one line: its quantity grows, up to the most a line holds. Given `cells` (the grid's),
+ * they are the line's figures, in place of what it held; the quantity box never adds to a line that is picked. */
+export function joined(
+  lines: Lines,
+  productId: string,
+  quantity: number,
+  cells?: PickCell[],
+): Lines {
   const kept = lines.find((line) => line.productId === productId);
+  if (cells) {
+    const line = { productId, quantity, cells };
+    return kept ? lines.map((one) => (one === kept ? line : one)) : [...lines, line];
+  }
+  if (kept?.cells) return lines;
   const grown = Math.min(addQuantities(kept?.quantity ?? 0, quantity), QUANTITY_MAX);
   return kept
     ? lines.map((line) => (line === kept ? { ...line, quantity: grown } : line))
@@ -76,7 +109,26 @@ export const rowInHand = (productId: string, productText: string, typed: TypedQu
 export const noteOf = (doc: OrderDoc | null) => doc?.record.note ?? '';
 
 export const linesOf = (doc: OrderDoc | null): Lines =>
-  doc?.record.lines.map(({ productId, quantity }) => ({ productId, quantity })) ?? [];
+  doc?.record.lines.map(({ productId, quantity, picks }) => ({
+    productId,
+    quantity,
+    ...(picks ? { cells: picks.cells } : {}),
+  })) ?? [];
+
+/** Lines taken from the device or from another order, their cells kept only where the save would take them: every
+ * field still ticked, or held by the saved order's own line. Else the line keeps its quantity alone. */
+export const keptLines = (
+  lines: Lines,
+  fields: readonly CustomField[],
+  doc: OrderDoc | null,
+): Lines =>
+  lines.map((line) => {
+    if (!line.cells) return line;
+    const held = doc?.record.lines.find((one) => one.productId === line.productId)?.picks;
+    return picksOf(line.cells, fields, held)
+      ? line
+      : { productId: line.productId, quantity: line.quantity };
+  });
 
 /** What the boxes of the form hold. */
 export type FormBoxes = {
@@ -87,6 +139,8 @@ export type FormBoxes = {
   note: string;
   orderedOn: string;
   deliverOn: string;
+  /** The order's `extra` as the boxes of its own fields would store it (`useOwnBoxes`); left out, the order's stays. */
+  extra?: Record<string, unknown>;
 };
 
 /** The form's boxes against an order: whether each part holds what the order holds (a null order holds nothing). */
@@ -97,32 +151,46 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
       boxes.buyer.name.trim() === kept.name &&
       boxes.buyer.phone === kept.phone &&
       boxes.buyer.address.trim() === kept.address &&
-      boxes.buyer.mapUrl.trim() === kept.mapUrl
+      boxes.buyer.mapUrl.trim() === kept.mapUrl &&
+      sameValue(pinnedAt(boxes.buyer.pin, boxes.buyer.address), pinnedAt(kept.pin, kept.address))
     );
   };
   const customer = (order: OrderDoc | null) =>
     boxes.walkInOn === walkInOf(order?.record.customer) &&
     (boxes.walkInOn ? buyerHeld(order) : boxes.customerId === choiceOf(order?.record.customer));
-  const lines = (order: OrderDoc | null) =>
-    JSON.stringify(boxes.lines) === JSON.stringify(linesOf(order));
+  const lines = (order: OrderDoc | null) => sameValue(boxes.lines, linesOf(order));
   const note = (order: OrderDoc | null) => boxes.note.trim() === noteOf(order);
   const ordered = (order: OrderDoc | null) =>
     boxes.orderedOn === (order ? orderDayOf(order.record) : madeDay);
   const deliver = (order: OrderDoc | null) => boxes.deliverOn === (order?.record.deliverOn ?? '');
+  const own = (order: OrderDoc | null) =>
+    boxes.extra === undefined || sameValue(boxes.extra, order?.record.extra ?? {});
   const all = (order: OrderDoc | null) =>
-    customer(order) && lines(order) && note(order) && ordered(order) && deliver(order);
-  return { customer, lines, note, ordered, deliver, all };
+    customer(order) &&
+    lines(order) &&
+    note(order) &&
+    ordered(order) &&
+    deliver(order) &&
+    own(order);
+  return { customer, lines, note, ordered, deliver, own, all };
 }
 
 /** The order's lines as drawn: a line already saved at the price it was saved at, a line added now at
  * the list's price; a line holds a price and its amount, or neither (a product with no price). A line
- * whose product the list no longer holds is left out. */
-export function pricedLines(lines: Lines, products: Product[], doc: OrderDoc | null) {
+ * whose product the list no longer holds is left out. A picked line says how its quantity is made up, in the words of
+ * the products' fields (`fields`) or of the saved line. */
+export function pricedLines(
+  lines: Lines,
+  products: Product[],
+  doc: OrderDoc | null,
+  fields: readonly CustomField[] = [],
+) {
   return lines.flatMap((line) => {
     const product = products.find((one) => one.id === line.productId);
     if (!product) return [];
-    const price = doc?.record.lines.find((one) => one.productId === line.productId)?.price;
-    const saved = price ?? product.price;
+    const was = doc?.record.lines.find((one) => one.productId === line.productId);
+    const saved = was?.price ?? product.price;
+    const picks = line.cells && picksOf(line.cells, fields, was?.picks);
     return [
       {
         productId: product.id,
@@ -131,9 +199,25 @@ export function pricedLines(lines: Lines, products: Product[], doc: OrderDoc | n
         unit: product.unit,
         quantity: line.quantity,
         ...(saved === undefined ? {} : { price: saved, amount: amountOf(saved, line.quantity) }),
+        ...(picks ? { picks } : {}),
       } satisfies OrderLine,
     ];
   });
+}
+
+/** The first and the last day a day box takes, as they are shown: the order's own day around the day typed in, the
+ * planned delivery from the order's day on. */
+export function dayRange(
+  of: 'orders.orderDateRange' | 'orders.deliverDateRange',
+  madeDay: string,
+  orderedOn: string,
+  language: Language,
+) {
+  const [first, last] =
+    of === 'orders.orderDateRange'
+      ? [addDays(madeDay, -ORDER_BEHIND_DAYS), addDays(madeDay, ORDER_AHEAD_DAYS)]
+      : [orderedOn || madeDay, addDays(madeDay, SEND_AHEAD_DAYS)];
+  return { first: shownDay(first, language), last: shownDay(last, language) };
 }
 
 /** The stage a phone's new order shows: the one asked for (`?step=N`), or the first unfinished one if an earlier one is not valid. */
@@ -169,11 +253,12 @@ export function saveOf(
               ...(buyer.address.trim() && buyer.mapUrl.trim()
                 ? { mapUrl: buyer.mapUrl.trim() }
                 : {}),
+              ...(buyer.address.trim() ? pinnedAt(buyer.pin, buyer.address) : {}),
             },
           }
         : { customerId: boxes.customerId }),
       lines: sent,
-      extra: doc?.record.extra ?? {},
+      extra: boxes.extra ?? doc?.record.extra ?? {},
       ...(context.copyFrom ? { copiedFrom: context.copyFrom } : {}),
       ...(context.urgent ? { urgent: true as const } : {}),
       ...(held.note(null) && held.note(doc) ? {} : { note: note.trim() }),
@@ -185,9 +270,8 @@ export function saveOf(
     },
     changed: [
       ...(held.customer(doc) && held.ordered(doc) && held.deliver(doc) ? [] : ['details']),
-      ...(JSON.stringify(sent) === JSON.stringify(linesOf(doc)) && !context.repriced
-        ? []
-        : ['lines']),
+      ...(held.own(doc) ? [] : ['own']),
+      ...(sameValue(sent, linesOf(doc)) && !context.repriced ? [] : ['lines']),
     ],
   };
 }

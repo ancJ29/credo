@@ -170,10 +170,11 @@ describe('permissions', () => {
       'deliveries.canEdit',
       'deliveries.canDelete',
       'deliveries.canDeliver',
+      'deliveries.canArrange',
       'prices.canView',
       'payments.canEdit',
     ]);
-    expect(PERMISSIONS).toHaveLength(24);
+    expect(PERMISSIONS).toHaveLength(25);
     // each of the three levels takes any of them, and nothing the catalogue lacks
     const everything = Object.fromEntries(PERMISSIONS.map((id) => [id, true]));
     expect(permissionLayerSchema.safeParse(everything).success).toBe(true);
@@ -273,6 +274,7 @@ describe('permissions', () => {
       'deliveries.canEdit',
       'deliveries.canDelete',
       'deliveries.canDeliver',
+      'deliveries.canArrange',
     ]);
   });
 });

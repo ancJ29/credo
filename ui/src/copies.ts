@@ -30,6 +30,7 @@ import {
   type SavedEmployee,
   scramble,
   sha256Hex,
+  type RoundDoc,
   type StaffSetup,
   staffCopyDataSchema,
   type StoredCustomers,
@@ -40,6 +41,8 @@ import {
   storedDeliveriesSchema,
   type StoredProducts,
   storedProductsSchema,
+  type StoredRounds,
+  storedRoundsSchema,
   type StoredStock,
   storedStockSchema,
   toBase64,
@@ -70,6 +73,8 @@ export type CopyData = {
   products: { version: string } & StoredProducts;
   /** The products' two figures, one record a product the company's orders or counts have named. */
   stock: { version: string } & StoredStock;
+  /** Every driver's stored orders of their days, one record a driver. */
+  rounds: { version: string } & StoredRounds;
   orders: { version: string } & StoredOrders;
   deliveries: { version: string } & StoredDeliveries;
   'closed-days': { version: string } & StoredClosedDays;
@@ -85,6 +90,7 @@ type Doc = {
   customers: CustomerDoc;
   products: ProductDoc;
   stock: StockDoc;
+  rounds: RoundDoc;
   orders: OrderDoc;
   deliveries: DeliveryDoc;
   'closed-days': ClosedDoc;
@@ -138,6 +144,14 @@ export const COPIES = {
     recordOf: (doc: StockDoc) => doc.record,
     /** By the product's id: a stable order, which no page draws. */
     order: ({ record: a }: StockDoc, { record: b }: StockDoc) => a.id.localeCompare(b.id),
+  },
+  rounds: {
+    key: ['rounds'] as const,
+    call: (api: Api, version: string): Promise<Reply> => api.roundsCopy(version),
+    schema: storedRoundsSchema,
+    list: 'records',
+    /** By the driver's id: a stable order, which no page draws. */
+    order: ({ record: a }: RoundDoc, { record: b }: RoundDoc) => a.id.localeCompare(b.id),
   },
   'list-fields': {
     key: ['list-fields'] as const,
@@ -415,8 +429,18 @@ const copyQuery = <N extends CopyName>(
   queryKey: keyOf(name),
   staleTime: CHECK_EVERY_MS,
   refetchOnMount: every || renewIsDue(client) ? ('always' as const) : true,
+  // A first read that failed is asked again by a page that opens with nobody drawing the copy, never by a part
+  // drawn beside one that does: the read would leave that one loading, which takes the part away, without end.
+  retryOnMount: (query: { getObserversCount: () => number }) => query.getObserversCount() <= 1,
   queryFn: () => readCopy(client, name, page),
 });
+
+/** The orders of every day the page holds already, newest first; it asks for nothing. */
+export const ordersHeld = (client: QueryClient): OrderDoc[] =>
+  client
+    .getQueriesData<CopyData['orders']>({ queryKey: COPIES.orders.key })
+    .flatMap(([, data]) => data?.records ?? [])
+    .sort(COPIES.orders.order);
 
 /** Says which days a page draws, the first the last to leave the browser (`DAYS_KEPT`). */
 function useDrawn(client: QueryClient, names: readonly CopyName[]) {

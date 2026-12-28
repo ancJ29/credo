@@ -242,9 +242,12 @@ export function demoLogEntries({
       }
       return;
     }
-    // The app confirms a draft order by choosing its driver and day, whichever day that is; a send is
-    // only of a confirmed order whose delivery was cancelled, which this log does not show.
-    add(request.madeAt, actor(LAN), 'order.confirm', ids.orderId, {
+    // The app confirms a draft order, then sends it to its driver for a day: the two presses, a moment apart.
+    add(request.madeAt - 60_000, actor(LAN), 'order.confirm', ids.orderId, {
+      number: order.number,
+      day: order.day,
+    });
+    add(request.madeAt, actor(LAN), 'order.send', ids.orderId, {
       number: order.number,
       day: order.day,
       request: request.number,

@@ -22,3 +22,30 @@ describe('LineRows', () => {
     expect(screen.getByText('Total').parentElement?.children).toHaveLength(1);
   });
 });
+
+describe('LineRows with a link for a name', () => {
+  it('draws the node it is given in the name’s place', () => {
+    draw(<LineRows rows={[{ key: 'a', name: <a href="/products/a">Rice</a> }]} />);
+
+    expect(screen.getByRole('link', { name: 'Rice' }).parentElement!.tagName).toBe('P');
+  });
+});
+
+describe('LineRows with picks', () => {
+  it('draws a text a line under the row, and a row without them as it did', () => {
+    draw(
+      <LineRows
+        rows={[
+          { key: 'a', name: 'Shirt', figure: '30', picks: ['Black: M 10', 'White: L 20'] },
+          { key: 'b', name: 'Tea', figure: '2' },
+        ]}
+      />,
+    );
+    const rowOf = (name: string) =>
+      screen.getByText(name).closest('p')!.parentElement!.parentElement!;
+    expect(rowOf('Shirt').dataset.picks).toBe('true');
+    expect(rowOf('Shirt').lastElementChild!.textContent).toBe('Black: M 10White: L 20');
+    expect(rowOf('Tea').dataset.picks).toBeUndefined();
+    expect(rowOf('Tea').childElementCount).toBe(2);
+  });
+});

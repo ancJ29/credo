@@ -1,4 +1,4 @@
-import { type Language, orderRoutes, SEED_DEVICE, STACK_ENV } from '@credo/shared';
+import { BREAKS, type Language, orderRoutes, SEED_DEVICE, STACK_ENV } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_DELIVERIES,
@@ -21,8 +21,9 @@ import {
 } from '../support';
 
 /**
- * The driver's phone: the walk of six screens, each in Vietnamese and in English at the three widths
- * (6 × 2 × 3 = 36). The `driver-fake` project runs it on `pnpm fake -- …` and the `driver-full`
+ * The driver's phone: the walk of seven screens, each in Vietnamese and in English. The note's page is a phone's and a
+ * tablet's alone: at a PC's width the walk ends on the request's quick view (screen 2), and the camera (screen 3's first
+ * picture) is a phone's, so 7 screens at 390 and 768 (the camera at 390 alone) and 3 at 1280. The `driver-fake` project runs it on `pnpm fake -- …` and the `driver-full`
  * project on the stack (`pnpm stack -- …`); both write their pictures for `walk/run.sh` to compare,
  * raw. Each screen opens on a client of its own, the driver signed in by the QR code the root issued
  * (screen 1) or by the handle the real API gave them, and the browser's clock is fixed at the data
@@ -205,7 +206,7 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(request()).toBeVisible();
     return client;
   };
-  /** Delivered (or, for a second photo to the same note, "Chụp thêm"), then the picture: on a phone the app's own camera opens, `between` is run while it shows its live picture and then its shutter is pressed; from 768 the camera's file is chosen. The preview is the picture made small, shown with Send. */
+  /** Delivered (or, for a second photo to the same note, "Chụp thêm"), then the picture: on a phone the app's own camera opens, `between` is run while it shows its live picture, then its shutter is pressed and the picture used; from 768 the camera's file is chosen. The preview is the picture made small, shown with Send. */
   const takePhoto = async (
     between?: () => Promise<void>,
     opener: string = words.myDeliveries.deliver,
@@ -217,6 +218,8 @@ async function walk(page: Page, language: Language, width: number) {
       ).toHaveText(words.camera.live);
       await between?.();
       await press(words.camera.shutter);
+      // the picture is held up to be used or taken again
+      await press(words.camera.use);
     } else {
       const chosen = page.waitForEvent('filechooser');
       await press(opener);
@@ -227,19 +230,24 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(preview).toBeVisible();
     await expect(preview).toHaveJSProperty('complete', true);
   };
+  /** The note's page heads itself as the office's does: "Phiếu giao hàng <number>". The page is a phone's and a
+   * tablet's alone: at a PC's width the request is read in its quick view, over the list. */
   const opened = async (opening: Opening) => {
     const client = await listed(opening);
     await request().click();
     // From 768 the card opens the request's quick view, whose foot leads on to the page where the photo and the press are; its title reads as the page's, so the panel's going is waited for.
+    const panel = page.getByRole('dialog', {
+      name: words.orders.requestTitle.replace('{{number}}', waiting.number),
+      exact: true,
+    });
+    if (width >= BREAKS.wide) {
+      await expect(panel).toBeVisible();
+      return client;
+    }
     if (width >= WIDTHS.tablet) {
-      const panel = page.getByRole('dialog', {
-        name: words.orders.requestTitle.replace('{{number}}', waiting.number),
-        exact: true,
-      });
       await panel.getByRole('button', { name: words.myDeliveries.open, exact: true }).click();
       await expect(panel).toHaveCount(0);
     }
-    // the driver's page heads itself as the office's note page does: "Phiếu giao hàng <number>"
     await expect(
       page.getByRole('heading', {
         name: words.orders.requestTitle.replace('{{number}}', waiting.number),
@@ -272,6 +280,8 @@ async function walk(page: Page, language: Language, width: number) {
   // 2. A request opened: customer, phone, address, goods, money to collect.
   await opened({ path: '/my-deliveries' });
   await at('driver-2-request');
+  // no delivery is made from a PC: nothing further to draw at its width
+  if (width >= BREAKS.wide) return;
 
   // 3. On a phone the camera opens at once, over the whole screen, on its still picture (no picture from 768, where the file
   // chooser opens; the walk's phone is a touch context, `hasTouch`, so the app takes it for a phone); the shutter pressed, the photo taken, before it is sent.
@@ -287,8 +297,8 @@ async function walk(page: Page, language: Language, width: number) {
   // a second photo to the same note: "Chụp thêm", the first becoming a thumbnail
   await takePhoto(undefined, words.myDeliveries.addPhoto);
   await press(words.myDeliveries.send);
-  // the done banner is a block of the page, no status
-  await expect(page.getByRole('main')).toContainText(words.myDeliveries.done);
+  // the line beside the badge says when it was delivered, no status
+  await expect(page.getByRole('main')).toContainText(words.orders.deliveredAt.split('{{')[0]);
   // the note's proof holds both photos, stacked
   const proofs = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(proofs).toHaveCount(2);
@@ -311,14 +321,14 @@ async function walk(page: Page, language: Language, width: number) {
     page.getByText(
       new RegExp(`^(${pattern(words.orders.proofTaken)}|${pattern(words.orders.proofTakenFile)})$`),
     );
-  // The done box's title says the minute the server took the delivery: the fake's story clock on one side, the real time on the stack. It is a block as wide as the box's text on both sides, so the mask hides the minute and moves nothing.
+  // The line beside the badge says the minute and the day the server took the delivery: the fake's story clock on one side, the real time on the stack. It is one block of its own words on both sides, so the mask hides the time and moves nothing.
   const deliveredAt = (): Locator =>
-    page.getByText(new RegExp(`^${pattern(words.myDeliveries.doneAt)}$`));
+    page.getByText(new RegExp(`^${pattern(words.orders.deliveredAt)}$`));
   await expect(caption().first()).toBeVisible();
   // The photos are masked on both sides: the stack's carry the server's own minute, the fake's the story clock, and with them unmasked on one side only the bottom bar would show through one mask and not the other.
   // Their words vary in length from pass to pass and can wrap: each gets a fixed stand-in of its own words before the mask.
   await steadyLine(caption(), [words.orders.proofTaken, words.orders.proofTakenFile]);
-  await steadyLine(deliveredAt(), [words.myDeliveries.doneAt]);
+  await steadyLine(deliveredAt(), [words.orders.deliveredAt]);
   await at('driver-4-delivered', [caption(), deliveredAt(), proofs]);
 
   // 5. A send that failed, the photo kept. On the stack the BFF's answer is a stubbed 503.
@@ -330,7 +340,8 @@ async function walk(page: Page, language: Language, width: number) {
   await opened({ path: '/my-deliveries', cue: 'deliver:503' });
   await takePhoto();
   await press(words.myDeliveries.send);
-  await expect(page.getByRole('alert')).toContainText(words.myDeliveries.unsentText);
+  // the service answered, so the network is not named
+  await expect(page.getByRole('alert')).toContainText(words.myDeliveries.unsentAgain);
   await at('driver-5-send-failed');
   await page.unroute('**/api/deliveries/*/deliver');
 
@@ -340,8 +351,19 @@ async function walk(page: Page, language: Language, width: number) {
   await takePhoto();
   if (client) await officeCancels(page, client);
   await press(words.myDeliveries.send);
-  await expect(page.getByRole('alert')).toContainText(words.myDeliveries.cancelledTitle);
-  await at('driver-6-cancelled');
+  // a note the office cancelled with no reason says so by its badge
+  await expect(
+    page.getByRole('main').getByText(words.orders.state.cancelled, { exact: true }),
+  ).toBeVisible();
+  // The photo reached the note before the send was refused: the note draws it with its line, and the press takes another. Waited for, so the picture is never of the note still reading its photos; both masked as on screen 4.
+  const sent = page.getByRole('img', { name: words.orders.proofAltAny });
+  await expect(sent).toHaveJSProperty('complete', true);
+  await expect(caption()).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: words.myDeliveries.addPhoto, exact: true }),
+  ).toBeVisible();
+  await steadyLine(caption(), [words.orders.proofTaken, words.orders.proofTakenFile]);
+  await at('driver-6-cancelled', [caption(), sent]);
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {
@@ -358,7 +380,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all six screens in ${name}`, async ({ page }) => {
+      test(`walks the driver's screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

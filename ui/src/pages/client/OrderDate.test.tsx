@@ -1,4 +1,11 @@
-import { addDays, filedKindOf, madeOn } from '@credo/shared';
+import {
+  addDays,
+  filedKindOf,
+  madeOn,
+  ORDER_AHEAD_DAYS,
+  ORDER_BEHIND_DAYS,
+  SEND_AHEAD_DAYS,
+} from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +15,7 @@ import { openApp } from '../../../tests/open';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
+import { shownDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -18,6 +26,19 @@ const PRODUCT = DEMO_PRODUCTS[0];
 
 beforeEach(hideByWidthNow);
 
+/** A day box's refusal, with the first and the last day it takes. */
+const range = (words_: string, first: string, last: string) =>
+  words_.replace('{{first}}', shownDay(first, 'vi')).replace('{{last}}', shownDay(last, 'vi'));
+/** The planned day from the order's day on, to the last a send takes. */
+const plannedRefused = (ordered: string, madeDay: string) =>
+  range(words.orders.deliverDateRange, ordered, addDays(madeDay, SEND_AHEAD_DAYS));
+/** The order's own day, around the day the form is made on. */
+const orderedRefused = (madeDay: string) =>
+  range(
+    words.orders.orderDateRange,
+    addDays(madeDay, -ORDER_BEHIND_DAYS),
+    addDays(madeDay, ORDER_AHEAD_DAYS),
+  );
 /** The new order's form with a customer and a product chosen, ready to save. */
 async function filled() {
   await screen.findByRole('heading', { level: 2, name: words.orders.newTitle });
@@ -122,17 +143,21 @@ describe('the order’s date and its planned delivery day on the form', () => {
     openApp('/orders/new', { as: LAN, language: 'vi' });
     await filled();
     typeDay(plannedBox(), DEMO_TODAY);
-    expect(screen.queryByText(words.orders.deliverDateRefused)).toBeNull();
+    expect(screen.queryByText(plannedRefused(addDays(DEMO_TODAY, 1), DEMO_TODAY))).toBeNull();
 
     // the date moved past the planned day
     typeDay(orderedBox(), addDays(DEMO_TODAY, 1));
-    expect(await screen.findByText(words.orders.deliverDateRefused)).toBeTruthy();
+    expect(
+      await screen.findByText(plannedRefused(addDays(DEMO_TODAY, 1), DEMO_TODAY)),
+    ).toBeTruthy();
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: words.orders.saveDraft }).disabled,
     ).toBe(true);
     // the planned day is cleared with its cross: nothing is planned, and the save is open
     typeDay(plannedBox(), '');
-    await waitFor(() => expect(screen.queryByText(words.orders.deliverDateRefused)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText(plannedRefused(addDays(DEMO_TODAY, 1), DEMO_TODAY))).toBeNull(),
+    );
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: words.orders.saveDraft }).disabled,
     ).toBe(false);
@@ -157,13 +182,13 @@ describe('the order’s date and its planned delivery day on the form', () => {
     const drawn = openApp('/orders/new', { as: LAN, language: 'vi', today: () => date });
     await filled();
     typeDay(orderedBox(), addDays(DEMO_TODAY, -7));
-    expect(screen.queryByText(words.orders.orderDateRefused)).toBeNull();
+    expect(screen.queryByText(orderedRefused(addDays(DEMO_TODAY, 3)))).toBeNull();
 
     // three days on, a week ago is more than a week ago: the page draws again over what was typed
     date = addDays(DEMO_TODAY, 3);
     await user.type(screen.getAllByRole('textbox', { name: words.orders.quantity })[0], '2');
 
-    expect(await screen.findByText(words.orders.orderDateRefused)).toBeTruthy();
+    expect(await screen.findByText(orderedRefused(addDays(DEMO_TODAY, 3)))).toBeTruthy();
     expect(drawn.api.createOrder).not.toHaveBeenCalled();
   });
 });

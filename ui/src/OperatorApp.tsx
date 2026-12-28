@@ -41,6 +41,8 @@ import { useServedAnother } from './newVersion';
 import { ServicesPage } from './pages/operator/ServicesPage';
 import { SessionEnded } from './parts/SessionEnded';
 import { signInWithPasskey } from './signInWithPasskey';
+import { deviceMaps } from './maps';
+import type { Maps } from './page';
 import { SoonPage } from './pages/operator/SoonPage';
 
 type Props = {
@@ -49,6 +51,8 @@ type Props = {
   passkeys: Passkeys;
   /** The commit the app's own files were built from: the Services page compares it with the others. */
   build: string;
+  /** This device's map; the browser's own by default. */
+  maps?: Maps;
   /** Tests switch Mantine's transitions off. */
   test?: boolean;
   /** Whether the site serves another page than this one open (`siteServesAnother`), given by the page that is the app's own; given none (the fake, tests), no offer is made. */
@@ -99,7 +103,16 @@ function Console(props: Props) {
   );
 }
 
-function ConsoleBody({ api, device, passkeys, build, test, pageIsOld, outside }: Props) {
+function ConsoleBody({
+  api,
+  device,
+  passkeys,
+  build,
+  test,
+  pageIsOld,
+  outside,
+  maps = deviceMaps,
+}: Props) {
   const [phase, setPhase] = useState<'loading' | 'unavailable' | 'signedOut' | 'signedIn'>(() =>
     device.operatorAuthId() ? 'loading' : 'signedOut',
   );
@@ -213,7 +226,7 @@ function ConsoleBody({ api, device, passkeys, build, test, pageIsOld, outside }:
     flow: <ClientFlowPage api={pageApi} onSignedOut={refused} />,
     'order-setup': <ClientDocumentSetupPage kind="orders" api={pageApi} onSignedOut={refused} />,
     'delivery-setup': (
-      <ClientDocumentSetupPage kind="deliveries" api={pageApi} onSignedOut={refused} />
+      <ClientDocumentSetupPage kind="deliveries" maps={maps} api={pageApi} onSignedOut={refused} />
     ),
     'sign-in-methods': <SignInMethodsPage api={pageApi} onSignedOut={refused} />,
     'root-password': <RootPasswordPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,

@@ -1,11 +1,18 @@
+import { storedOf } from './stored';
 import { describe, expect, it } from 'vitest';
 import {
   DEMO_OWN_STATUSES,
   DEMO_PREPARED,
   DEMO_STAFF_SETUP,
-  DEMO_TURNS,
   DEMO_WAREHOUSE,
-  ownFlowOf,
+  DEMO_GIVEN_CONFIG,
+  DEMO_HAND_LINE,
+  DEMO_OWN_LINE,
+  DEMO_PREPARED_LINE,
+  DEMO_TURNS,
+  DEMO_TURNS_LINE,
+  DEMO_WAREHOUSE_LINE,
+  companyLineOf,
 } from './demo';
 import {
   checkFlow,
@@ -16,7 +23,6 @@ import {
   hueOfSlot,
   statusStages,
 } from './flow-config';
-import { demoKindOf } from './demo-kinds';
 import { FLOW_KINDS } from './kinds';
 import { BARE_FLOW, DEFAULT_FLOW, outsideSentAt } from './orders-flow';
 
@@ -129,10 +135,11 @@ describe('the check of a flow config', () => {
     });
     expect(problemOf(FLOW_KINDS, on('request', true))).toBe('confirm-first request');
     expect(problemOf(FLOW_KINDS, on('order', false))).toBe('shape kinds.order.confirmFirst');
-    expect(ownFlowOf('warehouse')).toBe(DEMO_WAREHOUSE);
-    expect(ownFlowOf('prepared')).toBe(DEMO_PREPARED);
-    expect(ownFlowOf('turns')).toBe(DEMO_TURNS);
-    expect(ownFlowOf('')).toBe(DEMO_OWN_STATUSES);
+    expect(companyLineOf('warehouse')).toBe(DEMO_WAREHOUSE_LINE);
+    expect(companyLineOf('prepared')).toBe(DEMO_PREPARED_LINE);
+    expect(companyLineOf('turns')).toBe(DEMO_TURNS_LINE);
+    expect(companyLineOf('')).toBe(DEMO_OWN_LINE);
+    expect(companyLineOf('hand')).toBe(DEMO_HAND_LINE);
   });
 
   it('outside#6: passes a carrier’s step of the confirmed stage or none, and refuses one of another stage, an unknown one, and either on a kind with no send; a company that names none answers as before', () => {
@@ -157,7 +164,7 @@ describe('the check of a flow config', () => {
     );
     expect(problemOf(FLOW_KINDS, withCarrier('order', 7))).toBe('shape kinds.order.carrierSent');
     // the flows of a company that sets nothing
-    const cloth = demoKindOf('cloth')!.flow!.config;
+    const cloth = DEMO_GIVEN_CONFIG;
     for (const flow of [DEFAULT_FLOW, BARE_FLOW, cloth]) {
       expect(flow.kinds['order']).not.toHaveProperty('carrierSent');
     }
@@ -187,18 +194,28 @@ describe('the check of a flow config', () => {
     expect(problemOf(FLOW_KINDS, withGiven('order', 7))).toBe('shape kinds.order.given');
   });
 
-  it('office-delivered#1: passes the office’s report of a delivery on a kind with a send, refuses it on one with none or not as `true`', () => {
-    const withIt = (kind: string, on: unknown) => ({
-      ...DEMO_WAREHOUSE,
+  it('reads and drops what an older version saved, a status’s turn and the office’s switch, by a request and from the store', () => {
+    const old = {
+      ...DEMO_TURNS.flow,
       kinds: {
-        ...DEMO_WAREHOUSE.kinds,
-        [kind]: { ...DEMO_WAREHOUSE.kinds[kind], officeDelivered: on },
+        ...DEMO_TURNS.flow.kinds,
+        order: {
+          ...DEMO_TURNS.flow.kinds.order,
+          officeDelivered: true,
+          statuses: DEMO_TURNS.flow.kinds.order.statuses.map((one) => ({
+            ...one,
+            turn: DEMO_STAFF_SETUP.departments[0].id,
+          })),
+        },
       },
-    });
-    expect(problemOf(FLOW_KINDS, withIt('order', true))).toBe('valid');
-    expect(problemOf(FLOW_KINDS, withIt('request', true))).toBe('office-delivered request');
-    expect(problemOf(FLOW_KINDS, withIt('order', false))).toBe('shape kinds.order.officeDelivered');
-    expect(problemOf(FLOW_KINDS, DEMO_WAREHOUSE)).toBe('valid');
+    };
+    expect(problemOf(FLOW_KINDS, old)).toBe('valid');
+    for (const read of [flowConfigSchema, storedOf(flowConfigSchema)]) {
+      expect(read.parse(old)).toEqual(DEMO_TURNS.flow);
+    }
+    expect(DEMO_TURNS.presses['order/prepared'].departments).toEqual([
+      DEMO_STAFF_SETUP.departments[0].id,
+    ]);
   });
 
   it('flow-ux#11: passes 20 statuses of a stage with every way between them and its own (420 ways), and refuses one way more', () => {
@@ -212,31 +229,6 @@ describe('the check of a flow config', () => {
       with_({ kinds: { task: { statuses: keys.map((key) => status(key, 'todo')), moves: ways } } });
     expect(problemOf(TOYS, config(moves))).toBe('valid');
     expect(problemOf(TOYS, config([...moves, ['s-0', 's-1']]))).toBe('shape kinds.task.moves');
-  });
-
-  it('whose-turn#1: a status may name a department’s id as its turn, and nothing else', () => {
-    const turned = (turn: unknown): FlowConfig =>
-      with_({
-        kinds: {
-          task: {
-            statuses: [
-              { ...status('s-0', 'todo'), turn } as FlowConfig['kinds'][string]['statuses'][0],
-            ],
-            moves: [['todo', 's-0']],
-          },
-        },
-      });
-    expect(problemOf(TOYS, turned('01ARZ3NDEKTSV4RRFFQ69G5FAV'))).toBe('valid');
-    expect(problemOf(TOYS, turned(undefined))).toBe('valid');
-    expect(problemOf(TOYS, turned(7))).toBe('shape kinds.task.statuses.0.turn');
-  });
-
-  it('whose-turn#1: the demo company that names turns passes the check, each turn a department of the demo setup', () => {
-    expect(problemOf(FLOW_KINDS, DEMO_TURNS)).toBe('valid');
-    const ids = DEMO_STAFF_SETUP.departments.map(({ id }) => id);
-    const turns = DEMO_TURNS.kinds.order.statuses.flatMap(({ turn }) => (turn ? [turn] : []));
-    expect(turns).toHaveLength(3);
-    for (const turn of turns) expect(ids).toContain(turn);
   });
 
   it('status-colors#3: a status may name one of the thirteen colours, and a name outside the list is refused as a shape', () => {
@@ -306,7 +298,7 @@ describe('the check of a flow config', () => {
     expect(problemOf(TOYS, coloured('#ff0000'))).toBe('shape kinds.task.statuses.0.actColour');
     expect(problemOf(TOYS, coloured('hue-10'))).toBe('shape kinds.task.statuses.0.actColour');
     expect(problemOf(FLOW_KINDS, DEMO_OWN_STATUSES)).toBe('valid');
-    expect(problemOf(FLOW_KINDS, DEMO_TURNS)).toBe('valid');
+    expect(problemOf(FLOW_KINDS, DEMO_TURNS.flow)).toBe('valid');
   });
 
   it('own-statuses#9: refuses a shape the schema refuses, naming where', () => {

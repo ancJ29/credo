@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
+import { pickRow } from '../../../tests/pickSheet';
 import { docIn } from '../../../tests/lists';
 import { openApp, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
@@ -26,7 +27,7 @@ beforeEach(hideByWidthNow);
 
 /** Whoever reads the person again after `refused` ran holds none of `rights`: what a real refusal means. */
 const losing =
-  (refused: 'confirmOrder' | 'cancelOrder', ...rights: string[]) =>
+  (refused: 'sendOrder' | 'cancelOrder', ...rights: string[]) =>
   (api: Spied, original: Api) =>
     api.me.mockImplementation(async () => {
       const read = await original.me();
@@ -58,22 +59,36 @@ describe('a draft that names a product deleted since', () => {
         // the phone's draft is read first: its edit is in the ⋯ menu
         await user.click(await screen.findByRole('button', { name: vi.person.moreActs }));
         await user.click(await screen.findByRole('button', { name: vi.orders.correct }));
+        // the form is two folds on a phone
+        for (const title of [vi.orders.details, vi.orders.lines]) {
+          await user.click(await screen.findByRole('button', { name: named(title) }));
+        }
       }
 
       const note = await screen.findByText(vi.orders.productGone.replace('{{code}}', gone.code));
       expect(note).toBeTruthy();
-      const remove = screen.getByRole('button', {
+      const remove = await screen.findByRole('button', {
         name: vi.orders.removeLine.replace('{{name}}', gone.name),
       });
       await user.click(remove);
       await waitFor(() => expect(screen.queryByText(note.textContent ?? '')).toBeNull());
       // the form holds no line now: another product is added so that the draft can be saved
       const other = DEMO_PRODUCTS[2];
-      await choose(
-        user,
-        screen.getByLabelText(new RegExp(`^${vi.orders.product}`), { selector: 'input' }),
-        named(other.name),
-      );
+      if (width === 'phone') {
+        // the product's press, not the fold of the same word
+        const press = screen
+          .getAllByRole('button', { name: named(vi.orders.lines) })
+          .find((one) => one.getAttribute('aria-haspopup') === 'dialog')!;
+        await user.click(press);
+        const sheet = await screen.findByRole('dialog', { name: vi.orders.product });
+        await user.click(await within(sheet).findByRole('radio', { name: named(other.name) }));
+      } else {
+        await choose(
+          user,
+          screen.getByLabelText(new RegExp(`^${vi.orders.product}`), { selector: 'input' }),
+          named(other.name),
+        );
+      }
       await user.click(screen.getByRole('button', { name: vi.orders.addLine }));
       await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
 
@@ -93,18 +108,21 @@ describe('a refused step says so at the page’s level once the right is gone', 
       openApp(at(draftToday), {
         as: LAN,
         language: 'vi',
-        bareFlow: true,
-        cue: 'confirmOrder:403',
-        override: losing('confirmOrder', 'orders.canEdit', 'orders.canDelete'),
+        confirmed: true,
+        cue: 'sendOrder:403',
+        override: losing('sendOrder', 'orders.canEdit', 'orders.canDelete'),
       });
       await heading();
       await user.click(await screen.findByRole('button', { name: vi.orders.confirm }));
       const dialog = await screen.findByRole('dialog');
-      await choose(
-        user,
-        await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
-        named(DRIVER),
-      );
+      if (width === 'phone') await pickRow(user, vi.orders.driver, named(DRIVER));
+      else {
+        await choose(
+          user,
+          await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
+          named(DRIVER),
+        );
+      }
 
       await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
 
@@ -123,7 +141,7 @@ describe('a refused step says so at the page’s level once the right is gone', 
       openApp(at(draftToday), {
         as: LAN,
         language: 'vi',
-        bareFlow: true,
+        confirmed: true,
         cue: 'cancelOrder:403',
         override: losing('cancelOrder', 'orders.canEdit', 'orders.canDelete'),
       });
@@ -131,11 +149,10 @@ describe('a refused step says so at the page’s level once the right is gone', 
       await user.click(await screen.findByRole('button', { name: vi.orders.cancelOrder }));
 
       await user.click(await screen.findByRole('radio', { name: vi.orders.reasonChangedMind }));
-      await user.click(
-        within(await screen.findByRole('dialog')).getByRole('button', {
-          name: vi.orders.cancelOrderConfirm.replace('{{number}}', draftToday.number),
-        }),
-      );
+      // the last press is the act alone; the question above it names the order
+      const ask = await screen.findByRole('dialog');
+      expect(ask.textContent).toContain(draftToday.number);
+      await user.click(within(ask).getByRole('button', { name: vi.orders.cancelOrder }));
 
       const alert = await screen.findByRole('alert');
       expect(alert.textContent).toBe(vi.orders.cancelOrderForbidden);
@@ -145,4 +162,24 @@ describe('a refused step says so at the page’s level once the right is gone', 
       expect(screen.getAllByText(vi.orders.cancelOrderForbidden)).toHaveLength(1);
     },
   );
+
+  it('closes a give the server refused, says so on the page, and opens the give again at the next press', async () => {
+    atWidth('wide');
+    openApp(at(draftToday), { as: LAN, language: 'vi', confirmed: true, cue: 'sendOrder:403' });
+    await heading();
+    await user.click(await screen.findByRole('button', { name: vi.orders.confirm }));
+    const dialog = await screen.findByRole('dialog');
+    await choose(
+      user,
+      await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
+      named(DRIVER),
+    );
+    await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await screen.findByRole('alert')).textContent).toBe(vi.orders.sendForbidden);
+    await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText(vi.orders.sendForbidden)).toBeNull();
+  });
 });

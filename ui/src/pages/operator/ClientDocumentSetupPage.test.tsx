@@ -4,6 +4,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { wayBack } from '../../../tests/wayBack';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { SLOW } from '../../../tests/wait';
@@ -26,6 +27,12 @@ async function typed(value: string) {
   await user.clear(box);
   await user.type(box, value);
 }
+
+/** A fault of one box is said under that box, as the box's own description. */
+const saidAt = async (box: () => HTMLElement, word: string) => {
+  const line = await screen.findByText(word);
+  expect(box().getAttribute('aria-describedby')?.split(' ')).toContain(line.id);
+};
 
 describe('a client’s code format of orders, set by the operator in its root’s place', () => {
   it('names the section, draws the Root tag beside it, leads back to the company and draws the format the root has', async () => {
@@ -84,9 +91,7 @@ describe('a client’s code format of orders, set by the operator in its root’
 
     await user.click(save());
 
-    await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toContain(words.setup.numberingInvalid),
-    );
+    await saidAt(digits, words.setup.digitsBad);
     expect(api.setClientDocumentSetup).not.toHaveBeenCalled();
   });
 
@@ -156,9 +161,7 @@ describe('a client’s code format of orders, set by the operator in its root’
     open('/operator/clients/nobody/order-setup');
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
-      '/operator/clients',
-    );
+    expect(wayBack(words.operator.back).getAttribute('href')).toBe('/operator/clients');
   });
 });
 
@@ -195,7 +198,7 @@ describe('a client’s code format of delivery requests and its drivers’ depar
       const start = boxes.map((box) => (box as HTMLInputElement).checked);
 
       await user.click(boxes[0]);
-      await user.click(await screen.findByRole('button', { name: words.drivers.save }));
+      await user.click(await screen.findByRole('button', { name: words.settings.save }));
 
       expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       const [code, setup] = api.setClientStaffSetup.mock.calls[0];
@@ -215,15 +218,15 @@ describe('a client’s code format of delivery requests and its drivers’ depar
       await user.click(boxes[0]);
 
       api.setClientStaffSetup.mockRejectedValueOnce(new ApiError(503));
-      await user.click(await screen.findByRole('button', { name: words.drivers.save }));
+      await user.click(await screen.findByRole('button', { name: words.settings.save }));
       expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
 
       api.setClientStaffSetup.mockRejectedValueOnce(new ApiError(403));
-      await user.click(screen.getByRole('button', { name: words.drivers.save }));
+      await user.click(screen.getByRole('button', { name: words.settings.save }));
       expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
 
       api.setClientStaffSetup.mockResolvedValueOnce({ kind: 'conflict' });
-      await user.click(screen.getByRole('button', { name: words.drivers.save }));
+      await user.click(screen.getByRole('button', { name: words.settings.save }));
       await user.click(await screen.findByRole('button', { name: words.setup.conflictReload }));
       await waitFor(() => expect(api.getClientStaffSetup).toHaveBeenCalledTimes(2));
     },

@@ -29,7 +29,8 @@ const customerOf = (order: { customer: (typeof DEMO_ORDERS)[number]['customer'] 
 const orderTitle = (number: string) => words.orders.orderTitle.replace('{{number}}', number);
 
 /** What only the order's page has: its way back to the list. The quick view's title reads as the page's, so a test never waits for that. */
-const onPage = () => screen.findByRole('link', { name: words.orders.back });
+const onPage = () =>
+  waitFor(() => within(screen.getByRole('main')).getByRole('link', { name: words.orders.back }));
 const numberOf = (order: { number: string }) => screen.findByRole('link', { name: order.number });
 const sheetOf = async (order: { number: string }) =>
   within(await screen.findByRole('dialog', { name: orderTitle(order.number) }));
@@ -86,7 +87,7 @@ describe('the orders’ quick view', () => {
     expect((await sheetOf(parted)).getAllByText(/\b2,5\b/).length).toBeGreaterThan(0);
   });
 
-  it('heads with the status, “Gấp” and the payment state, then the day and the total; its customer part, with no name of its own, starts with the phone and ends with the code', async () => {
+  it('heads with the status, “Gấp” and the payment state, then the day and the total; its customer part, with no name of its own, starts with the code, then the phone', async () => {
     if (!unsent) throw new Error('no such order in the data set');
     const urgent = { ...unsent, urgent: true as const };
     openApp('/orders', { as: LAN, language: 'vi', override: listing(urgent) });
@@ -106,7 +107,8 @@ describe('the orders’ quick view', () => {
     // the head's line names the customer already
     expect(at(words.lists.columns.name)).toBe(-1);
     expect(at(words.lists.columns.phone)).toBeGreaterThan(-1);
-    expect(at(words.lists.columns.phone)).toBeLessThan(at(words.lists.columns.code));
+    expect(at(words.lists.columns.code)).toBeGreaterThan(-1);
+    expect(at(words.lists.columns.code)).toBeLessThan(at(words.lists.columns.phone));
   });
 
   it('a person who sees no prices reads no total in the head', async () => {
@@ -131,10 +133,46 @@ describe('the orders’ quick view', () => {
     await user.click(await numberOf(sent));
 
     const sheet = await sheetOf(sent);
-    expect(sheet.getByText(new RegExp(`^${sent.request!.number} · `))).toBeTruthy();
-    expect(sheet.getByText(new RegExp(sent.request!.driver.name))).toBeTruthy();
+    const { request } = sent;
+    const note = sheet.getByRole('link', { name: request!.number });
+    expect(note.getAttribute('href')).toBe(`/deliveries/${request!.id}`);
+    // the delivery's line, a part a span: the number, then the driver
+    expect(note.closest('p')!.textContent).toContain(`${request!.number} · `);
+    expect(sheet.getByRole('link', { name: request!.driver.name }).getAttribute('href')).toBe(
+      `/staff/${request!.driver.id}`,
+    );
+    for (const line of sent.lines) {
+      expect(sheet.getByRole('link', { name: new RegExp(line.name) }).getAttribute('href')).toBe(
+        `/products/${line.productId}`,
+      );
+    }
     const phone = textOf(sent.customer.extra['phone']);
     if (phone) expect(sheet.getByText(phoneShown(phone))).toBeTruthy();
+  });
+
+  it('says the request, its driver and the goods as words to whoever may open none of their pages', async () => {
+    openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied) => {
+        listing(sent)(spied);
+        reading(spied);
+      },
+    });
+    await user.click(await numberOf(sent));
+
+    const sheet = await sheetOf(sent);
+    expect(
+      sheet.getByText(
+        (_, one) =>
+          one?.tagName === 'P' && one.textContent.startsWith(`${sent.request!.number} · `),
+      ),
+    ).toBeTruthy();
+    expect(sheet.getByText(new RegExp(sent.request!.driver.name))).toBeTruthy();
+    // no link to a page of the app: the one link is the address's way to the map
+    expect(
+      sheet.queryAllByRole('link').map((link) => link.getAttribute('href')!.split('?')[0]),
+    ).toEqual(['https://www.google.com/maps/search/']);
   });
 
   it('says an order confirmed with no request as the page does', async () => {
@@ -314,5 +352,81 @@ describe('the orders’ quick view, codes of today', () => {
     expect(read.api.customersCopy).not.toHaveBeenCalled();
     expect(read.api.productsCopy).not.toHaveBeenCalled();
     expect(read.api.staffCopy).not.toHaveBeenCalled();
+  });
+});
+
+describe('the quick view of an order whose day said has passed, or that was cancelled', () => {
+  it('marks it late where the company counts what it owes, and says a cancelled one’s reason first, with no delivery it never had', async () => {
+    const owed = { ...draft, state: 'confirmed' as const, request: null, deliverOn: '2026-01-05' };
+    const late = openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        listing(owed)(spied);
+        spied.getConfig.mockImplementation(async () => {
+          const doc = await original.getConfig();
+          return { ...doc, config: { ...doc.config, owedLate: true } };
+        });
+      },
+    });
+    await user.click(await numberOf(owed));
+    expect((await sheetOf(owed)).getByText(words.orders.late)).toBeTruthy();
+    late.unmount();
+
+    const stopped = {
+      ...draft,
+      state: 'cancelled' as const,
+      request: null,
+      cancelReason: 'Khách đổi ý',
+    };
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(stopped) });
+    await user.click(await numberOf(stopped));
+    const sheet = await sheetOf(stopped);
+    expect(sheet.getByText('Khách đổi ý')).toBeTruthy();
+    expect(sheet.queryByRole('heading', { name: words.orders.sentTitle })).toBeNull();
+  });
+});
+
+describe('the quick view of an order delivered in part', () => {
+  it('says under a picked line which of its figures are still to go', async () => {
+    const [line] = draft.lines;
+    const cell = (size: string, quantity: number) => ({ of: { size }, quantity });
+    const parted = {
+      ...draft,
+      state: 'confirmed' as const,
+      request: null,
+      lines: [
+        {
+          ...line,
+          quantity: 5,
+          picks: {
+            fields: [{ key: 'size', label: { vi: 'Cỡ', en: 'Size' } }],
+            cells: [cell('M', 3), cell('L', 2)],
+          },
+        },
+      ],
+      delivered: [
+        {
+          id: sent.request!.id,
+          number: sent.request!.number,
+          day: sent.request!.day,
+          lines: [
+            {
+              ...line,
+              quantity: 3,
+              picks: {
+                fields: [{ key: 'size', label: { vi: 'Cỡ', en: 'Size' } }],
+                cells: [cell('M', 3)],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(parted) });
+    await user.click(await numberOf(parted));
+
+    const [left] = words.orders.pickLeft.split('{{');
+    expect((await sheetOf(parted)).getByText((text) => text.includes(left.trim()))).toBeTruthy();
   });
 });

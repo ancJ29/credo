@@ -271,34 +271,6 @@ refuses "an update on a stack holding another prefix is refused, and appends not
   add_subject_param repo:bob@333/demo@444
 STACK_JSON=''
 
-echo "== the Slack alarm's two IDs go together, and an update keeps the stack's"
-described_slack() { # <workspace> <channel>, or nothing
-  jq -nc --arg w "${1:-}" --arg c "${2:-}" '{Stacks: [{StackName: "ridge", Parameters: (if $w == "" then [] else [{ParameterKey: "SlackWorkspaceId", ParameterValue: $w}, {ParameterKey: "SlackChannelId", ParameterValue: $c}] end)}]}'
-}
-slack_plan() { CREDO_SLACK_WORKSPACE_ID="$1" CREDO_SLACK_CHANNEL_ID="$2" slack_param_plan; }
-slack_add() { PARAMS='[]'; CREDO_SLACK_WORKSPACE_ID="$1" CREDO_SLACK_CHANNEL_ID="$2" add_slack_params; echo "$PARAMS"; }
-STACK_JSON=$(described_slack)
-refuses "a workspace ID without a channel ID is refused" "go together" slack_plan T01ABCDEF ''
-refuses "a channel ID without a workspace ID is refused" "go together" slack_plan '' C01ABCDEF
-check "neither ID on a stack that holds none adds nothing (the template's none)" default "$(slack_plan '' '')"
-check "  and appends no parameter" '[]' "$(slack_add '' '')"
-check "both IDs are set" set "$(slack_plan T01ABCDEF C01ABCDEF)"
-check "  and appended as given" '[{"ParameterKey":"SlackWorkspaceId","ParameterValue":"T01ABCDEF"},{"ParameterKey":"SlackChannelId","ParameterValue":"C01ABCDEF"}]' "$(slack_add T01ABCDEF C01ABCDEF)"
-check "none and none on a stack that holds none is set" '[{"ParameterKey":"SlackWorkspaceId","ParameterValue":"none"},{"ParameterKey":"SlackChannelId","ParameterValue":"none"}]' "$(slack_add none none)"
-STACK_JSON=$(described_slack T09OLDOLD C09OLDOLD)
-check "an update with no IDs keeps the stack's" previous "$(slack_plan '' '')"
-check "  as previous values" '[{"ParameterKey":"SlackWorkspaceId","UsePreviousValue":true},{"ParameterKey":"SlackChannelId","UsePreviousValue":true}]' "$(slack_add '' '')"
-check "an update with both IDs takes the new ones" '[{"ParameterKey":"SlackWorkspaceId","ParameterValue":"T01ABCDEF"},{"ParameterKey":"SlackChannelId","ParameterValue":"C01ABCDEF"}]' "$(slack_add T01ABCDEF C01ABCDEF)"
-refuses "an update with one ID is refused too" "go together" slack_add T01ABCDEF ''
-refuses "none for the workspace and a real channel ID is refused (no channel, silently)" "is none and the other is an ID" slack_plan none C01ABCDEF
-refuses "a real workspace ID and none for the channel is refused" "is none and the other is an ID" slack_plan T01ABCDEF none
-refuses "  and on an update, through the function that appends" "is none and the other is an ID" slack_add none C01ABCDEF
-check "none and none on a stack that holds a channel is set (the removal, which the guard then asks to take)" set "$(slack_plan none none)"
-slack_plan_creation() { CS_TYPE=CREATE slack_plan "$1" "$2"; }
-check "a creation takes no previous value, though a REVIEW_IN_PROGRESS stack lists the IDs" default "$(slack_plan_creation '' '')"
-check "  and an update does" previous "$(CS_TYPE=UPDATE slack_plan '' '')"
-STACK_JSON=''
-
 # trust_guard <template>: dies unless the deploy role's trust reads SubjectPrefix, not the repository
 # shellcheck disable=SC2016 # the template's literal text
 trust_guard() {
@@ -399,8 +371,10 @@ must() { jq -e "$3" "$1" >/dev/null || die "$2"; }
 # alone; the function sits in ridge's subnet under that group alone; the box admits the BFF's group on those
 # two ports, one rule each, and nothing but ssh from the endpoint's group besides.
 bff_network_guard() {
-  must "$1" "BffGroup does not send to c-storage's port and the activity log's writing port on the box's group alone, and https out for S3" \
-    '.Resources.BffGroup.Properties.SecurityGroupEgress == [{"IpProtocol":"tcp","FromPort":{"Ref":"BoxPort"},"ToPort":{"Ref":"BoxPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}},{"IpProtocol":"tcp","FromPort":{"Ref":"AuditPort"},"ToPort":{"Ref":"AuditPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}},{"IpProtocol":"tcp","FromPort":443,"ToPort":443,"CidrIp":"0.0.0.0/0","Description":"https to S3, the only route out"}]'
+  must "$1" "BffGroup does not send to c-storage's port and the activity log's writing port on the box's group alone" \
+    '.Resources.BffGroup.Properties.SecurityGroupEgress == [{"IpProtocol":"tcp","FromPort":{"Ref":"BoxPort"},"ToPort":{"Ref":"BoxPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}},{"IpProtocol":"tcp","FromPort":{"Ref":"AuditPort"},"ToPort":{"Ref":"AuditPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}}]'
+  must "$1" "the back end's role holds an S3 right" \
+    '[.Resources.BffRole.Properties.Policies[].PolicyDocument.Statement[] | .Action | tostring | select(test("s3:"))] == []'
   must "$1" "BffGroup admits traffic in" '.Resources.BffGroup.Properties.SecurityGroupIngress == null'
   must "$1" "the function is not in ridge's subnet under BffGroup alone" \
     '.Resources.Bff.Properties.VpcConfig == {"SubnetIds":[{"Ref":"Subnet"}],"SecurityGroupIds":[{"Fn::GetAtt":["BffGroup","GroupId"]}]}'
@@ -531,8 +505,10 @@ refuses "  a BFF group that sends the log's port to an address range is refused"
   bff_network_guard "$(mut '.Resources.BffGroup.Properties.SecurityGroupEgress[1] |= (del(.DestinationSecurityGroupId) | .CidrIp = "10.0.0.0/16")')"
 refuses "  a BFF group that lost the log's rule is refused" "writing port on the box's group alone" \
   bff_network_guard "$(mut '.Resources.BffGroup.Properties.SecurityGroupEgress |= .[0:1]')"
-refuses "  a BFF group that lost its https out to S3 is refused (the watch could not list the copy's bucket)" "https out for S3" \
-  bff_network_guard "$(mut '.Resources.BffGroup.Properties.SecurityGroupEgress |= .[0:2]')"
+refuses "  a BFF group that sends https out again is refused" "writing port on the box's group alone" \
+  bff_network_guard "$(mut '.Resources.BffGroup.Properties.SecurityGroupEgress += [{"IpProtocol":"tcp","FromPort":443,"ToPort":443,"CidrIp":"0.0.0.0/0"}]')"
+refuses "  a back end's role that may read the copy's bucket is refused" "back end's role holds an S3 right" \
+  bff_network_guard "$(mut '.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement += [{"Sid":"Read","Effect":"Allow","Action":"s3:ListBucket","Resource":"*"}]')"
 refuses "  a log rule on the box for the whole VPC is refused" "box's third rule" \
   bff_network_guard "$(mut '.Resources.BoxFromBffActivity.Properties |= (del(.SourceSecurityGroupId) | .CidrIp = "10.0.0.0/16")')"
 refuses "  a log rule on the box from another group is refused" "box's third rule" \
@@ -606,8 +582,9 @@ template_size_guard() { # <template...>: dies naming the first one over the limi
   done
 }
 passes "each template stack.sh sends is at most 51,200 bytes" template_size_guard "$OPS_DIR/env.yml" "$OPS_DIR/network.yml" "$OPS_DIR/github.yml"
-{ cat "$OPS_DIR/env.yml"; head -c 600 /dev/zero | tr '\0' 'x' | sed 's/^/# /'; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do head -c 600 /dev/zero | tr '\0' 'x' | sed 's/^/# /'; done; } >"$WORK/env-over.yml"
-refuses "  a template over the limit is refused, naming its size" "env-over.yml is 5" template_size_guard "$WORK/env-over.yml"
+# padded to one byte over, whatever env.yml's own size is
+{ cat "$OPS_DIR/env.yml"; head -c $((51201 - $(wc -c <"$OPS_DIR/env.yml"))) /dev/zero | tr '\0' '#'; } >"$WORK/env-over.yml"
+refuses "  a template over the limit is refused, naming its size" "env-over.yml is 51201 bytes" template_size_guard "$WORK/env-over.yml"
 passes "the deploy role holds exactly its actions (row 29)" deploy_role_guard "$WORK/env.json"
 refuses "  one more action (cloudformation:UpdateStack) is refused" "actions are not the wanted ones" \
   deploy_role_guard "$(mut '.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[0].Action = ["cloudformation:DescribeStacks","cloudformation:UpdateStack"]')"
@@ -740,15 +717,6 @@ box_port_guard() {
   grep -B2 '^ *add_param BoxPort' "$1" | grep -q '^ *add_param Env ' || die "BoxPort is not passed beside Env, on both paths"
 }
 passes "stack.sh passes BoxPort from the unit's port, on a creation and on an update" box_port_guard "$OPS_DIR/stack.sh"
-# slack_params_guard <stack.sh>: dies unless the env branch calls add_slack_params once, beside the BoxPort line and before the creation/update split
-# shellcheck disable=SC2016 # grep patterns, in single quotes
-slack_params_guard() {
-  [ "$(grep -c '^ *add_slack_params$' "$1" || true)" = 1 ] || die "stack.sh does not call add_slack_params once"
-  grep -B3 '^ *add_slack_params$' "$1" | grep -q '^ *add_param BoxPort ' || die "add_slack_params is not called beside BoxPort, before the creation and update paths split"
-}
-passes "stack.sh appends the Slack IDs once, before the creation and update paths split" slack_params_guard "$OPS_DIR/stack.sh"
-grep -v '^ *add_slack_params$' "$OPS_DIR/stack.sh" >"$WORK/stack-noslack.sh"
-refuses "  a stack.sh that forgets the Slack IDs is refused" "does not call add_slack_params once" slack_params_guard "$WORK/stack-noslack.sh"
 grep -v 'add_param BoxPort' "$OPS_DIR/stack.sh" >"$WORK/stack-noport.sh"
 refuses "  a stack.sh that forgets the port is refused" "does not pass BoxPort" box_port_guard "$WORK/stack-noport.sh"
 # audit_port_guard <stack.sh>: dies unless the env branch passes AuditPort once, from the log's unit's port, beside BoxPort
@@ -761,339 +729,6 @@ passes "stack.sh passes AuditPort from the log's unit's port, on a creation and 
 grep -v 'add_param AuditPort' "$OPS_DIR/stack.sh" >"$WORK/stack-noaudit.sh"
 refuses "  a stack.sh that forgets the log's port is refused" "does not pass AuditPort" audit_port_guard "$WORK/stack-noaudit.sh"
 check "the log's port is read from its unit, and is not the store's" "3184 3181" "$AUDIT_PORT $BOX_PORT"
-
-echo "== the watch (plan 2026-11-11-slack-alarm, step 2, and the lost-entry watch): five alarms to one topic, the channel behind two IDs and a deny-all guardrail"
-# watch_guard <template json>: dies naming what is wrong. Read from the parsed template, never grepped.
-# Each case below names the one mutation that must turn it red.
-# shellcheck disable=SC2016 # jq programs and the template's ${Env}, in single quotes
-watch_guard() {
-  local alarm
-  # row 1: each alarm sends its alarm and its return to normal to Alerts, and nowhere else
-  for alarm in AlarmCalls AlarmErrors AlarmRefusals AlarmBox AlarmLostEntry AlarmGate AlarmWatch AlarmWatchSilent; do
-    must "$1" "$alarm does not send its alarm to Alerts alone" \
-      ".Resources.$alarm.Properties.AlarmActions == [{\"Ref\":\"Alerts\"}]"
-    must "$1" "$alarm does not send its return to normal to Alerts alone" \
-      ".Resources.$alarm.Properties.OKActions == [{\"Ref\":\"Alerts\"}]"
-    must "$1" "$alarm sends something on missing data besides its own rule" \
-      ".Resources.$alarm.Properties.InsufficientDataActions == null"
-    must "$1" "$alarm is not an alarm on the watch's own topic and a condition-free resource" \
-      ".Resources.$alarm | .Type == \"AWS::CloudWatch::Alarm\" and .Condition == null"
-  done
-  # every alarm's whole rule, pinned: operator, threshold, period, evaluation periods, statistic, switched on, every datapoint counted
-  must "$1" "AlarmCalls, AlarmErrors, AlarmRefusals, AlarmLostEntry or AlarmGate is not Sum, 300 s, one period, threshold 1, at or above, switched on, every datapoint counted" \
-    '[.Resources.AlarmCalls, .Resources.AlarmErrors, .Resources.AlarmRefusals, .Resources.AlarmLostEntry, .Resources.AlarmGate] | all(.Properties | .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods)'
-  must "$1" "AlarmBox is not Maximum, 60 s, three periods, threshold 1, at or above, switched on, every datapoint counted" \
-    '.Resources.AlarmBox.Properties | .Statistic == "Maximum" and .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods'
-  must "$1" "a resource other than the seven alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
-    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmGate","AlarmLostEntry","AlarmRefusals","AlarmSignUp","AlarmStart","AlarmWatch","AlarmWatchSilent","AlertsChannel"]'
-  # row 2: the calls alarm reads the count of the back end's own "request completed" lines at 500 or above, in this stack's namespace;
-  # the gate alarm reads the count of the access log's 429s; a stack with no calls is no failure (the words the filters hold
-  # against what is written: call_words_guard)
-  must "$1" "BffCallErrorsFilter is not a filter on BffLogs that counts one for each \"request completed\" line answered at 500 or above, in this stack's own namespace" \
-    '.Resources.BffCallErrorsFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"request completed\" && $.res.statusCode >= 500 }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"CallsFailed","MetricValue":"1"}]'
-  must "$1" "AlarmCalls does not read the count BffCallErrorsFilter makes (Sum, 300 s, one period, threshold 1, at or above, no call failing counting as no failure)" \
-    '.Resources | .AlarmCalls.Properties as $a | .BffCallErrorsFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 300 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "GreaterThanOrEqualToThreshold" and $a.TreatMissingData == "notBreaching"'
-  must "$1" "ApiGateFilter is not a filter on ApiLogs that counts one for each access-log line whose status is 429, in this stack's own namespace" \
-    '.Resources.ApiGateFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"ApiLogs"} and .Properties.FilterPattern == "{ $.status = \"429\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"CallsRefusedAtGate","MetricValue":"1"}]'
-  must "$1" "AlarmGate does not read the count ApiGateFilter makes (Sum, 300 s, one period, threshold 1, at or above, no refusal counting as no failure)" \
-    '.Resources | .AlarmGate.Properties as $a | .ApiGateFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 300 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "GreaterThanOrEqualToThreshold" and $a.TreatMissingData == "notBreaching"'
-  # row 3: the errors and the refusals alarms read this stack's own function
-  must "$1" "AlarmErrors does not read this stack's function Errors" \
-    '.Resources.AlarmErrors.Properties | .Namespace == "AWS/Lambda" and .MetricName == "Errors" and .Dimensions == [{"Name":"FunctionName","Value":{"Ref":"Bff"}}] and .Statistic == "Sum" and .TreatMissingData == "notBreaching"'
-  must "$1" "AlarmRefusals does not read this stack's function Throttles" \
-    '.Resources.AlarmRefusals.Properties | .Namespace == "AWS/Lambda" and .MetricName == "Throttles" and .Dimensions == [{"Name":"FunctionName","Value":{"Ref":"Bff"}}] and .Statistic == "Sum" and .TreatMissingData == "notBreaching"'
-  # row 4: the box alarm reads this stack's own box, and a box reporting nothing for three minutes is down
-  must "$1" "AlarmBox does not read this stack's box StatusCheckFailed" \
-    '.Resources.AlarmBox.Properties | .Namespace == "AWS/EC2" and .MetricName == "StatusCheckFailed" and .Dimensions == [{"Name":"InstanceId","Value":{"Ref":"Box"}}]'
-  # case 19 of docs/plans/2026-11-18-ridge-night-stop.md: a stopped box reports nothing, and the alarm keeps its state through it
-  must "$1" "AlarmBox does not count three minutes of failed reports as down, or does not keep its state through missing data with the night on, and read it as down with the night off (a stopped box reports none)" \
-    '.Resources.AlarmBox.Properties | .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .TreatMissingData == {"Fn::If":["HasNight","ignore","breaching"]}'
-  # row 5: with no Slack IDs the topic and the five alarms stay, the channel and its role go
-  must "$1" "HasSlack is not both IDs given" \
-    '.Conditions.HasSlack == {"Fn::And":[{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackWorkspaceId"},"none"]}]},{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackChannelId"},"none"]}]}]}'
-  must "$1" "the topic is not made with no Slack IDs" '.Resources.Alerts | .Type == "AWS::SNS::Topic" and .Condition == null'
-  must "$1" "the channel and its role are not both held to HasSlack" \
-    '.Resources | (.AlertsChannel.Condition == "HasSlack") and (.AlertsChannelRole.Condition == "HasSlack") and ([.[] | select(.Condition == "HasSlack")] | length) == 2'
-  # row 6: the channel's role grants nothing, and the guardrail is the managed deny-all, not AWS's default
-  must "$1" "the channel's role holds a policy" \
-    '.Resources.AlertsChannelRole.Properties | .Policies == null and .ManagedPolicyArns == null'
-  must "$1" "the channel's guardrail is not AWS's deny-all alone (unset is AdministratorAccess)" \
-    '.Resources.AlertsChannel.Properties.GuardrailPolicies == [{"Fn::Sub":"arn:${AWS::Partition}:iam::aws:policy/AWSDenyAll"}]'
-  must "$1" "the channel logs errors" '.Resources.AlertsChannel.Properties.LoggingLevel == "ERROR"'
-  must "$1" "the channel's role is not the channel's own, or the channel does not read the topic" \
-    '.Resources.AlertsChannel.Properties | .IamRoleArn == {"Fn::GetAtt":["AlertsChannelRole","Arn"]} and .SnsTopicArns == [{"Ref":"Alerts"}]'
-  # row 7: both IDs are parameters defaulting to none; the channel reads them by Ref; a typed name fails the pattern
-  must "$1" "a Slack ID does not default to none" \
-    '.Parameters | .SlackWorkspaceId.Default == "none" and .SlackChannelId.Default == "none"'
-  must "$1" "the channel does not read both IDs from the parameters" \
-    '.Resources.AlertsChannel.Properties | .SlackWorkspaceId == {"Ref":"SlackWorkspaceId"} and .SlackChannelId == {"Ref":"SlackChannelId"}'
-  must "$1" "an ID's pattern admits a channel's typed name, or refuses an ID or none" \
-    '.Parameters as $p | ($p.SlackChannelId.AllowedPattern as $c | ($p.SlackWorkspaceId.AllowedPattern) as $w | ("alerts-ridge" | test($c) | not) and ("C01ABCDEF" | test($c)) and ("none" | test($c)) and ("my-workspace" | test($w) | not) and ("T01ABCDEF" | test($w)) and ("none" | test($w)))'
-  # the lost-entry watch: the filter counts the function's own log lines that say an entry was lost, by the line's msg; the
-  # alarm reads that count (the words the filter holds against the back end's: lost_entry_words_guard)
-  must "$1" "BffLostEntryFilter is not a filter on BffLogs that counts one for each line whose msg is one of the two lost-entry messages, in this stack's own namespace" \
-    '.Resources.BffLostEntryFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"audit entry lost\" || $.msg = \"audit entry lost: the log is not configured\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"AuditEntriesLost","MetricValue":"1"}]'
-  must "$1" "AlarmLostEntry does not read the count BffLostEntryFilter makes (Sum, 300 s, one period, threshold 1, at or above, no entry lost counting as no failure)" \
-    '.Resources | .AlarmLostEntry.Properties as $a | .BffLostEntryFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 300 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "GreaterThanOrEqualToThreshold" and $a.TreatMissingData == "notBreaching"'
-  # the sign-up watch: the filter counts the one fixed line the sign-up route logs, by its msg; the alarm reads that count over
-  # one minute and sends its alarm alone (no return to normal), its text holding nothing of the company (the words the filter
-  # holds against the back end's: sign_up_words_guard)
-  must "$1" "BffSignUpFilter is not a filter on BffLogs that counts one for each line whose msg is the sign-up line, in this stack's own namespace" \
-    '.Resources.BffSignUpFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"company asks to start\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"SignUpsSent","MetricValue":"1"}]'
-  must "$1" "AlarmSignUp does not read the count BffSignUpFilter makes (Sum, 60 s, one period, threshold 1, at or above, no sign-up counting as no failure)" \
-    '.Resources | .AlarmSignUp.Properties as $a | .BffSignUpFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 60 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "GreaterThanOrEqualToThreshold" and $a.TreatMissingData == "notBreaching" and (.AlarmSignUp | .Type == "AWS::CloudWatch::Alarm" and .Condition == null) and ($a.DatapointsToAlarm // $a.EvaluationPeriods) == 1 and ($a.ActionsEnabled | . == null or . == true)'
-  must "$1" "AlarmSignUp does not send its alarm to Alerts alone, with no return to normal and nothing on missing data" \
-    '.Resources.AlarmSignUp.Properties | .AlarmActions == [{"Ref":"Alerts"}] and .OKActions == null and .InsufficientDataActions == null'
-  must "$1" "AlarmSignUp's text holds more than the fixed words (a name, a code or a phone cannot reach it: it is a template string with the environment's name alone)" \
-    '.Resources.AlarmSignUp.Properties.AlarmDescription["Fn::Sub"] | test("\\$\\{[^E]") | not'
-  # the watch of the copy and the two disks (piece watch-copy; bff/src/watch.ts): the back end's own function is handed a `watch` event
-  # every 10 minutes by the scheduler, writes `watch` once a run and `watch fault` once a fault; the first is read for a silence, the
-  # second for a fault (the words the filters hold against the back end's: watch_words_guard)
-  must "$1" "WatchFaultFilter is not a filter on BffLogs that counts one for each line whose msg is watch fault, in this stack's own namespace" \
-    '.Resources.WatchFaultFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"watch fault\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"WatchFaults","MetricValue":"1"}]'
-  must "$1" "AlarmWatch does not read the count WatchFaultFilter makes (Sum, 600 s, one period, threshold 1, at or above, no fault counting as no failure)" \
-    '.Resources | .AlarmWatch.Properties as $a | .WatchFaultFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 600 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "GreaterThanOrEqualToThreshold" and $a.TreatMissingData == "notBreaching" and (.AlarmWatch.Properties.DatapointsToAlarm // 1) == 1'
-  must "$1" "WatchRanFilter is not a filter on BffLogs that counts one for each line whose msg is watch, in this stack's own namespace" \
-    '.Resources.WatchRanFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"watch\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"WatchRan","MetricValue":"1"}]'
-  must "$1" "AlarmWatchSilent does not read the count WatchRanFilter makes (Sum over 30 minutes, below 1, a silence breaching, and ignored with the night on)" \
-    '.Resources | .AlarmWatchSilent.Properties as $a | .WatchRanFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 1800 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "LessThanThreshold" and $a.TreatMissingData == {"Fn::If":["HasNight","ignore","breaching"]}'
-  must "$1" "AlarmWatch's text does not send the human to ops/check.sh, or AlarmWatchSilent's does not say the watch is silent" \
-    '.Resources | (.AlarmWatch.Properties.AlarmDescription["Fn::Sub"] | contains("the watch found a fault: run ops/check.sh ${Env}")) and (.AlarmWatchSilent.Properties.AlarmDescription["Fn::Sub"] | contains("the watch has gone silent"))'
-  must "$1" "the watch's schedule is not every 10 minutes (9:00 to 21:50 +07 with the night on), in UTC, at the minute, once, with no retry, calling this stack's function with the copy's bucket and the two full-copy folders" \
-    '.Resources.WatchSchedule | .Type == "AWS::Scheduler::Schedule" and .Condition == null and .Properties.ScheduleExpression == {"Fn::If":["HasNight","cron(*/10 2-14 * * ? *)","rate(10 minutes)"]} and .Properties.ScheduleExpressionTimezone == "UTC" and .Properties.FlexibleTimeWindow == {"Mode":"OFF"} and .Properties.State == "ENABLED" and .Properties.Target == {"Arn":{"Fn::GetAtt":["Bff","Arn"]},"RoleArn":{"Fn::GetAtt":["WatchRole","Arn"]},"RetryPolicy":{"MaximumRetryAttempts":0},"Input":{"Fn::Sub":"{\"watch\":{\"bucket\":\"${CopyBucket}\",\"prefixes\":[\"Box/records/0009/\",\"Box/activity/0009/\"]}}"}}'
-  must "$1" "the watch's role does not hold the one action, lambda:InvokeFunction, on this stack's function alone, for the scheduler of this account alone" \
-    '.Resources.WatchRole.Properties | (.Policies | length) == 1 and .Policies[0].PolicyDocument.Statement == [{"Sid":"InvokeTheBackEndAlone","Effect":"Allow","Action":"lambda:InvokeFunction","Resource":{"Fn::GetAtt":["Bff","Arn"]}}] and .AssumeRolePolicyDocument.Statement[0].Principal == {"Service":"scheduler.amazonaws.com"} and .AssumeRolePolicyDocument.Statement[0].Condition == {"StringEquals":{"aws:SourceAccount":{"Ref":"AWS::AccountId"}}}'
-  must "$1" "the back end's role does not hold s3:ListBucket on the copy's bucket alone, limited to the two folders of full copies (no read of an object)" \
-    '[.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "ListFullCopies")] == [{"Sid":"ListFullCopies","Effect":"Allow","Action":"s3:ListBucket","Resource":{"Fn::GetAtt":["CopyBucket","Arn"]},"Condition":{"StringEquals":{"s3:prefix":["Box/records/0009/","Box/activity/0009/"]}}}] and ([.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement[] | .Action | tostring | select(test("s3:"))] | length) == 1'
-  # row 10: each alarm's description says in plain words which environment and what failed
-  must "$1" "an alarm's description does not name the environment and what failed" \
-    '[.Resources | to_entries[] | select(.key | startswith("Alarm")) | {k: .key, d: (.value.Properties.AlarmDescription["Fn::Sub"] // "")}] | map(select(.d | contains("${Env}"))) | map({(.k): .d}) | add | (.AlarmCalls | contains("calls are failing inside")) and (.AlarmGate | contains("front gate refused calls")) and (.AlarmErrors | contains("back end is failing")) and (.AlarmRefusals | contains("refusing work")) and (.AlarmBox | contains("box is down")) and (.AlarmLostEntry | contains("an entry was lost")) and (.AlarmSignUp | contains("a company asks to start"))'
-}
-passes "the watch: the alarms to one topic, the channel behind two IDs, nothing granted" watch_guard "$WORK/env.json"
-refuses "  an alarm that sends to a second topic is refused (row 1)" "AlarmErrors does not send its alarm to Alerts alone" \
-  watch_guard "$(mut '.Resources.AlarmErrors.Properties.AlarmActions += [{"Ref":"Other"}]')"
-refuses "  an alarm with no return to normal is refused (row 1)" "AlarmBox does not send its return to normal" \
-  watch_guard "$(mut 'del(.Resources.AlarmBox.Properties.OKActions)')"
-refuses "  a resource beyond the seven alarms, the start alarm and the channel acting on the topic is refused (row 1)" "a resource other than the seven alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
-  watch_guard "$(mut '.Resources.Extra = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
-refuses "  a calls alarm on another metric than the filter's is refused (row 2)" "AlarmCalls does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmCalls.Properties.MetricName = "5xx"')"
-refuses "  a calls alarm that reads the door's own 5xx again is refused (row 2)" "AlarmCalls does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmCalls.Properties.Dimensions = [{"Name":"ApiId","Value":{"Ref":"Api"}}]')"
-refuses "  a calls alarm that counts no calls as a failure is refused (row 2)" "AlarmCalls does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmCalls.Properties.TreatMissingData = "breaching"')"
-refuses "  a calls filter on another group is refused (row 2)" "BffCallErrorsFilter is not a filter on BffLogs" \
-  watch_guard "$(mut '.Resources.BffCallErrorsFilter.Properties.LogGroupName = {"Ref":"ApiLogs"}')"
-refuses "  a calls filter that counts a status under 500 is refused (row 2)" "BffCallErrorsFilter is not a filter on BffLogs" \
-  watch_guard "$(mut '.Resources.BffCallErrorsFilter.Properties.FilterPattern = "{ $.msg = \"request completed\" && $.res.statusCode >= 400 }"')"
-refuses "  a gate filter on the function's group is refused (row 2)" "ApiGateFilter is not a filter on ApiLogs" \
-  watch_guard "$(mut '.Resources.ApiGateFilter.Properties.LogGroupName = {"Ref":"BffLogs"}')"
-refuses "  a gate filter that counts a 500 is refused (row 2)" "ApiGateFilter is not a filter on ApiLogs" \
-  watch_guard "$(mut '.Resources.ApiGateFilter.Properties.FilterPattern = "{ $.status = \"500\" }"')"
-refuses "  a gate alarm on another metric than the filter's is refused (row 2)" "AlarmGate does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmGate.Properties.MetricName = "Other"')"
-refuses "  a gate alarm that counts no refusal as a failure is refused (row 2)" "AlarmGate does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmGate.Properties.TreatMissingData = "breaching"')"
-refuses "  a gate alarm that sends to a second topic is refused (row 2)" "AlarmGate does not send its alarm to Alerts alone" \
-  watch_guard "$(mut '.Resources.AlarmGate.Properties.AlarmActions += [{"Ref":"Other"}]')"
-refuses "  an errors alarm on another function is refused (row 3)" "AlarmErrors does not read this stack's function" \
-  watch_guard "$(mut '.Resources.AlarmErrors.Properties.Dimensions[0].Value = "other-function"')"
-refuses "  a refusals alarm on the wrong metric is refused (row 3)" "AlarmRefusals does not read this stack's function" \
-  watch_guard "$(mut '.Resources.AlarmRefusals.Properties.MetricName = "Errors"')"
-refuses "  a box alarm on another instance is refused (row 4)" "AlarmBox does not read this stack's box" \
-  watch_guard "$(mut '.Resources.AlarmBox.Properties.Dimensions[0].Value = "i-0123456789abcdef0"')"
-refuses "  a box alarm that reads missing data as normal is refused (row 4)" "AlarmBox does not count three minutes" \
-  watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = "notBreaching"')"
-refuses "  a box alarm that reads missing data as down even with the night on, so each night's stop sends a message, is refused (case 19)" "keep its state through missing data" \
-  watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = "breaching"')"
-refuses "  a box alarm that ignores missing data even with the night off, so a box stopped or gone raises nothing, is refused (case 19)" "keep its state through missing data" \
-  watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = {"Fn::If":["HasNight","ignore","ignore"]}')"
-refuses "  a box alarm that reads missing data as down with the night on and off both, is refused (case 19)" "keep its state through missing data" \
-  watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = {"Fn::If":["HasNight","breaching","breaching"]}')"
-refuses "  an extra resource beside the start alarm acting on the topic is refused" "the start alarm and the channel acts on Alerts" \
-  watch_guard "$(mut '.Resources.AlarmNight2 = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
-refuses "  a channel made with no Slack IDs is refused (row 5)" "the channel and its role are not both held to HasSlack" \
-  watch_guard "$(mut 'del(.Resources.AlertsChannel.Condition)')"
-refuses "  a topic that waits for the IDs is refused (row 5)" "the topic is not made with no Slack IDs" \
-  watch_guard "$(mut '.Resources.Alerts.Condition = "HasSlack"')"
-refuses "  a condition that wants one ID only is refused (row 5)" "HasSlack is not both IDs given" \
-  watch_guard "$(mut '.Conditions.HasSlack = {"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackChannelId"},"none"]}]}')"
-refuses "  a channel role with a policy is refused (row 6)" "the channel's role holds a policy" \
-  watch_guard "$(mut '.Resources.AlertsChannelRole.Properties.ManagedPolicyArns = ["arn:aws:iam::aws:policy/ReadOnlyAccess"]')"
-refuses "  a channel with no guardrail (AWS then applies AdministratorAccess) is refused (row 6)" "the channel's guardrail is not AWS's deny-all" \
-  watch_guard "$(mut 'del(.Resources.AlertsChannel.Properties.GuardrailPolicies)')"
-refuses "  AdministratorAccess as the guardrail is refused (row 6)" "the channel's guardrail is not AWS's deny-all" \
-  watch_guard "$(mut '.Resources.AlertsChannel.Properties.GuardrailPolicies = ["arn:aws:iam::aws:policy/AdministratorAccess"]')"
-refuses "  a Slack ID with a real-looking default is refused (row 7)" "a Slack ID does not default to none" \
-  watch_guard "$(mut '.Parameters.SlackChannelId.Default = "C01ABCDEF"')"
-refuses "  a channel with its ID written in is refused (row 7)" "the channel does not read both IDs from the parameters" \
-  watch_guard "$(mut '.Resources.AlertsChannel.Properties.SlackChannelId = "C01ABCDEF"')"
-refuses "  a channel ID pattern that admits a typed name is refused (row 7)" "admits a channel's typed name" \
-  watch_guard "$(mut '.Parameters.SlackChannelId.AllowedPattern = "^(none|[A-Za-z0-9-]+)$"')"
-refuses "  an alarm description that names no environment is refused (row 10)" "an alarm's description does not name the environment" \
-  watch_guard "$(mut '.Resources.AlarmCalls.Properties.AlarmDescription = {"Fn::Sub":"the app'"'"'s calls are failing."}')"
-# shellcheck disable=SC2016 # the template's ${Env}, in single quotes
-refuses "  an alarm description that says nothing of what failed is refused (row 10)" "an alarm's description does not name the environment" \
-  watch_guard "$(mut '.Resources.AlarmBox.Properties.AlarmDescription = {"Fn::Sub":"${Env}: an alarm."}')"
-
-refuses "  a lost-entry filter on another group is refused" "BffLostEntryFilter is not a filter on BffLogs" \
-  watch_guard "$(mut '.Resources.BffLostEntryFilter.Properties.LogGroupName = {"Ref":"ApiLogs"}')"
-refuses "  a lost-entry filter that counts a loose word is refused" "BffLostEntryFilter is not a filter on BffLogs" \
-  watch_guard "$(mut '.Resources.BffLostEntryFilter.Properties.FilterPattern = "lost"')"
-refuses "  a lost-entry filter that drops the unconfigured line is refused" "BffLostEntryFilter is not a filter on BffLogs" \
-  watch_guard "$(mut '.Resources.BffLostEntryFilter.Properties.FilterPattern = "{ $.msg = \"audit entry lost\" }"')"
-refuses "  a lost-entry alarm on another metric than the filter's is refused" "AlarmLostEntry does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmLostEntry.Properties.MetricName = "Other"')"
-refuses "  a lost-entry alarm that counts no lost entry as a failure is refused" "AlarmLostEntry does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmLostEntry.Properties.TreatMissingData = "breaching"')"
-refuses "  a lost-entry alarm that sends to a second topic is refused" "AlarmLostEntry does not send its alarm to Alerts alone" \
-  watch_guard "$(mut '.Resources.AlarmLostEntry.Properties.AlarmActions += [{"Ref":"Other"}]')"
-refuses "  a sign-up filter on another group is refused" "BffSignUpFilter is not a filter on BffLogs" \
-  watch_guard "$(mut '.Resources.BffSignUpFilter.Properties.LogGroupName = {"Ref":"ApiLogs"}')"
-refuses "  a sign-up filter that counts a loose word is refused" "BffSignUpFilter is not a filter on BffLogs" \
-  watch_guard "$(mut '.Resources.BffSignUpFilter.Properties.FilterPattern = "company"')"
-refuses "  a sign-up alarm on another metric than the filter's is refused" "AlarmSignUp does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.MetricName = "Other"')"
-refuses "  a sign-up alarm that counts no sign-up as a failure is refused" "AlarmSignUp does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.TreatMissingData = "breaching"')"
-refuses "  a sign-up alarm over five minutes, which would wait longer to tell, is refused" "AlarmSignUp does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.Period = 300')"
-refuses "  a sign-up alarm that also sends its return to normal is refused" "AlarmSignUp does not send its alarm to Alerts alone" \
-  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.OKActions = [{"Ref":"Alerts"}]')"
-refuses "  a sign-up alarm that sends to a second topic is refused" "AlarmSignUp does not send its alarm to Alerts alone" \
-  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.AlarmActions += [{"Ref":"Other"}]')"
-# shellcheck disable=SC2016 # the template's ${Env}, in single quotes
-refuses "  a sign-up alarm whose text takes in another substitution is refused" "AlarmSignUp's text holds more than the fixed words" \
-  watch_guard "$(mut '.Resources.AlarmSignUp.Properties.AlarmDescription = {"Fn::Sub":"${Env}: ${Name} asks to start."}')"
-refuses "  an alarm with its actions switched off is refused (the four Sum alarms)" "is not Sum, 300 s" \
-  watch_guard "$(mut '.Resources.AlarmCalls.Properties.ActionsEnabled = false')"
-refuses "  a box alarm that a failed check never fires (above, not at or above, 1) is refused" "AlarmBox is not Maximum, 60 s" \
-  watch_guard "$(mut '.Resources.AlarmBox.Properties.ComparisonOperator = "GreaterThanThreshold"')"
-refuses "  an errors alarm with a threshold of 1000 is refused" "is not Sum, 300 s" \
-  watch_guard "$(mut '.Resources.AlarmErrors.Properties.Threshold = 1000')"
-refuses "  an errors alarm over a day is refused" "is not Sum, 300 s" \
-  watch_guard "$(mut '.Resources.AlarmErrors.Properties.Period = 86400')"
-refuses "  a refusals alarm that fires below its threshold is refused" "is not Sum, 300 s" \
-  watch_guard "$(mut '.Resources.AlarmRefusals.Properties.ComparisonOperator = "LessThanThreshold"')"
-refuses "  a calls alarm that wants five datapoints is refused" "is not Sum, 300 s" \
-  watch_guard "$(mut '.Resources.AlarmCalls.Properties.DatapointsToAlarm = 5')"
-refuses "  a box alarm with its actions switched off is refused" "AlarmBox is not Maximum, 60 s" \
-  watch_guard "$(mut '.Resources.AlarmBox.Properties.ActionsEnabled = false')"
-refuses "  a watch fault filter that counts a loose word is refused" "WatchFaultFilter is not a filter on BffLogs" \
-  watch_guard "$(mut '.Resources.WatchFaultFilter.Properties.FilterPattern = "fault"')"
-refuses "  a watch alarm that counts no fault as a failure is refused" "AlarmWatch does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmWatch.Properties.TreatMissingData = "breaching"')"
-refuses "  a watch alarm over an hour, which would wait longer to tell, is refused" "AlarmWatch does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmWatch.Properties.Period = 3600')"
-refuses "  a silence alarm that does not breach on a silence is refused" "AlarmWatchSilent does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmWatchSilent.Properties.TreatMissingData = "notBreaching"')"
-refuses "  a silence alarm that fires above its threshold is refused" "AlarmWatchSilent does not read the count" \
-  watch_guard "$(mut '.Resources.AlarmWatchSilent.Properties.ComparisonOperator = "GreaterThanOrEqualToThreshold"')"
-refuses "  a silence filter that counts the fault lines too is refused" "WatchRanFilter is not a filter on BffLogs" \
-  watch_guard "$(mut '.Resources.WatchRanFilter.Properties.FilterPattern = "{ $.msg = \"watch*\" }"')"
-refuses "  a watch alarm that sends to a second topic is refused" "AlarmWatchSilent does not send its alarm to Alerts alone" \
-  watch_guard "$(mut '.Resources.AlarmWatchSilent.Properties.AlarmActions += [{"Ref":"Other"}]')"
-refuses "  a schedule every minute, which would read the copy's listing 10 times as often, is refused" "the watch's schedule is not every 10 minutes" \
-  watch_guard "$(mut '.Resources.WatchSchedule.Properties.ScheduleExpression = "rate(1 minute)"')"
-refuses "  a schedule that retries a watch that failed is refused" "the watch's schedule is not every 10 minutes" \
-  watch_guard "$(mut 'del(.Resources.WatchSchedule.Properties.Target.RetryPolicy)')"
-refuses "  a watch role that may invoke any function is refused" "the watch's role does not hold the one action" \
-  watch_guard "$(mut '.Resources.WatchRole.Properties.Policies[0].PolicyDocument.Statement[0].Resource = "*"')"
-refuses "  a back end's role that may list the whole bucket is refused" "the back end's role does not hold s3:ListBucket" \
-  watch_guard "$(mut 'del(.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "ListFullCopies") | .Condition)')"
-refuses "  a back end's role that may also read the copy's objects is refused" "the back end's role does not hold s3:ListBucket" \
-  watch_guard "$(mut '.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement += [{"Sid":"Read","Effect":"Allow","Action":"s3:GetObject","Resource":"*"}]')"
-# the words the filter counts are the words the back end logs: the product is asked for its lost-entry messages (node, as
-# the demo's mapping is), each one a message the filter's pattern holds, and each message the pattern holds one the
-# product logs. lost_entry_words_guard <template json> <the product's messages, one a line>
-lost_entry_words_guard() {
-  local logged held
-  logged=$(printf '%s\n' "$2" | grep '^audit entry lost' | sort | tr '\n' '|' || true)
-  held=$(jq -r '.Resources.BffLostEntryFilter.Properties.FilterPattern' "$1" | grep -o '"[^"]*"' | tr -d '"' | sort | tr '\n' '|')
-  [ -n "$logged" ] || die "the back end logs no 'audit entry lost' message (the filter's words have nothing to be held to)"
-  [ "$logged" = "$held" ] || die "the lost-entry filter's words ($held) are not the words the back end logs ($logged)"
-}
-lost_words=$(cd "$REPO_DIR/bff" && node --import tsx -e "import('./src/audit.ts').then((m) => console.log(Object.values(m.LOST_ENTRY_MESSAGES).join('\n')))")
-passes "the lost-entry filter counts the words the back end logs, and no others" lost_entry_words_guard "$WORK/env.json" "$lost_words"
-refuses "  a back end that logs another word for a lost entry is refused" "are not the words the back end logs" \
-  lost_entry_words_guard "$WORK/env.json" "${lost_words%$'\n'*}"$'\n'"audit entry missed"
-refuses "  a back end that logs no lost entry at all is refused" "logs no 'audit entry lost' message" \
-  lost_entry_words_guard "$WORK/env.json" "nothing is lost"
-refuses "  a filter that counts a word the back end does not log is refused" "are not the words the back end logs" \
-  lost_entry_words_guard "$(mut '.Resources.BffLostEntryFilter.Properties.FilterPattern = "{ $.msg = \"audit entry lost\" || $.msg = \"audit entry lost: the log is not configured\" || $.msg = \"audit entry gone\" }"')" "$lost_words"
-
-# the sign-up line has two homes as the lost entry's has: the back end's one fixed message (bff/src/sign-up-log.ts) and the
-# stack's filter. sign_up_words_guard <template json> <the product's message>
-sign_up_words_guard() {
-  local held
-  held=$(jq -r '.Resources.BffSignUpFilter.Properties.FilterPattern' "$1" | grep -o '"[^"]*"' | tr -d '"' | tr '\n' '|')
-  [ -n "$2" ] || die "the back end logs no sign-up message (the filter's word has nothing to be held to)"
-  [ "$2|" = "$held" ] || die "the sign-up filter's words ($held) are not the words the back end logs ($2|)"
-}
-sign_up_words=$(cd "$REPO_DIR/bff" && node --import tsx -e "import('./src/sign-up-log.ts').then((m) => console.log(m.SIGN_UP_LOG_MESSAGE))")
-passes "the sign-up filter counts the words the back end logs, and no others" sign_up_words_guard "$WORK/env.json" "$sign_up_words"
-refuses "  a back end that logs another word for a sign-up is refused" "are not the words the back end logs" \
-  sign_up_words_guard "$WORK/env.json" "company wants to start"
-refuses "  a back end that logs no sign-up message at all is refused" "logs no sign-up message" \
-  sign_up_words_guard "$WORK/env.json" ""
-refuses "  a sign-up filter that counts a word the back end does not log is refused" "are not the words the back end logs" \
-  sign_up_words_guard "$(mut '.Resources.BffSignUpFilter.Properties.FilterPattern = "{ $.msg = \"company asks to start\" || $.msg = \"company left\" }"')" "$sign_up_words"
-
-# the calls' two filters read words two other places write: the back end's "request completed" line (Fastify's own, with its
-# status in res.statusCode and the message `request completed`) and the access log's format (ApiStage: status a string). The
-# back end is run for one call and its line read; the stage's format is read from the template. call_words_guard <template
-# json> <the line the back end wrote for one call>
-call_words_guard() {
-  local msg status fmt
-  msg=$(printf '%s' "$2" | jq -r '.msg // empty') || die "the back end's line is not JSON"
-  status=$(printf '%s' "$2" | jq -r '.res.statusCode // empty')
-  [ "$msg" = "request completed" ] || die "the back end's call line says '$msg', not the words the calls filter counts (request completed)"
-  [ -n "$status" ] || die "the back end's call line holds no res.statusCode (the calls filter reads it)"
-  jq -e '.Resources.BffCallErrorsFilter.Properties.FilterPattern | contains("$.msg = \"request completed\"") and contains("$.res.statusCode >= 500")' "$1" >/dev/null ||
-    die "the calls filter does not read msg and res.statusCode of the back end's line"
-  fmt=$(jq -r '.Resources.ApiStage.Properties.AccessLogSettings.Format' "$1")
-  printf '%s' "$fmt" | jq -e '.status == "$context.status"' >/dev/null || die "the access log's format does not write status as a string of its own (the gate filter reads $.status)"
-}
-call_line=$(cd "$REPO_DIR/bff" && node --import tsx -e "
-import('./src/app.ts').then(async (m) => {
-  const lines = [];
-  const app = m.buildApp({ storage: { getRecord: async () => null }, now: () => 0, origin: 'http://localhost', serviceKey: 'k', logger: { level: 'info', stream: { write: (l) => lines.push(l) } } });
-  await app.inject({ method: 'GET', url: '/nothing-here' });
-  console.log(lines.find((l) => JSON.parse(l).msg === 'request completed'));
-})")
-passes "the calls filters count the words the back end and the access log write, and no others" call_words_guard "$WORK/env.json" "$call_line"
-refuses "  a back end that words its finished call another way is refused" "not the words the calls filter counts" \
-  call_words_guard "$WORK/env.json" '{"msg":"call finished","res":{"statusCode":200}}'
-refuses "  a back end that leaves the status out of its call line is refused" "holds no res.statusCode" \
-  call_words_guard "$WORK/env.json" '{"msg":"request completed"}'
-refuses "  a calls filter that reads another field than the back end's is refused" "does not read msg and res.statusCode" \
-  call_words_guard "$(mut '.Resources.BffCallErrorsFilter.Properties.FilterPattern = "{ $.msg = \"request completed\" && $.status >= 500 }"')" "$call_line"
-# shellcheck disable=SC2016 # the template's $context, in single quotes
-refuses "  an access log that writes no status of its own is refused" "does not write status" \
-  call_words_guard "$(mut '.Resources.ApiStage.Properties.AccessLogSettings.Format = "{\"code\":\"$context.status\"}"')" "$call_line"
-
-# the watch's two lines have two homes as the lost entry's have: the back end's `msg` of each line a run writes (bff/src/watch.ts) and
-# the stack's two filters. watch_words_guard <template json> <the messages the product wrote for one run with a fault, one a line>
-watch_words_guard() {
-  local logged held
-  logged=$(printf '%s\n' "$2" | sort -u | tr '\n' '|')
-  held=$(jq -r '.Resources.WatchRanFilter.Properties.FilterPattern, .Resources.WatchFaultFilter.Properties.FilterPattern' "$1" | grep -o '"[^"]*"' | tr -d '"' | sort | tr '\n' '|')
-  [ "$logged" != "|" ] || die "the back end's watch logs nothing (the filters' words have nothing to be held to)"
-  [ "$logged" = "$held" ] || die "the watch filters' words ($held) are not the words the back end logs ($logged)"
-}
-watch_words=$(cd "$REPO_DIR/bff" && node --import tsx -e "
-import('./src/watch.ts').then(async (m) => {
-  const msgs = [];
-  await m.runWatch({ watch: { bucket: 'b', prefixes: ['x/y/'] } }, { status: async () => { throw new Error('down'); }, keys: null, fetch, now: () => 0, log: (l) => msgs.push(l.msg) });
-  console.log(msgs.join('\n'));
-})")
-passes "the watch filters count the words the back end logs, and no others" watch_words_guard "$WORK/env.json" "$watch_words"
-refuses "  a back end that logs another word for a watch fault is refused" "are not the words the back end logs" \
-  watch_words_guard "$WORK/env.json" "watch"$'\n'"watch trouble"
-refuses "  a back end that logs nothing is refused" "logs nothing" \
-  watch_words_guard "$WORK/env.json" ""
-refuses "  a fault filter that counts a word the back end does not log is refused" "are not the words the back end logs" \
-  watch_words_guard "$(mut '.Resources.WatchFaultFilter.Properties.FilterPattern = "{ $.msg = \"watch fault\" || $.msg = \"watch bad\" }"')" "$watch_words"
 
 # the function's limit has two homes, shared's FUNCTION_LIMIT_MS (the back end's budget and the app's wait are cut from it)
 # and the stack's Timeout in seconds: the product is asked for the first, the template read for the second.
@@ -1185,12 +820,12 @@ adds_and_one_modify() {
 }
 passes "layer four's change set is adds and a Modify of DeployRole in place, and the guard passes" \
   adds_and_one_modify "$OPS_DIR/testdata/changeset-app.json" "$WORK/env.json"
-passes "  a later piece's resource in the template leaves it alone (the watch's topic, any other)" \
+passes "  a later piece's resource in the template leaves it alone" \
   adds_and_one_modify "$OPS_DIR/testdata/changeset-app.json" "$(mut '.Resources.Extra = {"Type":"AWS::SNS::Topic"}')"
 refuses "  a layer-four resource the template lost is refused" "the template lacks layer four's 'UiRewrite'" \
   adds_and_one_modify "$OPS_DIR/testdata/changeset-app.json" "$(mut 'del(.Resources.UiRewrite)')"
 refuses "  a change set that adds a resource beyond layer four's is refused" "not layer four's own" \
-  adds_and_one_modify "$(jq -c '.Changes += [{"Type":"Resource","ResourceChange":{"Action":"Add","LogicalResourceId":"Alerts","ResourceType":"AWS::SNS::Topic","Scope":[],"Details":[]}}]' "$OPS_DIR/testdata/changeset-app.json" >"$WORK/cs-alerts.json"; echo "$WORK/cs-alerts.json")" "$WORK/env.json"
+  adds_and_one_modify "$(jq -c '.Changes += [{"Type":"Resource","ResourceChange":{"Action":"Add","LogicalResourceId":"Extra","ResourceType":"AWS::SNS::Topic","Scope":[],"Details":[]}}]' "$OPS_DIR/testdata/changeset-app.json" >"$WORK/cs-alerts.json"; echo "$WORK/cs-alerts.json")" "$WORK/env.json"
 refuses "  a box that would be replaced is not that update" "not a Modify of DeployRole in place" \
   adds_and_one_modify "$(jq -c '.Changes += [{"Type":"Resource","ResourceChange":{"Action":"Modify","LogicalResourceId":"Box","ResourceType":"AWS::EC2::Instance","Replacement":"True","Scope":["Properties"],"Details":[]}}]' "$OPS_DIR/testdata/changeset-app.json" >"$WORK/cs-box.json"; echo "$WORK/cs-box.json")" "$WORK/env.json"
 
@@ -1495,17 +1130,17 @@ refuses "  a role that names a box of its own beside the two is refused" "names 
 }
 deploy_refusals
 
-echo "== the night stop in the template (cases 13 to 16 and 20 of docs/plans/2026-11-18-ridge-night-stop.md: the start schedule, its group and role, the switch, the alarm)"
+echo "== the night stop in the template (cases 13 to 16 and 20 of docs/plans/2026-11-18-ridge-night-stop.md: the start schedule, its group and role, the switch)"
 # shellcheck disable=SC2016 # jq programs, in single quotes
 night_guard() {
   must "$1" "NightStop is not a parameter of on and off that defaults to off" \
     '.Parameters.NightStop | .Type == "String" and .Default == "off" and .AllowedValues == ["on","off"]'
   must "$1" "HasNight is not NightStop equal to on" '.Conditions.HasNight == {"Fn::Equals":[{"Ref":"NightStop"},"on"]}'
-  # case 15: a stack with NightStop off holds no schedule, group, start role or start alarm, and these four are all the switch holds
-  must "$1" "a night resource (the group, the start role, the start schedule, the start alarm) is made with NightStop off, or another resource waits on it" \
-    '[.Resources | to_entries[] | select(.value.Condition == "HasNight") | .key] | sort == ["AlarmStart","BoxStart","NightGroup","NightStartRole"]'
+  # case 15: a stack with NightStop off holds no schedule, group or start role, and these three are all the switch holds
+  must "$1" "a night resource (the group, the start role, the start schedule) is made with NightStop off, or another resource waits on it" \
+    '[.Resources | to_entries[] | select(.value.Condition == "HasNight") | .key] | sort == ["BoxStart","NightGroup","NightStartRole"]'
   must "$1" "the night resources are not of the types the plan names" \
-    '.Resources | (.NightGroup.Type == "AWS::Scheduler::ScheduleGroup") and (.NightStartRole.Type == "AWS::IAM::Role") and (.BoxStart.Type == "AWS::Scheduler::Schedule") and (.AlarmStart.Type == "AWS::CloudWatch::Alarm")'
+    '.Resources | (.NightGroup.Type == "AWS::Scheduler::ScheduleGroup") and (.NightStartRole.Type == "AWS::IAM::Role") and (.BoxStart.Type == "AWS::Scheduler::Schedule")'
   must "$1" "the stack does not output NightStop, which the release reads to switch the box's timer" '.Outputs.NightStop.Value == {"Ref":"NightStop"}'
   # case 13: the schedule fires at 02:00 UTC, 9:00 +07, by EC2's start through the universal target, on this box, at the minute
   must "$1" "the start schedule does not fire at 02:00 UTC every day, at the minute" \
@@ -1521,15 +1156,8 @@ night_guard() {
     '.Resources.NightStartRole.Properties | .ManagedPolicyArns == null and (.Policies | length == 1) and .Policies[0].PolicyDocument.Statement == [{"Sid":"StartOwnBoxes","Effect":"Allow","Action":"ec2:StartInstances","Resource":{"Fn::Sub":"arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},"Condition":{"StringEquals":{"ec2:ResourceTag/Env":{"Ref":"Env"}}}}]'
   must "$1" "the deploy role's start right is not ec2:StartInstances on this environment's boxes by tag alone" \
     '[.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "StartOwnBoxes")] == [{"Sid":"StartOwnBoxes","Effect":"Allow","Action":"ec2:StartInstances","Resource":{"Fn::Sub":"arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},"Condition":{"StringEquals":{"ec2:ResourceTag/Env":{"Ref":"Env"}}}}]'
-  # case 20: a failed start sends one message to the alarms' topic
-  must "$1" "AlarmStart does not read this stack's night group for a failed start (TargetErrorCount, Sum, one period, threshold 1)" \
-    '.Resources.AlarmStart.Properties | .Namespace == "AWS/Scheduler" and .MetricName == "TargetErrorCount" and .Dimensions == [{"Name":"ScheduleGroup","Value":{"Fn::Sub":"credo-${Env}-night"}}] and .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and .TreatMissingData == "notBreaching" and (.ActionsEnabled | . == null or . == true)'
-  must "$1" "AlarmStart does not send its alarm and its return to normal to Alerts alone" \
-    '.Resources.AlarmStart.Properties | .AlarmActions == [{"Ref":"Alerts"}] and .OKActions == [{"Ref":"Alerts"}] and .InsufficientDataActions == null'
-  must "$1" "AlarmStart's group is not the one the schedule is in" \
-    '.Resources | .NightGroup.Properties.Name == {"Fn::Sub":"credo-${Env}-night"} and .AlarmStart.Properties.Dimensions[0].Value == .NightGroup.Properties.Name'
 }
-passes "the night stop: the 02:00 UTC start of this stack's boxes, its group, its role and its alarm, all behind NightStop (cases 13, 15, 16, 20)" night_guard "$WORK/env.json"
+passes "the night stop: the 02:00 UTC start of this stack's boxes, its group and its role, all behind NightStop (cases 13, 15, 16)" night_guard "$WORK/env.json"
 refuses "  a start at another hour is refused (case 13)" "does not fire at 02:00 UTC" night_guard "$(mut '.Resources.BoxStart.Properties.ScheduleExpression = "cron(0 3 * * ? *)"')"
 refuses "  a start on a flexible window, which may fire late, is refused (case 13)" "does not fire at 02:00 UTC" night_guard "$(mut '.Resources.BoxStart.Properties.FlexibleTimeWindow = {"Mode":"FLEXIBLE","MaximumWindowInMinutes":60}')"
 refuses "  a start that calls stopInstances is refused (case 13)" "does not call EC2's startInstances" night_guard "$(mut '.Resources.BoxStart.Properties.Target.Arn = "arn:aws:scheduler:::aws-sdk:ec2:stopInstances"')"
@@ -1538,7 +1166,6 @@ refuses "  a start schedule outside the night group is refused (case 13)" "not i
 refuses "  a schedule made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.BoxStart.Condition)')"
 refuses "  a group made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.NightGroup.Condition)')"
 refuses "  a start role made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.NightStartRole.Condition)')"
-refuses "  a start alarm made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.AlarmStart.Condition)')"
 refuses "  a night switch that defaults to on is refused (case 15)" "defaults to off" night_guard "$(mut '.Parameters.NightStop.Default = "on"')"
 refuses "  a start role that can also stop is refused (case 16)" "can do more than start" night_guard "$(mut '.Resources.NightStartRole.Properties.Policies[0].PolicyDocument.Statement[0].Action = ["ec2:StartInstances","ec2:StopInstances"]')"
 refuses "  a start role over every instance, not by tag, is refused (case 16)" "can do more than start" night_guard "$(mut 'del(.Resources.NightStartRole.Properties.Policies[0].PolicyDocument.Statement[0].Condition)')"
@@ -1546,22 +1173,17 @@ refuses "  a start role trusted by another service is refused (case 16)" "truste
 refuses "  a start role with a managed policy is refused (case 16)" "can do more than start" night_guard "$(mut '.Resources.NightStartRole.Properties.ManagedPolicyArns = ["arn:aws:iam::aws:policy/AdministratorAccess"]')"
 refuses "  a deploy role that may also stop is refused (case 16)" "deploy role's start right" night_guard "$(mut '(.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "StartOwnBoxes") | .Action) = ["ec2:StartInstances","ec2:StopInstances"]')"
 refuses "  a deploy role that starts any instance is refused (case 16)" "deploy role's start right" night_guard "$(mut 'del(.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "StartOwnBoxes") | .Condition)')"
-refuses "  a start alarm on another metric is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.MetricName = "InvocationAttemptCount"')"
-refuses "  a start alarm that counts no start as a failure is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.TreatMissingData = "breaching"')"
-refuses "  a start alarm that sends to a second topic is refused (case 20)" "to Alerts alone" night_guard "$(mut '.Resources.AlarmStart.Properties.AlarmActions += [{"Ref":"Other"}]')"
-# shellcheck disable=SC2016 # jq program, in single quotes
-refuses "  a start alarm on another group than the schedule's is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.Dimensions[0].Value = {"Fn::Sub":"credo-${Env}-other"}')"
 
 # later 2 of the 2026-12-05 evening review: switching the night off removes what HasNight holds, and the fence refuses each id unless it
-# is named; the runbook and stack.sh's header name each as `--take <id>`, read here from the template's own logical ids (the four
+# is named; the runbook and stack.sh's header name each as `--take <id>`, read here from the template's own logical ids (the three
 # of the home box, and the loop's start schedule as MoreBoxStart<name>), so a resource added to the switch is red until they say it.
 # night_flags → the ids the switch holds, one a line (MoreBoxStart<name> for the loop's)
 night_flags() {
   jq -r '(.Resources | to_entries[] | select(.value | type == "object" and .Condition == "HasNight") | .key),
     (.Resources["Fn::ForEach::Boxes"][2] | to_entries[] | select(.value.Condition == "HasMoreNight") | .key | sub("\\$\\{Name\\}$"; "<name>"))' "$WORK/env-full.json"
 }
-check "the switch holds the four of the home box and the start schedule of a box added" \
-  "AlarmStart BoxStart MoreBoxStart<name> NightGroup NightStartRole" "$(night_flags | sort | tr '\n' ' ' | sed 's/ $//')"
+check "the switch holds the three of the home box and the start schedule of a box added" \
+  "BoxStart MoreBoxStart<name> NightGroup NightStartRole" "$(night_flags | sort | tr '\n' ' ' | sed 's/ $//')"
 # night_flags_named <file>: dies naming an id the file does not give as --take <id>
 night_flags_named() {
   local id
@@ -4336,46 +3958,36 @@ check "  the log's port when no log port is asked for is refused" no \
 
 egress_rule=$(tcp "$BOX_PORT" "$none" sg-box)
 audit_egress=$(tcp "$AUDIT_PORT" "$none" sg-box)
-# the stack's third rule (BffGroup): https to S3, the only route out; describe-security-groups adds its Description
+# the https rule an older stack's BffGroup holds; describe-security-groups adds its Description
 https_egress=$(tcp 443 '[{"CidrIp":"0.0.0.0/0","Description":"https to S3, the only route out"}]')
-check "the BFF's group sends to c-storage's port and the log's port on the box's group and https out, and admits nothing" yes \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  in any order" yes \
-  "$(bff_rules_verdict "$(rules "$https_egress" "$audit_egress" "$egress_rule")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  the https rule without its description reads the same" yes \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 443 "$anywhere")")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  the two box ports without the https rule read red, the stack run having to come before the watch" no \
+check "the BFF's group sends to c-storage's port and the log's port on the box's group, and admits nothing" yes \
   "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  a fourth egress rule (all traffic) is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress" '{"IpProtocol":"-1","IpRanges":[{"CidrIp":"0.0.0.0/0"}],"Ipv6Ranges":[],"PrefixListIds":[],"UserIdGroupPairs":[]}')" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  a fourth egress rule (another port) is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress" "$(tcp 8080 "$none" sg-box)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  https to another address range is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 443 '[{"CidrIp":"10.0.0.0/8"}]')")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  another port to anywhere in place of https is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 80 "$anywhere")")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  https to a group in place of the range is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 443 "$none" sg-other)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  https to the range and a group together is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 443 "$anywhere" sg-other)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  two https rules are refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress" "$(tcp 443 "$anywhere")")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  egress to an address range on c-storage's port is refused" no \
-  "$(bff_rules_verdict "$(rules "$(tcp "$BOX_PORT" "$anywhere" sg-box)" "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  egress to another group on c-storage's port is refused" no \
-  "$(bff_rules_verdict "$(rules "$(tcp "$BOX_PORT" "$none" sg-other)" "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  the log's egress to an address range is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$(tcp "$AUDIT_PORT" "$anywhere" sg-box)" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  the log's egress to another group is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$(tcp "$AUDIT_PORT" "$none" sg-other)" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  c-storage's rule and https alone read red (the step 6 pin)" no \
+check "  in any order" yes \
+  "$(bff_rules_verdict "$(rules "$audit_egress" "$egress_rule")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  the https rule an older stack holds reads red" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  https in place of a box port is refused" no \
   "$(bff_rules_verdict "$(rules "$egress_rule" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  the log's egress and https without c-storage's are refused" no \
-  "$(bff_rules_verdict "$(rules "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  three rules when no log port is asked for are refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT")"
-check "  an ingress rule beside the three is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress")" "$(rules "$(tcp 443 "$none" sg-bff)")" sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  a third egress rule (all traffic) is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" '{"IpProtocol":"-1","IpRanges":[{"CidrIp":"0.0.0.0/0"}],"Ipv6Ranges":[],"PrefixListIds":[],"UserIdGroupPairs":[]}')" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  a third egress rule (another port) is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 8080 "$none" sg-box)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  egress to an address range on c-storage's port is refused" no \
+  "$(bff_rules_verdict "$(rules "$(tcp "$BOX_PORT" "$anywhere" sg-box)" "$audit_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  egress to another group on c-storage's port is refused" no \
+  "$(bff_rules_verdict "$(rules "$(tcp "$BOX_PORT" "$none" sg-other)" "$audit_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  the log's egress to an address range is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$(tcp "$AUDIT_PORT" "$anywhere" sg-box)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  the log's egress to another group is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$(tcp "$AUDIT_PORT" "$none" sg-other)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  c-storage's rule alone reads red (the step 6 pin)" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  the log's egress without c-storage's is refused" no \
+  "$(bff_rules_verdict "$(rules "$audit_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  two rules when no log port is asked for are refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" '[]' sg-box "$BOX_PORT")"
+check "  an ingress rule beside the two is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" "$(rules "$(tcp 443 "$none" sg-bff)")" sg-box "$BOX_PORT" "$AUDIT_PORT")"
 
 # The function as BFF_FN_QUERY reads it: the names of its variables, and the two non-secret values; never a key's value.
 fn='{"VpcConfig":{"SubnetIds":["subnet-test"],"SecurityGroupIds":["sg-bff"]},"Description":"abc","Names":["C_STORAGE_URL","INTERNAL_ACCESS_KEY","SERVICE_CODE","SERVICE_ACCESS_KEY","APP_ORIGIN","FRONT_DOOR_KEYS","AUDIT_URL","AUDIT_KEY","BODY_ENCODING","ENV_NAME"],"AppOrigin":"https://app.example.test","Url":"u","BodyEncoding":"off"}'
@@ -4701,8 +4313,8 @@ chk_api_port=$(free_port)
 export FAKE_APP=http://127.0.0.1:$chk_port FAKE_API=http://127.0.0.1:$chk_api_port FAKE_LAYER4=1
 export FAKE_AUDIT_SHA=$chk_sha
 rules "$ssh_rule" "$(tcp "$BOX_PORT" "$none" sg-0bff)" "$(tcp "$AUDIT_PORT" "$none" sg-0bff)" >"$CHK/box-rules.json"
-# the stack's BffGroup as the whole runs read it: the two box ports and https out ($https_egress, set where the verdict is tested)
-jq -n --argjson e "$(rules "$(tcp "$BOX_PORT" "$none" sg-0box)" "$(tcp "$AUDIT_PORT" "$none" sg-0box)" "$https_egress")" '{SecurityGroups: [{IpPermissionsEgress: $e, IpPermissions: []}]}' >"$CHK/bff-sg.json"
+# the stack's BffGroup as the whole runs read it: the two box ports
+jq -n --argjson e "$(rules "$(tcp "$BOX_PORT" "$none" sg-0box)" "$(tcp "$AUDIT_PORT" "$none" sg-0box)")" '{SecurityGroups: [{IpPermissionsEgress: $e, IpPermissions: []}]}' >"$CHK/bff-sg.json"
 jq -c --arg sha "$chk_sha" --arg app "$FAKE_APP" --arg url "http://10.20.30.40:$BOX_PORT" \
   '.VpcConfig = {SubnetIds: ["subnet-test"], SecurityGroupIds: ["sg-0bff"]} | .Description = $sha | .AppOrigin = $app | .Url = $url | .Names += ["PHOTO_STORE_URL", "PHOTO_STORE_KEY_ID", "PHOTO_STORE_KEY_SECRET"]' <<<"$fn" >"$CHK/fn.json"
 echo "$pab" >"$CHK/pab.json"
@@ -5789,8 +5401,8 @@ printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00
 echo 0 >"$S/proof.rc"
 printf 'none\n' >"$S/holdings.out"
 night_run running crest stop
-check "  a real environment whose records hold nothing is stopped as ridge is: proved, read stopped, green, and the alarm's one message said" "0 1 1 1 1" \
-  "$RC $(night_lines "^ok   box home's records hold no company and no waiting sign-up") $(night_lines '^ok   box home: proved') $(night_lines '^== green') $(night_lines "^the stack's box alarm reads a stopped box as down")"
+check "  a real environment whose records hold nothing is stopped as ridge is: proved, read stopped, green" "0 1 1 1" \
+  "$RC $(night_lines "^ok   box home's records hold no company and no waiting sign-up") $(night_lines '^ok   box home: proved') $(night_lines '^== green')"
 check "  the records were read with the port and the box's address as arguments, never a key" "1 0" \
   "$(grep -c 'sudo bash -s -- ' "$S/holdings.calls") $(grep -c "$FAKE_SKEY" "$S/holdings.calls" || true)"
 e2e_fresh night-other-start
@@ -5809,7 +5421,7 @@ night_run running ridge stop
 check "8: stop on a running box sends the box's script over the tunnel, waits for the box to read stopped, ends green with the proof's line" "0 1 1 1 1" \
   "$RC $(night_lines "^ok   box home: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z") $(night_lines '^== green') $(night_calls 'wait instance-stopped') $(night_lines "^ok   box home's state: stopped")"
 check "  the script that arrived is ops/night-stop.sh, whole" "$(cksum <"$OPS_DIR/night-stop.sh")" "$(cat "$S/proof.stdin")"
-check "  ridge's records are not read, and no word of the box alarm is said (ridge holds no real data)" "gone 0" "$(file_state "$S/holdings.calls") $(night_lines "^the stack's box alarm reads a stopped box as down")"
+check "  ridge's records are not read (ridge holds no real data)" gone "$(file_state "$S/holdings.calls")"
 # later 3 of the 2026-12-05 evening review: the last line says what starts the box again, read from the stack's NightStop output
 check "  with the night off (no NightStop output) the last line says nothing starts the box, and gives the command" "1 0" \
   "$(night_lines '^the way back: nothing starts it (the stack.s night is off, so no schedule at 9:00): ops/night.sh ridge start') $(night_lines "the stack's schedule at 9:00 (+07), starts it")"
@@ -6067,8 +5679,8 @@ rp_make_copy() { # <code>: the operator's own create on this state's database; p
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
 }
-# The length of a first password the app makes (madePassword: 4 classes + 8 more): bff/src/calling/password.ts
-RP_PW_LEN=12
+# The length of a first password the app makes (madePassword: a capital, nine small letters, ! and four digits): bff/src/calling/password.ts
+RP_PW_LEN=15
 rp_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
 rp_calls() { cat "$S/aws.calls" "$S/ssh.calls" 2>/dev/null | wc -l | tr -d ' '; }
 rp_exits() { grep -c -e '-O exit' "$S/ssh.calls" || true; }
@@ -7955,95 +7567,6 @@ check "a folder that is no repository reads as not recorded" 1 "$GRR"
 unset OPS_LOG_DIR
 
 # ---- the scripts' answer on an environment that may hold real data (docs/plans/2026-11-12-safe-scripts.md, cases 1 to 6)
-echo "== ops/fire-alarm.sh run whole, on a stand-in for aws: one test line in a stream of its own in the matching group, the alarm's own history read until ALARM, nothing else written"
-# The stand-in aws answers the alarm's name, its state and its history from files of the run's state folder, and keeps each call;
-# a line written to a log group is kept whole ($S/events.json) beside the group and stream it went to.
-FA=$E2E/fire
-mkdir -p "$FA/bin"
-cat >"$FA/bin/aws" <<'STANDIN'
-#!/bin/bash
-S=${FAKE_STATE:?}
-echo "aws $*" >>"$S/aws.calls"
-case "$*" in
-  *"sts get-caller-identity"*) [ ! -e "$S/no-session" ] || exit 255 ;;
-  *"describe-alarms --alarm-name-prefix"*) cat "$S/alarm.name" ;;
-  *"describe-alarms --alarm-names"*"StateValue,StateTransitionedTimestamp"*) echo "$(cat "$S/alarm.state") 2026-12-22T00:00:00Z" ;;
-  *"describe-alarms --alarm-names"*) cat "$S/alarm.state" ;;
-  *"describe-alarm-history"*)
-    if [ -e "$S/raise" ]; then echo '{"AlarmHistoryItems":[{"Timestamp":"2026-12-22T00:01:00Z","HistorySummary":"Alarm updated from OK to ALARM"}]}'; else echo '{"AlarmHistoryItems":[]}'; fi ;;
-  *"logs create-log-stream"*) echo "$*" >"$S/stream" ;;
-  *"logs put-log-events"*)
-    echo "$*" >"$S/put"
-    all="$*"; f=${all##*file://}
-    cp "${f%% *}" "$S/events.json"
-    touch "$S/raise" ;;
-  *) echo "stand-in aws: unknown: $*" >&2; exit 1 ;;
-esac
-STANDIN
-chmod +x "$FA/bin/aws"
-fire_run() { # <alarm name> <alarm state> <script args...>: fire-alarm.sh whole on the stand-in, the alarm answering that name and state
-  printf '%s\n' "$1" >"$S/alarm.name"
-  printf '%s\n' "$2" >"$S/alarm.state"
-  shift 2
-  PATH="$FA/bin:$PATH" FIRE_ALARM_LIMIT=${FIRE_LIMIT:-3} FIRE_ALARM_TICK=1 e2e_run fire-alarm.sh "$@"
-}
-fire_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
-fire_calls() { grep -c -- "$1" "$S/aws.calls" 2>/dev/null || true; }
-
-e2e_fresh fire-calls
-fire_run ridge-AlarmCalls-ABC OK ridge calls
-check "calls: one stream and one line in the function's group, the alarm's history read to ALARM, green (exit 0)" "0 1 1 1" \
-  "$RC $(fire_calls 'logs create-log-stream --log-group-name /aws/lambda/credo-ridge-bff ') $(fire_calls 'logs put-log-events') $(fire_lines '^== verdict: green')"
-check "  the line is the back end's finished call answered 503, and holds nothing of a company" '{"msg":"request completed","res":{"statusCode":503},"test":"fired by hand to prove the alarm"}' \
-  "$(jq -r '.[0].message' "$S/events.json")"
-check "  nothing but the stream and its line was written (no put, delete or update besides)" 0 "$(grep -cE ' (put-metric|delete|update|set-alarm|put-metric-alarm|put-subscription)' "$S/aws.calls" || true)"
-e2e_fresh fire-gate
-fire_run ridge-AlarmGate-ABC OK ridge gate
-check "gate: the line goes to the API's access-log group, status 429, green" "0 1 429" \
-  "$RC $(fire_calls 'logs create-log-stream --log-group-name /aws/apigateway/credo-ridge ') $(jq -r '.[0].message | fromjson | .status' "$S/events.json")"
-e2e_fresh fire-lost
-fire_run ridge-AlarmLostEntry-ABC INSUFFICIENT_DATA ridge lost-entry
-check "lost-entry: the line's msg is the lost entry's, in the function's group, green" "0 1 audit entry lost" \
-  "$RC $(fire_calls 'logs create-log-stream --log-group-name /aws/lambda/credo-ridge-bff ') $(jq -r '.[0].message | fromjson | .msg' "$S/events.json")"
-e2e_fresh fire-watch
-fire_run ridge-AlarmWatch-ABC OK ridge watch
-check "watch: the line is the watch's fault line, in the function's group, green" "0 1 watch fault" \
-  "$RC $(fire_calls 'logs create-log-stream --log-group-name /aws/lambda/credo-ridge-bff ') $(jq -r '.[0].message | fromjson | .msg' "$S/events.json")"
-e2e_fresh fire-already
-fire_run ridge-AlarmCalls-ABC ALARM ridge calls
-check "an alarm already in ALARM is refused before any line is written (exit 1, no stream, no put)" "1 0 0 1" \
-  "$RC $(fire_calls 'logs create-log-stream') $(fire_calls 'logs put-log-events') $(fire_lines 'already in ALARM')"
-e2e_fresh fire-nosession
-touch "$S/no-session"
-fire_run ridge-AlarmCalls-ABC OK ridge calls
-check "no AWS session is refused before any alarm is read or line written" "1 0 1" "$RC $(fire_calls 'describe-alarms') $(fire_lines 'no AWS session')"
-e2e_fresh fire-noalarm
-fire_run None OK ridge gate
-check "no alarm of that name in the stack is refused before any line is written" "1 0 1" "$RC $(fire_calls 'logs create-log-stream') $(fire_lines 'no alarm named ridge-AlarmGate')"
-# the stand-in above raises the alarm on the put; this case holds the history empty, so the wait meets its limit
-e2e_fresh fire-red
-cat >"$FA/bin/aws-quiet" <<'STANDIN'
-#!/bin/bash
-S=${FAKE_STATE:?}
-case "$*" in
-  *"describe-alarm-history"*) echo "aws $*" >>"$S/aws.calls"; echo '{"AlarmHistoryItems":[]}' ;;
-  *"logs put-log-events"*) echo "aws $*" >>"$S/aws.calls" ;;
-  *) exec "${FA_BASE:?}/aws" "$@" ;;
-esac
-STANDIN
-mkdir -p "$FA/quiet"
-cp "$FA/bin/aws-quiet" "$FA/quiet/aws"
-chmod +x "$FA/quiet/aws"
-printf '%s\n' ridge-AlarmCalls-ABC >"$S/alarm.name"
-printf '%s\n' OK >"$S/alarm.state"
-FA_BASE=$FA/bin PATH="$FA/quiet:$PATH" FIRE_ALARM_LIMIT=2 FIRE_ALARM_TICK=1 e2e_run fire-alarm.sh ridge calls
-check "an alarm that never reaches ALARM within the limit ends red (exit 1) naming the wait" "1 1 1" \
-  "$RC $(fire_lines '^== verdict: red: the alarm did not change to ALARM') $(fire_lines '^waiting at most')"
-e2e_fresh fire-usage
-rc=0
-(cd "$E2E/repo" && bash ops/fire-alarm.sh ridge mouse) >/dev/null 2>&1 || rc=$?
-check "a word other than calls, gate, lost-entry or watch is a usage error, exit 2, before any aws call" "2 gone" "$rc $(file_state "$S/aws.calls")"
-
 echo "== every script that reaches an environment says what it does on production (INVENTED_ENVS, refuse_real, real_ok)"
 # stance_of <script> → "ok", or what is wrong: exactly one call of refuse_real or real_ok, after log_start and before main_synced
 stance_of() {
@@ -8482,10 +8005,15 @@ CASE_ENV=FAKE_RUN_QUEUED=1 cycle_case destroy-queued active ridge destroy.sh rid
 check "  a queued run stops it the same way" "1 1 active active active 0" "$RC $(grep -c '^== STOPPED: a workflow run is still in progress or queued' "$S/out" || true) $(wf_states) $(destroy_calls)"
 FX6=$CYC/fx-strange
 cp -R "$FX" "$FX6"
-jq -c '.StackResourceSummaries += [{ResourceType: "AWS::SNS::Topic", LogicalResourceId: "Odd", PhysicalResourceId: "odd", ResourceStatus: "CREATE_COMPLETE"}]' "$FX/res.json" >"$FX6/res.json"
+jq -c '.StackResourceSummaries += [{ResourceType: "AWS::SQS::Queue", LogicalResourceId: "Odd", PhysicalResourceId: "odd", ResourceStatus: "CREATE_COMPLETE"}]' "$FX/res.json" >"$FX6/res.json"
 CASE_FX=$FX6 cycle_case destroy-strange active ridge destroy.sh ridge
-check "6: a type origin/main's env.yml does not declare is refused, naming it" "1 1" "$RC $(grep -c '^== STOPPED: the stack holds resources of a type env.yml does not declare: AWS::SNS::Topic Odd' "$S/out" || true)"
+check "6: a type origin/main's env.yml does not declare is refused, naming it" "1 1" "$RC $(grep -c '^== STOPPED: the stack holds resources of a type env.yml does not declare: AWS::SQS::Queue Odd' "$S/out" || true)"
 check "  with nothing destroyed and no workflow disabled" "0 active active active" "$(destroy_calls) $(wf_states)"
+FXR=$CYC/fx-retired
+cp -R "$FX" "$FXR"
+jq -c '.StackResourceSummaries += ([["AWS::Chatbot::SlackChannelConfiguration", "AlertsChannel"], ["AWS::SNS::Topic", "Alerts"], ["AWS::Logs::MetricFilter", "BffLostEntryFilter"], ["AWS::CloudWatch::Alarm", "AlarmLostEntry"]] | map({ResourceType: .[0], LogicalResourceId: .[1], PhysicalResourceId: (.[1] + "0"), ResourceStatus: "CREATE_COMPLETE"}))' "$FX/res.json" >"$FXR/res.json"
+CASE_FX=$FXR cycle_case destroy-retired active ridge destroy.sh ridge
+check "  a stack made from the older env.yml, holding a type it declared then, is destroyed whole" "0 1" "$RC $(grep -c '^== verdict: ridge is destroyed' "$S/out" || true)"
 FX7=$CYC/fx-env
 cp -R "$FX" "$FX7"
 jq -c '.Stacks[0].Parameters |= map(if .ParameterKey == "Env" then .ParameterValue = "crest" else . end)' "$FX/desc.json" >"$FX7/desc.json"

@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { QUANTITY_MAX } from './numberText';
+import { phoneIsValid } from './phone';
+import { ADDRESS_MAX, pointSchema } from './point';
 
 export const LANGUAGES = ['vi', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -27,9 +30,43 @@ export type TenantConfig = {
   stock?: boolean;
   /** Whether the company's office reconciles and closes its drivers' days (`true`) or not (`false`); absent until the company chose. Read through `reconcileOn`. */
   reconcile?: boolean;
+  /** The reasons the company offers where a delivery could not be made, in its own words; absent until it saved a list. Read through `reasonsOf`. */
+  failReasons?: string[];
+  /** The reasons the company offers where an order is cancelled, as `failReasons`. */
+  cancelReasons?: string[];
+  /** The ready numbers offered beside an order line's quantity box; absent until the company saved them, and then none is offered. Read through `quantityPicksOf`. */
+  quantityPicks?: number[];
+  /** The shop's own place, its address with the point confirmed on the map: where a driver's round starts. None until it saved one, and then no note is put in order. */
+  shopPlace?: ShopPlace;
+  /** Whether a driver on a phone may say the reason of a delivery not made, the box opening full screen (`true`); absent or `false`, the box is as any other. Read through `speaksToType`. */
+  speakToType?: boolean;
+  /** Whether the driver of a delivery not delivered can be changed (`true`); absent or `false`, a note keeps the driver it was given to. Read through `changesDriver`. */
+  changeDriver?: boolean;
+  /** Whether an order past its planned delivery day with nobody delivering it is late (`true`); absent or `false`, an order is late as its delivery note's day says alone. Read through `owesLate`. */
+  owedLate?: boolean;
+  /** Whether a change of a confirmed order's products takes it back to the first step after confirming (`true`); absent or `false`, the order keeps its step. Read through `repacksOnCorrect`. */
+  repackOnCorrect?: boolean;
+  /** Whether a customer may have a usual delivery address (`true`). Read through `keepsUsualPlaces`. */
+  usualPlaces?: boolean;
+  /** Whether a delivery note can be printed as the slip that goes with the goods (`on`), with the phone printed on it, kept while the tick is off; absent, no slip anywhere. Read through `slipOn`. */
+  deliverySlip?: DeliverySlip;
   /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
   markLetters?: string;
 };
+
+/** The shop's place as the settings hold it. */
+export const shopPlaceSchema = z.strictObject({
+  address: z.string().trim().min(1).max(ADDRESS_MAX),
+  ...pointSchema.shape,
+});
+export type ShopPlace = z.infer<typeof shopPlaceSchema>;
+
+/** The paper slip's setting: whether it can be printed, and the shop's phone on it. */
+export const deliverySlipSchema = z.strictObject({
+  on: z.boolean(),
+  phone: z.string().refine(phoneIsValid, 'a phone').optional(),
+});
+export type DeliverySlip = z.infer<typeof deliverySlipSchema>;
 
 /** Whether a company's mark letters are one or two characters, each one the icon drawer holds (`ICON_LETTERS` of `icons.ts`: capitals A to Z, `Đ` and digits, as stored; a test holds the two together). Written here, not read from the drawer, since the drawer's module reads this one. */
 export const markLettersAreDrawn = (letters: string): boolean => /^[A-ZĐ0-9]{1,2}$/u.test(letters);
@@ -44,6 +81,58 @@ export const stockOn = (config: Pick<TenantConfig, 'stock'>) => config.stock !==
 /** Whether the company's office reconciles and closes drivers' days: its choice, and on while it made none, so a company made before the choice works as it did
  * (a company made from now on is written off, `STARTING_SETTINGS`). The one reader of `reconcile`. */
 export const reconcileOn = (config: Pick<TenantConfig, 'reconcile'>) => config.reconcile !== false;
+
+/** Whether words may be said in place of typed: on only where the company ticked it. The one reader of `speakToType`. */
+export const speaksToType = (config: Pick<TenantConfig, 'speakToType'>) =>
+  config.speakToType === true;
+
+/** The mark of a change of driver refused in a company that has not turned it on. */
+export const CHANGE_DRIVER_OFF = 'change-driver-off';
+
+/** Whether a delivery not delivered may go to another driver: on only where the company ticked it. The one reader of `changeDriver`. */
+export const changesDriver = (config: Pick<TenantConfig, 'changeDriver'>) =>
+  config.changeDriver === true;
+
+/** Whether an order past its planned delivery day with no driver is late: on only where the company ticked it. The one reader of `owedLate`. */
+export const owesLate = (config: Pick<TenantConfig, 'owedLate'>) => config.owedLate === true;
+
+/** Whether changing an order's products takes it back to the first step after confirming: on only where the company ticked it. The one reader of `repackOnCorrect`. */
+export const repacksOnCorrect = (config: Pick<TenantConfig, 'repackOnCorrect'>) =>
+  config.repackOnCorrect === true;
+
+/** Whether a customer may have a usual delivery address: on only where the company ticked it. The one reader of `usualPlaces`. */
+export const keepsUsualPlaces = (config: Pick<TenantConfig, 'usualPlaces'>) =>
+  config.usualPlaces === true;
+
+/** Whether delivery slips can be printed: on only where the company ticked it. The one reader of `deliverySlip.on`. */
+export const slipOn = (config: Pick<TenantConfig, 'deliverySlip'>) =>
+  config.deliverySlip?.on === true;
+
+/** The most reasons a company lists, and the longest one, once trimmed. */
+export const MAX_REASONS = 10;
+export const MAX_REASON = 80;
+
+/** A reason as it is compared with another: two that differ in case alone are the same. */
+export const reasonKey = (reason: string) => reason.trim().normalize('NFC').toLowerCase();
+
+/** The reasons a person chooses from: the company's list, an empty one too, and the standard ones while it saved none. The one reader of `failReasons` and `cancelReasons`. */
+export const reasonsOf = (
+  saved: readonly string[] | undefined,
+  standard: readonly string[],
+): readonly string[] => saved ?? standard;
+
+/** The most ready numbers a company lists. */
+export const MAX_QUANTITY_PICKS = 6;
+
+/** The ready numbers as they are saved: whole numbers from 1, each once. */
+export const quantityPicksSchema = z
+  .array(z.number().int().min(1).max(QUANTITY_MAX))
+  .max(MAX_QUANTITY_PICKS)
+  .refine((picks) => new Set(picks).size === picks.length, 'each number once');
+
+/** The company's ready numbers from the smallest, none while it saved none. The one reader of `quantityPicks`. */
+export const quantityPicksOf = (config: Pick<TenantConfig, 'quantityPicks'>): number[] =>
+  [...(config.quantityPicks ?? [])].sort((a, b) => a - b);
 
 export const isHexColour = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 
@@ -125,6 +214,11 @@ export const storedPictureSchema = z.strictObject({
 });
 export type StoredPicture = z.infer<typeof storedPictureSchema>;
 
+const reasonsSchema = z
+  .array(z.string().trim().min(1).max(MAX_REASON))
+  .max(MAX_REASONS)
+  .refine((reasons) => new Set(reasons.map(reasonKey)).size === reasons.length, 'each reason once');
+
 const configShape = {
   name: z.string().trim().min(1),
   colour: z.string().refine(isHexColour, '#rrggbb'),
@@ -142,6 +236,16 @@ const configShape = {
   prices: z.boolean().optional(),
   stock: z.boolean().optional(),
   reconcile: z.boolean().optional(),
+  failReasons: reasonsSchema.optional(),
+  cancelReasons: reasonsSchema.optional(),
+  quantityPicks: quantityPicksSchema.optional(),
+  shopPlace: shopPlaceSchema.optional(),
+  speakToType: z.boolean().optional(),
+  changeDriver: z.boolean().optional(),
+  owedLate: z.boolean().optional(),
+  repackOnCorrect: z.boolean().optional(),
+  usualPlaces: z.boolean().optional(),
+  deliverySlip: deliverySlipSchema.optional(),
 };
 const languagesRule = {
   path: ['languages'],
@@ -241,6 +345,16 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   prices: 'prices',
   stock: 'stock',
   reconcile: 'reconcile',
+  failReasons: 'deliveries',
+  cancelReasons: 'orders',
+  quantityPicks: 'orders',
+  shopPlace: 'deliveries',
+  speakToType: 'deliveries',
+  changeDriver: 'deliveries',
+  owedLate: 'orders',
+  repackOnCorrect: 'orders',
+  usualPlaces: 'orders',
+  deliverySlip: 'deliveries',
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);

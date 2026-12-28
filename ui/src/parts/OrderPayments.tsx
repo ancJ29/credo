@@ -21,7 +21,7 @@ import {
 } from '@credo/shared';
 import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { Caption } from '../components/atoms/Caption';
@@ -40,6 +40,8 @@ import { usePhone } from '../usePhone';
 import { useSave } from '../useSave';
 import { DayBox } from './DayBox';
 import { StepSays } from './StepSays';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
+import { deliveryPathFor, staffPathFor } from './personPaths';
 
 /** The tone of each payment state: red stays the urgent's and the late's. */
 const TONE = { unpaid: 'brand', partial: 'warning', paid: 'success' } as const;
@@ -59,9 +61,12 @@ export function PaymentTag({
 /** One payment as the section reads it: the day, how and how much, who recorded it (or the close that did), its note; a cancelled one struck and dimmed with who cancelled it. */
 function PaymentRow({
   payment,
+  user,
   onCancel,
 }: {
   payment: Payment;
+  /** Who reads: who took or cancelled it, and the delivery it closed from, are links for whoever may open them. */
+  user: PageProps['user'];
   /** The press that cancels it; none where this person may not or it is cancelled already. */
   onCancel?: () => void;
 }) {
@@ -82,17 +87,34 @@ function PaymentRow({
         })}
       </Text>
       <Caption>
-        {payment.from
-          ? t('payments.fromClose', { number: payment.from.number })
-          : t('payments.byWho', { name: payment.by.name })}
+        {payment.from ? (
+          <NamedIn
+            quiet
+            sentence={t('payments.fromClose', { number: NAME_MARK })}
+            name={payment.from.number}
+            to={deliveryPathFor(user, payment.from.id)}
+          />
+        ) : (
+          <NamedIn
+            quiet
+            sentence={t('payments.byWho', { name: NAME_MARK })}
+            name={payment.by.name}
+            to={payment.by.id === null ? undefined : staffPathFor(user, payment.by.id)}
+          />
+        )}
       </Caption>
       {payment.note !== undefined && <Caption>{payment.note}</Caption>}
       {cancelled && (
         <Caption>
-          {[
-            t('payments.cancelledBy', { name: cancelled.by.name }),
-            ...(cancelled.reason === undefined ? [] : [cancelled.reason]),
-          ].join(' · ')}
+          <NamedIn
+            quiet
+            sentence={[
+              t('payments.cancelledBy', { name: NAME_MARK }),
+              ...(cancelled.reason === undefined ? [] : [cancelled.reason]),
+            ].join(' · ')}
+            name={cancelled.by.name}
+            to={cancelled.by.id === null ? undefined : staffPathFor(user, cancelled.by.id)}
+          />
         </Caption>
       )}
       {onCancel && (
@@ -112,16 +134,44 @@ const amountOf = (text: string, language: string, left: number) => {
   return read.kind === 'number' && read.value >= 1 && read.value <= left ? read.value : null;
 };
 
+/** What a page draws of an order's payments: what was taken and what is left, and the press and the rows under it. */
+export type PaymentsShown = { summary: string; body: ReactNode };
+
+/** The section a phone's information draws them in. */
+export function PaymentsSection({ summary, body }: PaymentsShown) {
+  const { t } = useTranslation();
+  const phone = usePhone();
+  return (
+    <SectionCard fold plain title={t('payments.title')} line={summary}>
+      <Stack gap="xs">
+        {!phone && <Text {...TYPE.bodyStrong}>{summary}</Text>}
+        {body}
+      </Stack>
+    </SectionCard>
+  );
+}
+
+const sectionOf = (shown: PaymentsShown | null) => shown && <PaymentsSection {...shown} />;
+
 /**
  * The payments taken against an order, a section of its information: what was taken and what is left (what is left alone while nothing is taken; or what was taken over), a
  * row for each payment, and for whoever holds `payments.canEdit` "Ghi nhận thanh toán" while something is left, and on
  * each payment not cancelled "Hủy khoản thu". Drawn only to whoever sees prices, since it is all sums; the state's words
  * show to everyone in the head (`PaymentTag`). The window's payment gets its id at the first press, so a press again is
  * the same payment.
+ * Given `children`, the page draws them its own way, and the windows stay held here whatever it draws, so that a turn of
+ * the width keeps what was typed; `null` is given where there is nothing to draw.
  */
-export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc }) {
+export function OrderPayments({
+  page,
+  doc,
+  children = sectionOf,
+}: {
+  page: PageProps;
+  doc: OrderDoc;
+  children?: (shown: PaymentsShown | null) => ReactNode;
+}) {
   const { t, i18n } = useTranslation();
-  const phone = usePhone();
   const client = useQueryClient();
   const money = useMoney();
   const save = useSave<OrderDoc>(page);
@@ -134,7 +184,7 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
   const [cancelling, setCancelling] = useState<Payment | null>(null);
   const [reason, setReason] = useState('');
   const { record: order } = doc;
-  if (!seesPrices(page.user) || !paymentShown(order)) return null;
+  if (!seesPrices(page.user) || !paymentShown(order)) return <>{children(null)}</>;
   const language = i18n.language;
   const left = leftOf(order);
   const over = overOf(order);
@@ -187,43 +237,46 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
           ? t('payments.left', { left: money(left) })
           : t('payments.summary', { paid: money(paidOf(order)), left: money(left) });
   const payments = order.payments ?? [];
+  const body = (
+    <>
+      {mayTake && (
+        <Group>
+          <ActionButton
+            meaning="other"
+            onClick={() => {
+              save.clear();
+              setAmount(plainNumberOf(left, language));
+              setDay(today);
+              setMethod('cash');
+              setNote('');
+              setOpen(newId());
+            }}
+          >
+            {t('payments.record')}
+          </ActionButton>
+        </Group>
+      )}
+      {payments.map((one) => (
+        <PaymentRow
+          key={one.id}
+          payment={one}
+          user={page.user}
+          onCancel={
+            mayRecord && !one.cancelled
+              ? () => {
+                  cancelSave.clear();
+                  setReason('');
+                  setCancelling(one);
+                }
+              : undefined
+          }
+        />
+      ))}
+    </>
+  );
   return (
-    <SectionCard fold plain title={t('payments.title')} line={summary}>
-      <Stack gap="xs">
-        {!phone && <Text {...TYPE.bodyStrong}>{summary}</Text>}
-        {mayTake && (
-          <Group>
-            <ActionButton
-              meaning="other"
-              onClick={() => {
-                save.clear();
-                setAmount(plainNumberOf(left, language));
-                setDay(today);
-                setMethod('cash');
-                setNote('');
-                setOpen(newId());
-              }}
-            >
-              {t('payments.record')}
-            </ActionButton>
-          </Group>
-        )}
-        {payments.map((one) => (
-          <PaymentRow
-            key={one.id}
-            payment={one}
-            onCancel={
-              mayRecord && !one.cancelled
-                ? () => {
-                    cancelSave.clear();
-                    setReason('');
-                    setCancelling(one);
-                  }
-                : undefined
-            }
-          />
-        ))}
-      </Stack>
+    <>
+      {children({ summary, body })}
       {open !== null && (
         <Dialog
           opened
@@ -314,6 +367,6 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
           </Stack>
         </Dialog>
       )}
-    </SectionCard>
+    </>
   );
 }

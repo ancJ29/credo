@@ -7,14 +7,15 @@ import {
   DEMO_PRODUCTS,
   demoId,
 } from './demo';
+import { ADDRESS_MAX } from './point';
 import {
-  ADDRESS_MAX,
   ADDRESSES_MAX,
   addCustomerRequestSchema,
+  CUSTOMER_KIND,
   customerPlaces,
+  usualPlaceOf,
   deliveryPlaceSchema,
   mapUrlIsValid,
-  samePlace,
   addProductRequestSchema,
   CUSTOMER_NUMBERING,
   customerAddedAs,
@@ -114,12 +115,13 @@ describe('the customer and the product', () => {
 });
 
 describe('a list stored whole', () => {
+  // stamped with the newest form, as a record written now is: a record with none is read as the first and migrated
+  const customers = DEMO_CUSTOMERS.map((customer) => stamped(CUSTOMER_KIND, customer));
   const LISTS = [
-    { stored: storedCustomersSchema, copy: customersCopySchema, records: DEMO_CUSTOMERS },
+    { stored: storedCustomersSchema, copy: customersCopySchema, records: customers },
     {
       stored: storedProductsSchema,
       copy: productsCopySchema,
-      // stamped with the newest form, as a record written now is: a record with none is read as the first and migrated
       records: DEMO_PRODUCTS.map((product) => stamped(PRODUCT_KIND, product)),
     },
   ];
@@ -170,7 +172,7 @@ describe('a list stored whole', () => {
 
   it('An add or a save answers the record as its list keeps it and how the list moved; a delete, how it moved', () => {
     const copy = { before: '', after: tag };
-    const saved = { v: tag, record: DEMO_CUSTOMERS[0], copy };
+    const saved = { v: tag, record: stamped(CUSTOMER_KIND, DEMO_CUSTOMERS[0]), copy };
     expect(savedCustomerSchema.safeParse(saved).data).toEqual(saved);
     expect(savedProductSchema.safeParse({ v: tag, record: DEMO_PRODUCTS[0], copy }).success).toBe(
       true,
@@ -579,6 +581,18 @@ describe('a customer’s addresses', () => {
     );
   });
 
+  it('the usual one is the entry of the book the customer names, none where nothing is named or nothing is found', () => {
+    const addresses = [place(1), place(2), { id: demoId(3), address: '' }];
+    const usual = (usualPlace: unknown) =>
+      usualPlaceOf({ extra: { address: 'A', addresses, usualPlace } });
+    expect(usual(demoId(2))).toEqual(place(2));
+    // none chosen, an id that finds none, a malformed address and a value that is no id
+    for (const value of [undefined, demoId(9), demoId(3), 7, null]) {
+      expect(usual(value), String(value)).toBeUndefined();
+    }
+    expect(usualPlaceOf({ extra: {} })).toBeUndefined();
+  });
+
   it('reads an address of the book as an id, an address of at most 500 letters and a link that is a Maps link', () => {
     expect(deliveryPlaceSchema.safeParse(place(1)).success).toBe(true);
     expect(deliveryPlaceSchema.safeParse({ ...place(1), mapUrl: link }).success).toBe(true);
@@ -589,10 +603,5 @@ describe('a customer’s addresses', () => {
       deliveryPlaceSchema.safeParse({ ...place(1), address: 'x'.repeat(ADDRESS_MAX + 1) }).success,
     ).toBe(false);
     expect(deliveryPlaceSchema.safeParse({ address: 'A' }).success).toBe(false);
-  });
-
-  it('is the same place when the letters match once trimmed, runs of spaces as one and case ignored, the link not compared', () => {
-    expect(samePlace({ address: ' 12  Nguyễn   Trãi ' }, { address: '12 nguyễn trãi' })).toBe(true);
-    expect(samePlace({ address: '12 Nguyễn Trãi' }, { address: '14 Nguyễn Trãi' })).toBe(false);
   });
 });

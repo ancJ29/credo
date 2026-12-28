@@ -1,8 +1,10 @@
-import { BARE_FLOW, type Language } from '@credo/shared';
+import { type Language } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_EMPLOYEES,
-  ownFlowOf,
+  DEMO_PRESSES,
+  DEMO_TURNS,
+  companyLineOf,
   DEMO_SERVICES,
   DEMO_TODAY,
   DEMO_WALK_PROOF,
@@ -59,9 +61,9 @@ type SceneOptions = {
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
-  ownStatuses?: boolean | 'prepared' | 'warehouse' | 'turns';
-  /** The company runs credo's own confirm and give press: the legacy statuses without confirm-first. */
-  bareFlow?: true;
+  ownStatuses?: boolean | 'hand' | 'prepared' | 'warehouse' | 'turns';
+  /** The company says who presses some steps (`DEMO_PRESSES`). */
+  presses?: true;
   /** The company chose prices optional (`off`), and holds the first product's price alone (`some`) or none (`none`). */
   prices?: 'off' | 'some' | 'none';
   /** The company turned inventory off. */
@@ -106,7 +108,7 @@ export function sceneParts({
   noQr,
   photoLost,
   ownStatuses,
-  bareFlow,
+  presses,
   prices,
   stock,
   reconcile,
@@ -139,7 +141,12 @@ export function sceneParts({
       prices,
       stock,
       reconcile,
-      ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : bareFlow ? { flow: BARE_FLOW } : {}),
+      ...(presses
+        ? { presses: DEMO_PRESSES }
+        : ownStatuses === 'turns'
+          ? { presses: DEMO_TURNS.presses }
+          : {}),
+      ...(ownStatuses ? { line: companyLineOf(ownStatuses) } : {}),
     }),
     device,
     passkeys: createFakePasskeys({ cue: parsed }),

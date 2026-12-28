@@ -1,4 +1,4 @@
-import { type PermissionLayer, resolvePermissions } from '@credo/shared';
+import { type PermissionId, type PermissionLayer, resolvePermissions } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { IconShieldCheck } from '@tabler/icons-react';
 import type { SubmitEvent } from 'react';
@@ -14,18 +14,22 @@ export function PersonPermissions({
   own,
   below,
   fields,
+  count,
   busy,
   onChange,
   onUndo,
   onSave,
   editing,
   againstBase,
+  without,
 }: {
   own: PermissionLayer;
   /** The layers beneath the person's own: their department's, then their position's. */
   below: readonly PermissionLayer[];
   /** What is changed on the person, the permissions and the profile's boxes: the bar names them all. */
   fields: string[];
+  /** Whether the bar says how many: not where an entry stands for several changes. */
+  count?: boolean;
   busy: boolean;
   onChange: (layer: PermissionLayer) => void;
   onUndo: () => void;
@@ -34,6 +38,8 @@ export function PersonPermissions({
   editing?: boolean;
   /** The person holds no department and no position in a company that holds the layer everybody has: that layer is the level above, and the words say so. */
   againstBase?: boolean;
+  /** Rights with no tick here (`PermissionEditor`'s). */
+  without?: readonly PermissionId[];
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
@@ -60,11 +66,12 @@ export function PersonPermissions({
             parent={(id) => given[id]}
             reading={phone && !editing}
             fold={phone}
+            without={without}
             onChange={onChange}
           />
         </SectionCard>
         {fields.length > 0 && (
-          <SaveBar fields={fields} problem={null} busy={busy} onUndo={onUndo} />
+          <SaveBar fields={fields} count={count} problem={null} busy={busy} onUndo={onUndo} />
         )}
       </Stack>
     </form>

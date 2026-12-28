@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import { sameValue } from './equal';
 import { extraInputSchema, extraSchema } from './extra';
-import { dayIsValid, type Numbering } from './fields';
+import { type CustomField, dayIsValid, type Numbering } from './fields';
 import { flowKeySchema } from './flow-config';
 import { DAY_MS, filedIdSchema, idSchema } from './ids';
 import {
   type Customer,
-  ADDRESS_MAX,
   CUSTOMER_KIND,
   customerSchema,
   mapUrlIsValid,
@@ -15,10 +14,32 @@ import {
   unitSchema,
 } from './lists';
 import { phoneIsValid } from './phone';
+import {
+  ADDRESS_MAX,
+  bothOrNeither,
+  type Point,
+  POINT_RULE,
+  pointFields,
+  pointOf,
+  pointSchema,
+} from './point';
 import { can, layersOf, resolvePermissions } from './permissions';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
 import { nameSchema } from './records';
+import { QUANTITY_MAX } from './numberText';
+import {
+  cellsAddUp,
+  cellsLess,
+  cellsWithin,
+  type PickCell,
+  pickCellsSchema,
+  type Picks,
+  picksOf,
+  picksSchema,
+  sameCells,
+} from './picks';
+import { quantitySchema, thousandthsOf, wholeThousandths } from './quantity';
 import { byCode, codeSchema, type Employee, type StaffSetup } from './staff';
 import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } from './wire';
 
@@ -35,8 +56,7 @@ export const serverDay = (now: number) => new Date(now).toISOString().slice(0, 1
 
 /** The days the orders' page reads at a time, and the latest days every device asks about: a week. */
 export const ORDER_LIST_DAYS = 7;
-/** The largest a quantity, a number of lines and a total are. */
-export const QUANTITY_MAX = 100_000;
+/** The most lines an order holds, and the largest its total is. */
 export const LINES_MAX = 50;
 export const TOTAL_MAX = 10 ** 15;
 
@@ -151,21 +171,6 @@ export const driversOf = (
     .sort(byCode);
 };
 
-/** A quantity in thousandths: 2,5 is 2500. A number finer than a thousandth is no quantity. */
-export const thousandthsOf = (quantity: number) => Math.round(quantity * 1000);
-const wholeThousandths = (quantity: number) =>
-  Math.abs(quantity * 1000 - thousandthsOf(quantity)) < 1e-6;
-
-/** A quantity: from a thousandth (a kilo of a tonne) to `QUANTITY_MAX`, whole in thousandths. */
-const quantitySchema = z
-  .number()
-  .min(0.001)
-  .max(QUANTITY_MAX)
-  .refine(wholeThousandths, 'at most three figures after the comma');
-
-/** Two quantities added in thousandths, so that 0,1 and 0,2 are 0,3. */
-export const addQuantities = (a: number, b: number) => (thousandthsOf(a) + thousandthsOf(b)) / 1000;
-
 /** The amount of a line in whole đồng: the whole part of the quantity times the price, plus the
  * thousandths' share of the price rounded half up, never under 1. The two are counted apart so that
  * no large sum passes what a number holds exactly. */
@@ -188,6 +193,8 @@ export const ORDER_KIND: RecordKind = {
     { version: '20261219-1612-d4a9', migrate: null },
     // A price optional: a line's `price` and `amount` both or neither, the total held where every line holds one.
     { version: '20261220-1630-3b7d', migrate: null },
+    // A line may say how its quantity is made up (`picks`): a page of before would save the order without them.
+    { version: '20261228-0004-3165', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -196,6 +203,7 @@ export const REQUEST_KIND: RecordKind = {
     { version: '20261215-1552-a7e1', migrate: null },
     { version: '20261219-1612-e6b3', migrate: null },
     { version: '20261220-1630-8e2a', migrate: null },
+    { version: '20261228-0004-f426', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -211,10 +219,16 @@ export const orderLineSchema = z
     price: priceSchema.optional(),
     quantity: quantitySchema,
     amount: z.number().int().min(1).max(TOTAL_MAX).optional(),
+    /** How the quantity is made up, where it was picked by the product's own fields; none for any other line. */
+    picks: picksSchema.optional(),
   })
   .refine((line) => (line.price === undefined) === (line.amount === undefined), {
     path: ['amount'],
     error: 'a price and its amount, both or neither',
+  })
+  .refine((line) => cellsAddUp(line.picks?.cells, line.quantity), {
+    path: ['picks'],
+    error: 'cells that add up to the quantity',
   });
 export type OrderLine = z.infer<typeof orderLineSchema>;
 
@@ -233,10 +247,25 @@ const totalMatchesLines = (one: { lines: readonly OrderLine[]; total?: number | 
   (one.total === undefined) === (totalOf(one.lines) === undefined);
 const TOTAL_RULE = { path: ['total'], error: 'a total exactly when every line is priced' };
 
-/** A line with another quantity and, where it holds a price, another amount; a line with none keeps none. */
-const requantified = (line: OrderLine, quantity: number, amount: number | undefined): OrderLine => {
-  const { amount: _was, ...rest } = line;
-  return { ...rest, quantity, ...(amount === undefined ? {} : { amount }) };
+/** A line with another quantity and, where it holds a price, another amount; a line with none keeps none. A picked
+ * line takes the `cells` of that quantity, and keeps its own where the quantity stays; its picks go where neither adds
+ * up: never cells that do not. */
+const requantified = (
+  line: OrderLine,
+  quantity: number,
+  amount: number | undefined,
+  cells?: PickCell[],
+): OrderLine => {
+  const { amount: _was, picks, ...rest } = line;
+  const made = cells ?? (quantity === line.quantity ? picks?.cells : undefined);
+  return {
+    ...rest,
+    quantity,
+    ...(amount === undefined ? {} : { amount }),
+    ...(picks && made && cellsAddUp(made, quantity)
+      ? { picks: { fields: picks.fields, cells: made } }
+      : {}),
+  };
 };
 
 export const ORDER_STATES = ['draft', 'confirmed', 'fulfilled', 'cancelled'] as const;
@@ -364,6 +393,30 @@ export function notedAs<T extends { note?: string }>(held: T, note: string | und
   return (note === '' ? rest : { ...rest, note }) as T;
 }
 
+/** A delivery with its driver's memo set or, for `''`, taken off; the delivery itself where it says that already. */
+export function driverNotedAs<T extends { driverNote?: string }>(held: T, memo: string): T {
+  if ((held.driverNote ?? '') === memo) return held;
+  const { driverNote: _was, ...rest } = held;
+  return (memo === '' ? rest : { ...rest, driverNote: memo }) as T;
+}
+
+/** A delivery with the point of its address set; the delivery itself where it holds that point already. */
+export function pointedAs<T extends { customer: OrderCustomer }>(held: T, point: Point): T {
+  const now = pointOf(held.customer.extra);
+  if (now?.lat === point.lat && now.lng === point.lng) return held;
+  return {
+    ...held,
+    customer: { ...held.customer, extra: { ...held.customer.extra, ...point } },
+  };
+}
+
+/** A record as the log may hold it: without the driver's memo, whose words are in no log. */
+export function withoutDriverNote(record: unknown): unknown {
+  if (typeof record !== 'object' || record === null || !('driverNote' in record)) return record;
+  const { driverNote: _memo, ...rest } = record;
+  return rest;
+}
+
 /** What a refusal marks when an order's own date is outside what `orderableOn` allows. */
 export const ORDER_DATE_REFUSED = 'order-date';
 
@@ -391,15 +444,18 @@ export const plannableOn = (madeDay: string, orderDay: string, day: string) =>
 /** The date an order was placed: its own, else the day it was typed in. The one way a screen reads "Ngày đặt". */
 export const orderDayOf = (order: Pick<Order, 'day' | 'orderedOn'>) => order.orderedOn ?? order.day;
 
-/** What a delivery keeps of its order: its id, its day, its own date and its urgent flag where held, and its number. */
+/** What a delivery keeps of its order: its id, its day, its own date and its urgent flag where held, its number
+ * and, where `noted` holds any (`noteFieldsOf`), the values of its own fields the note carries. */
 export const requestOrderOf = (
   order: Pick<Order, 'id' | 'day' | 'orderedOn' | 'urgent' | 'number'>,
+  noted?: Record<string, unknown>,
 ): DeliveryRequest['order'] => ({
   id: order.id,
   day: order.day,
   ...(order.orderedOn === undefined ? {} : { orderedOn: order.orderedOn }),
   ...(order.urgent === undefined ? {} : { urgent: order.urgent }),
   number: order.number,
+  ...(noted === undefined ? {} : { extra: noted }),
 });
 
 /** An order with the dates a save sent set: `orderedOn` stored only where it is not the day typed in. Left out, the
@@ -441,26 +497,34 @@ export const isWalkIn = (customer: OrderCustomer): customer is WalkIn => 'walkIn
 export const customerIdOf = (customer: OrderCustomer): string | null =>
   isWalkIn(customer) ? null : customer.id;
 
-/** The delivery's copy of an order's customer or buyer, with the address and the map link chosen at the send; a place with no link takes the copy's link away. The order's own copy is not changed. */
+/** The delivery's copy of an order's customer or buyer, with the address, the map link and the point chosen at the send; a place with no link or no point takes the copy's away. The order's own copy is not changed. */
 export const withPlace = (
   customer: OrderCustomer,
-  place: { address: string; mapUrl?: string } | undefined,
+  place: { address: string; mapUrl?: string | undefined; lat?: number; lng?: number } | undefined,
 ): OrderCustomer => {
   if (place === undefined) return customer;
-  const { mapUrl: _gone, ...extra } = customer.extra;
+  const { mapUrl: _gone, lat: _lat, lng: _lng, ...extra } = customer.extra;
   return {
     ...customer,
-    extra: { ...extra, address: place.address, ...(place.mapUrl ? { mapUrl: place.mapUrl } : {}) },
+    extra: {
+      ...extra,
+      address: place.address,
+      ...(place.mapUrl ? { mapUrl: place.mapUrl } : {}),
+      ...pointOf(place),
+    },
   };
 };
 
-/** A walk-in buyer as a save names them: the name, and the phone, the address and its map link when typed (a phone typed is checked). */
-export const walkInRequestSchema = z.strictObject({
-  name: nameSchema,
-  phone: z.string().refine(phoneIsValid, 'a phone').optional(),
-  address: z.string().trim().max(ADDRESS_MAX).optional(),
-  mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
-});
+/** A walk-in buyer as a save names them: the name, and the phone, the address, its map link and its point when typed (a phone typed is checked). */
+export const walkInRequestSchema = z
+  .strictObject({
+    name: nameSchema,
+    phone: z.string().refine(phoneIsValid, 'a phone').optional(),
+    address: z.string().trim().max(ADDRESS_MAX).optional(),
+    mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
+    ...pointFields,
+  })
+  .refine(bothOrNeither, POINT_RULE);
 export type WalkInRequest = z.infer<typeof walkInRequestSchema>;
 
 /** The copy an order keeps of a walk-in buyer: the one function for the server and the fake. */
@@ -469,6 +533,7 @@ export function walkInCopyOf(request: WalkInRequest): WalkIn {
   if (request.phone) extra['phone'] = request.phone;
   if (request.address) extra['address'] = request.address;
   if (request.address && request.mapUrl) extra['mapUrl'] = request.mapUrl;
+  if (request.address) Object.assign(extra, pointOf(request));
   return { walkIn: true, name: request.name, extra };
 }
 
@@ -476,15 +541,17 @@ export function walkInCopyOf(request: WalkInRequest): WalkIn {
 export const CARRIER_MAX = 80;
 export const CARRIER_CODE_MAX = 60;
 
-/** How an order left with no company delivery ("Giao ngoài"): handed over at the counter, or sent with a carrier outside the
- * company, by its name and, where it has one, its tracking code. */
+/** An order sent with a carrier outside the company: the carrier's name and, where it has one, its tracking code. */
+export const carrierOutsideSchema = z.strictObject({
+  how: z.literal('carrier'),
+  carrier: z.string().trim().min(1).max(CARRIER_MAX),
+  code: z.string().trim().min(1).max(CARRIER_CODE_MAX).optional(),
+});
+
+/** How an order left with no company delivery ("Giao ngoài"): handed over at the counter, or with a carrier. */
 export const outsideSchema = z.discriminatedUnion('how', [
   z.strictObject({ how: z.literal('counter') }),
-  z.strictObject({
-    how: z.literal('carrier'),
-    carrier: z.string().trim().min(1).max(CARRIER_MAX),
-    code: z.string().trim().min(1).max(CARRIER_CODE_MAX).optional(),
-  }),
+  carrierOutsideSchema,
 ]);
 export type Outside = z.infer<typeof outsideSchema>;
 
@@ -529,9 +596,13 @@ export const orderSchema = z
     copiedFrom: z
       .strictObject({ id: filedIdSchema('orders'), number: documentNumberSchema })
       .optional(),
-    /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
+    /** The delivery of a confirmed order that was cancelled, why, and the day it was for (none for one lost before the day was kept): cleared when the order is given again. */
     dropped: z
-      .strictObject({ number: documentNumberSchema, reason: cancelReasonSchema.optional() })
+      .strictObject({
+        number: documentNumberSchema,
+        reason: cancelReasonSchema.optional(),
+        day: daySchema.optional(),
+      })
       .optional(),
     /** That the order was corrected while no delivery was live, until its next person has read it. Written by the corrections alone. */
     corrected: correctedSchema.optional(),
@@ -577,6 +648,9 @@ export const deliveryRequestSchema = z
       /** The order's urgent flag as it was when the delivery was made, or last set while it waited. */
       urgent: z.literal(true).optional(),
       number: documentNumberSchema,
+      /** The values of the order's own fields ticked "on the note" (`noteFieldsOf`), copied as the delivery was
+       * made and written again while it waits; none where there is none. */
+      extra: extraInputSchema.optional(),
     }),
     customer: orderCustomerSchema,
     lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
@@ -588,8 +662,14 @@ export const deliveryRequestSchema = z
     deliveredAt: z.number().optional(),
     /** Why it was cancelled: its own cancel's, or its order's. */
     cancelReason: cancelReasonSchema.optional(),
+    /** Its own driver could not make it: written by the driver's report alone, none on a delivery cancelled in any other way. */
+    failed: z.literal(true).optional(),
+    /** A mark an earlier release wrote, which nothing reads: kept so that a note stored with it is read. */
+    first: z.literal(true).optional(),
     /** The order's note as it was when the order was given. */
     note: noteSchema.optional(),
+    /** The office's memo for this delivery's driver, its own: a correction of the order never touches it. */
+    driverNote: noteSchema.optional(),
     /** Who marked it delivered in its driver's place, where the company lets the office (a null id for the account's owner with no person); none for one its driver delivered. */
     markedBy: z.strictObject({ id: idSchema.nullable(), name: nameSchema }).optional(),
     /** That the order was corrected, or this delivery moved to another day, while it waited, until its driver has read it. */
@@ -618,32 +698,38 @@ export function filledFrom<C extends OrderCustomer>(
     const now = record.extra[place];
     if ((typeof held !== 'string' || held === '') && typeof now === 'string' && now !== '') {
       extra[place] = now;
-      // The map link comes with the address it fills, never beside another address.
+      // The map link and the point come with the address they fill, never beside another address.
       if (place === 'address') {
         const { mapUrl } = record.extra;
         if (typeof mapUrl === 'string' && mapUrl !== '') extra['mapUrl'] = mapUrl;
         else delete extra['mapUrl'];
+        delete extra['lat'];
+        delete extra['lng'];
+        Object.assign(extra, pointOf(record.extra));
       }
     }
   }
   return { ...copy, extra };
 }
 
-/** What of each line of an order is still to deliver: the line with its quantity and amount less what its parts took;
- * a line delivered whole is not named. Worked in thousandths, so that no figure drifts. */
+/** What of each line of an order is still to deliver: the line with its quantity and amount less what its parts took,
+ * a picked line with what is left of each cell; a line delivered whole is not named. Worked in thousandths, so that no
+ * figure drifts. */
 export function restOf(order: Pick<Order, 'lines' | 'delivered'>): OrderLine[] {
-  const taken = new Map<string, { thousandths: number; amount: number }>();
+  const none = { thousandths: 0, amount: 0, cells: [] as PickCell[] };
+  const taken = new Map<string, typeof none>();
   for (const part of order.delivered ?? []) {
-    for (const { productId, quantity, amount } of part.lines) {
-      const was = taken.get(productId) ?? { thousandths: 0, amount: 0 };
+    for (const { productId, quantity, amount, picks } of part.lines) {
+      const was = taken.get(productId) ?? none;
       taken.set(productId, {
         thousandths: was.thousandths + thousandthsOf(quantity),
         amount: was.amount + (amount ?? 0),
+        cells: [...was.cells, ...(picks?.cells ?? [])],
       });
     }
   }
   return order.lines.flatMap((line) => {
-    const took = taken.get(line.productId) ?? { thousandths: 0, amount: 0 };
+    const took = taken.get(line.productId) ?? none;
     const left = thousandthsOf(line.quantity) - took.thousandths;
     return left > 0
       ? [
@@ -651,6 +737,7 @@ export function restOf(order: Pick<Order, 'lines' | 'delivered'>): OrderLine[] {
             line,
             left / 1000,
             line.amount === undefined ? undefined : line.amount - took.amount,
+            line.picks && cellsLess(line.picks.cells, took.cells),
           ),
         ]
       : [];
@@ -707,29 +794,39 @@ export const isWhole = (order: Pick<Order, 'lines' | 'delivered'>) => restOf(ord
 
 /** The lines of a part of an order, priced: the part's own quantities at the line's price (`amountOf`), and the part
  * that ends a line takes the line's amount less what earlier parts took, so that the parts add to the order's total
- * exactly. `asked` left out is the whole rest. Null where a product is not one of the rest, a quantity passes its line's
- * rest, nothing is asked, or a part would leave a line less than an amount of 1. */
+ * exactly. `asked` left out is the whole rest. A picked line asked less than whole names its cells, which add up to the
+ * quantity, each within what is left of it; the whole rest need not. Null where a product is not one of the rest, a
+ * quantity passes its line's rest, nothing is asked, the cells are not as said, or a part would leave a line less than
+ * an amount of 1. */
 export function partOf(
   order: Pick<Order, 'lines' | 'delivered'>,
-  asked: readonly { productId: string; quantity: number }[] | undefined,
+  asked: readonly AskedLine[] | undefined,
 ): OrderLine[] | null {
   const rest = restOf(order);
   if (asked === undefined) return rest;
   const lines: OrderLine[] = [];
-  for (const { productId, quantity } of asked) {
+  for (const { productId, quantity, cells } of asked) {
     const left = rest.find((line) => line.productId === productId);
     if (!left || thousandthsOf(quantity) > thousandthsOf(left.quantity)) return null;
+    let carried: PickCell[] | undefined;
+    if (cells !== undefined) {
+      const found =
+        left.picks && cellsAddUp(cells, quantity) ? cellsWithin(left.picks.cells, cells) : null;
+      if (!found) return null;
+      carried = found;
+    }
     if (thousandthsOf(quantity) === thousandthsOf(left.quantity)) {
       lines.push(left);
       continue;
     }
+    if (left.picks && !carried) return null;
     if (left.price === undefined || left.amount === undefined) {
-      lines.push(requantified(left, quantity, undefined));
+      lines.push(requantified(left, quantity, undefined, carried));
       continue;
     }
     const amount = Math.min(amountOf(left.price, quantity), left.amount - 1);
     if (amount < 1) return null;
-    lines.push(requantified(left, quantity, amount));
+    lines.push(requantified(left, quantity, amount, carried));
   }
   return lines.length > 0 ? lines : null;
 }
@@ -791,7 +888,17 @@ export function withoutRest(order: Order, reason?: string): Order {
     if (parts.length === 0) return [];
     const thousandths = parts.reduce((sum, one) => sum + thousandthsOf(one.quantity), 0);
     const amount = totalOf(parts);
-    return [requantified(line, thousandths / 1000, amount)];
+    // the line's cells less what was left of them: exactly those delivered
+    const cells =
+      line.picks &&
+      cellsLess(
+        line.picks.cells,
+        cellsLess(
+          line.picks.cells,
+          parts.flatMap((part) => part.picks?.cells ?? []),
+        ),
+      );
+    return [requantified(line, thousandths / 1000, amount, cells)];
   });
   const { status: _status, dropped: _dropped, total: _total, ...rest } = order;
   const total = totalOf(delivered);
@@ -809,11 +916,12 @@ export function withoutRest(order: Order, reason?: string): Order {
  * request only while it waits or is delivered, and fulfilled once it is delivered, whether or not the
  * write that fulfils the order was made. An act writes an order and its request one after the other, so
  * this is how an order left between the two reads: the one function for the screen, the fake and the
- * server's own decisions. The link's `day` is a memo, laid over by the request's own while it is read. */
+ * server's own decisions. The link's `day` and `driver` are memos, laid over by the request's own while it is read. */
 export function asShown(order: Order, live: DeliveryRequest | undefined): Order {
   if (!order.request) return order;
-  // The link's day is a memo of the request's own, which a move changes in place: the request's day is shown.
-  const request = live ? { ...order.request, day: live.day } : order.request;
+  // The link's day and driver are memos of the request's own, which a move and a change of driver change in
+  // place: the request's are shown.
+  const request = live ? { ...order.request, day: live.day, driver: live.driver } : order.request;
   if (live?.state === 'waiting') return { ...order, request };
   if (live?.state === 'delivered') {
     if (order.state !== 'confirmed') return order;
@@ -823,6 +931,15 @@ export function asShown(order: Order, live: DeliveryRequest | undefined): Order 
   }
   return { ...order, request: null };
 }
+
+/** The last day said to the customer: its waiting note's; with no note, that of the note it last lost; else the planned
+ * one; none where no day was ever said. */
+export const owedDayOf = ({
+  request,
+  dropped,
+  deliverOn,
+}: Pick<Order, 'request' | 'dropped' | 'deliverOn'>): string | undefined =>
+  request?.day ?? dropped?.day ?? deliverOn;
 
 /** An order as its day's list keeps it. */
 export const orderDocSchema = recordDocOf(storedRecordOf(ORDER_KIND, orderSchema));
@@ -870,12 +987,26 @@ export function correctable(
   return live?.state === 'waiting' && live.status === undefined;
 }
 
+/** A line as a save or a correction asks it: the product and the quantity, and where it was picked, its cells, which
+ * add up to it. The words of the cells are the server's, from the settings. */
+const askedLineSchema = z
+  .strictObject({
+    productId: idSchema,
+    quantity: quantitySchema,
+    cells: pickCellsSchema.optional(),
+  })
+  .refine((line) => cellsAddUp(line.cells, line.quantity), {
+    path: ['cells'],
+    error: 'cells that add up to the quantity',
+  });
+export type AskedLine = z.infer<typeof askedLineSchema>;
+
 /** A confirmed order's correction over the version read: its lines by id and quantity, and the note as a save
  * takes it (left out, the stored one stays; `''` removes it). */
 export const correctOrderRequestSchema = z.strictObject({
   version: tagSchema,
   lines: z
-    .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
+    .array(askedLineSchema)
     .min(1)
     .max(LINES_MAX)
     .refine(
@@ -896,11 +1027,43 @@ export function correctionStands(
     order.state === 'confirmed' &&
     order.lines.length === asked.lines.length &&
     asked.lines.every(
-      ({ productId, quantity }, at) =>
-        order.lines[at].productId === productId && order.lines[at].quantity === quantity,
+      ({ productId, quantity, cells }, at) =>
+        order.lines[at].productId === productId &&
+        order.lines[at].quantity === quantity &&
+        sameCells(order.lines[at].picks?.cells, cells),
     ) &&
     (asked.note === undefined || asked.note === (order.note ?? ''))
   );
+}
+
+/** A line as its goods are compared: its cells are those it was asked with, or those its picks hold. */
+type Goods = {
+  productId: string;
+  quantity: number;
+  cells?: readonly PickCell[] | undefined;
+  picks?: { cells: readonly PickCell[] } | undefined;
+};
+
+/** Whether two sets of lines are the same goods: the same products in the same quantities, made up of the same cells,
+ * whatever the order of the lines, of the cells and of their keys. */
+export function sameGoods(one: readonly Goods[], other: readonly Goods[]): boolean {
+  const goods = (lines: readonly Goods[]) =>
+    JSON.stringify(
+      lines
+        .map(({ productId, quantity, cells, picks }) =>
+          JSON.stringify([
+            productId,
+            quantity,
+            (cells ?? picks?.cells ?? [])
+              .map(({ of, quantity: figure }) =>
+                JSON.stringify([Object.entries(of).sort(), figure]),
+              )
+              .sort(),
+          ]),
+        )
+        .sort(),
+    );
+  return goods(one) === goods(other);
 }
 
 /** Whether an order stands as a confirm with no driver leaves it: confirmed, with no delivery. */
@@ -915,6 +1078,21 @@ export type SeenRequest = z.infer<typeof seenRequestSchema>;
 export const urgentOrderRequestSchema = z.strictObject({ version: tagSchema, urgent: z.boolean() });
 export type UrgentOrderRequest = z.infer<typeof urgentOrderRequestSchema>;
 
+/** The values of an order's own fields changed on its page, over the version read: the order's `extra` whole,
+ * as a save sends it. */
+export const saveOrderFieldsRequestSchema = z.strictObject({
+  version: tagSchema,
+  extra: extraInputSchema,
+});
+export type SaveOrderFieldsRequest = z.infer<typeof saveOrderFieldsRequestSchema>;
+
+/** A delivery note's own values changed on its page, over the version read: its `extra` whole. */
+export const saveDeliveryFieldsRequestSchema = z.strictObject({
+  version: tagSchema,
+  extra: extraInputSchema,
+});
+export type SaveDeliveryFieldsRequest = z.infer<typeof saveDeliveryFieldsRequestSchema>;
+
 const namesOneBuyer = (body: { customerId?: string; walkIn?: unknown }) =>
   (body.customerId === undefined) !== (body.walkIn === undefined);
 
@@ -926,7 +1104,7 @@ export const saveOrderRequestSchema = z.strictObject({
   customerId: idSchema.optional(),
   walkIn: walkInRequestSchema.optional(),
   lines: z
-    .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
+    .array(askedLineSchema)
     .min(1)
     .max(LINES_MAX)
     .refine(
@@ -974,9 +1152,10 @@ export const sendOrderRequestSchema = z.strictObject({
   version: tagSchema,
   driverId: idSchema,
   day: daySchema,
-  /** The part of the order this delivery carries, by product and quantity; left out, the whole rest. */
+  /** The part of the order this delivery carries, by product and quantity, a picked line's by its cells; left out, the
+   * whole rest. */
   lines: z
-    .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
+    .array(askedLineSchema)
     .min(1)
     .max(LINES_MAX)
     .refine(
@@ -984,27 +1163,25 @@ export const sendOrderRequestSchema = z.strictObject({
       'a product once',
     )
     .optional(),
-  /** The address this delivery goes to, chosen or typed at the send (with its map link, where it has one); left out, the order's own. It is the delivery's alone. */
+  /** The address this delivery goes to, chosen or typed at the send (with its map link and its point, where it has them); left out, the order's own. It is the delivery's alone. */
   place: z
     .strictObject({
       address: z.string().trim().min(1).max(ADDRESS_MAX),
       mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
+      ...pointFields,
     })
+    .refine(bothOrNeither, POINT_RULE)
     .optional(),
+  /** The memo for this delivery's driver; left out, it has none. */
+  driverNote: noteSchema.optional(),
+  /** The values of the delivery note's own fields; left out, it has none. */
+  extra: extraInputSchema.optional(),
 });
 export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
 
-/** Confirming a draft with no driver and day, for a company that confirms first (`confirmFirst`): its goods are
- * set aside and nothing is sent. The server takes this body, or a send's, at any confirm. */
+/** Confirming a draft: its goods are set aside and nothing is sent. */
 export const confirmAloneRequestSchema = z.strictObject({ version: tagSchema });
 export type ConfirmAloneRequest = z.infer<typeof confirmAloneRequestSchema>;
-/** What a confirm says: a send's body, or the version alone. */
-export const confirmOrderRequestSchema = z.union([
-  sendOrderRequestSchema,
-  confirmAloneRequestSchema,
-]);
-export type ConfirmOrderRequest = z.infer<typeof confirmOrderRequestSchema>;
-
 /** Cancelling an order or a request over the version read. */
 export const cancelRequestSchema = z.strictObject({
   version: tagSchema,
@@ -1033,6 +1210,14 @@ export const outsideOrderRequestSchema = z.strictObject({
   outside: outsideSchema,
 });
 export type OutsideOrderRequest = z.infer<typeof outsideOrderRequestSchema>;
+
+/** The carrier's name and tracking code put right on an order sent and not delivered, over the version read: both
+ * as they are to stand, a code left out being none. */
+export const mendCarrierRequestSchema = z.strictObject({
+  version: tagSchema,
+  outside: carrierOutsideSchema,
+});
+export type MendCarrierRequest = z.infer<typeof mendCarrierRequestSchema>;
 
 /** An order sent with a carrier marked delivered, over the version read. */
 export const outsideDoneRequestSchema = z.strictObject({ version: tagSchema });
@@ -1299,12 +1484,32 @@ export type MoveStatusRequest = z.infer<typeof moveStatusRequestSchema>;
 export const moveDeliveryRequestSchema = z.strictObject({ version: tagSchema, day: daySchema });
 export type MoveDeliveryRequest = z.infer<typeof moveDeliveryRequestSchema>;
 
+/** A waiting delivery given to another driver, over the version read: the one write of the delivery alone. */
+export const changeDriverRequestSchema = z.strictObject({ version: tagSchema, driverId: idSchema });
+export type ChangeDriverRequest = z.infer<typeof changeDriverRequestSchema>;
+
+/** A waiting delivery's memo for its driver changed, over the version read; `''` takes it off. */
+export const driverNoteRequestSchema = z.strictObject({
+  version: tagSchema,
+  driverNote: z.string().trim().max(NOTE_MAX),
+});
+export type DriverNoteRequest = z.infer<typeof driverNoteRequestSchema>;
+
+/** The point of a waiting delivery's address pinned, over the version read. */
+export const pointRequestSchema = z.strictObject({ version: tagSchema, point: pointSchema });
+export type PointRequest = z.infer<typeof pointRequestSchema>;
+
+/** What a save or a correction says when a line's cells are by a field neither picked on orders nor held by the line. */
+export const PICKS_REFUSED = 'cells by fields picked on orders';
+
 /** A line's amount, and why an order cannot be priced. */
 export type Priced =
   | { kind: 'priced'; lines: OrderLine[]; total?: number }
   | { kind: 'unknown'; productId: string }
   /** With prices required, a product that holds none. */
   | { kind: 'unpriced'; productId: string }
+  /** Cells by a field neither picked on orders now nor held by the line. */
+  | { kind: 'picks'; productId: string }
   | { kind: 'too-large' };
 
 /** What a save or a confirm of a draft says when the customer or a product it names has been deleted: the
@@ -1345,6 +1550,7 @@ const lineOf = (
   productId: string,
   { code, name, unit, price }: Pick<OrderLine, 'code' | 'name' | 'unit' | 'price'>,
   quantity: number,
+  picks?: Picks,
 ): OrderLine => ({
   productId,
   code,
@@ -1352,7 +1558,17 @@ const lineOf = (
   unit,
   quantity,
   ...(price === undefined ? {} : { price, amount: amountOf(price, quantity) }),
+  ...(picks ? { picks } : {}),
 });
+
+/** The picks of an asked line: none asked makes none; null where its cells are refused (`picksOf`). */
+function askedPicks(
+  cells: PickCell[] | undefined,
+  fields: readonly CustomField[],
+  held: OrderLine | undefined,
+): Picks | null | undefined {
+  return cells === undefined ? undefined : (picksOf(cells, fields, held?.picks) ?? null);
+}
 
 /** What priced lines come to: the lines and, where every one is priced, their total; none past `TOTAL_MAX`. */
 function pricedAs(lines: OrderLine[]): Priced {
@@ -1364,33 +1580,44 @@ function pricedAs(lines: OrderLine[]): Priced {
 /** The lines priced at the products' prices: each line takes the product's code, name, unit and
  * price as they are now, and the amount is `amountOf` the price and the quantity; the total is their sum where every line
  * is priced, none otherwise. An id the list lacks, a product with no price while `pricesRequired`, or a total past
- * `TOTAL_MAX`, prices nothing. */
+ * `TOTAL_MAX`, prices nothing. A line asked with cells takes its picks from the products' `fields` and what the
+ * `held` line of that product says (`picksOf`). */
 export function priceLines(
-  asked: readonly { productId: string; quantity: number }[],
+  asked: readonly AskedLine[],
   products: readonly Product[],
   pricesRequired: boolean,
+  fields: readonly CustomField[] = [],
+  held: readonly OrderLine[] = [],
 ): Priced {
   const lines: OrderLine[] = [];
-  for (const { productId, quantity } of asked) {
+  for (const { productId, quantity, cells } of asked) {
     const product = products.find((candidate) => candidate.id === productId);
     if (!product) return { kind: 'unknown', productId };
     if (pricesRequired && product.price === undefined) return { kind: 'unpriced', productId };
-    lines.push(lineOf(product.id, product, quantity));
+    const picks = askedPicks(
+      cells,
+      fields,
+      held.find((line) => line.productId === productId),
+    );
+    if (picks === null) return { kind: 'picks', productId };
+    lines.push(lineOf(product.id, product, quantity, picks));
   }
   return pricedAs(lines);
 }
 
 /** The lines of a correction: a line the order held keeps its code, name, unit and price, or none (only its quantity and so its
  * amount change), a line added takes the product's as they are today. An id the list lacks and the order never held, a
- * line added of a product with no price while `pricesRequired`, or a total past `TOTAL_MAX`, prices nothing. */
+ * line added of a product with no price while `pricesRequired`, or a total past `TOTAL_MAX`, prices nothing. A line's
+ * picks are those of the cells asked, as `priceLines` makes them. */
 export function correctedLines(
   held: readonly OrderLine[],
-  asked: readonly { productId: string; quantity: number }[],
+  asked: readonly AskedLine[],
   products: readonly Product[],
   pricesRequired: boolean,
+  fields: readonly CustomField[] = [],
 ): Priced {
   const lines: OrderLine[] = [];
-  for (const { productId, quantity } of asked) {
+  for (const { productId, quantity, cells } of asked) {
     const kept = held.find((line) => line.productId === productId);
     const product = products.find((candidate) => candidate.id === productId);
     const source = kept ?? product;
@@ -1398,7 +1625,9 @@ export function correctedLines(
     if (!kept && pricesRequired && source.price === undefined) {
       return { kind: 'unpriced', productId };
     }
-    lines.push(lineOf(productId, source, quantity));
+    const picks = askedPicks(cells, fields, kept);
+    if (picks === null) return { kind: 'picks', productId };
+    lines.push(lineOf(productId, source, quantity, picks));
   }
   return pricedAs(lines);
 }
@@ -1464,7 +1693,9 @@ export const orderAddedAs = (
   row.lines.length === record.lines.length &&
   row.lines.every(
     (line, at) =>
-      line.productId === record.lines[at].productId && line.quantity === record.lines[at].quantity,
+      line.productId === record.lines[at].productId &&
+      line.quantity === record.lines[at].quantity &&
+      sameCells(line.cells, record.lines[at].picks?.cells),
   ) &&
   sameValue(row.extra, record.extra) &&
   (row.note ?? '') === (record.note ?? '') &&

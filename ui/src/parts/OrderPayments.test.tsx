@@ -273,7 +273,11 @@ describe('an order’s payment section', () => {
     await user.tab();
 
     expect(
-      window.getByText(words.fields.beforeDay.replaceAll('{{day}}', inBox(ORDER_BEHIND_DAYS))),
+      window.getByText(
+        words.fields.beforeDay
+          .replaceAll('{{typed}}', inBox(ORDER_BEHIND_DAYS + 1))
+          .replaceAll('{{day}}', inBox(ORDER_BEHIND_DAYS)),
+      ),
     ).toBeTruthy();
     expect(window.getByRole('button', { name: words.payments.record })).toHaveProperty(
       'disabled',
@@ -369,5 +373,37 @@ describe('an order’s payment section', () => {
     await user.click(screen.getByRole('button', { name: words.payments.cancel }));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('the names on a payment', () => {
+  const byLan = { id: '01CCCCCCCCCCCCCCCCCCCCCCCC', code: 'EMP-0002', name: 'Lan' };
+  const from = { id: 'D20261220ABCDEFGHJKMNPQRSTV', number: 'GH-261220-001' };
+  const doc = orderOf({
+    payments: [
+      payment({ by: byLan, cancelled: { at: 2, by: { ...byLan, name: 'Hà' } } }),
+      payment({ id: '01JABCDEFGHJKMNPQRSTVWXYZ1', from }),
+    ],
+  });
+
+  it('link to who took and cancelled it and to the delivery it closed from, for whoever may open them', () => {
+    drawn(doc, {
+      as: asUser('orders.canView', 'prices.canView', 'staff.canView', 'deliveries.canView'),
+    });
+
+    const link = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(link('Lan')).toBe(`/staff/${byLan.id}`);
+    expect(link('Hà')).toBe(`/staff/${byLan.id}`);
+    expect(link(from.number)).toBe(`/deliveries/${from.id}`);
+  });
+
+  it('are words to whoever may open neither', () => {
+    drawn(doc);
+
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText(words.payments.byWho.replace('{{name}}', 'Lan'))).toBeTruthy();
+    expect(
+      screen.getByText(words.payments.fromClose.replace('{{number}}', from.number)),
+    ).toBeTruthy();
   });
 });

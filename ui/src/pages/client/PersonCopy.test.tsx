@@ -137,7 +137,7 @@ describe('a person’s page over the staff copy', () => {
     expect(first.api.staffCopy).toHaveBeenCalledOnce();
   });
 
-  it('A tab open that the person no longer has falls back to the profile when the copy says they were switched off', async () => {
+  it('A tab open that the person no longer has falls back to the first tab when the copy says they were switched off', async () => {
     const { client } = await opened(lan.id);
     await userEvent.click(await screen.findByRole('tab', { name: words.person.tab.permissions }));
     expect(
@@ -160,11 +160,11 @@ describe('a person’s page over the staff copy', () => {
       expect(screen.queryByRole('tab', { name: words.person.tab.permissions })).toBeNull(),
     );
     expect(
-      (await screen.findByRole('tab', { name: words.person.tab.profile })).getAttribute(
+      (await screen.findByRole('tab', { name: words.person.tab.signIn })).getAttribute(
         'aria-selected',
       ),
     ).toBe('true');
-    expect(screen.getByText(words.person.archived)).toBeTruthy();
+    expect(screen.getAllByText(words.staff.chipInactive).length).toBeGreaterThan(0);
   });
 
   it('A save puts the answered doc into the copy, with its version kept, and reads nothing more', async () => {

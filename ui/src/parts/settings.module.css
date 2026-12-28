@@ -11,6 +11,12 @@
   margin-top: calc(-1 * var(--mantine-spacing-lg));
 }
 
+/* A plain section after a folded one takes none either: the fold's own line parts them. */
+.sections > [data-fold='true'] + :not([data-fold='true']) {
+  border-top: 0;
+  padding-top: 0;
+}
+
 /* Two folded sections each drawn by a form of its own (the delivery requests' code and its drivers) are one list too. */
 .sections > :has([data-fold='true']) + :has(> [data-fold='true']:first-child) {
   border-top: 0;
@@ -44,7 +50,21 @@
 
   .preview {
     position: sticky;
-    top: var(--mantine-spacing-md);
+    /* under the app's fixed header, not behind it */
+    top: calc(var(--app-shell-header-height, var(--credo-px-56)) + var(--mantine-spacing-md));
+    /* never past the screen's foot: a taller preview scrolls inside itself */
+    max-height: calc(
+      100dvh - var(--app-shell-header-height, var(--credo-px-56)) - 2 * var(--mantine-spacing-md)
+    );
+    overflow-y: auto;
+  }
+
+  /* With a change unsaved the save bar stands at the foot, 4rem at its most here (a computer's presses). */
+  .preview[data-bar='true'] {
+    max-height: calc(
+      100dvh - var(--app-shell-header-height, var(--credo-px-56)) - 2 * var(--mantine-spacing-md) -
+        4rem
+    );
   }
 }
 
@@ -211,6 +231,13 @@
   font-weight: var(--credo-weight-label);
 }
 
+/* A changed row's words stop before the mark, which stands beside the switch: the mark, its place from the end and a gap.
+   The padding goes on the words' box alone: Mantine draws a switch's whole row as a `label` too, and padded, the switch
+   slid in from the row's end under the mark. */
+.changed[data-room='true'] :global(.mantine-Switch-labelWrapper) {
+  padding-inline-end: 5.5rem;
+}
+
 .changedMark[data-row='true'] {
   top: 50%;
   right: 3.5rem;
@@ -224,7 +251,9 @@
   background: var(--credo-surface-sunken);
 }
 
-.panel :is(h1, h2) {
+/* A sample of the sign-in card is drawn small, in the page's preview and in the logo window alike. */
+.panel :is(h1, h2),
+.sample :is(h1, h2) {
   font-size: var(--mantine-font-size-sm);
 }
 

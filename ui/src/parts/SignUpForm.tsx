@@ -1,3 +1,4 @@
+import { NAME_MAX } from '@credo/shared';
 import { Stack, TextInput } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { type SubmitEvent } from 'react';
@@ -62,7 +63,7 @@ export function SignUpForm({
     onValue(field, event.currentTarget.value);
   const onName = problem === 'nameInvalid' || problem === 'nameNoLetter' || problem === 'taken';
   return (
-    <form onSubmit={(event) => onSubmit(event)}>
+    <form onSubmit={(event) => onSubmit(event)} noValidate>
       <Stack gap="md">
         <DoorHeading title={t('signUp.title')} subtitle={t('signUp.intro')} />
         {(problem === 'full' || problem === 'refused' || problem === 'unavailable') && (
@@ -70,6 +71,7 @@ export function SignUpForm({
         )}
         <TextInput
           label={t('signUp.name')}
+          maxLength={NAME_MAX}
           value={values.name}
           onChange={typed('name')}
           error={onName && problem ? t(PROBLEM_WORDS[problem]) : undefined}
@@ -77,6 +79,7 @@ export function SignUpForm({
         />
         <TextInput
           label={t('signUp.contactName')}
+          maxLength={NAME_MAX}
           autoComplete="name"
           value={values.contactName}
           onChange={typed('contactName')}

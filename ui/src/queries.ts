@@ -62,14 +62,17 @@ const STALE_AFTER = {
   firstSetup: PEOPLE,
   setPassword: PEOPLE,
   savePhoto: PEOPLE_READS,
+  removePhoto: PEOPLE_READS,
   removePersonPasskeys: PEOPLE,
   saveStaffSetup: PEOPLE,
   // The own fields reach every list's page by the copy `list-fields`, which the save empties.
   saveCustomerSetup: [['list-fields']],
   saveProductSetup: [['list-fields']],
+  saveDocumentFields: [['list-fields']],
   // read by its own page alone, which puts the saved doc in
   saveDocumentSetup: NOTHING,
   saveFlowSetup: [['list-fields']],
+  savePresses: [['list-fields']],
   // An add or a save answers with the record's doc, which the page puts into the list's copy.
   importCustomers: LIST_CODES,
   importProducts: LIST_CODES,
@@ -85,11 +88,19 @@ const STALE_AFTER = {
   returnOrder: MOVES_GOODS,
   sendOrderOutside: MOVES_GOODS,
   outsideDelivered: MOVES_GOODS,
+  mendCarrier: DAYS,
   markDelivered: MOVES_GOODS,
   moveDelivery: DAYS,
+  changeDriver: DAYS,
+  changeDayDriver: DAYS,
+  setDriverNote: DAYS,
+  orderRound: [['rounds']],
+  setPoint: DAYS,
+  saveDeliveryFields: DAYS,
   correctOrder: DAYS,
   seenOrder: DAYS,
   markOrderUrgent: DAYS,
+  saveOrderFields: DAYS,
   recordPayment: DAYS,
   cancelPayment: DAYS,
   seenDelivery: DAYS,
@@ -98,6 +109,7 @@ const STALE_AFTER = {
   countStock: [['product-stock'], ['stock']],
   receiveStock: [['product-stock'], ['stock']],
   putPhoto: [['delivery-photo']],
+  photoSent: [['delivery-photo']],
   ownPasskeyAdd: [['own-passkeys']],
   ownPasskeyRemove: [['own-passkeys']],
   makeClient: CLIENTS,
@@ -141,6 +153,7 @@ const STALE_AFTER = {
   operatorMe: NOTHING,
   operatorServices: NOTHING,
   operatorBoxes: NOTHING,
+  companiesOfPhone: NOTHING,
   operatorPasskeys: NOTHING,
   operatorPasskeyConfirmOptions: NOTHING,
   operatorPasskeyAddOptions: NOTHING,
@@ -155,6 +168,8 @@ const STALE_AFTER = {
   getFlow: NOTHING,
   getStock: NOTHING,
   setFlow: NOTHING,
+  getClientPresses: NOTHING,
+  setClientPresses: NOTHING,
   getClientSettings: NOTHING,
   setClientSettings: NOTHING,
   setClientPicture: NOTHING,
@@ -166,18 +181,23 @@ const STALE_AFTER = {
   setClientProductSetup: NOTHING,
   getClientDocumentSetup: NOTHING,
   setClientDocumentSetup: NOTHING,
+  getClientDocumentFields: NOTHING,
+  setClientDocumentFields: NOTHING,
   setClientStaffSetup: NOTHING,
   listClients: NOTHING,
   getStaffSetup: NOTHING,
   getCustomerSetup: NOTHING,
   getProductSetup: NOTHING,
   getDocumentSetup: NOTHING,
+  getDocumentFields: NOTHING,
   getFlowSetup: NOTHING,
+  getPresses: NOTHING,
   checkCopies: NOTHING,
   staffCopy: NOTHING,
   customersCopy: NOTHING,
   productsCopy: NOTHING,
   stockCopy: NOTHING,
+  roundsCopy: NOTHING,
   listFieldsCopy: NOTHING,
   saveCustomer: NOTHING,
   deleteCustomer: LIST_CODES,
@@ -217,11 +237,17 @@ const ANSWERS_BOTH: ReadonlySet<string> = new Set<keyof Api>([
   'returnOrder',
   'sendOrderOutside',
   'outsideDelivered',
+  'mendCarrier',
   'markDelivered',
   'moveDelivery',
+  'changeDriver',
+  'setDriverNote',
+  'setPoint',
+  'saveDeliveryFields',
   'correctOrder',
   'seenOrder',
   'markOrderUrgent',
+  'saveOrderFields',
   'recordPayment',
   'cancelPayment',
   'seenDelivery',
@@ -237,13 +263,19 @@ const DROPS_COPY: Partial<Record<keyof Api, CopyName>> = {
   saveStaffSetup: 'staff',
   saveCustomerSetup: 'list-fields',
   saveProductSetup: 'list-fields',
+  saveDocumentFields: 'list-fields',
   saveFlowSetup: 'list-fields',
+  savePresses: 'list-fields',
   importEmployees: 'staff',
   nameStaff: 'staff',
   firstSetup: 'staff',
   importCustomers: 'customers',
   importProducts: 'products',
 };
+
+/** The writes of a driver's day (its order, its change of driver), which answer no record and are pressed on the page
+ * that draws them: it reads again at once, and the call ends when it has. */
+const READ_AT_ONCE: ReadonlySet<string> = new Set<keyof Api>(['orderRound', 'changeDayDriver']);
 
 /** The api, each write followed by marking the reads it changes stale, failed or not, so a screen that holds them
  * reads again at its next visit. Marked only: a page open now reads again when it says so. */
@@ -267,7 +299,8 @@ export function withStaleMarks(api: Api, client: QueryClient): Api {
               ? keys.filter((key) => !DAYS.includes(key as QueryKey))
               : keys;
           for (const queryKey of marked) {
-            void client.invalidateQueries({ queryKey, refetchType: 'none' });
+            if (READ_AT_ONCE.has(name)) await client.invalidateQueries({ queryKey });
+            else void client.invalidateQueries({ queryKey, refetchType: 'none' });
           }
         }
       };

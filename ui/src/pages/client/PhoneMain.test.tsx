@@ -46,14 +46,15 @@ const openCorrect = async () => {
 
 describe('a phone draws the order page’s one main act as its one filled button', () => {
   it.each([
-    ['a confirmed order not yet given to a driver', false, words.orders.confirm],
-    ['an order whose goods are coming back', true, words.orders.sendAgain],
-  ] as const)('%s', async (_name, back, send) => {
+    ['a confirmed order not yet given to a driver', false, words.orders.confirm, 'main'],
+    // the goods are received back first: the give is offered plain beside that
+    ['an order whose goods are coming back', true, words.orders.sendAgain, 'plain'],
+  ] as const)('%s', async (_name, back, send, meaning) => {
     atWidth('phone');
     openApp(`/orders/${order.id}`, {
       as: OFFICE,
       language: 'vi',
-      bareFlow: true,
+      plain: true,
       override: given(back),
     });
     await screen.findByRole('heading', {
@@ -62,7 +63,7 @@ describe('a phone draws the order page’s one main act as its one filled button
     });
     await screen.findByRole('button', { name: send });
     expect(filled().length).toBe(1);
-    expect(screen.getByRole('button', { name: send }).getAttribute('data-meaning')).toBe('main');
+    expect(screen.getByRole('button', { name: send }).getAttribute('data-meaning')).toBe(meaning);
     // the filled act is in the status row, not apart from it
     expect(
       within(screen.getByRole('group', { name: words.orders.statusMoves })).getByRole('button', {
@@ -72,44 +73,39 @@ describe('a phone draws the order page’s one main act as its one filled button
   });
 
   it.each([
-    ['filled', false],
-    ['plain while "Sửa lại đơn" is open', true],
-  ] as const)('the send, %s, is pressed and the dialog asks', async (_name, correcting) => {
-    atWidth('phone');
-    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
-    await screen.findByRole('heading', {
-      level: 2,
-      name: words.orders.orderTitle.replace('{{number}}', unsent.number),
-    });
-    if (correcting) {
+    [
+      'a give again',
+      words.orders.sendAgain,
+      words.orders.sendAgainSubmit,
+      unsent.id,
+      unsent.number,
+    ],
+    ['a first give', words.orders.confirm, words.orders.confirmSubmit, order.id, order.number],
+  ] as const)(
+    '%s is not drawn while the order is corrected, the save the one filled button; with the correction left it is filled and its press asks',
+    async (_name, send, submit, id, number) => {
+      atWidth('phone');
+      openApp(`/orders/${id}`, {
+        as: OFFICE,
+        language: 'vi',
+        plain: true,
+        override: id === order.id ? given(false) : undefined,
+      });
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.orders.orderTitle.replace('{{number}}', number),
+      });
       await openCorrect();
       await screen.findByRole('button', { name: words.orders.correctSave });
-    }
-    const send = await screen.findByRole('button', { name: words.orders.sendAgain });
-    expect(send.getAttribute('data-meaning')).toBe(correcting ? 'plain' : 'main');
-    await user.click(send);
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('button', { name: words.orders.sendAgainSubmit })).toBeTruthy();
-  });
+      expect(screen.queryByRole('button', { name: send })).toBeNull();
+      expect(filled()).toEqual([words.orders.correctSave]);
 
-  it('the send of an order never given, while "Sửa lại đơn" is open, is plain and its press asks', async () => {
-    atWidth('phone');
-    openApp(`/orders/${order.id}`, {
-      as: OFFICE,
-      language: 'vi',
-      bareFlow: true,
-      override: given(false),
-    });
-    await screen.findByRole('heading', {
-      level: 2,
-      name: words.orders.orderTitle.replace('{{number}}', order.number),
-    });
-    await openCorrect();
-    await screen.findByRole('button', { name: words.orders.correctSave });
-    const send = await screen.findByRole('button', { name: words.orders.confirm });
-    expect(send.getAttribute('data-meaning')).toBe('plain');
-    await user.click(send);
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('button', { name: words.orders.confirmSubmit })).toBeTruthy();
-  });
+      await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
+      const press = await screen.findByRole('button', { name: send });
+      expect(press.getAttribute('data-meaning')).toBe('main');
+      await user.click(press);
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByRole('button', { name: submit })).toBeTruthy();
+    },
+  );
 });

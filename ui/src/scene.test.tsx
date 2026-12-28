@@ -1,6 +1,6 @@
-import { BARE_FLOW, DEFAULT_FLOW } from '@credo/shared';
+import { DEFAULT_LINE } from '@credo/shared';
 import { photoAddressRequestOf } from '@credo/shared';
-import { ownFlowOf } from '@credo/shared/demo';
+import { DEMO_OWN_LINE } from '@credo/shared/demo';
 import { versionAt } from '../tests/deliveries';
 import { personOf } from '../tests/staff';
 import {
@@ -53,6 +53,14 @@ describe('a scene’s parts', () => {
     );
     // the page's own clock, which stamps a photo as it is taken, reads the same time
     expect(sceneParts({ language: 'en' }).now()).toBe(Date.parse(`${DEMO_TODAY}T10:00:00Z`));
+  });
+
+  it('put a company that says who presses some steps, where the scene asks for one', async () => {
+    const said = await sceneParts({ language: 'vi', presses: true }).api.getPresses();
+    const none = await sceneParts({ language: 'vi' }).api.getPresses();
+
+    expect(Object.keys(said.presses)).not.toEqual([]);
+    expect(none.presses).toEqual({});
   });
 
   it('sign the operator in, with a handle kept apart from the root’s, when asked', async () => {
@@ -168,15 +176,12 @@ describe('a scene’s parts', () => {
   });
 });
 
-describe('a scene’s bare flow', () => {
-  it('runs credo’s own confirm and give press when asked, the default’s otherwise', async () => {
-    const bare = await sceneParts({ bareFlow: true, language: 'en' }).api.getFlowSetup();
+describe('a scene’s steps', () => {
+  it('are credo’s default line, or the second company’s when asked', async () => {
     const plain = await sceneParts({ language: 'en' }).api.getFlowSetup();
-
-    expect(bare.flow).toEqual(BARE_FLOW);
-    expect(plain.flow).toEqual(DEFAULT_FLOW);
+    expect(plain.line).toEqual(DEFAULT_LINE);
     expect(
-      (await sceneParts({ ownStatuses: true, language: 'en' }).api.getFlowSetup()).flow,
-    ).toEqual(ownFlowOf(true));
+      (await sceneParts({ ownStatuses: true, language: 'en' }).api.getFlowSetup()).line,
+    ).toEqual(DEMO_OWN_LINE);
   });
 });

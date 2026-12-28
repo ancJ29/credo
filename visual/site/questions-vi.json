@@ -205,13 +205,16 @@
   "Is it clear what the codes will be?": "Có rõ các mã sẽ là gì không?",
   "Does it look ready, and not like test data?": "Trông có sẵn sàng để dùng, không giống dữ liệu thử không?",
   "Is this how you would name ten people?": "Đây có phải cách bạn sẽ nhập tên cho mười người không?",
-  "Can the admin read each status and where it moves next, and find Edit to change them?": "Quản trị có đọc được từng trạng thái và nơi nó chuyển tiếp, và thấy nút Sửa để đổi không?",
+  "Could an owner read this page aloud as their shop’s day?": "Chủ cửa hàng có đọc to được trang này như một ngày của cửa hàng mình không?",
   "Would the admin know where to add a field every customer carries, and what each one is?": "Quản trị có biết thêm trường mà mọi khách hàng đều có ở đâu, và mỗi trường là gì không?",
-  "Would you know these are that company’s own statuses, saved in its root’s place?": "Bạn có biết đây là trạng thái riêng của công ty đó, được lưu thay cho tài khoản quản trị của công ty không?",
+  "Would you know these are that company’s own steps, read in its root’s place?": "Bạn có biết đây là các bước riêng của công ty đó, được đọc thay cho tài khoản quản trị của công ty không?",
   "Would you know this is the form the company’s root sees, saved in the root’s place?": "Bạn có biết đây là biểu mẫu mà tài khoản quản trị của công ty thấy, được lưu thay cho tài khoản quản trị không?",
   "Would you know what the next order’s code of this company looks like?": "Bạn có biết mã đơn hàng tiếp theo của công ty này trông thế nào không?",
   "Would you know which departments of this company deliver?": "Bạn có biết phòng ban nào của công ty này đi giao hàng không?",
   "Does the owner’s home show first what needs her this morning, and nothing a shop with a few staff would not use?": "Trang chủ của chủ doanh nghiệp có cho thấy trước tiên việc cần chị sáng nay, và không có gì mà một cửa hàng vài nhân viên không dùng đến?",
   "Does the driver’s home show first the next note to deliver, with its call and map, and nothing else?": "Trang chủ của tài xế có cho thấy trước tiên phiếu cần giao tiếp theo, kèm gọi và bản đồ, và không gì khác?",
-  "Is this what “My profile” should open: your card at the top, your acts, your basic information, how you sign in and what you did lately, nothing to fill in?": "Đây có đúng là trang “Hồ sơ của tôi” nên mở ra không: thẻ của bạn ở trên, các thao tác của bạn, thông tin cơ bản, cách bạn đăng nhập và những việc bạn làm gần đây, không có gì phải điền?"
+  "Is this what “My profile” should open: your card at the top, your acts, your basic information, how you sign in and what you did lately, nothing to fill in?": "Đây có đúng là trang “Hồ sơ của tôi” nên mở ra không: thẻ của bạn ở trên, các thao tác của bạn, thông tin cơ bản, cách bạn đăng nhập và những việc bạn làm gần đây, không có gì phải điền?",
+  "Would an owner who is not technical say here who may press this step?": "Chủ cửa hàng không rành kỹ thuật có tự chọn được ai được bấm bước này không?",
+  "Is a person found and ticked here without searching?": "Có tìm và chọn được một người mà không cần tìm kiếm không?",
+  "Would this person know why there is no button, and whom to tell?": "Người này có hiểu vì sao không có nút bấm, và cần báo cho ai không?"
 }

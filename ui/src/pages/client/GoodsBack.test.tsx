@@ -55,9 +55,10 @@ describe('a driver says a delivery could not be made', () => {
         true,
       ]);
       // the page says it was cancelled, with the reason, in the driver's own banner
-      expect(await screen.findByText(words.myDeliveries.cancelledTitle)).toBeTruthy();
       expect(
-        screen.getByText(words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway)),
+        await screen.findByText(
+          words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway),
+        ),
       ).toBeTruthy();
       expect(screen.queryByRole('button', { name: words.myDeliveries.fail })).toBeNull();
       // the goods to bring back stay on the page
@@ -119,7 +120,6 @@ describe('a driver says a delivery could not be made', () => {
     expect(
       await screen.findByText(words.orders.cancelledWhy.replace('{{reason}}', 'Hết hàng')),
     ).toBeTruthy();
-    expect(screen.getByText(words.myDeliveries.cancelledTitle)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.fail })).toBeNull();
   });
 });
@@ -216,5 +216,32 @@ describe('an order whose goods are on their way back', () => {
     await user.click(await screen.findByRole('button', { name: words.orders.receivedBack }));
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
     await waitFor(() => expect(moved.api.receiveOrderBack).toHaveBeenCalledOnce());
+  });
+});
+
+describe('a draft whose goods are still on their way back', () => {
+  it('leaves the filled button to the confirm: "Đã nhận lại hàng" is offered plain', async () => {
+    openApp(`/orders/${order.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      override: (spied, original) =>
+        changeOrders(spied, original, (doc) =>
+          doc.record.id === order.id
+            ? {
+                ...doc,
+                record: {
+                  ...doc.record,
+                  state: 'draft',
+                  request: null,
+                  goods: 'out',
+                  returning: true,
+                },
+              }
+            : doc,
+        ),
+    });
+    await heading(order.number);
+    const press = await screen.findByRole('button', { name: words.orders.receivedBack });
+    expect(press.closest('[data-meaning]')!.getAttribute('data-meaning')).toBe('other');
   });
 });

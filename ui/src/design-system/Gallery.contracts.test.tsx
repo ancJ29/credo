@@ -292,7 +292,10 @@ describe('Gallery', () => {
       'FieldPair',
       'CopyAge',
       'FlowView',
-      'FlowEditor',
+      'StepPeople',
+      'StepSheet',
+      'StockChoices',
+      'RecordOwn',
       'ProductStock',
       'MadeDays',
       'The list page',
@@ -553,10 +556,12 @@ describe('Gallery', () => {
     expect(at(1).getByRole('img', { name: myDeliveries.photoAlt })).toBeDefined();
     expect(named(1, myDeliveries.send)).not.toBeNull();
     expect(named(2, myDeliveries.toList)).not.toBeNull();
-    expect(at(2).getByText(myDeliveries.done)).toBeDefined();
+    expect(
+      at(2).getByText(new RegExp(DICTIONARIES.en.orders.deliveredAt.split('{{')[0])),
+    ).toBeDefined();
     expect(named(3, myDeliveries.resend)).not.toBeNull();
     expect(at(3).getByRole('alert').textContent).toContain(myDeliveries.unsent);
-    expect(at(4).getByRole('alert').textContent).toContain(myDeliveries.cancelledTitle);
+    expect(at(4).getByRole('alert').textContent).toContain(DICTIONARIES.en.orders.reasonAway);
     // "Không giao được" opens its reasons, and the bar's press waits for one.
     fireEvent.click(at(0).getByRole('button', { name: myDeliveries.fail }));
     const send = at(0).getByRole<HTMLButtonElement>('button', { name: myDeliveries.failMain });
@@ -594,7 +599,7 @@ describe('Gallery', () => {
     );
     // 3. Empty: said by the page state, with its add.
     const empty = barIn('Empty');
-    expect(empty.getByRole('status').textContent).toContain('No customers found');
+    expect(empty.getByRole('status').textContent).toContain('No customers yet');
     expect(empty.getAllByRole('link', { name: 'Add customer' })).toHaveLength(1);
     expect(empty.queryByRole('table')).toBeNull();
     // 4. Loading, 5. failed: the body is the state.
@@ -673,7 +678,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 1. A new record: the way back above the title, three titled blocks, one main at the foot.
     const fresh = figure('A new record');
-    const back = fresh.getByRole('link', { name: 'Back to staff directory' });
+    const back = fresh.getByRole('link', { name: 'Staff' });
     const title = fresh.getByRole('heading', { name: 'Add staff member' });
     expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
@@ -708,7 +713,7 @@ describe('Gallery', () => {
     expect(one.getAllByRole('button').filter((button) => button !== press)).toHaveLength(3);
     // 4. Made: what was made, read-only, with the way on.
     const made = figure('Made');
-    expect(made.getByRole('status').textContent).toContain('only displayed once');
+    expect(made.getByRole('status').textContent).toContain('shown only once');
     expect(made.getByRole('textbox', { name: 'Login username' }).hasAttribute('readonly')).toBe(
       true,
     );
@@ -781,9 +786,9 @@ describe('Gallery', () => {
     expect(preview.queryByLabelText('Excel file')).toBeNull();
     // 3. Done: what was added and skipped, one main back to the list.
     const done = figure('Done');
-    expect(done.getByText('Successfully imported 2 people.')).toBeDefined();
+    expect(done.getByText('Imported 2 people.')).toBeDefined();
     expect(done.getByText('1 rows skipped: codes were assigned concurrently.')).toBeDefined();
-    expect(mains('Done')).toEqual(['Back to staff directory']);
+    expect(mains('Done')).toEqual(['Staff']);
     expect(done.queryByRole('table')).toBeNull();
   });
 
@@ -873,13 +878,16 @@ describe('Gallery', () => {
     expect(update.getAttribute('style') ?? '').not.toContain(`--mantine-color-${TONES.danger}-`);
     expect(reds('A change')).toEqual(['Set password']);
     // 3. Made: the value read-only in its field, the copy button at its right, no code to type.
-    const made = figure('Made');
-    const field = made.getByRole<HTMLInputElement>('textbox', { name: 'New password' });
+    // read inside the window: the page it was pressed on stays behind it
+    const made = within(figure('Made').getByRole('dialog'));
+    const field = made.getByRole<HTMLTextAreaElement>('textbox', {
+      name: DICTIONARIES.en.invite.message,
+    });
     expect(field.hasAttribute('readonly')).toBe(true);
-    expect(field.value).toBe('k7Tq-92xv-Lm4d');
-    expect(made.getByRole('button', { name: 'Copy: New password' })).toBeDefined();
+    expect(field.value).toContain('Tbnkhmvrqc!4827');
+    expect(made.getByRole('button', { name: DICTIONARIES.en.invite.copy })).toBeDefined();
     expect(made.queryByRole('textbox', { name: /Type client code/ })).toBeNull();
-    expect(made.getByRole('status').textContent).toContain('Share this password');
+    expect(made.getByText(DICTIONARIES.en.operator.rootMadeIntro)).toBeDefined();
   });
 
   it('the ticks page draws the way back, the ticks and the save bar; a tick changes, the mark and a failed save are said', () => {
@@ -1520,7 +1528,9 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['A photo', 'Letters']);
     expect(plate('A photo').getAllByRole('img', { hidden: true })).toHaveLength(2);
     expect(plate('Letters').getAllByText('A')).toHaveLength(2);
-    expect(plate('Letters').getByText(DICTIONARIES.vi.person.photoLarge)).toBeDefined();
+    expect(
+      plate('Letters').getByRole('group', { name: DICTIONARIES.vi.person.photoLarge }),
+    ).toBeDefined();
     cleanup();
 
     open(`${BASE}/atoms/fold`);
@@ -1767,29 +1777,27 @@ describe('the delivery request on a phone', () => {
   };
   const words = DICTIONARIES.vi;
 
-  it('draws the office’s request as a card and a register: its title whole over the day, the call, the driver and the order open, the customer and the goods folded, the cancel the red row', () => {
+  it('draws the office’s note: its title whole, the order it came from, the information tab with the day’s pencil, the driver and the customer’s card with the call and the map, and the cancel', () => {
     const onPhone = stateOf('The record page', 'A delivery request on a phone');
     expect(
       onPhone.getByRole('heading', {
         name: words.orders.requestTitle.replace('{{number}}', 'GH-261216-001'),
       }),
     ).toBeDefined();
-    expect(onPhone.getByRole('link', { name: words.reconcile.back })).toBeDefined();
-    expect(onPhone.getByRole('link', { name: words.staff.call }).getAttribute('href')).toMatch(
-      /^tel:/,
-    );
-    expect(onPhone.getByRole('group', { name: words.orders.requestActs })).toBeDefined();
-    // The driver as a field and the order it came from as one press, open with no fold of their own.
+    expect(onPhone.getByRole('link', { name: 'DH-261216-001' })).toBeDefined();
+    expect(
+      onPhone.getByRole('tab', { name: words.orders.tabInfo }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(onPhone.getByRole('button', { name: words.orders.moveDay })).toBeDefined();
     expect(onPhone.getByText(words.orders.driver)).toBeDefined();
-    expect(onPhone.getByRole('link', { name: new RegExp(words.orders.fromOrder) })).toBeDefined();
-    expect(onPhone.queryByRole('button', { name: words.orders.driver })).toBeNull();
-    // The customer and the goods are folds with their grey lines, closed.
-    for (const title of [words.orders.customer, words.orders.lines]) {
-      expect(onPhone.getByRole('button', { name: title }).getAttribute('aria-expanded')).toBe(
-        'false',
-      );
-    }
-    expect(onPhone.getByRole('button', { name: words.parts.dangerZone })).toBeDefined();
+    expect(
+      onPhone.getByRole('link', { name: words.myDeliveries.call }).getAttribute('href'),
+    ).toMatch(/^tel:/);
+    expect(onPhone.getByRole('link', { name: words.myDeliveries.mapButton })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: words.orders.cancelRequest })).toBeDefined();
+    // the goods are the next tab, each line under its code
+    fireEvent.click(onPhone.getByRole('tab', { name: words.orders.lines }));
+    expect(onPhone.getByText(/^VT-0001 · /)).toBeDefined();
   });
 
   it('draws the driver’s delivery with nothing folded: the customer, the money and the goods open, the press in the bar', () => {
@@ -1963,8 +1971,11 @@ describe('the draft on a phone and the goods being edited', () => {
   it('draws a draft being edited: Hủy in the pencil’s place, every row open with its boxes, a moved price said, each line with its removal, the save full width, no quick act', () => {
     const onPhone = stateOf('A draft being edited on a phone');
     expect(onPhone.getByRole('button', { name: words.person.stopEdit })).toBeDefined();
-    expect(onPhone.getByRole('combobox', { name: words.orders.customer })).toBeDefined();
-    expect(onPhone.getByRole('combobox', { name: words.orders.product })).toBeDefined();
+    // the customer and the product are presses that open their sheets to pick in
+    expect(
+      onPhone.getByRole('button', { name: `${words.orders.customer} ${SAMPLES.vi.person}` }),
+    ).toBeDefined();
+    expect(onPhone.getByRole('button', { name: words.orders.product })).toBeDefined();
     expect(onPhone.getAllByText(priceMoved)).toHaveLength(1);
     const removals = onPhone.getAllByRole('button', { name: /^Xóa / });
     expect(removals).toHaveLength(SAMPLES.vi.lines.length);
@@ -1982,6 +1993,7 @@ describe('the draft on a phone and the goods being edited', () => {
       'Being edited, on a phone',
       'In a narrow panel',
       'Being edited, in a narrow card',
+      'Under a tab’s line, on a phone',
     ]);
     const framed = (state: string) => {
       const frame = part().getByTitle<HTMLIFrameElement>(`${state}, at the PC’s width`);

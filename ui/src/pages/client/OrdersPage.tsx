@@ -1,10 +1,8 @@
 import {
-  addDays,
   can,
   codeDayOf,
   isWalkIn,
   type Language,
-  ORDER_LIST_DAYS,
   statusColour,
   type Order,
   phoneShown,
@@ -22,13 +20,15 @@ import { flowTone, ORDER_ROWS } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
 import { useWide } from '../../useWide';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import { DroppedOrder } from '../../parts/UnsavedOrders';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
 import { customerCodeNow, useCodesNow } from '../../codeNow';
+import { useListFields } from '../../listFields';
 import { seesPrices, useStaff } from '../../sees';
 import { keptWeeks, useOrders, weeksReaching } from '../../orders';
 import { useCopy } from '../../copies';
@@ -54,6 +54,7 @@ import {
   orderFilters,
   orderStatusChoices,
 } from '../../parts/orderFilters';
+import { everyChoices } from '../../listChoices';
 import { textIn } from '../../listSheet';
 import { pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
@@ -63,7 +64,7 @@ import { customerPathFor } from '../../parts/personPaths';
 import { useQuick } from '../../quick';
 import { orderRows } from './orderRows';
 
-/** The orders of "Cần bạn xử lý" drawn first; the rest come at the press of "more". */
+/** The orders of "Đang xử lý" drawn first; the rest come at the press of "more". */
 const YOURS_FIRST = 5;
 
 /** The orders of the last `ORDER_LIST_DAYS`, newest first, each with its number, day, customer, total, state
@@ -74,7 +75,7 @@ export function OrdersPage(page: PageProps) {
   const language = i18n.language as Language;
   const money = useMoney();
   const prices = seesPrices(page.user);
-  const [weeks, setWeeks] = useState(() => keptWeeks(page.lists));
+  const [weeks, setWeeks] = useState(() => keptWeeks(page.lists, page.owedLate));
   const navigate = useNavigate();
   const phone = usePhone();
   // From a PC's width (1200) the orders are a table under headings; below it, a phone's and a tablet's alike, one row an order.
@@ -105,17 +106,21 @@ export function OrdersPage(page: PageProps) {
   };
   // The order whose quick view is open, found among all the orders read (every week on screen), so a search or a page changed under it never closes it.
   const quick = useQuick(rows, ({ id }) => id);
+  const since = shownDay(loaded.since, language);
+  const dropped = (useLocation().state as { dropped?: string } | null)?.dropped;
   const stateWord = useStateWord();
-  const turns = useTurns(page, words.flow);
+  const turns = useTurns(page);
   /** Whether it is the viewer's department's turn on an order, by its own status or its waiting delivery's. */
-  const mine = (order: Order) => turns.isMine(order, loaded.liveOf(order.id));
+  const mine = turns.isMine;
   const statusWord = (key: string) => words.named('order', key) ?? stateWord(key);
   // The customers' copy names a chosen customer no order read names (where the viewer may see it).
   const customers = useCopy('customers', page, { enabled: can(page.user, 'customers.canView') });
-  // The staff's copy is read only for a chosen driver no order read names (where the viewer may see it).
+  // The staff's copy is read for a phone's drawer, and for a chosen driver no order read names (where the viewer may see it).
   const driverUnnamed =
     criteria.driver !== '' && !rows.some(({ request }) => request?.driver.id === criteria.driver);
-  const staff = useStaff(page, { enabled: driverUnnamed && can(page.user, 'staff.canView') });
+  const staff = useStaff(page, {
+    enabled: (phone || driverUnnamed) && can(page.user, 'staff.canView'),
+  });
   const filters = orderFilters(live, {
     flow: words.flow,
     wordOf: statusWord,
@@ -124,6 +129,13 @@ export function OrdersPage(page: PageProps) {
     payments: moneyShown,
     rows,
     today,
+    every: everyChoices({
+      customers: customers.data,
+      staff: staff.data,
+      drivers: rows.flatMap(({ request }) => (request ? [request.driver] : [])),
+      chosen: criteria.driver,
+      walkIn: t('orders.walkIn'),
+    }),
     customerName: (id) =>
       customers.data?.records.find(({ record }) => record.id === id)?.record.name,
     driverName: (id) =>
@@ -140,15 +152,18 @@ export function OrdersPage(page: PageProps) {
       hint: t('orders.searchPlaceholder'),
       searchClear: t('staff.searchClear'),
       clear: t('staff.filtersClear'),
-      noMatch: t('orders.noMatch'),
+      noMatch: t('orders.noMatchSince', { day: since }),
+      noMatchSearch: t('orders.noMatchSearchSince', { q: criteria.q.trim(), day: since }),
     },
     phone,
     narrowed,
     alsoCleared: ORDER_CLEARED,
+    filtered,
   });
   // The codes of today (`useCodesNow`): an order keeps the code it was written with, and is found by the customer's code
   // now as well; with no copy of the customers, or no right to see it, the kept code alone is read.
   const codes = useCodesNow(page, ['customers', 'products']);
+  const ownFields = useListFields('orders', page).fields;
   // Every typed word among an order's number, its customer's code (the kept one and today's), name and phone, its driver and its state's word, over the weeks shown (a phone also by its digits).
   const typed = rows.filter((order) => {
     const phoneText = phoneShown(textIn(order.customer.extra['phone']));
@@ -169,39 +184,37 @@ export function OrdersPage(page: PageProps) {
     );
   });
   // Then what the filters choose.
-  const found = typed.filter((order) => keepsOrder(order, live, words.flow, today, mine));
+  const owed = page.owedLate;
+  const found = typed.filter((order) => keepsOrder(order, live, words.flow, today, mine, owed));
   /** How many orders the filters would keep with these criteria changed. */
   const countWith = (patch: Partial<typeof criteria>) =>
-    typed.filter((order) => keepsOrder(order, { ...live, ...patch }, words.flow, today, mine))
+    typed.filter((order) => keepsOrder(order, { ...live, ...patch }, words.flow, today, mine, owed))
       .length;
   // The urgent ones (marked by a person, not finished) come first, each once, whatever their day; the rest keep their order (newest first).
   const urgentFound = found.filter(orderIsUrgent);
-  const restFound = found.filter((order) => !orderIsUrgent(order));
+  // The orders of the weeks shown that are the viewer's department's turn, drawn first while nothing narrows the list, and not again under their days.
+  const yours =
+    turns.mine && !narrowed ? rows.filter((order) => mine(order) && !orderIsUrgent(order)) : [];
+  const restFound = found.filter((order) => !orderIsUrgent(order) && !yours.includes(order));
   // From a tablet's width a page of `size` orders; on a phone the first rows, more at each press of "more".
-  const { page: at, rows: pageRows } = pageOfRows(
-    [...urgentFound, ...restFound],
-    criteria.page,
-    criteria.size,
-  );
+  const listed = [...urgentFound, ...restFound];
+  const { page: at, rows: pageRows } = pageOfRows(listed, criteria.page, criteria.size);
   // No order in the weeks loaded: the empty line alone, with no search and no pager.
   const nobody = loaded.data !== null && loaded.settled && rows.length === 0;
   // The week before is offered once the list's last row is on screen.
-  const lastShown = phone ? rowsShown >= found.length : at * criteria.size >= found.length;
+  const lastShown = phone ? rowsShown >= listed.length : at * criteria.size >= listed.length;
   const add = can(page.user, 'orders.canCreate')
     ? { label: t('orders.new'), to: '/orders/new' }
     : undefined;
-  const pager = found.length > 0 && narrowing.pager(found.length, at);
-  const from = addDays(today, 1 - weeksRead * ORDER_LIST_DAYS);
+  const pager = listed.length > 0 && narrowing.pager(listed.length, at);
 
-  // The orders of the weeks shown that are the viewer's department's turn, drawn first while nothing narrows the list.
-  const yours =
-    turns.mine && !narrowed ? rows.filter((order) => mine(order) && !orderIsUrgent(order)) : [];
   // How many of them are drawn: the first few, then all at the press of "more".
   const [allYours, setAllYours] = useState(false);
   const yoursShown = allYours ? yours : yours.slice(0, YOURS_FIRST);
   const yoursLeft = yours.length - yoursShown.length;
   const yoursTitle = `${t('orders.yourTurn')} · ${yours.length}`;
   const { dayGroups, tableRows, yoursRows } = orderRows({
+    user: page.user,
     t,
     language,
     money,
@@ -209,6 +222,7 @@ export function OrdersPage(page: PageProps) {
     moneyShown,
     words,
     today,
+    owed,
     phone,
     rowsShown,
     urgentFound,
@@ -221,7 +235,7 @@ export function OrdersPage(page: PageProps) {
     setAllYours,
     quick,
   });
-  /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Cần bạn xử lý", which has no colour of its own) that keeps an order, or is the one chosen. A press toggles the status in the filter's own list, through the same `narrow`, so the chip and "Lọc" are one state; several may be on. */
+  /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Đang xử lý", which has no colour of its own) that keeps an order, or is the one chosen. A press toggles the status in the filter's own list, through the same `narrow`, so the chip and "Lọc" are one state; several may be on. */
   const chips = orderStatusChoices(words.flow, statusWord, t, turns.mine)
     .filter(({ value }) => value !== ORDER_TURN)
     .map(({ value, label }) => ({
@@ -257,7 +271,7 @@ export function OrdersPage(page: PageProps) {
           }
         />
       ) : found.length === 0 ? (
-        loaded.seeking ? (
+        loaded.seeking || loaded.reading ? (
           <PageState state="loading" />
         ) : (
           narrowing.noMatch
@@ -267,7 +281,7 @@ export function OrdersPage(page: PageProps) {
           <OrderPhoneList groups={dayGroups()} />
           {phone && pager}
         </Stack>
-      ) : (
+      ) : pageRows.length === 0 ? null : (
         <DataTable
           label={t('nav.orders')}
           columns={[
@@ -292,13 +306,15 @@ export function OrdersPage(page: PageProps) {
       {phone ? (
         // The title row, then the search row with the list in a stack of no gap: the row's room (8 px above, 10 below) is its own, as on the staff list, and its sticky run is the whole list. With no order the title row keeps the page's own gap to the empty line.
         <Stack gap={nobody ? 'lg' : 'xs'}>
-          <ListTitleRow title={t('nav.orders')} add={nobody ? undefined : add} />
+          <ListTitleRow title={t('nav.orders')} add={add} />
           {failed}
+          {dropped !== undefined && <DroppedOrder key={dropped} page={page} id={dropped} />}
           <Stack gap={0}>
             {!nobody && (
               <OrderFilterDrawer
                 filters={filters}
                 today={today}
+                unread={(range) => weeksReaching(range.day, today) > weeksRead}
                 lead={narrowing.searchBox}
                 countOf={(choosing) => countWith(choosing)}
                 narrow={state.narrow}
@@ -329,6 +345,7 @@ export function OrdersPage(page: PageProps) {
       ) : (
         <PageHeader
           title={t('nav.orders')}
+          // With no order at all the empty state carries the add: one filled button a page.
           actions={
             !nobody &&
             can(page.user, 'orders.canCreate') && (
@@ -340,9 +357,8 @@ export function OrdersPage(page: PageProps) {
         />
       )}
       {!phone && failed}
-      {!phone && !nobody && (
-        <Caption>{t('orders.since', { day: shownDay(from, language) })}</Caption>
-      )}
+      {!phone && dropped !== undefined && <DroppedOrder key={dropped} page={page} id={dropped} />}
+      {!phone && !nobody && <Caption>{t('orders.since', { day: since })}</Caption>}
       {!phone &&
         !nobody &&
         narrowing.bar(orderBarFilters(filters, state.narrow, today), undefined, true)}
@@ -383,9 +399,13 @@ export function OrdersPage(page: PageProps) {
       )}
       {quick.shown && (
         <OrderSheet
+          page={page}
+          user={page.user}
           codes={codes}
           prices={prices}
+          fields={ownFields}
           order={quick.shown}
+          owedToday={owed ? today : undefined}
           word={words.of('order', quick.shown)}
           colour={words.colourOf('order', quick.shown)}
           icon={words.iconOf('order', quick.shown)}

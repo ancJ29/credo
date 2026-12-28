@@ -14,6 +14,8 @@ import {
   SPACING,
   TOKENS,
   TYPE,
+  UNMOVED_WINDOW,
+  WINDOW_TITLE_LAYER,
 } from '../../design-system/tokens';
 
 // A tick at the end of a row: its name for a screen reader, the words it shows beside it at every width, whether it is ticked, and what ticking does.
@@ -56,7 +58,7 @@ export function OpenableRow({
         wrap="nowrap"
         gap={SPACING.sm}
         className={classes.head}
-        data-tick={tick ? 'true' : undefined}
+        data-tick={tick || mark ? 'true' : undefined}
         onClick={onToggle}
       >
         <Group gap={SPACING.sm} wrap="nowrap" className={classes.side} style={{ minWidth: 0 }}>
@@ -104,6 +106,7 @@ export function OpenableRow({
           opened
           onClose={onToggle}
           fullScreen
+          transitionProps={UNMOVED_WINDOW}
           withinPortal={false}
           title={name}
           // Rendered inside the page, Mantine's fixed `inner` has no left edge: pinned to the screen's edge, as every full-screen dialog.
@@ -113,6 +116,7 @@ export function OpenableRow({
             inner: { insetInlineStart: 0 },
             title: TOKENS.dialogTitleScreen,
             body: { paddingBottom: 0 },
+            header: { zIndex: WINDOW_TITLE_LAYER },
           }}
           closeButtonProps={{ 'aria-label': t('parts.close') }}
         >

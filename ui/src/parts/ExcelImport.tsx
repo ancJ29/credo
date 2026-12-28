@@ -26,6 +26,12 @@ const FILE_WORDS = {
   'too-many': 'import.tooMany',
   'no-rows': 'import.noRows',
 } as const;
+/** Why a row sent was not added. */
+const WHY_WORDS = {
+  busy: 'import.busy',
+  taken: 'import.whyTaken',
+  invalid: 'import.whyInvalid',
+} as const;
 type NoColumn = 'no-code' | 'no-name';
 type FileProblem = keyof typeof FILE_WORDS | NoColumn;
 
@@ -41,6 +47,9 @@ type RequestOf<Row extends SheetRow> = NonNullable<Row['request']>;
 /** What became of a row: the record added, by the code it has, or the reason it was not. */
 type RowResult = { kind: 'added'; code: string } | Extract<ImportResult, { kind: 'refused' }>;
 type Answered<Row> = { row: Row; result: RowResult };
+
+/** The most headings the line of columns not read names; the rest are counted. */
+const UNREAD_NAMED = 10;
 
 /** A row the system was busy on: it was not added, and may be sent again. */
 const isBusy = ({ result }: Answered<unknown>) =>
@@ -84,8 +93,6 @@ type ImportProps<Row extends SheetRow> = {
   list: () => Promise<{ code: string; name?: string }[]>;
   /** The codes no row may be given: those the list held when the page opened. */
   taken: ReadonlySet<string>;
-  /** The preview stands in a card (the staff's); without it the preview is bare. */
-  framed?: boolean;
 };
 
 /**
@@ -105,10 +112,10 @@ export function ExcelImport<Row extends SheetRow>({
   send,
   list,
   taken,
-  framed,
 }: ImportProps<Row>) {
   const { t } = useTranslation();
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [unread, setUnread] = useState<string[]>([]);
   // The rows answered so far, each with its result: a call that fails does not take back the calls
   // answered before it, and a result is read against its own row, never against the file held now.
   // They are kept once a send has ended, not call by call as it runs.
@@ -209,6 +216,7 @@ export function ExcelImport<Row extends SheetRow>({
       reasonOf={reasonOf}
       columns={columns}
       rows={rows}
+      unread={unread}
       held={held.length}
       busy={save.busy}
       onAnother={() => {
@@ -218,7 +226,15 @@ export function ExcelImport<Row extends SheetRow>({
       onAdd={() => void sendRest()}
     />
   ) : (
-    <Choose words={words} template={template} read={read} onRows={setRows} />
+    <Choose
+      words={words}
+      template={template}
+      read={read}
+      onRows={(found, left) => {
+        setRows(found);
+        setUnread(left);
+      }}
+    />
   );
   return (
     <Stack gap="lg" data-open-form={rows ? true : undefined}>
@@ -227,7 +243,7 @@ export function ExcelImport<Row extends SheetRow>({
         <PageHeader title={rows ? t('import.previewTitle') : words.title} />
       </div>
       {failure && <FormMessage kind="error">{failure}</FormMessage>}
-      {!rows || framed ? <Panel>{step}</Panel> : step}
+      <Panel>{step}</Panel>
     </Stack>
   );
 }
@@ -238,7 +254,9 @@ function Choose<Row extends SheetRow>({
   template,
   read,
   onRows,
-}: Pick<ImportProps<Row>, 'words' | 'template' | 'read'> & { onRows: (rows: Row[]) => void }) {
+}: Pick<ImportProps<Row>, 'words' | 'template' | 'read'> & {
+  onRows: (rows: Row[], unread: string[]) => void;
+}) {
   const { t } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<FileProblem | null>(null);
@@ -258,7 +276,7 @@ function Choose<Row extends SheetRow>({
     setBusy(false);
     const found = read(sheet);
     if (found.kind === 'failed') return setProblem(found.reason);
-    onRows(found.rows);
+    onRows(found.rows, found.unread ?? []);
   }
 
   return (
@@ -304,12 +322,15 @@ function Preview<Row extends SheetRow>({
   reasonOf,
   columns,
   rows,
+  unread,
   held,
   busy,
   onAnother,
   onAdd,
 }: Pick<ImportProps<Row>, 'words' | 'reasonOf' | 'columns'> & {
   rows: Row[];
+  /** The headings of the file's columns that are not read. */
+  unread: string[];
   /** How many of the rows hold. */
   held: number;
   busy: boolean;
@@ -317,8 +338,19 @@ function Preview<Row extends SheetRow>({
   onAdd: () => void;
 }) {
   const { t } = useTranslation();
+  const more = unread.length - UNREAD_NAMED;
   return (
     <Stack gap="md">
+      {unread.length > 0 && (
+        <FormMessage kind="warning">
+          {t('import.unread', {
+            names: [
+              unread.slice(0, UNREAD_NAMED).join(', '),
+              ...(more > 0 ? [t('import.unreadMore', { count: more })] : []),
+            ].join(' '),
+          })}
+        </FormMessage>
+      )}
       <Text>{t('import.summary', { held, total: rows.length, refused: rows.length - held })}</Text>
       <DataTable
         label={t('import.summary', { held, total: rows.length, refused: rows.length - held })}
@@ -384,14 +416,19 @@ function Done<Row extends SheetRow>({
   const added = answered.filter(({ result }) => result.kind === 'added').length;
   const taken = refused('taken').length;
   const invalid = refused('invalid').length;
-  const unanswered = answered.filter(isBusy);
+  /** Every row the import did not add, as the file has them, with why. */
+  const left = answered
+    .flatMap(({ row, result }) =>
+      result.kind === 'refused' ? [{ row, reason: result.reason }] : [],
+    )
+    .sort((a, b) => a.row.line - b.row.line);
   return (
     <Stack gap="lg">
       <PageHeader title={words.doneTitle} />
       <FormMessage kind="success">{words.doneAdded(added)}</FormMessage>
       {taken > 0 && <FormMessage kind="warning">{words.doneTaken(taken)}</FormMessage>}
       {invalid > 0 && <FormMessage kind="warning">{words.doneInvalid(invalid)}</FormMessage>}
-      {unanswered.length > 0 && (
+      {left.length > 0 && (
         <Table>
           <Table.Thead>
             <Table.Tr>
@@ -401,12 +438,12 @@ function Done<Row extends SheetRow>({
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {unanswered.map(({ row }) => (
+            {left.map(({ row, reason }) => (
               <Table.Tr key={row.line}>
                 <Table.Td>{row.line}</Table.Td>
                 <Table.Td>{row.request!.name}</Table.Td>
                 <Table.Td>
-                  <Text c={TONES.danger}>{t('import.busy')}</Text>
+                  <Text c={TONES.danger}>{t(WHY_WORDS[reason])}</Text>
                 </Table.Td>
               </Table.Tr>
             ))}

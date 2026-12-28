@@ -22,6 +22,7 @@ export const TERMS: Term[] = [
     variants: [/khách hàng/i, /Tên khi tạo/],
     kept: [
       { at: 'nav.customers', why: "a company's own customers, in the menu" },
+      { at: 'operator.deleteClientIntro', why: "a company's own customers, named by its delete" },
       { at: 'nav.short.customers', why: "a company's own customers, in the tab bar" },
       { at: 'settings.group.customers', why: "a company's own customers, a settings group" },
       {
@@ -40,6 +41,8 @@ export const TERMS: Term[] = [
       { at: 'lists.customers', why: "a company's own customers, their list and import" },
       { at: 'orders.customer', why: "an order's customer, its column" },
       { at: 'orders.barAllCustomer', why: "an order's customer, the filter's word for every one" },
+      { at: 'orders.unsavedNobody', why: "an order's customer, none chosen yet" },
+      { at: 'orders.copyCustomerGone', why: "a copied order's customer, gone" },
       { at: 'orders.stage1', why: "an order's customer, the first stage of its form on a phone" },
       {
         at: 'landing.home.howto1',
@@ -112,10 +115,6 @@ export const TERMS: Term[] = [
     kept: [
       { at: 'passkey.keyOf', why: 'naming a passkey, not writing a person’s name' },
       { at: 'passkey.renameEmpty', why: 'naming a passkey, not writing a person’s name' },
-      {
-        at: 'settings.file.flowWhy.wrong-stage',
-        why: 'a status named like a stage, not writing a person’s name',
-      },
     ],
   },
   {
@@ -132,6 +131,7 @@ export const TERMS: Term[] = [
         at: 'nav.myDeliveries',
         why: "the driver's menu name, in the partner's words file, changed when it is back",
       },
+      { at: 'myDeliveries.back', why: 'the way back, named by that menu as every way back is' },
     ],
   },
   { thing: 'a product', use: 'sản phẩm', variants: [/hàng hóa/i] },
@@ -157,13 +157,10 @@ export const TERMS: Term[] = [
     variants: [/tài khoản chủ/i, /tài khoản root/i],
     kept: [
       { at: 'forbidden.text', why: 'a key of the partner’s words file, changed when it is back' },
-      {
-        at: 'person.signInNotYet',
-        why: 'a key of the partner’s words file, changed when it is back',
-      },
     ],
   },
   { thing: 'a position', use: 'vị trí', variants: [/chức vụ/i] },
+  { thing: 'a delivery past its day', use: 'quá hạn', variants: [/trễ/i] },
   { thing: 'the console', use: 'bảng điều khiển', variants: [/\bconsole\b/i] },
   { thing: 'a build', use: 'phiên bản', variants: [/\bbuild\b/i] },
   { thing: 'the command line', use: 'dòng lệnh', variants: [/\bCLI\b/] },
@@ -185,6 +182,10 @@ export const TERMS: Term[] = [
       {
         at: 'orders.placeLinkHint',
         why: 'a link’s example in its field, which ends in “…” as the link’s start does; no button',
+      },
+      {
+        at: 'speak.step.',
+        why: 'what the microphone is doing while it lasts, a status; no button',
       },
     ],
   },

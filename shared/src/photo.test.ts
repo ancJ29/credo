@@ -266,7 +266,7 @@ describe('a photo’s own record and the answer that reads it', () => {
     ).toBe('camera');
     // the answer is the list, in the order kept, at least one photo
     expect(deliveryPhotoReplySchema.safeParse({ photos: [{ url }, { url }] }).success).toBe(true);
-    expect(deliveryPhotoReplySchema.safeParse({ photos: [] }).success).toBe(false);
+    expect(deliveryPhotoReplySchema.safeParse({ photos: [] }).success).toBe(true);
     expect(deliveryPhotoReplySchema.safeParse({ url }).success).toBe(false);
     for (const taken of [
       { by: 'Minh', at: 1, source: 'gallery' },

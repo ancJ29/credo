@@ -1,14 +1,14 @@
-import { addDays, HISTORY_DAYS, newFiledId } from '@credo/shared';
+import { addDays, HISTORY_DAYS, newFiledId, type Line } from '@credo/shared';
 import { firstMade } from '../../tests/made';
 import { newId } from '../ids';
 import { driversIn } from '../../tests/staff';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { isWalkIn, type OrderAct } from '@credo/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { openApp, person } from '../../tests/open';
+import { confirmThenSend } from '../../tests/give';
+import { openApp, person, saves } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
@@ -89,14 +89,14 @@ describe('the history of an order, on a phone', () => {
           action: 'delivery.deliver',
           ruled: { status: 'fulfilled', rule: 'delivered-fulfils', kind: 'order' },
         }),
-        act({ id: 'x4', action: 'delivery.status', status: 'picked-up' }),
+        act({ id: 'x4', action: 'delivery.status', status: 'left' }),
         act({
           id: 'x3',
           action: 'delivery.status',
-          ruled: { status: 'on-the-way', rule: 'on-its-way', kind: 'order' },
+          ruled: { status: 'left', rule: 'on-its-way', kind: 'order' },
         }),
         act({ id: 'x2', action: 'order.status', status: 'confirmed' }),
-        act({ id: 'x1', action: 'order.status', status: 'on-the-way' }),
+        act({ id: 'x1', action: 'order.status', status: 'left' }),
       ]),
     });
     await user.click(await fold());
@@ -111,10 +111,10 @@ describe('the history of an order, on a phone', () => {
     ]);
   });
 
-  it('words-details#22: a company that sets nothing reads no rule’s line for a status that is only credo’s own state, the order delivered and the delivery cancelled alike, and a status it no longer holds as written', async () => {
+  it('words-details#22: a company that sets nothing reads no rule’s line for a status that is only credo’s own state, the order delivered and the delivery cancelled alike, and a status it no longer holds as a step no longer used', async () => {
     openApp(at, {
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: reading([
         act({
           id: 'y4',
@@ -144,8 +144,8 @@ describe('the history of an order, on a phone', () => {
     expect(titles.map((one) => one.textContent)).toEqual([
       vi.history.order.delivered,
       vi.history.by.deliveryCancel,
-      ruled('gone-for-good', vi.history.order.after.other),
-      moveTo('gone-for-good'),
+      ruled('Một bước không còn dùng', vi.history.order.after.other),
+      moveTo(vi.history.order.gone),
     ]);
   });
 
@@ -158,7 +158,7 @@ describe('the history of an order, on a phone', () => {
         act({
           id: 'z2',
           action: 'order.status',
-          ruled: { status: 'picked-up', rule: 'follows-the-order', kind: 'request' },
+          ruled: { status: 'left', rule: 'follows-the-order', kind: 'request' },
         }),
         act({
           id: 'z1',
@@ -177,6 +177,42 @@ describe('the history of an order, on a phone', () => {
     ]);
   });
 
+  it('says a carrier and a code put right from what to what, a correction that sent the order back with no word of the company’s, and why each cancel was', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({
+          id: 'm6',
+          action: 'order.correct',
+          ruled: { status: 'confirmed', rule: 'repack', kind: 'order' },
+        }),
+        act({
+          id: 'm5',
+          action: 'order.carrier',
+          mended: { carrier: { from: 'Cũ', to: 'Mới' }, code: { to: 'A1' } },
+        }),
+        act({ id: 'm4', action: 'order.carrier', mended: { code: { from: 'A1' } } }),
+        act({ id: 'm3', action: 'order.carrier', mended: { code: { from: 'A1', to: 'B2' } } }),
+        act({ id: 'm2', action: 'delivery.cancel', failed: true, reason: 'khách vắng' }),
+        act({ id: 'm1', action: 'order.cancel', rest: true }),
+      ]),
+    });
+    await user.click(await fold());
+
+    const code = vi.history.order;
+    const titles = await screen.findAllByRole('heading', {
+      name: new RegExp(`Cũ|A1|khách vắng|${code.cancelRest}|tự động`),
+    });
+    expect(titles.map((one) => one.textContent)).toEqual([
+      ruled('Mới', code.after.corrected),
+      `${code.carrierChanged.replace('{{from}}', 'Cũ').replace('{{to}}', 'Mới')}; ${code.codeAdded.replace('{{to}}', 'A1')}`,
+      code.codeRemoved.replace('{{from}}', 'A1'),
+      code.codeChanged.replace('{{from}}', 'A1').replace('{{to}}', 'B2'),
+      `${code.failReported}: khách vắng`,
+      code.cancelRest,
+    ]);
+  });
+
   it('reads the account owner’s own acts in words, never the log’s own', async () => {
     openApp(at, {
       language: 'vi',
@@ -192,6 +228,7 @@ describe('the history of an order, on a phone', () => {
     openApp(at, {
       language: 'vi',
       override: reading([
+        act({ id: 'w6', action: 'delivery.driver', to: 'Dũng' }),
         act({ id: 'w5', action: 'delivery.cancel' }),
         act({ id: 'w4', action: 'order.cancel' }),
         act({ id: 'w3', action: 'order.send', to: 'Cường' }),
@@ -204,6 +241,9 @@ describe('the history of an order, on a phone', () => {
     // the older line gave the order to nobody before it: a first give reads "given", the next "given again"
     await screen.findByText(vi.history.order.givenAgain.replace('{{name}}', 'Cường'));
     expect(screen.getByRole('heading', { name: given('Bình') })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: vi.history.order.driver.replace('{{name}}', 'Dũng') }),
+    ).toBeTruthy();
     for (const word of [
       vi.history.by.deliveryCancel,
       vi.history.by.orderCancel,
@@ -216,21 +256,19 @@ describe('the history of an order, on a phone', () => {
   it.each([
     ['a company that sets nothing', {}, 'Mới'],
     // a shop with steps of its own, as its entry writes them (the flow alone is read)
-    ['a company with its own steps', { flow: DEMO_KINDS[1].flow!.config }, 'Chờ soạn hàng'],
-    ['a company with no steps', { bareFlow: true }, vi.orders.state.confirmed],
+    [
+      'a company with its own steps',
+      { line: { steps: [], confirmed: { word: { vi: 'Chờ soạn hàng', en: 'To prepare' } } } },
+      'Chờ soạn hàng',
+    ],
+    ['a company with no steps', { line: { steps: [] } }, vi.orders.state.confirmed],
   ] as const)(
     'reads %s’s confirm with nobody chosen as the step reached, and its first give as a give',
     async (_name, company, word) => {
       openApp(at, {
         language: 'vi',
-        ...('bareFlow' in company ? { bareFlow: company.bareFlow } : {}),
-        override: (spied, original) => {
-          if ('flow' in company) {
-            spied.listFieldsCopy.mockImplementation(async (version) => {
-              const read = await original.listFieldsCopy(version);
-              return read.changed ? { ...read, data: { ...read.data, flow: company.flow } } : read;
-            });
-          }
+        override: (spied, original, device) => {
+          if ('line' in company) saves(company.line as unknown as Line)(spied, original, device);
           reading([
             act({ id: 'f2', action: 'order.send', to: 'Cường' }),
             act({ id: 'f1', action: 'order.confirm' }),
@@ -415,11 +453,15 @@ describe('the history of an order, on a phone', () => {
     await user.click(await fold());
 
     expect(await screen.findByText(vi.history.failed)).toBeTruthy();
-    expect(screen.getAllByText(sent.customer.name, { exact: false }).length).toBeGreaterThan(0);
+    // the head stands over the failed tab
+    expect(screen.getByRole('heading', { level: 2, name: new RegExp(sent.number) })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: vi.history.open }));
 
     expect(await screen.findByText(given('Bình'))).toBeTruthy();
     expect(screen.queryByText(vi.history.failed)).toBeNull();
+    // and the order's own information is still there to read
+    await user.click(screen.getByRole('tab', { name: vi.orders.tabInfo }));
+    expect(screen.getAllByText(sent.customer.name, { exact: false }).length).toBeGreaterThan(0);
     expect(api.orderHistory).toHaveBeenCalledTimes(2);
   });
 });
@@ -450,6 +492,23 @@ describe('the history of an order, from 768', () => {
   });
 });
 
+describe('the history of one delivery', () => {
+  it('shows that delivery’s part alone, on the delivery’s page', async () => {
+    atWidth('wide');
+    const note = sent.request!;
+    openApp(`/deliveries/${note.id}`, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'd2', action: 'delivery.deliver', delivery: note.id, by: 'Bình' }),
+        act({ id: 'd1', action: 'delivery.cancel', delivery: 'another' }),
+      ]),
+    });
+    await user.click(await fold());
+    expect(await screen.findByRole('heading', { name: vi.history.order.delivered })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: vi.history.by.deliveryCancel })).toBeNull();
+  });
+});
+
 describe('the fake keeps what it did to an order and its deliveries', () => {
   it('enters each act under who made it, and reads them as the back end does', async () => {
     atWidth('wide');
@@ -463,7 +522,7 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
       }),
     );
     const [driver] = await driversIn(api);
-    const given = await api.confirmOrder(made.record.id, {
+    const given = await confirmThenSend(api, made.record.id, {
       id: newFiledId('deliveries', made.record.day, newId()),
       version: made.v,
       driverId: driver.id,
@@ -474,7 +533,8 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
     const read = await api.orderHistory(made.record.id);
 
     expect(read.lines.map((line) => [line.action, line.by, line.to])).toEqual([
-      ['order.confirm', null, driver.name],
+      ['order.send', null, driver.name],
+      ['order.confirm', null, undefined],
       ['order.create', null, undefined],
     ]);
   });

@@ -12,6 +12,7 @@ import { PageState } from './components/organisms/PageState';
 import { lazyPage } from './lazyPage';
 import { UnknownClient } from './pages/client/UnknownClient';
 import type { Passkeys } from './passkeys';
+import type { Maps } from './page';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 import type { KeyValue } from './copies';
 import { type Look, Providers } from './frame/Providers';
@@ -43,8 +44,12 @@ type Props = {
   place?: PlaceReader;
   /** The way to the words of a place; OpenStreetMap's own by default. */
   placeWords?: PlaceWords;
+  /** This device's map; the browser's own by default. */
+  maps?: Maps;
   /** Where the staff copy is kept between visits; in memory only when none is given. */
   copyStore?: KeyValue;
+  /** Where a driver's photos not sent yet are kept; in the page alone when none is given. */
+  heldStore?: KeyValue;
   /** Whether the site serves another page than this one open (`siteServesAnother`), given by the page that is the app's own. */
   pageIsOld?: () => Promise<boolean>;
   /** The addresses of the walks page and the docs site, which the console links to; an address not given, or not `https://`, draws no link. */

@@ -2,6 +2,7 @@ import { listFieldsCopySchema } from '@credo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { DICTIONARIES } from '../i18n';
 import { SLOW } from '../../tests/wait';
@@ -28,6 +29,12 @@ async function typed(code: string, vi: string, en: string) {
   return fresh;
 }
 
+/** A fault of one box is said under that box, as the box's own description. */
+const saidAt = async (box: () => HTMLElement, word: string) => {
+  const line = await screen.findByText(word);
+  expect(box().getAttribute('aria-describedby')?.split(' ')).toContain(line.id);
+};
+
 describe('Settings › Customers', () => {
   it(
     'Starts with the company’s fields as its root saved them (the demo’s two), takes one added with its code and names, saves it, and serves it to every page as the copy of the lists’ fields',
@@ -47,7 +54,10 @@ describe('Settings › Customers', () => {
       const before = await api.listFieldsCopy('');
 
       await typed('region', 'Khu vực', 'Region');
-      expect(within(screen.getByTestId('save-bar')).getByText(/1/)).toBeTruthy();
+      // the bar counts no sections: it says there are changes
+      expect(
+        within(screen.getByTestId('save-bar')).getByText(words.settings.dirtyAny),
+      ).toBeTruthy();
       await user.click(save());
 
       expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
@@ -174,8 +184,9 @@ describe('Settings › Customers', () => {
       const fresh = await typed('note', 'Ghi chú', 'Note');
 
       await user.click(save());
-      await waitFor(() =>
-        expect(screen.getByRole('alert').textContent).toContain(words.setup.ownInvalid),
+      await saidAt(
+        () => fresh.getByRole('textbox', { name: /^Field code/ }),
+        words.setup.ownKeyTaken,
       );
       expect(api.saveCustomerSetup).not.toHaveBeenCalled();
 
@@ -307,6 +318,66 @@ describe('Settings › Products', () => {
       await typed('brand2', 'Dòng sản phẩm', 'Line');
       await user.click(save());
       expect((await screen.findByRole('alert')).textContent).toContain(words.setup.saveFailed);
+    },
+  );
+});
+
+describe('Settings › Products, the fields picked on orders', () => {
+  const products = async () => {
+    const app = openApp('/settings/products');
+    await screen.findByRole('button', { name: words.setup.ownAdd });
+    return app;
+  };
+  /** A new field of many values, typed in and left open. */
+  const many = async (code: string, label: string) => {
+    const fresh = await typed(code, label, label);
+    await choose(user, fresh.getAllByLabelText(words.setup.ownKind)[0], words.setup.ownKindWords);
+    return fresh;
+  };
+  const tick = (row: Awaited<ReturnType<typeof typed>>) =>
+    row.getByRole<HTMLInputElement>('checkbox', { name: new RegExp(words.setup.ownPicked) });
+
+  it('stores the tick on two fields of many values, and a third cannot take it', SLOW, async () => {
+    const { api } = await products();
+    await user.click(tick(await many('size', 'Size')));
+    await user.click(tick(await many('shade', 'Shade')));
+
+    const third = await many('fit', 'Fit');
+
+    expect(tick(third).disabled).toBe(true);
+    expect(third.getByText(words.setup.ownPickedMost)).toBeTruthy();
+    await user.click(save());
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    const fields = (await api.getProductSetup()).setup.customFields;
+    expect(fields.filter((field) => field.pickedOnOrder).map((field) => field.key)).toEqual([
+      'size',
+      'shade',
+    ]);
+  });
+
+  it(
+    'holds a code that is none and a choice with no option, and says both; an option not saved yet goes with no trace',
+    SLOW,
+    async () => {
+      const { api } = await products();
+      const fresh = await typed('1x', 'Màu', 'Colour');
+      await choose(
+        user,
+        fresh.getAllByLabelText(words.setup.ownKind)[0],
+        words.setup.ownKindChoice,
+      );
+
+      await user.click(save());
+
+      expect(await screen.findByText(words.setup.ownKeyBad)).toBeTruthy();
+      expect(screen.getByText(words.setup.ownOptionNone)).toBeTruthy();
+      expect(api.saveProductSetup).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: words.setup.ownOptionAdd }));
+      await user.click(
+        screen.getByRole('button', { name: new RegExp(`^${words.setup.ownOptionRemove}`) }),
+      );
+      expect(screen.queryByRole('textbox', { name: words.setup.ownOptionVi })).toBeNull();
     },
   );
 });

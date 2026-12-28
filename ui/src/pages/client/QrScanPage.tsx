@@ -1,6 +1,6 @@
 import { type SessionReply, parseQr } from '@credo/shared';
 import type { Language } from '@credo/shared';
-import { Box, Divider, FileButton, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Divider, FileButton, Stack, TextInput } from '@mantine/core';
 import { IconCircleCheck, IconKeyboard, IconQrcode } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,7 @@ import type { Brand } from '../../brand';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { BackLink } from '../../components/atoms/BackLink';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { ICON_SIZES, RADII, TONES, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, RADII, TONES } from '../../design-system/tokens';
 import { type Pixels, readQr } from '../../qrRead';
 import { SignInFrame } from '../SignIn';
 
@@ -198,23 +198,18 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
               </>
             )}
             {view === 'camera' && (
-              <Stack gap="xs" align="center" w="100%">
-                <Box
-                  w="100%"
-                  h={220}
-                  style={{ borderRadius: RADII.md, overflow: 'hidden', background: 'black' }}
-                >
-                  <video
-                    ref={video}
-                    muted
-                    playsInline
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                </Box>
-                <Text {...TYPE.caption} ta="center">
-                  {t('qrScan.scanning')}
-                </Text>
-              </Stack>
+              <Box
+                w="100%"
+                h={220}
+                style={{ borderRadius: RADII.md, overflow: 'hidden', background: 'black' }}
+              >
+                <video
+                  ref={video}
+                  muted
+                  playsInline
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              </Box>
             )}
             {(view === 'camera' || view === 'paste') && picture}
             {view === 'paste' && (
@@ -224,7 +219,13 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
                   value={pasted}
                   onChange={(event) => setPasted(event.currentTarget.value)}
                 />
-                <ActionButton meaning="main" onClick={() => void enter(pasted)}>
+                {/* nothing typed is no code: the press waits, rather than refuse what nobody gave */}
+                <ActionButton
+                  meaning="main"
+                  wide
+                  disabled={pasted.trim() === ''}
+                  onClick={() => void enter(pasted)}
+                >
                   {t('auth.submit')}
                 </ActionButton>
               </Stack>

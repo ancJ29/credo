@@ -95,7 +95,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 4. A new link for the active colleague, asked in a confirm over the list, shown once. The stack's is minted, so masked.
   await open(page, language, LIST);
   await askFor(words.team.replaceLink);
-  await expect(title(fill(words.team.linkTitle))).toBeVisible();
+  await expect(title(fill(words.team.replaceTitle))).toBeVisible();
   await press(words.team.linkMake);
   await expect(title(words.team.linkMadeTitle)).toBeVisible();
   await at('tm-4-link', [page.getByRole('textbox', { name: exactly(words.team.link) })]);
@@ -104,7 +104,8 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, NEW);
   await nameBox().fill(DEMO_INVITED_NAME.toLowerCase());
   await press(words.team.make);
-  await expect(page.getByRole('alert')).toHaveText(words.team.taken);
+  // said under the name's box
+  await expect(page.getByText(words.team.taken, { exact: true })).toBeVisible();
   await expect(nameBox()).toHaveValue(DEMO_INVITED_NAME.toLowerCase());
   await unfocus();
   await at('tm-6-taken');

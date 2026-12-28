@@ -52,7 +52,7 @@
   color: var(--credo-day-white);
 }
 
-/* On a phone a tab with a count keeps 4 px each side and in its pill (after `.tab`'s 8 px, so it wins): the driver's three names, each with a two-digit count, stand in the one row of 358 px at 390. */
+/* On a phone a tab with a count keeps 4 px each side and in its pill (after `.tab`'s 8 px, so it wins). */
 @media (--phone) {
   .counted {
     padding-inline: 4px;
@@ -61,4 +61,43 @@
   .counted .pill {
     padding-inline: 4px;
   }
+}
+
+/* The tally: one row, a column a tab, each as wide as the next; a long name breaks inside its own column. */
+.columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.column {
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: var(--credo-px-4);
+  min-height: var(--credo-press);
+  padding: var(--credo-px-8) var(--credo-px-2);
+  font-size: var(--credo-fs-0_8125rem);
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
+
+.column .figure {
+  margin: 0;
+  color: var(--credo-day-ink);
+  font-size: var(--credo-fs-1_25rem);
+  font-weight: var(--credo-fw-700);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* A tab that holds nothing steps back, so the eye goes to where the work is. */
+.column .figure [data-none] {
+  color: var(--credo-day-quiet);
+  font-weight: var(--credo-fw-600);
+}
+
+.column[data-active] .figure,
+.column[data-active] .figure [data-none] {
+  color: inherit;
 }

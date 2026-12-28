@@ -8,6 +8,7 @@ import {
   DEVICE_HEADER,
   HOME_BOX,
   layersOf,
+  limitsPresses,
   personalSentTo,
   priceSightOf,
   recordKeys,
@@ -17,6 +18,8 @@ import {
   storedClientSchema,
   type StoredUser,
   withheldFrom,
+  orderFieldsSentTo,
+  withoutOrderFields,
   withoutPersonal,
 } from '@credo/shared';
 import Fastify, { type FastifyRequest, type RouteOptions } from 'fastify';
@@ -29,6 +32,7 @@ import { HttpError, replyFor, unauthorized } from './errors';
 import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
 import { firstSetupTold } from './records/first-setup';
+import { readPresses } from './records/presses';
 import { readOwnerPerson } from './records/owner';
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
 import { readEmployee, STAFF_LIST } from './records/staff-list';
@@ -43,6 +47,7 @@ import {
 } from './routes/document-setup';
 import { registerClientListSetupRoutes, registerListSetupRoutes } from './routes/list-setup';
 import { registerClientRoutes } from './routes/clients';
+import { registerOwnerPhoneRoutes } from './routes/owner-phone';
 import { registerDeleteClientRoutes } from './routes/clients-delete';
 import { registerConfigRoutes } from './routes/config';
 import { registerCopies } from './routes/copies';
@@ -54,6 +59,7 @@ import { registerManifestRoute } from './routes/manifest';
 import { registerOperatorAuth } from './routes/operator-auth';
 import { registerOperatorTeamRoutes } from './routes/operator-team';
 import { registerOrderHistory } from './routes/order-history';
+import { registerRecordFieldRoutes } from './routes/record-fields';
 import { registerOrderOutsideRoutes } from './routes/order-outside';
 import { registerOrderRoutes } from './routes/orders';
 import { registerOrderPaymentRoutes } from './routes/order-payments';
@@ -63,10 +69,16 @@ import { registerOwnPasskeyRoutes } from './routes/own-passkeys';
 import { registerPersonHistory } from './routes/person-history';
 import { registerPictureRoutes } from './routes/pictures';
 import { registerReconciliationRoutes } from './routes/reconciliations';
+import { registerRoundRoutes } from './routes/rounds';
 import { registerStockRoutes } from './routes/stock';
 import { type Handed, type SignedIn, userViewOf, type Who } from './routes/request';
 import { registerRootPasswordRoutes } from './routes/root-password';
-import { registerFlowRoutes, registerFlowSetupRoutes } from './routes/flow';
+import {
+  registerClientPressesRoutes,
+  registerFlowRoutes,
+  registerFlowSetupRoutes,
+  registerPressesRoutes,
+} from './routes/flow';
 import { registerSettingsShownRoutes } from './routes/settings-shown';
 import { registerSignInRoutes } from './routes/sign-in';
 import { registerSignInMethodsRoutes } from './routes/sign-in-methods';
@@ -191,6 +203,7 @@ async function viewOf(
       }),
     ),
     employeeId: person.id,
+    department: person.department?.id ?? null,
     code: person.code,
     ...(person.signedIn === false ? { neverSignedIn: true as const } : {}),
     setup: read,
@@ -429,20 +442,25 @@ export function buildApp({
     gate: tunnel.gate,
     signedIn,
     operatorSignedIn: operatorSessions.operatorSignedIn,
+    limitsSteps: async (request) => limitsPresses((await readPresses(request.storage)).presses),
   });
 
   // What every answer to a person holds of money and of a colleague is the person's own to be sent: a record
   // that carries a price, an amount or a total loses them on the way out for who holds no right to them, and a
   // person's record its personal items for who may not see them, whatever route answers (a copy, a write's
-  // answer, a conflict's current record). A person who holds both rights is sent the answer itself.
+  // answer, a conflict's current record). A person who holds both rights is sent the answer itself. An
+  // order's own fields go the same way for who holds no right to orders.
   app.addHook('preSerialization', async (request, _reply, payload) => {
     const { who } = request;
     return who
-      ? withoutPersonal(withheldFrom(payload, priceSightOf(who)), personalSentTo(who))
+      ? withoutOrderFields(
+          withoutPersonal(withheldFrom(payload, priceSightOf(who)), personalSentTo(who)),
+          orderFieldsSentTo(who),
+        )
       : payload;
   });
 
-  registerConfigRoutes(app);
+  registerConfigRoutes(app, { signedIn });
   registerManifestRoute(app, { readConfig, tenantOfCode });
   registerPictureRoutes(app, { readConfig, tenantOfCode });
   const signIns = { now, serviceKey, viewOf, signInAs, renewed };
@@ -461,6 +479,7 @@ export function buildApp({
   registerSignInMethodsRoutes(app, { storage, storeOfLine });
   registerSettingsShownRoutes(app, { storage, storeOfLine });
   registerFlowRoutes(app, { storage, storeOfLine });
+  registerClientPressesRoutes(app, { storage, storeOfLine });
   registerClientSettingsRoutes(app, { storage, storeOfLine, readConfig });
   registerClientStaffSetupRoutes(app, { storage, storeOfLine });
   registerClientListSetupRoutes(app, { storage, storeOfLine });
@@ -470,10 +489,12 @@ export function buildApp({
   registerOperatorTeamRoutes(app, { storage, now, confirmed });
   registerSignUpRoutes(app, { storage, now: signUpNow });
   registerClientRoutes(app, { storage, boxes, boxStorage, now, build });
+  registerOwnerPhoneRoutes(app, { storage, boxStorage });
 
   registerListSetupRoutes(app, { build });
   registerDocumentSetupRoutes(app);
   registerFlowSetupRoutes(app);
+  registerPressesRoutes(app);
   registerStaffRoutes(app, { now });
   registerStaffDelete(app);
   registerFirstSetupRoutes(app);
@@ -486,6 +507,7 @@ export function buildApp({
   registerOrderRoutes(app, { now, dateNow: today });
   registerOrderStatusRoutes(app, { now, dateNow: today });
   registerOrderOutsideRoutes(app, { now, dateNow: today });
+  registerRecordFieldRoutes(app);
   registerOrderReturnRoutes(app, { now, dateNow: today });
   registerOrderPaymentRoutes(app, { now, dateNow: today });
   registerOrderHistory(app, { activity });
@@ -493,6 +515,7 @@ export function buildApp({
   registerDeliveryPhotoRoutes(app, { now, dateNow: today, photoStore, envName });
   registerReconciliationRoutes(app, { now, dateNow: today });
   registerStockRoutes(app, { now, dateNow: today });
+  registerRoundRoutes(app, { now, dateNow: today });
   registerTunnelRoutes(app, tunnel);
 
   return app;

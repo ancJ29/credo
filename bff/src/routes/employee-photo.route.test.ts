@@ -182,6 +182,35 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
   });
 });
 
+describe('A photo is taken away over the version read, by whoever may change a person', () => {
+  it('removes the record, refuses a moved version and a viewer, and answers none for none', async () => {
+    const t = await staffTenant(cs);
+    await t.switches({ avatar: true });
+    const id = (await added(t.rootCall)).employee.employee.id;
+    const saved = photoReplySchema.parse(
+      (await t.rootCall.send('PUT', url(id), { photo: image(100), version: '' })).json(),
+    );
+    const viewer = await t.staff('VIEWER', { own: { 'staff.canView': true } });
+    const remove = (version: string, call = t.rootCall) =>
+      call.send('DELETE', url(id), { version });
+
+    expect((await remove(saved.version, viewer.call)).statusCode).toBe(403);
+    const stale = await remove(newVersion());
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toEqual({ error: 'Conflict', current: saved });
+    expect(await t.client.getRecord(t.keys.employeePhoto(id))).not.toBeNull();
+
+    const gone = await remove(saved.version);
+    expect(gone.statusCode).toBe(200);
+    expect(photoReplySchema.parse(gone.json())).toEqual({ photo: null, version: '' });
+    expect(await t.client.getRecord(t.keys.employeePhoto(id))).toBeNull();
+    expect((await remove(saved.version)).statusCode).toBe(200);
+
+    await t.switches({ avatar: false });
+    expect((await remove(saved.version)).statusCode).toBe(403);
+  });
+});
+
 describe('The photo is credo’s switch: while the avatar is off the server refuses it', () => {
   it('answers 403 to a read and a save, the root’s too, while the avatar is off, and stores nothing; switched on, both answer', async () => {
     const t = await staffTenant(cs);

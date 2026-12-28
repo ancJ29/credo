@@ -64,15 +64,22 @@ describe('a customer’s return of a delivered order', () => {
         true,
       ]);
       expect(await screen.findByText(words.orders.returnDone)).toBeTruthy();
-      expect(
-        await screen.findByText(
-          words.orders.returned
-            .replace('{{quantity}}', '1')
-            .replace('{{unit}}', first.unit)
-            .replace('{{name}}', first.name)
-            .replace('{{good}}', '1'),
-        ),
-      ).toBeTruthy();
+      // the product's name in the sentence is the link to its page
+      const said = words.orders.returned
+        .replace('{{quantity}}', '1')
+        .replace('{{unit}}', first.unit)
+        .replace('{{name}}', first.name)
+        .replace('{{good}}', '1');
+      // on a phone what came back is a fold of the information, closed until pressed
+      if (width === 'phone') {
+        const folds = screen.getAllByRole('button', {
+          name: new RegExp(`^${words.orders.customerReturn}`),
+        });
+        await user.click(folds.find((one) => one.hasAttribute('aria-expanded'))!);
+      }
+      const link = await screen.findByRole('link', { name: first.name });
+      expect(link.getAttribute('href')).toBe(`/products/${first.productId}`);
+      expect(link.parentElement!.textContent).toBe(said);
     },
   );
 

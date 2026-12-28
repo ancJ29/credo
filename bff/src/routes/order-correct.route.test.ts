@@ -7,12 +7,14 @@ import {
   listImportRoute,
   orderRoutes,
   reconciliationRoutes,
+  ROUTES,
   savedOrderSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, logTo, OFFICE_RIGHTS, ordersTenant } from '../../tests/orders';
+import { putPart } from '../../tests/settings';
 
 const SOME_TIME = expect.any(Number) as number;
 const SOME_NAME = expect.any(String) as string;
@@ -257,6 +259,126 @@ describe('A confirmed order put right before its goods are set aside', () => {
       total: 430000,
     });
     expect((await d.w.requestDoc(order.request!.id)).record.state).toBe('cancelled');
+  });
+});
+
+describe('A packed order whose goods are changed goes back to be packed (repack)', () => {
+  /** A tenant whose company ticked the rule or not, with one order given to the driver and pressed two steps on. */
+  async function packed(repackOnCorrect: boolean) {
+    const logged: ActivityEntry[] = [];
+    const d = await correctingTenant({ activity: logTo(logged) });
+    await putPart(d.w.t.client, d.w.t.id, 'config', {
+      name: 'Shop',
+      colour: '#2f7d6d',
+      languages: ['vi'],
+      defaultLanguage: 'vi',
+      repackOnCorrect,
+    });
+    const { id, order } = await d.given();
+    for (const status of ['accepted', 'ready']) {
+      const pressed = await d.w.office.call.send('POST', orderRoutes.status(id), {
+        version: await d.orderV(id),
+        status,
+      });
+      expect(pressed.statusCode).toBe(200);
+    }
+    const note = order.request!.id;
+    const noteBefore = (await d.w.requestDoc(note)).record;
+    const corrections = () => logged.filter((one) => one.action === 'order.correct');
+    return { d, id, order, note, noteBefore, corrections };
+  }
+  /** The order's own lines, one quantity changed. */
+  const changed = (lines: { productId: string; quantity: number }[]) => ({
+    lines: lines.map(({ productId, quantity }, at) => ({
+      productId,
+      quantity: at === 0 ? quantity + 1 : quantity,
+    })),
+  });
+
+  it('takes it back to the confirmed step in one go, the waiting note keeping its driver and day and carrying the lines; the same press again moves nothing more', async () => {
+    const { d, id, order, note, noteBefore, corrections } = await packed(true);
+    // the step's list names nobody: a correction asks no step's right
+    await putPart(d.w.t.client, d.w.t.id, 'presses', {
+      'order/confirmed': { departments: [], people: [], without: [] },
+    });
+    const read = await d.orderV(id);
+    const reply = await d.correct(id, read, changed(order.lines));
+    expect(reply.statusCode).toBe(200);
+    const saved = savedOrderSchema.parse(reply.json());
+    expect(saved.record).not.toHaveProperty('status');
+    expect(saved.record.request).toMatchObject({ id: note, day: order.request!.day });
+    expect(saved.record.request).not.toHaveProperty('from');
+    const delivery = (await d.w.requestDoc(note)).record;
+    expect(delivery).toMatchObject({
+      state: 'waiting',
+      day: noteBefore.day,
+      driver: noteBefore.driver,
+      lines: saved.record.lines,
+    });
+    expect((await d.correct(id, read, changed(order.lines))).statusCode).toBe(200);
+    expect(corrections()).toHaveLength(1);
+    expect(corrections()[0]).toMatchObject({
+      memo: { moved: [{ kind: 'order', to: 'confirmed', rule: 'repack-on-correct' }] },
+    });
+  });
+
+  it('moves nothing for the note’s words alone, and nothing at all with the rule unticked', async () => {
+    const on = await packed(true);
+    const words = await on.d.correct(on.id, await on.d.orderV(on.id), {
+      lines: on.order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      note: 'Gọi trước khi giao',
+    });
+    expect(savedOrderSchema.parse(words.json()).record).toMatchObject({ status: 'ready' });
+    const off = await packed(false);
+    const reply = await off.d.correct(off.id, await off.d.orderV(off.id), changed(off.order.lines));
+    expect(savedOrderSchema.parse(reply.json()).record).toMatchObject({ status: 'ready' });
+  });
+
+  it('takes it back for another size at the same quantity, and not for the same sizes', async () => {
+    const { d, id, order } = await packed(true);
+    const { version } = (await d.w.t.rootCall.get(ROUTES.productSetup)).json<{ version: string }>();
+    await d.w.t.rootCall.send('PUT', ROUTES.productSetup, {
+      setup: {
+        customFields: [
+          {
+            key: 'size',
+            label: { vi: 'Size', en: 'Size' },
+            kind: 'words',
+            options: [],
+            inList: false,
+            pickedOnOrder: true,
+          },
+        ],
+      },
+      version,
+    });
+    /** The order's own lines, the first picked in a size. */
+    const sized = (size: string) => ({
+      lines: order.lines.map(({ productId, quantity }, at) => ({
+        productId,
+        quantity,
+        ...(at === 0 ? { cells: [{ of: { size }, quantity }] } : {}),
+      })),
+    });
+    const corrected = async (size: string) =>
+      savedOrderSchema.parse((await d.correct(id, await d.orderV(id), sized(size))).json()).record;
+    // sizes said on a line that had none: the packer has not seen them
+    expect(await corrected('L')).not.toHaveProperty('status');
+    for (const status of ['accepted', 'ready']) {
+      await d.w.office.call.send('POST', orderRoutes.status(id), {
+        version: await d.orderV(id),
+        status,
+      });
+    }
+    expect(await corrected('L')).toMatchObject({ status: 'ready' });
+    expect(await corrected('XL')).not.toHaveProperty('status');
+  });
+
+  it('refuses a correction of goods set aside as before', async () => {
+    const { d, id, order } = await packed(true);
+    await d.w.alterOrder(id, { goods: 'held' });
+    expect((await d.correct(id, await d.orderV(id), changed(order.lines))).statusCode).toBe(409);
+    expect((await d.w.storedOrder(id)).status).toBe('ready');
   });
 });
 

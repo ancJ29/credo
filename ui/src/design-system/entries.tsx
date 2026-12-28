@@ -48,6 +48,7 @@ import { LogoTile } from '../components/atoms/LogoTile';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { NoteMark } from '../components/atoms/NoteMark';
+import { StopNumber } from '../components/atoms/StopNumber';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { ActList } from '../components/atoms/ActList';
 import { RecordCode } from '../components/atoms/RecordCode';
@@ -115,12 +116,14 @@ import {
 } from './Pages';
 import { DaySheetStates } from './DayCloseStates';
 import { PhonePageStates } from './DriverPageStates';
-import { FlowEditorStates } from './FlowEditorStates';
-import { FlowViewStates } from './FlowViewStates';
+import { FlowViewStates, StepSheetStates } from './FlowViewStates';
+import { StepPeopleStates } from './StepPeopleStates';
+import { StockChoicesStates } from './StockChoicesStates';
 import { ProductStockStates } from './ProductStockStates';
 import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
 import { LinesStates } from './LinesStates';
+import { OwnFieldStates } from './OwnFieldStates';
 import {
   FilterDrawerStates,
   SearchRowStates,
@@ -177,6 +180,8 @@ import {
   RecordDockStates,
   BottomBarStates,
   MadeDaysStates,
+  RecordFactsStates,
+  TurnUprightStates,
 } from './Contract';
 import {
   IconActionStates,
@@ -321,16 +326,8 @@ function SignInState() {
     <DoorCard name={words.shop} logo={SAMPLE_LOGO}>
       <Stack gap="md">
         <DoorHeading title={t('auth.title')} />
-        <TextInput
-          label={t('auth.username')}
-          placeholder={t('auth.usernamePlaceholder')}
-          leftSection={<IconUser size={18} />}
-        />
-        <PasswordBox
-          label={t('auth.password')}
-          placeholder={t('auth.passwordPlaceholder')}
-          leftSection={<IconLock size={18} />}
-        />
+        <TextInput label={t('auth.username')} leftSection={<IconUser size={18} />} />
+        <PasswordBox label={t('auth.password')} leftSection={<IconLock size={18} />} />
         <Checkbox defaultChecked label={t('auth.remember')} />
         <DoorButton>{t('auth.submit')}</DoorButton>
         <Divider label={t('auth.or')} />
@@ -367,11 +364,7 @@ function DoorPageSample({
         >
           <Stack gap="md">
             <DoorHeading title={t('auth.title')} />
-            <TextInput
-              label={t('auth.username')}
-              placeholder={t('auth.usernamePlaceholder')}
-              leftSection={<IconUser size={18} />}
-            />
+            <TextInput label={t('auth.username')} leftSection={<IconUser size={18} />} />
             <DoorButton>{t('auth.submit')}</DoorButton>
           </Stack>
         </DoorCard>
@@ -644,7 +637,6 @@ function DangerZoneSample({
   ];
   const remove = {
     title: t('person.delete'),
-    line: t('person.deleteLine'),
     icon: <IconTrash size={ICON_SIZES.field} />,
     onAct: NOTHING,
   };
@@ -1097,12 +1089,12 @@ export const ENTRIES: Entry[] = [
     name: 'FlowView',
     kind: 'Text',
     description:
-      'A company’s statuses, read only, each kind (orders, delivery requests) drawn as a numbered path: the kind’s icon and name, its steps from 1 top to bottom, and at each step how a record gets there (the buttons that land there, named by the company where it named them, and every rule that leads there), what reaching it does to the other kind (an arrow, the other kind’s icon and a badge), what the code always does there (in grey) and where the goods are (a small framed word, only where they are set aside or taken out). The kind’s other ends stand under a dashed line as exits, with a ×. A stage whose steps may all be pressed to each other says so once at the foot of the card; in a stage with a way missing each step’s marks after “Chuyển được sang” say once where it leads, and a step that leads nowhere says no button moves it. From 1200 two cards a row, below it one under another; on a phone the kinds are the tabs of one page, one card open at a time, each card under its tab with no heading of its own; a step with one way says it in a line, and a step with two or more holds them in a closed fold, “How it gets here”, whose line counts them. A company that set nothing is told it uses credo’s default. It knows no kind or status by name: it walks the kinds the engine is told of and the config it is given (the path itself is FlowPath, which the editor draws too).',
+      'A company’s line of steps drawn as one numbered path under two small heads, “Đơn hàng” and “Phiếu giao hàng”: at each step its name as its badge, its button as the order’s page draws it (never pressed here), the order’s name where it reads another than the delivery’s, and a small framed word at the two steps where the goods are held and leave. The cancel stands last under a dashed line, with a ×. Each step may hold a press that opens its sheet and the page’s own line of who may press. A company that set nothing is told it uses credo’s default. It knows no company: it reads the line (the path itself is FlowPath).',
     props:
-      'config: FlowConfig · keys?: boolean · departments?: readonly TurnDepartment[] · stockKept?: boolean',
+      'line: Line · keys?: boolean · stockKept?: boolean · under?: (kind, step: FlowStep, named: boolean) => ReactNode · onEdit?: (row: StepRow) => void · onAdd?: () => void · onReset?: () => void',
     useWhen: [
-      'A page shows what statuses a company has and what moves a record from one to another, with nothing to change.',
-      'The console shows the same, with each status’s key beside its word, for the one who writes the file.',
+      'A page shows how an order goes from start to finish, and opens the sheet of a step.',
+      'The console shows the same, with each step’s key beside its word, for the one who writes the file.',
     ],
     dontUseWhen: [
       'A page where a person moves one record to a status: that is MoveRow’s.',
@@ -1113,21 +1105,58 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Pages',
-    name: 'FlowEditor',
-    kind: 'Text',
+    name: 'StepPeople',
+    kind: 'Overlays',
     description:
-      'A company’s statuses changed in place over the same path FlowView reads: each kind a numbered path, every step where it was with a pencil, and a “+” after each step of a stage where work goes on that adds a step exactly there. A step opens in place, one at a time, to its name (one box where the company uses one language, two where it uses both), the name of its button (the same boxes, at a step a press lands on), where its goods are (a switch of the words its stage allows, one word alone a line), where it sends the other kind (drawn where credo’s default or the draft has a rule, else a quiet press; a choice that would make the rules run in a circle says so in its own line and stays off), the ways a press moves it (one line, every other step of its stage unless limited; “Limit” opens the ticks, a way a rule holds is a line with its reason), a warning with one press where a way back was forgotten, and Up, Down and Remove. Where a kind declares goods, a tick under its head keeps them. Nothing is saved here: the page holds the draft and its save bar. It knows no kind or status by name.',
+      'Who may press one step’s button, set in one window that is a sheet on a phone: everybody with the right, by department (the departments ticked, with a fold that adds people and one of their own people, each ticked, where an untick leaves a person out) or one by one, the owner first and always ticked. People are listed whole by name, with a search only above twenty. A person who cannot see the records is said so on their row, and a list that ticks nobody says that only the owner may press. Where the page has no staff to name, the departments alone are ticked and the people already chosen are counted. Under each step the line StepLine says who may press and opens it.',
     props:
-      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[] · languages?: readonly Language[] · request?: { row: string } | null · stored?: FlowConfig · departments?: readonly TurnDepartment[] · stockKept?: boolean · keys?: boolean',
+      "title: string · owner?: string · departments: Unit[] · people: Person[] · list: PressList | undefined · unlisted?: string · record: 'order' | 'request' · kept?: boolean · busy?: boolean · problem?: string · onSave: (list: PressList | undefined) => void · onClose: () => void",
     useWhen: [
-      'A page lets the root change a company’s statuses, the ways between them and the rules that move the linked record.',
+      'The owner says who may press the button of one step of an order or a delivery note.',
     ],
+    dontUseWhen: ['A person’s rights by feature: that is PermissionEditor’s.'],
+    instead: 'RightsBox',
+    states: StepPeopleStates,
+  },
+  {
+    group: 'Pages',
+    name: 'StepSheet',
+    kind: 'Overlays',
+    description:
+      '“Sửa bước”: one step’s name, its button’s name and its colour, in a window that is a sheet on a phone; a delivery step’s order name and whether the goods’ leaving is recorded; a step of the shop’s own its places and its removal; a new step’s sheet, and the question that takes credo’s default back (ResetAsk). A box a language where the company uses both, one box where it uses one. “Lưu” hands over only what was changed; a refused save says why and keeps what was typed.',
+    props:
+      'draft: StepDraft · languages?: Language[] · keys?: boolean · busy?: boolean · problem?: string · adding?: boolean · onUp?: () => void · onDown?: () => void · removal?: Removal · offLines?: string[] · unnamedLines?: string[] · onSave: (change: StepChange) => void · onClose: () => void',
+    useWhen: ['The owner renames a step or its button, or gives the step another colour.'],
+    dontUseWhen: ['Who may press the step: that is StepPeople’s.'],
+    instead: 'StepPeople',
+    states: StepSheetStates,
+  },
+  {
+    group: 'Pages',
+    name: 'StockChoices',
+    kind: 'Forms',
+    description:
+      'Under the stock switch: whether orders hold goods and take them out, and at which two moments, each a set of cards: from the confirm, from a step of the shop’s own or never; as the goods leave the shop, where the line records it, or as the customer has them. A line under them says to count again. Each change is handed over at once.',
+    props: 'line: Line · busy?: boolean · problem?: string · onChange: (stock) => void',
+    useWhen: ['The owner says when an order’s goods are held and when they leave the stock.'],
+    dontUseWhen: ['A product’s two figures: that is ProductStock’s.'],
+    instead: 'ProductStock',
+    states: StockChoicesStates,
+  },
+  {
+    group: 'Pages',
+    name: 'RecordOwn',
+    kind: 'Forms',
+    description:
+      'A record’s own fields, as a company set them: a form’s boxes (given `own`, two a row from 768) or the values read (given `sources`, only those held). Up to three stand open; four or more stand in one fold, “Thông tin tùy chỉnh”, its grey line the number held, closed as the page opens and opened by a refused box. No field draws nothing.',
+    props:
+      'own?: Own · bare?: boolean · sources?: readonly OwnSource[] · titled?: boolean · folded?: boolean · act?: { words: string; onPress: () => void } | undefined',
+    useWhen: ['An order or a delivery note shows or takes the values of the company’s own fields.'],
     dontUseWhen: [
-      'A page that only shows the statuses, with nothing to change: that is FlowView.',
-      'A record’s own press to another status: that is MoveRow’s.',
+      'A customer’s, a product’s or a person’s own fields: that is their record’s card.',
     ],
-    instead: 'FlowView',
-    states: FlowEditorStates,
+    instead: 'SectionCard',
+    states: OwnFieldStates,
   },
   {
     group: 'Pages',
@@ -1136,7 +1165,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A product’s two figures, the one in the warehouse and the one held for orders, in the units of the product, with the button that counts what is on the shelf, the button that takes goods in and the changes of the last days, a line each: when, what moved the figures (a count, goods received, an order), who, and what it did in words (goods out, back, held or let go; a count with its difference) with the figure left. Counting opens one box over the figures as they were read: a figure that moved meanwhile says so and shows the new one, and what was typed stays. A shortage is shown as it is, a figure below zero too, in the danger tone with its minus kept; nothing is refused for it. One who may not count sees the figures alone.',
     props:
-      'reply: StockReply | "failed" | null · unit: string · canCount: boolean · onCount: (thousandths: number, version: string) => Promise<"counted" | "moved" | "failed"> · onReceive: (thousandths: number, version: string) => Promise<"received" | "moved" | "failed"> · opened?: boolean · receiving?: boolean · typed?: string · said?: "moved" | "failed" | null',
+      'reply: StockReply | "failed" | null · unit: string · canCount: boolean · onCount: (thousandths: number, version: string) => Promise<"counted" | "moved" | "failed"> · onReceive: (thousandths: number, version: string) => Promise<"received" | "moved" | "failed"> · opened?: boolean · receiving?: boolean · typed?: string · said?: "moved" | "failed" | null · user?: PageProps["user"]',
     useWhen: [
       'A product’s page shows how much of it is in the warehouse and how much is set aside for orders, and who counted it last.',
     ],
@@ -1297,6 +1326,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The office’s day, drawn from the app’s own parts: the day’s drivers each a card with the way into their close and their notes, one driver’s day with the money card, the delivered and the waiting and the close asked in its window, and the closed day; on a phone the close stands in the bar at the foot.',
     drawnFrom: [
+      'PersonAvatar',
       'PageHeader',
       'PageShell',
       'CardFrame',
@@ -1388,6 +1418,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The page that asks before an act that changes a company for good, drawn from parts only: what will happen first, a standing warning at a delete, the code to type, the last press, and once made, the new value read-only beside its copy button.',
     drawnFrom: [
+      'Placeholder',
       'PageHeader',
       'PageShell',
       'PageState',
@@ -1460,8 +1491,9 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The record page',
     description:
-      'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. The office’s other records are drawn the same way on a phone, named by their number where they have no name (an order: its card, quick acts, a folded register and its danger row, its step asked in a dialog). A customer’s page is read first the same way, “Sửa” beside the name, the note and the danger zone at the side; a product’s page ends, for whoever holds its delete right, in the danger zone with the one act. Drawn from parts only.',
+      'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. The office’s other records are drawn the same way on a phone, named by their number where they have no name (an order: its card, quick acts, a folded register and its danger row, its step asked in a dialog); a delivery note says on a phone its number and the order it came from, then the day with its pencil, the driver and the customer’s card with the call and the map in the first tab, its cancel last. A customer’s page is read first the same way, “Sửa” beside the name, the note and the danger zone at the side; a product’s page ends, for whoever holds its delete right, in the danger zone with the one act. Drawn from parts only.',
     drawnFrom: [
+      'RecordFacts',
       'ActionMenu',
       'BackLink',
       'MoveRow',
@@ -1498,6 +1530,8 @@ export const ENTRIES: Entry[] = [
       'PhoneInput',
       'Placeholder',
       'Caption',
+      'CustomerBox',
+      'TitleRow',
     ],
     useWhen: [
       'You are about to build the page of one record that people read far more than they change.',
@@ -1969,9 +2003,11 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late` and `orders.urgent`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
-    props: "kind: 'late' | 'urgent' · words?: string",
-    useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
+      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp") or holds a photo not sent yet (`unsent`, "Chưa gửi ảnh"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent` and `myDeliveries.notSentMark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
+    props: 'kind: keyof typeof MARKS · words?: string',
+    useWhen: [
+      'A delivery note is late or urgent, or holds a photo not sent: beside its number or its status.',
+    ],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
       'A word that marks a person or a setting: that is Tag’s.',
@@ -1995,11 +2031,45 @@ export const ENTRIES: Entry[] = [
         ),
       },
       {
+        name: 'A photo not sent',
+        node: (
+          <Group>
+            <NoteMark kind="unsent" />
+          </Group>
+        ),
+      },
+      {
         name: 'A count in place of the word',
         node: (
           <Group>
             <NoteMark kind="urgent" words="5" />
             <NoteMark kind="late" words="2" />
+          </Group>
+        ),
+      },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'StopNumber',
+    kind: 'Marks',
+    description:
+      "A delivery note's number on its driver's round: a circle of 24, dark ink on grey, read \"Điểm giao 2\" (`stops.number`), grown by a phone's text size and never shrunk by its row. With no number (`n` left out) it is a quiet dot in the same room, said to no reader, so the rows of one list stay in line.",
+    props: 'n?: number | undefined',
+    useWhen: ["A list of one driver's waiting notes is in the order to drive: before each name."],
+    dontUseWhen: [
+      'A count of records: that is text.',
+      "A state or a flag of a note: that is StatusBadge's or NoteMark's.",
+    ],
+    instead: 'NoteMark',
+    states: [
+      {
+        name: 'A stop, two figures, none',
+        node: (
+          <Group>
+            <StopNumber n={2} />
+            <StopNumber n={14} />
+            <StopNumber />
           </Group>
         ),
       },
@@ -2063,13 +2133,15 @@ export const ENTRIES: Entry[] = [
     name: 'PersonName',
     kind: 'Marks',
     description:
-      "A person's or a customer's name as an order or a delivery names them: bold, and a link to their page where `to` says it (whoever may open it); a name with no page to go to (a walk-in buyer, a person with no right to open it, a name the log kept with no id) is bold alone. `onClick` is for a window that closes as the link is followed.",
-    props: 'name: string · to?: string | undefined · onClick?: () => void',
+      "The name of a record that has a page (a person's, a customer's, a product's, an order's or a delivery note's number): bold, and a link to their page where `to` says it (whoever may open it); a name with no page to go to (a walk-in buyer, a person with no right to open it, a name the log kept with no id) is bold alone. `quiet` is for a table's cell or a small line: the weight of what surrounds it, and with no page the words alone, exactly as they were; its link is a press of `PRESS` where a finger presses, by padding that moves nothing. `onClick` is for a window that closes as the link is followed.",
+    props:
+      "name: string · to?: string | undefined · onClick?: (event: MouseEvent) => void · quiet?: boolean · /** Kept on one line: a table's cell whose column the others squeeze. */ · whole?: boolean",
     useWhen: [
       'A person’s or a customer’s name stands in an order, a delivery or a history line, where it may open their page.',
+      'A name or a number of a record stands in a table’s cell or a small line: `quiet`.',
     ],
     dontUseWhen: [
-      'A name in a form or a table’s own cell: that is plain text.',
+      'A name inside a row that is itself the press, in a form, or on the record’s own page: that is plain text.',
       'A link inside a sentence of the page’s own: that is Mantine’s own link, under Links.',
     ],
     instead: 'Links',
@@ -2205,7 +2277,7 @@ export const ENTRIES: Entry[] = [
     description:
       "A folded block, closed until a press opens it: its title, which names the press, and, where it is given, a grey line naming what it holds, which describes it, over what is inside. The press is the whole head (44 px tall at least) with a chevron at its end that turns when it is open; it holds `aria-expanded` and `aria-controls`. The line is drawn only while the fold is closed, so an open row says once what is inside. What is inside is hidden from the keyboard and the reader while closed; with Mantine 9's `Collapse` it stays in the tree, hidden in a React `Activity`, so its state is kept and its effects stop: a part inside that loads its own data waits for the first opening. `titleProps` sets the title's text style (a section's row title) and `danger` draws it in the danger tone; `lineEmpty` sets the line in italic (nothing held); a fold is a row across the full width with a thin line above and below it and no frame (`ruled` is a row of a list: a line under it only, the next row’s line being its top); `last` is the last thing inside what draws its own line under it (a section, a window’s foot): it draws none, so one line stands between the two; `open` forces it open while the screen needs every box seen (an edited record), shown as a plain title with no arrow, no press and no line, and the leave of that returns it to what the person last chose; `startOpen` opens it as it is first drawn; `reveal` opens it the moment it turns true (a box inside is refused) and the person may close it again, so a section that is opened stays as chosen. Given `call` (a link or a press of 44 px, the call of the number the line says) while the row is closed with its line, it stands right after the number on the line's own row, outside the press, which it never nests in.",
     props:
-      'title: string · line?: string · lineEmpty?: boolean · titleProps?: TextProps · danger?: boolean · open?: boolean · startOpen?: boolean · reveal?: boolean · ruled?: boolean · last?: boolean · call?: ReactNode · children: ReactNode',
+      "title: string · line?: string · lineEmpty?: boolean · titleProps?: TextProps · danger?: boolean · open?: boolean · startOpen?: boolean · reveal?: boolean · ruled?: boolean · last?: boolean · /** The first of a window's folds: no line over it, its space alone parts it from what stands above. */ · first?: boolean · call?: ReactNode · children: ReactNode",
     useWhen: [
       'A form asks a few fields always and keeps the rest for those who need them: fold the rest and say in its line what it holds.',
     ],
@@ -2221,8 +2293,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordCode',
     kind: 'Marks',
     description:
-      "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of `PRESS`, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour.",
-    props: 'code: string · to?: string · onClick?: MouseEventHandler<HTMLAnchorElement>',
+      "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of `PRESS`, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour; where no row is the press, `onPhone` keeps it a link there.",
+    props:
+      'code: string · to?: string · onClick?: MouseEventHandler<HTMLAnchorElement> · onPhone?: boolean',
     useWhen: [
       'A record’s code is shown in a line, and a person may open the record’s page from it.',
     ],
@@ -2237,6 +2310,17 @@ export const ENTRIES: Entry[] = [
       {
         name: 'On a phone',
         node: <RecordCode code="DH-261216-012" />,
+        phone: true as const,
+      },
+      {
+        name: 'A link on a phone',
+        node: (
+          <RecordCode
+            code="DH-261216-012"
+            to="/orders/O2027021301M9W6D68DB8P0CTFC188J9J76"
+            onPhone
+          />
+        ),
         phone: true as const,
       },
     ],
@@ -2312,7 +2396,7 @@ export const ENTRIES: Entry[] = [
     description:
       'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. One that opens a part in place says whether it is open (`expanded`); it may be held (`disabled`) or busy (`busy`, a spinner in place of the icon). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
     props:
-      'label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string · expanded?: boolean · disabled?: boolean · busy?: boolean',
+      'label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · /** An act that takes away: drawn red. */ · danger?: boolean · describedBy?: string · expanded?: boolean · disabled?: boolean · busy?: boolean',
     useWhen: [
       'A row’s quick act, where the icon says it and the table has no room for words: the QR code, the password, a call.',
     ],
@@ -2345,9 +2429,9 @@ export const ENTRIES: Entry[] = [
     name: 'ButtonPopover',
     kind: 'Buttons',
     description:
-      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, a function of whether the popover is open, drawing any one button, with its badge where it has one, and saying that open state on it) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, or, given `wide`, the width of two columns (`WIDTHS.popoverTwo`, never wider than the page less its margins), drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one. Its `children` may be a function of its close, for a choice that ends it (the colour picker’s).',
+      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, a function of whether the popover is open, drawing any one button, with its badge where it has one, and saying that open state on it) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, or, given `wide`, the width of two columns (`WIDTHS.popoverTwo`), or given `wide="choices"` that of choices with long names (`WIDTHS.popoverChoices`), neither wider than the page less its margins, drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one. Its `children` may be a function of its close, for a choice that ends it (the colour picker’s).',
     props:
-      'button: (opened: boolean) => ReactElement · children: ReactNode | ((close: () => void) => ReactNode) · wide?: boolean',
+      "button: (opened: boolean) => ReactElement · children: ReactNode | ((close: () => void) => ReactNode) · wide?: boolean | 'choices'",
     useWhen: [
       'A row’s button that opens a few controls under it: the filter bar’s “More” and the columns’ choice draw through it.',
     ],
@@ -2365,7 +2449,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The box a phone is typed in: the digits only, at most 11. A paste or an autofill is read at once, "+84" becoming 0 and every dash, space, dot or bracket dropped; "+84" typed by hand stays as typed until it is whole. A phone that is filled but not valid (from 0, 10 or 11 digits) is said under the box once it is left, or once the form was sent (`showError`); the screen refuses the save while a filled phone is not valid.',
     props:
-      'label: string · value: string · onChange: (digits: string) => void · showError?: boolean · description?: string · required?: boolean · leftSection?: ReactNode',
+      'label: string · value: string · onChange: (digits: string) => void · showError?: boolean · description?: string · required?: boolean · leftSection?: ReactNode · error?: string',
     useWhen: [
       'Any box that asks for a phone number: a person’s, a customer’s, a company’s contact.',
     ],
@@ -2449,7 +2533,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The button a page offers an act with: its meaning (the main action, another, a quiet one, a danger, a quiet danger, or a plain one that moves no status) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. Given an `actColour` (the colour name of the status the act moves a record to, one of the thirteen), a main is a `StatusButton` filled in it and another is outlined in it, with the status\'s own `actIcon` before its words; a `plain` one ("Giao đơn này", an act that moves no status) is a `StatusButton` plain; a quiet one, a danger and a quiet danger (red words with no fill, an act that removes what is saved and sits in a row of quiet acts) never take a colour, and with none the button is drawn as it always was.',
     props:
-      "meaning: 'main' | 'other' | 'quiet' | 'danger' | 'quietDanger' | 'plain' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · visibleFrom?: 'sm' | 'lg' · actColour?: FlowColour · actIcon?: FlowIcon · /** That its press opens a dialog (the page's own sheet), which a screen reader is told; for the looks that are not a status's. */ · opens?: 'dialog' · /** That what its press opens is open now, which a screen reader is told; for the looks that are not a status's. */ · expanded?: boolean",
+      "meaning: 'main' | 'other' | 'quiet' | 'danger' | 'quietDanger' | 'plain' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · visibleFrom?: 'sm' | 'lg' · actColour?: FlowColour · actIcon?: FlowIcon · /** That its press opens a dialog (the page's own sheet), which a screen reader is told; for the looks that are not a status's. */ · opens?: 'dialog' · /** That what its press opens is open now, which a screen reader is told; for the looks that are not a status's. */ · expanded?: boolean · /** A main or another with no colour at a status button's size, for a row where the two stand together. */ · tall?: boolean",
     useWhen: [
       'A page offers an act: one main action a page, the others as other or quiet.',
       'A delete’s last step, on the page that confirms it, is a danger.',
@@ -2586,9 +2670,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordLines',
     kind: 'Lists',
     description:
-      "A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. A line may carry a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px), for the goods of a record being edited. With `rows` the phone’s ruled list is drawn at every width, for goods in a narrow place (a quick view’s panel, 480 px) where a table of five columns would not fit. Given `prices` false the price and amount columns and each row's sum are not drawn, and given `totalShown` false the total is not (a person who does not see prices, but the sum a delivery collects); both default to drawing all, as before. With `unitUnder`, for a card narrower than the table, the unit stands under the name in place of its column and the table takes the card’s width, so that nothing at its end is cut. It takes its words as props.",
+      "A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. A line may carry a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px), for the goods of a record being edited. With `rows` the phone’s ruled list is drawn at every width, for goods in a narrow place (a quick view’s panel, 480 px) where a table of five columns would not fit. Given `prices` false the price and amount columns and each row's sum are not drawn, and given `totalShown` false the total is not (a person who does not see prices, but the sum a delivery collects); both default to drawing all, as before. With `unitUnder`, for a card narrower than the table, the unit stands under the name in place of its column and the table takes the card’s width, so that nothing at its end is cut. A line with `to` draws its name as a quiet link. It takes its words as props.",
     props:
-      'headings: Headings · lines: RecordLine[] · total: Total · rows?: boolean · prices?: boolean · totalShown?: boolean · unitUnder?: boolean',
+      "headings: Headings · lines: RecordLine[] · total: Total · rows?: boolean · prices?: boolean · totalShown?: boolean · unitUnder?: boolean · /** The phone's list stands under a tab's line and is read as a delivery note's goods are (`LineRows`): inside the page's edges, a line between rows alone, the amounts bold. */ · underLine?: boolean · /** The names bold: an order's goods, read on a phone or being edited. */ · strong?: boolean · /** The press that draws the next lines of a long record, under the rows and over the total. */ · more?: ReactNode",
     useWhen: [
       'An order or a request is read: its goods, line by line, with the total last.',
       'The lines of an order being edited: each with its removal and, where its price moved, the note.',
@@ -2702,9 +2786,9 @@ export const ENTRIES: Entry[] = [
     name: 'DetailField',
     kind: 'Fields',
     description:
-      "A label over its value (words, or a node such as a department's `UnitWords`); with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). A long value (an email) wraps inside the room it has, so the act beside it keeps its size. A value's own act (`act`) is a button: on a phone the field and a quiet button in one row, the act at its end; from 768 the field, then a button under it. It takes its words as props.",
+      "A label over its value (words, or a node such as a department's `UnitWords`); with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). A long value (an email) wraps inside the room it has, so the act beside it keeps its size. A value's own act (`act`) takes one of two forms. The change of the value it stands beside is a pencil (`pencil`) right after the value at every width, named by the act's words, drawn only for whoever may change it. The add of a value not there yet, and an act that is no edit, is a button with its words: on a phone the field and a quiet button in one row, the act at its end; from 768 the field, then a button under it. It takes its words as props.",
     props:
-      "label: string · value?: ReactNode · mark?: Mark · /** The value is a choice from a list (a contract type), drawn as its tone, its `value` then its words. */ · badge?: boolean · /** The value's own act (a code's change, an email's): a button beside the value on a phone, under it from 768. */ · act?: FieldAct · children?: ReactNode",
+      "label: string · value?: ReactNode · mark?: Mark · /** The value is a choice from a list (a contract type), drawn as its tone, its `value` then its words. */ · badge?: boolean · /** The value's own act (a code's change, an email's): a pencil right beside the value, or a button beside it on a phone, under it from 768. */ · act?: FieldAct · children?: ReactNode",
     useWhen: ["A record's label and its value are read, not edited."],
     dontUseWhen: [
       'The value is edited: use a field.',
@@ -2833,8 +2917,8 @@ export const ENTRIES: Entry[] = [
     name: 'LineRows',
     kind: 'Lists',
     description:
-      'A list of rows each ruled above: a name in bold over its grey line, a figure at its end (a quantity, an amount). A long name wraps; a total is a last row with a name and a figure. It takes its words as props.',
-    props: 'rows: LineRow[]',
+      'A list of rows each ruled above: a name in bold over its grey line, a figure at its end (a quantity, an amount). A long name wraps; a total is a last row with a name and a figure. A row’s name may be its record’s quiet link. It takes its words as props.',
+    props: 'rows: LineRow[] · underLine?: boolean',
     useWhen: [
       'The goods of a delivery or the lines of a note are read, one row each, at every width.',
     ],
@@ -2868,7 +2952,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A box that says where a record stands, in the tint of a status colour: its icon, its title in bold and a line under it; text and edge are that colour’s. A news that must be read is announced as an alert.',
     props:
-      'stepColour: FlowColour · icon: ReactNode · title: string · line?: string | undefined · alert?: boolean · state?: string',
+      'stepColour: FlowColour · icon: ReactNode · title: string · line?: ReactNode · alert?: boolean · state?: string',
     useWhen: ['A page says in a box where a record stands, in the colour of its status.'],
     dontUseWhen: [
       'The result of an act or a problem in a form: that is FormMessage’s.',
@@ -2882,9 +2966,8 @@ export const ENTRIES: Entry[] = [
     name: 'CustomerBox',
     kind: 'Marks',
     description:
-      "A person's card on a sunken ground: their round letters, their name and under it grey lines, a press at the far end. Its words wrap, never cut; in the short look it is one row, and given acts they stand under them.",
-    props:
-      'letters: string · name: ReactNode · lines: string[] · end?: ReactNode · acts?: ReactNode',
+      "A person's card on a sunken ground: their round letters, their name, under it each line in plain text, then their acts. Its words wrap, never cut.",
+    props: 'letters: string · name: ReactNode · lines: string[] · acts: ReactNode',
     useWhen: ['A delivery shows its customer: their name, where and how to reach them.'],
     dontUseWhen: [
       'A person beside their name in a list: that is PersonAvatar’s.',
@@ -2934,7 +3017,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The two boxes of a code’s numbering, the prefix and the digits, and under them the example line of the first code the numbering would make, drawn only while what is typed is a numbering the back end would take. The prefix is read in capitals. `example` is given the numbering and says the whole line, so each kind of code words its own; `error` is a refusal said under the prefix box.',
     props:
-      'value: NumberingDraft · onChange: (next: NumberingDraft) => void · example: (numbering: Numbering) => string · error?: string',
+      'value: NumberingDraft · onChange: (next: NumberingDraft) => void · example: (numbering: Numbering) => string · error?: string · /** A save was not sent for what these boxes hold: the wrong one is brought into view. */ · refused?: boolean',
     useWhen: [
       'A settings page asks how a kind of code is numbered: its prefix and its digits, with the first code as an example.',
     ],
@@ -2952,7 +3035,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A message to the person, by its kind: its colour and spoken role follow the kind, and a standing note from the page load is spoken as a note. Given `onClose`, a cross at its end closes it, and that is all the cross does.',
     props:
-      "kind: 'error' | 'warning' | 'success' | 'info' | 'saved' · title?: string · standing?: boolean · act?: ReactNode · onClose?: () => void · children: ReactNode",
+      "kind: 'error' | 'warning' | 'success' | 'info' | 'saved' · title?: string · standing?: boolean · act?: ReactNode · onClose?: () => void · /** Brought into view as it appears: what a press came to, which may stand far from the press. */ · reveal?: boolean · children: ReactNode",
     useWhen: [
       'A form or an act tells the person what happened: it failed, it needs care, it worked.',
       'The message of a save, once, in the column of the form it saved.',
@@ -3191,9 +3274,9 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      "The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size; `whole`, a code inside it, is never broken across two lines) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in); given `bar` (the label of its back press, and a `draw` that sets the back press and the main act in the app's `BottomBar`, which a part of this level cannot import), on a phone's full screen the foot is that bar (a square back press that closes the dialog, then the main act filling the rest) in place of the stacked buttons, and drawn as before without it.",
+      "The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size; `whole`, a code inside it, is never broken across two lines) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in).",
     props:
-      "opened: boolean · onClose: () => void · title: string · whole?: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · wide?: boolean · hold?: boolean · mainFirst?: boolean · /** Opens with no box focused (a box's list or the keyboard would open over what the window shows); a press on a box does as usual. */ · quiet?: boolean · /** A phone's full-screen foot as a `BottomBar`: the accessible name of its back press, and the call that draws the bar round the back press and the main act. None: the stacked buttons, as before. */ · bar?: { back: string · draw: (back: ReactNode, main: ReactNode) => ReactNode } · children?: ReactNode",
+      "opened: boolean · onClose: () => void · title: string · whole?: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · wide?: boolean · hold?: boolean · mainFirst?: boolean · /** Opens with no box focused (a box's list or the keyboard would open over what the window shows); a press on a box does as usual. */ · quiet?: boolean · children?: ReactNode",
     useWhen: [
       'An act on one record asks for words or a check over the page it came from: a password, a code, switching a person off.',
       'A made value is handed back once, with its copy button.',
@@ -3211,9 +3294,9 @@ export const ENTRIES: Entry[] = [
     name: 'ListRow',
     kind: 'Lists',
     description:
-      'One record of a phone’s list: 66 px on a white ground, its picture (`lead`), its name (grey where `dim` says the record is locked) and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), the words wrapping, never cut, and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 48 px press 4 px from the edge, beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change.',
+      'One record of a phone’s list: 66 px on a white ground, its picture (`lead`; with `leadFirst` what stands there is part of what the row says, as a stop’s number: on the name’s first line and heard before the name), its name (grey where `dim` says the record is locked) and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), the words wrapping, never cut, and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 48 px press 4 px from the edge, beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change.',
     props:
-      'lead?: ReactNode · name: string · line?: ReactNode · placeholder?: ReactNode · tag?: ReactNode · dim?: boolean · first?: boolean · acts?: RowAct[] · onMenu?: () => void · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
+      "lead?: ReactNode · /** `lead` is part of what the row says, not its picture: it stands on the name's first line and is heard before the name. */ · leadFirst?: boolean | undefined · name: string · line?: ReactNode · placeholder?: ReactNode · tag?: ReactNode · dim?: boolean · first?: boolean · acts?: RowAct[] · onMenu?: () => void · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void",
     useWhen: [
       'A phone’s list of people or records, each opening its page and having one or two other acts.',
     ],
@@ -3261,7 +3344,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The frame of every bottom sheet on a phone, drawn where it stands, never in a portal: the scrim, a panel as tall as what it holds (never over nine tenths of the screen) pinned to the screen’s foot, the grab handle (a pull of its strip down closes the sheet), and the title with its close; what the sheet holds follows as `children`, a drawer body of its own. A `hold`ing sheet is shut only by its own act: not by the scrim, Escape, the handle or a close. `closeLabel` names the close for a reader of the screen where it is not the app’s own word.',
     props:
-      'opened: boolean · onClose: () => void · title: ReactNode · closeLabel?: string · hold?: boolean · children: ReactNode',
+      'opened: boolean · onClose: () => void · title: ReactNode · closeLabel?: string · hold?: boolean · /** Where the sheet stands and how tall, past its own: over an open keyboard, or one height while its rows change. */ · contentStyle?: CSSProperties | undefined · children: ReactNode',
     useWhen: [
       'A phone’s menu, picker, filters or dialog that rises from the bottom of the screen.',
     ],
@@ -3411,7 +3494,7 @@ export const ENTRIES: Entry[] = [
     description:
       "The moves a record allows from where it stands: one button for each status the company’s map allows, each named for its act (the status’s own act, or “Chuyển sang” and its name), a press moving at once and asking nothing, drawn in the colour the company gave it where it gave one (the main filled, another outlined). The label names the group for a screen reader and is not drawn. Busy while a move is made, it takes no second press; `disabled` takes every press but the take-away’s, which stays open, while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. Given `take` it is the row's last button, outlined in red with its circle-X so colour is never its only sign. The row is one wrapped line of the moves and the take-away. Given `arranged` (the order page’s) it stands in a fixed order, the filled button first, then the page’s plain press, the other moves and presses, and the take-away, in rows below 1200 (two share one only where the words of both fit) and in one line from it; only this row draws `acts` (the page's own presses: the confirm, the give; the one marked `main` is the filled button) and `main` (a move that is the page’s one filled button, pressed as any other; the row then keeps the rest). With no move to offer it draws nothing, so a company that sets none has no row. On a phone a button whose words are wider than the screen breaks them onto further lines and grows with them, so it never leaves the edge.",
     props:
-      'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · main?: Move · acts?: readonly RowAct[] · take?: RowTake · /** The order page\'s row: the main step, the plain press ("Giao đơn này"), then the outlined ones and the take-away, in two rows below 1200 and in one line from it. */ · arranged?: boolean · onMove: (key: string) => void · says?: ReactNode',
+      'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · main?: Move · acts?: readonly RowAct[] · take?: RowTake · /** The order page\'s row: the main step, the plain press ("Giao đơn này"), then the outlined ones and the take-away, in two rows below 1200 and in one line from it. */ · arranged?: boolean · /** The row has no box of its own: its presses join the acts row it stands in, as wide as their words, and what it says goes under that row (`data-act`). */ · inline?: boolean · onMove: (key: string) => void · says?: ReactNode',
     useWhen: [
       'A record’s page offers the statuses its company allows it to move to inside its stage.',
     ],
@@ -3477,7 +3560,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon at `ICON_SIZES.field` and its words in `TYPE.filterButton`, `PRESS` tall, in the brand’s tint and line with the number of filters set in a small brand-coloured count beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both `PRESS` tall. The drawer has a grab handle, its title with a close, then one section a filter, each its name (`TYPE.fieldLabelPhone`, at `WEIGHTS.emphasis`) over its choices as chips that wrap (`PRESS` tall, one chosen at a time, the chosen one filled with the company’s colour, its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the department words’ and the avatars’), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. A section whose group is of `kind` `select` draws a searchable select in place of its chips (a long list such as the customers, “All” first), and one of `kind` `range` draws its chips, each a range of days, and under them the range box, its draft the two days joined by `..`; a group of no kind draws as before. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
     props:
-      'words: FilterWords · groups: FilterGroup[] · /** How many filters are set now (a view that is only a default does not count). */ · set: number · /** What stands before the button in its row and takes the room left: the list’s search box. */ · lead?: ReactNode · /** How many records the filters of a draft keep. */ · countOf: (draft: Record<string, string>) => number · onApply: (draft: Record<string, string>) => void',
+      "/** A `select` section's box, the screen's own, a part the components never import; left out, Mantine's. */ · selectBox?: SelectBox · words: FilterWords · groups: FilterGroup[] · /** How many filters are set now (a view that is only a default does not count). */ · set: number · /** What stands before the button in its row and takes the room left: the list’s search box. */ · lead?: ReactNode · /** How many records the filters of a draft keep. */ · countOf: (draft: Record<string, string>) => number · onApply: (draft: Record<string, string>) => void",
     useWhen: [
       'A phone’s list can be narrowed by filters: all of them in one drawer, the status last.',
     ],
@@ -3559,9 +3642,9 @@ export const ENTRIES: Entry[] = [
     name: 'Sheet',
     kind: 'Overlays',
     description:
-      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title (`whole`, a code inside it, is never broken across two lines), tags and the line under them; a row of acts (two to a row on a phone, none given draws no row), the sections (fields two to a row, one on a phone, only those that hold a value, or a body in place of fields (plain words in the text style, any other body as it is given); a section with nothing is not drawn) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. As it opens it remembers what held the focus, and gives it back when a press outside, the cross or Escape closes it (not when an act or the foot leads away).',
+      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title (`whole`, a code inside it, is never broken across two lines), tags and the line under them; a row of acts (two to a row on a phone, none given draws no row), the sections (fields two to a row, one on a phone, only those that hold a value, or a body in place of fields (plain words in the text style, any other body as it is given); a section with nothing is not drawn) and, where it is given one, a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. As it opens it remembers what held the focus, and gives it back when a press outside, the cross or Escape closes it (not when an act or the foot leads away).',
     props:
-      'opened: boolean · onClose: () => void · lead?: ReactNode · title: string · whole?: string · tags?: ReactNode · line?: ReactNode · acts: SheetAct[] · sections: SheetSection[] · foot: SheetFoot',
+      'opened: boolean · onClose: () => void · lead?: ReactNode · title: string · whole?: string · tags?: ReactNode · line?: ReactNode · acts: SheetAct[] · sections: SheetSection[] · foot?: SheetFoot',
     useWhen: [
       'A record opens from its list to be read and acted on at a glance, with no page of its own to load.',
     ],
@@ -3578,7 +3661,8 @@ export const ENTRIES: Entry[] = [
     kind: 'Navigation',
     description:
       'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; names that do not fit one row wrap onto the next, each whole. On a phone the panel starts 8 px under the names, so a ruled list of rows sits close to them. A tab may carry a count, drawn as a small pill after its name (the open tab’s on the brand’s colour), with less room beside the name and in the pill on a phone, so three counted names stand in one row; without one a tab is its name alone. It holds nothing: the screen says which tab is open.',
-    props: 'tabs: readonly PageTab[] · value: string · onChange: (value: string) => void',
+    props:
+      "tabs: readonly PageTab[] · value: string · onChange: (value: string) => void · /** On a phone, one row of equal columns, each its count large over its name, whatever the names' length; from 768 as without it. */ · tally?: boolean",
     useWhen: ['A record’s page holds more than its profile: sign-in, permissions, history.'],
     dontUseWhen: [
       'Two sides of one card: that is SideSwitch’s.',
@@ -3592,9 +3676,9 @@ export const ENTRIES: Entry[] = [
     name: 'CameraView',
     kind: 'Overlays',
     description:
-      'The app’s own camera over the whole screen, for a photo that must be taken now and never picked from the phone’s roll: the live picture whole (never cropped) on a dark ground, “Đóng” at the top, one line of what the camera is doing (opening, live, refused or none) and, at the foot, one round shutter of 72 px. Where the camera is refused or there is none, the shutter goes and one press leads on to the phone’s own camera app. It stops the stream on the shot, on Close and when it is left. `contained` keeps it inside the box it stands in, as here.',
+      'The app’s own camera over the whole screen, for a photo that must be taken now and never picked from the phone’s roll: the live picture whole (never cropped) on a dark ground, “Đóng” at the top, one line of what the camera is doing (opening, live, refused or none) and, at the foot, one round shutter of 72 px. Where the camera is refused or there is none, the shutter goes and one press leads on to the phone’s own camera app. On the shot the frame freezes and the foot holds “Chụp lại” and “Dùng ảnh này”, which waits until the picture as it will be sent stands whole in its place; “Chụp lại” opens the live camera again. It stops the stream on the shot, on Close and when it is left. `contained` keeps it inside the box it stands in, as here.',
     props:
-      'camera: Camera | undefined · onShot: (frame: HTMLVideoElement) => void · onClose: () => void · onFile: () => void · contained?: boolean',
+      'camera: Camera | undefined · onShot: (frame: HTMLVideoElement) => void · onClose: () => void · onFile: () => void · taken?: Taken | undefined · contained?: boolean · cancelled?: boolean | undefined',
     useWhen: ['A photo is to be taken live on a phone, with no way to an old picture.'],
     dontUseWhen: [
       'A picture is chosen from a file, as a person’s photo or the logo: that is under Photos and codes.',
@@ -3609,7 +3693,8 @@ export const ENTRIES: Entry[] = [
     kind: 'Overlays',
     description:
       "The foot of a page that has no bar of its own under it: the message over the acts, the one main act and the quiet one beside it. From a tablet's width it is the page's last block, one row at the end with the quiet act first and the main one last, each as wide as its words; on a phone the main act then the quiet one stand one under another at full width, pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered, and the frame is told it is drawn so that the app's bar is left out under it for as long as it is; the box being typed in is scrolled clear of it, where the focus moves into a box, the keyboard opens or its height changes, and never while the page is only read. The reading order is the seen order.",
-    props: 'message?: ReactNode · main: ReactNode · quiet?: ReactNode',
+    props:
+      "message?: ReactNode · main: ReactNode · quiet?: ReactNode · /** Pinned at every width, from a tablet's over the page's column and clear of the side menu. */ · pinned?: boolean · /** On a phone the two acts share one row, the main one taking what the other leaves. */ · oneRow?: boolean",
     useWhen: ['A full-screen form with its own foot: the quick naming, the first setup.'],
     dontUseWhen: [
       'A form edited in place whose changes are counted: that is SaveBar’s.',
@@ -3620,11 +3705,37 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
+    name: 'RecordFacts',
+    kind: 'Cards',
+    description:
+      'A record’s facts in one framed card from 768: two columns, four from 1200, a dashed line between the subjects. A cell is a label over its value (a badge for a choice from a list) with its pencil, or what else is drawn as it is; `wide` takes two columns, `full` the whole row. A cell left out leaves no hole, and a group with no cell and no foot no line.',
+    props: 'groups: readonly FactGroup[]',
+    useWhen: [
+      'A record’s page is read from 768: a customer, a product, a person, an order, a note.',
+    ],
+    dontUseWhen: ['A phone’s record page: its facts are the rows and folds of its tabs.'],
+    instead: 'DetailField',
+    states: RecordFactsStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'TurnUpright',
+    kind: 'States',
+    description:
+      'A phone held sideways is asked to be turned upright: a phone that turns itself and one line over the whole screen, gone the moment it is turned. What is under it stays, so nothing typed or taken is lost; the camera stands over it.',
+    useWhen: ['The app’s one frame draws it over every page; no screen draws it.'],
+    dontUseWhen: ['A page with nothing to read: that is PageState’s.'],
+    instead: 'PageState',
+    states: TurnUprightStates,
+  },
+  {
+    group: 'Organisms',
     name: 'BottomBar',
     kind: 'Overlays',
     description:
       "The fixed bar at the foot of a page that has a main action (a \"Tạo phiếu giao\" window, the driver's note, the day's close): white, a line above it, over the page's content. Its children are laid out in one row, the first (a back press, 52 px square) at its own size and the last, the main press, filling the rest. While it is drawn the floating back, section and home buttons are not (the shell is told), and the phone's bottom bar is left out; a block as tall as the bar is drawn in the page's flow, so nothing hides behind it. Pages without a bar keep the floating buttons. Given `column` (the width of the page's content column), at a PC (1200 and up) its presses are held to that width, centred under the content; a phone and a tablet are as without it.",
-    props: 'children: ReactNode · column?: number',
+    props:
+      "children: ReactNode · column?: number · /** What must stay in view over the presses, a strip of the bar's own; none draws the presses alone. */ · note?: ReactNode",
     useWhen: ['A page has a main action at its foot that the floating buttons would cover.'],
     dontUseWhen: [
       'A record’s page with no main action: that keeps RecordDock’s floating buttons.',
@@ -3653,9 +3764,9 @@ export const ENTRIES: Entry[] = [
     name: 'SaveBar',
     kind: 'Overlays',
     description:
-      "The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which; given `count` false, only that there are some, for a page whose fields are cards that each hold many changes), why it cannot be saved yet if so (with a press, `problemAct`, that goes to what is missing where the form can take the person there), Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
+      "The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which; given `count` false, only that there are some, for a page whose fields are cards that each hold many changes), why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
     props:
-      'fields: readonly string[] · problem: string | null · problemAct?: ProblemAct · count?: boolean · busy: boolean · onUndo: () => void',
+      'fields: readonly string[] · problem: string | null · count?: boolean · busy: boolean · onUndo: () => void',
     useWhen: [
       'A form is edited in place and its changes are saved together: a settings group, a person’s profile.',
     ],

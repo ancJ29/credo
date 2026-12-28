@@ -1,4 +1,4 @@
-import { baseSetup, PERMISSIONS, startingConfig } from '@credo/shared';
+import { ALL_SHOWN, baseSetup, PERMISSIONS, SETTING_GROUP, startingConfig } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
 import { app, emptySetup, run, unit } from './seed-support';
@@ -101,6 +101,207 @@ describe('seed: the settings area', () => {
     );
   });
 
+  it('lays a kind’s own fields of orders and delivery notes down where the company holds none, leaves a company’s own, and says so', async () => {
+    const [sportswear] = DEMO_KINDS.filter((kind) => kind.documents !== undefined);
+    const argv = ['--kind', sportswear.key, '--areas', 'settings'];
+    const state = app();
+    const { out } = await run(state, {}, argv);
+    expect(out).toContain('orders: added the own field Kênh đặt hàng');
+    expect(out).toContain('deliveries: added the own field Số kiện');
+    expect(state.orderFields).toEqual(sportswear.documents!.orders);
+    expect(state.deliveryFields).toEqual(sportswear.documents!.deliveries);
+    expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+    const theirs = [{ ...sportswear.documents!.deliveries![0], key: 'own' }];
+    const own = app({ deliveryFields: theirs });
+    expect((await run(own, {}, argv)).out).toContain(
+      "deliveries: the company has its own fields; the kind's are not added",
+    );
+    expect(own.deliveryFields).toEqual(theirs);
+    expect(own.orderFields).toEqual(sportswear.documents!.orders);
+  });
+
+  it('sets the lists of reasons a kind names where the company saved none, leaves its own, and says where its root may not', async () => {
+    const reasoned = DEMO_KINDS.filter((kind) => kind.settings.failReasons !== undefined);
+    expect(reasoned.length).toBeGreaterThan(0);
+    for (const { key, settings } of reasoned) {
+      const argv = ['--kind', key, '--areas', 'settings'];
+      const state = app();
+      const { out } = await run(state, {}, argv);
+      expect(out).toContain('settings: set the reasons for a delivery not made');
+      expect(out).toContain('settings: set the reasons for a cancelled order');
+      expect(state.config).toMatchObject(settings);
+      expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+      // the company's own list stays, an emptied one too; the other is still set
+      const own = app({ config: { ...startingConfig('Acme'), failReasons: [] } });
+      expect((await run(own, {}, argv)).out).toContain(
+        'settings: the reasons for a delivery not made left as the company wrote them',
+      );
+      expect(own.config).toMatchObject({
+        failReasons: [],
+        cancelReasons: settings.cancelReasons,
+      });
+
+      const closed = app({
+        config: startingConfig('Acme'),
+        shown: { ...ALL_SHOWN, orders: false },
+      });
+      expect((await run(closed, {}, argv)).out).toContain(
+        "settings: the reasons for a cancelled order left as credo's: the root may not set them (tick the section in the console, then run again)",
+      );
+      expect(closed.config).not.toHaveProperty('cancelReasons');
+      expect(closed.config.failReasons).toEqual(settings.failReasons);
+    }
+  });
+
+  it('sets the shop’s place a kind names where the company has none, leaves its own, and says where its root may not', async () => {
+    const placed = DEMO_KINDS.filter((kind) => kind.settings.shopPlace !== undefined);
+    expect(placed.length).toBeGreaterThan(0);
+    for (const { key, settings } of placed) {
+      const argv = ['--kind', key, '--areas', 'settings'];
+      const state = app();
+      expect((await run(state, {}, argv)).out).toContain("settings: set the shop's place");
+      expect(state.config.shopPlace).toEqual(settings.shopPlace);
+      expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+      const shopPlace = { address: '1 Lê Lợi', lat: 10, lng: 106 };
+      const own = app({ config: { ...startingConfig('Acme'), shopPlace } });
+      expect((await run(own, {}, argv)).out).toContain(
+        "settings: the shop's place left as the company set it",
+      );
+      expect(own.config.shopPlace).toEqual(shopPlace);
+
+      const closed = app({
+        config: startingConfig('Acme'),
+        shown: { ...ALL_SHOWN, deliveries: false },
+      });
+      expect((await run(closed, {}, argv)).out).toContain(
+        "settings: the shop's place left unset: the root may not set it (tick the section in the console, then run again)",
+      );
+      expect(closed.config).not.toHaveProperty('shopPlace');
+    }
+  });
+
+  it('sets the ready numbers a kind names where the company has none, leaves its own, and says where its root may not', async () => {
+    const named = DEMO_KINDS.filter((kind) => kind.settings.quantityPicks !== undefined);
+    expect(named.length).toBeGreaterThan(0);
+    for (const { key, settings } of named) {
+      const argv = ['--kind', key, '--areas', 'settings'];
+      const state = app();
+      expect((await run(state, {}, argv)).out).toContain(
+        'settings: set the ready numbers of a quantity',
+      );
+      expect(state.config.quantityPicks).toEqual(settings.quantityPicks);
+      expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+      const own = app({ config: { ...startingConfig('Acme'), quantityPicks: [] } });
+      expect((await run(own, {}, argv)).out).toContain(
+        'settings: the ready numbers of a quantity left as the company chose them',
+      );
+      expect(own.config.quantityPicks).toEqual([]);
+
+      const closed = app({
+        config: startingConfig('Acme'),
+        shown: { ...ALL_SHOWN, orders: false },
+      });
+      expect((await run(closed, {}, argv)).out).toContain(
+        'settings: the ready numbers of a quantity left unset: the root may not set them (tick the section in the console, then run again)',
+      );
+      expect(closed.config).not.toHaveProperty('quantityPicks');
+    }
+  });
+
+  it.each([
+    ['changeDriver', 'changing a note’s driver'],
+    ['owedLate', 'late orders with no driver'],
+    ['repackOnCorrect', 'the first step again after a change of products'],
+    ['usualPlaces', 'usual delivery addresses'],
+  ] as const)(
+    'turns on %s where a kind names it and the company never chose, leaves its choice, and says where its root may not',
+    async (field, words) => {
+      const named = DEMO_KINDS.filter((kind) => kind.settings[field] !== undefined);
+      expect(named.length).toBeGreaterThan(0);
+      for (const { key } of named) {
+        const argv = ['--kind', key, '--areas', 'settings'];
+        const state = app();
+        expect((await run(state, {}, argv)).out).toContain(`settings: set ${words}`);
+        expect(state.config[field]).toBe(true);
+
+        const own = app({ config: { ...startingConfig('Acme'), [field]: false } });
+        expect((await run(own, {}, argv)).out).toContain(
+          `settings: ${words} left as the company chose it`,
+        );
+        expect(own.config[field]).toBe(false);
+
+        const closed = app({
+          config: startingConfig('Acme'),
+          shown: { ...ALL_SHOWN, [SETTING_GROUP[field]!]: false },
+        });
+        expect((await run(closed, {}, argv)).out).toContain(
+          `settings: ${words} left off: the root may not set it (tick the section in the console, then run again)`,
+        );
+        expect(closed.config).not.toHaveProperty(field);
+      }
+    },
+  );
+
+  it('turns on the paper slip where a kind names it and the company never chose, leaves its choice, and says where its root may not', async () => {
+    const printing = DEMO_KINDS.filter((kind) => kind.settings.deliverySlip !== undefined);
+    expect(printing.length).toBeGreaterThan(0);
+    for (const { key, settings } of printing) {
+      const argv = ['--kind', key, '--areas', 'settings'];
+      const state = app();
+      expect((await run(state, {}, argv)).out).toContain('settings: set the paper slip');
+      expect(state.config.deliverySlip).toEqual(settings.deliverySlip);
+      expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+      const own = app({ config: { ...startingConfig('Acme'), deliverySlip: { on: false } } });
+      expect((await run(own, {}, argv)).out).toContain(
+        'settings: the paper slip left as the company chose it',
+      );
+      expect(own.config.deliverySlip).toEqual({ on: false });
+
+      const closed = app({
+        config: startingConfig('Acme'),
+        shown: { ...ALL_SHOWN, deliveries: false },
+      });
+      expect((await run(closed, {}, argv)).out).toContain(
+        'settings: the paper slip left off: the root may not set it (tick the section in the console, then run again)',
+      );
+      expect(closed.config).not.toHaveProperty('deliverySlip');
+    }
+  });
+
+  it('turns on speaking in place of typing where a kind names it and the company never chose, leaves its choice, and says where its root may not', async () => {
+    const speaking = DEMO_KINDS.filter((kind) => kind.settings.speakToType !== undefined);
+    expect(speaking.length).toBeGreaterThan(0);
+    for (const { key } of speaking) {
+      const argv = ['--kind', key, '--areas', 'settings'];
+      const state = app();
+      expect((await run(state, {}, argv)).out).toContain(
+        'settings: set speaking in place of typing',
+      );
+      expect(state.config.speakToType).toBe(true);
+      expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+      const own = app({ config: { ...startingConfig('Acme'), speakToType: false } });
+      expect((await run(own, {}, argv)).out).toContain(
+        'settings: speaking in place of typing left as the company chose it',
+      );
+      expect(own.config.speakToType).toBe(false);
+
+      const closed = app({
+        config: startingConfig('Acme'),
+        shown: { ...ALL_SHOWN, deliveries: false },
+      });
+      expect((await run(closed, {}, argv)).out).toContain(
+        'settings: speaking in place of typing left off: the root may not set it (tick the section in the console, then run again)',
+      );
+      expect(closed.config).not.toHaveProperty('speakToType');
+    }
+  });
+
   it('--check says what it would set and writes nothing', async () => {
     const state = app();
     const { status, out } = await run(state, {}, [...AREAS, '--check']);
@@ -181,6 +382,7 @@ describe('seed: the common rights (Quyền chung)', () => {
     const {
       'payments.canEdit': _payment,
       'staff.canSeePersonal': _personal,
+      'deliveries.canArrange': _arrange,
       ...saved
     } = EVERY_RIGHT;
     const state = app({ setup: { ...emptySetup(), base: saved }, version: 'v1' });
@@ -189,7 +391,12 @@ describe('seed: the common rights (Quyền chung)', () => {
   });
 
   it('are set where the company was made while only recording payments started off', async () => {
-    const { 'payments.canEdit': _payment, ...saved } = EVERY_RIGHT;
+    // a layer stored before the right to arrange does not name it
+    const {
+      'payments.canEdit': _payment,
+      'deliveries.canArrange': _arrange,
+      ...saved
+    } = EVERY_RIGHT;
     for (const base of [saved, { ...saved, 'payments.canEdit': false }]) {
       const state = app({ setup: { ...emptySetup(), base }, version: 'v1' });
       await run(state, {}, AREAS);
@@ -278,32 +485,43 @@ describe('seed: the common rights (Quyền chung)', () => {
 describe('seed: the steps area', () => {
   const AREAS = [...KIND, '--areas', 'staff,flow'];
 
-  it('gives the order and the note the kind’s steps, each turn the id of its department, and a second run sets nothing', async () => {
+  it('gives the order and the note the kind’s steps and who presses them, by the ids of its departments, and a second run sets nothing', async () => {
     const state = made();
-    const { status, out } = await run(state, {}, AREAS);
+    const { status, out, err } = await run(state, {}, AREAS);
+    expect(err).toEqual([]);
     expect(status).toBe(0);
-    expect(out.at(-1)).toBe('steps: set 8 own statuses and 2 rules');
-    const [shop, drivers] = state.setup.departments;
-    const order = state.flow!.kinds['order'];
-    expect(order.statuses.map((status) => [status.key, status.turn])).toEqual([
-      ['draft', undefined],
-      ['confirmed', shop.id],
-      ['prepared', shop.id],
-      ['on-the-way', drivers.id],
-      ['fulfilled', undefined],
+    expect(out.slice(-2)).toEqual([
+      'who presses: set on 3 steps',
+      'steps: set 1 of the shop’s own',
     ]);
-    expect(order.statuses[1].colour).toBe('hue-1');
-    expect(order.statuses[4]).not.toHaveProperty('colour');
-    expect(state.flow!.kinds['request'].statuses.some((status) => 'turn' in status)).toBe(false);
-    expect(state.flow!.rules.map((rule) => rule.key)).toEqual([
-      'delivered-fulfils',
-      'cancelled-frees',
-    ]);
-    expect(order.given).toBe('on-the-way');
+    const [shop] = state.setup.departments;
+    const line = state.flow!;
+    const sellers = { departments: [shop.id], people: [], without: [] };
+    expect(state.presses).toEqual({
+      'order/prepared': sellers,
+      'request/waiting': sellers,
+      'request/delivered': sellers,
+    });
+    expect(line.confirmed!.colour).toBe('hue-1');
+    expect(line.delivered!.order).not.toHaveProperty('colour');
+    expect(line.given!.order!.colour).toBe('hue-1');
     const before = state.calls.length;
     const again = await run(state, {}, AREAS);
     expect(again.out.at(-1)).toBe('steps: the company saved its own; left as they are');
     expect(state.calls.slice(before).filter((call) => call.startsWith('PUT'))).toEqual([]);
+  });
+
+  it('leaves who presses as the company saved it, said in one line, and still gives it the steps', async () => {
+    const state = made();
+    const own = { 'order/draft': { departments: [], people: [], without: [] } };
+    state.presses = own;
+    const { out } = await run(state, {}, AREAS);
+    expect(out.slice(-2)).toEqual([
+      'who presses: the company saved its own; left as it is',
+      'steps: set 1 of the shop’s own',
+    ]);
+    expect(state.presses).toBe(own);
+    expect(state.calls).not.toContain('PUT /api/flow-setup/presses');
   });
 
   it('matches a department by its name as the settings file does, trimmed', async () => {
@@ -320,7 +538,7 @@ describe('seed: the steps area', () => {
     });
     const { status } = await run(state, {}, [...KIND, '--areas', 'flow']);
     expect(status).toBe(0);
-    expect(state.flow!.kinds['order'].statuses[1].turn).toBe(state.setup.departments[0].id);
+    expect(state.presses!['order/prepared'].departments).toEqual([state.setup.departments[0].id]);
   });
 
   it('a step that names a department the company does not hold stops the run, writing nothing', async () => {
@@ -338,7 +556,8 @@ describe('seed: the steps area', () => {
     const state = app();
     const { status, out } = await run(state, {}, [...KIND, '--areas', 'flow', '--check']);
     expect(status).toBe(0);
-    expect(out).toContain('would set the steps: 8 own statuses and 2 rules');
+    expect(out).toContain('would set the steps: 1 of the shop’s own');
+    expect(out).toContain('would set who presses 3 steps');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
       'GET /api/config',
@@ -415,7 +634,7 @@ describe('seed: the cloth shop, whole', () => {
       size: ['S', 'M', 'L', 'XL', '2XL'],
       colour: ['Trắng', 'Đen', 'Xám'],
     });
-    expect(out.at(-1)).toBe('steps: set 8 own statuses and 2 rules');
+    expect(out.at(-1)).toBe('steps: set 1 of the shop’s own');
     // the password is in no line (the helper checks), and nothing of another company is named
     const again = await run(state, {}, [
       ...KIND,
@@ -466,7 +685,7 @@ describe('seed: the flower shop, whole', () => {
     expect(state.products.map((one) => one.price)).toEqual([
       450_000, 850_000, 650_000, 1_800_000, 550_000, 1_200_000, 30_000,
     ]);
-    expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
+    expect(out.at(-1)).toBe('steps: set 1 of the shop’s own');
     const again = await run(state, {}, all);
     expect(again.out).toContain('nothing to add: all 4 people are there');
     expect(again.out).toContain('nothing to add: all 7 products are there');
@@ -474,7 +693,7 @@ describe('seed: the flower shop, whole', () => {
 });
 
 describe('seed: the hardware shop, whole', () => {
-  it('fills a company with four departments, eleven people, ten stocked products with their first goods received and steps in each department’s turn, and a second run adds and records nothing', async () => {
+  it('fills a company with four departments, eleven people, ten stocked products with their first goods received and steps with who presses them, and a second run adds and records nothing', async () => {
     const state = made();
     const all = ['--kind', 'hardware', '--areas', 'settings,staff,customers,products,stock,flow'];
     const { status, out, err } = await run(state, {}, all);
@@ -495,16 +714,14 @@ describe('seed: the hardware shop, whole', () => {
     });
     expect(state.customers).toHaveLength(6);
     expect(state.stock).toHaveLength(10);
-    const order = state.flow!.kinds['order'];
-    const [kinhDoanh, , kho, giaoHang] = state.setup.departments;
-    expect(order.statuses.map((status) => status.turn)).toEqual([
-      kho.id,
-      kinhDoanh.id,
-      giaoHang.id,
-      undefined,
-    ]);
-    expect(order.goods).toMatchObject({ confirmed: 'held', 'on-the-way': 'out' });
-    expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
+    const line = state.flow!;
+    const [kinhDoanh, , kho] = state.setup.departments;
+    expect(state.presses).toEqual({
+      'order/prepared': { departments: [kho.id], people: [], without: [] },
+      'request/waiting': { departments: [kinhDoanh.id], people: [], without: [] },
+    });
+    expect(line.stock).toEqual({ hold: 'confirmed', out: 'left' });
+    expect(out.at(-1)).toBe('steps: set 1 of the shop’s own');
     const before = state.calls.length;
     const again = await run(state, {}, all);
     expect(again.out).toContain('nothing to add: all 11 people are there');

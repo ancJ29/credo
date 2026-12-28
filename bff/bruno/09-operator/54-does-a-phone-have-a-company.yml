@@ -1,0 +1,26 @@
+info:
+  name: Does a phone have a company
+  type: http
+  seq: 54
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/operator/owner-phone"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "phone": "0901234567" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The companies whose owner signs in by the phone, each by its code and name. "whole" is false where some company could not be read.
+  The number goes in the body, never in the address.

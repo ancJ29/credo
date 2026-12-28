@@ -6,11 +6,12 @@ import {
   type ClientSignInMethodsReply,
   type ConfigDoc,
   type CustomField,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
   type ListSetupDoc,
   type ClientStaffSetupReply,
   MAX_CUSTOM_FIELDS,
   mergeStaff,
+  phoneShown,
   settingsFileOf,
   staffPartsOf,
   type StaffSwitchesReply,
@@ -20,7 +21,7 @@ import {
   DEMO_CONFIG,
   DEMO_CUSTOMER_FIELDS,
   DEMO_MADE_TAG,
-  DEMO_OWN_STATUSES,
+  DEMO_OWN_LINE,
   DEMO_STAFF_SETUP,
 } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -28,6 +29,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newId } from '../../ids';
 import { openApp } from '../../../tests/open';
+import { wayBack } from '../../../tests/wayBack';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { paletteOfColour } from '../../design-system/palettes';
@@ -42,6 +44,12 @@ vi.mock('../../saveAs', () => ({ saveAs: vi.fn() }));
 const words = DICTIONARIES.en;
 const file = words.settings.file;
 const NAME = 'Minh Phát';
+/** The settings part's name: every group a setting is on. */
+const settingsName = (
+  ['branding', 'languages', 'prices', 'stock', 'reconcile', 'deliveries', 'orders'] as const
+)
+  .map((group) => words.settings.group[group].name)
+  .join(', ');
 const PATH = `/operator/clients/${DEMO_CODE}/settings-file`;
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp(PATH, { operator: true, ...options });
@@ -59,7 +67,7 @@ const storedText = async (api: ReturnType<typeof open>['api']) => {
   const flow = (await api.getFlow.mock.results[0]?.value) as ClientFlowReply;
   return settingsFileOf(
     {
-      flow: flow.flow,
+      line: flow.line,
       ...staffPartsOf(staff.setup),
       customerFields: customers.setup.customFields,
       productFields: products.setup.customFields,
@@ -117,25 +125,18 @@ describe('a client’s settings as a file, for the operator', () => {
     expect(await blob.text()).toBe(await storedText(api));
   });
 
-  it('own-stock#S16: a held config with a goods word and a field this version does not know opens, the file carries both, and an import of it is refused naming where, dropping nothing', async () => {
+  it('own-stock#S16: a held line the check refuses, with a field this version does not know, opens, the file carries both, and an import of it is refused, dropping nothing', async () => {
     const odd = {
-      ...DEMO_OWN_STATUSES,
+      ...DEMO_OWN_LINE,
       next: 'later',
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: {
-          ...DEMO_OWN_STATUSES.kinds.order,
-          goods: { confirmed: 'sold' },
-          colour: 'red',
-        },
-      },
+      stock: { hold: 'sold', out: 'delivered' as const },
     };
     const { api } = open({
       override: (spied) => {
         spied.getFlow.mockResolvedValue({
-          flow: odd,
+          line: odd,
           version: 'v1',
-          problem: 'shape at kinds.order',
+          problem: 'hold at sold',
         });
       },
     });
@@ -148,26 +149,30 @@ describe('a client’s settings as a file, for the operator', () => {
     const [blob] = vi.mocked(saveAs).mock.calls[0];
     const written = await blob.text();
     expect(written).toBe(await storedText(api));
-    expect((JSON.parse(written) as { flow: unknown }).flow).toEqual(odd);
+    expect((JSON.parse(written) as { line: unknown }).line).toEqual(odd);
 
     await choose(textFile(written));
 
     expect(
       await screen.findByText(
-        file.flow.replace('{{why}}', file.flowWhy.shape).replace('{{at}}', 'kinds.order'),
+        file.flow.replace('{{why}}', file.flowWhy.shape).replace('{{at}}', ''),
       ),
     ).toBeTruthy();
     expect(api.setFlow).not.toHaveBeenCalled();
   });
 
-  it('on a phone folds the copy and the import, the file’s name and the box’s words as their lines', async () => {
+  it('on a phone folds the copy, the file’s name as its line, and says the import is a PC’s', async () => {
     atWidth('phone');
     open();
 
     const copy = await screen.findByRole('button', { name: words.settings.file.copyTitle });
-    const imports = screen.getByRole('button', { name: words.settings.file.importTitle });
     expect(copy.textContent).toContain(`${DEMO_CODE}-settings.json`);
-    expect(imports.textContent).toContain(words.settings.file.field);
+    // the import is a PC's: no fold on a phone, its note standing in the open
+    expect(
+      screen.getByRole('heading', { level: 3, name: words.settings.file.importTitle }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.settings.file.importTitle })).toBeNull();
+    expect(screen.getByText(words.settings.file.pcOnly)).toBeTruthy();
     expect(copy.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -194,9 +199,7 @@ describe('a client’s settings as a file, for the operator', () => {
     openApp('/operator/clients/nobody/settings-file', { operator: true });
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
-      '/operator/clients',
-    );
+    expect(wayBack(words.operator.back).getAttribute('href')).toBe('/operator/clients');
   });
 
   it('A 401 on the read opens the prompt over the page', async () => {
@@ -341,12 +344,7 @@ describe('a client’s settings as a file, for the operator', () => {
       ).toEqual([
         file.colour.replace('{{setting}}', words.settings.colourBrand),
         file.languages.replace('{{setting}}', words.settings.languages),
-        file.unknownIn
-          .replace(
-            '{{part}}',
-            `${words.settings.group.branding.name}, ${words.settings.group.languages.name}`,
-          )
-          .replace('{{key}}', 'logo'),
+        file.unknownIn.replace('{{part}}', settingsName).replace('{{key}}', 'logo'),
         file.methodsNone,
         file.twice.replace('{{part}}', words.setup.departments).replace('{{name}}', 'Kho'),
         file.picture.replace('{{picture}}', words.settings.logo),
@@ -431,9 +429,9 @@ describe('a client’s settings as a file, for the operator', () => {
       open();
 
       await choose(
-        textFile('{"format":"credo-settings","version":5,"company":"hoa-sen","settings":{}}'),
+        textFile('{"format":"credo-settings","version":6,"company":"hoa-sen","settings":{}}'),
       );
-      expect(await screen.findByText(file.version.replace('{{version}}', '5'))).toBeTruthy();
+      expect(await screen.findByText(file.version.replace('{{version}}', '6'))).toBeTruthy();
 
       await choose(textFile('[]'));
       expect(await screen.findByText(file.notSettings)).toBeTruthy();
@@ -492,6 +490,27 @@ describe('a client’s settings as a file, for the operator', () => {
       ]);
       expect(screen.getAllByText(file.blank)[0].tagName).toBe('SPAN');
       expect(screen.getAllByText(file.blank)[0].style.fontStyle).toBe('italic');
+    });
+
+    it('A changed setting is filed under the group of Settings that saves it', async () => {
+      open();
+
+      await choose(
+        demoFile({
+          prices: !DEMO_CONFIG.prices,
+          stock: !DEMO_CONFIG.stock,
+          reconcile: !DEMO_CONFIG.reconcile,
+        }),
+      );
+
+      const rows = within(await screen.findByRole('table'))
+        .getAllByRole('row')
+        .slice(1);
+      expect(rows.map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
+        words.settings.group.prices.name,
+        words.settings.group.stock.name,
+        words.settings.group.reconcile.name,
+      ]);
     });
 
     it('A switch is Yes or No, the languages are named, a formatted name is shown as its text and a colour that is no palette’s is its code', async () => {
@@ -556,7 +575,7 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(await screen.findByText(file.notJson)).toBeTruthy();
     });
 
-    it('holds its acts and its file box to the width of a field, and says what an import does in two short sentences', async () => {
+    it('holds its acts and its file box to the width of a field', async () => {
       open();
       await screen.findByRole('heading', { level: 2 });
 
@@ -566,12 +585,6 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(of(screen.getByRole('button', { name: file.download }))).toContain(`${narrow} `);
       expect(of(screen.getByTestId('settings-file-field'))).toContain(`${narrow} `);
       expect(of(screen.getByTestId('settings-file-note'))).toContain(`${narrow} `);
-      expect(file.importLine.split('. ')).toHaveLength(2);
-      const line = screen.getByTestId('settings-file-line');
-      expect(line.textContent).toBe(file.importLine);
-      expect(of(line)).toContain(`${narrow} `);
-      // the line is the body's first, not under the head
-      expect(line.nextElementSibling).toBe(screen.getByTestId('settings-file-field'));
     });
 
     it('The import’s field sits in the box a PC’s width shows, its note in the box below it, and the copy in neither', async () => {
@@ -588,12 +601,264 @@ describe('a client’s settings as a file, for the operator', () => {
       const download = screen.getByRole('button', { name: file.download });
       expect(download.closest('[data-testid="settings-file-field"]')).toBeNull();
       expect(download.closest('[data-testid="settings-file-note"]')).toBeNull();
-      expect(screen.getByText(file.importLine) && screen.getByText(file.importTitle)).toBeTruthy();
+      expect(screen.getByText(file.importTitle)).toBeTruthy();
     });
   });
 
   describe('the save', () => {
     afterEach(() => vi.useRealTimers());
+
+    const kho = DEMO_STAFF_SETUP.departments.find((one) => one.name === 'Kho')!.id;
+    /** The company with one list, which names a person. */
+    const limited = () =>
+      open({
+        override: (spied) => {
+          spied.getClientPresses.mockResolvedValue({
+            presses: {
+              'order/confirmed': { departments: [], people: 1, without: 1 },
+            },
+            version: null,
+          });
+        },
+      });
+    const presses = (of: Record<string, string[]>) =>
+      textFile(settingsFileOf({ presses: of }, 'hoa-sen'));
+
+    it('who presses is saved by the company’s department ids, with no person sent', async () => {
+      const { api } = limited();
+      expect(await screen.findByText(file.peopleNotHeld)).toBeTruthy();
+      await choose(presses({ 'order/confirmed': ['Kho'], 'order/cancelled': [] }));
+
+      const table = await screen.findByRole('table');
+      expect(table.textContent).toContain(words.flow.who.everybody);
+      expect(table.textContent).toContain(file.noDepartment);
+      // the status's word beside its key
+      const confirmed = 'New (order/confirmed)';
+      expect(table.textContent).toContain(confirmed);
+      expect(bar()?.textContent).toContain('2');
+      await userEvent.click(save());
+
+      await waitFor(() => expect(api.setClientPresses).toHaveBeenCalledOnce());
+      expect(api.setClientPresses.mock.calls[0]).toEqual([
+        DEMO_CODE,
+        {
+          presses: {
+            'order/confirmed': { departments: [kho] },
+            'order/cancelled': { departments: [] },
+          },
+          version: null,
+        },
+      ]);
+    });
+
+    it('the own fields of orders and of delivery notes are compared and saved, each over its own version', async () => {
+      const of = (key: string, onNote?: true) => ({
+        key,
+        label: { vi: key, en: key },
+        kind: 'text' as const,
+        options: [],
+        inList: false,
+        ...(onNote ? { onNote } : {}),
+      });
+      const { api } = open();
+      await choose(
+        textFile(
+          settingsFileOf(
+            { orderFields: [of('channel', true)], deliveryFields: [of('packs')] },
+            DEMO_CODE,
+          ),
+        ),
+      );
+
+      const table = await screen.findByRole('table');
+      expect(table.textContent).toContain(words.setup.ownOnNote);
+      await userEvent.click(save());
+
+      await waitFor(() => expect(api.setClientDocumentFields).toHaveBeenCalledTimes(2));
+      expect(api.setClientDocumentFields.mock.calls.map((call) => call[1])).toEqual([
+        'orders',
+        'deliveries',
+      ]);
+    });
+
+    it('the reasons, the ready numbers, the slip, the steps and a field’s options are each said, now beside the file’s', async () => {
+      const size = {
+        key: 'size',
+        label: { vi: 'Cỡ', en: 'Size' },
+        kind: 'choices' as const,
+        options: [{ value: 's', label: { vi: 'Nhỏ', en: 'Small' } }],
+        inList: false,
+        pickedOnOrder: true as const,
+      };
+      const { api } = open({
+        override: (spied, original) =>
+          spied.getClientProductSetup.mockImplementation(async (code) => {
+            const doc = await original.getClientProductSetup(code);
+            return { ...doc, setup: { ...doc.setup, customFields: [size] } };
+          }),
+      });
+      const renamed = { ...size, options: [{ value: 's', label: { vi: 'Bé', en: 'Little' } }] };
+      const slip = { on: true, phone: '0901234567' };
+
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              settings: {
+                ...DEMO_CONFIG,
+                cancelReasons: ['Hết hàng', 'Đổi ý'],
+                quantityPicks: [10, 20],
+                deliverySlip: slip,
+              },
+              productFields: [renamed],
+              line: { ...DEFAULT_LINE, confirmed: { word: { vi: 'Đã nhận', en: 'Taken' } } },
+            },
+            DEMO_CODE,
+          ),
+        ),
+      );
+
+      const table = await screen.findByRole('table');
+      expect(table.textContent).toContain('Hết hàng, Đổi ý');
+      expect(table.textContent).toContain('10, 20');
+      expect(table.textContent).toContain(`${words.lists.yes}, ${phoneShown(slip.phone)}`);
+      expect(table.textContent).toContain('size › s');
+      // a step renamed alone is said by itself, with no line for the rest
+      expect(table.textContent).toContain('Taken');
+      expect(table.textContent).not.toContain(file.flowRest);
+      expect(api.setClientSettings).not.toHaveBeenCalled();
+    });
+
+    it('a step renamed, an option added and a slip turned off are said', async () => {
+      const size = {
+        key: 'size',
+        label: { vi: 'Cỡ', en: 'Size' },
+        kind: 'choice' as const,
+        options: [{ value: 's', label: { vi: 'Nhỏ', en: 'Small' } }],
+        inList: false,
+      };
+      open({
+        override: (spied, original) =>
+          spied.getClientProductSetup.mockImplementation(async (code) => {
+            const doc = await original.getClientProductSetup(code);
+            return { ...doc, setup: { ...doc.setup, customFields: [size] } };
+          }),
+      });
+      const more = {
+        ...size,
+        options: [...size.options, { value: 'xl', label: { vi: 'Rất lớn', en: 'Extra' } }],
+      };
+
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              settings: { ...DEMO_CONFIG, deliverySlip: { on: false } },
+              productFields: [more],
+              line: {
+                ...DEFAULT_LINE,
+                confirmed: { word: { vi: 'Đã nhận', en: 'Taken' } },
+                stock: { hold: 'confirmed', out: 'delivered' },
+              },
+            },
+            DEMO_CODE,
+          ),
+        ),
+      );
+
+      const table = await screen.findByRole('table');
+      expect(table.textContent).toContain('Taken');
+      expect(table.textContent).toContain(file.flowRest);
+      expect(table.textContent).toContain(`size › xl${file.absent}`);
+      expect(within(table).getByRole('cell', { name: words.lists.no })).toBeTruthy();
+    });
+
+    it('an own field picked on orders is said so', async () => {
+      open();
+
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              productFields: [
+                {
+                  key: 'shade',
+                  label: { vi: 'Màu', en: 'Shade' },
+                  kind: 'words',
+                  options: [],
+                  inList: false,
+                  pickedOnOrder: true,
+                },
+              ],
+            },
+            DEMO_CODE,
+          ),
+        ),
+      );
+
+      expect((await screen.findByRole('table')).textContent).toContain(words.setup.ownPicked);
+    });
+
+    it('departments listed in another order are no change', async () => {
+      const units = DEMO_STAFF_SETUP.departments.slice(0, 2);
+      open({
+        override: (spied) => {
+          spied.getClientPresses.mockResolvedValue({
+            presses: {
+              'order/confirmed': {
+                departments: units.map(({ id }) => id),
+                people: 0,
+                without: 0,
+              },
+            },
+            version: null,
+          });
+        },
+      });
+      await choose(presses({ 'order/confirmed': units.map(({ name }) => name).reverse() }));
+
+      expect(await screen.findByText(file.same)).toBeTruthy();
+      expect(bar()).toBeNull();
+    });
+
+    it('a list for the step the file’s statuses give orders into is told, and nothing is saved', async () => {
+      open();
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              line: {
+                ...DEMO_OWN_LINE,
+                given: { order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } } },
+              },
+              presses: { 'order/given': ['Kho'] },
+            },
+            'hoa-sen',
+          ),
+        ),
+      );
+
+      expect(
+        await screen.findByText(file.pressGiven.replace('{{step}}', 'Given (order/given)')),
+      ).toBeTruthy();
+      expect(bar()).toBeNull();
+    });
+
+    it('a department nobody holds and a step the statuses lack are told, and nothing is saved', async () => {
+      open();
+      await choose(presses({ 'order/confirmed': ['Kế toán'], 'order/packed': ['Kho'] }));
+
+      expect(
+        await screen.findByText(
+          file.pressDepartment
+            .replace('{{name}}', 'Kế toán')
+            .replace('{{step}}', 'New (order/confirmed)'),
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(file.pressStep.replace('{{step}}', 'order/packed'))).toBeTruthy();
+      expect(screen.queryByText(file.peopleNotHeld)).toBeNull();
+      expect(bar()).toBeNull();
+    });
     const bar = () => screen.queryByTestId('save-bar');
     const save = () => screen.getByRole('button', { name: words.settings.save });
     const undo = () => within(bar()!).getByRole('button', { name: words.settings.undo });
@@ -730,7 +995,6 @@ describe('a client’s settings as a file, for the operator', () => {
         ),
       );
     const names = (...parts: string[]) => parts.join(', ');
-    const settingsName = `${words.settings.group.branding.name}, ${words.settings.group.languages.name}`;
 
     it('Save sends each changed part over the version read, in order: the settings, the sign-in methods, the groups shown; a part already as the file is not sent; saved, the parts are the ones now and the file is cleared', async () => {
       const { api } = open();
@@ -821,48 +1085,46 @@ describe('a client’s settings as a file, for the operator', () => {
       it('own-statuses#17: a file with the second config shows one row, the counts now beside the file’s, saves it over the version read, and the page then reads as the file', async () => {
         const { api } = open();
         await screen.findByRole('heading', { level: 2 });
-        await choose(textFile(settingsFileOf({ flow: DEMO_OWN_STATUSES }, 'hoa-sen')));
+        await choose(textFile(settingsFileOf({ line: DEMO_OWN_LINE }, 'hoa-sen')));
 
-        expect(await rows()).toEqual([
-          [
-            words.operator.flow,
-            words.operator.flow,
-            words.settings.file.flowSummary
-              .replace('{{statuses}}', '10')
-              .replace('{{moves}}', '3')
-              .replace('{{rules}}', '1'),
-            words.settings.file.flowSummary
-              .replace('{{statuses}}', '5')
-              .replace('{{moves}}', '4')
-              .replace('{{rules}}', '4'),
-          ],
+        // the counts first, then each step that reads otherwise, a row each
+        const [counts, ...steps] = await rows();
+        expect(counts).toEqual([
+          words.operator.flow,
+          words.operator.flow,
+          words.settings.file.flowSummary.replace('{{steps}}', '2'),
+          words.settings.file.flowSummary.replace('{{steps}}', '0'),
+        ]);
+        expect(steps).toContainEqual([
+          words.operator.flow,
+          'Confirmed (order/accepted)',
+          'Đã xác nhận / Confirmed · Confirm',
+          words.settings.file.absent,
         ]);
         await userEvent.click(save());
 
         expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
         expect(api.setFlow).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
-          flow: DEMO_OWN_STATUSES,
+          line: DEMO_OWN_LINE,
           version: null,
         });
-        expect((await api.getFlow(DEMO_CODE)).flow).toEqual(DEMO_OWN_STATUSES);
-        await choose(textFile(settingsFileOf({ flow: DEMO_OWN_STATUSES }, 'hoa-sen')));
+        expect((await api.getFlow(DEMO_CODE)).line).toEqual(DEMO_OWN_LINE);
+        await choose(textFile(settingsFileOf({ line: DEMO_OWN_LINE }, 'hoa-sen')));
         expect(await screen.findByText(file.same)).toBeTruthy();
       });
 
       it('own-statuses#17: a file whose config is refused says why and where, and sends nothing', async () => {
         const { api } = open();
         await screen.findByRole('heading', { level: 2 });
-        const flow = JSON.parse(settingsFileOf({ flow: DEMO_OWN_STATUSES }, 'hoa-sen')) as {
-          flow: { rules: unknown[] };
+        const sent = JSON.parse(settingsFileOf({ line: DEMO_OWN_LINE }, 'hoa-sen')) as {
+          line: { stock: { hold: string } };
         };
-        flow.flow.rules = flow.flow.rules.slice(1);
-        await choose(textFile(JSON.stringify(flow)));
+        sent.line.stock.hold = 'packed';
+        await choose(textFile(JSON.stringify(sent)));
 
         expect(
           await screen.findByText(
-            file.flow
-              .replace('{{why}}', file.flowWhy.unentered)
-              .replace('{{at}}', 'order/fulfilled'),
+            file.flow.replace('{{why}}', file.flowWhy.hold).replace('{{at}}', 'packed'),
           ),
         ).toBeTruthy();
         expect(screen.queryByTestId('save-bar')).toBeNull();
@@ -873,7 +1135,7 @@ describe('a client’s settings as a file, for the operator', () => {
         open();
         await screen.findByRole('heading', { level: 2 });
 
-        await choose(textFile(settingsFileOf({ flow: DEFAULT_FLOW }, 'hoa-sen')));
+        await choose(textFile(settingsFileOf({ line: DEFAULT_LINE }, 'hoa-sen')));
         expect(await screen.findByText(file.same)).toBeTruthy();
       });
     });

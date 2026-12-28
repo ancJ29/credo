@@ -53,7 +53,7 @@ describe('the order page’s urgent press', () => {
     expect(drawn.api.markOrderUrgent.mock.calls[0]?.[1].urgent).toBe(true);
   });
 
-  it('is offered on a draft, and not while the draft’s form holds a change not saved', async () => {
+  it('is offered on a draft, and cannot be pressed while the draft’s form holds a change not saved', async () => {
     atWidth('wide');
     openApp(at(draft), { as: LAN, language: 'vi' });
     await titled(draft);
@@ -64,8 +64,9 @@ describe('the order page’s urgent press', () => {
       '7',
     );
 
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: words.orders.urgentOn })).toBeNull(),
+    // it stays in its place, not to be pressed, until what was typed is saved
+    await waitFor(async () =>
+      expect((await press(words.orders.urgentOn)).hasAttribute('disabled')).toBe(true),
     );
   });
 

@@ -2,23 +2,26 @@ import {
   asShown,
   cancelRequestSchema,
   confirmedAlone,
-  confirmOrderRequestSchema,
+  confirmAloneRequestSchema,
   DAY_CLOSED,
   FLOW_KINDS,
   givenAt,
   dayCopy,
   type CopyMoved,
+  type FlowConfig,
   type DeliveryRequest,
   type Driver,
-  driversOf,
   madeOn,
   customerIdOf,
   isWalkIn,
   orderAddedAs,
+  PICKS_REFUSED,
+  type OrderLine,
   walkInCopyOf,
   type Order,
   orderRoutes,
   requestOrderOf,
+  noteFieldsOf,
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
@@ -55,20 +58,20 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { entered, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
-import { entryOf, guarded, right, whoOf } from '../guard';
+import { entryOf, guarded, right, step, whoOf } from '../guard';
+import { type Asked, mustBegin, mustPress } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest, notesOf } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
+import { driverOf } from '../records/drivers';
+import { readListSetup } from '../records/list-setup';
 import { readSettingOn } from '../records/config';
-import { readFlow } from '../records/flow';
+import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
-import { readOwnerId } from '../records/owner';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
 import { ordersOf } from '../records/orders';
 import type { TenantStorage } from '../records/records';
-import { asOwner, readEmployee } from '../records/staff-list';
-import { readSetup } from '../records/staff-records';
 import {
   change,
   changeAll,
@@ -100,18 +103,21 @@ async function productsOf(storage: TenantStorage) {
 async function priced(
   storage: TenantStorage,
   body: z.infer<typeof saveOrderRequestSchema>,
-  held: readonly { productId: string; code: string }[] = [],
+  held: readonly OrderLine[] = [],
 ) {
   // A walk-in buyer is no record: the copy is made from the save alone, and no customer is read.
-  const [customer, products, pricesRequired] = await Promise.all([
+  // The products' fields are read for a save that sends cells alone.
+  const picked = body.lines.some((line) => line.cells !== undefined);
+  const [customer, products, pricesRequired, fields] = await Promise.all([
     body.walkIn
       ? walkInCopyOf(body.walkIn)
       : // Both callers parse with a schema that names a customer or a walk-in buyer, one of the two.
         customerOf(storage, body.customerId as string),
     productsOf(storage),
     readSettingOn(storage, pricesOn),
+    picked ? readListSetup(storage, 'products').then(({ setup }) => setup.customFields) : [],
   ]);
-  const lines = priceLines(body.lines, products, pricesRequired);
+  const lines = priceLines(body.lines, products, pricesRequired, fields, held);
   // A customer or a product the lists lack (deleted, or never there) is named, so the page can say which is gone.
   if (!customer) throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
   if (lines.kind === 'unknown') {
@@ -131,12 +137,16 @@ async function priced(
       ),
     });
   }
+  if (lines.kind === 'picks') {
+    throw new HttpError(400, 'Bad request', { details: PICKS_REFUSED });
+  }
   if (lines.kind !== 'priced') {
     throw new HttpError(400, 'Bad request', { details: 'a customer and products of the lists' });
   }
-  // The customer's other addresses stay in their book: they do not travel in every order and delivery.
+  // The customer's other addresses stay in their book, the usual one's id with them: they do not travel in every order and
+  // delivery.
   if (isWalkIn(customer)) return { customer, lines: lines.lines, total: lines.total };
-  const { addresses: _book, ...extra } = customer.extra;
+  const { addresses: _book, usualPlace: _usual, ...extra } = customer.extra;
   return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
 }
 
@@ -151,16 +161,6 @@ async function mustStillHold(storage: TenantStorage, order: Order) {
   if (gone) {
     throw new HttpError(400, 'Bad request', { details: goneProduct(gone.productId, gone.code) });
   }
-}
-
-/** The person of this id, where the office may name them as a driver (`driversOf`), or none. */
-async function driverOf(storage: TenantStorage, id: string): Promise<Driver | undefined> {
-  const [{ setup }, ownerId, person] = await Promise.all([
-    readSetup(storage),
-    readOwnerId(storage),
-    readEmployee(storage, id),
-  ]);
-  return person ? driversOf(setup, [asOwner(person, ownerId)])[0] : undefined;
 }
 
 /** An order with the request it names, as everyone is shown it. */
@@ -319,7 +319,12 @@ export function registerOrderRoutes(
   /** A draft confirmed with no driver and no day: the order stands confirmed with no request, its goods as the
    * company's table says, and the day it was confirmed on. A press again after its answer was lost, the order
    * already standing so, is answered as it stands. */
-  async function confirmAlone(request: FastifyRequest, version: string) {
+  async function confirmAlone(
+    request: FastifyRequest,
+    version: string,
+    passing: (at: Order | undefined) => Asked,
+    flow: FlowConfig,
+  ) {
     const { storage } = request;
     const id = filedIdOf(request, 'orders');
     const held = await findFiled(storage, 'orders', id);
@@ -328,6 +333,7 @@ export function registerOrderRoutes(
       if (held.v !== version || order.state !== 'draft') throw conflict(held);
       await mustStillHold(storage, order);
     }
+    const asked = passing(held.v === version ? order : undefined);
     return pressOrder(
       request,
       order,
@@ -346,24 +352,31 @@ export function registerOrderRoutes(
         return [{ kind: 'order', id, button: 'confirm', next: confirmed }];
       },
       { now, dateNow },
+      asked,
+      flow,
     );
   }
 
-  /** The request a confirm or a send makes, written with the order that names it. The driver must be
+  /** A draft confirmed, over the version read. */
+  async function confirm(request: FastifyRequest) {
+    const { version } = parse(confirmAloneRequestSchema, request.body);
+    const rules = await readFlowAndPresses(request.storage);
+    const passing = mustBegin(whoOf(request), rules, { press: 'confirm' });
+    return confirmAlone(request, version, passing, rules.flow);
+  }
+
+  /** The request a send makes, written with the order that names it. The driver must be
    * there, not left and allowed to deliver, and the day not before the order's, nor too far from the day the
    * request is made (`sendableOn`, 400). The request's id is the page's own, made at the press: one pressed
    * again after its answer was lost finds its order sent with that id to that driver for that day, and both
    * are answered as they stand; that is looked for before the id's date is judged (`mustBeToday`), so a press
    * after midnight still finds its request, on the day it was first pressed. */
-  async function issue(request: FastifyRequest, confirming: boolean) {
+  async function issue(request: FastifyRequest) {
     const entry = entryOf(request);
-    const said = parse(
-      confirming ? confirmOrderRequestSchema : sendOrderRequestSchema,
-      request.body,
-    );
-    if (!('id' in said)) return confirmAlone(request, said.version);
-    const body = said;
+    const body = parse(sendOrderRequestSchema, request.body);
     const { storage } = request;
+    const rules = await readFlowAndPresses(storage);
+    const passing = mustBegin(whoOf(request), rules, { press: 'send' });
     const id = filedIdOf(request, 'orders');
     const held = await findFiled(storage, 'orders', id);
     const order = held.record;
@@ -383,13 +396,8 @@ export function registerOrderRoutes(
       return { ...entered(request, entry, standing), request: { ...answer, copy } };
     }
     mustBeToday(body.id, dateNow());
-    const allowed = confirming
-      ? order.state === 'draft'
-      : order.state === 'confirmed' && sent === null && order.outside === undefined;
+    const allowed = order.state === 'confirmed' && sent === null && order.outside === undefined;
     if (held.v !== body.version || !allowed) throw conflict(held);
-    // A draft is confirmed only with the customer and the products it names still in the lists: an
-    // order already confirmed keeps what it was made with, and a send again needs none of them.
-    if (confirming) await mustStillHold(storage, order);
     const driver = await driverOf(storage, body.driverId);
     if (!driver || !sendableOn(orderDayOf(order), madeOn(body.id) as string, body.day)) {
       throw new HttpError(400, 'Bad request', {
@@ -397,17 +405,23 @@ export function registerOrderRoutes(
       });
     }
     await mustBeOpen(storage, body.day, driver);
-    const flow = await readFlow(storage);
+    const asked = passing(order);
+    const { flow } = rules;
     const givenStatus = givenAt(flow);
     // How the request's code is made, read once with the flow: a save of it during this press applies to the next.
     const numbering = (await readDocumentSetup(storage, 'deliveries')).setup.numbering;
+    // The values the note carries of the order's own fields; the fields are read only where the order holds a value.
+    const noted =
+      Object.keys(order.extra).length === 0
+        ? undefined
+        : noteFieldsOf(order.extra, (await readListSetup(storage, 'orders')).setup.customFields);
     // The part this delivery carries: the whole rest, or the lines asked, each within its line's rest.
     const given = partOf(order, body.lines);
     if (!given || (order.delivered?.length ?? 0) >= PARTS_MAX) {
       throw new HttpError(400, 'Bad request', { details: 'a part within what is left to deliver' });
     }
     // the status the order stands at as it is given, which a part delivered brings it back to
-    const from = confirming ? 'confirmed' : statusOf(FLOW_KINDS, flow, 'order', order);
+    const from = statusOf(FLOW_KINDS, flow, 'order', order);
     // What was taken by hand and no earlier part holds lowers what this one has to collect; read after the order,
     // which the write holds at this version, and only where something was taken by hand.
     const free =
@@ -433,7 +447,7 @@ export function registerOrderRoutes(
           throw conflict(mustFind(orders, id));
         }
         // The request's number is drawn here, from the list as this try read it: a list moved by another
-        // confirm is read again and the number drawn again.
+        // send is read again and the number drawn again.
         const whole: DeliveryRequest = {
           id: body.id,
           number: dayCode(
@@ -444,14 +458,15 @@ export function registerOrderRoutes(
           day: body.day,
           state: 'waiting',
           driver,
-          order: requestOrderOf(order),
+          order: requestOrderOf(order, noted),
           customer: withPlace(order.customer, body.place),
           lines: given,
           // An order holds a total only where every line is priced, and so does each part of it.
           ...(order.total === undefined ? {} : { total: totalOf(given)! }),
           madeAt: now(),
           ...(order.note === undefined ? {} : { note: order.note }),
-          extra: {},
+          ...(body.driverNote === undefined ? {} : { driverNote: body.driverNote }),
+          extra: body.extra ?? {},
         };
         const made = withToCollect(whole, (whole.total ?? 0) - free);
         const link = {
@@ -467,13 +482,12 @@ export function registerOrderRoutes(
           ...rest,
           state: 'confirmed',
           request: link,
-          ...(confirming ? { confirmedOn: vietnamDay(dateNow()) } : {}),
         };
         return [
           {
             kind: 'order',
             id,
-            button: confirming ? 'confirm' : 'send',
+            button: 'send',
             next: confirmed,
             made: [{ kind: 'request', record: made }],
             ...(givenStatus === undefined ? {} : { status: givenStatus }),
@@ -481,6 +495,7 @@ export function registerOrderRoutes(
         ];
       },
       stampOf(whoOf(request), now(), dateNow()),
+      asked,
     );
     const [second, first] = await changeAll(request, act.parts, act.fresh);
     entry.flowed(act.flowed());
@@ -494,20 +509,22 @@ export function registerOrderRoutes(
 
   app.post(
     orderRoutes.confirm(':id'),
-    guarded(right('orders.canEdit'), { audit: 'order.confirm', target: ':id' }),
-    (request) => issue(request, true),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.confirm', target: ':id' }),
+    (request) => confirm(request),
   );
   app.post(
     orderRoutes.send(':id'),
-    guarded(right('orders.canEdit'), { audit: 'order.send', target: ':id' }),
-    (request) => issue(request, false),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.send', target: ':id' }),
+    (request) => issue(request),
   );
 
   app.post(
     orderRoutes.cancel(':id'),
-    guarded(right('orders.canDelete'), { audit: 'order.cancel', target: ':id' }),
+    guarded(step('orders.canDelete', 'orders.canView'), { audit: 'order.cancel', target: ':id' }),
     async (request) => {
       const body = parse(cancelRequestSchema, request.body);
+      const rules = await readFlowAndPresses(request.storage);
+      const asked = mustPress(whoOf(request), rules, { press: 'cancel' });
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
       /** A draft or a confirmed order cancelled over the version read. */
@@ -557,6 +574,8 @@ export function registerOrderRoutes(
             : [];
         },
         { now, dateNow },
+        asked,
+        rules.flow,
       );
     },
   );

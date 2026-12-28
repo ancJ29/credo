@@ -202,6 +202,10 @@ export function foldGoods(
 const hiddenCause = (cause: StockCause): StockLine['cause'] =>
   cause.kind === 'order' ? { kind: 'order' } : cause.kind === 'return' ? { kind: 'return' } : cause;
 
+/** The change an act of goods received filed, found by the act's id, which ends the change's own. */
+export const receivedBy = (moves: readonly StockMove[], act: string) =>
+  moves.find((move) => move.cause.kind === 'received' && move.id.endsWith(act));
+
 /** A product's own place in a list of changes: each item that names it, newest first. The list is in the
  * order the changes landed (oldest first), which is the order the figures followed; a viewer who may not
  * open orders reads that an order moved the figures, with no id and no number. What a product's page
@@ -296,8 +300,11 @@ export const countRequestSchema = z.strictObject({
 });
 export type CountRequest = z.infer<typeof countRequestSchema>;
 
-/** Goods received: what came in, in thousandths above 0, over the version the page read. */
+/** Goods received: what came in, in thousandths above 0, over the version the page read. `id` is the
+ * page's own for the act, so that a press again after a lost answer is the same goods; a page from
+ * before it sends none. */
 export const receiveRequestSchema = z.strictObject({
+  id: idSchema.optional(),
   received: z.number().int().min(1).max(STOCK_MAX),
   version: z.string(),
 });

@@ -47,6 +47,7 @@ function ClientListSetupForm({
   const failed: ListOutcome = save.outcome?.kind === 'refused' ? 'refused' : 'failed';
   return (
     <ListSettings
+      picking={list === 'products'}
       key={doc.version}
       head={{
         title: t(`settings.group.${list}.name`),

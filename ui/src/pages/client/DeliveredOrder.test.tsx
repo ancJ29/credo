@@ -68,6 +68,41 @@ describe('for you to deliver, first in the orders', () => {
     ).toBeTruthy();
   });
 
+  it('is not drawn on a PC, where the driver’s page is refused', async () => {
+    atWidth('wide');
+    openApp('/orders', { as: TUNG, language: 'vi' });
+    await screen.findByRole('table', { name: words.nav.orders }, { timeout: 5000 });
+
+    expect(
+      screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
+    ).toBeNull();
+  });
+
+  it('says where the days cannot all be read, with a press that reads them again', async () => {
+    let down = true;
+    openApp('/orders', {
+      as: TUNG,
+      language: 'vi',
+      override: (spied, original) =>
+        spied.deliveriesCopy.mockImplementation((day, version) =>
+          down && day !== DEMO_TODAY
+            ? Promise.reject(new Error('down'))
+            : original.deliveriesCopy(day, version),
+        ),
+    });
+    const retry = await screen.findByRole(
+      'button',
+      { name: words.common.retry },
+      { timeout: 5000 },
+    );
+    down = false;
+    await user.click(retry);
+
+    await waitFor(() => expect(screen.queryByText(words.common.loadFailed)).toBeNull(), {
+      timeout: 5000,
+    });
+  });
+
   it('says no money to collect on a note of products with no price: the customer and the number alone', async () => {
     openApp('/orders', {
       as: TUNG,
@@ -181,7 +216,9 @@ describe('a delivery of an earlier day still waiting', () => {
     const file = new File([Uint8Array.from([137, 80, 78, 71])], 'a.png', { type: 'image/png' });
     await user.upload(await screen.findByLabelText(words.myDeliveries.photoField), file);
     await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
+    ).toBeTruthy();
 
     await user.click(screen.getAllByRole('link', { name: words.nav.orders })[0]);
 
@@ -210,8 +247,18 @@ describe('the order reads delivered', () => {
         .replace('{{name}}', delivered.driver.name)
         .replace('{{time}}', minuteOf(at, 'vi'))
         .replace('{{day}}', dayOf(at, 'vi'));
-      if (width === 'phone') await openFold(words.orders.sentTitle);
-      expect(await screen.findByText(sentence(said))).toBeTruthy();
+      if (width === 'phone') {
+        await openFold(words.orders.sentTitle);
+        expect(await screen.findByText(sentence(said))).toBeTruthy();
+      } else {
+        // from 768 the driver is a fact of the head, the time its line, and the photo its own tab
+        const line = words.orders.deliveredAt
+          .replace('{{time}}', minuteOf(at, 'vi'))
+          .replace('{{day}}', dayOf(at, 'vi'));
+        expect(await screen.findByText(line)).toBeTruthy();
+        expect(screen.getByRole('link', { name: delivered.driver.name })).toBeTruthy();
+        await user.click(await screen.findByRole('tab', { name: words.orders.proofTitle }));
+      }
       expect(
         (await screen.findByRole('img', { name: words.orders.proofAlt })).getAttribute('src'),
       ).toBeTruthy();
@@ -348,7 +395,9 @@ describe('the story on the phone', () => {
       const file = new File([Uint8Array.from([137, 80, 78, 71])], 'a.png', { type: 'image/png' });
       await user.upload(await screen.findByLabelText(words.myDeliveries.photoField), file);
       await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
-      expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+      expect(
+        await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
+      ).toBeTruthy();
       // the press fixed where it went, on the delivery and nowhere else
       const kept = await deliveryAt(drawn.api, waiting.day, waiting.id);
       expect(kept.record.customer.extra).toEqual({

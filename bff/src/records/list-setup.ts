@@ -1,11 +1,13 @@
 import {
+  limitsPresses,
   type ListSetupDoc,
   NO_LIST_SETUP,
+  pressesSentTo,
   type SaveListSetupRequest,
   type SetupList,
 } from '@credo/shared';
 import { conflict } from '../errors';
-import { flowOf } from './flow';
+import { lineOf } from './flow';
 import type { TenantStorage } from './records';
 import { type PartName, type PartRecord, readSettings, writePart } from './settings';
 
@@ -16,6 +18,8 @@ const NO_LIST_SETUP_VERSION = '';
 const PART = {
   customers: 'customer-setup',
   products: 'product-setup',
+  orders: 'order-fields',
+  deliveries: 'delivery-fields',
 } as const satisfies Record<SetupList, PartName>;
 
 type Settings = NonNullable<Awaited<ReturnType<typeof readSettings>>>;
@@ -35,16 +39,26 @@ export async function readListSetup(
   return docOf(await readSettings(storage), list);
 }
 
-/** The own fields of every list, and the company's own statuses and rules where it has saved some (none: the
- * page reads the default), from one read of the settings record. A flow part the check refuses is a fault
- * naming it, as a part that does not parse is. */
-export async function readListFields(storage: TenantStorage) {
+/** The own fields of every list, the company's line of steps where it has saved one (none: the
+ * page reads the default), and who presses each step where it limits any, as `reader` is sent it (of those
+ * left out of a department, the reader alone; the owner all of them), from one read of the settings record. A line the check
+ * refuses is a fault naming it, as a part that does not parse is. */
+export async function readListFields(
+  storage: TenantStorage,
+  reader?: Parameters<typeof pressesSentTo>[1],
+) {
   const settings = await readSettings(storage);
-  const { flow, version } = flowOf(settings);
+  const { line, version } = lineOf(settings);
+  const presses = settings?.part('presses')?.record;
+  const orders = docOf(settings, 'orders').setup.customFields;
+  const deliveries = docOf(settings, 'deliveries').setup.customFields;
   return {
     customers: docOf(settings, 'customers').setup.customFields,
     products: docOf(settings, 'products').setup.customFields,
-    ...(version === null ? {} : { flow }),
+    ...(orders.length === 0 ? {} : { orders }),
+    ...(deliveries.length === 0 ? {} : { deliveries }),
+    ...(version === null ? {} : { line }),
+    ...(limitsPresses(presses) ? { presses: pressesSentTo(presses, reader) } : {}),
   };
 }
 

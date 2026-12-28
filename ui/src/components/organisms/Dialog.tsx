@@ -1,9 +1,16 @@
 import type { FlowColour } from '@credo/shared';
 import { Drawer, Group, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
-import { IconArrowLeft } from '@tabler/icons-react';
 import { type ReactNode, type SubmitEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PHONE_QUERY, SIZES, TONES, TOKENS, TYPE } from '../../design-system/tokens';
+import {
+  PHONE_QUERY,
+  SIZES,
+  TONES,
+  TOKENS,
+  TYPE,
+  UNMOVED_WINDOW,
+  WINDOW_TITLE_LAYER,
+} from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
@@ -43,7 +50,6 @@ export function Dialog({
   hold,
   mainFirst,
   quiet,
-  bar,
   children,
 }: {
   opened: boolean;
@@ -60,8 +66,6 @@ export function Dialog({
   mainFirst?: boolean;
   /** Opens with no box focused (a box's list or the keyboard would open over what the window shows); a press on a box does as usual. */
   quiet?: boolean;
-  /** A phone's full-screen foot as a `BottomBar`: the accessible name of its back press, and the call that draws the bar round the back press and the main act. None: the stacked buttons, as before. */
-  bar?: { back: string; draw: (back: ReactNode, main: ReactNode) => ReactNode };
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -148,7 +152,7 @@ export function Dialog({
     const box =
       (mainFirst ? form?.querySelector<HTMLElement>('[type=submit]:not([disabled])') : null) ??
       form?.querySelector<HTMLElement>(
-        'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled],[readonly]), textarea:not([disabled],[readonly])',
+        'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled],[readonly]), textarea:not([disabled],[readonly]), [data-box-press]:not([disabled])',
       ) ??
       (form?.querySelector('[readonly]') ? form.querySelector<HTMLElement>('[type=submit]') : null);
     if (!box || box.hasAttribute('data-autofocus')) return;
@@ -161,12 +165,13 @@ export function Dialog({
     if (problem !== undefined) problemRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [problem]);
   const form = (
-    <form ref={formRef} onSubmit={submit}>
+    // the browser's own bubble, in the phone's language, never shows: a window says its refusal in the app's words
+    <form ref={formRef} onSubmit={submit} noValidate>
       <Stack
         justify="space-between"
         mih={phone && !sheet ? 'calc(100dvh - 96px * var(--credo-scale, 1))' : undefined}
       >
-        <Stack>
+        <Stack className={foot.length > 0 ? classes.boxes : undefined}>
           {confirm && (
             <List spacing="xs" {...TYPE.confirmLine}>
               {confirm.lines.map((line) => (
@@ -181,19 +186,17 @@ export function Dialog({
             </div>
           )}
         </Stack>
-        {foot.length === 0 ? null : phone && bar !== undefined && !asSheet ? (
-          bar.draw(
-            <button type="button" className={classes.back} aria-label={bar.back} onClick={onClose}>
-              <IconArrowLeft size={24} aria-hidden />
-            </button>,
-            foot[foot.length - 1],
-          )
-        ) : phone ? (
-          <Stack gap="xs" className={asSheet ? undefined : classes.foot}>
+        {foot.length === 0 ? null : phone ? (
+          <Stack
+            gap="xs"
+            className={asSheet ? `${classes.pinned} ${classes.sheetFoot}` : classes.foot}
+          >
             {foot.reverse()}
           </Stack>
         ) : (
-          <ActionRow>{foot}</ActionRow>
+          <div className={classes.pinned}>
+            <ActionRow>{foot}</ActionRow>
+          </div>
         )}
       </Stack>
     </form>
@@ -215,8 +218,10 @@ export function Dialog({
         inner: { insetInlineStart: 0 },
         // A form that fills the phone's screen is a page: its title is the page title's.
         title: phone ? TOKENS.dialogTitleScreen : undefined,
+        header: phone ? { zIndex: WINDOW_TITLE_LAYER } : undefined,
       }}
       fullScreen={phone}
+      transitionProps={phone ? UNMOVED_WINDOW : undefined}
       size={wide && !phone ? `min(${SIZES.dialogWide}px, calc(100vw - 32px))` : undefined}
       // A held dialog is shut only by its own act.
       closeOnClickOutside={!hold}

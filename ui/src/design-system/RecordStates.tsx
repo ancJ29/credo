@@ -282,15 +282,19 @@ export const RegisterStates: State[] = [
   },
 ];
 
-/** A value's own act, on a PC and on a phone. */
-function FieldActSample() {
+/** A value's own act, on a PC and on a phone: the add of a value not there yet, in its words, or the change of the one held, a pencil. */
+function FieldActSample({ pencil }: { pencil?: boolean }) {
   const { t } = useTranslation();
   return (
     <Stack gap="xs" w={394} maw="100%">
       <DetailField
         label={t('person.emailTitle')}
-        value="lan@example.com"
-        act={{ words: t('person.emailChange'), onPress: NOTHING }}
+        value={pencil ? 'lan@example.com' : undefined}
+        act={{
+          words: t(pencil ? 'person.emailChange' : 'person.emailAdd'),
+          onPress: NOTHING,
+          pencil,
+        }}
       />
     </Stack>
   );
@@ -299,6 +303,8 @@ function FieldActSample() {
 export const FieldActStates: State[] = [
   { name: 'With its own act', node: <FieldActSample /> },
   { name: 'With its own act, on a phone', node: <FieldActSample />, phone: true },
+  { name: 'With a pencil', node: <FieldActSample pencil /> },
+  { name: 'With a pencil, on a phone', node: <FieldActSample pencil />, phone: true },
 ];
 
 /** A person's head on a phone: the title row (the way back, the pencil or "Cancel") over the card. */

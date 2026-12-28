@@ -1,0 +1,54 @@
+/* The two choices once made: boxes, one under the other on a phone and side by side from a tablet; their words wrap. */
+.boxes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+
+.slot {
+  display: flex;
+  min-width: 0;
+}
+
+/* Side by side they share the column's width; one under the other each is as tall as it holds. */
+@media (min-width: 48em) {
+  .boxes {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .slot {
+    flex: 1 1 0;
+  }
+}
+
+/* The popover's own wrapper takes the slot's whole width. */
+.slot > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-xs);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--credo-press);
+  padding: var(--credo-px-6) var(--mantine-spacing-sm);
+  border: var(--credo-px-1) solid var(--credo-border-strong);
+  border-radius: var(--credo-px-10);
+  background: var(--credo-surface);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.box svg {
+  flex: none;
+}
+
+.choices {
+  max-height: 50vh;
+  overflow-y: auto;
+}

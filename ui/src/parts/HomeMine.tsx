@@ -1,17 +1,26 @@
-import { dayCopy, type Language, type Reconciliation, toCollectOf } from '@credo/shared';
+import {
+  dayCopy,
+  type DeliveryRequest,
+  type Language,
+  type Reconciliation,
+  toCollectOf,
+} from '@credo/shared';
 import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { NoteMark } from '../components/atoms/NoteMark';
+import { StopNumber } from '../components/atoms/StopNumber';
 import { TYPE } from '../design-system/tokens';
 import { useCopy } from '../copies';
 import { textIn } from '../listSheet';
 import { isLate, isUrgent } from '../deliveryMarks';
-import { minuteOf } from '../day';
+import { timeOn } from '../day';
 import { carriedToday } from '../home';
 import { useCollectWords, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { carries, useCarried } from '../sees';
+import { useWide } from '../useWide';
+import { type Stops, useStops } from '../stops';
 import { CallAndMap } from './CallAndMap';
 import { CopyFailed } from './CopyAge';
 import { deliveryPath } from './DayDeliveries';
@@ -34,22 +43,36 @@ export function useHomeMine(page: PageProps, shown = true): HomeMineRead | undef
     every: true,
     enabled: shown && reconciles,
   });
-  const figures = carriedToday(carried, day);
+  const stops = useStops(page, carried.all);
+  const figures = carriedToday(carried, day, stops?.sort);
   const closed = reconciles
     ? closedCopy.data?.records.find(({ record }) => carries(page.user, record))?.record
     : undefined;
   const nothing = figures.left === 0 && figures.delivered === 0;
   return shown
-    ? { carried, day, figures, closed, nothing, empty: carried.made.whole && nothing }
+    ? {
+        carried,
+        day,
+        figures,
+        stops,
+        closed,
+        nothing,
+        empty: carried.made.whole && nothing,
+        stopped: carried.all.some((one) => one.day === day && one.state === 'cancelled'),
+      }
     : undefined;
 }
 export type HomeMineRead = {
   carried: ReturnType<typeof useCarried>;
   day: string;
   figures: ReturnType<typeof carriedToday>;
+  /** The driver's round, null where the company has none. */
+  stops: Stops | null;
   closed: Reconciliation | undefined;
   nothing: boolean;
   empty: boolean;
+  /** A note of today was cancelled or not delivered: "all delivered" and "none today" would both be untrue. */
+  stopped: boolean;
 };
 
 /** What a driver's home says where they hold no note: the read's failure and how far it has read, and, once every day is read, that there is none today with the way to the list. */
@@ -62,7 +85,7 @@ export function HomeNoNotes({ mine }: { mine: HomeMineRead }) {
       {!made.stopped && <MadeDays {...made.line} />}
       {made.whole && (
         <>
-          <Text {...TYPE.caption}>{t('home.noNotes')}</Text>
+          <Text {...TYPE.caption}>{t(mine.stopped ? 'home.noneWaiting' : 'home.noNotes')}</Text>
           <ActionButton meaning="other" wide to="/my-deliveries">
             {t('nav.myDeliveries')}
           </ActionButton>
@@ -75,7 +98,7 @@ export function HomeNoNotes({ mine }: { mine: HomeMineRead }) {
 /**
  * A person's own deliveries on the home (only for whoever may be named a driver, who is shown every sum a delivery collects): from two notes left how many and the cash on them, the next one as a card (the late first,
  * then the urgent, then by number: the office's order of a driver's day) with the customer, the address, the money to collect
- * and "Gọi", "Bản đồ" and "Mở phiếu giao"; the others as rows, and one row for what was delivered today. With nothing left and
+ * and "Gọi", "Bản đồ" and "Mở phiếu giao" (on a PC no press and no row's link to a note: the driver's page is not for a PC); the others as rows, and one row for what was delivered today. With nothing left and
  * something delivered, "Đã giao hết" and the cash to hand in, or the close's box once the office closed the day. Drawn only
  * where there is something (`mine.nothing` false); the driver's own home says the rest (`HomeNoNotes`).
  */
@@ -83,30 +106,44 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const collectWords = useCollectWords();
-  const { carried, day, figures, closed } = mine;
+  const { carried, day, figures, stops, closed } = mine;
   const { made } = carried;
   const language = i18n.language as Language;
   const { next, rest, left, delivered } = figures;
+  // The driver's page is a phone's and a tablet's: a PC is offered no way to it.
+  const wide = useWide();
   // The next one's missing phone and address are added from here, by the delivery page's own window.
   const fix = useContactFix(page, next?.customer, true);
   const failure = <CopyFailed failed={carried.checkFailed} />;
   const reading = !made.stopped && <MadeDays {...made.line} />;
+  const nextSlot = next && stops?.slot(next);
+  /** What a round says of a note with no number yet: that it has no point, or was given since. */
+  const markOf = (one: DeliveryRequest) =>
+    stops?.noPlace(one) ? t('stops.noPlace') : stops?.notYet(one) ? t('stops.notYet') : undefined;
+  const nextMark = next && markOf(next);
   const rows: HomeRow[] = [
-    ...rest.map((one) => ({
-      key: one.id,
-      name: one.customer.name,
-      // Every late one is marked, not only the card's: the number, then "Trễ".
-      line: isLate(one, day) ? (
-        <span className={classes.marks}>
-          <span>{one.number}</span>
-          <NoteMark kind="late" />
-        </span>
-      ) : (
-        one.number
-      ),
-      side: collectWords(toCollectOf(one)),
-      to: deliveryPath(one, true),
-    })),
+    ...rest.map((one) => {
+      const slot = stops?.slot(one);
+      const late = isLate(one, day);
+      const mark = markOf(one);
+      const number = mark === undefined ? one.number : `${one.number} · ${mark}`;
+      return {
+        key: one.id,
+        ...(slot ? { lead: <StopNumber n={slot.n} /> } : {}),
+        name: one.customer.name,
+        // Every late one is marked, not only the card's: the number, then "Quá hạn".
+        line: late ? (
+          <span className={classes.marks}>
+            <span>{number}</span>
+            <NoteMark kind="late" />
+          </span>
+        ) : (
+          number
+        ),
+        side: collectWords(toCollectOf(one)),
+        ...(wide ? {} : { to: deliveryPath(one, true) }),
+      };
+    }),
     ...(delivered > 0 && left > 0
       ? [
           {
@@ -142,10 +179,12 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
                 </>
               )}
             </FilledCustomer>
-            {(isLate(next, day) || isUrgent(next)) && (
-              <div className={classes.marks}>
+            {(isLate(next, day) || isUrgent(next) || nextSlot || nextMark) && (
+              <div className={nextSlot ? `${classes.marks} ${classes.round}` : classes.marks}>
+                {nextSlot && <StopNumber n={nextSlot.n} />}
                 {isLate(next, day) && <NoteMark kind="late" />}
                 {isUrgent(next) && <NoteMark kind="urgent" />}
+                {nextMark && <span className={classes.line}>{nextMark}</span>}
               </div>
             )}
             {next.total !== undefined && (
@@ -154,9 +193,11 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
                 <span>{collectWords(toCollectOf(next))}</span>
               </div>
             )}
-            <ActionButton meaning="main" wide to={deliveryPath(next, true)}>
-              {t('home.openNote')}
-            </ActionButton>
+            {!wide && (
+              <ActionButton meaning="main" wide to={deliveryPath(next, true)}>
+                {t('home.openNote')}
+              </ActionButton>
+            )}
           </SectionCard>
         </>
       )}
@@ -165,7 +206,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
           {closed ? (
             <ClosedBox
               title={t('reconcile.closedTitle')}
-              text={minuteOf(closed.closedAt, language)}
+              text={timeOn(closed.closedAt, day, language)}
               recorded={
                 closed.handedIn === undefined
                   ? undefined
@@ -173,7 +214,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
               }
             />
           ) : (
-            <SectionCard title={t('home.allDone')}>
+            <SectionCard title={t(mine.stopped ? 'home.noneWaiting' : 'home.allDone')}>
               {figures.handIn > 0 && (
                 <div className={classes.collect}>
                   <span>{t('home.toHandIn')}</span>

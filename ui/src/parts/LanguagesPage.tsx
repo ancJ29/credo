@@ -1,5 +1,5 @@
 import { type Language, LANGUAGES } from '@credo/shared';
-import { Select, Stack } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { GroupPageProps } from '../groupPage';
 import { LANGUAGE_NAMES } from '../i18n';
@@ -7,6 +7,7 @@ import { TickList } from '../components/atoms/TickList';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { WIDTHS } from '../design-system/tokens';
 import classes from './settings.module.css';
+import { PickBox } from './PickBox';
 
 /** The languages in use, the default one ticked and greyed (it cannot be turned off), and the default among those in use. */
 export function LanguagesPage({ draft, change }: GroupPageProps) {
@@ -39,7 +40,7 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
         title={t('settings.defaultLanguage')}
         fold={{ line: LANGUAGE_NAMES[draft.defaultLanguage] }}
       >
-        <Select
+        <PickBox
           aria-label={t('settings.defaultLanguage')}
           maw={WIDTHS.field}
           value={draft.defaultLanguage}

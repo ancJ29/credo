@@ -3,6 +3,7 @@ import {
   correctable,
   correctedLines,
   correctionStands,
+  PICKS_REFUSED,
   correctOrderRequestSchema,
   type DeliveryRequest,
   FLOW_KINDS,
@@ -21,13 +22,19 @@ import {
   freeOf,
   withToCollect,
   pricesOn,
+  repacksOnCorrect,
+  repackTo,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
-import { entryOf, guarded, right, whoOf } from '../guard';
-import { readSettingOn } from '../records/config';
+import { entryOf, guarded, right, step, whoOf } from '../guard';
+import { readListSetup } from '../records/list-setup';
+import { byItself, mustBegin, mustPress } from '../records/asked';
+import { settingOn } from '../records/config';
 import { findFiled, listOf } from '../records/filed';
+import { readFlowAndPresses } from '../records/flow';
+import { readSettings } from '../records/settings';
 import { PRODUCT_LIST } from '../records/lists';
 import {
   change,
@@ -49,17 +56,21 @@ export function registerOrderStatusRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
 ) {
-  /** An order moved to another of the company's statuses inside its stage (`orders.canEdit`), over the version
-   * read: the engine says whether the company's map allows it, and what the move sets off (a rule of the
+  /** An order moved to another of the company's statuses inside its stage (who the step's list names, else
+   * `orders.canEdit`), over the version read: the engine says whether the company's map allows it, and what the move sets off (a rule of the
    * company's on the delivery) is written with it. A move pressed again after its answer was lost, the order
    * already standing there, is answered as it stands. */
   app.post(
     orderRoutes.status(':id'),
-    guarded(right('orders.canEdit'), { audit: 'order.status', target: ':id' }),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.status', target: ':id' }),
     async (request) => {
       const body = parse(moveStatusRequestSchema, request.body);
+      const rules = await readFlowAndPresses(request.storage);
+      const press = { press: 'move', kind: 'order', to: body.status } as const;
+      const passing = mustBegin(whoOf(request), rules, press);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
+      const asked = passing(held.v === body.version ? held.record : undefined);
       return pressOrder(
         request,
         held.record,
@@ -72,19 +83,23 @@ export function registerOrderStatusRoutes(
           return [{ kind: 'order', id, move: body.status }];
         },
         { now, dateNow },
+        asked,
+        rules.flow,
       );
     },
   );
 
-  /** A confirmed order taken back to draft (`orders.canEdit`), over the version read, while nothing of it has left
+  /** A confirmed order taken back to draft (who the list of "draft" names, else `orders.canEdit`), over the version read, while nothing of it has left
    * (`mayReopen`): its waiting delivery is cancelled with it and its goods are freed by the engine. A press again
    * after its answer was lost, the order already a draft, is answered as it stands; a moved version or an order that
    * may not go back is a 409. */
   app.post(
     orderRoutes.reopen(':id'),
-    guarded(right('orders.canEdit'), { audit: 'order.reopen', target: ':id' }),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.reopen', target: ':id' }),
     async (request) => {
       const body = parse(reopenOrderRequestSchema, request.body);
+      const rules = await readFlowAndPresses(request.storage);
+      const asked = mustPress(whoOf(request), rules, { press: 'reopen' });
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
       return pressOrder(
@@ -115,6 +130,8 @@ export function registerOrderStatusRoutes(
           ];
         },
         { now, dateNow },
+        asked,
+        rules.flow,
       );
     },
   );
@@ -135,12 +152,18 @@ export function registerOrderStatusRoutes(
       const held = await findFiled(storage, 'orders', id);
       const link = held.record.request;
       const products = (await readWhole(storage, PRODUCT_LIST)).records.map(({ record }) => record);
-      const pricesRequired = await readSettingOn(storage, pricesOn);
+      const settings = await readSettings(storage);
+      const pricesRequired = settingOn(settings, pricesOn);
+      const config = settings?.part('config')?.record;
+      const repacks = config !== undefined && repacksOnCorrect(config);
+      const fields = body.lines.some((line) => line.cells !== undefined)
+        ? (await readListSetup(storage, 'products')).setup.customFields
+        : [];
       const who = whoOf(request);
       return pressOrder(
         request,
         held.record,
-        (lookup) => {
+        (lookup, flow) => {
           const found = mustFind(lookup(listOf('orders', id)), id);
           const live = link
             ? lookup(listOf('deliveries', link.id)).records.find(
@@ -152,7 +175,13 @@ export function registerOrderStatusRoutes(
             throw conflict(found);
           }
           if (!correctable(found.record, live)) throw conflict(found);
-          const priced = correctedLines(found.record.lines, body.lines, products, pricesRequired);
+          const priced = correctedLines(
+            found.record.lines,
+            body.lines,
+            products,
+            pricesRequired,
+            fields,
+          );
           if (priced.kind !== 'priced') {
             throw new HttpError(400, 'Bad request', {
               details:
@@ -160,7 +189,9 @@ export function registerOrderStatusRoutes(
                   ? goneProduct(priced.productId)
                   : priced.kind === 'unpriced'
                     ? unpricedProduct(priced.productId)
-                    : 'a total the app can hold',
+                    : priced.kind === 'picks'
+                      ? PICKS_REFUSED
+                      : 'a total the app can hold',
             });
           }
           const corrected = { at: now(), by: who.name };
@@ -170,8 +201,9 @@ export function registerOrderStatusRoutes(
             { ...rest, lines, total, ...(live ? {} : { corrected }) },
             body.note,
           );
+          const to = repacks ? repackTo(flow, found.record, lines) : undefined;
           return [
-            { kind: 'order', id, touch: next },
+            { kind: 'order', id, touch: next, to },
             ...(live
               ? [
                   {
@@ -192,6 +224,7 @@ export function registerOrderStatusRoutes(
           ];
         },
         { now, dateNow },
+        byItself(),
       );
     },
   );

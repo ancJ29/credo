@@ -16,7 +16,7 @@ export function ToneBox({
   stepColour: FlowColour;
   icon: ReactNode;
   title: string;
-  line?: string | undefined;
+  line?: ReactNode;
   alert?: boolean;
   state?: string;
 }) {

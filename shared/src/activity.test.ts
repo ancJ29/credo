@@ -386,6 +386,17 @@ describe('a line of a person’s history', () => {
     expect(personLineOf(entry('employee.passkeyRename', { by: 'Lan' }), viewer)).toBeNull();
   });
 
+  it('gives the id of the person who did the act, and none for the owner with no person or an operator', () => {
+    const made = entry('employee.code', { by: 'Lan', before: null, after: null });
+    expect(personLineOf({ ...made, actorId: 'employee.p1' }, viewer)).toMatchObject({
+      by: 'Lan',
+      byId: 'p1',
+    });
+    for (const actorId of ['root', 'operator.o1', 'employee.']) {
+      expect(personLineOf({ ...made, actorId }, viewer)).not.toHaveProperty('byId');
+    }
+  });
+
   it('names no act on an item the company switched off, and the QR and passkey acts to the root alone', () => {
     const act = (name: string, who: { setup: StaffSetup; root: boolean; sees: boolean }) =>
       personLineOf(entry(name, { by: 'Lan', before: null, after: null }), who);
@@ -695,6 +706,15 @@ describe('what a person did', () => {
     expect([...OWN_ACTIONS, ...UNSHOWN_ACTIONS, ...OPERATOR_ACTIONS].sort()).toEqual(all);
     expect(OPERATOR_ACTIONS.every((action) => action.startsWith('client.'))).toBe(true);
     expect(OWN_ACTIONS.some((action) => action.startsWith('client.'))).toBe(false);
+  });
+
+  it('marks a driver’s report and a cancel of an order’s rest, and no other cancel', () => {
+    const cancel = (action: string, after: object) =>
+      ownLineOf(entry(action, { ...memo, after }, 'rec-1'), viewer);
+    expect(cancel('delivery.cancel', { failed: true })).toMatchObject({ failed: true });
+    expect(cancel('delivery.cancel', {})).not.toHaveProperty('failed');
+    expect(cancel('order.cancel', { state: 'fulfilled' })).toMatchObject({ rest: true });
+    expect(cancel('order.cancel', { state: 'cancelled' })).not.toHaveProperty('rest');
   });
 
   it('gives the act alone for every kind but a person, and none for the operator’s', () => {

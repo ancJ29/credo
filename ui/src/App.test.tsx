@@ -99,6 +99,8 @@ function setup(
     countStock: vi.fn(() => Promise.reject(new ApiError(null))),
     receiveStock: vi.fn(() => Promise.reject(new ApiError(null))),
     setFlow: vi.fn(() => Promise.reject(new ApiError(null))),
+    getClientPresses: vi.fn(() => Promise.reject(new ApiError(null))),
+    setClientPresses: vi.fn(() => Promise.reject(new ApiError(null))),
     getFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     reopenOrder: vi.fn(() => Promise.reject(new ApiError(null))),
     markOrderUrgent: vi.fn(() => Promise.reject(new ApiError(null))),
@@ -106,8 +108,11 @@ function setup(
     cancelPayment: vi.fn(() => Promise.reject(new ApiError(null))),
     sendOrderOutside: vi.fn(() => Promise.reject(new ApiError(null))),
     outsideDelivered: vi.fn(() => Promise.reject(new ApiError(null))),
+    mendCarrier: vi.fn(() => Promise.reject(new ApiError(null))),
     markDelivered: vi.fn(() => Promise.reject(new ApiError(null))),
     saveFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),
+    getPresses: vi.fn(() => Promise.reject(new ApiError(null))),
+    savePresses: vi.fn(() => Promise.reject(new ApiError(null))),
     getClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientPicture: vi.fn(() => Promise.reject(new ApiError(null))),
@@ -120,8 +125,11 @@ function setup(
     setClientProductSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     getClientDocumentSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientDocumentSetup: vi.fn(() => Promise.reject(new ApiError(null))),
+    getClientDocumentFields: vi.fn(() => Promise.reject(new ApiError(null))),
+    setClientDocumentFields: vi.fn(() => Promise.reject(new ApiError(null))),
     operatorServices: vi.fn(() => Promise.reject(new ApiError(null))),
     operatorBoxes: vi.fn(() => Promise.reject(new ApiError(null))),
+    companiesOfPhone: vi.fn(() => Promise.reject(new ApiError(null))),
     ...staffCalls,
     ...passkeyCalls,
     ...(typeof overrides === 'function' ? overrides(device) : overrides),
@@ -405,9 +413,9 @@ describe('the app', () => {
       undefined,
       tab,
     );
-    await user.type(await screen.findByLabelText(words.ownPassword.current), 'old');
-    await user.type(screen.getByLabelText(words.ownPassword.new), 'Aa1!aaaa');
-    await user.type(screen.getByLabelText(words.ownPassword.again), 'Aa1!aaaa');
+    await user.type(await screen.findByLabelText(labelled(words.ownPassword.current)), 'old');
+    await user.type(screen.getByLabelText(labelled(words.ownPassword.new)), 'Aa1!aaaa');
+    await user.type(screen.getByLabelText(labelled(words.ownPassword.again)), 'Aa1!aaaa');
     await userEvent.click(screen.getByRole('button', { name: words.ownPassword.submit }));
 
     await screen.findByText(words.ownPassword.changed);

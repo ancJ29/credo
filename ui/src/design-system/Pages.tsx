@@ -1,17 +1,8 @@
-import {
-  FileInput,
-  Group,
-  Paper,
-  Select,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-  Box,
-} from '@mantine/core';
+import { FileInput, Paper, Select, Stack, Text, Textarea, TextInput, Box } from '@mantine/core';
 import { PasswordBox } from '../components/atoms/PasswordBox';
 import {
   IconBuildingStore,
+  IconCopy,
   IconFingerprint,
   IconKey,
   IconLockOpen,
@@ -38,8 +29,10 @@ import {
   type ProductDoc,
   type StaffSetup,
   staffConfig,
+  toCollectOf,
   STARTING_SHOWN,
   ALL_SHOWN,
+  ROOT_NAME,
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -62,7 +55,6 @@ import { UnitWords } from '../components/atoms/UnitWords';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/atoms/ActionRow';
-import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -74,9 +66,9 @@ import { PageState } from '../components/organisms/PageState';
 import { Panel } from '../components/organisms/Panel';
 import { shownDay } from '../day';
 import { cellsOf, type ListKind, type Shown, textIn } from '../listSheet';
-import { priceOf, useMoney } from '../number';
+import { useMoney } from '../number';
 import { RecordLines } from '../components/organisms/RecordLines';
-import { useEditingLines, useSampleLines } from './LinesStates';
+import { useEditingLines } from './LinesStates';
 import { KindRecords } from '../parts/KindRecords';
 import { kindTable } from '../parts/kindTable';
 import { drawnColumns } from '../listColumns';
@@ -89,23 +81,30 @@ import { FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
 import { OrderSample } from './OrderPhoneSample';
-import { DAY, NUMBER, totalOf } from './noteSample';
+import { DAY, noteOf } from './noteSample';
+import { CallAndMap } from '../parts/CallAndMap';
+import {
+  CancelPress,
+  CustomerCard,
+  NoteHead,
+  NoteInfo,
+  NoteLines,
+  noteOrder,
+} from '../parts/DeliveryNote';
 import { Settings } from '../parts/Settings';
 import { CustomerForm } from '../parts/CustomerForm';
 import { ListSettings } from '../parts/ListSettings';
 import { ProductForm } from '../parts/ProductForm';
 import { QuantityBox } from '../parts/QuantityBox';
 import { RecordPicker } from '../parts/RecordPicker';
-import { CustomerBlock, MovePanel } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PricesAsk } from '../parts/PricesAsk';
 import { PricesPage, ReconcilePage, StockPage } from '../parts/PricesPage';
 import { SettingsLanding } from '../parts/SettingsLanding';
-import { settingsAddress } from '../settingsGroups';
+import { settingsAddress } from '../settingsAddress';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import {
-  addDays,
   drawIcon,
   MAX_LOGO_BYTES,
   phoneShown,
@@ -126,93 +125,90 @@ import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { DangerZone } from '../components/organisms/DangerZone';
 import { InPlace } from './InPlace';
+import { OwnerMessageSheet } from '../parts/OwnerMessageSheet';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { spokenName } from '../staffNames';
-import { ICON_SIZES, TONES, TYPE } from './tokens';
+import { ICON_SIZES, TONES } from './tokens';
 
-/** The office's delivery request on a phone, from the screen's own parts: the way back over the card (the day its line, no code), the call under it, the driver as a field and the order it came from as one press (an open register row with no head), then the customer and the goods each a fold with its grey line, the cancel the register's red row. The width is the frame's own. */
+/** The signed-in person the sample's customer card asks what may be opened. */
+const OFFICE_PAGE = {
+  user: { name: 'sample', root: false, permissions: {} },
+} as unknown as PageProps;
+
+/** The office's delivery note on a phone, from the screen's own parts (`DeliveryPage`): the number with its "⋯", the badge and the order it came from, then the tabs, the information first (the day with its pencil and the driver, the customer's card with the call and the map, the note and the money to collect), and the cancel last. The width is the frame's own. */
 function OfficeRequestSample() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const language = useLanguage();
-  const words = SAMPLES[language];
-  const money = useMoney();
-  const sample = useSampleLines();
-  const collect = t('orders.collect', {
-    total: t('orders.money', { amount: priceOf(totalOf(language), language) }),
+  const [tab, setTab] = useState('info');
+  const request = noteOf(language, {
+    note: { vi: 'Gọi trước khi giao', en: 'Call before delivery' }[language],
+    driverNote: { vi: 'Đi lối cổng sau', en: 'Use the back gate' }[language],
   });
-  const acts: QuickAct[] = [
-    {
-      key: 'call',
-      label: t('staff.call'),
-      icon: <IconPhone size={ICON_SIZES.button} />,
-      href: `tel:${words.phone.replace(/\s/g, '')}`,
-      only: 'phone',
-    },
-  ];
   return (
     <Stack p="md">
       <PageShell
-        title={t('orders.requestTitle', { number: NUMBER })}
+        title={t('orders.requestTitle', { number: request.number })}
         back={{ href: '#', children: t('reconcile.back') }}
-        card={{
-          words: t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') }),
-          parent: t('nav.short.deliveries'),
-        }}
-        recordStatus="waiting"
+        card={{ parent: t('nav.short.deliveries') }}
+        head={<></>}
         status="ready"
       >
-        <QuickActs label={t('orders.requestActs')} acts={acts} />
-        <SectionCard fold bare title={t('orders.driver')}>
-          <DetailField label={t('orders.driver')} value={words.people[1].name} />
-          <MenuRow inset to="/48b74d079/gallery/pages" line="DH-261216-001">
-            {t('orders.fromOrder')}
-          </MenuRow>
-        </SectionCard>
-        <SectionCard fold title={t('orders.customer')} line={words.people[0].name}>
-          <CustomerBlock
-            customer={{
-              id: 'sample',
-              code: 'KH-0001',
-              name: words.people[0].name,
-              extra: { phone: words.phone, address: words.shopAddress },
-            }}
+        <Stack gap="md">
+          <NoteHead
+            request={request}
+            today={DAY}
+            badge={<StatusBadge status={request.state} />}
+            menu={[
+              {
+                label: t('orders.menuCopy'),
+                icon: <IconCopy size={ICON_SIZES.field} />,
+                onClick: NOTHING,
+              },
+            ]}
+            order={noteOrder(t, request, true)}
           />
-        </SectionCard>
-        <SectionCard fold title={t('orders.lines')} line={collect}>
-          <RecordLines
-            headings={{
-              product: t('orders.product'),
-              unit: t('orders.unit'),
-              price: t('orders.price'),
-              quantity: t('orders.quantity'),
-              amount: t('orders.amount'),
-            }}
-            lines={sample.lines}
-            total={{ label: t('orders.total'), amount: money(sample.total) }}
+          <PageTabs
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              {
+                value: 'info',
+                label: t('orders.tabInfo'),
+                panel: (
+                  <NoteInfo
+                    day={request.day}
+                    onMoveDay={NOTHING}
+                    driver={{ name: request.driver.name, to: '/48b74d079/gallery/pages' }}
+                    customer={
+                      <CustomerCard
+                        page={OFFICE_PAGE}
+                        customer={request.customer}
+                        acts={<CallAndMap customer={request.customer} callOnPhoneAlone />}
+                      />
+                    }
+                    driverNote={
+                      <DetailField
+                        label={t('orders.driverNote')}
+                        value={request.driverNote}
+                        act={{ words: t('orders.editDriverNote'), pencil: true, onPress: NOTHING }}
+                      />
+                    }
+                    total={toCollectOf(request)}
+                    collects
+                  />
+                ),
+              },
+              {
+                value: 'lines',
+                label: t('orders.lines'),
+                panel: (
+                  <NoteLines request={request} codes={(_, one) => one.code} prices totalShown />
+                ),
+              },
+            ]}
           />
-        </SectionCard>
-        <MovePanel
-          title={t('orders.moveDay')}
-          label={t('orders.moveDayLabel')}
-          minDay={DAY}
-          maxDay={addDays(DAY, 60)}
-          current={DAY}
-          day={DAY}
-          busy={false}
-          onDay={NOTHING}
-          onMove={NOTHING}
-        />
-        <DangerZone
-          collapsible
-          rows={[
-            {
-              title: t('orders.cancelRequest'),
-              line: t('orders.cancelRequestText'),
-              icon: <IconTrash size={ICON_SIZES.field} />,
-              onAct: NOTHING,
-            },
-          ]}
-        />
+          <CancelPress words={t('orders.cancelRequest')} colour={undefined} onPress={NOTHING} />
+        </Stack>
       </PageShell>
     </Stack>
   );
@@ -930,7 +926,7 @@ export const MenuPageStates = [
 /** The company and its code the confirm page's samples name: the gallery's own, no real client's. */
 const CLIENT_CODE = 'sample-shop';
 /** A one-time password the made state shows once: made up for the sample. */
-const MADE_PASSWORD = 'k7Tq-92xv-Lm4d';
+const MADE_PASSWORD = 'Tbnkhmvrqc!4827';
 
 /** The confirm page before the act: what will happen first, the standing warning at a delete, the code to type, then the last press and the way back. */
 function Confirm({ erase }: { erase: boolean }) {
@@ -963,7 +959,6 @@ function Confirm({ erase }: { erase: boolean }) {
               value={typed}
               onChange={(event) => setTyped(event.currentTarget.value)}
             />
-            <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
             <ActionRow>
               <ActionButton meaning="other" to="/operator/clients">
                 {t('parts.cancel')}
@@ -983,32 +978,25 @@ function Confirm({ erase }: { erase: boolean }) {
   );
 }
 
-/** The confirm page after the act: the success, the made value in its framed card, large, with the copy button at the row’s end, and the way back. */
+/** The confirm page after the act: the message for the owner with the new password, in its held window. */
 function ConfirmMade() {
-  const { t } = useTranslation();
+  const { shop } = SAMPLES[useLanguage()];
   return (
-    <Stack p="md" gap="lg">
-      <PageShell
-        title={t('operator.rootMadeTitle')}
-        back={{ href: '#', children: t('nav.clients') }}
-        status="ready"
-      >
-        <FormMessage kind="success">{t('operator.rootMadeIntro')}</FormMessage>
-        <Panel>
-          <CopyText
-            value={MADE_PASSWORD}
-            label={t('operator.copy')}
-            about={t('operator.rootMadePassword')}
-            field={t('operator.rootMadePassword')}
-          />
-        </Panel>
-        <ActionRow>
-          <ActionButton meaning="main" to="/operator/clients">
-            {t('operator.back')}
-          </ActionButton>
-        </ActionRow>
-      </PageShell>
-    </Stack>
+    <>
+      <Confirm erase={false} />
+      <OwnerMessageSheet
+        message={{
+          kind: 'again',
+          company: shop,
+          code: CLIENT_CODE,
+          link: `https://${CLIENT_CODE}.example.com/login`,
+          phone: '0901234567',
+          rootName: ROOT_NAME,
+          password: MADE_PASSWORD,
+        }}
+        onDone={NOTHING}
+      />
+    </>
   );
 }
 
@@ -1311,7 +1299,6 @@ function RecordPage({ state }: { state: RecordState }) {
   const dangerRows = [
     {
       title: t('person.delete'),
-      line: t('person.deleteLine'),
       icon: <IconTrash size={ICON_SIZES.field} />,
       onAct: NOTHING,
     },
@@ -1470,16 +1457,7 @@ function RecordPage({ state }: { state: RecordState }) {
     <Stack p="md" maw={960}>
       <PageShell
         title={words.person}
-        actions={
-          <RecordActs
-            acts={quick}
-            edit={edit}
-            menu={{
-              label: t('person.moreActs'),
-              acts: [{ label: t('person.emailChange'), onClick: NOTHING }],
-            }}
-          />
-        }
+        actions={<RecordActs acts={quick} edit={edit} />}
         back={{ href: '#', children: t('staff.back') }}
         card={card}
         recordStatus={locked ? 'inactive' : undefined}
@@ -1608,18 +1586,18 @@ function DraftEditingSample() {
                 onAdd: NOTHING,
               }}
             />
-            <Group align="flex-end" wrap="nowrap">
-              <QuantityBox
-                text=""
-                onText={NOTHING}
-                onEnter={NOTHING}
-                onLeave={NOTHING}
-                bad={false}
-              />
-              <ActionButton meaning="other" disabled>
-                {t('orders.addLine')}
-              </ActionButton>
-            </Group>
+            <QuantityBox
+              text=""
+              onText={NOTHING}
+              onEnter={NOTHING}
+              onLeave={NOTHING}
+              bad={false}
+              act={
+                <ActionButton meaning="other" label={t('orders.addLine')} disabled>
+                  {t('orders.addShort')}
+                </ActionButton>
+              }
+            />
             <RecordLines
               headings={{
                 product: t('orders.product'),

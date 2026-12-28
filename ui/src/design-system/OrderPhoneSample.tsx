@@ -1,4 +1,4 @@
-import { addDays, type OrderDoc, phoneShown } from '@credo/shared';
+import { addDays, type OrderDoc } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { IconCopy, IconPencil, IconPhone } from '@tabler/icons-react';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -103,10 +103,6 @@ export function OrderSample({ confirming, draft }: { confirming?: boolean; draft
               statusIcon={undefined}
               facts={`${shownDay(DAY, i18n.language as 'vi' | 'en')} · ${money(total)}`}
               menu={<ActionMenu label={t('person.moreActs')} acts={menu} />}
-              customer={{
-                name: customer.name,
-                reach: `${phoneShown(words.phone)} · ${words.shopAddress}`,
-              }}
               back={{ href: '#', children: t('orders.back'), parent: t('nav.orders') }}
               buttons={
                 <MoveRow
@@ -173,6 +169,7 @@ export function OrderSample({ confirming, draft }: { confirming?: boolean; draft
                   boxes: [
                     {
                       productId: lines[0].productId,
+                      code: lines[0].code,
                       name: lines[0].name,
                       unit: lines[0].unit,
                       rest: lines[0].quantity,
@@ -184,6 +181,7 @@ export function OrderSample({ confirming, draft }: { confirming?: boolean; draft
                   ready: true,
                 }}
                 onQuantity={NOTHING}
+                onDriverNote={NOTHING}
                 onDriver={setDriverId}
                 onDay={setDay}
               />

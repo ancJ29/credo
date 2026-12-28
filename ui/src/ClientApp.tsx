@@ -5,15 +5,24 @@ import { Offer } from './parts/Offer';
 import {
   can,
   type Language,
+  pointOf,
   pricesOn,
+  quantityPicksOf,
   reconcileOn,
+  speaksToType,
+  changesDriver,
+  owesLate,
+  repacksOnCorrect,
+  keepsUsualPlaces,
   stockOn,
   settingsShownOf,
+  slipOn,
   type SessionReply,
   type UserView,
 } from '@credo/shared';
 import { QueryClientProvider, replaceEqualDeep } from '@tanstack/react-query';
 import { Fragment, type ReactElement, Suspense, lazy, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
 import { type Api, ApiError } from './api';
 import { Boot } from './frame/Boot';
@@ -25,22 +34,27 @@ import { drawnLogos } from './logoSet';
 import { localToday } from './day';
 import type { DeviceStore } from './device';
 import { DeliveriesPage } from './pages/client/DeliveriesPage';
+import { DeliverySortPage } from './pages/client/DeliverySortPage';
 import { DriverDayPage, ReconcileOffLine } from './pages/client/DriverDayPage';
 import { DeliveryPage } from './pages/client/DeliveryPage';
 import { MyDeliveriesPage } from './pages/client/MyDeliveriesPage';
 import { MyDeliveryPage } from './pages/client/MyDeliveryPage';
 import { ImportPcOnly } from './frame/ImportPcOnly';
+import { PhoneViewOnly } from './frame/ViewOnly';
 import { SIGNED_OUT } from './boot';
 import { FirstSetupHold } from './useFirstSetup';
 import { FirstSetupPage } from './pages/client/FirstSetupPage';
 import { StaffNamesPage } from './pages/client/StaffNamesPage';
 import { ListPage } from './pages/client/ListPage';
 import { lazyPage } from './lazyPage';
-import { type PageProps, refusal } from './page';
+import { type PageProps, refusal, type Maps } from './page';
 import { makeQueryClient } from './queries';
+import { heldPhotos, sweepHeld } from './heldPhotos';
+import { sweepTyped, typedOrders } from './typedOrders';
 import { clearCopies, endCopies, type KeyValue, useCopiesAsk } from './copies';
 import { openCamera, readPlace, shrinkToProof } from './photo';
 import { lookUpPlace } from './placeWords';
+import { deviceMaps } from './maps';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 import { PersonPage } from './pages/client/PersonPage';
 import { ProfilePage } from './pages/client/ProfilePage';
@@ -98,9 +112,13 @@ type Props = {
   place?: PlaceReader;
   /** The way to the words of a place for a delivery's photo; OpenStreetMap's own lookup when none is given. */
   placeWords?: PlaceWords;
+  /** This device's map; OpenStreetMap's lookup and the map drawn over it when none is given. */
+  maps?: Maps;
   /** Where the staff copy is kept between visits: the browser's IndexedDB in the real build. Given
    * none, as the fake, the walks page and every test draw the app, the copy stays in memory. */
   copyStore?: KeyValue;
+  /** Where a driver's photos not sent yet are kept: the browser's IndexedDB in the real build. Given none, they last as long as the page. */
+  heldStore?: KeyValue;
   /** The commit the app's own files were built from: where the back end's build in the minute's answer is another, the page may be behind. */
   build?: string;
   /** Whether the site serves another page than this one open, given by the page that is the app's own; given none (the fake, the walks and tests), no offer is made. */
@@ -156,6 +174,7 @@ function ClientRoutes({
   first: Page | undefined;
   elements: Record<RouteId, ReactElement>;
 }) {
+  const { t } = useTranslation();
   const routes = (
     first ? CLIENT_ROUTES : CLIENT_ROUTES.filter((route) => route.guard.kind === 'own')
   ).map((route) => {
@@ -169,7 +188,19 @@ function ClientRoutes({
         <Notice kind="forbidden" />
       ),
     };
-    if (!route.pcOnly) return page;
+    if (route.phoneOnly && answers(user, route.guard)) {
+      return {
+        element: (
+          <PhoneViewOnly
+            title={t('nav.myDeliveries')}
+            back={{ href: '/my-deliveries', children: t('myDeliveries.toList') }}
+          />
+        ),
+        children: [page],
+      };
+    }
+    // Who may not open the import is told so at every width, never that it wants a computer.
+    if (!route.pcOnly || !answers(user, route.guard)) return page;
     const kind = KINDS.find((one) => route.id === `import:${one}`) ?? null;
     return { element: <ImportPcOnly kind={kind} />, children: [page] };
   });
@@ -242,7 +273,9 @@ function ClientAppBody({
   camera = openCamera,
   place = readPlace,
   placeWords = lookUpPlace,
+  maps = deviceMaps,
   copyStore,
+  heldStore,
   build,
   pageIsOld,
 }: Props) {
@@ -287,6 +320,23 @@ function ClientAppBody({
     waitSeconds,
   } = useClientBoot({ api, device, address, copyStore, build, pageIsOld });
   const navigate = useNavigate();
+  // Once, as the app opens: the photos too old to be sent and the typed orders too old leave the device.
+  useState(
+    () =>
+      heldStore &&
+      void Promise.all([sweepHeld(heldStore, Date.now()), sweepTyped(heldStore, Date.now())]),
+  );
+  /** One person's photos not sent yet, in this company alone. */
+  const heldBy = (who: UserView) =>
+    heldStore && heldPhotos(heldStore, { company: String(code), person: keptBy(who) });
+  /** What one person typed on orders and has not saved, in this company alone. */
+  const typedBy = (who: UserView) =>
+    heldStore &&
+    typedOrders(
+      heldStore,
+      { company: String(code), person: keptBy(who) },
+      { alive: () => device.authId() !== null },
+    );
 
   if (!doc) {
     return (
@@ -312,6 +362,7 @@ function ClientAppBody({
   const { config, pictures } = doc;
   const staffSetupShown = settingsShownOf(doc.shown).staff;
   const pricesShown = settingsShownOf(doc.shown).prices;
+  const stepsShown = settingsShownOf(doc.shown).flow;
   /** What every screen draws of the company: the settings, with its pictures as addresses. */
   const brand: Brand = {
     ...config,
@@ -395,6 +446,9 @@ function ClientAppBody({
     // The device is signed out whether or not the service hears, so it is signed out first and the call
     // goes after (it already holds the handle): a dead network never holds the person at the door.
     void api.signOut().catch(() => undefined);
+    // A session that only ran out keeps them: its person signs in again and sends them.
+    void heldBy(who)?.forget();
+    void typedBy(who)?.forget();
     signedOut(who);
   }
 
@@ -426,10 +480,29 @@ function ClientAppBody({
     onBehind: () => setBehind(true),
     readSettings,
     staffSetupShown,
+    stepsShown,
     languages: config.languages,
     pricesRequired: pricesOn(config),
     stockKept: stockOn(config),
     reconciles: reconcileOn(config),
+    failReasons: config.failReasons,
+    cancelReasons: config.cancelReasons,
+    quantityPicks: quantityPicksOf(config),
+    shop: config.shopPlace && pointOf(config.shopPlace),
+    slip: slipOn(config)
+      ? {
+          name: config.name,
+          logo: brand.logo,
+          address: config.shopPlace?.address,
+          phone: config.deliverySlip?.phone,
+          language: config.defaultLanguage,
+        }
+      : undefined,
+    speaks: speaksToType(config),
+    changesDriver: changesDriver(config),
+    owedLate: owesLate(config),
+    repackOnCorrect: repacksOnCorrect(config),
+    usualPlaces: keepsUsualPlaces(config),
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.
     ...(config.prices === undefined && pricesShown && can(who, 'settings.canEdit')
       ? { choosePrices: (on: boolean) => choosePrices(who, on) }
@@ -441,6 +514,9 @@ function ClientAppBody({
     camera,
     place,
     placeWords,
+    maps,
+    held: heldBy(who),
+    typed: typedBy(who),
     lists: device.listKeep(keptBy(who)),
     columnWidths: device.columnWidths,
     shownColumns: (table) => device.shownColumns(table, keptBy(who)),
@@ -469,6 +545,7 @@ function ClientAppBody({
           <DeliveriesPage {...props} />
         </>
       ),
+      'delivery-sort': <DeliverySortPage {...props} />,
       'driver-day': <DriverDayPage {...props} />,
       delivery: <DeliveryPage {...props} />,
       'delivery-before': <DeliveryPage {...props} />,
@@ -488,7 +565,7 @@ function ClientAppBody({
       'staff-import': <ImportPage {...props} />,
       'staff-names': <StaffNamesPage {...props} />,
       'first-setup': <FirstSetupPage {...props} />,
-      person: <PersonPage {...props} />,
+      person: <PersonPage {...props} methods={methods ?? null} />,
       customers: <ListPage kind="customers" {...props} />,
       products: <ListPage kind="products" {...props} />,
       ...byKind('new', (kind) => <ListPage kind={kind} adding {...props} />),

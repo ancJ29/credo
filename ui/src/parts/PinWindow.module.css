@@ -1,0 +1,43 @@
+/* The map under a pin that stands still in its middle: as tall as a phone's window holds it beside the words and the
+   foot's presses, one height from a tablet up. */
+.frame {
+  position: relative;
+  height: calc(100dvh - 21rem);
+  min-height: 16rem;
+}
+
+@media (--from-tablet) {
+  .frame {
+    height: 26rem;
+  }
+}
+
+.map {
+  width: 100%;
+  height: 100%;
+}
+
+/* The tip of the pin is the middle of the map; a finger goes through it. */
+.pin,
+.wait {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pin {
+  translate: -50% -92%;
+  color: var(--credo-brand-text);
+}
+
+.pin svg {
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.wait {
+  translate: -50% -50%;
+}

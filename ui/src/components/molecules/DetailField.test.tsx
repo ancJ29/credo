@@ -109,4 +109,44 @@ describe('DetailField', () => {
       expect(onPress).toHaveBeenCalledOnce();
     });
   });
+
+  describe('with a pencil', () => {
+    const value = (act?: { words: string; onPress: () => void; pencil?: boolean }) => (
+      <MantineProvider env="test">
+        <DetailField label="Email" value="an@example.vn" act={act} />
+      </MantineProvider>
+    );
+
+    it.each(['wide', 'phone'] as const)(
+      'draws the pencil right beside the value, named by the act’s words, and nothing else of the act (%s)',
+      async (width) => {
+        atWidth(width);
+        const onPress = vi.fn();
+        render(value({ words: 'Change email', onPress, pencil: true }));
+
+        const button = screen.getByRole('button', { name: 'Change email' });
+        const line = screen.getByText('an@example.vn').parentElement!;
+        // in a box of its own one line tall, so the press never makes its line taller than the value
+        expect(button.parentElement!.style.height).toBe('1lh');
+        expect(button.parentElement!.parentElement).toBe(line);
+        // the pencil never leaves its value's line
+        expect(line.style.getPropertyValue('--group-wrap')).toBe('nowrap');
+        expect(button.textContent).toBe('');
+        expect(screen.queryByText('Change email')).toBeNull();
+        await userEvent.click(button);
+        expect(onPress).toHaveBeenCalledOnce();
+      },
+    );
+
+    it('left out, the field is drawn as before it: the same markup, its line wrapping', () => {
+      const onPress = vi.fn();
+      const plain = render(value({ words: 'Change', onPress })).container.innerHTML;
+      document.body.innerHTML = '';
+      const off = render(value({ words: 'Change', onPress, pencil: false })).container.innerHTML;
+      expect(off).toBe(plain);
+      expect(
+        screen.getByText('an@example.vn').parentElement!.style.getPropertyValue('--group-wrap'),
+      ).toBe('wrap');
+    });
+  });
 });

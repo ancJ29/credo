@@ -24,10 +24,10 @@ const heading = (number: string) =>
     name: words.orders.requestTitle.replace('{{number}}', number),
   });
 const statusBox = () => document.querySelector<HTMLElement>('[data-part="status-box"]')!;
+/** A reason a cancel was given. */
+const REASON = 'Customer away';
 /** A number written with its hyphens non-breaking, as the box writes it. */
 const whole = (text: string) => text.replaceAll('-', '\u2011');
-const money = (amount: number) =>
-  words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(amount));
 
 beforeEach(hideByWidthNow);
 
@@ -135,7 +135,13 @@ describe('the status box of a cancelled delivery note', () => {
 
     // a line of a back end that does not say which delivery names nobody, and promises nothing
     const { delivery: _which, ...unnamed } = act('Cô Mai');
-    const drawn = openApp(at(cancelled), { as: LAN, override: reading([unnamed]) });
+    const drawn = openApp(at(cancelled), {
+      as: LAN,
+      override: (spied) => {
+        holdRequests(spied, [{ ...cancelled, cancelReason: REASON }]);
+        spied.orderHistory.mockResolvedValue({ lines: [unnamed] });
+      },
+    });
     await heading(cancelled.number);
     await waitFor(() => expect(drawn.api.orderHistory).toHaveBeenCalled());
     await waitFor(() => expect(statusBox()).toBeTruthy());
@@ -143,11 +149,12 @@ describe('the status box of a cancelled delivery note', () => {
     expect(statusBox().textContent).not.toContain(whole(again));
   });
 
-  it('a person who may not read orders is asked nothing and reads the reason alone', async () => {
-    const drawn = openApp(at(cancelled), {
+  /** The cancelled note with this reason, read by someone who may see deliveries and no order. */
+  const unread = (cancelReason: string | undefined) =>
+    openApp(at(cancelled), {
       as: LAN,
       override: (spied, original) => {
-        holdRequests(spied, [cancelled]);
+        holdRequests(spied, [{ ...cancelled, cancelReason }]);
         spied.me.mockImplementation(async () => {
           const read = await original.me();
           return {
@@ -159,10 +166,21 @@ describe('the status box of a cancelled delivery note', () => {
         });
       },
     });
+
+  it('a person who may not read orders is asked nothing and reads the reason alone', async () => {
+    const drawn = unread(REASON);
     await heading(cancelled.number);
     await waitFor(() => expect(statusBox()).toBeTruthy());
+    expect(statusBox().textContent).toContain(REASON);
     expect(drawn.api.orderHistory).not.toHaveBeenCalled();
     expect(statusBox().textContent).not.toContain(whole(again));
+  });
+
+  it('draws no box where there is no reason and nobody to name: the badge says it', async () => {
+    unread(undefined);
+    await heading(cancelled.number);
+    expect(screen.getByText(words.orders.state.cancelled)).toBeTruthy();
+    expect(statusBox()).toBeNull();
   });
 });
 
@@ -208,7 +226,7 @@ describe('the box of a note at a status the company gave no colour and no icon',
     openApp(at(cancelled), {
       as: LAN,
       override: (spied, original) => {
-        holdRequests(spied, [{ ...cancelled, status: 'dropped' }]);
+        holdRequests(spied, [{ ...cancelled, status: 'dropped', cancelReason: REASON }]);
         spied.listFieldsCopy.mockImplementation(async (version) => {
           const read = await original.listFieldsCopy(version);
           return read.changed ? { ...read, data: { ...read.data, flow } } : read;
@@ -251,18 +269,12 @@ describe('a waiting delivery note’s parts', () => {
     expect(screen.getByText(words.orders.urgent)).toBeTruthy();
   });
 
-  it('shows the note for the driver in the information tab, and nothing where there is none', async () => {
-    const noted = openApp(at(waiting), { as: LAN, override: hold({ note: 'Gọi trước khi giao' }) });
+  it('says no order’s note, which is read on the order', async () => {
+    openApp(at(waiting), { as: LAN, override: hold({ note: 'Gọi trước khi giao' }) });
     await heading(waiting.number);
-    expect(screen.getByText(words.orders.noteForDriver)).toBeTruthy();
-    expect(screen.getByText('Gọi trước khi giao')).toBeTruthy();
-    noted.unmount();
 
-    const bare: Partial<DeliveryRequest> = {};
-    openApp(at(waiting), { as: LAN, override: hold(bare) });
-    await heading(waiting.number);
-    // the demo's own waiting note has no note for its driver
-    expect(screen.queryByText(words.orders.noteForDriver)).toBeNull();
+    expect(screen.queryByText('Gọi trước khi giao')).toBeNull();
+    expect(screen.queryByText(words.orders.note)).toBeNull();
   });
 
   it('writes each line as quantity and unit alone, no price and no amount, for someone who sees no prices', async () => {
@@ -283,12 +295,15 @@ describe('a waiting delivery note’s parts', () => {
     await heading(waiting.number);
     await userEvent.click(screen.getByRole('tab', { name: words.orders.lines }));
 
-    const line = waiting.lines[0];
-    expect(
-      screen.getByText(`${new Intl.NumberFormat('en').format(line.quantity)} ${line.unit}`),
-    ).toBeTruthy();
-    expect(screen.queryByText(money(line.amount!))).toBeNull();
-    expect(screen.queryByText(money(line.price!), { exact: false })).toBeNull();
+    // the table's columns: the good, its unit and its quantity, and none of money
+    const count = (value: number) => new Intl.NumberFormat('en').format(value);
+    const cells = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
+    expect(cells).toEqual(
+      waiting.lines.map((line) => [`${line.code} · ${line.name}`, line.unit, count(line.quantity)]),
+    );
   });
 });
 
@@ -340,11 +355,9 @@ describe('cancelling a note for someone who may not open orders', () => {
     await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
     await userEvent.click(screen.getByRole('button', { name: words.orders.cancelNoteConfirm }));
 
-    expect((await screen.findByRole('status')).textContent).toContain(
-      words.orders.requestCancelled,
-    );
+    expect(await screen.findByText(words.orders.state.cancelled)).toBeTruthy();
     expect(drawn.api.cancelDelivery).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: words.orders.openOrder })).toBeNull();
-    expect(screen.queryByRole('link', { name: words.orders.openOrder })).toBeNull();
+    // the order's number is words to them, never a link
+    expect(screen.queryByRole('link', { name: waiting.order.number })).toBeNull();
   });
 });

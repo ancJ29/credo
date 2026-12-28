@@ -120,7 +120,9 @@ export function settleGoods(
         : 'free';
   const to = goods.pinned(record) ? 'out' : wordAt(status, stored);
   const held = goods.rest(record);
-  const restTo = held.lines.length === 0 ? 'free' : wordAt(held.status, storedRest);
+  // a step the order stood at that the company has since taken off reads as the order's stage, as the way back does
+  const heldAt = statusStages(kinds, config, kind).has(held.status) ? held.status : record.state;
+  const restTo = held.lines.length === 0 ? 'free' : wordAt(heldAt, storedRest);
   const outBefore = (prior?.goodsOut ?? []) as GoodsLine[];
   const outTo = keepsGoods(table) ? goods.out(record) : outBefore;
   const { goods: _word, restGoods: _rest, goodsOut: _out, ...rest } = record;

@@ -1,14 +1,15 @@
 import {
   type CStorageClient,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
+  flowOfLine,
   recordKeys,
   startingConfig,
   withoutGoods,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { DEMO_OWN_LINE } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
-import { readFlow, readFlowHeld, readFlowPart, writeFlow } from './flow';
+import { readFlow, readLineHeld, readLinePart, writeLine } from './flow';
 import { tenantStorage } from './records';
 
 const TENANT = newId();
@@ -28,88 +29,87 @@ function records(held: Record<string, unknown>) {
   return { storage: tenantStorage(storage, TENANT), writes };
 }
 
-describe('A company’s statuses and rules, as a part of the settings record', () => {
+describe('A company’s line of steps, as a part of the settings record', () => {
   it('own-statuses#9: reads the part whole with its version, and the default with none for a company that saved none', async () => {
-    const saved = records({ [key]: { flow: part(DEMO_OWN_STATUSES) } });
-    expect(await readFlowPart(saved.storage)).toEqual({ flow: DEMO_OWN_STATUSES, version: 'V1' });
-    expect(await readFlow(saved.storage)).toEqual(DEMO_OWN_STATUSES);
+    const saved = records({ [key]: { line: part(DEMO_OWN_LINE) } });
+    expect(await readLinePart(saved.storage)).toEqual({ line: DEMO_OWN_LINE, version: 'V1' });
+    expect(await readFlow(saved.storage)).toEqual(flowOfLine(DEMO_OWN_LINE));
     for (const none of [{}, { [key]: {} }]) {
-      expect(await readFlowPart(records(none).storage)).toEqual({
-        flow: DEFAULT_FLOW,
+      expect(await readLinePart(records(none).storage)).toEqual({
+        line: DEFAULT_LINE,
         version: null,
       });
     }
   });
 
-  it('stock-steps#1: a press runs under the statuses without their goods while the company keeps no stock, and under them whole when it keeps it, chose none or holds no settings; the part read for its page stays whole', async () => {
+  it('never reads the old part `flow`: a company holding it alone runs the default', async () => {
+    const { storage } = records({ [key]: { flow: part({ kinds: 'x' }) } });
+
+    expect(await readFlow(storage)).toEqual(flowOfLine(DEFAULT_LINE));
+    expect(await readLineHeld(storage)).toEqual({ line: DEFAULT_LINE, version: null });
+  });
+
+  it('stock-steps#1: a press runs without goods while the company keeps no stock, and with them when it keeps it, chose none or holds no settings; the line read for its page stays whole', async () => {
+    const whole = flowOfLine(DEMO_OWN_LINE);
     const held = (config: unknown) =>
-      records({ [key]: { flow: part(DEMO_OWN_STATUSES), config: part(config) } }).storage;
+      records({ [key]: { line: part(DEMO_OWN_LINE), config: part(config) } }).storage;
     const off = held({ ...startingConfig('Acme'), stock: false });
-    expect(await readFlow(off)).toEqual(withoutGoods(DEMO_OWN_STATUSES));
+    expect(await readFlow(off)).toEqual(withoutGoods(whole));
     expect((await readFlow(off)).kinds.order).not.toHaveProperty('goods');
-    expect((await readFlowPart(off)).flow).toEqual(DEMO_OWN_STATUSES);
-    expect((await readFlowHeld(off)).flow).toEqual(DEMO_OWN_STATUSES);
+    expect((await readLinePart(off)).line).toEqual(DEMO_OWN_LINE);
     for (const config of [{ ...startingConfig('Acme'), stock: true }, startingConfig('Acme')]) {
-      expect(await readFlow(held(config))).toEqual(DEMO_OWN_STATUSES);
+      expect(await readFlow(held(config))).toEqual(whole);
     }
-    expect(await readFlow(records({ [key]: { flow: part(DEMO_OWN_STATUSES) } }).storage)).toEqual(
-      DEMO_OWN_STATUSES,
+    expect(await readFlow(records({ [key]: { line: part(DEMO_OWN_LINE) } }).storage)).toEqual(
+      whole,
     );
   });
 
-  it('own-statuses#9: writes the whole config over the version given, and nothing over another', async () => {
-    const { storage, writes } = records({ [key]: { flow: part(DEFAULT_FLOW) } });
-    expect(await writeFlow(storage, DEMO_OWN_STATUSES, 'old')).toBe('moved');
+  it('own-statuses#9: writes the whole line over the version given, and nothing over another', async () => {
+    const { storage, writes } = records({ [key]: { line: part(DEFAULT_LINE) } });
+    expect(await writeLine(storage, DEMO_OWN_LINE, 'old')).toBe('moved');
     expect(writes).toEqual([]);
-    const saved = await writeFlow(storage, DEMO_OWN_STATUSES, 'V1');
+    const saved = await writeLine(storage, DEMO_OWN_LINE, 'V1');
     expect(saved).toEqual({ version: expect.any(String) as string });
     expect(writes).toEqual([
       {
         key,
-        data: { flow: { v: (saved as { version: string }).version, record: DEMO_OWN_STATUSES } },
+        data: { line: { v: (saved as { version: string }).version, record: DEMO_OWN_LINE } },
         tag: `t-${key}`,
       },
     ]);
   });
 
   it('own-statuses#9: is a fault naming the part when the part does not parse or the check refuses it, never the default', async () => {
-    const loop = {
-      ...DEFAULT_FLOW,
-      rules: [
-        ...DEFAULT_FLOW.rules,
-        {
-          key: 'x',
-          when: { kind: 'order', status: 'nope' },
-          then: { link: 'request', status: 'waiting' },
-        },
-      ],
-    };
     for (const [bad, fault] of [
-      [{ kinds: 'x', rules: [] }, 'the statuses and rules do not parse'],
-      [loop, 'the statuses and rules are refused: unknown-status'],
+      [{ steps: 'x' }, 'the line of steps does not parse'],
+      [
+        { steps: [], stock: { hold: 'packed', out: 'delivered' } },
+        'the line of steps is refused: hold',
+      ],
     ] as const) {
-      const { storage } = records({ [key]: { flow: part(bad) } });
-      await expect(readFlowPart(storage)).rejects.toThrow(fault);
+      const { storage } = records({ [key]: { line: part(bad) } });
+      await expect(readLinePart(storage)).rejects.toThrow(fault);
     }
   });
 
-  it('own-statuses#9: judges what is stored by its meaning: a field this version does not know is kept and the config runs', async () => {
-    const later = { ...DEMO_OWN_STATUSES, later: 'a field a later version adds' };
-    const { storage } = records({ [key]: { flow: part(later) } });
+  it('own-statuses#9: judges what is stored by its meaning: a field this version does not know is kept and the line runs', async () => {
+    const later = { ...DEMO_OWN_LINE, later: 'a field a later version adds' };
+    const { storage } = records({ [key]: { line: part(later) } });
 
-    expect(await readFlow(storage)).toEqual(later);
-    expect(await readFlowHeld(storage)).toEqual({ flow: later, version: 'V1' });
+    expect(await readFlow(storage)).toEqual(flowOfLine(DEMO_OWN_LINE));
+    expect(await readLineHeld(storage)).toEqual({ line: later, version: 'V1' });
   });
 
-  it('own-statuses#9: gives the config held as it is where the check refuses it, with its problem, and the default where none is held', async () => {
-    const refused = { kinds: {}, rules: [] };
-    const { storage } = records({ [key]: { flow: part(refused) } });
+  it('own-statuses#9: gives the line held as it is where the check refuses it, with its problem, and the default where none is held', async () => {
+    const refused = { steps: [], stock: { hold: null, out: 'left' } };
+    const { storage } = records({ [key]: { line: part(refused) } });
 
-    expect(await readFlowHeld(storage)).toEqual({
-      flow: refused,
+    expect(await readLineHeld(storage)).toEqual({
+      line: refused,
       version: 'V1',
-      problem: expect.stringContaining('unentered') as string,
+      problem: 'out at left',
     });
-    expect(await readFlowHeld(records({}).storage)).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await readLineHeld(records({}).storage)).toEqual({ line: DEFAULT_LINE, version: null });
   });
 });

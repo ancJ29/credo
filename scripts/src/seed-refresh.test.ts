@@ -89,15 +89,17 @@ describe('seed --refresh', () => {
 
     const checked = await run(state, LOCAL, [...argv, '--check']);
     expect(checked.out).toContain('would change the department Nhân viên: rights');
-    expect(checked.out).toContain('would change kh-001 Old name: name, phone, address, mapUrl');
+    expect(checked.out).toContain(
+      'would change kh-001 Old name: name, phone, address, lat, lng, mapUrl',
+    );
     expect(writes(state.calls)).toEqual([]);
 
     const { status, out } = await run(state, LOCAL, argv);
     expect(status).toBe(0);
     expect(out.filter((line) => line.startsWith('changed '))).toEqual([
       'changed the department Nhân viên: rights',
-      'changed kh-001 Old name: name, phone, address, mapUrl',
-      `changed ${fifth.code} ${fifth.name}: addresses`,
+      'changed kh-001 Old name: name, phone, address, lat, lng, mapUrl',
+      `changed ${fifth.code} ${fifth.name}: usualPlace, addresses`,
       `changed ${sixth.code} ${sixth.name}: addresses`,
       `changed ${jacket.code} ${jacket.name}: unit`,
       `changed ${second.code} Other name: name`,
@@ -112,6 +114,11 @@ describe('seed --refresh', () => {
       mine,
     ]);
     expect(state.customers[2].extra.addresses).toEqual(sixth.extra.addresses);
+    // the address the person typed keeps its id, and that id is the usual one
+    const [held] = state.customers[1].extra.addresses as { id: string }[];
+    expect(held.id).not.toBe(place.id);
+    expect(state.customers[1].extra.usualPlace).toBe(held.id);
+    expect(state.customers[2].extra.usualPlace).toBe(sixth.extra.usualPlace);
     expect(state.customers[3]).toEqual(own);
     expect(state.products[1]).not.toHaveProperty('price');
     expect(state.products[0]).toMatchObject({ unit: jacket.unit, price: 5 });
@@ -262,9 +269,13 @@ describe('seed --refresh', () => {
         address: string;
         mapUrl: string;
       }[];
-      const given = await call('POST', orderRoutes.confirm(order.record.id), {
-        id: newFiledId('deliveries', day, newId()),
+      const confirmed = await call('POST', orderRoutes.confirm(order.record.id), {
         version: order.v,
+      });
+      expect(confirmed.statusCode, confirmed.body).toBe(200);
+      const given = await call('POST', orderRoutes.send(order.record.id), {
+        id: newFiledId('deliveries', day, newId()),
+        version: savedOrderSchema.parse(confirmed.json()).v,
         driverId: driver.id,
         day: order.record.day,
         place: { address: nhaXe.address, mapUrl: nhaXe.mapUrl },

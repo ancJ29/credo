@@ -57,10 +57,13 @@ function target(
   dictionary: unknown,
 ): { selector: string; name: string; within: string | undefined; kind: string } {
   if ('press' in step) {
+    const fill = { ...step.with };
+    for (const [name, key] of Object.entries(step.keys ?? {})) {
+      fill[name] = wordsFor(dictionary, key);
+    }
     return {
       selector: step.link ? 'a[href]' : PRESSED,
-      name:
-        (step.text ? step.press : wordsFor(dictionary, step.press, step.with)) + (step.after ?? ''),
+      name: (step.text ? step.press : wordsFor(dictionary, step.press, fill)) + (step.after ?? ''),
       within: step.within === undefined ? undefined : wordsFor(dictionary, step.within),
       kind: 'button, link or choice',
     };

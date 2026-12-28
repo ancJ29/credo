@@ -3,8 +3,9 @@ import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { named } from '../../../tests/choose';
+import { changeRequests } from '../../../tests/deliveries';
 import { openApp, type Spied } from '../../../tests/open';
-import { pressMenuAct } from '../../../tests/orderMenu';
 import { changeOrders } from '../../../tests/orders';
 import { typeDay } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
@@ -40,7 +41,8 @@ describe('an order’s page says nothing where no step is left', () => {
     atWidth('wide');
     open(sent.id, override);
     await heading(sent.number);
-    await screen.findByRole('tab', { name: words.orders.tabInfo });
+    // from 768 the facts stand in one card and the tabs start at the goods
+    await screen.findByRole('tab', { name: words.orders.lines });
 
     expect(screen.queryByRole('note')).toBeNull();
   });
@@ -50,13 +52,14 @@ describe('the goods of a draft below 1200', () => {
   const headed = async () =>
     (await screen.findAllByRole('columnheader')).map((one) => one.textContent);
 
-  it('stand the unit under the name, with no column of its own, on a tablet', async () => {
+  it('stand the unit with the quantity, with no column of its own, on a tablet', async () => {
     atWidth('rows');
     open(draft.id);
     await heading(draft.number);
 
     expect(await headed()).not.toContain(words.orders.unit);
-    expect(screen.getAllByText(draft.lines[0].unit).length).toBeGreaterThan(0);
+    const { quantity, unit } = draft.lines[0];
+    expect(screen.getAllByRole('cell', { name: `${quantity} ${unit}` }).length).toBeGreaterThan(0);
   });
 
   it('keep the unit’s column from 1200', async () => {
@@ -76,7 +79,7 @@ describe('an order’s delivery block', () => {
   const drawn = async (id: string, override?: ReturnType<typeof as>) => {
     atWidth('phone');
     open(id, override);
-    await screen.findByRole('button', { name: words.orders.daysTitle });
+    await screen.findByRole('tabpanel');
   };
   const cancelled = (reason?: string) =>
     as(sent.id, (record) => ({
@@ -98,22 +101,24 @@ describe('an order’s delivery block', () => {
     expect(block()).toBeNull();
   });
 
-  it('is drawn on a cancelled order that has a reason, which it says', async () => {
+  it('is not drawn on a cancelled order that has a reason, which stands under the head at once', async () => {
     await drawn(sent.id, cancelled('Khách đổi ý'));
 
-    await user.click(block()!);
+    expect(block()).toBeNull();
     expect(
       await screen.findByText(words.orders.cancelledWhy.replace('{{reason}}', 'Khách đổi ý')),
     ).toBeTruthy();
   });
 
-  it('says on its folded line that no note is made, for a confirmed order with none', async () => {
+  it('says that no note is made under its name, no fold, for a confirmed order with none', async () => {
     await drawn(
       sent.id,
       as(sent.id, (record) => ({ ...record, request: null, confirmedOn: DEMO_TODAY })),
     );
 
-    expect(lineOf(block()!)).toBe(words.orders.noRequest);
+    expect(block()).toBeNull();
+    const fields = screen.getAllByText(words.orders.sentTitle).map((one) => one.parentElement!);
+    expect(fields.some((field) => field.textContent.includes(words.orders.noRequest))).toBe(true);
   });
 
   it('keeps the driver and the day on the folded line of a sent order', async () => {
@@ -124,13 +129,17 @@ describe('an order’s delivery block', () => {
 });
 
 describe('the window that moves the delivery’s day', () => {
+  /** The pencil beside the delivery's day, in view at every width. */
+  const pressPencil = async () => {
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
+  };
   it.each(['wide', 'phone'] as const)(
     'holds the one box, with no heading of its own, its calendar shut until a press (%s)',
     async (width) => {
       atWidth(width);
       open(sent.id);
       await heading(sent.number);
-      await pressMenuAct(user, words.orders.moveDay);
+      await pressPencil();
       const window_ = within(await screen.findByRole('dialog', { name: words.orders.moveDay }));
       const box = await window_.findByLabelText(new RegExp(`^${words.orders.moveDayLabel}`));
 
@@ -141,9 +150,14 @@ describe('the window that moves the delivery’s day', () => {
       expect(document.activeElement).not.toBe(box);
       expect(screen.queryByRole('table', { name: /./ })).toBeNull();
       expect(document.querySelector('.mantine-DateInput-calendarHeader')).toBeNull();
+      const sheet = () => screen.queryByRole('dialog', { name: named(words.orders.moveDayLabel) });
+      expect(sheet()).toBeNull();
 
       await user.click(box);
-      expect(document.querySelector('.mantine-DateInput-calendarHeader')).not.toBeNull();
+      // from 768 the box's own calendar; on a phone the days' sheet, which the press opens
+      if (width === 'wide')
+        expect(document.querySelector('.mantine-DateInput-calendarHeader')).not.toBeNull();
+      else expect(sheet()).not.toBeNull();
     },
   );
 
@@ -151,7 +165,7 @@ describe('the window that moves the delivery’s day', () => {
     atWidth('wide');
     const { api } = open(sent.id);
     await heading(sent.number);
-    await pressMenuAct(user, words.orders.moveDay);
+    await pressPencil();
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
@@ -162,7 +176,7 @@ describe('the window that moves the delivery’s day', () => {
     typeDay(box, addDays(sent.request!.day, 2));
     // a key that is not Enter, and Enter anywhere but in the box (the press answers its own), ask nothing
     fireEvent.keyDown(box, { key: 'Tab' });
-    fireEvent.keyDown(screen.getByRole('button', { name: words.orders.moveDaySubmit }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: words.parts.save }), {
       key: 'Enter',
     });
     expect(api.moveDelivery).not.toHaveBeenCalled();
@@ -176,13 +190,22 @@ describe('the window that moves the delivery’s day', () => {
 describe('the customer’s card of an order’s head', () => {
   it('reads the phone the one way every screen does', async () => {
     atWidth('wide');
-    open(
-      sent.id,
-      as(sent.id, (record) => ({
-        ...record,
-        customer: { ...record.customer, extra: { phone: '0908 220 006' } },
-      })),
-    );
+    const extra = { phone: '0908 220 006' };
+    // the card draws the live delivery's copy of the customer: both copies hold the number as typed
+    openApp(`/orders/${sent.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: (spied, original) => {
+        changeRequests(spied, original, (one) => ({
+          ...one,
+          customer: { ...one.customer, extra },
+        }));
+        as(sent.id, (record) => ({ ...record, customer: { ...record.customer, extra } }))(
+          spied,
+          original,
+        );
+      },
+    });
     await heading(sent.number);
 
     expect(await screen.findByText('0908-220-006')).toBeTruthy();

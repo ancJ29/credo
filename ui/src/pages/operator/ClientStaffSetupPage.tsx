@@ -1,4 +1,4 @@
-import type { ClientStaffSetupReply, SaveStaffSetupRequest } from '@credo/shared';
+import { type ClientStaffSetupReply, type SaveStaffSetupRequest, UNIT_HELD } from '@credo/shared';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
@@ -57,7 +57,12 @@ function ClientStaffSetupForm({
     }
   }
 
-  const failed = save.outcome?.kind === 'refused' ? 'refused' : 'failed';
+  const failed =
+    save.outcome?.kind !== 'refused'
+      ? 'failed'
+      : save.detail === UNIT_HELD
+        ? 'unitHeld'
+        : 'refused';
   return (
     <StaffForm
       key={doc.version}
@@ -69,6 +74,7 @@ function ClientStaffSetupForm({
         back: { href: companyAddress(client.code), children: client.name },
       }}
       credoLine={false}
+      stepsSet={doc.stepsSet}
       lead={
         <SettingsSection title={t('setup.extraTitle')} split>
           <MenuGroup framed={false} last>

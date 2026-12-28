@@ -134,9 +134,13 @@ async function twoCompanies() {
     });
     expect(made.statusCode).toBe(201);
     const draft = savedOrderSchema.parse(made.json());
-    const sent = await alpha.send('POST', orderRoutes.confirm(draft.record.id), {
-      id: newFiledId('deliveries', DAY, newId()),
+    const confirmed = await alpha.send('POST', orderRoutes.confirm(draft.record.id), {
       version: draft.v,
+    });
+    expect(confirmed.statusCode).toBe(200);
+    const sent = await alpha.send('POST', orderRoutes.send(draft.record.id), {
+      id: newFiledId('deliveries', DAY, newId()),
+      version: savedOrderSchema.parse(confirmed.json()).v,
       driverId: to.id,
       day: DAY,
     });
@@ -278,7 +282,7 @@ describe('Deliveries: a second company cannot reach the first one’s', () => {
     expect(other.statusCode).toBe(404);
   });
 
-  it('answers 404 to company beta reading the photo of a delivered request of its own that has none, though alpha’s request has the same id and a photo', async () => {
+  it('gives company beta no photo reading the photo of a delivered request of its own that has none, though alpha’s request has the same id and a photo', async () => {
     const w = await twoCompanies();
     const id = w.delivered.record.id;
     // The request is found under beta's key, so only the photo's own key can send beta to alpha's.
@@ -289,7 +293,8 @@ describe('Deliveries: a second company cannot reach the first one’s', () => {
     const photo = await w.beta.get(deliveryRoutes.photo(id));
 
     expect(own.records.some(({ record }) => record.id === id)).toBe(true);
-    expect(photo.statusCode).toBe(404);
+    expect(photo.statusCode).toBe(200);
+    expect(photo.json()).toEqual({ photos: [] });
   });
 
   it('answers 404 to company beta cancelling company alpha’s request, and writes nothing', async () => {

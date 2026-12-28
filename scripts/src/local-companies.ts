@@ -29,12 +29,13 @@ import {
 import { DEMO_KINDS, demoKindOf } from '@credo/shared/demo-kinds';
 import { z } from 'zod';
 import { makeDays } from './days-make';
+import type { daysPace } from './days-pace';
 import type { PhotoSink } from './running/photo-store';
 import { runSeed } from './seed';
 
 /** The first password of each shop's root on `pnpm local`, the same on every run: a person can
- * remember and type it, and it meets the app's rule (`passwordIsValid`). Local alone: `pnpm stack`
- * and the walks make a new one. */
+ * remember and type it, and it meets the app's rule (`passwordIsValid`). For a shop alone, on a stack
+ * of this machine: the demo company of `pnpm stack` and the walks has a new one each run. */
 export const LOCAL_ROOT_PASSWORD = 'Demo1234!';
 
 /** One shop of the file: a company's settings, and the kind of data it is filled with as it is made, if any; nothing reads which
@@ -167,11 +168,15 @@ async function removeShop(storage: CStorageClient, shop: Shop) {
 
 /**
  * One shop made as the operator's create makes a company, but with every section of its Settings open,
- * no first setup, the email sign-in on where the owner has an email, and the root's password the local
+ * no first setup unless `firstSetup` leaves it open, the email sign-in on where the owner has an email, and the root's password the local
  * one. `held` where the code is taken: nothing is written. A failure after the create removes the
  * company and is passed on.
  */
-async function makeShop(storage: CStorageClient, shop: Shop): Promise<{ id: string } | 'held'> {
+export async function makeShop(
+  storage: CStorageClient,
+  shop: Shop,
+  { firstSetup = false } = {},
+): Promise<{ id: string } | 'held'> {
   const { code, name, markLetters, owner } = shop;
   const made = await createClient(storage, {
     ...STARTING_COMPANY,
@@ -181,7 +186,7 @@ async function makeShop(storage: CStorageClient, shop: Shop): Promise<{ id: stri
     methods: { ...STARTING_COMPANY.methods, email: owner.email !== undefined },
     settings: { ...STARTING_COMPANY.settings, ...(markLetters !== undefined && { markLetters }) },
     shown: undefined,
-    firstSetup: false,
+    firstSetup,
     owner: { name: owner.name },
   });
   if (made === 'taken') return 'held';
@@ -199,20 +204,22 @@ async function makeShop(storage: CStorageClient, shop: Shop): Promise<{ id: stri
 }
 
 /**
- * Fills a shop just made with its kind's data, by `pnpm seed` itself against the copy's own address: every area, each person added
- * signing in with the local password. The keeper answers its questions; only what went wrong is kept of what it says. Returns
+ * Fills a shop just made with its kind's data, by `pnpm seed` itself against the copy's own address: every area, or the `only`
+ * named, each person added signing in with the local password. The keeper answers its questions; only what went wrong is kept of what it says. Returns
  * what to add to the shop's line, or the one line of a fill that failed, with the command that does it by hand.
  */
-async function fillShop(
+export async function fillShop(
   { code, name }: Shop,
   kind: string,
   origin: string,
+  only?: readonly string[],
 ): Promise<{ filled: string } | { failed: string }> {
   const errors: string[] = [];
-  let areas: string[] = [];
+  let areas: string[] = [...(only ?? [])];
   let status: number;
+  const named = only ? ['--areas', only.join(',')] : [];
   try {
-    status = await runSeed(['--kind', kind, '--same-password'], {
+    status = await runSeed(['--kind', kind, '--same-password', ...named], {
       out: () => undefined,
       err: (line) => errors.push(line),
       ask: (question) => Promise.resolve(question.includes('address') ? origin : code),
@@ -235,13 +242,18 @@ async function fillShop(
 }
 
 /** What the days of a shop's kind are made with: the audit service the product writes its log to, and where the pictures go. */
-export type DaysSink = { activity: ActivityClient; photos: PhotoSink };
+export type DaysSink = {
+  activity: ActivityClient;
+  photos: PhotoSink;
+  /** Told where the days stand after each act (`makeDays`); the local copy's own start gives none. */
+  watch?: ReturnType<typeof daysPace>;
+};
 
 /**
  * Gives a shop just filled the days of its kind (`makeDays`), where the kind has any. Returns what its line says of them, or
  * the one line of days that stopped part way, the shop staying as far as it got.
  */
-async function daysOfShop(
+export async function daysOfShop(
   storage: CStorageClient,
   { code, name }: Shop,
   kind: string,

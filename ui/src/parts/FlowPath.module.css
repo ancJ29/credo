@@ -1,4 +1,4 @@
-/* A kind's path: a numbered dot a step, a line joining them, the exits under a dashed line. No colour is written here: the line is the frame's border, the dot a themed icon. */
+/* A company's line: a numbered dot a step, a line joining them, the cancel under a dashed line. No colour is written here: the line is the frame's border, the dot a themed icon. */
 .path {
   list-style: none;
   margin: 0;
@@ -32,15 +32,6 @@
   padding-bottom: 0;
 }
 
-/* The "+" between two steps: a small ring on the line, no number. */
-.item[data-add='true'] {
-  padding-bottom: var(--mantine-spacing-xs);
-}
-
-.item[data-add='true']::before {
-  top: 0;
-}
-
 .dot {
   position: relative;
   z-index: 1;
@@ -63,7 +54,7 @@
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
 }
 
-/* What stands at the end of the line (the button's preview, the colour picker, the new mark, the pencil) keeps to the right edge, and wraps under the status on a narrow card. */
+/* What stands at the end of the line (the button's preview, the pencil) keeps to the right edge, and wraps under the status on a narrow card. */
 .aside {
   margin-inline-start: auto;
   display: flex;
@@ -79,26 +70,6 @@
   pointer-events: none;
 }
 
-/* The kinds' cards in a row: the first (the main kind) takes the room, the others a narrower share; they wrap on a narrow screen. */
-.cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mantine-spacing-lg);
-  align-items: flex-start;
-}
-
-.cards > * {
-  min-width: 0;
-}
-
-.cards > :first-child {
-  flex: 999 1 calc(var(--credo-size-flow-main) * var(--credo-scale, 1));
-}
-
-.cards > :not(:first-child) {
-  flex: 1 1 calc(var(--credo-size-flow-side) * var(--credo-scale, 1));
-}
-
 .goods {
   border: var(--credo-px-1) solid var(--credo-border);
   border-radius: var(--mantine-radius-sm);
@@ -106,43 +77,9 @@
   white-space: nowrap;
 }
 
-.open {
-  border: var(--credo-px-1) solid var(--credo-border);
-  border-radius: var(--mantine-radius-md);
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm) var(--mantine-spacing-sm);
-}
-
 /* The first exit stands under a dashed line, apart from the path. */
 .exits {
   border-top: var(--credo-px-1) dashed var(--credo-border);
   margin-top: var(--mantine-spacing-sm);
   padding-top: var(--mantine-spacing-sm);
-}
-
-.foot {
-  background: var(--credo-surface-sunken);
-  border-radius: var(--mantine-radius-md);
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-  margin-top: var(--mantine-spacing-md);
-}
-
-.inline {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--credo-px-4) * var(--credo-scale, 1));
-  vertical-align: middle;
-}
-
-/* The "+" on the line: a small round ring of 20 px in the brand's colour on the page's ground, so the line does not pass through it, inside a press that keeps its own size and has no frame. */
-.ring {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: calc(var(--credo-px-20) * var(--credo-scale, 1));
-  height: calc(var(--credo-px-20) * var(--credo-scale, 1));
-  flex: none;
-  border-radius: 50%;
-  border: var(--credo-px-1) solid var(--credo-brand-line);
-  background: var(--credo-surface);
-  color: var(--credo-brand-text);
 }

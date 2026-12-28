@@ -1,0 +1,30 @@
+info:
+  name: Change a delivery's own fields
+  type: http
+  seq: 15
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deliveries/:id/fields"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{deliveryId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "extra": {} }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The values of the company's own fields on a delivery note waiting or delivered, whole, over the version read, by whoever may edit orders. The values it holds already are no write.
+  A cancelled note, or a version that moved, is a 409 holding it as it is now.

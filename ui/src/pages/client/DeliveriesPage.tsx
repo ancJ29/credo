@@ -6,13 +6,16 @@ import {
   driverDay,
   isWalkIn,
   type Language,
+  mayArrange,
   phoneShown,
-  toCollectOf,
 } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Box, Group, Stack, Text } from '@mantine/core';
+import { everyChoices } from '../../listChoices';
+import { departmentOf } from '../../staffNames';
+import { PageState } from '../../components/organisms/PageState';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { MOST_DAYS, together, useCopy } from '../../copies';
 import { shownDay } from '../../day';
 import { customerCodeNow, useCodesNow } from '../../codeNow';
@@ -20,9 +23,8 @@ import { seesCollect, seesPrices, useDeliveriesFor, useStaff } from '../../sees'
 import { NotesCard, sortedNotes } from '../../parts/NotesCard';
 import { NotesDay, openDayBox } from '../../parts/NotesDay';
 import { Loaded } from '../../frame/Loaded';
-import { useCollectWords } from '../../number';
+import { useCollectWords, toCollectShown } from '../../number';
 import type { PageProps } from '../../page';
-import { Caption } from '../../components/atoms/Caption';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -30,7 +32,7 @@ import { TitleRow } from '../../components/molecules/TitleRow';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 import { useMatches } from '../../useMatches';
-import { TYPE, WIDE_QUERY } from '../../design-system/tokens';
+import { ICON_SIZES, TYPE, WIDE_QUERY } from '../../design-system/tokens';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { useStateWord, useStatusWords } from '../../flow';
@@ -51,10 +53,18 @@ import {
   DAY_KEY,
   deliveriesAddress,
   DeliveryTable,
+  sortAddress,
   TO_KEY,
   useDeliveryQuick,
   useDeliveryRow,
 } from '../../parts/DayDeliveries';
+import { useNoteFields } from '../../parts/NoteOwn';
+import { useStops } from '../../stops';
+import { LeadingLine, RoundLine } from '../../parts/RoundLine';
+import { useDriverDayChange, useMayChangeDriver, waitingOf } from '../../parts/DriverChange';
+import { usePresses } from '../../presses';
+import { IconArrowsSort, IconPrinter, IconTruckDelivery } from '@tabler/icons-react';
+import { useSlips } from '../../useSlips';
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
  * it, else the request's own day. */
@@ -86,6 +96,7 @@ const withTotal = (before: readonly Cell[], collects: boolean): Cell[] => [
  * that it is reconciled and the gap) and each request a row with its total and state. */
 export function DeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const collectWords = useCollectWords();
   // The sum a delivery collects is drawn to whoever delivers or sees prices.
   const seesSum = seesCollect(page.user);
@@ -114,6 +125,8 @@ export function DeliveriesPage(page: PageProps) {
     enabled: readsCloses,
   });
   const rows = copy.data?.records.map(({ record }) => record) ?? [];
+  // Over every note read, never the narrowed ones: the numbers are the driver's own.
+  const stops = useStops(page, rows);
   // A sum is drawn where some note holds a total: a company that typed no price sees no money on its notes.
   const collects = seesSum && rows.some((row) => row.total !== undefined);
   // A copy held from before the company stopped reconciling is not drawn.
@@ -128,7 +141,10 @@ export function DeliveriesPage(page: PageProps) {
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
   const colourOf = (request: DeliveryRequest) => words.colourOf('request', request);
   const iconOf = (request: DeliveryRequest) => words.iconOf('request', request);
+  const noteFields = useNoteFields(page);
   const quick = useDeliveryQuick(rows, codes, {
+    user: page.user,
+    fields: noteFields,
     word: wordOf,
     colour: colourOf,
     icon: iconOf,
@@ -156,6 +172,19 @@ export function DeliveriesPage(page: PageProps) {
     },
   );
   const filters = noteBarFilters(criteria, choices, t, state.narrow);
+  /** A driver's department's colour, as the staff's list draws the person. */
+  const slotOfDriver = (id: string) => {
+    const person = staff.data?.people.find(({ employee }) => employee.id === id)?.employee;
+    return person && (departmentOf(person.department, staff.data!.setup.departments)?.slot ?? null);
+  };
+  // What the phone's drawer offers while its draft names other days.
+  const every = everyChoices({
+    customers: customers.data,
+    staff: staff.data,
+    drivers: rows.map(({ driver }) => driver),
+    chosen: criteria.driver,
+    walkIn: t('orders.walkIn'),
+  });
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
   // A day known to hold no note has nothing to search or filter, unless something narrows it already (a link's): then the bar stays to clear it. Until every day is read it is drawn, so it never comes and goes.
@@ -172,6 +201,7 @@ export function DeliveriesPage(page: PageProps) {
     phone,
     narrowed,
     alsoCleared: DELIVERY_CLEARED,
+    filtered,
   });
   // Every typed word among a note's number, its order's number, its customer's code (the kept one and today's), name, phone and address, its driver and its state's word.
   const typed = rows.filter((note) => {
@@ -202,6 +232,31 @@ export function DeliveriesPage(page: PageProps) {
     }))
     .filter(({ rows: mine }) => mine.length > 0);
   const drivers = [...new Map(kept.map((row) => [row.driver.id, row.driver])).values()];
+  /** Every note of one driver on the days read, narrowed or not. */
+  const notesOf = (id: string) => rows.filter((row) => row.driver.id === id);
+  // The one way into the sort mode, whatever the list shows. It carries only what the person chose: a day of the
+  // address and a driver of the filter.
+  const sorts = stops !== null && mayArrange(page.user);
+  const sortPress = sorts && (
+    <ActionButton
+      meaning="other"
+      icon={<IconArrowsSort size={ICON_SIZES.button} aria-hidden />}
+      wide={phone}
+      to={sortAddress(criteria.driver || undefined, asked.success && !inRange ? day : undefined)}
+    >
+      {t('stops.sort')}
+    </ActionButton>
+  );
+  // The first order changed on the sort page and not saved, from today on: its key is `driver/day`.
+  const [unsaved] = Object.keys((sorts && page.lists?.read('roundDrafts')) || {})
+    .map((key) => key.split('/') as [string, string])
+    .filter(([, on]) => on >= page.today())
+    .sort(([, a], [, b]) => a.localeCompare(b));
+  const unsavedLine = unsaved && (
+    <LeadingLine onClick={() => void navigate(sortAddress(...unsaved))}>
+      {t('stops.unsavedList')}
+    </LeadingLine>
+  );
 
   const control = (
     <NotesDay
@@ -227,27 +282,59 @@ export function DeliveriesPage(page: PageProps) {
     />
   );
 
-  /** A day's heading on a phone: its date, and how many notes it shows once every day is read. */
+  // With a round, the sort mode's press stands beside the day box from a tablet up.
+  const daysAndPress = stops ? (
+    // One row at every width from a tablet up: below a computer's the day box gives way to the press, never the press to it.
+    <Group gap="sm" align="flex-start" wrap="nowrap">
+      <Box flex={wide ? '0 0 auto' : '1 1 60%'} miw={0}>
+        {control}
+      </Box>
+      {!phone && sortPress && <Box flex={wide ? '0 0 auto' : '0 1 auto'}>{sortPress}</Box>}
+    </Group>
+  ) : (
+    control
+  );
+
+  const presses = usePresses(page);
+  const mayChangeDriver = useMayChangeDriver(page, presses);
+  const driverChange = useDriverDayChange(page, presses.page, {
+    day,
+    notes: rows,
+    sorts: sorts === true,
+  });
+
+  const slips = useSlips(page, codes);
+  /** Every note of a driver's day still waiting, in the order driven, whatever narrows the list: what their slips are printed of. */
+  const slipNotes = (id: string) => {
+    const byRank = sortedNotes(
+      notesOf(id).filter((note) => note.state === 'waiting'),
+      page.today(),
+    );
+    return stops ? stops.sort(byRank) : byRank;
+  };
+
+  /** A day's heading on a phone: its date, and how many notes it shows once every day is read; no count of none. */
   const headingOf = (one: string, count: number) =>
-    made.whole ? `${shownDay(one, language)} · ${count}` : shownDay(one, language);
+    made.whole && count > 0 ? `${shownDay(one, language)} · ${count}` : shownDay(one, language);
   const notes =
     rows.length === 0 ? (
       // Until every day is read the day may hold requests made earlier: no "there is none" before.
-      made.whole &&
-      (inRange ? (
-        <Caption>{t('orders.noRequestsDays')}</Caption>
-      ) : (
-        <Stack gap="sm" align="flex-start">
-          <Text>{t('orders.noNotes')}</Text>
-          <ActionButton meaning="other" onClick={phone ? openFilter : openDayBox}>
-            {t('orders.pickOtherDay')}
-          </ActionButton>
-        </Stack>
-      ))
+      made.whole && (
+        <PageState
+          state="empty"
+          title={t(inRange ? 'orders.noRequestsDays' : 'orders.noNotes')}
+          add={
+            <ActionButton meaning="other" onClick={phone ? openFilter : openDayBox}>
+              {t('orders.pickOtherDay')}
+            </ActionButton>
+          }
+        />
+      )
     ) : kept.length === 0 ? (
       narrowing.noMatch
     ) : inRange ? (
-      phone ? (
+      // Below a computer's width the days are rows, as one day is: the table needs more than a tablet holds.
+      !wide ? (
         <GroupedList
           groups={keptDayRows.map(({ day: one, rows: mine }) => ({
             key: one,
@@ -255,7 +342,7 @@ export function DeliveriesPage(page: PageProps) {
             rows: mine.map((request) =>
               rowOf(
                 request,
-                [collects ? collectWords(toCollectOf(request)) : undefined, request.driver.name],
+                [collects ? collectWords(toCollectShown(request)) : undefined, request.driver.name],
                 { state: true },
               ),
             ),
@@ -265,6 +352,7 @@ export function DeliveriesPage(page: PageProps) {
         keptDayRows.map(({ day: one, rows: mine }) => (
           <SectionCard key={one} record title={shownDay(one, language)}>
             <DeliveryTable
+              user={page.user}
               requests={mine}
               word={wordOf}
               colour={colourOf}
@@ -281,20 +369,63 @@ export function DeliveriesPage(page: PageProps) {
     ) : (
       <Stack gap="md">
         {drivers.map((driver) => {
-          const mine = sortedNotes(
+          const byRank = sortedNotes(
             kept.filter((row) => row.driver.id === driver.id),
             page.today(),
           );
+          const mine = stops ? stops.sort(byRank) : byRank;
           const figures = driverDay(rows, driver.id);
           // The one rule for a driver's sum: some delivered note holds a total (`driverDay`).
           const driverCollects = seesSum && figures.collects;
           const closed = closedDays.find((one) => one.driver.id === driver.id);
+          const parcels = slips.may && made.whole ? slipNotes(driver.id) : [];
           return (
             <NotesCard
               key={driver.id}
+              // no count would be true until every day is read
+              acts={[
+                ...(mayChangeDriver && made.whole && waitingOf(rows, driver.id).length > 0
+                  ? [
+                      {
+                        label: t('driverChange.day'),
+                        icon: <IconTruckDelivery size={ICON_SIZES.field} />,
+                        onClick: () => driverChange.ask(driver),
+                      },
+                    ]
+                  : []),
+                ...(parcels.length > 0
+                  ? [
+                      {
+                        label: t(parcels.length === 1 ? 'slip.printOne' : 'slip.printMany', {
+                          count: parcels.length,
+                        }),
+                        icon: <IconPrinter size={ICON_SIZES.field} />,
+                        disabled: slips.busy,
+                        onClick: () => slips.print(parcels),
+                      },
+                    ]
+                  : []),
+              ]}
+              user={page.user}
               driver={driver}
+              slot={slotOfDriver(driver.id)}
               notes={mine}
-              count={rows.filter((row) => row.driver.id === driver.id).length}
+              stops={stops}
+              line={
+                stops && (
+                  <RoundLine
+                    page={page}
+                    stops={stops}
+                    driver={driver}
+                    day={day}
+                    notes={notesOf(driver.id)}
+                    drawn={mine}
+                    whole={made.whole}
+                    office
+                  />
+                )
+              }
+              count={notesOf(driver.id).length}
               day={day}
               today={page.today()}
               whole={made.whole}
@@ -326,17 +457,21 @@ export function DeliveriesPage(page: PageProps) {
           <NoteFilterDrawer
             criteria={criteria}
             choices={choices}
+            every={every}
             days={{ day, to }}
             today={page.today()}
             lead={narrowing.searchBox}
             countOf={countWith}
             narrow={state.narrow}
           />
+          {sortPress}
+          {unsavedLine}
         </Stack>
       ) : (
-        <PageHeader title={t('nav.deliveries')} actions={wide ? control : undefined} />
+        <PageHeader title={t('nav.deliveries')} actions={wide ? daysAndPress : undefined} />
       )}
-      {!wide && !phone && control}
+      {!wide && !phone && daysAndPress}
+      {!phone && unsavedLine}
       {!phone && barShown && narrowing.bar(filters, undefined, true)}
       <CopyFailed failed={copy.checkFailed || (readsCloses && closedCopy.checkFailed)} />
       <Loaded
@@ -347,6 +482,7 @@ export function DeliveriesPage(page: PageProps) {
         }}
       >
         <MadeDays {...made.line} />
+        {!inRange && driverChange.says}
         {phone && !inRange ? (
           // A phone has no day box in sight, so one day is headed as each day of a range is, over its notes or the words said in their place.
           <Stack gap="xs">
@@ -360,6 +496,8 @@ export function DeliveriesPage(page: PageProps) {
         )}
       </Loaded>
       {quick.sheet}
+      {mayChangeDriver && driverChange.window}
+      {slips.paper}
     </Stack>
   );
 }

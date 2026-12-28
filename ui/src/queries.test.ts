@@ -1,3 +1,4 @@
+import { QueryObserver } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Api } from './api';
@@ -41,6 +42,7 @@ describe('a write marks the reads it changes stale', () => {
       saveCustomerSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
       saveProductSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
       saveFlowSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
+      savePresses: vi.fn(() => Promise.resolve({ kind: 'saved' })),
       saveCustomer: vi.fn(() => Promise.resolve('saved')),
       me: vi.fn(() => Promise.resolve('me')),
     } as unknown as Api;
@@ -90,6 +92,13 @@ describe('a write marks the reads it changes stale', () => {
     expect(client.getQueryData(['orders', 1])).toEqual([2]);
   });
 
+  it('Who presses each step saved empties the copy of the lists’ fields, which carries the lists', async () => {
+    const { client, api } = held();
+    expect(await api.savePresses({} as never)).toEqual({ kind: 'saved' });
+    await waitFor(() => expect(client.getQueryData(['list-fields'])).toBeUndefined());
+    expect(client.getQueryData(['orders', 1])).toEqual([2]);
+  });
+
   it('An import empties its list’s copy and no other, so the list reads whole whatever its age', async () => {
     const { client, api } = held();
     expect(await api.importCustomers([])).toBe('imported');
@@ -131,6 +140,7 @@ describe('a write marks the reads it changes stale', () => {
       'receiveOrderBack',
       'returnOrder',
       'moveDelivery',
+      'setDriverNote',
       'correctOrder',
       'seenOrder',
       'seenDelivery',
@@ -155,8 +165,14 @@ describe('a write marks the reads it changes stale', () => {
     // the days are answered by a done act; a product's figures never are, so they are marked either way
     // (a driver reassigned moves no goods)
     for (const act of acts) {
-      // a day moved and a correction touch no goods
-      const goods = !['moveDelivery', 'correctOrder', 'seenOrder', 'seenDelivery'].includes(act);
+      // a day moved, a driver's memo and a correction touch no goods
+      const goods = ![
+        'moveDelivery',
+        'setDriverNote',
+        'correctOrder',
+        'seenOrder',
+        'seenDelivery',
+      ].includes(act);
       expect(await marked(act, 'done'), act).toEqual([false, false, goods]);
       expect(await marked(act, 'conflict'), act).toEqual([true, true, goods]);
     }
@@ -165,6 +181,32 @@ describe('a write marks the reads it changes stale', () => {
     await api.closeDay('d', 'i', {} as never);
     expect(client.getQueryState(['orders', 1])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['deliveries', 1])?.isInvalidated).toBe(true);
+  });
+
+  it('A day’s order written, or refused, ends once the copy of the stored orders on screen has been read again', async () => {
+    for (const act of ['orderRound'] as const) {
+      for (const answer of [
+        () => Promise.resolve({ kind: 'done' }),
+        () => Promise.reject(new Error('refused')),
+      ]) {
+        const { client } = held();
+        const read = vi.fn(() => Promise.resolve(2));
+        const observer = new QueryObserver(client, {
+          queryKey: ['rounds'],
+          queryFn: read,
+          initialData: 1,
+          staleTime: Infinity,
+        });
+        const stop = observer.subscribe(() => {});
+        const api = withStaleMarks({ [act]: answer } as unknown as Api, client);
+
+        await (api[act] as () => Promise<unknown>)().catch(() => {});
+
+        expect(read, act).toHaveBeenCalledOnce();
+        expect(client.getQueryData(['rounds'])).toBe(2);
+        stop();
+      }
+    }
   });
 
   it('An act that may move goods, and a count, mark the copy of the figures stale, and a save of a customer does not', async () => {

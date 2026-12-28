@@ -1,6 +1,6 @@
 import { DICTIONARIES } from '@credo/ui/words';
 import { App, sceneParts } from '@credo/ui/scene';
-import { DEFAULT_FLOW, type Language, statusAct } from '@credo/shared';
+import { DEFAULT_LINE, flowOfLine, type Language, statusAct } from '@credo/shared';
 import { DEMO_CUSTOM_FIELDS } from '@credo/shared/demo';
 import { useEffect, useMemo, useState } from 'react';
 import { demoImportFile } from '@credo/ui/import-demo';
@@ -13,7 +13,7 @@ import type { Scene } from './walks';
 export const stepWords = (language: Language) => ({
   ...DICTIONARIES[language],
   field: Object.fromEntries(DEMO_CUSTOM_FIELDS.map((field) => [field.key, field.label[language]])),
-  flowAct: { confirmed: statusAct(DEFAULT_FLOW, 'order', 'confirmed', language)! },
+  flowAct: { confirmed: statusAct(flowOfLine(DEFAULT_LINE), 'order', 'confirmed', language)! },
 });
 
 type Status = { phase: 'running' | 'done' } | { phase: 'failed'; why: string };
@@ -49,6 +49,8 @@ export function SceneView({
         noDrivers: scene.noDrivers,
         photoLost: scene.photoLost,
         firstSetup: scene.firstSetup,
+        ownStatuses: scene.ownStatuses,
+        presses: scene.presses,
         // A company as it is made speaks Vietnamese alone.
         language: scene.firstSetup ? 'vi' : language,
       }),

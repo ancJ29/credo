@@ -111,6 +111,55 @@ export async function showSideMenu(
   await expect(page.getByRole('navigation', { name: words.nav.menu }).first()).toBeVisible();
 }
 
+/** A choice in an empty box found by its label: from 768 the box is typed in and its options lie under it; on a phone it is a press that opens a sheet of rows, one a choice. `within` is the part of the page to look for the box in, where another press on the page bears its name. */
+export async function pickFrom(
+  page: Page,
+  label: RegExp,
+  option: RegExp,
+  within: Page | Locator = page,
+): Promise<void> {
+  const phone = onPhone(page);
+  await within.getByRole(phone ? 'button' : 'combobox', { name: label }).click();
+  const choice = page.getByRole(phone ? 'radio' : 'option', { name: option });
+  await choice.click();
+  // the sheet is a second dialog until it has gone, which a lookup of the window under it would meet
+  if (phone) await expect(choice).toHaveCount(0);
+}
+
+/** A day set in a date box, `day` as the box writes it (dd/mm/yyyy): from 768 typed; on a phone the box is a press that
+ * opens the day wheels, each turned by the arrow keys to its value (the year first, so the day is never cut to a
+ * shorter month) and kept by the sheet's main press (`done`). `wheels` are the three wheels' names. */
+export async function fillDay(
+  page: Page,
+  box: Locator,
+  day: string,
+  { wheels, done }: { wheels: { day: string; month: string; year: string }; done: string },
+): Promise<void> {
+  if (!onPhone(page)) {
+    await box.fill(day);
+    return;
+  }
+  await box.click();
+  const [date, month, year] = day.split('/').map(Number) as [number, number, number];
+  for (const [name, value] of [
+    [wheels.year, year],
+    [wheels.month, month],
+    [wheels.day, date],
+  ] as const) {
+    const wheel = page.getByRole('spinbutton', { name, exact: true });
+    let held = Number(await wheel.getAttribute('aria-valuenow'));
+    for (let turns = 0; held !== value; turns++) {
+      if (turns > 150) throw new Error(`the wheel ${name} did not reach ${value}: ${held}`);
+      // ArrowUp turns the wheel one value on, ArrowDown one back
+      await wheel.press(held < value ? 'ArrowUp' : 'ArrowDown');
+      await expect(wheel).not.toHaveAttribute('aria-valuenow', String(held));
+      held = Number(await wheel.getAttribute('aria-valuenow'));
+    }
+  }
+  await page.getByRole('button', { name: done, exact: true }).click();
+  await expect(page.getByRole('spinbutton')).toHaveCount(0);
+}
+
 /** A section folded on a phone (a settings page's, its head a button named by its title, closed when the page opens), opened where it is closed; a tablet and a PC draw it open, and an open one is left as it is. The head is waited for, so a page still being drawn is not passed by, and a title with no fold on a phone is a red. */
 export async function unfold(page: Page, title: string): Promise<void> {
   if ((page.viewportSize()?.width ?? WIDTHS.pc) >= WIDTHS.tablet) return;
@@ -281,40 +330,46 @@ async function focusWithoutScroll(page: Page): Promise<() => Promise<void>> {
  * name, its card and which one is chosen stay in the picture), drawn as an element of its own over the
  * page, which no layout reads and which React does not own. The figure is found after the first ": ",
  * since a box's name may hold digits. A line that wraps, or whose figures outrun the block, is a red:
- * the picture would then differ between the fake and the stack outside the mask. Held by
+ * the picture would then differ between the fake and the stack outside the mask. With `under`, for a form
+ * that stands behind a window, the block is painted as part of the page and no mask is answered: a mask is
+ * drawn over everything, the window too. Held by
  * ui/src/parts/NewClientBoxes.test.tsx ("C9: The form lists each box with its free disk and its
  * companies, the home box chosen"). Call it just before the picture; it replaces its own earlier blocks. */
-export async function boxFigures(group: Locator): Promise<Locator[]> {
-  await group.evaluate((root, attribute) => {
-    root.ownerDocument.querySelectorAll(`[${attribute}]`).forEach((old) => old.remove());
-    const doc = root.ownerDocument;
-    const groupRight = root.getBoundingClientRect().right + doc.defaultView!.scrollX;
-    // a box's line is its radio card's words (`ChoiceCard`: an element of role radio)
-    const cards = Array.from(root.querySelectorAll('[role="radio"]'));
-    if (cards.length === 0) throw new Error('no box line found to mask');
-    for (const label of cards) {
-      const walker = doc.createTreeWalker(label, NodeFilter.SHOW_TEXT);
-      const text = walker.nextNode();
-      const content = text?.textContent ?? '';
-      const colon = content.indexOf(': ');
-      const digit = colon < 0 ? -1 : content.slice(colon).search(/\d/);
-      if (!text || digit < 0) continue; // a box that did not answer has no figure
-      const range = doc.createRange();
-      range.setStart(text, colon + digit);
-      range.setEnd(text, content.length);
-      const rects = Array.from(range.getClientRects());
-      if (rects.length !== 1) throw new Error(`a box's line wraps: ${content}`);
-      const rect = rects[0];
-      const view = doc.defaultView!;
-      const left = rect.left + view.scrollX;
-      const width = Math.min(200, groupRight - left);
-      if (rect.width > width) throw new Error(`a box's figures outrun the mask: ${content}`);
-      const block = doc.createElement('div');
-      block.setAttribute(attribute, '');
-      block.style.cssText = `position:absolute;pointer-events:none;left:${left}px;top:${rect.top + view.scrollY}px;width:${width}px;height:${rect.height}px;`;
-      doc.body.append(block);
-    }
-  }, FIGURES);
+export async function boxFigures(group: Locator, under = false): Promise<Locator[]> {
+  await group.evaluate(
+    (root, [attribute, painted]) => {
+      root.ownerDocument.querySelectorAll(`[${attribute}]`).forEach((old) => old.remove());
+      const doc = root.ownerDocument;
+      const groupRight = root.getBoundingClientRect().right + doc.defaultView!.scrollX;
+      // a box's line is its radio card's words (`ChoiceCard`: an element of role radio)
+      const cards = Array.from(root.querySelectorAll('[role="radio"]'));
+      if (cards.length === 0) throw new Error('no box line found to mask');
+      for (const label of cards) {
+        const walker = doc.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+        const text = walker.nextNode();
+        const content = text?.textContent ?? '';
+        const colon = content.indexOf(': ');
+        const digit = colon < 0 ? -1 : content.slice(colon).search(/\d/);
+        if (!text || digit < 0) continue; // a box that did not answer has no figure
+        const range = doc.createRange();
+        range.setStart(text, colon + digit);
+        range.setEnd(text, content.length);
+        const rects = Array.from(range.getClientRects());
+        if (rects.length !== 1) throw new Error(`a box's line wraps: ${content}`);
+        const rect = rects[0];
+        const view = doc.defaultView!;
+        const left = rect.left + view.scrollX;
+        const width = Math.min(200, groupRight - left);
+        if (rect.width > width) throw new Error(`a box's figures outrun the mask: ${content}`);
+        const block = doc.createElement('div');
+        block.setAttribute(attribute, '');
+        block.style.cssText = `position:absolute;pointer-events:none;left:${left}px;top:${rect.top + view.scrollY}px;width:${width}px;height:${rect.height}px;${painted}`;
+        doc.body.append(block);
+      }
+    },
+    [FIGURES, under ? 'background:#f0f;z-index:1;' : ''] as const,
+  );
+  if (under) return [];
   return group.page().locator(`[${FIGURES}]`).all();
 }
 const FIGURES = 'data-walk-box-figures';

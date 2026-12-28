@@ -1,11 +1,13 @@
 import {
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
+  flowOfLine,
   FLOW_KINDS,
   type FlowColour,
   type FlowIcon,
   type FlowConfig,
   type FlowRecord,
   type Language,
+  type Line,
   ORDER_STATES,
   type OrderState,
   REQUEST_STATES,
@@ -20,18 +22,25 @@ import {
   statusWord,
   statusWordOf,
 } from '@credo/shared';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCopy } from './copies';
-import type { PageWords } from './flowEdit';
 import { flowPath } from './flowView';
 import type { PageProps } from './page';
 
+/** The company's line of steps as the copy `list-fields` holds it: the default for a company that has set none,
+ * and while the copy has not answered. */
+function useLine(page: PageProps): Line {
+  return useCopy('list-fields', page).data?.line ?? DEFAULT_LINE;
+}
+
 /**
- * The company's own statuses and rules, as the copy `list-fields` holds them: the default for a company that
- * has set none, and while the copy has not answered (a page then says today's words, never none).
+ * The config the company's line of steps makes, as the copy `list-fields` holds the line: the default's for a
+ * company that has set none, and while the copy has not answered (a page then says today's words, never none).
  */
 export function useFlow(page: PageProps): FlowConfig {
-  return useCopy('list-fields', page).data?.flow ?? DEFAULT_FLOW;
+  const line = useLine(page);
+  return useMemo(() => flowOfLine(line), [line]);
 }
 
 /** What a page says of where a record stands: the company's word in the person's language, or none, and the
@@ -60,12 +69,21 @@ export function usePressActs(page: PageProps) {
     statusAct(flow, kind, FLOW_KINDS[kind].buttons[button].to, language);
 }
 
-/** The act the company named for the give, the one of the step a give lands the order on (`given`), or none: the page then says credo's words for the give. */
+/** The words the line gives the give's button where the order takes no step of its own for it: the note's waiting step's. */
+export const giveActOf = (line: Line, language: Language): string | undefined => {
+  const act = line.given?.order?.act ?? line.given?.note?.act;
+  return [act?.[language], act?.vi, act?.en].find((one) => one?.trim())?.trim();
+};
+
+/** The act the company named for the give: the one of the step a give lands the order on (`given`), else the line's word for the note's first step, or none: the page then says credo's words for the give. */
 export function useGiveAct(page: PageProps): string | undefined {
+  const line = useLine(page);
   const flow = useFlow(page);
   const language = useTranslation().i18n.language as Language;
   const given = givenAt(flow);
-  return given === undefined ? undefined : statusAct(flow, 'order', given, language);
+  return given === undefined
+    ? giveActOf(line, language)
+    : statusAct(flow, 'order', given, language);
 }
 
 /** The colour the company gave the button of a press of credo's, read as the act is: from the stage's own step the engine's button lands on (the same presses, `usePressActs`), or none, and the press keeps the page's look. The sends, "Hủy phần còn lại" and "Không giao được" never ask. */
@@ -80,32 +98,6 @@ export function usePressIcons(page: PageProps) {
   const flow = useFlow(page);
   return (kind: 'order' | 'request', button: string): FlowIcon | undefined =>
     statusIcon(flow, kind, FLOW_KINDS[kind].buttons[button].to);
-}
-
-/** credo's words for one of its presses in a language, as the page says them: the confirm of a company that confirms first is “Xác nhận đơn”. What the editor compares a button name with. */
-export function useCredoWords() {
-  const { i18n } = useTranslation();
-  return (kind: string, button: string, language: Language, alone: boolean): string =>
-    i18n.getFixedT(language)(
-      alone && button === 'confirm' ? 'orders.confirmAlone' : `flow.button.${kind}.${button}`,
-      { defaultValue: button },
-    );
-}
-
-/** What the editor compares a button name with besides credo's presses: a confirmed order's sends (“Giao đơn này”, “Giao lại đơn này”, “Giao phần còn lại”) and a led step's default, “Chuyển sang” and its name. */
-export function usePageWords(): PageWords {
-  const { i18n } = useTranslation();
-  const send = (key: 'orders.confirm' | 'orders.sendAgain' | 'orders.giveRest') => ({
-    vi: i18n.getFixedT('vi')(key),
-    en: i18n.getFixedT('en')(key),
-  });
-  return {
-    sends: (kind) =>
-      kind === 'order'
-        ? [send('orders.confirm'), send('orders.sendAgain'), send('orders.giveRest')]
-        : [],
-    next: (name, language) => i18n.getFixedT(language)('orders.nextTo', { status: name }),
-  };
 }
 
 const STATES: readonly string[] = [...ORDER_STATES, ...REQUEST_STATES];
@@ -137,4 +129,19 @@ export function nextMoveFor<Move extends { key: string }>(
   return moves
     .filter((move) => ahead(move) > here)
     .sort((one, other) => ahead(one) - ahead(other))[0];
+}
+
+/** Of those moves, the ones that lead to a step the path lists before where the record stands: the way back. */
+export function backMovesFor<Move extends { key: string }>(
+  flow: FlowConfig,
+  kind: string,
+  record: FlowRecord,
+  moves: readonly Move[],
+): Move[] {
+  const path = flowPath(FLOW_KINDS, flow, kind).steps.map(({ key }) => key);
+  const here = path.indexOf(statusOf(FLOW_KINDS, flow, kind, record));
+  return moves.filter((move) => {
+    const at = path.indexOf(move.key);
+    return at >= 0 && at < here;
+  });
 }

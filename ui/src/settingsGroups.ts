@@ -29,6 +29,7 @@ import { paletteOfColour } from './design-system/palettes';
 import type { GroupPageProps } from './groupPage';
 import { LANGUAGE_NAMES } from './i18n';
 import type { PageProps } from './page';
+import { settingsAddress } from './settingsAddress';
 import { BrandingPage } from './parts/BrandingPage';
 import { FlowSettings } from './parts/FlowSettings';
 import { DeliverySettings, OrderSettings } from './parts/DocumentSetupPage';
@@ -36,6 +37,7 @@ import { CustomerSettings, ProductSettings } from './parts/ListSetupPage';
 import { LanguagesPage } from './parts/LanguagesPage';
 import { PricesPage, ReconcilePage, StockPage } from './parts/PricesPage';
 import { StaffSettings } from './parts/StaffSettings';
+import { StockSteps } from './parts/StockSteps';
 
 /** The fields of the stored settings a group saves, each with the word that names it in the save bar. */
 export const FIELD_WORDS = {
@@ -52,6 +54,16 @@ export const FIELD_WORDS = {
   prices: 'settings.prices.switch',
   stock: 'settings.stock.switch',
   reconcile: 'settings.reconcile.switch',
+  failReasons: 'reasons.failReasons',
+  cancelReasons: 'reasons.cancelReasons',
+  quantityPicks: 'quantityPicks.title',
+  shopPlace: 'shop.title',
+  speakToType: 'speakSetting.title',
+  changeDriver: 'driverChange.setting',
+  owedLate: 'orderRules.owedLate',
+  repackOnCorrect: 'orderRules.repackOnCorrect',
+  usualPlaces: 'orderRules.usualPlaces',
+  deliverySlip: 'slip.setting',
 } as const satisfies Record<keyof TenantConfig, string>;
 
 /** How long the "Saved" mark stays by a page's title after a save. */
@@ -74,6 +86,8 @@ type ReadyGroup = Common & {
   status: 'ready';
   /** The group's page: what the form draws under its title. */
   page: ComponentType<GroupPageProps>;
+  /** A part under the page that keeps a record of its own and saves itself; none for who has no such page. */
+  under?: ComponentType<PageProps>;
   fields: readonly Field[];
   /** The card's live line: what is set now. */
   summary: (config: TenantConfig, t: TFunction) => string;
@@ -239,6 +253,7 @@ export const GROUPS = [
     icon: IconBuildingWarehouse,
     status: 'ready',
     page: StockPage,
+    under: StockSteps,
     fields: ['stock'],
     summary: (config, t) => t(stockOn(config) ? 'settings.stock.on' : 'settings.stock.off'),
     problem: () => null,
@@ -257,9 +272,6 @@ export const SECTIONS = [
   { section: 'orders', word: 'settings.groupsOrders' },
   { section: 'products', word: 'settings.groupsProducts' },
 ] as const;
-
-/** The address of Settings, or of one group in it: the one place it is made. */
-export const settingsAddress = (id?: GroupId): string => (id ? `/settings/${id}` : '/settings');
 
 /** The group an address names, a trailing slash allowed, or `undefined` for none or an unknown one. */
 export const groupAt = (pathname: string): SettingsGroup | undefined =>

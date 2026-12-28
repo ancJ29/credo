@@ -2,7 +2,7 @@ import { firstMade } from '../tests/made';
 import { driversIn, employeesOf, personOf, versionOf } from '../tests/staff';
 import {
   baseSetup,
-  type FlowConfig,
+  type Line,
   PARTS_MAX,
   stockReplySchema,
   dayCopy,
@@ -80,6 +80,7 @@ import {
   rootPasswordReplySchema,
   addOperatorReplySchema,
   operatorLinkReplySchema,
+  ownerPhoneReplySchema,
   operatorListReplySchema,
   setPasswordReplySchema,
   newestOrdersFirst,
@@ -90,8 +91,11 @@ import {
   staffSetupDocSchema,
   staffSwitchesReplySchema,
   clientFlowReplySchema,
+  pressesDocSchema,
+  clientPressesDocSchema,
+  settingsFileOf,
   clientSettingsShownReplySchema,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
   clientSignInMethodsReplySchema,
   CREDO_COLOUR,
   NO_FIELDS,
@@ -102,6 +106,7 @@ import {
   idSchema,
   ULID,
   newFiledId,
+  NOTE_MAX,
   WRONG_DATE,
   madeOn,
   PREFIX_TAKEN,
@@ -133,11 +138,9 @@ import {
   DEMO_PERSON_PASSKEYS,
   DEMO_SIGN_UPS,
   DEMO_ORDERS,
-  DEMO_OWN_STATUSES,
-  DEMO_PREPARED,
-  OWN_STATUSES_STORIES,
+  OWN_LINE_STATUSES_STORIES,
   OWN_STOCK_QUANTITY,
-  OWN_STOCK_STORIES,
+  OWN_LINE_STOCK_STORIES,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   DEMO_PHOTOS,
@@ -151,13 +154,14 @@ import {
 } from '@credo/shared/demo';
 import { closedOn, dayOf, deliveryAt, mineOn, requestsOn, versionAt } from '../tests/deliveries';
 import { screen } from '@testing-library/react';
+import { confirmThenSend } from '../tests/give';
 import userEvent from '@testing-library/user-event';
 import { parseQr } from '@credo/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { docIn, docsIn, recordsIn } from '../tests/lists';
 import { orderAt, orderDocsOn, weekOf } from '../tests/orders';
 import { drawApp } from '../tests/render';
-import { ApiError } from './api';
+import { type Api, ApiError } from './api';
 import { newId } from './ids';
 
 /** A delivery's id as a page makes it at the press, from its own date. */
@@ -176,6 +180,7 @@ import { DICTIONARIES } from './i18n';
 import { createFakeApi, createFakePasskeys, fakeParts, parseCue } from './fake';
 import { CALL_RIGHTS } from './fakeRights';
 import { PasskeyNotGiven } from './passkeys';
+import { DEMO_OWN_LINE, DEMO_PREPARED_LINE, DEMO_TURNS } from '@credo/shared/demo';
 
 const user = userEvent.setup({ delay: null });
 
@@ -366,6 +371,31 @@ describe('the fake Api', () => {
       listSetupDocSchema,
       savedProducts.kind === 'saved' ? savedProducts.doc : null,
     );
+    const orderFields = await api.getDocumentFields('orders');
+    parses('getDocumentFields', listSetupDocSchema, orderFields);
+    const savedFields = await api.saveDocumentFields(
+      'orders',
+      { customFields: [OWN_FIELD] },
+      orderFields.version,
+    );
+    parses(
+      'saveDocumentFields',
+      listSetupDocSchema,
+      savedFields.kind === 'saved' ? savedFields.doc : null,
+    );
+    const clientFields = await api.getClientDocumentFields(DEMO_CODE, 'orders');
+    parses('getClientDocumentFields', listSetupDocSchema, clientFields);
+    const clientSaved = await api.setClientDocumentFields(
+      DEMO_CODE,
+      'orders',
+      clientFields.setup,
+      clientFields.version,
+    );
+    parses(
+      'setClientDocumentFields',
+      listSetupDocSchema,
+      clientSaved.kind === 'saved' ? clientSaved.doc : null,
+    );
     const orderSetup = await api.getDocumentSetup('orders');
     parses('getDocumentSetup', documentSetupDocSchema, orderSetup);
     const savedOrders = await api.saveDocumentSetup(
@@ -380,12 +410,16 @@ describe('the fake Api', () => {
     );
     const flowSetup = await api.getFlowSetup();
     parses('getFlowSetup', clientFlowReplySchema, flowSetup);
-    const flowSaved = await api.saveFlowSetup({ flow: flowSetup.flow, version: flowSetup.version });
+    const flowSaved = await api.saveFlowSetup({ line: flowSetup.line, version: flowSetup.version });
     parses(
       'saveFlowSetup',
       clientFlowReplySchema,
       flowSaved.kind === 'saved' ? flowSaved.doc : null,
     );
+    const lists = await api.getPresses();
+    parses('getPresses', pressesDocSchema, lists);
+    const listsSaved = await api.savePresses(lists);
+    parses('savePresses', pressesDocSchema, listsSaved.kind === 'saved' ? listsSaved.doc : null);
     const whole = await api.staffCopy('');
     parses('staffCopy', staffCopySchema, whole);
     parses('staffCopy', staffCopySchema, await api.staffCopy(whole.version));
@@ -527,7 +561,7 @@ describe('the fake Api', () => {
     });
     parses('saveOrder', savedOrderSchema, saved0.kind === 'done' ? saved0.doc : null);
     const drivers = await driversIn(shop);
-    const confirmed0 = await shop.confirmOrder(made0.record.id, {
+    const confirmed0 = await confirmThenSend(shop, made0.record.id, {
       id: deliveryId(),
       version: saved0.kind === 'done' ? saved0.doc.v : '',
       driverId: drivers[0].id,
@@ -570,6 +604,11 @@ describe('the fake Api', () => {
       address0.kind === 'address' ? { url: address0.url } : null,
     );
     await mine.putPhoto(address0.kind === 'address' ? address0.url : '', DEMO_WALK_PROOF);
+    // the arrival answers nothing to read
+    await mine.photoSent(toDeliver.id, {
+      id: (address0.kind === 'address' ? address0.url : '').split('/').at(-1)!,
+    });
+    checked['photoSent'] = true;
     const delivered0 = await mine.deliver(toDeliver.id, {
       version: await versionAt(mine, DEMO_TODAY, toDeliver.id),
     });
@@ -660,6 +699,7 @@ describe('the fake Api', () => {
     );
     await api.deleteOperator(DEMO_COLLEAGUE_ID, { confirm: CONFIRM });
     checked['deleteOperator'] = true;
+    parses('companiesOfPhone', ownerPhoneReplySchema, await api.companiesOfPhone('0901234567'));
     parses(
       'setRootPassword',
       rootPasswordReplySchema,
@@ -794,8 +834,19 @@ describe('the fake Api', () => {
       version: counted.kind === 'counted' ? counted.reply.version : '',
     });
     parses('receiveStock', stockReplySchema, received.kind === 'received' ? received.reply : null);
-    const flowSet = await api.setFlow('hoa-sen', { flow: flowNow.flow, version: flowNow.version });
+    const flowSet = await api.setFlow('hoa-sen', { line: flowNow.line, version: flowNow.version });
     parses('setFlow', clientFlowReplySchema, flowSet.kind === 'saved' ? flowSet.doc : null);
+    const listsNow = await api.getClientPresses('hoa-sen');
+    parses('getClientPresses', clientPressesDocSchema, listsNow);
+    const listsSet = await api.setClientPresses('hoa-sen', {
+      presses: {},
+      version: listsNow.version,
+    });
+    parses(
+      'setClientPresses',
+      clientPressesDocSchema,
+      listsSet.kind === 'saved' ? listsSet.doc : null,
+    );
     parses(
       'deleteClient',
       deleteClientReplySchema,
@@ -853,6 +904,7 @@ describe('the fake Api', () => {
         'operatorPasskeyRename',
         'operatorServices',
         'operatorBoxes',
+        'companiesOfPhone',
         'operatorMe',
         'getStaffSetup',
         'saveStaffSetup',
@@ -860,10 +912,18 @@ describe('the fake Api', () => {
         'saveCustomerSetup',
         'getProductSetup',
         'saveProductSetup',
+        'getDocumentFields',
+        'saveDocumentFields',
+        'getClientDocumentFields',
+        'setClientDocumentFields',
+        'saveOrderFields',
+        'saveDeliveryFields',
         'getDocumentSetup',
         'saveDocumentSetup',
         'getFlowSetup',
         'saveFlowSetup',
+        'getPresses',
+        'savePresses',
         'checkCopies',
         'staffCopy',
         'addEmployee',
@@ -895,6 +955,7 @@ describe('the fake Api', () => {
         'recordPayment',
         'cancelPayment',
         'sendOrderOutside',
+        'mendCarrier',
         'outsideDelivered',
         'markDelivered',
         'moveOrderStatus',
@@ -909,10 +970,17 @@ describe('the fake Api', () => {
         'seenDelivery',
         'returnOrder',
         'moveDelivery',
+        'changeDriver',
+        'changeDayDriver',
+        'setDriverNote',
+        'orderRound',
+        'roundsCopy',
+        'setPoint',
         'closeDay',
         'deliver',
         'askPhotoAddress',
         'putPhoto',
+        'photoSent',
         'getDeliveryPhoto',
         'saveEmployee',
         'setPassword',
@@ -925,6 +993,7 @@ describe('the fake Api', () => {
         'getPhoto',
         'ownPhoto',
         'savePhoto',
+        'removePhoto',
         'savePicture',
         'archiveEmployee',
         'restoreEmployee',
@@ -940,6 +1009,8 @@ describe('the fake Api', () => {
         'setSettingsShown',
         'getFlow',
         'setFlow',
+        'getClientPresses',
+        'setClientPresses',
         'deleteClient',
         'moveClient',
         'listOperators',
@@ -953,12 +1024,35 @@ describe('the fake Api', () => {
     );
   });
 
+  it('keeps the phone a company is made with: the lookup names the company, a new password answers the number, and a delete forgets it', async () => {
+    const api = fake('', { operator: 'fake.operator' });
+    await api.makeClient('phu-quy', 'Phú Quý', 'An', undefined, undefined, '0901 234 567');
+    await api.makeClient('van-loc', 'Vạn Lộc', 'An', undefined, undefined, '0901234567');
+    await api.makeClient('khong-so', 'Không Số', 'An');
+
+    const both = { companies: expect.any(Array) as unknown, whole: true };
+    expect(await api.companiesOfPhone('0901234567')).toEqual(both);
+    expect((await api.companiesOfPhone('0901234567')).companies).toEqual([
+      { code: 'phu-quy', name: 'Phú Quý' },
+      { code: 'van-loc', name: 'Vạn Lộc' },
+    ]);
+    expect(await api.setRootPassword('phu-quy', { password: null, confirm: CONFIRM })).toEqual({
+      made: 'Tbnkhmvrqc!4827',
+      ownerPhone: '0901234567',
+    });
+    await api.deleteClient('phu-quy', { confirm: CONFIRM });
+    expect((await api.companiesOfPhone('0901234567')).companies).toEqual([
+      { code: 'van-loc', name: 'Vạn Lộc' },
+    ]);
+    expect(await status(fake().companiesOfPhone('0901234567'))).toBe(401);
+  });
+
   it('D: The fake makes the data set’s invented password when none is typed, answers a typed one with none, and refuses as the BFF does', async () => {
     const api = fake('', { operator: 'fake.operator' });
     const typed = 'Abcdef1!';
 
     expect(await api.setRootPassword('hoa-sen', { password: null, confirm: CONFIRM })).toEqual({
-      made: 'Fake-password-1!',
+      made: 'Tbnkhmvrqc!4827',
     });
     expect(await api.setRootPassword('hoa-sen', { password: typed, confirm: CONFIRM })).toEqual({
       made: null,
@@ -980,7 +1074,7 @@ describe('the fake Api', () => {
       ).toBe(expected);
       expect(
         (await cued.setRootPassword('hoa-sen', { password: null, confirm: CONFIRM })).made,
-      ).toBe('Fake-password-1!');
+      ).toBe('Tbnkhmvrqc!4827');
     }
   });
 
@@ -1637,7 +1731,7 @@ describe('the fake Api', () => {
       version: made.v,
     });
     const drivers = await driversIn(api);
-    await api.confirmOrder(made.record.id, {
+    await confirmThenSend(api, made.record.id, {
       id: deliveryId(),
       version: saved.kind === 'done' ? saved.doc.v : '',
       driverId: drivers[0].id,
@@ -1682,6 +1776,7 @@ describe('the fake Api', () => {
       'order.create',
       'order.save',
       'order.confirm',
+      'order.send',
       'delivery.cancel',
       'order.send',
       'order.cancel',
@@ -1979,9 +2074,13 @@ describe('the fake Api', () => {
       `/login?invite=${bao.id}.${secretOf(invite.link)}&client-code=${DEMO_CODE}`,
     );
     expect(invite.expiresAt - Date.now()).toBeGreaterThan(2.9 * 86_400_000);
+    // the data set's own code was sent to nobody; a press's is said to be replaced by the next
+    expect(invite.replaced).toBeUndefined();
     const qr = await api.issueQr(bao.id);
+    expect(qr.replaced).toBe(true);
     expect(await status(api.signInQr(bao.id, secretOf(invite.link)))).toBe(401);
     const again = await api.issueInvite(bao.id);
+    expect(again.replaced).toBe(true);
     expect(await status(api.signInQr(bao.id, qr.link.split('.').pop()!))).toBe(401);
     expect((await api.signInQr(bao.id, secretOf(again.link))).user.name).toBe(bao.name);
     expect(await status(api.signInQr(bao.id, secretOf(again.link)))).toBe(401);
@@ -2286,6 +2385,7 @@ describe('the fake Api’s staff', () => {
         ...Object.fromEntries(PERMISSIONS.map((id) => [id, true])),
         'settings.canEdit': false,
         'deliveries.canDeliver': false,
+        'deliveries.canArrange': false,
         'customers.canDelete': false,
         'products.canDelete': false,
       },
@@ -2358,7 +2458,7 @@ describe('the fake Api’s staff', () => {
     expect(rooted.kind === 'added' && rooted.reply.employee.employee.department?.name).toBe(
       'Văn phòng',
     );
-    expect(rooted.kind === 'added' && rooted.reply.password).toMatch(/^Fake-password/);
+    expect(rooted.kind === 'added' && rooted.reply.password).toMatch(/^Tbnkhmvrqc/);
   });
 
   it('A person who left is switched back on: the flag goes, the version moves, a stale version is a conflict and the record is as it was', async () => {
@@ -2548,7 +2648,7 @@ describe('the fake Api’s staff', () => {
         (error: unknown) => (error instanceof ApiError ? [error.status, error.detail] : 'other'),
       );
     const confirm = (doc: typeof made) =>
-      api.confirmOrder(doc.record.id, {
+      confirmThenSend(api, doc.record.id, {
         id: deliveryId(),
         version: doc.v,
         driverId: drivers[0].id,
@@ -3251,6 +3351,18 @@ describe('the fake Api’s record and list', () => {
     });
     expect(await status(api.getPhoto('missing'))).toBe(404);
     expect(await status(api.savePhoto('missing', { photo, version: '' }))).toBe(404);
+    // taken away over the version read, a moved one a conflict, none staying none
+    expect(await api.removePhoto(hung?.id ?? '', 'p1')).toEqual({
+      kind: 'conflict',
+      current: { photo, version: 'p2' },
+    });
+    for (const version of ['p2', 'p2']) {
+      expect(await api.removePhoto(hung?.id ?? '', version)).toEqual({
+        kind: 'saved',
+        reply: { photo: null, version: '' },
+      });
+    }
+    expect(await api.getPhoto(hung?.id ?? '')).toEqual({ photo: null, version: '' });
   });
 
   it('A saved staff setup keeps its fields, its own fields and its numbering, and one saved without them keeps the stored ones, as the BFF does', async () => {
@@ -3429,6 +3541,7 @@ describe('the fake’s short name and personal information', () => {
     expect(await status(api.savePhoto(lan?.id ?? '', { photo: DEMO_PHOTO, version: '' }))).toBe(
       403,
     );
+    expect(await status(api.removePhoto(lan?.id ?? '', 'p1'))).toBe(403);
   });
 });
 
@@ -3702,19 +3815,19 @@ describe('the statuses and rules in the fake', () => {
 
   it('own-statuses#17: reads the default whole with no tag, saves a config over the tag read, and answers the old tags and none as conflicts holding the config now', async () => {
     const { api } = withStorage();
-    expect(await api.getFlow(DEMO_CODE)).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await api.getFlow(DEMO_CODE)).toEqual({ line: DEFAULT_LINE, version: null });
     await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
-    expect(await api.getFlow('another-one')).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await api.getFlow('another-one')).toEqual({ line: DEFAULT_LINE, version: null });
 
-    const saved = await api.setFlow(DEMO_CODE, { flow: DEMO_OWN_STATUSES, version: null });
+    const saved = await api.setFlow(DEMO_CODE, { line: DEMO_OWN_LINE, version: null });
     const doc = saved.kind === 'saved' ? saved.doc : null;
-    expect(doc?.flow).toEqual(DEMO_OWN_STATUSES);
+    expect(doc?.line).toEqual(DEMO_OWN_LINE);
     expect(doc?.version).toMatch(ULID);
     expect(await api.getFlow(DEMO_CODE)).toEqual(doc);
-    const again = await api.setFlow(DEMO_CODE, { flow: DEFAULT_FLOW, version: doc!.version });
+    const again = await api.setFlow(DEMO_CODE, { line: DEFAULT_LINE, version: doc!.version });
     expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
     for (const version of [doc!.version, null]) {
-      expect(await api.setFlow(DEMO_CODE, { flow: DEMO_OWN_STATUSES, version })).toEqual({
+      expect(await api.setFlow(DEMO_CODE, { line: DEMO_OWN_LINE, version })).toEqual({
         kind: 'conflict',
         current: again.kind === 'saved' ? again.doc : null,
       });
@@ -3728,41 +3841,46 @@ describe('the statuses and rules in the fake', () => {
     });
     const { api } = withStorage();
     const save = (flow: unknown, version: string | null = null) =>
-      api.setFlow(DEMO_CODE, { flow, version } as never);
+      api.setFlow(DEMO_CODE, { line: flow, version } as never);
 
     expect(await status(noOperator.getFlow(DEMO_CODE))).toBe(401);
-    expect(await status(noOperator.setFlow(DEMO_CODE, { flow: DEFAULT_FLOW, version: null }))).toBe(
+    expect(await status(noOperator.setFlow(DEMO_CODE, { line: DEFAULT_LINE, version: null }))).toBe(
       401,
     );
     expect(await status(api.getFlow('nobody'))).toBe(404);
-    expect(await status(api.setFlow('nobody', { flow: DEFAULT_FLOW, version: null }))).toBe(404);
-    expect(await status(save(DEFAULT_FLOW, 'v1'))).toBe(400);
-    expect(await status(save({ kinds: {}, rules: [] }))).toBe(400);
+    expect(await status(api.setFlow('nobody', { line: DEFAULT_LINE, version: null }))).toBe(404);
+    expect(await status(save(DEFAULT_LINE, 'v1'))).toBe(400);
+    expect(await status(save({ steps: 'x' }))).toBe(400);
     expect(await status(save('x'))).toBe(400);
     expect((await api.getFlow(DEMO_CODE)).version).toBeNull();
   });
 
   it('flow-editor#11: answers the root’s two calls as the server does: the default with no tag, a save over the tag read, 400 for a config the check refuses, a conflict holding the config now, and what the operator saves', async () => {
     const { api } = withStorage();
-    expect(await api.getFlowSetup()).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await api.getFlowSetup()).toEqual({ line: DEFAULT_LINE, version: null });
 
-    const saved = await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null });
+    const saved = await api.saveFlowSetup({ line: DEMO_OWN_LINE, version: null });
     const doc = saved.kind === 'saved' ? saved.doc : null;
-    expect(doc?.flow).toEqual(DEMO_OWN_STATUSES);
+    expect(doc?.line).toEqual(DEMO_OWN_LINE);
     expect(doc?.version).toMatch(ULID);
     expect(await api.getFlowSetup()).toEqual(doc);
     // the operator reads the same config, and its save is the root's next read
     expect(await api.getFlow(DEMO_CODE)).toEqual(doc);
-    const theirs = await api.setFlow(DEMO_CODE, { flow: DEFAULT_FLOW, version: doc!.version });
+    const theirs = await api.setFlow(DEMO_CODE, { line: DEFAULT_LINE, version: doc!.version });
     expect(await api.getFlowSetup()).toEqual(theirs.kind === 'saved' ? theirs.doc : null);
-    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: doc!.version })).toEqual({
+    expect(await api.saveFlowSetup({ line: DEMO_OWN_LINE, version: doc!.version })).toEqual({
       kind: 'conflict',
       current: theirs.kind === 'saved' ? theirs.doc : null,
     });
-    expect(await status(api.saveFlowSetup({ flow: { kinds: {}, rules: [] }, version: null }))).toBe(
-      400,
-    );
-    expect(await status(api.saveFlowSetup({ flow: DEFAULT_FLOW, version: 'v1' }))).toBe(400);
+    expect(
+      await status(
+        api.saveFlowSetup({
+          line: { steps: [], stock: { hold: 'x', out: 'left' } },
+          version: null,
+        }),
+      ),
+    ).toBe(400);
+    expect(await status(api.saveFlowSetup({ line: DEFAULT_LINE, version: 'v1' }))).toBe(400);
   });
 
   it('flow-editor#11: answers a save the cue stops with the config now, as a conflict', async () => {
@@ -3770,9 +3888,9 @@ describe('the statuses and rules in the fake', () => {
       device: { authId: () => 'fake.session', operatorAuthId: () => null },
       cue: parseCue('saveFlowSetup:409'),
     });
-    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+    expect(await api.saveFlowSetup({ line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'conflict',
-      current: { flow: DEFAULT_FLOW, version: null },
+      current: { line: DEFAULT_LINE, version: null },
     });
   });
 
@@ -3781,24 +3899,24 @@ describe('the statuses and rules in the fake', () => {
       device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
       cue: parseCue('setFlow:409'),
     });
-    expect(await api.setFlow(DEMO_CODE, { flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+    expect(await api.setFlow(DEMO_CODE, { line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'conflict',
-      current: { flow: DEFAULT_FLOW, version: null },
+      current: { line: DEFAULT_LINE, version: null },
     });
   });
 
   it('follows a reload of the tab, and drops a value that does not read', async () => {
     const storage = memory();
     const saved = await withStorage(storage).api.setFlow(DEMO_CODE, {
-      flow: DEMO_OWN_STATUSES,
+      line: DEMO_OWN_LINE,
       version: null,
     });
-    expect((await withStorage(storage).api.getFlow(DEMO_CODE)).flow).toEqual(DEMO_OWN_STATUSES);
+    expect((await withStorage(storage).api.getFlow(DEMO_CODE)).line).toEqual(DEMO_OWN_LINE);
     expect(saved.kind).toBe('saved');
-    for (const bad of ['not json', '{"flow":{"kinds":1,"rules":[]},"version":"x"}']) {
+    for (const bad of ['not json', '{"line":{"steps":1},"version":"x"}']) {
       storage.setItem(KEY, bad);
       expect(await withStorage(storage).api.getFlow(DEMO_CODE), bad).toEqual({
-        flow: DEFAULT_FLOW,
+        line: DEFAULT_LINE,
         version: null,
       });
     }
@@ -4858,7 +4976,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     for (const answer of [
       seeing.createOrder(adding()),
       seeing.saveOrder(order.id, { ...save, version: OLD }),
-      seeing.confirmOrder(order.id, {
+      confirmThenSend(seeing, order.id, {
         id: deliveryId(),
         version: OLD,
         driverId: driver.id,
@@ -4949,7 +5067,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     held.client = office.client;
 
     const after = await firstMade(api.createOrder(adding()));
-    const sent = await api.confirmOrder(after.record.id, {
+    const sent = await confirmThenSend(api, after.record.id, {
       version: after.v,
       id: deliveryId(),
       driverId: driver.id,
@@ -5028,7 +5146,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       kind: 'conflict',
       current: { record: { number: order.number } },
     });
-    expect(await api.confirmOrder(order.id, { version: OLD, ...confirmAs })).toMatchObject({
+    expect(await confirmThenSend(api, order.id, { version: OLD, ...confirmAs })).toMatchObject({
       kind: 'conflict',
     });
     const at = async (one: { day: string; id: string }) => (await orderAt(api, one.day, one.id)).v;
@@ -5037,7 +5155,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     expect(await api.saveOrder(sent.id, { ...save, version: live })).toMatchObject({
       kind: 'conflict',
     });
-    expect(await api.confirmOrder(sent.id, { version: live, ...confirmAs })).toMatchObject({
+    expect(await confirmThenSend(api, sent.id, { version: live, ...confirmAs })).toMatchObject({
       kind: 'conflict',
     });
     expect(await api.sendOrder(sent.id, { version: live, ...confirmAs })).toMatchObject({
@@ -5073,10 +5191,10 @@ describe('the fake Api’s orders and delivery requests', () => {
       { driverId: driver.id, day: addDays(order.day, -1) },
     ]) {
       expect(
-        await status(api.confirmOrder(order.id, { id: deliveryId(), version: read.v, ...bad })),
+        await status(confirmThenSend(api, order.id, { id: deliveryId(), version: read.v, ...bad })),
       ).toBe(400);
     }
-    const done = await api.confirmOrder(order.id, {
+    const done = await confirmThenSend(api, order.id, {
       id: deliveryId(),
       version: read.v,
       driverId: driver.id,
@@ -5126,6 +5244,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       expect(await versions()).toEqual([orders, deliveries]);
       return doc;
     };
+    await api.confirmOrder(order.id, { version: (await orderAt(api, order.day, order.id)).v });
     const { v: version } = await orderAt(api, order.day, order.id);
     // the page makes the delivery's id at the first press, and the same one goes again
     const send = {
@@ -5136,14 +5255,14 @@ describe('the fake Api’s orders and delivery requests', () => {
     };
     const other = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0006')!;
 
-    const { request } = await twice(() => api.confirmOrder(order.id, send));
+    const { request } = await twice(() => api.sendOrder(order.id, send));
     for (const moved of [{ driverId: other.id }, { day: addDays(DEMO_TODAY, 1) }]) {
-      expect(await api.confirmOrder(order.id, { ...send, ...moved })).toMatchObject({
+      expect(await api.sendOrder(order.id, { ...send, ...moved })).toMatchObject({
         kind: 'conflict',
       });
     }
     await api.cancelDelivery(request!.record.id, { version: request!.v });
-    expect(await api.confirmOrder(order.id, send)).toMatchObject({ kind: 'conflict' });
+    expect(await api.sendOrder(order.id, send)).toMatchObject({ kind: 'conflict' });
     const freed = (await orderAt(api, order.day, order.id)).v;
     // sent again it is a new delivery: a new press, its own id
     const second = { ...send, id: newFiledId('deliveries', DEMO_TODAY, demoId(7002)) };
@@ -5164,7 +5283,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     });
 
     const api = fake('', office);
-    const given = await api.confirmOrder(order.id, {
+    const given = await confirmThenSend(api, order.id, {
       id: deliveryId(),
       version: (await orderAt(api, order.day, order.id)).v,
       driverId: driver.id,
@@ -5191,12 +5310,12 @@ describe('the fake Api’s orders and delivery requests', () => {
     const send = { id: deliveryId(), version, driverId: driver.id, day: DEMO_TODAY };
     const wrong = newFiledId('deliveries', addDays(DEMO_TODAY, -2), demoId(7003));
 
-    const refused = await api
-      .confirmOrder(order.id, { ...send, id: wrong })
-      .catch((e: unknown) => e);
+    const refused = await confirmThenSend(api, order.id, { ...send, id: wrong }).catch(
+      (e: unknown) => e,
+    );
     expect(refused).toMatchObject({ status: 400, detail: WRONG_DATE });
     const next = newFiledId('deliveries', addDays(DEMO_TODAY, 1), demoId(7004));
-    expect(await api.confirmOrder(order.id, { ...send, id: next })).toMatchObject({
+    expect(await confirmThenSend(api, order.id, { ...send, id: next })).toMatchObject({
       kind: 'done',
       doc: { record: { request: { id: next } } },
     });
@@ -5204,7 +5323,7 @@ describe('the fake Api’s orders and delivery requests', () => {
     const again = DEMO_ORDERS.find((one) => one.state === 'draft')!;
     expect(
       await status(
-        api.confirmOrder(again.id, {
+        confirmThenSend(api, again.id, {
           ...send,
           id: next,
           version: (await orderAt(api, again.day, again.id)).v,
@@ -5264,7 +5383,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       createOrder: (api) => api.createOrder(adding()),
       saveOrder: (api) => api.saveOrder(order.id, { ...save, version: OLD }),
       confirmOrder: (api) =>
-        api.confirmOrder(order.id, {
+        confirmThenSend(api, order.id, {
           id: deliveryId(),
           version: OLD,
           driverId: driver.id,
@@ -5289,13 +5408,19 @@ describe('the fake Api’s orders and delivery requests', () => {
       },
       sendOrderOutside: (api) =>
         api.sendOrderOutside(order.id, { version: OLD, outside: { how: 'counter' } }),
+      mendCarrier: (api) =>
+        api.mendCarrier(order.id, {
+          version: OLD,
+          outside: { how: 'carrier', carrier: 'GHN' },
+        }),
       outsideDelivered: (api) => api.outsideDelivered(order.id, { version: OLD }),
       markDelivered: async (api) => {
-        // the company has turned the report on, so the press is read as any other
-        const flow = await api.getFlowSetup();
-        const kinds = { ...flow.flow.kinds };
-        kinds['order'] = { ...kinds['order'], officeDelivered: true };
-        await api.saveFlowSetup({ flow: { ...flow.flow, kinds }, version: flow.version });
+        // the company names who may report one (the owner alone), so the press is read as any other
+        const lists = await api.getPresses();
+        await api.savePresses({
+          presses: { 'request/delivered': { departments: [], people: [], without: [] } },
+          version: lists.version,
+        });
         return await api.markDelivered(sent.id, { version: OLD });
       },
       deliveriesCopy: (api) => api.deliveriesCopy(DEMO_TODAY, ''),
@@ -5322,6 +5447,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       'recordPayment',
       'cancelPayment',
       'sendOrderOutside',
+      'mendCarrier',
       'outsideDelivered',
       'markDelivered',
       'cancelDelivery',
@@ -5509,43 +5635,12 @@ describe('the fake Api’s deliveries', () => {
     expect(await dayOf(api, DEMO_TODAY)).toEqual(cancelled);
   });
 
-  it('own-statuses#9: runs the config the operator saved in the tab, where the fake was made with none: a cancelled delivery sends its order to the status the saved rule names', async () => {
-    const storage = memory();
-    const device = { authId: () => as('EMP-0001').client, operatorAuthId: () => 'fake.operator' };
-    const api = createFakeApi({ device, cue: null, storage });
-    const flow = {
-      ...DEMO_OWN_STATUSES,
-      rules: DEMO_OWN_STATUSES.rules.map((rule) =>
-        rule.key === 'cancelled-frees'
-          ? { ...rule, then: { ...rule.then, status: 'on-the-way' } }
-          : rule,
-      ),
-    };
-    await api.setFlow(DEMO_CODE, { flow, version: null });
-
-    const cancelled = await api.cancelDelivery(waiting.id, {
-      version: await versionAt(api, DEMO_TODAY, waiting.id),
-    });
-
-    expect(cancelled).toMatchObject({
-      kind: 'done',
-      doc: { order: { record: { state: 'confirmed', status: 'on-the-way' } } },
-    });
-    // the default, where none was saved, leaves the order at its stage's own status
-    const plain = createFakeApi({ device, cue: null, storage: memory() });
-    expect(
-      await plain.cancelDelivery(waiting.id, {
-        version: await versionAt(plain, DEMO_TODAY, waiting.id),
-      }),
-    ).toMatchObject({ kind: 'done', doc: { order: { record: { state: 'confirmed' } } } });
-  });
-
-  it('own-statuses#8: runs the company’s config through the one engine: Delivered fulfils the order as before, and a rule that cannot run is a 409 with nothing written', async () => {
+  it('own-statuses#8: runs the company’s config through the one engine: Delivered fulfils the order as before', async () => {
     const held = { client: tung.client };
     const api = createFakeApi({
       device: { authId: () => held.client, operatorAuthId: () => null },
       cue: null,
-      flow: DEMO_OWN_STATUSES,
+      line: DEMO_OWN_LINE,
     });
     await sendPhoto(api, waiting.id);
     const done = await api.deliver(waiting.id, {
@@ -5555,25 +5650,6 @@ describe('the fake Api’s deliveries', () => {
       kind: 'done',
       doc: { record: { state: 'delivered' }, order: { record: { state: 'fulfilled' } } },
     });
-
-    const refusing = createFakeApi({
-      device: { authId: () => held.client, operatorAuthId: () => null },
-      cue: null,
-      flow: {
-        kinds: {},
-        rules: [
-          {
-            key: 'stuck',
-            when: { kind: 'request', status: 'delivered' },
-            then: { link: 'order', status: 'cancelled' },
-          },
-        ],
-      },
-    });
-    await sendPhoto(refusing, waiting.id);
-    const version = await versionAt(refusing, DEMO_TODAY, waiting.id);
-    expect(await status(refusing.deliver(waiting.id, { version }))).toBe(409);
-    expect(await versionAt(refusing, DEMO_TODAY, waiting.id)).toBe(version);
   });
 
   /** The one table's stories, run through the fake: each press by who makes it, then where the order and the delivery stand. */
@@ -5582,12 +5658,12 @@ describe('the fake Api’s deliveries', () => {
       record.status ?? record.state;
     const office = as('EMP-0001');
 
-    it.each(Object.entries(OWN_STATUSES_STORIES))('%s', async (_name, story) => {
+    it.each(Object.entries(OWN_LINE_STATUSES_STORIES))('%s', async (_name, story) => {
       const held = { client: office.client };
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: DEMO_OWN_STATUSES,
+        line: DEMO_OWN_LINE,
       });
       const read = async () => ({
         order: await orderAt(api, waiting.order.day, waiting.order.id),
@@ -5624,14 +5700,14 @@ describe('the fake Api’s deliveries', () => {
       }
     });
 
-    it.each(Object.entries(OWN_STOCK_STORIES))(
+    it.each(Object.entries(OWN_LINE_STOCK_STORIES))(
       'own-stock#S3: %s, the order and the delivery standing as the table says after each press, and the product’s two figures with them',
       async (_name, { company, steps }) => {
         const held = { client: office.client };
         const api = createFakeApi({
           device: { authId: () => held.client, operatorAuthId: () => null },
           cue: null,
-          flow: company === 'own' ? DEMO_OWN_STATUSES : DEMO_PREPARED,
+          line: company === 'own' ? DEMO_OWN_LINE : DEMO_PREPARED_LINE,
         });
         // an order of its own, made and confirmed after the table: the seeded ones were confirmed before it
         const product = DEMO_PRODUCTS[0].id;
@@ -5644,7 +5720,7 @@ describe('the fake Api’s deliveries', () => {
           }),
         );
         const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
-        await api.confirmOrder(made.record.id, {
+        await confirmThenSend(api, made.record.id, {
           id: deliveryId(),
           version: made.v,
           driverId: tungId,
@@ -5714,7 +5790,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: DEMO_PREPARED,
+        line: DEMO_PREPARED_LINE,
       });
       const product = DEMO_PRODUCTS[0].id;
       const made = await firstMade(
@@ -5726,7 +5802,7 @@ describe('the fake Api’s deliveries', () => {
         }),
       );
       const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
-      await api.confirmOrder(made.record.id, {
+      await confirmThenSend(api, made.record.id, {
         id: deliveryId(),
         version: made.v,
         driverId: tungId,
@@ -5751,7 +5827,7 @@ describe('the fake Api’s deliveries', () => {
       expect(
         await api.moveDeliveryStatus(mine.id, {
           version: (await deliveryAt(api, DEMO_TODAY, mine.id)).v,
-          status: 'picked-up',
+          status: 'left',
         }),
       ).toMatchObject({ kind: 'done' });
       expect(await figures()).toEqual([7, 0]);
@@ -5801,14 +5877,14 @@ describe('the fake Api’s deliveries', () => {
         kind: 'done',
       });
       expect((await orderNow()).record).not.toHaveProperty('returning');
-      expect(await figures()).toEqual([10, 0]);
+      expect(await figures()).toEqual([10, 3]);
       expect(await api.receiveOrderBack(mine.order.id, { version: stale })).toMatchObject({
         kind: 'done',
       });
       expect(
         await api.receiveOrderBack(mine.order.id, { version: (await orderNow()).v }),
       ).toMatchObject({ kind: 'conflict' });
-      expect(await figures()).toEqual([10, 0]);
+      expect(await figures()).toEqual([10, 3]);
     });
 
     it('customer-return: a customer’s return of a delivered order keeps the return on the order, raises the good part of a kept product and only that, files one change naming the order, and is as the BFF has it', async () => {
@@ -5816,7 +5892,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: DEMO_PREPARED,
+        line: DEMO_PREPARED_LINE,
       });
       const product = DEMO_PRODUCTS.find((one) => one.stocked)!.id;
       const fee = DEMO_PRODUCTS.find((one) => !one.stocked)!.id;
@@ -5832,7 +5908,7 @@ describe('the fake Api’s deliveries', () => {
         }),
       );
       const orderId = made.record.id;
-      await api.confirmOrder(orderId, {
+      await confirmThenSend(api, orderId, {
         id: deliveryId(),
         version: made.v,
         driverId: DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id,
@@ -5858,7 +5934,7 @@ describe('the fake Api’s deliveries', () => {
       held.client = tung.client;
       await api.moveDeliveryStatus(mine.id, {
         version: (await deliveryAt(api, DEMO_TODAY, mine.id)).v,
-        status: 'picked-up',
+        status: 'left',
       });
       await sendPhoto(api, mine.id);
       await api.deliver(mine.id, { version: (await deliveryAt(api, DEMO_TODAY, mine.id)).v });
@@ -5931,7 +6007,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: DEMO_OWN_STATUSES,
+        line: DEMO_OWN_LINE,
       });
       const product = DEMO_PRODUCTS.find((one) => one.stocked)!.id;
       const made = await firstMade(
@@ -5943,7 +6019,7 @@ describe('the fake Api’s deliveries', () => {
         }),
       );
       const person = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0001')!;
-      await api.confirmOrder(made.record.id, {
+      await confirmThenSend(api, made.record.id, {
         id: deliveryId(),
         version: made.v,
         driverId: DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id,
@@ -5976,7 +6052,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => office.client, operatorAuthId: () => null },
         cue: null,
-        flow: DEMO_OWN_STATUSES,
+        line: DEMO_OWN_LINE,
       });
       const product = DEMO_PRODUCTS.find((one) => one.stocked)!.id;
       const first = await api.stockCopy('');
@@ -6010,7 +6086,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: DEMO_OWN_STATUSES,
+        line: DEMO_OWN_LINE,
       });
       const version = await versionAt(api, DEMO_TODAY, waiting.id);
       expect(
@@ -6018,19 +6094,19 @@ describe('the fake Api’s deliveries', () => {
       ).toBe(409);
       expect(await versionAt(api, DEMO_TODAY, waiting.id)).toBe(version);
       held.client = nam.client;
-      expect(
-        await status(api.moveDeliveryStatus(waiting.id, { version, status: 'picked-up' })),
-      ).toBe(403);
+      expect(await status(api.moveDeliveryStatus(waiting.id, { version, status: 'left' }))).toBe(
+        403,
+      );
       held.client = tung.client;
-      const body = { version, status: 'picked-up' };
+      const body = { version, status: 'left' };
       const first = await api.moveDeliveryStatus(waiting.id, body);
       const again = await api.moveDeliveryStatus(waiting.id, body);
-      expect(again).toMatchObject({ kind: 'done', doc: { record: { status: 'picked-up' } } });
+      expect(again).toMatchObject({ kind: 'done', doc: { record: { status: 'left' } } });
       expect(first).toMatchObject({ kind: 'done' });
       // over another version, and to another status, it is a conflict with the record as it is
       expect(
         await api.moveDeliveryStatus(waiting.id, { version, status: 'waiting' }),
-      ).toMatchObject({ kind: 'conflict', current: { record: { status: 'picked-up' } } });
+      ).toMatchObject({ kind: 'conflict', current: { record: { status: 'left' } } });
     });
 
     it('own-statuses#16: a cue of 409 on a move answers the record as it stands, for an order and for a delivery', async () => {
@@ -6039,18 +6115,18 @@ describe('the fake Api’s deliveries', () => {
         createFakeApi({
           device: { authId: () => held.client, operatorAuthId: () => null },
           cue: { call, status: 409 },
-          flow: DEMO_OWN_STATUSES,
+          line: DEMO_OWN_LINE,
         });
       const orders = cued('moveOrderStatus');
       const { v } = await orderAt(orders, waiting.order.day, waiting.order.id);
       expect(
-        await orders.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' }),
+        await orders.moveOrderStatus(waiting.order.id, { version: v, status: 'left' }),
       ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.order.id } } });
       held.client = tung.client;
       const deliveries = cued('moveDeliveryStatus');
       const version = await versionAt(deliveries, DEMO_TODAY, waiting.id);
       expect(
-        await deliveries.moveDeliveryStatus(waiting.id, { version, status: 'picked-up' }),
+        await deliveries.moveDeliveryStatus(waiting.id, { version, status: 'left' }),
       ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.id } } });
     });
 
@@ -6062,16 +6138,16 @@ describe('the fake Api’s deliveries', () => {
       });
       const { v } = await orderAt(api, waiting.order.day, waiting.order.id);
       expect(
-        await status(api.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' })),
+        await status(api.moveOrderStatus(waiting.order.id, { version: v, status: 'prepared' })),
       ).toBe(409);
       held.client = 'fake.session';
-      expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toMatchObject({
+      expect(await api.saveFlowSetup({ line: DEMO_PREPARED_LINE, version: null })).toMatchObject({
         kind: 'saved',
       });
       held.client = office.client;
       expect(
-        await api.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' }),
-      ).toMatchObject({ kind: 'done', doc: { record: { status: 'on-the-way' } } });
+        await api.moveOrderStatus(waiting.order.id, { version: v, status: 'prepared' }),
+      ).toMatchObject({ kind: 'done', doc: { record: { status: 'prepared' } } });
     });
 
     it('own-statuses#16: an order is moved by whoever edits orders, over the version read, and the company that sets nothing has no move to make', async () => {
@@ -6079,20 +6155,20 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: DEMO_OWN_STATUSES,
+        line: DEMO_PREPARED_LINE,
       });
       const { v } = await orderAt(api, waiting.order.day, waiting.order.id);
       held.client = tung.client;
       expect(
-        await status(api.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' })),
+        await status(api.moveOrderStatus(waiting.order.id, { version: v, status: 'prepared' })),
       ).toBe(403);
       held.client = office.client;
       expect(
-        await api.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' }),
-      ).toMatchObject({ kind: 'done', doc: { record: { status: 'on-the-way' }, request: null } });
+        await api.moveOrderStatus(waiting.order.id, { version: v, status: 'prepared' }),
+      ).toMatchObject({ kind: 'done', doc: { record: { status: 'prepared' }, request: null } });
       expect(
-        await api.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' }),
-      ).toMatchObject({ kind: 'done', doc: { record: { status: 'on-the-way' } } });
+        await api.moveOrderStatus(waiting.order.id, { version: v, status: 'prepared' }),
+      ).toMatchObject({ kind: 'done', doc: { record: { status: 'prepared' } } });
       expect(
         await api.moveOrderStatus(waiting.order.id, { version: v, status: 'confirmed' }),
       ).toMatchObject({ kind: 'conflict' });
@@ -6111,11 +6187,11 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: DEMO_OWN_STATUSES,
+        line: DEMO_OWN_LINE,
       });
       const draft = DEMO_ORDERS.find((one) => one.state === 'draft')!;
       const whom = DEMO_DELIVERIES[0].driver;
-      const confirmed = await api.confirmOrder(draft.id, {
+      const confirmed = await confirmThenSend(api, draft.id, {
         id: deliveryId(),
         version: (await orderAt(api, draft.day, draft.id)).v,
         driverId: whom.id,
@@ -6124,77 +6200,17 @@ describe('the fake Api’s deliveries', () => {
       if (confirmed.kind !== 'done') throw new Error('the draft is confirmed');
       const sent = confirmed.doc.request!;
       held.client = `fake.session.${whom.id}`;
-      await api.moveDeliveryStatus(sent.record.id, { version: sent.v, status: 'picked-up' });
+      await api.moveDeliveryStatus(sent.record.id, { version: sent.v, status: 'left' });
       held.client = office.client;
       const { lines } = await api.orderHistory(draft.id);
       expect(lines.map((line) => [line.action, line.status, line.ruled?.rule])).toContainEqual([
         'delivery.status',
-        'picked-up',
+        'left',
         undefined,
       ]);
       expect(
         lines.map((line) => [line.action, line.ruled?.status, line.ruled?.rule]),
-      ).toContainEqual(['delivery.status', 'on-the-way', 'on-its-way']);
-    });
-
-    it('own-statuses#16: a draft moved to a status of its own holds no delivery to answer', async () => {
-      const held = { client: office.client };
-      const word = { vi: 'Đang soát', en: 'In review' };
-      const drafting = createFakeApi({
-        device: { authId: () => held.client, operatorAuthId: () => null },
-        cue: null,
-        flow: {
-          kinds: {
-            order: {
-              statuses: [{ key: 'in-review', stage: 'draft', word }],
-              moves: [
-                ['draft', 'in-review'],
-                ['in-review', 'draft'],
-              ],
-            },
-          },
-          rules: [],
-        },
-      });
-      const draft = DEMO_ORDERS.find((one) => one.state === 'draft')!;
-      const read = await orderAt(drafting, draft.day, draft.id);
-      expect(
-        await drafting.moveOrderStatus(draft.id, { version: read.v, status: 'in-review' }),
-      ).toMatchObject({
-        kind: 'done',
-        doc: { record: { id: draft.id, state: 'draft', status: 'in-review' }, request: null },
-      });
-    });
-
-    it('own-statuses#16: a delivery moved where no rule of the company moves its order leaves the order as it was', async () => {
-      const held = { client: tung.client };
-      const word = { vi: 'Đang soát', en: 'In review' };
-      const quiet = createFakeApi({
-        device: { authId: () => held.client, operatorAuthId: () => null },
-        cue: null,
-        flow: {
-          kinds: {
-            request: {
-              statuses: [{ key: 'picked-up', stage: 'waiting', word }],
-              moves: [
-                ['waiting', 'picked-up'],
-                ['picked-up', 'waiting'],
-              ],
-            },
-          },
-          rules: [],
-        },
-      });
-      const before = await orderAt(quiet, waiting.order.day, waiting.order.id);
-      const moved = await quiet.moveDeliveryStatus(waiting.id, {
-        version: await versionAt(quiet, DEMO_TODAY, waiting.id),
-        status: 'picked-up',
-      });
-      expect(moved).toMatchObject({
-        kind: 'done',
-        doc: { record: { id: waiting.id, status: 'picked-up' }, order: null },
-      });
-      expect(await orderAt(quiet, waiting.order.day, waiting.order.id)).toEqual(before);
+      ).toContainEqual(['delivery.status', 'left', 'on-its-way']);
     });
 
     it('own-statuses#9: the list-fields copy carries the config the fake runs, and none for one that sets nothing; `own-statuses` makes the fake run the second config', async () => {
@@ -6202,7 +6218,7 @@ describe('the fake Api’s deliveries', () => {
       const own = fakeParts('?fake&own-statuses', memory(signedIn))!;
       const plain = fakeParts('?fake', memory(signedIn))!;
       const copy = await own.api.listFieldsCopy('');
-      expect(copy).toMatchObject({ changed: true, data: { flow: DEMO_OWN_STATUSES } });
+      expect(copy).toMatchObject({ changed: true, data: { line: DEMO_OWN_LINE } });
       const none = await plain.api.listFieldsCopy('');
       expect(none.changed && none.data).not.toHaveProperty('flow');
     });
@@ -6273,11 +6289,25 @@ describe('the fake Api’s deliveries', () => {
       kind: 'conflict',
       current: { record: { state: 'delivered' } },
     });
-    // and no address is given for it
-    expect(await api.askPhotoAddress(waiting.id, ask)).toMatchObject({
-      kind: 'conflict',
-      current: { record: { state: 'delivered' } },
-    });
+    // its own driver still sends what was forgotten, while the day is open: shown once it is said to
+    // have arrived, up to the most a request holds, those already there counted
+    const photos = async () => (await api.getDeliveryPhoto(waiting.id)).photos.length;
+    const send = async (id: string) => {
+      const late = await api.askPhotoAddress(waiting.id, { ...ask, id, confirm: true });
+      await api.putPhoto((late as { url: string }).url, photo);
+    };
+    const held = await photos();
+    const ids = ['A', 'B', 'C', 'D', 'E'].map((last) => `01ARZ3NDEKTSV4RRFFQ69G5FA${last}`);
+    for (const id of ids) await send(id);
+    expect(await photos()).toBe(held);
+    for (const id of ids.slice(held)) await api.photoSent(waiting.id, { id });
+    await api.photoSent(waiting.id, { id: ids.at(-1)! });
+    expect(await photos()).toBe(5);
+    await send(ids.at(-1)!);
+    expect(await status(api.photoSent(waiting.id, { id: ids[0] }))).toBe(400);
+    expect(await status(api.photoSent(waiting.id, { id: newId() }))).toBe(400);
+    expect(await status(send('01ARZ3NDEKTSV4RRFFQ69G5FAF'))).toBe(400);
+    expect(await status(fake('', nam).photoSent(waiting.id, { id: ids[0] }))).toBe(403);
   });
 
   it('A send over a version that moved is a conflict that carries the request as it is, and nothing is delivered', async () => {
@@ -6333,6 +6363,15 @@ describe('the fake Api’s deliveries', () => {
     ).toBe(403);
   });
 
+  it('A delivered request of a closed day takes no more photos, and its own driver alone is told the day is closed', async () => {
+    const past = DEMO_DELIVERIES.find(
+      (one) => one.state === 'delivered' && one.driver.code === 'EMP-0005' && one.day < DEMO_TODAY,
+    )!;
+    expect(await fake('', tung).getDeliveryPhoto(past.id)).toMatchObject({ closed: true });
+    expect(await fake('', as('EMP-0001')).getDeliveryPhoto(past.id)).not.toHaveProperty('closed');
+    expect(await status(fake('', tung).askPhotoAddress(past.id, ask))).toBe(400);
+  });
+
   it('A delivery’s photo is read by those who may see orders and by its own driver, by no one else; the photo of a request not delivered is a 404', async () => {
     const delivered = DEMO_DELIVERIES.find(
       (one) => one.state === 'delivered' && one.driver.code === 'EMP-0005',
@@ -6344,12 +6383,12 @@ describe('the fake Api’s deliveries', () => {
 
     for (const held of [as('EMP-0001'), tung, { client: 'fake.session' }]) {
       // who took it and when: the request's driver, at the time the data set delivered it
-      expect(await fake('', held).getDeliveryPhoto(delivered.id)).toEqual({
-        photos: DEMO_DELIVERY_PHOTOS[delivered.id].map((url) => ({
+      expect((await fake('', held).getDeliveryPhoto(delivered.id)).photos).toEqual(
+        DEMO_DELIVERY_PHOTOS[delivered.id].map((url) => ({
           url,
           taken: { by: delivered.driver.name, at: delivered.deliveredAt, source: 'camera' },
         })),
-      });
+      );
     }
     // a driver who is not its own and a person with no right to see delivery requests
     for (const held of [nam, as('EMP-0007')]) {
@@ -6561,7 +6600,7 @@ describe('the fake Api’s days settled', () => {
           extra: {},
         }),
       );
-      const sent = await api.confirmOrder(draft.record.id, {
+      const sent = await confirmThenSend(api, draft.record.id, {
         id: deliveryId(),
         version: draft.v,
         driverId: drivers[0].id,
@@ -6628,6 +6667,207 @@ describe('the fake Api’s days settled', () => {
     ).toMatchObject({ kind: 'conflict', current: { record: { state: 'cancelled' } } });
   });
 
+  it('The fake keeps a delivery’s memo for its driver as the BFF does: written at the give, changed, taken off, the same one writing nothing', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const [customer] = await recordsIn(api, 'customers');
+    const [product] = await recordsIn(api, 'products');
+    const draft = await api.createOrder({
+      id: newFiledId('orders', DEMO_TODAY, newId()),
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      note: 'Đơn gấp',
+      extra: {},
+    });
+    if (draft.kind !== 'done') throw new Error('the order was made');
+    const confirmed = await api.confirmOrder(draft.doc.record.id, { version: draft.doc.v });
+    if (confirmed.kind !== 'done') throw new Error('the order was confirmed');
+    const sent = await api.sendOrder(draft.doc.record.id, {
+      id: newFiledId('deliveries', DEMO_TODAY, newId()),
+      version: confirmed.doc.v,
+      driverId: tung.id,
+      day: DEMO_TODAY,
+      driverNote: 'Đi cổng sau',
+    });
+    if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the order was sent');
+    const { id } = sent.doc.request.record;
+    const { v } = sent.doc.request;
+    expect(sent.doc.request.record).toMatchObject({ note: 'Đơn gấp', driverNote: 'Đi cổng sau' });
+
+    const changed = await api.setDriverNote(id, { version: v, driverNote: ' Gọi trước ' });
+    expect(changed).toMatchObject({ kind: 'done', doc: { record: { driverNote: 'Gọi trước' } } });
+    // the same memo, over the version read before, is answered as it stands; another is a conflict
+    const now = await versionAt(api, DEMO_TODAY, id);
+    expect(await api.setDriverNote(id, { version: v, driverNote: 'Gọi trước' })).toMatchObject({
+      kind: 'done',
+      doc: { v: now },
+    });
+    expect(await api.setDriverNote(id, { version: v, driverNote: 'Khác' })).toMatchObject({
+      kind: 'conflict',
+    });
+    const off = await api.setDriverNote(id, { version: now, driverNote: '' });
+    if (off.kind !== 'done') throw new Error('the memo was taken off');
+    expect(off.doc.record).not.toHaveProperty('driverNote');
+    expect(off.doc.record.note).toBe('Đơn gấp');
+    expect(off.doc.record).not.toHaveProperty('corrected');
+    expect(
+      await status(
+        api.setDriverNote(id, { version: off.doc.v, driverNote: 'a'.repeat(NOTE_MAX + 1) }),
+      ),
+    ).toBe(400);
+    const { lines } = await api.orderHistory(draft.doc.record.id);
+    expect(lines.filter((line) => line.action === 'delivery.driverNote')).toHaveLength(2);
+    // one that no longer waits is shown as it is now
+    const cancelled = await api.cancelDelivery(id, { version: off.doc.v });
+    expect(cancelled.kind).toBe('done');
+    expect(
+      await api.setDriverNote(id, {
+        version: await versionAt(api, DEMO_TODAY, id),
+        driverNote: 'Khác',
+      }),
+    ).toMatchObject({ kind: 'conflict', current: { record: { state: 'cancelled' } } });
+    // a cue of 409 answers the delivery as it stands, once
+    const cued = fake('setDriverNote:409', { client: 'fake.session' });
+    const waiting = (await requestsOn(cued, DEMO_TODAY)).find((one) => one.state === 'waiting')!;
+    expect(
+      await cued.setDriverNote(waiting.id, {
+        version: await versionAt(cued, DEMO_TODAY, waiting.id),
+        driverNote: 'Khác',
+      }),
+    ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.id } } });
+  });
+
+  it('The fake keeps a waiting delivery’s pin as the BFF does: the office pins it, the same again writing nothing', async () => {
+    const held = { client: 'fake.session' };
+    const api = fake('', held);
+    const waiting = (await requestsOn(api, DEMO_TODAY)).filter((one) => one.state === 'waiting');
+    const mine = waiting.find((one) => one.driver.id === tung.id)!;
+    const theirs = waiting.find((one) => one.driver.id !== tung.id)!;
+    const at = (id: string) => versionAt(api, DEMO_TODAY, id);
+    const before = await at(mine.id);
+    const point = { lat: 10.86, lng: 106.63 };
+
+    held.client = `fake.session.${tung.id}`;
+    expect(await status(api.setPoint(mine.id, { version: before, point }))).toBe(403);
+    held.client = 'fake.session';
+
+    const pinned = await api.setPoint(mine.id, { version: before, point });
+    if (pinned.kind !== 'done') throw new Error('the note was pinned');
+    expect(pinned.doc.record.customer.extra).toMatchObject(point);
+    expect(await api.setPoint(mine.id, { version: before, point })).toMatchObject({
+      kind: 'done',
+      doc: { v: pinned.doc.v },
+    });
+    expect(
+      await status(api.setPoint(mine.id, { version: pinned.doc.v, point: { lat: 91, lng: 0 } })),
+    ).toBe(400);
+
+    await api.cancelDelivery(mine.id, { version: pinned.doc.v });
+    expect(await api.setPoint(mine.id, { version: await at(mine.id), point })).toMatchObject({
+      kind: 'conflict',
+      current: { record: { state: 'cancelled' } },
+    });
+    const cued = fake('setPoint:409', { client: 'fake.session' });
+    const version = await versionAt(cued, DEMO_TODAY, theirs.id);
+    expect(await cued.setPoint(theirs.id, { version, point })).toMatchObject({
+      kind: 'conflict',
+      current: { record: { id: theirs.id } },
+    });
+  });
+
+  it('The fake keeps the drivers’ stored orders as the BFF does: a day put in an order over the one seen, by whoever holds both rights alone', async () => {
+    const who = { client: 'fake.session' };
+    const api = fake('', who);
+    const held = await api.getConfig();
+    const stored = async () => {
+      const copy = await api.roundsCopy('');
+      if (!copy.changed) throw new Error('no version was sent');
+      return copy.data.records.map(({ record }) => record);
+    };
+    const waiting = (await requestsOn(api, DEMO_TODAY)).filter(
+      (one) => one.state === 'waiting' && one.driver.id === tung.id,
+    );
+    const asked = { driver: tung.id, stops: waiting.map(({ id }) => id), seen: null };
+    expect(await stored()).toEqual([]);
+    // no shop's place, no order
+    expect(await status(api.orderRound(DEMO_TODAY, asked))).toBe(400);
+    await api.saveConfig(
+      { ...held.config, shopPlace: { address: 'Shop', lat: 10, lng: 106 } },
+      held.version,
+    );
+
+    expect(await api.orderRound(DEMO_TODAY, asked)).toEqual({ kind: 'done' });
+    const day = (await stored()).find((one) => one.id === tung.id)!.days[0];
+    expect(day.stops).toEqual(asked.stops);
+    const turned = { driver: tung.id, stops: [] };
+    expect(await api.orderRound(DEMO_TODAY, { ...turned, seen: null })).toEqual({
+      kind: 'conflict',
+    });
+    expect(await api.orderRound(DEMO_TODAY, { ...turned, seen: day.at })).toEqual({ kind: 'done' });
+
+    // a driver who holds the right and does not see every note is refused their own day, and so is one who sees and may not
+    const grant = async (permissions: Record<string, boolean>) => {
+      who.client = 'fake.session';
+      const { version, employee } = await personOf(api, tung.id);
+      await api.saveEmployee(tung.id, {
+        version,
+        name: employee.name,
+        extra: {},
+        permissions: { ...employee.permissions, ...permissions },
+      });
+      who.client = `fake.session.${tung.id}`;
+    };
+    for (const rights of [
+      { 'deliveries.canArrange': true, 'deliveries.canView': false },
+      { 'deliveries.canArrange': false, 'deliveries.canView': true },
+    ]) {
+      await grant(rights);
+      expect(await status(api.orderRound(DEMO_TODAY, asked))).toBe(403);
+    }
+    who.client = 'fake.session';
+    expect(await status(api.orderRound('2020-01-01', asked))).toBe(400);
+    expect(await status(api.orderRound(DEMO_TODAY, { ...turned, seen: 'x' as never }))).toBe(400);
+    const cued = fake('orderRound:409', { client: 'fake.session' });
+    expect(await cued.orderRound(DEMO_TODAY, { ...turned, seen: null })).toEqual({
+      kind: 'conflict',
+    });
+  });
+
+  it('The fake’s histories carry the ids the BFF’s do: who did the act and the driver given, and none for the owner with no person', async () => {
+    const lan = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0001')!;
+    const [customer] = await recordsIn(fake('', { client: 'fake.session' }), 'customers');
+    const [product] = await recordsIn(fake('', { client: 'fake.session' }), 'products');
+    for (const [client, byId] of [
+      [`fake.session.${lan.id}`, lan.id],
+      ['fake.session', undefined],
+    ] as const) {
+      const api = fake('', { client });
+      const draft = await api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: customer.id,
+        lines: [{ productId: product.id, quantity: 1 }],
+        extra: {},
+      });
+      if (draft.kind !== 'done') throw new Error('the order was made');
+      const confirmed = await api.confirmOrder(draft.doc.record.id, { version: draft.doc.v });
+      if (confirmed.kind !== 'done') throw new Error('the order was confirmed');
+      await api.sendOrder(draft.doc.record.id, {
+        id: newFiledId('deliveries', DEMO_TODAY, newId()),
+        version: confirmed.doc.v,
+        driverId: tung.id,
+        day: DEMO_TODAY,
+      });
+      const { lines } = await api.orderHistory(draft.doc.record.id);
+      expect(lines.map((line) => line.byId)).toEqual(lines.map(() => byId));
+      expect(lines.find((line) => line.action === 'order.send')?.toId).toBe(tung.id);
+      // a person changes their own password, the owner sets somebody's: an act done to a person, each
+      const done = byId ?? tung.id;
+      if (byId) await api.changePassword('old', 'Valid-pass-1!');
+      else await api.setPassword(done, null);
+      const [newest] = (await api.personHistory(done)).lines;
+      expect(newest?.byId).toBe(byId);
+    }
+  });
+
   it('The fake leaves a driver what payments by hand did not take, as the BFF does: at the payment, the next give and a correction, and at the close', async () => {
     const api = fake('', { client: 'fake.session' });
     const mine = (await requestsOn(api, DEMO_TODAY)).filter((one) => one.driver.id === tung.id);
@@ -6642,7 +6882,7 @@ describe('the fake Api’s days settled', () => {
       extra: {},
     });
     if (draft.kind !== 'done') throw new Error('the order was made');
-    const sent = await api.confirmOrder(draft.doc.record.id, {
+    const sent = await confirmThenSend(api, draft.doc.record.id, {
       id: deliveryId(),
       version: draft.doc.v,
       driverId: tung.id,
@@ -6770,7 +7010,7 @@ describe('the fake Api’s days settled', () => {
     const drafts = DEMO_ORDERS.filter((one) => one.state === 'draft').slice(0, 2);
     const sent = [];
     for (const draft of drafts) {
-      const confirmed = await api.confirmOrder(draft.id, {
+      const confirmed = await confirmThenSend(api, draft.id, {
         id: deliveryId(),
         version: (await orderAt(api, draft.day, draft.id)).v,
         driverId: nam.id,
@@ -6800,11 +7040,11 @@ describe('the fake Api’s days settled', () => {
     const api = createFakeApi({
       device: { authId: () => office.client, operatorAuthId: () => null },
       cue: null,
-      flow: DEMO_PREPARED,
+      line: DEMO_PREPARED_LINE,
     });
     const [first, second] = DEMO_ORDERS.filter((one) => one.state === 'draft').slice(0, 2);
     for (const draft of [first, second]) {
-      const confirmed = await api.confirmOrder(draft.id, {
+      const confirmed = await confirmThenSend(api, draft.id, {
         id: deliveryId(),
         version: (await orderAt(api, draft.day, draft.id)).v,
         driverId: nam.id,
@@ -6812,10 +7052,11 @@ describe('the fake Api’s days settled', () => {
       });
       if (confirmed.kind !== 'done') throw new Error('the draft is confirmed');
     }
-    // the first order stands at a step of its own when its driver's day is closed
-    const moved = await api.moveOrderStatus(first.id, {
-      version: (await orderAt(api, first.day, first.id)).v,
-      status: 'prepared',
+    // the first order's goods have left when its driver's day is closed
+    const note = (await orderAt(api, first.day, first.id)).record.request!.id;
+    const moved = await api.moveDeliveryStatus(note, {
+      version: await versionAt(api, DEMO_TODAY, note),
+      status: 'left',
     });
     expect(moved.kind).toBe('done');
 
@@ -6831,6 +7072,7 @@ describe('the fake Api’s days settled', () => {
         action: 'delivery.cancel',
         ruled: { status: 'confirmed', rule: 'cancelled-frees', kind: 'order' },
       },
+      { action: 'delivery.status', ruled: { status: 'left', rule: 'on-its-way', kind: 'order' } },
     ]);
     const other = await linesOf(second.id);
     expect(other.filter((line) => line.byClose)).toHaveLength(1);
@@ -6895,7 +7137,7 @@ describe('the fake Api’s days settled', () => {
           extra: {},
         }),
       );
-      const sent = await api.confirmOrder(made.record.id, {
+      const sent = await confirmThenSend(api, made.record.id, {
         id: deliveryId(),
         version: made.v,
         driverId: nam.id,
@@ -6933,10 +7175,10 @@ describe('the fake Api’s days settled', () => {
     await api.closeDay(DEMO_TODAY, tung.id, await askFor(api, tung.id, 47_400_000));
 
     // confirm refuses the closed driver and day, and still sends another day
-    expect(await status(api.confirmOrder(draft.id, send))).toBe(400);
-    expect(await status(api.confirmOrder(draft.id, { ...send, day: addDays(DEMO_TODAY, 1) }))).toBe(
-      'answered',
-    );
+    expect(await status(confirmThenSend(api, draft.id, send))).toBe(400);
+    expect(
+      await status(confirmThenSend(api, draft.id, { ...send, day: addDays(DEMO_TODAY, 1) })),
+    ).toBe('answered');
     who = as('EMP-0005').client;
     expect((await mineOn(api, DEMO_TODAY)).map((one) => one.state)).toEqual(['delivered']);
   });
@@ -7033,6 +7275,7 @@ describe('a client’s staff setup in the fake', () => {
       },
       version: '',
       people: { departments: {}, positions: {} },
+      stepsSet: false,
     });
     const saved = await api.setClientStaffSetup(
       'hoa-sen',
@@ -7192,7 +7435,7 @@ describe('the fake refuses the company a change to a group credo does not show i
     expect(
       (await api.saveDocumentSetup('deliveries', deliveries.setup, deliveries.version)).kind,
     ).toBe('saved');
-    expect(await status(api.saveFlowSetup({ flow: flow.flow, version: flow.version }))).toBe(403);
+    expect(await status(api.saveFlowSetup({ line: flow.line, version: flow.version }))).toBe(403);
     expect(await api.getFlowSetup()).toEqual(flow);
   });
 
@@ -7319,6 +7562,14 @@ describe('the fake Api’s company whose owner is its first person', () => {
       noStaff: true,
     });
   const herId = async (api: ReturnType<typeof owned>) => (await employeesOf(api))[0].id;
+
+  it('keeps her phone, as the operator’s create does: on her person and as her sign-in name', async () => {
+    const api = owned();
+
+    expect((await employeesOf(api))[0].extra).toEqual({ phone: '0909123456' });
+    expect(await api.signInMethods()).toMatchObject({ ownerPhone: true });
+    expect((await api.signIn('0909 123 456', 'any')).user).toMatchObject({ root: true });
+  });
 
   it('answers her as the root with a person: her name and her person’s id, and her person first, said to be the owner', async () => {
     const api = owned();
@@ -7853,6 +8104,17 @@ describe('the fake Api’s stock figures', () => {
     expect(await api.getStock(product.id)).toMatchObject({ hand: 12_500 });
   });
 
+  it('goods-in: a receipt pressed again with its own id is taken in once, and the id for another quantity answers the figures now', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const act = '01ARYZ6S41TSV4RRFFQ69G5FAV';
+    await api.receiveStock(product.id, { id: act, received: 2_000, version: '' });
+    const again = await api.receiveStock(product.id, { id: act, received: 2_000, version: '' });
+    expect(again).toMatchObject({ kind: 'received', reply: { hand: 2_000 } });
+    const other = await api.receiveStock(product.id, { id: act, received: 3_000, version: '' });
+    expect(other).toMatchObject({ kind: 'moved', current: { hand: 2_000 } });
+    expect((await api.getStock(product.id)).moves).toHaveLength(1);
+  });
+
   it('goods-in: refuses one who may not edit products (403), a product that is gone (404) and one whose stock is not kept (400); a cue 409 answers the figures now', async () => {
     const root = fake('', { client: 'fake.session' });
     const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
@@ -7892,12 +8154,12 @@ describe('the fake Api’s stock figures', () => {
 
 describe('the fake Api’s orders given in parts', () => {
   /** The office's calls and a driver's, on one fake: whoever the held handle names. */
-  const company = (flow?: FlowConfig, prices?: 'some') => {
+  const company = (line?: Line, prices?: 'some') => {
     const held = { client: 'fake.session' };
     const api = createFakeApi({
       device: { authId: () => held.client, operatorAuthId: () => null },
       cue: parseCue(null),
-      ...(flow ? { flow } : {}),
+      ...(line ? { line } : {}),
       ...(prices ? { prices } : {}),
     });
     const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
@@ -7916,19 +8178,18 @@ describe('the fake Api’s orders given in parts', () => {
           extra: {},
         }),
       )) as { v: string; record: { id: string } };
-    /** The order given: confirmed from a draft, or sent again, with the part asked. */
-    const give = async (
-      id: string,
-      lines?: { productId: string; quantity: number }[],
-      call: 'confirmOrder' | 'sendOrder' = 'sendOrder',
-    ) =>
-      await api[call](id, {
+    /** The order given, a draft confirmed first, with the part asked. */
+    const give = async (id: string, lines?: { productId: string; quantity: number }[]) => {
+      const held = await orderOf(id);
+      if (held.record.state === 'draft') await api.confirmOrder(id, { version: held.v });
+      return await api.sendOrder(id, {
         id: deliveryId(),
         version: (await orderOf(id)).v,
         driverId: driver.id,
         day: DEMO_TODAY,
         ...(lines ? { lines } : {}),
       });
+    };
     const asDriver = async <T,>(act: () => Promise<T>) => {
       held.client = `fake.session.${driver.id}`;
       try {
@@ -7953,7 +8214,15 @@ describe('the fake Api’s orders given in parts', () => {
         () => null,
         (error: unknown) => (error instanceof ApiError ? [error.status, error.detail] : 'other'),
       );
-    return { api, product, draft, give, deliver, orderOf, refused };
+    /** The office's press of the live note's "the goods left". */
+    const pickUp = async (id: string) => {
+      const live = (await orderOf(id)).record.request!.id;
+      const copy = await api.deliveriesCopy(DEMO_TODAY, '');
+      if (!copy.changed) throw new Error('a copy held at no version is sent');
+      const { v } = copy.data.records.find((one) => one.record.id === live)!;
+      return await api.moveDeliveryStatus(live, { version: v, status: 'left' });
+    };
+    return { api, product, draft, give, deliver, orderOf, refused, pickUp };
   };
 
   it('part-give#2: gives 6 of 10, delivers them, gives the rest, and the parts add to the order’s total; a part past the rest or of another product is refused', async () => {
@@ -7961,13 +8230,10 @@ describe('the fake Api’s orders given in parts', () => {
     const made = await draft(10);
     const id = made.record.id;
     const asked = (quantity: number, productId = product.id) => [{ productId, quantity }];
-    expect(await refused(() => give(id, asked(11), 'confirmOrder'))).toEqual([400, null]);
-    expect(await refused(() => give(id, asked(1, DEMO_PRODUCTS[2].id), 'confirmOrder'))).toEqual([
-      400,
-      null,
-    ]);
+    expect(await refused(() => give(id, asked(11)))).toEqual([400, null]);
+    expect(await refused(() => give(id, asked(1, DEMO_PRODUCTS[2].id)))).toEqual([400, null]);
 
-    const first = await give(id, asked(6), 'confirmOrder');
+    const first = await give(id, asked(6));
     if (first.kind !== 'done') throw new Error('the give was made');
     expect(first.doc.request?.record.lines.map((one) => one.quantity)).toEqual([6]);
     await deliver(id);
@@ -8002,7 +8268,7 @@ describe('the fake Api’s orders given in parts', () => {
     )) as { v: string; record: { id: string } };
     const id = made.record.id;
     expect((await orderOf(id)).record).not.toHaveProperty('total');
-    const part = await give(id, [{ productId: priced.id, quantity: 2 }], 'confirmOrder');
+    const part = await give(id, [{ productId: priced.id, quantity: 2 }]);
     if (part.kind !== 'done') throw new Error('the give was made');
     expect(part.doc.request?.record.lines).toHaveLength(1);
     expect(part.doc.request?.record).not.toHaveProperty('total');
@@ -8012,7 +8278,7 @@ describe('the fake Api’s orders given in parts', () => {
     const { product, draft, give, deliver, refused } = company();
     const made = await draft(100);
     const id = made.record.id;
-    await give(id, [{ productId: product.id, quantity: 1 }], 'confirmOrder');
+    await give(id, [{ productId: product.id, quantity: 1 }]);
     await deliver(id);
     for (let part = 1; part < PARTS_MAX; part += 1) {
       await give(id, [{ productId: product.id, quantity: 1 }]);
@@ -8028,7 +8294,7 @@ describe('the fake Api’s orders given in parts', () => {
     const { api, product, draft, give, deliver, orderOf } = company();
     const made = await draft(10);
     const id = made.record.id;
-    await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder');
+    await give(id, [{ productId: product.id, quantity: 6 }]);
     await deliver(id);
     await give(id, [{ productId: product.id, quantity: 1 }]);
 
@@ -8052,7 +8318,7 @@ describe('the fake Api’s orders given in parts', () => {
     const { api, product, draft, give, deliver, orderOf } = company();
     const made = await draft(10);
     const id = made.record.id;
-    await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder');
+    await give(id, [{ productId: product.id, quantity: 6 }]);
     await deliver(id);
     const cancel = { version: (await orderOf(id)).v, reason: 'đổi ý' };
 
@@ -8062,27 +8328,21 @@ describe('the fake Api’s orders given in parts', () => {
   });
 
   it('part-goods#1: a company that keeps stock is given a part as any other, its link naming the part, and a whole give names none', async () => {
-    const { product, draft, give, orderOf } = company(DEMO_PREPARED);
+    const { product, draft, give, orderOf } = company(DEMO_PREPARED_LINE);
     const made = await draft(10);
     const id = made.record.id;
-    expect((await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder')).kind).toBe(
-      'done',
-    );
+    expect((await give(id, [{ productId: product.id, quantity: 6 }])).kind).toBe('done');
     expect((await orderOf(id)).record.request).toMatchObject({
       part: [{ productId: product.id, quantity: 6 }],
     });
     const other = await draft(10);
-    const whole = await give(
-      other.record.id,
-      [{ productId: product.id, quantity: 10 }],
-      'confirmOrder',
-    );
+    const whole = await give(other.record.id, [{ productId: product.id, quantity: 10 }]);
     expect(whole.kind).toBe('done');
     expect((await orderOf(other.record.id)).record.request).not.toHaveProperty('part');
   });
 
   it('part-goods#2: a company that sets goods aside when prepared holds only the part prepared, takes it out on its way and counts it out for good once delivered; the rest is set aside by the order’s own word', async () => {
-    const { api, product, draft, give, deliver, orderOf } = company(DEMO_PREPARED);
+    const { api, product, draft, give, deliver, orderOf, pickUp } = company(DEMO_PREPARED_LINE);
     const base = await api.getStock(product.id);
     const figures = async () => {
       const read = await api.getStock(product.id);
@@ -8090,26 +8350,26 @@ describe('the fake Api’s orders given in parts', () => {
     };
     const made = await draft(10);
     const id = made.record.id;
-    await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder');
+    await give(id, [{ productId: product.id, quantity: 6 }]);
     expect(await figures()).toEqual([0, 0]);
     const to = async (status: string) =>
       await api.moveOrderStatus(id, { version: (await orderOf(id)).v, status });
     expect((await to('prepared')).kind).toBe('done');
-    expect(await figures()).toEqual([0, 6000]);
-    expect((await to('on-the-way')).kind).toBe('done');
-    expect(await figures()).toEqual([-6000, 0]);
+    // the order stands prepared, so the rest held back is set aside with the part
+    expect(await figures()).toEqual([0, 10_000]);
+    expect((await pickUp(id)).kind).toBe('done');
+    expect(await figures()).toEqual([-6000, 4000]);
     await deliver(id);
-    expect(await figures()).toEqual([-6000, 0]);
+    expect(await figures()).toEqual([-6000, 4000]);
     expect((await orderOf(id)).record).toMatchObject({
       state: 'confirmed',
       request: null,
       goodsOut: [{ item: product.id, quantity: 6 }],
     });
-    // the rest set aside once prepared, given and delivered: ten are out in all
-    expect((await to('prepared')).kind).toBe('done');
+    // the order is back where it stood, prepared: the rest is given and delivered, ten out in all
     expect(await figures()).toEqual([-6000, 4000]);
     await give(id, undefined);
-    expect((await to('on-the-way')).kind).toBe('done');
+    expect((await pickUp(id)).kind).toBe('done');
     expect(await figures()).toEqual([-10_000, 0]);
     await deliver(id);
     expect(await figures()).toEqual([-10_000, 0]);
@@ -8117,22 +8377,21 @@ describe('the fake Api’s orders given in parts', () => {
   });
 
   it('failed-back: goods asked back stay asked back through a give, the rest cannot be cancelled while they are, and can once they are received back', async () => {
-    const { api, product, draft, give, deliver, orderOf } = company(DEMO_PREPARED);
+    const { api, product, draft, give, deliver, orderOf, pickUp } = company(DEMO_PREPARED_LINE);
     const base = await api.getStock(product.id);
     const figures = async () => {
       const read = await api.getStock(product.id);
       return [read.hand - base.hand, read.held - base.held];
     };
     const id = (await draft(10)).record.id;
-    await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder');
+    await give(id, [{ productId: product.id, quantity: 6 }]);
     const to = async (status: string) =>
       await api.moveOrderStatus(id, { version: (await orderOf(id)).v, status });
     await to('prepared');
-    await to('on-the-way');
+    await pickUp(id);
     await deliver(id);
     await give(id);
-    await to('prepared');
-    await to('on-the-way');
+    await pickUp(id);
     expect(await figures()).toEqual([-10_000, 0]);
     // the delivery of the rest is cancelled by the office: its four are asked back
     const live = (await orderOf(id)).record.request!;
@@ -8168,24 +8427,18 @@ describe('the fake Api’s orders given in parts', () => {
   });
 
   it('part-give#2: the status the order stood at when it was given is the one a part delivered puts it back to', async () => {
-    const own = {
-      ...DEMO_OWN_STATUSES,
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: undefined },
-      },
-    };
+    const own = { ...DEMO_PREPARED_LINE, stock: undefined };
     const { api, product, draft, give, deliver, orderOf } = company(own);
     const made = await draft(10);
     const id = made.record.id;
     await api.confirmOrder(id, { version: made.v });
-    await api.moveOrderStatus(id, { version: (await orderOf(id)).v, status: 'on-the-way' });
+    await api.moveOrderStatus(id, { version: (await orderOf(id)).v, status: 'prepared' });
     await give(id, [{ productId: product.id, quantity: 4 }]);
-    expect((await orderOf(id)).record.request).toMatchObject({ from: 'on-the-way' });
+    expect((await orderOf(id)).record.request).toMatchObject({ from: 'prepared' });
     await deliver(id);
     expect((await orderOf(id)).record).toMatchObject({
       state: 'confirmed',
-      status: 'on-the-way',
+      status: 'prepared',
       request: null,
     });
   });
@@ -8301,7 +8554,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
       extra: { phone: '0900000001', address: 'Số 1' },
     });
     expect(await status(made(api, {}, {}))).toBe(400);
-    const sent = await api.confirmOrder(draft.record.id, give('', draft.v));
+    const sent = await confirmThenSend(api, draft.record.id, give('', draft.v));
     if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the order was sent');
     const { id } = sent.doc.request.record;
     expect(sent.doc.request.record.customer).toMatchObject({ walkIn: true, name: 'Khách lẻ' });
@@ -8347,7 +8600,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const behind = addDays(TODAY, -2);
     const draft = await draftOf(api, { orderedOn: behind });
     const place = { address: 'Nơi khác 5', mapUrl: 'https://maps.google.com/?q=5' };
-    const sent = await api.confirmOrder(draft.record.id, give('', draft.v, { place }));
+    const sent = await confirmThenSend(api, draft.record.id, give('', draft.v, { place }));
     if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the order was sent');
     const { record } = sent.doc.request;
 
@@ -8367,7 +8620,8 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     ).toBe(400);
     // a place with no link takes the copy’s link away; an order with no date of its own has no date in its link
     const plain = await draftOf(api);
-    const sentPlain = await api.confirmOrder(
+    const sentPlain = await confirmThenSend(
+      api,
       plain.record.id,
       give('', plain.v, { place: { address: 'Chỉ chữ' } }),
     );
@@ -8404,7 +8658,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
 
     // sent: its waiting request is cancelled
     const draft = await draftOf(api);
-    const sent = await api.confirmOrder(draft.record.id, give('', draft.v));
+    const sent = await confirmThenSend(api, draft.record.id, give('', draft.v));
     if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the order was sent');
     const reopened = await api.reopenOrder(draft.record.id, { version: sent.doc.v });
     expect(reopened).toMatchObject({
@@ -8417,7 +8671,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
 
     // delivered in part: it cannot go back
     const part = await draftOf(api);
-    const given = await api.confirmOrder(part.record.id, give('', part.v));
+    const given = await confirmThenSend(api, part.record.id, give('', part.v));
     if (given.kind !== 'done' || !given.doc.request) throw new Error('the order was sent');
     const requestId = given.doc.request.record.id;
     held.client = `fake.session.${driver.id}`;
@@ -8445,7 +8699,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const api = fake('', held);
     const draft = await draftOf(api);
     const other = await draftOf(api);
-    const sent = await api.confirmOrder(other.record.id, give('', other.v));
+    const sent = await confirmThenSend(api, other.record.id, give('', other.v));
     if (sent.kind !== 'done') throw new Error('the order was sent');
     const total = sent.doc.record.total;
     const ask = (over: object = {}) => ({
@@ -8477,7 +8731,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     // past what is left, another day than the window allows, no payment at all: a 400
     expect(await status(api.recordPayment(sent.doc.record.id, ask()))).toBe(400);
     const fresh = await draftOf(api);
-    const freshSent = await api.confirmOrder(fresh.record.id, give('', fresh.v));
+    const freshSent = await confirmThenSend(api, fresh.record.id, give('', fresh.v));
     if (freshSent.kind !== 'done') throw new Error('the order was sent');
     expect(await status(api.recordPayment(fresh.record.id, ask({ day: addDays(TODAY, 2) })))).toBe(
       400,
@@ -8515,21 +8769,22 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
   it('given-status#9: a give, a confirm with a driver and a carrier’s send land the order on the step the company named as given, as the BFF does; a company with none keeps the step', async () => {
     const api = fake('', { ...held, operator: 'fake.operator' });
     const given = {
-      ...DEMO_PREPARED,
-      kinds: {
-        ...DEMO_PREPARED.kinds,
-        order: { ...DEMO_PREPARED.kinds.order, goods: undefined, given: 'on-the-way' },
+      ...DEMO_PREPARED_LINE,
+      stock: undefined,
+      given: {
+        ...DEMO_PREPARED_LINE.given,
+        order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } },
       },
     };
-    const saved = await api.setFlow(DEMO_CODE, { flow: given, version: null });
+    const saved = await api.setFlow(DEMO_CODE, { line: given, version: null });
     expect(saved.kind).toBe('saved');
     const stepOf = async (id: string) => (await orderAt(api, TODAY, id)).record.status;
 
     // the confirm with a driver and a day lands on it, and the request is as before
     const first = await draftOf(api);
-    const confirmed = await api.confirmOrder(first.record.id, give(first.record.id, first.v));
+    const confirmed = await confirmThenSend(api, first.record.id, give(first.record.id, first.v));
     if (confirmed.kind !== 'done') throw new Error('the order was confirmed and given');
-    expect(confirmed.doc.record).toMatchObject({ state: 'confirmed', status: 'on-the-way' });
+    expect(confirmed.doc.record).toMatchObject({ state: 'confirmed', status: 'given' });
     expect(confirmed.doc.record.request).not.toHaveProperty('from');
 
     // a confirmed order at "Đã soạn hàng" is given from there, and the request names where it was given from
@@ -8544,11 +8799,11 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const sent = await api.sendOrder(second.record.id, give(second.record.id, prepared.doc.v));
     if (sent.kind !== 'done') throw new Error('the order was given');
     expect(sent.doc.record).toMatchObject({
-      status: 'on-the-way',
+      status: 'given',
       request: { from: 'prepared' },
     });
 
-    // a carrier's send lands there too where the company holds no "Đã gửi"
+    // a carrier's send lands on the step where the goods have left
     const third = await draftOf(api);
     const kept = await api.confirmOrder(third.record.id, { version: third.v });
     if (kept.kind !== 'done') throw new Error('the order was confirmed');
@@ -8557,26 +8812,26 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
       outside: { how: 'carrier', carrier: 'Bưu điện' },
     });
     if (out.kind !== 'done') throw new Error('the order was sent');
-    expect(await stepOf(third.record.id)).toBe('on-the-way');
+    expect(await stepOf(third.record.id)).toBe('left');
 
     // none given: the step stays
     await api.setFlow(DEMO_CODE, {
-      flow: DEMO_PREPARED,
+      line: DEMO_PREPARED_LINE,
       version: saved.kind === 'saved' ? saved.doc.version : null,
     });
     const fourth = await draftOf(api);
-    const kept2 = await api.confirmOrder(fourth.record.id, give(fourth.record.id, fourth.v));
+    const kept2 = await confirmThenSend(api, fourth.record.id, give(fourth.record.id, fourth.v));
     if (kept2.kind !== 'done') throw new Error('the order was confirmed and given');
-    expect(kept2.doc.record.status).not.toBe('on-the-way');
+    expect(kept2.doc.record.status).not.toBe('given');
   });
 
   it('given-status#10: a note cancelled puts an order its give landed on the given step back where it was given from, as the BFF does; no given step writes no mark', async () => {
     const api = fake('', { ...held, operator: 'fake.operator' });
     const own = {
-      ...DEFAULT_FLOW,
-      kinds: { ...DEFAULT_FLOW.kinds, order: { ...DEFAULT_FLOW.kinds.order, given: 'shipped' } },
+      ...DEFAULT_LINE,
+      given: { ...DEFAULT_LINE.given, order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } } },
     };
-    const saved = await api.setFlow(DEMO_CODE, { flow: own, version: null });
+    const saved = await api.setFlow(DEMO_CODE, { line: own, version: null });
     expect(saved.kind).toBe('saved');
     const first = await draftOf(api);
     let doc = await api.confirmOrder(first.record.id, { version: first.v });
@@ -8589,7 +8844,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const sent = await api.sendOrder(first.record.id, give(first.record.id, doc.doc.v));
     if (sent.kind !== 'done') throw new Error('the order was given');
     expect(sent.doc.record).toMatchObject({
-      status: 'shipped',
+      status: 'given',
       request: { from: 'ready', landed: true },
     });
     const note = await deliveryAt(api, TODAY, sent.doc.record.request!.id);
@@ -8602,11 +8857,11 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     });
 
     await api.setFlow(DEMO_CODE, {
-      flow: DEFAULT_FLOW,
+      line: DEFAULT_LINE,
       version: saved.kind === 'saved' ? saved.doc.version : null,
     });
     const second = await draftOf(api);
-    const plain = await api.confirmOrder(second.record.id, give(second.record.id, second.v));
+    const plain = await confirmThenSend(api, second.record.id, give(second.record.id, second.v));
     if (plain.kind !== 'done') throw new Error('the order was given');
     expect(plain.doc.record.request).not.toHaveProperty('landed');
   });
@@ -8656,7 +8911,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     if (sentOut.kind !== 'done') throw new Error('the order was sent');
     expect(sentOut.doc.record).toMatchObject({
       state: 'confirmed',
-      status: 'shipped',
+      status: 'left',
       outside: carrier,
       request: null,
     });
@@ -8706,7 +8961,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
 
     // an order with a waiting delivery is not offered it
     const fourth = await draftOf(api);
-    const withRequest = await api.confirmOrder(fourth.record.id, give('', fourth.v));
+    const withRequest = await confirmThenSend(api, fourth.record.id, give('', fourth.v));
     if (withRequest.kind !== 'done') throw new Error('the order was given');
     expect(
       await api.sendOrderOutside(fourth.record.id, {
@@ -8736,33 +8991,53 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     }
   });
 
-  it('An order’s waiting note is marked delivered by the office over the order’s version only where the company turns it on: the note carries who marked it, the order follows; off, a press again, a version that moved, an order with no note, a draft, a driver and a request that is none are answered as the BFF does', async () => {
+  it('puts the carrier and code of an order sent right over the version read, with a line saying from what to what', async () => {
+    const api = fake('', held);
+    const draft = await draftOf(api);
+    const confirmed = await api.confirmOrder(draft.record.id, { version: draft.v });
+    if (confirmed.kind !== 'done') throw new Error('the order was confirmed');
+    const id = draft.record.id;
+    const first = { how: 'carrier', carrier: 'Giao Hàng Nhanh', code: 'GHN-1' } as const;
+    const right = { how: 'carrier', carrier: 'Chành xe' } as const;
+    const mend = (version: string) => api.mendCarrier(id, { version, outside: right });
+    // not sent yet: a conflict
+    expect(await mend(confirmed.doc.v)).toMatchObject({ kind: 'conflict' });
+    const sent = await api.sendOrderOutside(id, { version: confirmed.doc.v, outside: first });
+    if (sent.kind !== 'done') throw new Error('the order was sent');
+    expect(await mend(confirmed.doc.v)).toMatchObject({ kind: 'conflict' });
+    const mended = await mend(sent.doc.v);
+    if (mended.kind !== 'done') throw new Error('the carrier was changed');
+    expect(mended.doc.record.outside).toEqual(right);
+    // pressed again over the old version: as it stands, with no second line
+    expect(await mend(sent.doc.v)).toMatchObject({ kind: 'done', doc: { v: mended.doc.v } });
+    const lines = (await api.orderHistory(id)).lines.filter(
+      (line) => line.action === 'order.carrier',
+    );
+    expect(lines.map((line) => line.mended)).toEqual([
+      { carrier: { from: first.carrier, to: right.carrier }, code: { from: first.code } },
+    ]);
+  });
+
+  it('An order’s waiting note is marked delivered by the office over the order’s version only where a list names who may: the note carries who marked it, the order follows; with none, the owner’s press too, a press again, a version that moved, an order with no note, a draft, a driver and a request that is none are answered as the BFF does', async () => {
     const api = fake('', held);
     const sentOf = async () => {
       const draft = await draftOf(api);
-      const sent = await api.confirmOrder(draft.record.id, give('', draft.v));
+      const sent = await confirmThenSend(api, draft.record.id, give('', draft.v));
       if (sent.kind !== 'done') throw new Error('the order was given');
       return sent.doc;
     };
     const first = await sentOf();
-    const flow = await api.getFlowSetup();
-
-    // off by default: refused, the note and the order untouched
+    // no list: the note is its driver's alone, the owner's press refused too, the note and the order untouched
     expect(await status(api.markDelivered(first.record.id, { version: first.v }))).toBe(403);
     expect(
       (await orderDocsOn(api, TODAY)).find((one) => one.record.id === first.record.id),
     ).toMatchObject({ record: { state: 'confirmed' } });
 
-    // on: a company’s own switch of the order’s card
-    const on = {
-      ...flow.flow,
-      kinds: {
-        ...flow.flow.kinds,
-        order: { ...flow.flow.kinds['order'], officeDelivered: true as const },
-      },
-    };
-    const saved = await api.saveFlowSetup({ flow: on, version: flow.version });
-    if (saved.kind !== 'saved') throw new Error('the flow was saved');
+    // named: the owner always may
+    await api.savePresses({
+      presses: { 'request/delivered': { departments: [], people: [], without: [] } },
+      version: null,
+    });
 
     // a version that moved, over a note still waiting, is a conflict
     expect(await api.markDelivered(first.record.id, { version: OLD })).toMatchObject({
@@ -8777,7 +9052,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
       markedBy: { name: expect.any(String) as string },
     });
     // the office took no picture of it
-    expect(await status(api.getDeliveryPhoto(first.record.request!.id))).toBe(404);
+    expect(await api.getDeliveryPhoto(first.record.request!.id)).toEqual({ photos: [] });
     // pressed again over the old version: as it stands; over the new one, nothing waits
     expect(await api.markDelivered(first.record.id, { version: first.v })).toMatchObject({
       kind: 'done',
@@ -8844,7 +9119,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
 
     // sent: its waiting request's copy of the order carries the flag, and loses it
     const other = await draftOf(api);
-    const sent = await api.confirmOrder(other.record.id, give('', other.v));
+    const sent = await confirmThenSend(api, other.record.id, give('', other.v));
     if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the order was sent');
     const flagged = await api.markOrderUrgent(other.record.id, {
       version: sent.doc.v,
@@ -8916,7 +9191,7 @@ describe('the fake Api’s inventory switch', () => {
     const api = createFakeApi({
       device: { authId: () => held.client, operatorAuthId: () => null },
       cue: null,
-      flow: DEMO_OWN_STATUSES,
+      line: DEMO_OWN_LINE,
     });
     const confirm = async () => {
       const made = await firstMade(
@@ -8928,7 +9203,7 @@ describe('the fake Api’s inventory switch', () => {
         }),
       );
       const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
-      await api.confirmOrder(made.record.id, {
+      await confirmThenSend(api, made.record.id, {
         id: deliveryId(),
         version: made.v,
         driverId: tungId,
@@ -9169,5 +9444,527 @@ describe('the fake refuses what the server refuses', () => {
     expect((await docsIn(api, 'customers'))[0]).toEqual(customer);
     expect((await docsIn(api, 'products'))[0]).toEqual(product);
     expect((await personOf(api, hung.id)).employee.name).toBe(person.employee.name);
+  });
+});
+
+describe('a company made from a group’s file in the fake', () => {
+  const OWN_FIELD = {
+    key: 'zone',
+    label: { vi: 'Khu', en: 'Zone' },
+    kind: 'text' as const,
+    options: [],
+    inList: false,
+  };
+  const SHOWN_ALL = { ...STARTING_SHOWN, flow: true };
+  const api = () =>
+    createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+      cue: null,
+      storage: memory(),
+    });
+  const file = settingsFileOf(
+    {
+      settings: { ...DEMO_CONFIG, colour: '#2f7d6d' },
+      shown: SHOWN_ALL,
+      signInMethods: { code: true, email: true, qr: false, passkey: false },
+      staffSwitches: DEMO_STAFF_SWITCHES,
+      line: DEMO_OWN_LINE,
+      departments: [{ name: 'Kho', permissions: { 'orders.canView': true } }],
+      positions: [{ name: 'Trưởng kho', permissions: {} }],
+      customFields: [OWN_FIELD],
+      numbering: { prefix: 'NS', digits: 3 },
+      customerFields: [OWN_FIELD],
+      productFields: [OWN_FIELD],
+      presses: { 'order/draft': ['Kho'] },
+    },
+    DEMO_CODE,
+  );
+
+  it('keeps the file’s departments, own fields and lists, under ids made there, as the server', async () => {
+    const fake = api();
+
+    await fake.makeClient('tu-tep', 'Hoa Sen', 'Hoa', undefined, file);
+
+    const { setup } = await fake.getClientStaffSetup('tu-tep');
+    expect(setup.departments.map(({ name }) => name)).toEqual(['Kho']);
+    expect(setup.positions.map(({ name }) => name)).toEqual(['Trưởng kho']);
+    expect(setup.customFields).toEqual([OWN_FIELD]);
+    expect(setup.numbering).toEqual({ prefix: 'NS', digits: 3 });
+    expect((await fake.getClientCustomerSetup('tu-tep')).setup.customFields).toEqual([OWN_FIELD]);
+    expect((await fake.getClientProductSetup('tu-tep')).setup.customFields).toEqual([OWN_FIELD]);
+    expect((await fake.getClientPresses('tu-tep')).presses).toEqual({
+      'order/draft': { departments: [setup.departments[0].id], people: 0, without: 0 },
+    });
+  });
+
+  it('starts with the parts the fake keeps by company', async () => {
+    const fake = api();
+
+    expect((await fake.makeClient('tu-tep', 'Hoa Sen', 'Hoa', undefined, file)).kind).toBe('made');
+
+    expect((await fake.getClientSettings('tu-tep')).config).toMatchObject({
+      name: 'Hoa Sen',
+      colour: '#2f7d6d',
+    });
+    expect((await fake.getClientSignInMethods('tu-tep')).methods.email).toBe(true);
+    expect((await fake.getStaffSwitches('tu-tep')).switches).toEqual(DEMO_STAFF_SWITCHES);
+    expect((await fake.getFlow('tu-tep')).line).toEqual(DEMO_OWN_LINE);
+    expect((await fake.getSettingsShown('tu-tep')).shown).toEqual(SHOWN_ALL);
+  });
+
+  it('a file with no part leaves the start as it is, and one refused makes nothing', async () => {
+    const fake = api();
+
+    await fake.makeClient('plain', 'Plain', 'Hoa', undefined, settingsFileOf({}, DEMO_CODE));
+    expect((await fake.getFlow('plain')).version).toBeNull();
+
+    await expect(fake.makeClient('bad', 'Bad', 'Hoa', undefined, '{')).rejects.toMatchObject({
+      status: 400,
+    });
+    expect((await fake.listClients()).map(({ code }) => code)).not.toContain('bad');
+  });
+});
+
+describe('a company’s lists of who presses, for the operator, in the fake', () => {
+  const fakeOf = (operator: string | null) =>
+    createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => operator },
+      cue: null,
+      storage: memory(),
+    });
+
+  it('saves over the version read, and refuses no operator, an unknown company and an unknown step', async () => {
+    const api = fakeOf('fake.operator');
+    const list = { departments: [] };
+    const request = { presses: { 'order/draft': list }, version: null };
+
+    const saved = await api.setClientPresses(DEMO_CODE, request);
+    expect(saved.kind).toBe('saved');
+    expect(await api.getClientPresses(DEMO_CODE)).toEqual(saved.kind === 'saved' && saved.doc);
+    expect((await api.setClientPresses(DEMO_CODE, request)).kind).toBe('conflict');
+    const nobody = { presses: {}, version: null };
+    const { version } = await api.getClientPresses(DEMO_CODE);
+    for (const [call, status] of [
+      [() => api.getClientPresses('nobody'), 404],
+      [() => api.setClientPresses('nobody', nobody), 404],
+      [() => api.setClientPresses(DEMO_CODE, { presses: { x: list }, version }), 400],
+      [() => api.setClientPresses(DEMO_CODE, { presses: { 'order/ghost': list }, version }), 400],
+      [() => fakeOf(null).getClientPresses(DEMO_CODE), 401],
+      [() => fakeOf(null).setClientPresses(DEMO_CODE, nobody), 401],
+    ] as const) {
+      await expect(call()).rejects.toMatchObject({ status });
+    }
+  });
+
+  it('answers counts for people and keeps who the owner left out, over the operator’s save', async () => {
+    const api = fakeOf('fake.operator');
+    const [one, two] = [demoId(101), demoId(102)];
+    const owners = { departments: [], people: [one], without: [] };
+    await api.savePresses({ presses: { 'order/draft': owners }, version: null });
+    const opened = await api.getClientPresses(DEMO_CODE);
+    expect(opened.presses).toEqual({ 'order/draft': { departments: [], people: 1, without: 0 } });
+    await api.savePresses({
+      presses: { 'order/draft': { ...owners, without: [two] } },
+      version: opened.version,
+    });
+    const mine = { 'order/draft': { departments: [] } };
+
+    const late = await api.setClientPresses(DEMO_CODE, { presses: mine, version: opened.version });
+    expect(late).toMatchObject({
+      kind: 'conflict',
+      current: { presses: { 'order/draft': { departments: [], people: 1, without: 1 } } },
+    });
+    const { version } = await api.getClientPresses(DEMO_CODE);
+    await api.setClientPresses(DEMO_CODE, { presses: mine, version });
+
+    expect((await api.getPresses()).presses).toEqual({
+      'order/draft': { departments: [], people: [one], without: [two] },
+    });
+    await expect(
+      api.setClientPresses(DEMO_CODE, { presses: { 'order/draft': owners }, version: null }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('answers a cued 409 with the lists now', async () => {
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+      cue: { call: 'setClientPresses', status: 409 },
+      storage: memory(),
+    });
+
+    expect(await api.setClientPresses(DEMO_CODE, { presses: {}, version: null })).toEqual({
+      kind: 'conflict',
+      current: { presses: {}, version: null },
+    });
+  });
+});
+
+describe('the fake’s orders with fields of the company’s own', () => {
+  const field = (key: string, onNote?: true) => ({
+    key,
+    label: { vi: key, en: key },
+    kind: 'text' as const,
+    options: [],
+    inList: false,
+    ...(onNote ? { onNote } : {}),
+  });
+  const VALUES = { channel: 'Zalo', memo: 'nội bộ' };
+  const waiting = DEMO_DELIVERIES.find((one) => one.day === DEMO_TODAY && one.state === 'waiting')!;
+  const of = async (api: Api, day: string, id: string) => {
+    const read = await api.ordersCopy(day, '');
+    if (!read.changed) throw new Error('a copy');
+    return read.data.records.find(({ record }) => record.id === id)!;
+  };
+  const noteOf = async (api: Api) => {
+    const read = await api.deliveriesCopy(madeOn(waiting.id)!, '');
+    if (!read.changed) throw new Error('a copy');
+    return read.data.records.find(({ record }) => record.id === waiting.id)!;
+  };
+  const ready = async () => {
+    const device = { handle: 'fake.session' };
+    const api = createFakeApi({
+      device: { authId: () => device.handle, operatorAuthId: () => null },
+      cue: parseCue(null),
+    });
+    await api.saveDocumentFields(
+      'orders',
+      { customFields: [field('channel', true), field('memo')] },
+      '',
+    );
+    const order = await of(api, waiting.order.day, waiting.order.id);
+    return { api, device, order };
+  };
+
+  it('writes the ticked values on the waiting note, answers the same values as they stand, and refuses a stale or cancelled order', async () => {
+    const { api, order } = await ready();
+    const { id, day } = order.record;
+    const done = await api.saveOrderFields(id, { version: order.v, extra: VALUES });
+    expect(done).toMatchObject({ kind: 'done' });
+    expect((await noteOf(api)).record.order.extra).toEqual({ channel: 'Zalo' });
+    const set = await of(api, day, id);
+    expect(await api.saveOrderFields(id, { version: order.v, extra: VALUES })).toMatchObject({
+      kind: 'done',
+      doc: { v: set.v, request: null },
+    });
+    expect((await api.saveOrderFields(id, { version: order.v, extra: {} })).kind).toBe('conflict');
+    expect(
+      await api.saveOrderFields(id, { version: set.v, extra: { ...VALUES, memo: 'x' } }),
+    ).toMatchObject({ kind: 'done', doc: { request: null } });
+    const last = await of(api, day, id);
+    await api.saveOrderFields(id, { version: last.v, extra: {} });
+    expect((await noteOf(api)).record.order).not.toHaveProperty('extra');
+    await expect(api.saveOrderFields(id, { version: last.v, extra: 1 as never })).rejects.toThrow();
+
+    const bare = await of(api, day, id);
+    await api.cancelOrder(id, { version: bare.v });
+    const gone = await of(api, day, id);
+    expect((await api.saveOrderFields(id, { version: gone.v, extra: VALUES })).kind).toBe(
+      'conflict',
+    );
+  });
+
+  it('changes a draft’s values, which has no note, and answers a cued conflict with the record', async () => {
+    const { api } = await ready();
+    const read = await api.ordersCopy(DEMO_TODAY, '');
+    if (!read.changed) throw new Error('a copy');
+    const draft = read.data.records.find(({ record }) => record.state === 'draft')!;
+    expect(
+      await api.saveOrderFields(draft.record.id, { version: draft.v, extra: VALUES }),
+    ).toMatchObject({ kind: 'done', doc: { record: { extra: VALUES }, request: null } });
+    for (const call of ['saveOrderFields', 'saveDeliveryFields'] as const) {
+      const cued = createFakeApi({
+        device: { authId: () => 'fake.session', operatorAuthId: () => null },
+        cue: { call, status: 409 },
+      });
+      const answer =
+        call === 'saveOrderFields'
+          ? await cued.saveOrderFields(waiting.order.id, { version: draft.v, extra: {} })
+          : await cued.saveDeliveryFields(waiting.id, { version: draft.v, extra: {} });
+      expect(answer.kind).toBe('conflict');
+    }
+  });
+
+  it('sends whoever has no right to orders none of the values, under a version of their own', async () => {
+    const { api, device, order } = await ready();
+    const { id, day } = order.record;
+    await api.saveOrderFields(id, { version: order.v, extra: VALUES });
+    const full = await api.ordersCopy(day, '');
+    device.handle = `fake.session.${waiting.driver.id}`;
+    const mine = await api.ordersCopy(day, '');
+    expect(JSON.stringify(mine)).not.toContain('nội bộ');
+    // a driver is sent the sum to collect alone, and no own field: each said by its letter
+    expect(mine.version).toBe(`${full.version}.c.f`);
+    expect((await api.ordersCopy(day, mine.version)).changed).toBe(false);
+    expect((await api.ordersCopy(day, full.version)).changed).toBe(true);
+    const moved = await api.checkCopies({ [dayCopy('orders', day)]: '' });
+    expect(JSON.stringify(moved.moved)).not.toContain('nội bộ');
+  });
+
+  it('gives a note its own values, and changes them while it is not cancelled', async () => {
+    const { api } = await ready();
+    await api.saveDocumentFields('deliveries', { customFields: [field('crates')] }, '');
+    const note = await noteOf(api);
+    const done = await api.saveDeliveryFields(waiting.id, {
+      version: note.v,
+      extra: { crates: '4' },
+    });
+    expect(done).toMatchObject({ kind: 'done', doc: { record: { extra: { crates: '4' } } } });
+    expect(
+      await api.saveDeliveryFields(waiting.id, { version: note.v, extra: { crates: '4' } }),
+    ).toMatchObject({ kind: 'done' });
+    expect((await api.saveDeliveryFields(waiting.id, { version: note.v, extra: {} })).kind).toBe(
+      'conflict',
+    );
+    await expect(
+      api.saveDeliveryFields(waiting.id, { version: note.v, extra: 1 as never }),
+    ).rejects.toThrow();
+    const changed = await noteOf(api);
+    await api.cancelDelivery(waiting.id, { version: changed.v, reason: 'x' });
+    const gone = await noteOf(api);
+    expect((await api.saveDeliveryFields(waiting.id, { version: gone.v, extra: {} })).kind).toBe(
+      'conflict',
+    );
+  });
+
+  it('gives a note the ticked values of the order as it is sent', async () => {
+    const { api } = await ready();
+    const made = await api.createOrder({
+      id: newFiledId('orders', DEMO_TODAY, newId()),
+      customerId: DEMO_CUSTOMERS[0].id,
+      lines: [{ productId: DEMO_PRODUCTS[0].id, quantity: 1 }],
+      extra: VALUES,
+    });
+    if (made.kind !== 'done') throw new Error('made');
+    const confirmed = await api.confirmOrder(made.doc.record.id, { version: made.doc.v });
+    if (confirmed.kind !== 'done') throw new Error('confirmed');
+    const given = await api.sendOrder(made.doc.record.id, {
+      id: newFiledId('deliveries', DEMO_TODAY, newId()),
+      version: confirmed.doc.v,
+      driverId: waiting.driver.id,
+      day: DEMO_TODAY,
+      extra: { crates: '4' },
+    });
+    expect(given).toMatchObject({
+      kind: 'done',
+      doc: {
+        request: { record: { order: { extra: { channel: 'Zalo' } }, extra: { crates: '4' } } },
+      },
+    });
+  });
+});
+
+describe('the fake keeps what the BFF does at the edges of an act', () => {
+  const tung = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
+  const officeHandle = `fake.session.${DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0001')!.id}`;
+  const driverHandle = `fake.session.${tung.id}`;
+  const OLD = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+  const point = { lat: 10.86, lng: 106.63 };
+  const waitingOfTung = async (api: ReturnType<typeof fake>) =>
+    (await requestsOn(api, DEMO_TODAY)).filter(
+      (one) => one.state === 'waiting' && one.driver.id === tung.id,
+    );
+
+  it('keeps a photo asked for and never arrived: listed on a cancelled note as an address that leads nowhere', async () => {
+    const held = { client: driverHandle };
+    const api = fake('', held);
+    const [first] = await waitingOfTung(api);
+    const ask = photoAddressRequestOf(DEMO_WALK_PROOF);
+    const cancel = async (on: typeof api) => {
+      const version = await versionAt(on, DEMO_TODAY, first.id);
+      await on.cancelDelivery(first.id, { version });
+    };
+
+    // a photo never asked for cannot be said to have arrived
+    expect(await status(api.photoSent(first.id, { id: newId() }))).toBe(400);
+    const id = newId();
+    await api.askPhotoAddress(first.id, { ...ask, id });
+    held.client = officeHandle;
+    await cancel(api);
+    expect((await api.getDeliveryPhoto(first.id)).photos.map(({ url }) => url)).toEqual([
+      `https://photos.invalid/never-arrived/${first.id}/${id}`,
+    ]);
+
+    // a note cancelled before any photo was asked for takes its driver's first
+    const other = { client: officeHandle };
+    const second = fake('', other);
+    await cancel(second);
+    other.client = driverHandle;
+    expect(await second.askPhotoAddress(first.id, { ...ask, id: newId() })).toMatchObject({
+      kind: 'address',
+    });
+  });
+
+  it('shows no photo of a note the office marked delivered until its driver sends one, and says where the day is closed', async () => {
+    const marked = async () => {
+      const held = { client: 'fake.session' };
+      const api = fake('', held);
+      const lists = await api.getPresses();
+      await api.savePresses({
+        presses: { 'request/delivered': { departments: [], people: [], without: [] } },
+        version: lists.version,
+      });
+      const [note] = await waitingOfTung(api);
+      const { v } = await orderAt(api, note.order.day, note.order.id);
+      await api.markDelivered(note.order.id, { version: v });
+      return { api, held, note };
+    };
+
+    const open = await marked();
+    open.held.client = driverHandle;
+    expect((await open.api.getDeliveryPhoto(open.note.id)).photos).toEqual([]);
+    const id = newId();
+    const ask = photoAddressRequestOf(DEMO_WALK_PROOF);
+    await open.api.askPhotoAddress(open.note.id, { ...ask, id, confirm: true });
+    await open.api.photoSent(open.note.id, { id });
+    expect((await open.api.getDeliveryPhoto(open.note.id)).photos).toHaveLength(1);
+
+    const closed = await marked();
+    const day = driverDay(await requestsOn(closed.api, DEMO_TODAY), tung.id);
+    const closing = closeRequestFor(day, day.collects ? 0 : undefined);
+    expect((await closed.api.closeDay(DEMO_TODAY, tung.id, closing)).kind).toBe('closed');
+    closed.held.client = driverHandle;
+    expect(await closed.api.getDeliveryPhoto(closed.note.id)).toEqual({
+      photos: [],
+      closed: true,
+    });
+  });
+
+  it('refuses the driver’s act to a root who is no person, and a carrier that says nothing', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const [first] = await waitingOfTung(api);
+    const [order] = DEMO_ORDERS;
+
+    expect(await status(api.photoSent(first.id, { id: newId() }))).toBe(403);
+    expect(
+      await status(api.mendCarrier(order.id, { version: OLD, outside: { how: 'x' } } as never)),
+    ).toBe(400);
+  });
+
+  it('meets a pin over a version that moved as a conflict, and keeps an order urgent as it is made', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const [first] = await waitingOfTung(api);
+
+    expect(await api.setPoint(first.id, { version: OLD, point })).toMatchObject({
+      kind: 'conflict',
+    });
+    const made = await firstMade(
+      api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: DEMO_CUSTOMERS[0].id,
+        lines: [{ productId: DEMO_PRODUCTS[0].id, quantity: 1 }],
+        urgent: true,
+        extra: {},
+      }),
+    );
+    expect(made.record.urgent).toBe(true);
+  });
+
+  it('counts the number a changed code frees as given', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const [customer, other] = await docsIn(api, 'customers');
+    const save = async (version: string, code: string) =>
+      await api.saveCustomer(customer.record.id, {
+        version,
+        name: customer.record.name,
+        code,
+        extra: customer.record.extra,
+      });
+
+    const first = await save(customer.v, 'KH-090');
+    if (first.kind !== 'saved') throw new Error('not saved');
+    expect((await save(first.doc.v, 'KH-091')).kind).toBe('saved');
+    expect(
+      await status(save((await docIn(api, 'customers', customer.record.id)).v, other.record.code)),
+    ).toBe(409);
+  });
+
+  it('names the person who arranged a day’s stops, and writes nothing for the order already stored', async () => {
+    const held = { client: 'fake.session' };
+    const api = fake('', held);
+    const config = await api.getConfig();
+    await api.saveConfig(
+      { ...config.config, shopPlace: { address: 'Shop', lat: 10, lng: 106 } },
+      config.version,
+    );
+    const { version, employee } = await personOf(api, tung.id);
+    await api.saveEmployee(tung.id, {
+      version,
+      name: employee.name,
+      extra: {},
+      permissions: {
+        ...employee.permissions,
+        'deliveries.canArrange': true,
+        'deliveries.canView': true,
+      },
+    });
+    held.client = driverHandle;
+    const stops = (await waitingOfTung(api)).map(({ id }) => id);
+    const stored = async () => {
+      const copy = await api.roundsCopy('');
+      if (!copy.changed) throw new Error('no version was sent');
+      return copy.data.records[0].record.days[0];
+    };
+
+    await api.orderRound(DEMO_TODAY, { driver: tung.id, stops, seen: null });
+    const day = await stored();
+    expect(day.by.id).toBe(tung.id);
+    await api.orderRound(DEMO_TODAY, { driver: tung.id, stops, seen: day.at });
+    expect((await stored()).at).toBe(day.at);
+  });
+
+  it('serves the own fields a delivery note is given, and takes the turning company’s presses from the address', async () => {
+    const api = fake('', BOTH);
+    await api.saveDocumentFields(
+      'deliveries',
+      {
+        customFields: [
+          {
+            key: 'gate',
+            label: { vi: 'Cổng', en: 'Gate' },
+            kind: 'words',
+            options: [],
+            inList: false,
+          },
+        ],
+      },
+      '',
+    );
+    const copy = await api.listFieldsCopy('');
+    expect(copy.changed && copy.data.deliveries).toHaveLength(1);
+
+    const turns = fakeParts('?fake&own-statuses=turns', memory())!;
+    expect((await turns.api.getPresses()).presses).toEqual(DEMO_TURNS.presses);
+  });
+
+  it('answers no order for a note that leaves where the company’s line moves no order with it', async () => {
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+      line: { ...DEMO_OWN_LINE, left: { note: DEMO_OWN_LINE.left!.note } },
+    });
+    const [note] = await waitingOfTung(api);
+    const version = await versionAt(api, DEMO_TODAY, note.id);
+
+    expect(await api.moveDeliveryStatus(note.id, { version, status: 'left' })).toMatchObject({
+      kind: 'done',
+      doc: { order: null },
+    });
+  });
+
+  it('lets the owner act as a driver, and answers a cued conflict on a note’s numbering', async () => {
+    const owner = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+      empty: true,
+      noStaff: true,
+    });
+    // past the driver's check: the note asked for is simply not there
+    expect(await status(owner.photoSent(deliveryId(), { id: newId() }))).toBe(404);
+
+    const cued = fake('saveDocumentSetup:409', BOTH);
+    const { setup, version } = await cued.getDocumentSetup('deliveries');
+    expect(await cued.saveDocumentSetup('deliveries', setup, version)).toEqual({
+      kind: 'conflict',
+    });
   });
 });

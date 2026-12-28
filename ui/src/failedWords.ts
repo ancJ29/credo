@@ -6,6 +6,7 @@ import {
   WRONG_DATE,
   ORDER_DATE_REFUSED,
   DELIVER_DATE_REFUSED,
+  PICKS_REFUSED,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
 
@@ -17,6 +18,7 @@ export function failedWords(t: TFunction, general: string, detail: string | null
   if (detail === WRONG_DATE) return t('orders.wrongDate');
   if (detail === ORDER_DATE_REFUSED) return t('orders.orderDateRefused');
   if (detail === DELIVER_DATE_REFUSED) return t('orders.deliverDateRefused');
+  if (detail === PICKS_REFUSED) return t('orders.picksRefused');
   if (detail === DAY_CLOSED) return t('orders.moveClosed');
   const gone = goneOf(detail);
   if (gone === null) return general;

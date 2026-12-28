@@ -36,7 +36,8 @@ export type DeviceWidth = (typeof DEVICE_WIDTH)[Device];
  */
 export type Step =
   /** Presses the button, link, switch or choice with these words; `within` names the group of
-   * choices it sits in by the words of its label, `with` fills a word's `{{name}}`; `text` says the
+   * choices it sits in by the words of its label, `with` fills a word's `{{name}}`, `keys` one by
+   * the words of another key, in the scene's own language; `text` says the
    * words are the control's own (the signed-in person's name on the menu button), not a key;
    * `after` is what follows the words in the control's own name, the same in both languages (a
    * device's name after "Remove"); `link` says it is a link and no button, for a name the menu's
@@ -45,6 +46,7 @@ export type Step =
       press: string;
       within?: string;
       with?: Record<string, string>;
+      keys?: Record<string, string>;
       text?: true;
       after?: string;
       link?: true;
@@ -96,6 +98,10 @@ export type Scene = {
   photoLost?: true;
   /** A company as it is made, its admin alone in it and the first setup in this state: it speaks Vietnamese alone, so its scene and its steps are in Vietnamese whatever language the page draws. */
   firstSetup?: 'open' | 'off' | 'begun';
+  /** The company runs the warehouse's own statuses. */
+  ownStatuses?: 'warehouse';
+  /** The company says who presses some steps. */
+  presses?: true;
   steps?: Step[];
 };
 
@@ -153,6 +159,21 @@ export const PARTS: Part[] = [
 /** A data-set person's page, by their code. */
 const personAt = (code: string) => `/staff/${DEMO_EMPLOYEES.find((p) => p.code === code)!.id}`;
 
+/** The owner's "Who may press" on the order's own end, whose list is the warehouse alone. */
+const WHO_PRESSES_SHEET: Scene = {
+  path: '/settings/flow',
+  ownStatuses: 'warehouse',
+  presses: true,
+  steps: [
+    { press: 'flow.who.lineOf', with: { who: 'Kho' }, keys: { button: 'orders.outsideDone' } },
+    { wait: 'parts.save' },
+  ],
+};
+/** A confirmed order of the demo's today with no delivery yet. */
+const CONFIRMED_TODAY = DEMO_ORDERS.find(
+  (order) => order.day === DEMO_TODAY && order.state === 'confirmed' && order.request === null,
+)!;
+
 /** A company's name as its asker types it, which makes the address the data set does not hold. */
 const SIGN_UP_NAME: Step = { fill: 'signUp.name', text: 'Gạch Men Phú Quý' };
 
@@ -184,9 +205,19 @@ const FILLED_ADD_BY_OFFICE: Step[] = FILLED_ADD.filter((step) => !('choose' in s
 
 /** The operator's add form, filled as the operator fills it: the same steps for the form and for what follows. */
 const FILLED_CLIENT: Step[] = [
-  { fill: 'operator.code', text: 'minh-phat' },
   { fill: 'operator.companyName', text: 'Minh Phát' },
+  { fill: 'operator.ownerPhone', text: '0909 123 456' },
   { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
+];
+
+/** The same form with the code typed by hand: its box opens by the pencil beside the sign-in address. */
+const CLIENT_CODED = (code: string, name: string): Step[] => [
+  { fill: 'operator.companyName', text: name },
+  { press: 'operator.codeEdit' },
+  { fill: 'operator.code', text: code },
+  { fill: 'operator.ownerPhone', text: '0909 123 456' },
+  { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
+  { press: 'operator.make' },
 ];
 
 /** A client's root password page: the data set's own client, whose root's first password the walk knows. */
@@ -732,11 +763,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/settings/flow', steps: [{ see: 'flow.kind.order' }] },
         sentence: {
-          en: 'Settings › Statuses and rules: the order’s and the delivery request’s statuses, each kind a numbered path with where it can move next',
-          vi: 'Cài đặt › Trạng thái và quy tắc: trạng thái của đơn hàng và của yêu cầu giao hàng, mỗi loại là một đường đi có đánh số, kèm nơi nó có thể chuyển tiếp',
+          en: 'Settings › Order steps: one numbered path, the order’s steps then the delivery’s, each with its button, who may press it and a pencil',
+          vi: 'Cài đặt › Quy trình đơn hàng: một đường đi có đánh số, các bước của đơn hàng rồi của phiếu giao hàng, mỗi bước kèm nút, người được bấm và nút sửa',
         },
-        question:
-          'Can the admin read each status and where it moves next, and find Edit to change them?',
+        question: 'Could an owner read this page aloud as their shop’s day?',
       },
       {
         id: '29-settings-customers',
@@ -769,10 +799,54 @@ export const WALKS: Walk[] = [
         scene: { path: '/home', steps: [{ see: 'nav.home' }] },
         sentence: {
           en: 'The owner’s home: what waits on her as counts that open the orders (urgent, late, not yet given a day, drafts, not paid), each driver’s day today and the days not closed, and “Create order”',
-          vi: 'Trang chủ của chủ doanh nghiệp: việc đang chờ chị dưới dạng số lượng mở ra danh sách đơn (gấp, trễ, chưa hẹn ngày, nháp, chưa thu tiền), ngày giao hôm nay của từng tài xế, các ngày chưa chốt sổ và “Tạo đơn hàng”',
+          vi: 'Trang chủ của chủ doanh nghiệp: việc đang chờ chị dưới dạng số lượng mở ra danh sách đơn (gấp, quá hạn, chưa lên lịch, nháp, chưa thu tiền), ngày giao hôm nay của từng tài xế, các ngày chưa chốt sổ và “Tạo đơn hàng”',
         },
         question:
           'Does the owner’s home show first what needs her this morning, and nothing a shop with a few staff would not use?',
+      },
+      {
+        id: '33-who-presses-departments',
+        number: 33,
+        path: 'main',
+        device: 'phone',
+        scene: WHO_PRESSES_SHEET,
+        sentence: {
+          en: 'On a phone, “Who may press” on a step: the departments to tick, the owner first and always, and two folds, one that adds a person and one of the ticked departments’ people, where an untick leaves one out',
+          vi: 'Trên điện thoại, “Ai được bấm” của một bước: các phòng ban để chọn, chủ cửa hàng đứng đầu và luôn được bấm, cùng hai mục: thêm người, và người của phòng ban đã chọn (bỏ chọn ai thì người đó không được bấm)',
+        },
+        question: 'Would an owner who is not technical say here who may press this step?',
+      },
+      {
+        id: '34-who-presses-people',
+        number: 34,
+        path: 'main',
+        device: 'phone',
+        scene: {
+          ...WHO_PRESSES_SHEET,
+          steps: [...WHO_PRESSES_SHEET.steps!, { press: 'flow.who.people' }],
+        },
+        sentence: {
+          en: 'On the same sheet, one by one: every working person by name, to tick',
+          vi: 'Cũng trên bảng đó, từng người: mọi người đang làm việc theo tên, để chọn',
+        },
+        question: 'Is a person found and ticked here without searching?',
+      },
+      {
+        id: '35-order-not-named',
+        number: 35,
+        path: 'main',
+        scene: {
+          path: `/orders/${CONFIRMED_TODAY.id}`,
+          as: 'EMP-0002',
+          ownStatuses: 'warehouse',
+          presses: true,
+          steps: [{ see: 'orders.orderTitle', with: { number: CONFIRMED_TODAY.number } }],
+        },
+        sentence: {
+          en: 'An order seen by a person the next step does not name: no button for it, and whose turn it is',
+          vi: 'Đơn hàng khi người xem không có trong danh sách của bước kế tiếp: không có nút bấm, chỉ nói đến lượt ai',
+        },
+        question: 'Would this person know why there is no button, and whom to tell?',
       },
     ],
   },
@@ -802,8 +876,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/operator/clients/new', operator: true, steps: FILLED_CLIENT },
         sentence: {
-          en: 'A new client: its code and the company’s name, in the frame',
-          vi: 'Công ty mới: mã và tên công ty, trong khung',
+          en: 'A new company: its name, the owner’s phone and full name, with the sign-in address made from the name',
+          vi: 'Công ty mới: tên công ty, số điện thoại và họ tên quản trị, đường dẫn đăng nhập tạo từ tên',
         },
         question: 'Is this all you need to start a client?',
       },
@@ -817,8 +891,8 @@ export const WALKS: Walk[] = [
           steps: [...FILLED_CLIENT, { press: 'operator.make' }],
         },
         sentence: {
-          en: 'Made: the link, the root’s name and its first password, once, to copy',
-          vi: 'Đã tạo: đường dẫn, tên đăng nhập của tài khoản quản trị và mật khẩu đầu tiên, chỉ một lần, để sao chép',
+          en: 'Made: one message for the owner with the link, the phone and the first password, once, to copy',
+          vi: 'Đã tạo: một tin nhắn cho quản trị công ty gồm đường dẫn, số điện thoại và mật khẩu đầu tiên, chỉ một lần, để sao chép',
         },
         question:
           'Would you know what to send the client, and that the password is not shown again?',
@@ -830,12 +904,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/new',
           operator: true,
-          steps: [
-            { fill: 'operator.code', text: 'hoa-sen' },
-            { fill: 'operator.companyName', text: 'Hoa Sen' },
-            { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
-            { press: 'operator.make' },
-          ],
+          steps: CLIENT_CODED('hoa-sen', 'Hoa Sen'),
         },
         sentence: { en: 'The code already taken', vi: 'Mã đã được dùng' },
         question: 'Does this say what to do?',
@@ -879,12 +948,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/new',
           operator: true,
-          steps: [
-            { fill: 'operator.code', text: 'minh phat' },
-            { fill: 'operator.companyName', text: 'Minh Phát' },
-            { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
-            { press: 'operator.make' },
-          ],
+          steps: CLIENT_CODED('mp', 'Minh Phát'),
         },
         sentence: {
           en: 'A code not in the form, said before anything is sent',
@@ -952,7 +1016,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients',
           operator: true,
-          steps: [{ press: 'person.moreActs' }, { press: 'operator.refuse' }],
+          steps: [{ press: 'operator.refuse' }],
         },
         sentence: {
           en: 'Refusing a waiting company asks first',
@@ -975,8 +1039,8 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'An approval: the sheet of what to send her (the sign-in link, her phone and the first password), each to copy',
-          vi: 'Đã duyệt: tờ thông tin để gửi cho chị ấy (đường dẫn đăng nhập, số điện thoại và mật khẩu khởi tạo), mỗi mục có nút sao chép',
+          en: 'An approval: the window with one message to send her (the sign-in link, her phone and the first password), to copy',
+          vi: 'Đã duyệt: một tin nhắn để gửi cho chị ấy (đường dẫn đăng nhập, số điện thoại và mật khẩu khởi tạo), sao chép được',
         },
         question:
           'Does it hold what you send her to sign in: the link, her phone and the password?',
@@ -1353,11 +1417,10 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'flow.kind.order' }],
         },
         sentence: {
-          en: 'A company’s statuses and rules, set from credo’s console in its root’s place: each status with its key beside its word',
-          vi: 'Trạng thái và quy tắc của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản quản trị: mỗi trạng thái kèm mã của nó cạnh tên',
+          en: 'A company’s order steps, set from credo’s console in its root’s place: each step with its key beside its word',
+          vi: 'Quy trình đơn hàng của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản quản trị: mỗi bước kèm mã của nó cạnh tên',
         },
-        question:
-          'Would you know these are that company’s own statuses, saved in its root’s place?',
+        question: 'Would you know these are that company’s own steps, read in its root’s place?',
       },
       {
         id: 'op-35-client-customer-setup',
@@ -1734,7 +1797,7 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0006'),
-          steps: [{ press: 'person.switchOff' }],
+          steps: [{ press: 'person.switchOff', via: 'person.moreActs' }],
         },
         sentence: {
           en: 'Lock the staff account from the danger zone, after a check: their sign-in stops at once, their record is kept',
@@ -2103,7 +2166,7 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0001'),
-          steps: [{ press: 'person.passkeysRemoveAll' }],
+          steps: [{ press: 'person.passkeysRemoveAll', via: 'person.moreActs' }],
         },
         sentence: {
           en: 'Removing a person’s passkeys asks first',
@@ -2118,7 +2181,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0001'),
           steps: [
-            { press: 'person.passkeysRemoveAll' },
+            { press: 'person.passkeysRemoveAll', via: 'person.moreActs' },
             { press: 'person.passkeysConfirm' },
             { see: 'person.passkeysRemoved', with: { name: 'Lan' } },
           ],
@@ -2313,7 +2376,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0007'),
-          steps: [{ press: 'person.delete' }, { fill: 'person.deleteCodeLabel', text: 'EMP-0007' }],
+          steps: [
+            { press: 'person.delete', via: 'person.moreActs' },
+            { fill: 'person.deleteCodeLabel', text: 'EMP-0007' },
+          ],
         },
         sentence: {
           en: 'Deleting a person: the question says what goes and what stays, and the red button waits for the staff code',
@@ -3027,7 +3093,8 @@ export const WALKS: Walk[] = [
             { press: 'orders.cancelRequest' },
             { press: 'orders.reasonAway' },
             { press: 'orders.cancelNoteConfirm' },
-            { press: 'orders.openOrder' },
+            // the cancelled note's way to its order is the order's number in its head
+            { press: WAITING_TODAY.order.number, text: true, link: true },
             // the order's page is read before its give again is drawn
             { wait: 'orders.sendAgain' },
           ],
@@ -3254,8 +3321,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'nav.home' }],
         },
         sentence: {
-          en: 'The driver’s home: how many notes are left and their cash, the next note with its customer, address, money, call and map, and “Open the note”',
-          vi: 'Trang chủ của tài xế: còn bao nhiêu phiếu và tiền cần thu, phiếu tiếp theo kèm khách, địa chỉ, tiền, gọi và bản đồ, và “Mở phiếu giao”',
+          en: 'The driver’s home: how many notes are left and their cash, the next note with its customer, address, money, call and map; below a PC’s width also “Open the note”',
+          vi: 'Trang chủ của tài xế: còn bao nhiêu phiếu và tiền cần thu, phiếu tiếp theo kèm khách, địa chỉ, tiền, gọi và bản đồ; trên điện thoại và máy tính bảng còn có “Mở phiếu giao”',
         },
         question:
           'Does the driver’s home show first the next note to deliver, with its call and map, and nothing else?',

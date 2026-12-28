@@ -1,10 +1,41 @@
-import { type ClientListItem, type Language, PAGE_BEHIND, type UserView } from '@credo/shared';
+import {
+  type ClientListItem,
+  type Language,
+  PAGE_BEHIND,
+  type Point,
+  type UserView,
+} from '@credo/shared';
 import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
 import type { ColumnWidths, ShownColumns } from './device';
+import type { HeldPhotoStore } from './heldPhotos';
 import type { ListKeep } from './listKeep';
+import type { TypedOrderStore } from './typedOrders';
+import type { Found } from './placeHits';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
+
+/** The device's map, handed down as the lookup of a place's words is. */
+export type Maps = {
+  /** The place of a written address, or none: one press, never while typing. */
+  find: (address: string, near: Point | undefined, language: Language) => Promise<Found | null>;
+  /** Draws the map in `box`; `moved` is told the middle after each move. Rejects where it cannot be drawn. */
+  draw: (
+    box: HTMLElement,
+    at: Point,
+    zoom: number,
+    moved: (at: Point, zoom: number) => void,
+  ) => Promise<{ stop: () => void }>;
+};
+
+/** What the paper says of the shop, as the settings and the branding hold it, and the language the paper is written in: the company's default one, since the customer reads it. */
+export type SlipShop = {
+  name: string;
+  logo: string | null;
+  address?: string | undefined;
+  phone?: string | undefined;
+  language: Language;
+};
 
 /** What every page of the staff area is given. */
 export type PageProps = {
@@ -17,6 +48,8 @@ export type PageProps = {
   onBehind?: () => void;
   /** Whether credo shows the company its Staff settings group: none where the page is shown without the settings (taken as shown). */
   staffSetupShown?: boolean;
+  /** Whether credo shows the company its steps ("Quy trình đơn hàng"): none where the page is shown without the settings (taken as shown). */
+  stepsShown?: boolean;
   /** The languages the company uses, which the statuses page draws one name box for (one language) or two (both); none where the page is shown without the app. */
   languages?: readonly Language[];
   /** Whether the company requires a price (`pricesOn` of the settings): it decides only whether a price box is required; none where the page is shown without the app (taken as required). */
@@ -25,6 +58,28 @@ export type PageProps = {
   stockKept?: boolean;
   /** Whether the company's office reconciles and closes drivers' days (`reconcileOn` of the settings): off, no screen shows a close or a closed day; none where the page is shown without the app (taken as reconciled). */
   reconciles?: boolean;
+  /** The company's saved reasons for a delivery not made (`failReasons` of the settings): none where it saved no list, or the page is shown without the app (the standard ones are offered). */
+  failReasons?: readonly string[] | undefined;
+  /** The company's saved reasons for an order's cancel, as `failReasons`. */
+  cancelReasons?: readonly string[] | undefined;
+  /** The company's ready numbers of a quantity, from the smallest (`quantityPicksOf` of the settings): none where it saved none, or the page is shown without the app. */
+  quantityPicks?: readonly number[] | undefined;
+  /** Whether a person on a phone may say words in place of typing them (`speaksToType` of the settings); none where the page is shown without the app (as off). */
+  speaks?: boolean;
+  /** Whether a delivery not delivered may go to another driver (`changesDriver` of the settings); none as off. */
+  changesDriver?: boolean;
+  /** Whether an order past its planned delivery day with no driver is late (`owesLate` of the settings); none where the page is shown without the app (as off). */
+  owedLate?: boolean;
+  /** Whether changing a confirmed order's products takes it back a step (`repacksOnCorrect` of the settings); none as off. */
+  repackOnCorrect?: boolean;
+  /** Whether a customer may have a usual delivery address (`keepsUsualPlaces` of the settings); none as off. */
+  usualPlaces?: boolean;
+  /** What the paper slip says of the shop, where the company prints one (`slipOn` of the settings); none while off, or where the page is shown without the app. */
+  slip?: SlipShop | undefined;
+  /** The shop's own point (`shopPlace` of the settings), where a driver's round starts: none where the company saved none, and then no note is put in order or numbered. */
+  shop?: Point | undefined;
+  /** The way to the map of this device; none where the page is shown without one (no pin is offered). */
+  maps?: Maps;
   /** Reads the settings again, where a refusal says they moved under the open app; none where the page is shown without the app. */
   readSettings?: () => Promise<void>;
   /** Saves the company's answer to whether it manages selling prices, true when it was kept; present only while no choice is made and the person may change the settings, none otherwise (nothing is asked). */
@@ -43,6 +98,10 @@ export type PageProps = {
   place?: PlaceReader;
   /** The way to the words of a place (the phone's lookup, once its fix has come); none where the page is shown without one (a photo then shows the coordinates). */
   placeWords?: PlaceWords;
+  /** This person's delivery photos not sent yet, kept on the device; none where the page is shown without a store (the photos then last as long as the page). */
+  held?: HeldPhotoStore;
+  /** What this person typed on orders and has not saved, kept on the device; none where the page is shown without a store (it then lasts as long as the page). */
+  typed?: TypedOrderStore;
   /** What the lists remember of their narrowing for this person; none where the page is shown without a device. */
   lists?: ListKeep;
   /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */
@@ -55,6 +114,8 @@ export type PageProps = {
 export type OperatorPageProps = {
   api: Api;
   onSignedOut: () => void;
+  /** The way to the map of this device, as `PageProps` has it. */
+  maps?: Maps;
   /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */
   columnWidths?: (table: string) => ColumnWidths;
 };

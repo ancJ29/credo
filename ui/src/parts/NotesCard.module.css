@@ -6,19 +6,6 @@
   padding: var(--mantine-spacing-sm) var(--credo-px-14) var(--credo-px-10);
 }
 
-.letters {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--credo-px-32);
-  height: var(--credo-px-32);
-  border-radius: 50%;
-  background: var(--credo-brand-tint);
-  color: var(--credo-on-brand-tint);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: var(--credo-weight-title);
-}
-
 .who {
   display: flex;
   flex: 1 1 0;
@@ -35,10 +22,22 @@
   white-space: nowrap;
 }
 
+/* A name that is a link: the box grows to the press's height so the cut of a long name never cuts the link's room, and the margin takes it back. */
+.name:has(a) {
+  margin-block: calc((1lh - var(--credo-press)) / 2);
+  padding-block: calc((var(--credo-press) - 1lh) / 2);
+}
+
 .count {
   flex: none;
   color: var(--credo-text-muted);
   font-size: var(--mantine-font-size-sm);
+}
+
+/* The card's one act, a line under the head. */
+.act {
+  display: flex;
+  padding: 0 var(--credo-px-14) var(--credo-px-6);
 }
 
 /* The close row: a link of at least 52 on a phone, inset in the card; a pill of 44 in the head from 1200, its words on one line. */
@@ -103,11 +102,6 @@
     padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   }
 
-  .letters {
-    width: var(--credo-px-36);
-    height: var(--credo-px-36);
-  }
-
   .name {
     font-size: var(--mantine-font-size-lg);
   }
@@ -141,6 +135,8 @@
 
 .number {
   display: flex;
+  /* the marks and the code take a second line before they reach the badge */
+  flex-wrap: wrap;
   grid-area: number;
   align-items: center;
   gap: var(--credo-px-6);
@@ -167,16 +163,70 @@
   justify-content: flex-end;
 }
 
-/* A tablet's row: the customer's name over the number, across the two columns they share, then the total and the badge. */
+/* A row with no sum gives the name the whole width: nothing stands beside it. */
+.row:not(:has(.total)) {
+  grid-template-areas:
+    'customer customer'
+    'number state';
+}
+
+/* A tablet's row: the customer's name over the number, then the total and the badge beside both. The total's column
+   gives way first, and the badge is never narrower than its words. */
 @media (--tablet) {
-  .row {
+  .row,
+  .row:not(:has(.total)) {
     grid-template-columns:
-      minmax(0, 1fr) var(--credo-size-notes-number) var(--credo-size-notes-total)
-      var(--credo-size-notes-state);
+      minmax(0, 1fr) minmax(0, var(--credo-size-notes-total))
+      minmax(max-content, var(--credo-size-notes-state));
     grid-template-areas:
-      'customer customer total state'
-      'number number total state';
+      'customer total state'
+      'number total state';
     min-height: var(--credo-px-56);
+  }
+
+  .row:not(:has(.total)) {
+    grid-template-columns: minmax(0, 1fr) minmax(max-content, var(--credo-size-notes-state));
+    grid-template-areas:
+      'customer state'
+      'number state';
+  }
+}
+
+/* A row with a stop's number: a column of its own at the start, the number on the name's line. */
+.stop {
+  display: flex;
+  grid-area: stop;
+  align-self: start;
+}
+
+.row[data-stop] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'stop customer total'
+    'stop number state';
+}
+
+.row[data-stop]:not(:has(.total)) {
+  grid-template-areas:
+    'stop customer customer'
+    'stop number state';
+}
+
+@media (--tablet) {
+  .row[data-stop] {
+    grid-template-columns:
+      auto minmax(0, 1fr) minmax(0, var(--credo-size-notes-total))
+      minmax(max-content, var(--credo-size-notes-state));
+    grid-template-areas:
+      'stop customer total state'
+      'stop number total state';
+  }
+
+  .row[data-stop]:not(:has(.total)) {
+    grid-template-columns: auto minmax(0, 1fr) minmax(max-content, var(--credo-size-notes-state));
+    grid-template-areas:
+      'stop customer state'
+      'stop number state';
   }
 }
 

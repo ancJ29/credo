@@ -1,15 +1,15 @@
 import {
-  type ActivityEntry,
   addDays,
   copyRoute,
   amountOf,
+  closeRequestFor,
   customerIdOf,
+  driverDay,
   DELIVER_DATE_REFUSED,
   ORDER_DATE_REFUSED,
   orderDayOf,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
   PARTS_MAX,
-  type FlowConfig,
   dayCopy,
   savedDeliverySchema,
   type CStorageClient,
@@ -23,15 +23,17 @@ import {
   ROUTES,
   newFiledId,
   withheldFrom,
+  CUSTOMER_KIND,
+  newestOf,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn, putInList } from '../../tests/lists';
-import { DAY, deliverWithPhoto, logTo, ordersTenant } from '../../tests/orders';
+import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
 import { personCalls } from '../../tests/staff';
+import { DEMO_PREPARED_LINE } from '@credo/shared/demo';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -72,7 +74,7 @@ describe('the permissions to see orders, to make and send them, and to deliver a
     const request = await w.requestDoc(sent.record.request!.id);
 
     const writes = await Promise.all([
-      w.viewer.call.send('POST', orderRoutes.confirm(draft.record.id), w.sendBody(draft)),
+      w.give(draft, {}, w.viewer.call),
       w.viewer.call.send('POST', orderRoutes.send(draft.record.id), w.sendBody(draft)),
       w.viewer.call.send('POST', deliveryRoutes.cancel(request.record.id), {
         version: request.v,
@@ -386,7 +388,6 @@ describe('Confirm names a driver and a day, and makes the order confirmed with i
       driver: w.asDriver(w.driverTwo),
     });
     // the answer carries the request it made, with how both days moved
-    expect(sent.copy.before).toBe(draft.copy.after);
     expect(sent.request).toMatchObject({
       record: { id: sent.record.request!.id, state: 'waiting' },
       copy: { before: '' },
@@ -407,12 +408,7 @@ describe('Confirm names a driver and a day, and makes the order confirmed with i
       version: (await personCalls.doc(w.t.rootCall, left.employee.id)).version,
     });
     expect(archive.statusCode).toBe(200);
-    const confirm = (over: object) =>
-      w.office.call.send(
-        'POST',
-        orderRoutes.confirm(draft.record.id),
-        w.sendBody(draft, w.driverOne, over),
-      );
+    const confirm = (over: object) => w.give(draft, over, w.office.call, w.driverOne);
 
     const replies = await Promise.all([
       confirm({ day: '2026-10-27' }),
@@ -422,7 +418,7 @@ describe('Confirm names a driver and a day, and makes the order confirmed with i
     ]);
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400, 400, 400]);
-    expect((await w.read(DAY, draft.record.id)).record.state).toBe('draft');
+    expect((await w.read(DAY, draft.record.id)).record.state).toBe('confirmed');
     expect((await w.deliveriesOn(DAY)).records).toEqual([]);
   });
 });
@@ -520,11 +516,7 @@ describe('a request carries the order’s number, customer, lines and total, and
     const w = await ordersTenant(cs);
     const sent = await w.confirmed(await w.made());
 
-    const confirm = await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(sent.record.id),
-      w.sendBody(sent),
-    );
+    const confirm = await w.give(sent);
     const send = await w.office.call.send(
       'POST',
       orderRoutes.send(sent.record.id),
@@ -588,8 +580,15 @@ describe('a cancel says why, and whoever reads the order later knows', () => {
       reason: 'Hết hàng',
     });
 
-    expect((await w.requestDoc(first.record.id)).record.cancelReason).toBe('Khách vắng');
-    expect(dropped.record.dropped).toEqual({ number: first.record.number, reason: 'Khách vắng' });
+    const byOffice = (await w.requestDoc(first.record.id)).record;
+    expect(byOffice.cancelReason).toBe('Khách vắng');
+    // the mark is its driver's report alone
+    expect(byOffice.failed).toBeUndefined();
+    expect(dropped.record.dropped).toEqual({
+      number: first.record.number,
+      reason: 'Khách vắng',
+      day: first.record.day,
+    });
     expect(again.record.dropped).toBeUndefined();
     expect(cancelled.statusCode).toBe(200);
     const last = await w.read(DAY, sent.record.id);
@@ -616,7 +615,48 @@ describe('a cancel says why, and whoever reads the order later knows', () => {
 
     expect([empty.statusCode, long.statusCode, bare.statusCode]).toEqual([400, 400, 200]);
     const after = await w.read(DAY, sent.record.id);
-    expect(after.record.dropped).toEqual({ number: request.record.number });
+    expect(after.record.dropped).toEqual({ number: request.record.number, day: DAY });
+  });
+
+  it('keeps the lost note’s day on the order: a moved one where the office cancels it, and at the driver’s report and the day’s close', async () => {
+    const w = await ordersTenant(cs);
+    const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+    const lost = async (id: string) => (await w.read(DAY, id)).record.dropped?.day;
+    const given = async () => {
+      const sent = await w.confirmed(await w.made(), driver);
+      return { id: sent.record.id, note: await w.requestDoc(sent.record.request!.id) };
+    };
+
+    const moved = await given();
+    await w.office.call.send('POST', deliveryRoutes.day(moved.note.record.id), {
+      version: moved.note.v,
+      day: '2026-10-30',
+    });
+    const after = await w.requestDoc(moved.note.record.id);
+    await w.office.call.send('POST', deliveryRoutes.cancel(after.record.id), { version: after.v });
+    expect(await lost(moved.id)).toBe('2026-10-30');
+
+    const failed = await given();
+    const report = await driver.call.send('POST', deliveryRoutes.fail(failed.note.record.id), {
+      version: failed.note.v,
+      reason: 'Khách vắng',
+    });
+    expect(report.statusCode).toBe(200);
+    expect(await lost(failed.id)).toBe(DAY);
+
+    const closed = await given();
+    const close = await w.office.call.send(
+      'POST',
+      reconciliationRoutes.close(DAY, driver.employee.id),
+      closeRequestFor(
+        driverDay(
+          (await w.dueOn(DAY)).map(({ record }) => record),
+          driver.employee.id,
+        ),
+      ),
+    );
+    expect(close.statusCode).toBe(200);
+    expect(await lost(closed.id)).toBe(DAY);
   });
 });
 
@@ -724,11 +764,7 @@ describe('a save or a confirm over someone else’s newer one is refused and off
       ...w.resaveBody(),
       version: draft.v,
     });
-    const confirm = await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(draft.record.id),
-      w.sendBody(draft),
-    );
+    const confirm = await w.give(draft);
 
     expect([save.statusCode, confirm.statusCode]).toEqual([409, 409]);
     for (const reply of [save, confirm]) {
@@ -744,16 +780,8 @@ describe('a save or a confirm over someone else’s newer one is refused and off
     const draft = await w.made();
 
     const replies = await Promise.all([
-      w.office.call.send(
-        'POST',
-        orderRoutes.confirm(draft.record.id),
-        w.sendBody(draft, w.driverOne),
-      ),
-      w.office.call.send(
-        'POST',
-        orderRoutes.confirm(draft.record.id),
-        w.sendBody(draft, w.driverTwo),
-      ),
+      w.give(draft, {}, w.office.call, w.driverOne),
+      w.give(draft, {}, w.office.call, w.driverTwo),
     ]);
 
     expect(replies.map((reply) => reply.statusCode).sort()).toEqual([200, 409]);
@@ -780,11 +808,7 @@ describe('a save or a confirm over someone else’s newer one is refused and off
     });
     expect(saved.statusCode).toBe(200);
 
-    const confirm = await w.t.rootCall.send(
-      'POST',
-      orderRoutes.confirm(draft.record.id),
-      w.sendBody(draft),
-    );
+    const confirm = await w.give(draft, {}, w.t.rootCall);
 
     expect(await personCalls.drivers(w.t.rootCall)).toEqual([]);
     expect(confirm.statusCode).toBe(400);
@@ -798,14 +822,13 @@ describe('a save or a confirm over someone else’s newer one is refused and off
       { department: null },
     );
     const confirm = async (draft: Awaited<ReturnType<typeof w.made>>, call = w.office.call) =>
-      (await call.send('POST', orderRoutes.confirm(draft.record.id), w.sendBody(draft, loose)))
-        .statusCode;
+      (await w.give(draft, {}, call, loose)).statusCode;
 
     const first = await w.made();
     const second = await w.made();
     expect(await personCalls.drivers(w.office.call)).not.toContain('LOOSE');
     expect(await confirm(first)).toBe(400);
-    expect((await w.read(DAY, first.record.id)).record.state).toBe('draft');
+    expect((await w.read(DAY, first.record.id)).record.state).toBe('confirmed');
 
     const setup = (await w.t.rootCall.get('/api/staff-setup')).json<{
       setup: { departments: object[]; positions: object[]; extra: object };
@@ -1137,8 +1160,7 @@ describe('A customer or a product deleted: past orders read as before, a draft t
     });
     await removed(w, 'products', w.ids.cement);
     await removed(w, 'customers', w.ids.lan);
-    const confirm = (doc: typeof one) =>
-      w.office.call.send('POST', orderRoutes.confirm(doc.record.id), w.sendBody(doc));
+    const confirm = (doc: typeof one) => w.give(doc);
 
     const product = await confirm(one);
     const customer = await confirm(two);
@@ -1270,7 +1292,7 @@ describe('A delivery’s cancel that meets a Delivered between the two lists it 
   });
 });
 
-describe('The same confirm sent twice at once', () => {
+describe('The same send sent twice at once', () => {
   it('answers the second as the order the first made, never as the draft read at its start', async () => {
     let reads = 0;
     let firstRead!: () => void;
@@ -1301,8 +1323,11 @@ describe('The same confirm sent twice at once', () => {
       }),
     });
     const draft = await w.made();
-    const body = w.sendBody(draft);
-    const press = () => w.office.call.send('POST', orderRoutes.confirm(draft.record.id), body);
+    const alone = w.orderDoc(
+      await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), { version: draft.v }),
+    );
+    const body = w.sendBody({ v: alone.v, record: draft.record });
+    const press = () => w.office.call.send('POST', orderRoutes.send(draft.record.id), body);
     held = true;
     const second = press();
     await read;
@@ -1319,48 +1344,11 @@ describe('The same confirm sent twice at once', () => {
   });
 });
 
-describe('The log’s record of a confirm', () => {
-  it('is the order that was stored, with no status of the company’s own that the press cleared', async () => {
-    const logged: ActivityEntry[] = [];
-    const w = await ordersTenant(cs, { activity: logTo(logged) });
-    const flow: FlowConfig = {
-      ...DEFAULT_FLOW,
-      kinds: {
-        ...DEFAULT_FLOW.kinds,
-        order: {
-          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
-          moves: [
-            ['draft', 'checked'],
-            ['checked', 'draft'],
-          ],
-        },
-      },
-    };
-    await putPart(w.t.client, w.t.id, 'flow', flow);
-    const draft = await w.made();
-    const moved = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
-      version: draft.v,
-      status: 'checked',
-    });
-    expect(moved.statusCode).toBe(200);
-
-    const confirmed = await w.confirmed(w.orderDoc(moved));
-
-    const stored = await w.storedOrder(confirmed.record.id);
-    expect(stored.status).toBeUndefined();
-    const entry = logged.find(
-      (one) => one.action === 'order.confirm' && one.memo.outcome === 'saved',
-    );
-    expect(entry?.memo).toMatchObject({ after: stored });
-    expect((entry?.memo as { after: { status?: string } }).after.status).toBeUndefined();
-  });
-});
-
-describe('A stored config with a field this version does not know', () => {
-  it('runs a confirm and a cancel, and opens the list-fields copy, with the flow in it', async () => {
+describe('A stored line with a field this version does not know', () => {
+  it('runs a confirm and a cancel, and opens the list-fields copy, with the line in it', async () => {
     const w = await ordersTenant(cs);
-    const later = { ...DEFAULT_FLOW, later: 'a field a later version adds' };
-    await putPart(w.t.client, w.t.id, 'flow', later);
+    const later = { ...DEFAULT_LINE, later: 'a field a later version adds' };
+    await putPart(w.t.client, w.t.id, 'line', later);
 
     const sent = await w.confirmed(await w.made());
     const cancelled = await w.cancelled(sent);
@@ -1368,24 +1356,21 @@ describe('A stored config with a field this version does not know', () => {
 
     expect(cancelled.record.state).toBe('cancelled');
     expect(copy.statusCode).toBe(200);
-    expect(copy.json<{ data: { flow: unknown } }>().data.flow).toEqual(later);
+    expect(copy.json<{ data: { line: unknown } }>().data.line).toEqual(later);
   });
 });
 
-describe('A confirm whose delivery id is another order’s delivery', () => {
+describe('A send whose delivery id is another order’s delivery', () => {
   it('is a 409 that carries the order as it stands, and writes nothing', async () => {
     const w = await ordersTenant(cs);
     const taken = (await w.confirmed(await w.made())).record.request!.id;
     const draft = await w.made();
 
-    const reply = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
-      ...w.sendBody(draft),
-      id: taken,
-    });
+    const reply = await w.give(draft, { id: taken });
 
     expect(reply.statusCode).toBe(409);
     expect(reply.json<{ current: unknown }>().current).toEqual(await w.read(DAY, draft.record.id));
-    expect((await w.read(DAY, draft.record.id)).record.state).toBe('draft');
+    expect((await w.read(DAY, draft.record.id)).record.state).toBe('confirmed');
   });
 });
 
@@ -1449,20 +1434,25 @@ describe('an order delivered in parts', () => {
       v: (await w.ordersOn(DAY)).records.find(({ record }) => record.id === id)!.v,
       record: await w.storedOrder(id),
     });
-    /** A draft confirmed, or a confirmed order sent, with the body's extra fields. */
-    const give = async (id: string, route: 'confirm' | 'send', over: object = {}) =>
-      await w.office.call.send(
+    /** A draft confirmed first ('confirm'), then the order sent, with the body's extra fields. */
+    const confirmAlone = async (id: string) =>
+      await w.office.call.send('POST', orderRoutes.confirm(id), { version: (await docOf(id)).v });
+    const give = async (id: string, route: 'confirm' | 'send', over: object = {}) => {
+      if (route === 'confirm' && (await w.storedOrder(id)).state === 'draft')
+        await confirmAlone(id);
+      return await w.office.call.send(
         'POST',
-        orderRoutes[route](id),
+        orderRoutes.send(id),
         w.sendBody(await docOf(id), driver, over),
       );
+    };
     const deliver = async (id: string) => {
       const request = await w.requestDoc((await w.storedOrder(id)).request!.id, driver.call);
       expect((await deliverWithPhoto(driver.call, request.record.id, request.v)).statusCode).toBe(
         200,
       );
     };
-    return { w, driver, docOf, give, deliver };
+    return { w, driver, docOf, give, deliver, confirmAlone };
   };
 
   it('part-give#2: gives 6 of the cement, delivers them, gives the rest, and the parts add to the order’s total exactly', async () => {
@@ -1507,8 +1497,9 @@ describe('an order delivered in parts', () => {
   });
 
   it('part-give#2: refuses a part past a line’s rest, a product that is not the order’s, and half of one, 400, writing nothing', async () => {
-    const { w, give } = await parts();
+    const { w, give, confirmAlone } = await parts();
     const draft = await w.made();
+    expect((await confirmAlone(draft.record.id)).statusCode).toBe(200);
     const refusals = await Promise.all(
       [
         [{ productId: w.ids.cement, quantity: 10.001 }],
@@ -1521,7 +1512,7 @@ describe('an order delivered in parts', () => {
       ].map(async (lines) => (await give(draft.record.id, 'confirm', { lines })).statusCode),
     );
     expect(refusals).toEqual([400, 400, 400, 400]);
-    expect((await w.storedOrder(draft.record.id)).state).toBe('draft');
+    expect((await w.storedOrder(draft.record.id)).state).toBe('confirmed');
   });
 
   it('part-give#2: refuses a part once the order has PARTS_MAX of them, 400', async () => {
@@ -1580,15 +1571,9 @@ describe('an order delivered in parts', () => {
   });
 
   it('part-give#2: a part delivered puts the order back at the status it stood at when it was given', async () => {
-    const own = {
-      ...DEMO_OWN_STATUSES,
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: undefined },
-      },
-    };
+    const own = { ...DEMO_PREPARED_LINE, stock: undefined };
     const { w, docOf, give, deliver } = await parts(async (tenant) => {
-      await putPart(tenant.t.client, tenant.t.id, 'flow', own);
+      await putPart(tenant.t.client, tenant.t.id, 'line', own);
     });
     const draft = await w.made();
     const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
@@ -1597,32 +1582,33 @@ describe('an order delivered in parts', () => {
     expect(alone.statusCode).toBe(200);
     const moved = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
       version: (await docOf(draft.record.id)).v,
-      status: 'on-the-way',
+      status: 'prepared',
     });
     expect(moved.statusCode).toBe(200);
     const sent = await give(draft.record.id, 'send', {
       lines: [{ productId: w.ids.sand, quantity: 1 }],
     });
     expect(sent.statusCode).toBe(200);
-    expect((await w.storedOrder(draft.record.id)).request).toMatchObject({ from: 'on-the-way' });
+    expect((await w.storedOrder(draft.record.id)).request).toMatchObject({ from: 'prepared' });
     await deliver(draft.record.id);
     expect(await w.storedOrder(draft.record.id)).toMatchObject({
       state: 'confirmed',
-      status: 'on-the-way',
+      status: 'prepared',
       request: null,
     });
   });
 
   it('given-status#6: a give lands the order on the company’s given step, naming the step it was given from, and a part delivered brings it back there', async () => {
     const own = {
-      ...DEMO_PREPARED,
-      kinds: {
-        ...DEMO_PREPARED.kinds,
-        order: { ...DEMO_PREPARED.kinds.order, goods: undefined, given: 'on-the-way' },
+      ...DEMO_PREPARED_LINE,
+      stock: undefined,
+      given: {
+        ...DEMO_PREPARED_LINE.given,
+        order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } },
       },
     };
     const { w, docOf, give, deliver } = await parts(async (tenant) => {
-      await putPart(tenant.t.client, tenant.t.id, 'flow', own);
+      await putPart(tenant.t.client, tenant.t.id, 'line', own);
     });
     const draft = await w.made();
     const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
@@ -1640,7 +1626,7 @@ describe('an order delivered in parts', () => {
     expect(sent.statusCode).toBe(200);
     expect(await w.storedOrder(draft.record.id)).toMatchObject({
       state: 'confirmed',
-      status: 'on-the-way',
+      status: 'given',
       request: { from: 'prepared' },
     });
     await deliver(draft.record.id);
@@ -1651,13 +1637,13 @@ describe('an order delivered in parts', () => {
     });
   });
 
-  it('given-status#7: a company with a given step and no rule for a cancelled note has its order back at the step it was given from when the note is cancelled; one with no given step writes no mark', async () => {
+  it('given-status#7: a company with a given step has its order back at the step it was given from when the note is cancelled; one with no given step writes no mark', async () => {
     const own = {
-      ...DEFAULT_FLOW,
-      kinds: { ...DEFAULT_FLOW.kinds, order: { ...DEFAULT_FLOW.kinds.order, given: 'shipped' } },
+      ...DEFAULT_LINE,
+      given: { ...DEFAULT_LINE.given, order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } } },
     };
     const { w, docOf, give } = await parts(async (tenant) => {
-      await putPart(tenant.t.client, tenant.t.id, 'flow', own);
+      await putPart(tenant.t.client, tenant.t.id, 'line', own);
     });
     const draft = await w.made();
     const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
@@ -1674,7 +1660,7 @@ describe('an order delivered in parts', () => {
     const sent = await give(draft.record.id, 'send');
     expect(sent.statusCode).toBe(200);
     const stored = await w.storedOrder(draft.record.id);
-    expect(stored).toMatchObject({ status: 'shipped', request: { from: 'ready', landed: true } });
+    expect(stored).toMatchObject({ status: 'given', request: { from: 'ready', landed: true } });
     const note = await w.requestDoc(stored.request!.id);
     const cancelled = await w.office.call.send('POST', deliveryRoutes.cancel(note.record.id), {
       version: note.v,
@@ -1687,7 +1673,7 @@ describe('an order delivered in parts', () => {
     });
 
     // no given step: no mark, and the order is as it was
-    await putPart(w.t.client, w.t.id, 'flow', DEFAULT_FLOW);
+    await putPart(w.t.client, w.t.id, 'line', DEFAULT_LINE);
     const other = await w.made();
     const plain = await give(other.record.id, 'confirm');
     expect(plain.statusCode).toBe(200);
@@ -1696,7 +1682,7 @@ describe('an order delivered in parts', () => {
 
   it('part-goods#1: a company that keeps stock is given a part as any other, its link naming the part, and a whole give names none', async () => {
     const { w, give } = await parts(async (tenant) => {
-      await putPart(tenant.t.client, tenant.t.id, 'flow', DEMO_PREPARED);
+      await putPart(tenant.t.client, tenant.t.id, 'line', DEMO_PREPARED_LINE);
     });
     const draft = await w.made();
     const part = await give(draft.record.id, 'confirm', {
@@ -1731,6 +1717,8 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
     });
     expect(draft.record.customer).toEqual({
       walkIn: true,
+      // the copy says the customers' form as one of a customer's does; nothing of a customer's migrations reaches it
+      schemaVersion: newestOf(CUSTOMER_KIND),
       name: 'Khách lẻ',
       extra: { phone: '0901222333', address: '5 Hai Bà Trưng', mapUrl: MAP },
     });
@@ -1741,7 +1729,12 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
       customerId: undefined,
       walkIn: { name: 'Khách lẻ', mapUrl: MAP },
     });
-    expect(bare.record.customer).toEqual({ walkIn: true, name: 'Khách lẻ', extra: {} });
+    expect(bare.record.customer).toEqual({
+      walkIn: true,
+      schemaVersion: newestOf(CUSTOMER_KIND),
+      name: 'Khách lẻ',
+      extra: {},
+    });
 
     const saved = w.orderDoc(
       await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
@@ -1749,7 +1742,12 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
         version: draft.v,
       }),
     );
-    expect(saved.record.customer).toEqual({ walkIn: true, name: 'Khách lẻ 2', extra: {} });
+    expect(saved.record.customer).toEqual({
+      walkIn: true,
+      schemaVersion: newestOf(CUSTOMER_KIND),
+      name: 'Khách lẻ 2',
+      extra: {},
+    });
 
     const sent = await w.confirmed(saved, w.driverOne, {
       place: { address: '9 Pasteur', mapUrl: MAP },
@@ -1758,6 +1756,7 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
     const delivery = await w.requestDoc(sent.record.request!.id);
     expect(delivery.record.customer).toEqual({
       walkIn: true,
+      schemaVersion: newestOf(CUSTOMER_KIND),
       name: 'Khách lẻ 2',
       extra: { address: '9 Pasteur', mapUrl: MAP },
     });
@@ -1852,11 +1851,7 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
 
     // the send window opens on the order's own date: a delivery for a day before it is refused, the date itself is not
     const dated = await w.made({ orderedOn: '2026-10-26' });
-    const early = await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(dated.record.id),
-      w.sendBody(dated, w.driverOne, { day: '2026-10-25' }),
-    );
+    const early = await w.give(dated, { day: '2026-10-25' }, w.office.call, w.driverOne);
     expect(early.statusCode).toBe(400);
     const sent = await w.confirmed(dated, w.driverOne, { day: '2026-10-26' });
     const delivery = await w.requestDoc(sent.record.request!.id);
@@ -1904,13 +1899,15 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
 
   it('leaves the customer’s book of addresses out of the order’s copy and of its delivery’s, and keeps the main address and the phone', async () => {
     const w = await ordersTenant(cs);
+    const place = newId();
     const { v } = await docIn(w.t.rootCall, 'customers', w.ids.anh);
     const saved = await w.t.rootCall.send('PUT', customerRoutes.one(w.ids.anh), {
       name: 'Anh Hùng',
       extra: {
         phone: '0901 111 222',
         address: '12 Lê Lợi',
-        addresses: [{ address: '77 Nguyễn Huệ' }],
+        addresses: [{ id: place, address: '77 Nguyễn Huệ' }],
+        usualPlace: place,
       },
       version: v,
     });
@@ -1921,6 +1918,7 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
       extra: { phone: '0901 111 222', address: '12 Lê Lợi' },
     });
     expect(draft.record.customer.extra).not.toHaveProperty('addresses');
+    expect(draft.record.customer.extra).not.toHaveProperty('usualPlace');
     const resaved = w.orderDoc(
       await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
         ...w.resaveBody(),
@@ -1928,9 +1926,10 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
       }),
     );
     expect(resaved.record.customer.extra).not.toHaveProperty('addresses');
+    expect(resaved.record.customer.extra).not.toHaveProperty('usualPlace');
     const sent = await w.confirmed(resaved);
-    expect((await w.requestDoc(sent.record.request!.id)).record.customer.extra).not.toHaveProperty(
-      'addresses',
-    );
+    const { extra } = (await w.requestDoc(sent.record.request!.id)).record.customer;
+    expect(extra).not.toHaveProperty('addresses');
+    expect(extra).not.toHaveProperty('usualPlace');
   });
 });

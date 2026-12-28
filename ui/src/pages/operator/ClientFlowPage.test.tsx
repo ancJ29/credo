@@ -1,14 +1,14 @@
-import { ALL_SHOWN, DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
-import { DEMO_CODE, DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { ALL_SHOWN, DEFAULT_LINE, type Line } from '@credo/shared';
+import { DEMO_CODE, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp } from '../../../tests/open';
+import { openApp, type Spied } from '../../../tests/open';
+import { newId } from '../../ids';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
-const edit = words.flow.edit;
 const user = userEvent.setup({ delay: null });
 const NAME = 'Minh Phát';
 const PATH = `/operator/clients/${DEMO_CODE}/flow`;
@@ -30,7 +30,7 @@ describe('a client’s statuses and rules, for the operator', () => {
     ).toBeTruthy();
     expect(await screen.findByText(words.settings.rootTag)).toBeTruthy();
     expect(screen.queryByText(/in place of the root/)).toBeNull();
-    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
     expect(
       screen
         .getAllByRole('link', { name: NAME })
@@ -50,25 +50,25 @@ describe('a client’s statuses and rules, for the operator', () => {
   });
 
   it('own-statuses#flow-screen: shows the company’s own statuses with each status’s key beside its word, the file’s', async () => {
-    open({ ownStatuses: true });
+    open({ ownStatuses: 'hand' });
 
     const orders = await screen.findByRole('list', { name: words.flow.kind.order });
     expect(screen.queryByText(words.flow.default)).toBeNull();
     expect(within(orders).getAllByText('on-the-way').length).toBeGreaterThan(0);
     expect(within(orders).getAllByText('On its way').length).toBeGreaterThan(0);
     expect(
-      within(screen.getByRole('list', { name: words.flow.kind.request })).getAllByText('picked-up')
+      within(screen.getByRole('list', { name: words.flow.kind.request })).getAllByText('left')
         .length,
     ).toBeGreaterThan(0);
   });
 
-  it('own-statuses#flow-screen: says why a stored config is refused, in the settings file’s words, above the map as far as it can be drawn', async () => {
+  it('own-statuses#flow-screen: says why a stored line is refused, in the settings file’s words, above the map as far as it can be drawn', async () => {
     open({
       override: (api) => {
         api.getFlow.mockResolvedValue({
-          flow: DEFAULT_FLOW,
+          line: DEFAULT_LINE,
           version: 'v1',
-          problem: 'unentered at order/fulfilled',
+          problem: 'hold at packed',
         });
       },
     });
@@ -76,8 +76,8 @@ describe('a client’s statuses and rules, for the operator', () => {
     const message = await screen.findByRole('alert');
     expect(message.textContent).toBe(
       words.settings.file.flow
-        .replace('{{why}}', words.settings.file.flowWhy.unentered)
-        .replace('{{at}}', 'order/fulfilled'),
+        .replace('{{why}}', words.settings.file.flowWhy.hold)
+        .replace('{{at}}', 'packed'),
     );
     expect(screen.getByRole('list', { name: words.flow.kind.order })).toBeTruthy();
   });
@@ -85,7 +85,7 @@ describe('a client’s statuses and rules, for the operator', () => {
   it('own-statuses#flow-screen: says a reason it has no word for as it is written, and a place that is not named as none', async () => {
     open({
       override: (api) => {
-        api.getFlow.mockResolvedValue({ flow: DEFAULT_FLOW, version: 'v1', problem: 'newer' });
+        api.getFlow.mockResolvedValue({ line: DEFAULT_LINE, version: 'v1', problem: 'newer' });
       },
     });
 
@@ -95,137 +95,268 @@ describe('a client’s statuses and rules, for the operator', () => {
     );
   });
 
-  it('flow-editor#13: adds a status for the company in the root’s place, saved over the version read and the client’s code, and read again with its key', async () => {
-    const { api } = open();
-    await screen.findByRole('list', { name: words.flow.kind.order });
-
-    await user.click(screen.getByRole('button', { name: words.person.edit }));
-    await user.click((await screen.findAllByRole('button', { name: /^Add a step after/ }))[1]);
-    await user.type(
-      await screen.findByRole('textbox', { name: words.setup.ownNameVi }),
-      'Đã soạn hàng',
-    );
-    await user.click(screen.getByRole('button', { name: words.settings.save }));
-
-    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
-    expect(api.setFlow).toHaveBeenCalledTimes(1);
-    const [code, request] = api.setFlow.mock.calls[0];
-    expect(code).toBe(DEMO_CODE);
-    expect(request.version).toBeNull();
-    expect(request.flow.kinds.order.statuses.map(({ key }) => key)).toContain('da-soan-hang');
-    const orders = await screen.findByRole('list', { name: words.flow.kind.order });
-    expect(within(orders).getAllByText('da-soan-hang').length).toBeGreaterThan(0);
-  });
-
-  it('flow-editor#13: keeps what was typed where the save fails, and shows the newer config of a conflict at the reload’s press', async () => {
-    open({
-      override: (api) => {
-        api.setFlow.mockRejectedValueOnce(new ApiError(500, false)).mockResolvedValueOnce({
-          kind: 'conflict',
-          current: { flow: DEFAULT_FLOW, version: 'v9' },
-        });
-      },
-    });
-    await screen.findByRole('list', { name: words.flow.kind.order });
-    await user.click(screen.getByRole('button', { name: words.person.edit }));
-    await user.click((await screen.findAllByRole('button', { name: /^Add a step after/ }))[1]);
-    await user.type(
-      await screen.findByRole('textbox', { name: words.setup.ownNameVi }),
-      'Đã soạn hàng',
-    );
-
-    await user.click(screen.getByRole('button', { name: words.settings.save }));
-    expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.settings.save }));
-    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
-    expect(
-      screen.getByRole<HTMLInputElement>('textbox', { name: words.setup.ownNameVi }).value,
-    ).toBe('Đã soạn hàng');
-
-    await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
-    await waitFor(() => expect(screen.queryByText(words.setup.conflict)).toBeNull());
-    expect(screen.queryByRole('textbox', { name: words.setup.ownNameVi })).toBeNull();
-  });
-
-  it('flow-editor#13: saves over a stored config the check refuses, with its reason said while it is edited', async () => {
-    const { api } = open({
-      override: (spied) => {
-        spied.getFlow.mockResolvedValue({
-          flow: DEFAULT_FLOW,
-          version: 'v1',
-          problem: 'unentered at order/fulfilled',
-        });
-        spied.setFlow.mockResolvedValue({
-          kind: 'saved',
-          doc: { flow: DEFAULT_FLOW, version: 'v2' },
-        });
-      },
-    });
-    await screen.findByRole('alert');
-
-    await user.click(screen.getByRole('button', { name: words.person.edit }));
-    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
-    await user.click(await screen.findByRole('button', { name: words.settings.save }));
-
-    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
-    expect(api.setFlow.mock.calls[0][1]).toEqual({ flow: DEFAULT_FLOW, version: 'v1' });
-  });
-
-  it('flow-editor#13: says in the save bar a bound a stored config is over and a reason the check itself gives of what would be sent', async () => {
-    const many: FlowConfig = {
-      ...DEFAULT_FLOW,
-      kinds: {
-        ...DEFAULT_FLOW.kinds,
-        order: {
-          statuses: Array.from({ length: 21 }, (_, at) => ({
-            key: `s-${at}`,
-            stage: 'confirmed',
-            word: { vi: `Bước ${at}`, en: `Step ${at}` },
-          })),
-          moves: Array.from({ length: 21 }, (_, at): [string, string] => ['confirmed', `s-${at}`]),
-        },
-      },
-    };
-    open({
-      override: (spied) => {
-        spied.getFlow.mockResolvedValue({ flow: many, version: 'v1', problem: 'shape at x' });
-      },
-    });
-    await screen.findByRole('alert');
-    await user.click(screen.getByRole('button', { name: words.person.edit }));
-    const bar = await screen.findByTestId('save-bar');
-    expect(
-      within(bar).getByText(
-        edit.over.statuses
-          .replace('{{max}}', '20')
-          .replace('{{kind}}', words.flow.kind.order)
-          .replace('{{count}}', '21'),
-      ),
-    ).toBeTruthy();
-  });
-
-  it('flow-editor#13: says the check’s own reason in the save bar for a stored word the page cannot mend', async () => {
-    const odd: FlowConfig = {
-      ...DEMO_OWN_STATUSES,
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: { confirmed: 'sold' } },
-      },
-    };
-    open({
-      override: (spied) => {
-        spied.getFlow.mockResolvedValue({ flow: odd, version: 'v1', problem: 'goods-word at x' });
-      },
-    });
-    await screen.findByRole('alert');
-    await user.click(screen.getByRole('button', { name: words.person.edit }));
-    const bar = await screen.findByTestId('save-bar');
-    expect(within(bar).getByText(/order\/confirmed=sold/)).toBeTruthy();
-  });
-
   it('own-statuses#flow-screen: says a company that is not in the list is not, with the way back', async () => {
     open({}, '/operator/clients/nothere/flow');
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
+  });
+});
+
+describe('who presses each step, on the operator’s page of a company’s statuses', () => {
+  const who = words.flow.who;
+  const kho = DEMO_STAFF_SETUP.departments.find((one) => one.name === 'Kho')!.id;
+  const line = (said: string) => who.line.replace('{{who}}', said);
+  const counted = (count: number) => who.members.replace('{{count}}', String(count));
+  const held = {
+    presses: {
+      'order/confirmed': { departments: [kho], people: 2, without: 1 },
+      'order/cancelled': { departments: [newId()], people: 0, without: 0 },
+    },
+    version: null,
+  };
+  // two presses stand at the cancelled step, so each line names its button
+  const cancelled = who.lineOf.replace('{{button}}', 'Cancel').replace('{{who}}', who.owner);
+  const confirmed = line(`Kho, ${counted(2)}, ${who.without.replace('{{names}}', counted(1))}`);
+  const radio = (name: string) => screen.getByRole('radio', { name: new RegExp(name) });
+  const save = () => user.click(screen.getByRole('button', { name: words.parts.save }));
+
+  it('says each list by its departments and counts, and saves a department keeping the people and every other list', async () => {
+    const { api } = open({
+      override: (spied) => spied.getClientPresses.mockResolvedValue(held),
+    });
+
+    expect(await screen.findByRole('button', { name: cancelled })).toBeTruthy();
+    expect(screen.getByText(who.nobodyLeft)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: confirmed }));
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).queryByRole('radio', { name: new RegExp(who.people) })).toBeNull();
+    expect(within(sheet).getByText(counted(2))).toBeTruthy();
+    expect(within(sheet).getByText(who.without.replace('{{names}}', counted(1)))).toBeTruthy();
+    // the console knows no owner by name: their row stands ticked and locked
+    const owner = within(sheet).getByRole<HTMLInputElement>('checkbox', { name: who.ownerRow });
+    expect([owner.checked, owner.disabled]).toEqual([true, true]);
+    expect(within(sheet).getByText(who.pressesAlways)).toBeTruthy();
+    await user.click(within(sheet).getByRole('checkbox', { name: 'Kho' }));
+    await save();
+
+    // departments alone go back: the people are the server's to keep
+    expect(api.setClientPresses).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
+      presses: {
+        'order/confirmed': { departments: [] },
+        'order/cancelled': { departments: held.presses['order/cancelled'].departments },
+      },
+      version: null,
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('says in the line itself when the order’s end is pressed, where both buttons of the step bear one name', async () => {
+    const act = { vi: 'Đã giao', en: 'Delivered' };
+    const { note, order } = DEFAULT_LINE.delivered!;
+    const twin = {
+      ...DEFAULT_LINE,
+      delivered: { note: { ...note!, act }, order: { ...order!, act } },
+    };
+    open({
+      override: (spied) => spied.getFlow.mockResolvedValue({ line: twin, version: 'v1' }),
+    });
+
+    const second = who.lineOfOutside
+      .replace('{{button}}', act.en)
+      .replace('{{who}}', who.everybody);
+    expect(await screen.findByRole('button', { name: second })).toBeTruthy();
+    expect(screen.queryByText(who.outside)).toBeNull();
+
+    // its sheet says which of the two presses it is
+    await user.click(screen.getByRole('button', { name: second }));
+    const title = who.titleOutside.replace('{{button}}', act.en);
+    expect(screen.getByRole('dialog', { name: title })).toBeTruthy();
+  });
+
+  it('takes a list off, and says a save that failed or met a newer one in the sheet', async () => {
+    const { api } = open({
+      override: (spied) => {
+        spied.getClientPresses.mockResolvedValue(held);
+        spied.setClientPresses.mockRejectedValueOnce(new ApiError(503)).mockResolvedValueOnce({
+          kind: 'conflict',
+          current: { presses: {}, version: 'newer-version' },
+        });
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: cancelled }));
+    await user.click(radio(who.everybody));
+    // a list that names nobody has nobody to take off
+    expect(screen.queryByText(who.dropped.replace('{{count}}', '0'))).toBeNull();
+    await save();
+    expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
+    expect(api.setClientPresses.mock.calls[0][1].presses).toEqual({
+      'order/confirmed': { departments: [kho] },
+    });
+    await save();
+
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: confirmed })).toBeNull();
+  });
+
+  it('says how many chosen people go with the list, as everybody with the right is chosen', async () => {
+    open({ override: (spied) => spied.getClientPresses.mockResolvedValue(held) });
+    const gone = who.dropped.replace('{{count}}', '2');
+
+    await user.click(await screen.findByRole('button', { name: confirmed }));
+    expect(screen.queryByText(gone)).toBeNull();
+    await user.click(radio(who.everybody));
+
+    expect(screen.getByText(gone)).toBeTruthy();
+  });
+
+  it('sends no person on the save after a 409, so whoever the owner left out meanwhile stays out', async () => {
+    const newer = {
+      presses: { 'order/confirmed': { departments: [kho], people: 2, without: 2 } },
+      version: 'newer-version',
+    };
+    const { api } = open({
+      override: (spied) => {
+        spied.getClientPresses.mockResolvedValue(held);
+        spied.setClientPresses
+          .mockResolvedValueOnce({ kind: 'conflict', current: newer })
+          .mockResolvedValueOnce({ kind: 'saved', doc: newer });
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: confirmed }));
+    await save();
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+    await save();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.setClientPresses.mock.calls[1][1]).toEqual({
+      presses: { 'order/confirmed': { departments: [kho] } },
+      version: 'newer-version',
+    });
+  });
+
+  it('opens a delivery note’s step, and has nothing chosen there until a department is', async () => {
+    open();
+
+    const notes = await screen.findByRole('list', { name: words.flow.kind.request });
+    const cancel = await within(notes).findAllByRole('button', { name: line(who.everybody) });
+    await user.click(cancel.at(-1)!);
+    await user.click(radio(who.departments));
+    expect(screen.getByText(who.nobody)).toBeTruthy();
+  });
+
+  it('draws the lines as words for a company with no department', async () => {
+    const { api } = open({
+      override: (spied) =>
+        spied.getClientStaffSetup.mockResolvedValue({
+          setup: { departments: [], positions: [], extra: {} },
+          version: '',
+          people: { departments: {}, positions: {} },
+          stepsSet: false,
+        }),
+    });
+
+    expect((await screen.findAllByText(line(who.everybody))).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: line(who.everybody) })).toBeNull();
+    expect(api.getClientStaffSetup).toHaveBeenCalledWith(DEMO_CODE);
+  });
+});
+
+describe('a step, renamed by the operator', () => {
+  it('saves the company’s line over the version read, in the languages the company uses', async () => {
+    const { api } = open();
+    const edit = words.flow.sheet.edit.replace('{{name}}', 'In stock');
+
+    await user.click(await screen.findByRole('button', { name: edit }));
+    const boxes = within(screen.getByRole('dialog')).getAllByRole('textbox');
+    await user.clear(boxes[0]);
+    await user.type(boxes[0], 'Đã soạn');
+    await user.click(screen.getByRole('button', { name: words.parts.save }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [code, request] = api.setFlow.mock.calls[0];
+    expect(code).toBe(DEMO_CODE);
+    expect(request.version).toBeNull();
+    expect(JSON.stringify(request.line)).toContain('Đã soạn');
+    expect(api.getClientSettings).toHaveBeenCalledWith(DEMO_CODE);
+  });
+
+  it('adds and removes a step too, saying whose list goes with it', async () => {
+    const kho = DEMO_STAFF_SETUP.departments.find((one) => one.name === 'Kho')!.id;
+    const { api } = open({
+      override: (spied) =>
+        spied.getClientPresses.mockResolvedValue({
+          presses: { 'order/ready': { departments: [kho], people: 0, without: 0 } },
+          version: null,
+        }),
+    });
+    const edit = words.flow.sheet.edit.replace('{{name}}', 'In stock');
+
+    await user.click(await screen.findByRole('button', { name: edit }));
+    const remove = () =>
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.flow.sheet.remove });
+    await user.click(remove());
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        words.flow.sheet.listGoes.replace('{{who}}', 'Kho'),
+      ),
+    ).toBeTruthy();
+    await user.click(remove());
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.setFlow.mock.calls[0][1].line.steps.map(({ key }) => key)).toEqual(['accepted']);
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    await user.type(within(screen.getByRole('dialog')).getAllByRole('textbox')[0], 'Đã gói');
+    await user.click(screen.getByRole('button', { name: words.parts.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.setFlow.mock.calls[1][1].line.steps).toHaveLength(2);
+  });
+});
+
+describe('the two stock choices, on the operator’s page', () => {
+  const line: Line = {
+    steps: [{ key: 'packed', word: { vi: 'Đã gói', en: 'Packed' } }],
+    stock: { hold: 'packed', out: 'delivered' },
+  };
+  const edit = words.flow.sheet.edit.replace('{{name}}', 'Packed');
+  const sheet = () => screen.getByRole('dialog');
+  const held = (spied: Spied) => {
+    spied.getFlow.mockResolvedValue({ line, version: 'v1' });
+    spied.setFlow.mockImplementation((_code, request) =>
+      Promise.resolve({ kind: 'saved', doc: { line: request.line, version: 'v2' } }),
+    );
+  };
+
+  it('are set there, so a step goods are held from can be freed and removed', async () => {
+    const { api } = open({ override: held });
+
+    await user.click(await screen.findByRole('button', { name: edit }));
+    expect(within(sheet()).getByText(words.flow.sheet.holdsHere)).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('radio', { name: words.flow.stock.never }));
+
+    await waitFor(() => expect(api.setFlow).toHaveBeenCalledOnce());
+    expect(api.setFlow).toHaveBeenCalledWith(DEMO_CODE, {
+      line: { ...line, stock: { hold: null, out: 'delivered' } },
+      version: 'v1',
+    });
+    await user.click(screen.getByRole('button', { name: edit }));
+    expect(within(sheet()).getByRole('button', { name: words.flow.sheet.remove })).toBeTruthy();
+  });
+
+  it('are not drawn where the company keeps no stock, and no step is held back from removal', async () => {
+    open({ stock: 'off', override: held });
+
+    await user.click(await screen.findByRole('button', { name: edit }));
+
+    expect(within(sheet()).getByRole('button', { name: words.flow.sheet.remove })).toBeTruthy();
+    expect(within(sheet()).queryByText(words.flow.sheet.holdsHere)).toBeNull();
+    expect(screen.queryByRole('switch', { name: words.flow.stock.switch })).toBeNull();
   });
 });

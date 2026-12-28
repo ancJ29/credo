@@ -1,13 +1,13 @@
 import type { OperatorItem } from '@credo/shared';
 import { IconLink } from '@tabler/icons-react';
-import { Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type Api } from '../api';
 import { CopyText } from '../components/molecules/CopyText';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
-import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { ICON_SIZES } from '../design-system/tokens';
 import { refusal } from '../page';
 import { PasskeyNotGiven, type Passkeys } from '../passkeys';
 import { touch } from '../touch';
@@ -86,7 +86,10 @@ export function OperatorLinkDialog({
       sheet
       hold={busy}
       onClose={onClose}
-      title={t('team.linkTitle', { name: colleague.name })}
+      // one who works already is invited to nothing: their link replaces the old one
+      title={t(colleague.state === 'active' ? 'team.replaceTitle' : 'team.linkTitle', {
+        name: colleague.name,
+      })}
       problem={problem === null ? undefined : t(PROBLEM[problem])}
       acts={{
         main: { label: t('team.linkMake'), onClick: () => void give(), busy },
@@ -101,8 +104,6 @@ export function OperatorLinkDialog({
           }),
         ],
       }}
-    >
-      <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
-    </Dialog>
+    ></Dialog>
   );
 }

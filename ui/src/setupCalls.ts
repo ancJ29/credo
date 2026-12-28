@@ -24,6 +24,20 @@ export const SETUP_CALLS: Record<
     getFor: (api, code) => api.getClientCustomerSetup(code),
     saveFor: (api, code, setup, version) => api.setClientCustomerSetup(code, setup, version),
   },
+  orders: {
+    get: (api) => api.getDocumentFields('orders'),
+    save: (api, setup, version) => api.saveDocumentFields('orders', setup, version),
+    getFor: (api, code) => api.getClientDocumentFields(code, 'orders'),
+    saveFor: (api, code, setup, version) =>
+      api.setClientDocumentFields(code, 'orders', setup, version),
+  },
+  deliveries: {
+    get: (api) => api.getDocumentFields('deliveries'),
+    save: (api, setup, version) => api.saveDocumentFields('deliveries', setup, version),
+    getFor: (api, code) => api.getClientDocumentFields(code, 'deliveries'),
+    saveFor: (api, code, setup, version) =>
+      api.setClientDocumentFields(code, 'deliveries', setup, version),
+  },
   products: {
     get: (api) => api.getProductSetup(),
     save: (api, setup, version) => api.saveProductSetup(setup, version),

@@ -79,3 +79,63 @@ describe('what a part of an order has delivered', () => {
     expect(deliveredOf(order('fulfilled', [part([line('a', 10)])])).size).toBe(0);
   });
 });
+
+describe('the give of a picked line', () => {
+  const picked = [
+    {
+      ...line('a', 10),
+      picks: {
+        fields: [{ key: 'size', label: { vi: 'Size', en: 'Size' } }],
+        cells: [{ of: { size: 'M' }, quantity: 10 }],
+      },
+    },
+    line('b', 2.5),
+  ];
+
+  const cell = (size: string, quantity: number) => ({ of: { size }, quantity });
+
+  it('takes all that is left until cells are picked, then those, and none of the line where none is', () => {
+    const untouched = giveOf(picked, {}, 'vi');
+    expect(untouched).toMatchObject({ lines: undefined, ready: true });
+    expect(untouched.boxes[0].picked?.cells).toEqual([cell('M', 10)]);
+    expect(giveOf(picked, {}, 'vi', { a: [cell('M', 4)] }).lines).toEqual([
+      { productId: 'a', quantity: 4, cells: [cell('M', 4)] },
+      { productId: 'b', quantity: 2.5 },
+    ]);
+    expect(giveOf(picked, {}, 'vi', { a: [] }).lines).toEqual([{ productId: 'b', quantity: 2.5 }]);
+    expect(giveOf(picked, { b: '0' }, 'vi', { a: [] }).ready).toBe(false);
+  });
+
+  it('keeps cells picked that pass what is left now, and holds the give', () => {
+    for (const [chosen, left] of [
+      [cell('M', 11), 10],
+      [cell('L', 1), 0],
+    ] as const) {
+      const give = giveOf(picked, {}, 'vi', { a: [chosen] });
+      expect(give).toMatchObject({ ready: false, lines: [{ productId: 'b', quantity: 2.5 }] });
+      expect(give.boxes[0]).toMatchObject({
+        bad: true,
+        picked: { cells: [chosen] },
+        short: [{ of: chosen.of, left }],
+      });
+    }
+  });
+
+  it('never gives more than was typed for a line that got sizes since', () => {
+    const under = giveOf(picked, { a: '4' }, 'vi');
+    expect(under).toMatchObject({ ready: false, lines: [{ productId: 'b', quantity: 2.5 }] });
+    expect(under.boxes[0]).toMatchObject({ bad: true, picked: { cells: [] } });
+    expect(under.boxes[0].short).toBeUndefined();
+    expect(giveOf(picked, { a: '0' }, 'vi').lines).toEqual([{ productId: 'b', quantity: 2.5 }]);
+    expect(giveOf(picked, { a: '10' }, 'vi')).toMatchObject({ lines: undefined, ready: true });
+  });
+
+  it('gives no more of a line that lost its sizes than the cells picked for it', () => {
+    const plain = [line('a', 10), line('b', 2.5)];
+    expect(giveOf(plain, {}, 'vi', { a: [cell('M', 4)] }).lines).toEqual([
+      { productId: 'a', quantity: 4 },
+      { productId: 'b', quantity: 2.5 },
+    ]);
+    expect(giveOf(plain, {}, 'vi', { a: [] }).lines).toEqual([{ productId: 'b', quantity: 2.5 }]);
+  });
+});

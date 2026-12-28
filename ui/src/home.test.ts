@@ -6,7 +6,7 @@ import {
   type UserView,
 } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { orderCriteriaOf, ORDER_TURN } from './orderFilter';
+import { keepsOrder, orderCriteriaOf, ORDER_TURN } from './orderFilter';
 import { carriedToday, driversOf, homeKindOf, openDaysOf, orderRows, rowCriteria } from './home';
 
 const today = '2026-12-18';
@@ -78,13 +78,46 @@ describe('the rows of "Đơn hàng"', () => {
     ).toEqual([]);
   });
 
-  it('the unpaid row only where prices are seen, and "Cần bạn xử lý" only where the viewer has a turn', () => {
+  it('the unpaid row only where prices are seen, and "Đang xử lý" only where the viewer has a turn', () => {
     expect(draw(false).map(({ key }) => key)).not.toContain('unpaid');
     expect(draw(true, false, () => true).map(({ key }) => key)).not.toContain('turn');
     const turn = draw(true, true, (one) => one.state === 'draft').find(({ key }) => key === 'turn');
     expect(turn?.count).toBe(1);
     expect(rowCriteria('turn', DEFAULT_FLOW).status).toEqual([ORDER_TURN]);
     expect(rowCriteria('draft', DEFAULT_FLOW).status).toEqual(['draft']);
+  });
+});
+
+describe('the rows of "Đơn hàng" of a company that counts what it owes', () => {
+  const orders = [
+    order({ deliverOn: '2026-12-17' }),
+    order({ deliverOn: today }),
+    order({ dropped: { day: '2026-12-16' } }),
+    order({ deliverOn: '2026-12-17', outside: { how: 'carrier' } }),
+  ];
+  const draw = (owed: boolean) =>
+    orderRows(orders, DEFAULT_FLOW, today, {
+      turns: false,
+      prices: false,
+      mine: () => false,
+      owed,
+    });
+
+  it('counts a late order with no driver in both rows, each count its own list’s', () => {
+    expect(draw(true).map(({ key, count }) => [key, count])).toEqual([
+      ['late', 2],
+      ['none', 3],
+    ]);
+    for (const { key, count } of draw(true)) {
+      const kept = orders.filter((one) =>
+        keepsOrder(one, rowCriteria(key, DEFAULT_FLOW), DEFAULT_FLOW, today, () => false, true),
+      );
+      expect(kept).toHaveLength(count);
+    }
+  });
+
+  it('counts as before with the setting off', () => {
+    expect(draw(false).map(({ key, count }) => [key, count])).toEqual([['none', 4]]);
   });
 });
 

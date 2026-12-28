@@ -25,12 +25,13 @@ const NOW = Date.UTC(2026, 9, 28, 9, 0, 0);
 const NOBODY = 'nobody-co';
 const DAY = '2026-10-28';
 
-const rightsOf = (rule: Rule): readonly PermissionId[] =>
-  typeof rule === 'string'
-    ? PERMISSIONS.includes(rule as PermissionId)
-      ? [rule as PermissionId]
-      : []
-    : rule;
+const rightsOf = (rule: Rule): readonly PermissionId[] => {
+  if (typeof rule === 'string') {
+    return PERMISSIONS.includes(rule as PermissionId) ? [rule as PermissionId] : [];
+  }
+  // a step's route of a company with no list asks its right alone
+  return 'step' in rule ? [rule.step].flat() : rule;
+};
 
 /** The route with its parts filled in with what no record holds, so that no call changes anything. */
 function urlOf(name: string, id: string) {
@@ -106,8 +107,8 @@ const refused = (status: number) => status === 401 || status === 403;
 describe('Who may call each route, by the table of routes', () => {
   const routes = Object.entries(GUARDS);
 
-  it('holds the table of 148 routes', () => {
-    expect(routes).toHaveLength(148);
+  it('holds the table of 172 routes', () => {
+    expect(routes).toHaveLength(172);
   });
 
   it('tells whoever is not signed in 401 on every route that is not open', async () => {
@@ -131,6 +132,7 @@ describe('Who may call each route, by the table of routes', () => {
           'POST /api/deliveries/:id/fail',
           'POST /api/deliveries/:id/seen',
           'POST /api/deliveries/:id/photo-address',
+          'POST /api/deliveries/:id/photo-sent',
           'POST /api/first-setup',
           'POST /api/first-setup/quiet',
         ].includes(name)

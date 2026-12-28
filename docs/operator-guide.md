@@ -128,17 +128,6 @@ You will see one `Modify` of `Distribution` and nothing removed or replaced. The
 `--plan`, which prints CloudFront's own name. In Cloudflare, one wildcard record, `*.<the domain's first part>`, to that name, DNS only. Then [deploy a change](#deploy-a-change), and [a lost
 passkey](#a-lost-passkey) for an operator who held passkeys at the old address.
 
-### The alarms and their Slack channel
-
-The Slack steps are by hand, in [`ops/README.md`](../ops/README.md), "The watch": **no command yet**. Then:
-
-```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && CREDO_SLACK_WORKSPACE_ID=<workspace id> CREDO_SLACK_CHANNEL_ID=<channel id> bash ops/stack.sh env ridge --plan
-```
-
-You will see the change: a topic, its alarms ([the watch](../ops/README.md#the-watch)), a channel and its role added, nothing changed or removed.
-Then the same without `--plan`; its log ends `== exit 0` and its outputs read `Watch = alarms reach Slack`.
-
 ### Production's first environment
 
 **no command yet**: no production stack exists; [`ops/README.md`](../ops/README.md), "On production", says
@@ -286,16 +275,16 @@ the drivers' days) or `sportswear` (a wholesale sportswear shop on its first day
 their sizes and colours, no prices, no stock counted; the departments Chủ cửa hàng (every right but delivering), Nhân viên (orders and
 delivery notes alone, so their menu holds those two pages) and Giao hàng with five people, two on the staff and three drivers,
 the company's owner put in the first where they stand in none; eight customers, four of them out of the city with a nhà xe in
-their address book, every address with a map link; no steps yet; on `pnpm local` alone a shop made from it also gets its orders of the
+their address book, every address with a map link; its steps "Chờ soạn hàng", "Có hàng" and "Đang giao" from the driver's "Bắt đầu giao"; on `pnpm local` alone a shop made from it also gets its orders of the
 last 30 days and 32 more customers; run it with
-`--areas settings,staff,customers,products`). How many people, customers and products each holds is its entry's. A
+`--areas settings,staff,customers,products,flow`). How many people, customers and products each holds is its entry's. A
 kind is one entry in `shared/src/demo-kinds.ts`; a new kind is one more entry. Without `--kind` the first question is which kind (Enter is `demo`).
 Then one screen of checkboxes: settings, staff, customers, products, stock and flow (the steps), all ticked (arrows or j and k move, space ticks, 1 to 6 tick a line,
 `a` ticks all or none, Enter goes on, `q` or Esc stops), and the line that gives the same run without the questions is printed, for
 example `pnpm seed --kind cloth --areas customers`. Then it asks for the app's address, the company's code and the company's root password (typed,
 and shown nowhere; the 12-character one the sign-up's approval showed once, or the one set under "New root password"), and signs in as that root by the name `root`, which needs the company's code and password sign-in on.
 It sets and adds only what the company has not chosen or does not hold, the areas in the order settings, staff, customers, products, stock, flow:
-the prices and the colour where the company chose none (the colour while it is still credo's own); the company's common rights (Quyền chung) where they are
+the prices, the colour and the kind's reasons for a cancelled order and a delivery not made where the company chose none (the colour while it is still credo's own); the company's common rights (Quyền chung) where they are
 still as a new company starts (a person in no department, or a driver, would hold nearly all of them), so each department then holds only what it names; a department or position missing by name; a
 person missing by code (none where the company holds a person the kind does not name, its owner apart); the owner into the
 department the kind names for them, where they stand in none; the kind's own fields of customers and of products missing by key, before their records; a customer and a product missing by code, with the unit, the price where the kind keeps prices and the own fields the company has; the kind's own steps where the company saved none, each step's turn the department the kind names.
@@ -473,7 +462,7 @@ aws ec2 attach-volume --region "$CREDO_REGION" --volume-id <id> --instance-id <n
 You will see the attachment, its state `attaching`. The rest is in [`ops/README.md`](../ops/README.md), "A
 left-behind volume".
 
-### An alarm in the Slack channel
+### Something looks wrong
 
 ```sh
 cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/check.sh ridge --reads-only
@@ -482,9 +471,8 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 About 3 minutes, changing nothing. Near its end the log reads `== green`, or `== red` followed by one line
 for each thing that failed.
 
-An alarm named `AlarmLostEntry` is different: a change was saved but its entry did not reach the activity log, and the
-check does not show it. It returns to normal by itself some 16 minutes after the last such entry
-([the watch](../ops/README.md#the-watch)).
+The check does not show a change whose entry did not reach the activity log: the back end's log says
+`audit entry lost` ([the watch](../ops/README.md#the-watch)).
 
 Then [see whether the services answer](#see-whether-the-services-answer): **in the console**:
 `/operator/services`.

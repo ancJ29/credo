@@ -120,7 +120,7 @@ describe('a browser too old for the app', () => {
     expect(lines).toEqual([
       ['vi', 'Credo'],
       ['vi', 'Thiết bị này chưa dùng được Credo'],
-      ['vi', 'Trình duyệt trên máy này đã cũ, nên Credo không chạy được.'],
+      ['vi', 'Trình duyệt trên máy này đã cũ.'],
       [
         'vi',
         `Hãy cập nhật Chrome hoặc Safari lên bản mới nhất rồi mở lại. iPhone cần iOS ${ios} trở lên (iPhone 8 trở về sau).`,
@@ -128,7 +128,7 @@ describe('a browser too old for the app', () => {
       ['vi', 'Nếu bạn mở từ Zalo, hãy mở đường dẫn này bằng Chrome.'],
       ['vi', 'Nếu máy không cập nhật được, hãy mở Credo trên điện thoại hoặc máy tính khác.'],
       ['en', 'Credo does not work on this device'],
-      ['en', 'The browser on this device is too old to run Credo.'],
+      ['en', 'The browser on this device is too old.'],
       [
         'en',
         `Update Chrome or Safari to the latest version and open Credo again. An iPhone needs iOS ${ios} or later (iPhone 8 and newer).`,

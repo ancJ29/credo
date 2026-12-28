@@ -40,7 +40,15 @@ afterEach(() => {
 });
 
 describe('the order’s page leads its driver to the delivery', () => {
-  it.each(['phone', 'wide'] as const)(
+  it('draws none on a PC, where the driver’s page is refused', async () => {
+    openApp(at(order), { as: TUNG, language: 'vi' });
+    await settled(order.number);
+    await screen.findByRole('group', { name: words.orders.statusMoves });
+
+    expect(button()).toBeNull();
+  });
+
+  it.each(['phone', 'rows'] as const)(
     'draws "Mở để giao hàng" to the one who delivers it, at %s, and it opens the driver’s page',
     async (width) => {
       atWidth(width);
@@ -78,6 +86,7 @@ describe('the order’s page leads its driver to the delivery', () => {
   });
 
   it('stands under the company’s own row of moves, which the head holds at the top', async () => {
+    atWidth('rows');
     openApp(at(order), { as: TUNG, ownStatuses: true, language: 'vi' });
 
     const open = await screen.findByRole('link', { name: words.myDeliveries.open });

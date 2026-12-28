@@ -25,10 +25,6 @@ export const OUTSIDE_SENT = 'shipped';
 /** The status a give to a driver lands on under a company's flow: the one it named as `given`, else none (the order keeps its step). */
 export const givenAt = (flow: FlowConfig): string | undefined => flow.kinds['order']?.given;
 
-/** Whether the company lets the office mark a waiting delivery note delivered in its driver's place: off unless it says so. */
-export const officeDelivers = (flow: FlowConfig): boolean =>
-  flow.kinds['order']?.officeDelivered === true;
-
 /** The status a carrier's send lands on under a company's flow, none where the order keeps its step: the one it named as
  * `carrierSent` (`null`: none). Where it named neither, `OUTSIDE_SENT` where it holds that key in the confirmed stage, else
  * the given status, else none. */
@@ -61,11 +57,11 @@ export const ORDER_FLOW: FlowKind = {
       // an order is fulfilled when its parts add up; a delivery of a part leaves it confirmed
       when: (order, cause) =>
         isWhole(withPart(order as unknown as Order, cause as unknown as DeliveryRequest)),
-      // the link's day, for the last time: the delivery's own; goods still asked back go on being out in the
+      // the link's day and driver, for the last time: the delivery's own; goods still asked back go on being out in the
       // delivery that fulfils the order, so the mark is dropped
       apply: ({ returning: _returning, ...order }, cause) => ({
         ...order,
-        request: { ...linkOf(order), day: cause.day },
+        request: { ...linkOf(order), day: cause.day, driver: cause.driver },
       }),
     },
   },
@@ -76,6 +72,15 @@ export const ORDER_FLOW: FlowKind = {
       LIVE_ORDER.includes(order.state) &&
       linkOf(order)?.id === delivery.id &&
       ['waiting', 'delivered'].includes(delivery.state),
+  },
+  stood: (order) => linkOf(order)?.from ?? 'confirmed',
+  // a step of its own pressed while a delivery is on its way is where the order stands: a note cancelled
+  // or moved back, and a part delivered, bring it back there
+  moved: (order, status) => {
+    const link = linkOf(order);
+    if (!link) return order;
+    const { from: _from, ...rest } = link;
+    return { ...order, request: status === 'confirmed' ? rest : { ...rest, from: status } };
   },
   // what a company may set aside or send out: the lines of its order, from the confirm on
   goods: {
@@ -176,6 +181,7 @@ export const REQUEST_FLOW: FlowKind = {
                 request: null,
                 dropped: {
                   number: delivery.number,
+                  day: delivery.day,
                   ...(delivery.cancelReason === undefined ? {} : { reason: delivery.cancelReason }),
                 },
               }
@@ -203,9 +209,8 @@ export const BARE_FLOW: FlowConfig = {
   ],
 };
 
-/** What a company that sets nothing runs: the legacy app's default order statuses (new, confirmed, ready,
- * shipped, delivered, cancelled), their words and colours (the nearest of credo's, never a hex) and the
- * button each carries; the company confirms first, and the steps go forward only. */
+/** The config a company that set nothing ran before steps were one line (`DEFAULT_LINE` is what it runs now): the
+ * legacy app's default order statuses, going forward only. The engine's tests run it. */
 export const DEFAULT_FLOW: FlowConfig = {
   kinds: {
     order: {

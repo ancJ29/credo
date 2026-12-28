@@ -7,7 +7,7 @@ import {
   storedStockSchema,
   type OrderDoc,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES, OWN_STOCK_QUANTITY, OWN_STOCK_START } from '@credo/shared/demo';
+import { OWN_STOCK_QUANTITY, OWN_STOCK_START } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -16,6 +16,7 @@ import { putPart } from '../../tests/settings';
 import { tenantStorage } from '../records/records';
 import { STOCK_LIST } from '../records/stock';
 import { change } from '../records/whole';
+import { DEMO_OWN_LINE } from '@credo/shared/demo';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -188,7 +189,7 @@ describe('An order taken back to draft', () => {
 
   it('frees the goods a company set aside at the confirm: the figures go back to what they were, and the cancelled delivery is no longer asked for', async () => {
     const w = await ordersTenant(cs);
-    await putPart(w.t.client, w.t.id, 'flow', DEMO_OWN_STATUSES);
+    await putPart(w.t.client, w.t.id, 'line', DEMO_OWN_LINE);
     const asking = { storage: tenantStorage(w.t.client, w.t.id), log: { info: () => undefined } };
     await change(asking, STOCK_LIST, () => ({
       put: [

@@ -26,6 +26,7 @@ export const PERMISSION_LABEL = {
   'deliveries.canEdit': 'permissions.deliveries_canEdit',
   'deliveries.canDelete': 'permissions.deliveries_canDelete',
   'deliveries.canDeliver': 'permissions.deliveries_canDeliver',
+  'deliveries.canArrange': 'permissions.deliveries_canArrange',
   'prices.canView': 'permissions.prices_canView',
   'payments.canEdit': 'permissions.payments_canEdit',
 } as const satisfies Record<PermissionId, string>;
@@ -39,6 +40,7 @@ export const NEEDS = {
   'orders.canView': null,
   'deliveries.canView': null,
   'deliveries.canDeliver': null,
+  'deliveries.canArrange': 'deliveries.canView',
   'prices.canView': null,
   'payments.canEdit': 'orders.canView',
   'staff.canCreate': 'staff.canView',
@@ -94,8 +96,9 @@ const SHORT_WORD = {
   'deliveries.canEdit': 'permissions.deliveries_canEdit',
   'deliveries.canDelete': 'permissions.short.cancel',
   'deliveries.canDeliver': 'permissions.deliveries_canDeliver',
+  'deliveries.canArrange': 'permissions.deliveries_canArrange',
   'prices.canView': 'permissions.act.view',
-  'payments.canEdit': 'permissions.act.edit',
+  'payments.canEdit': 'permissions.short.record',
 } as const satisfies Record<PermissionId, string>;
 
 /** The boxes' rights, read from the catalogue. */

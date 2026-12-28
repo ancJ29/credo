@@ -183,13 +183,12 @@ function Tone({
   );
 }
 
-/** A person's card, in its short look and drawn whole with its acts. */
+/** A person’s card with its acts. */
 export const CustomerBoxStates: { name: string; node: ReactNode }[] = [
-  { name: 'One row, with a call press', node: <Customer whole={false} /> },
-  { name: 'Whole, with its acts', node: <Customer whole /> },
+  { name: 'With its acts', node: <Customer /> },
 ];
 
-function Customer({ whole }: { whole: boolean }) {
+function Customer() {
   const { t } = useTranslation();
   const language = useLanguage();
   const { person, phone, address } = SAMPLES[language];
@@ -197,16 +196,12 @@ function Customer({ whole }: { whole: boolean }) {
     <CustomerBox
       letters="VA"
       name={person}
-      lines={whole ? [address, phone] : [`${phone} · ${address}`]}
-      {...(whole
-        ? {
-            acts: (
-              <ActionButton meaning="other" wide icon={<IconPhone size={ICON_SIZES.button} />}>
-                {t('myDeliveries.call')}
-              </ActionButton>
-            ),
-          }
-        : {})}
+      lines={[address, phone]}
+      acts={
+        <ActionButton meaning="other" wide icon={<IconPhone size={ICON_SIZES.button} />}>
+          {t('myDeliveries.call')}
+        </ActionButton>
+      }
     />
   );
 }

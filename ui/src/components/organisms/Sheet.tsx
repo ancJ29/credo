@@ -1,4 +1,4 @@
-import { Button, Drawer, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Box, Button, Drawer, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,8 +23,17 @@ export type SheetAct = { label: string; icon: ReactNode; onClick?: () => void; h
 // A section of the sheet: its title, and its fields, each a label over its value with a mark where it has one, or in place of them a body (an address, a note, goods): plain words are drawn in the text style, any other body (blocks such as a list of goods, which a paragraph cannot hold) as it is given. A field with no value is not drawn, nor a section left with nothing.
 export type SheetSection = {
   title: string;
-  fields?: { label: string; value?: string; mark?: Mark; badge?: boolean }[];
+  fields?: {
+    label: string;
+    value?: ReactNode;
+    mark?: Mark;
+    badge?: boolean;
+    /** Across both columns: a value too long for half the panel (an address). */
+    whole?: boolean;
+  }[];
   body?: ReactNode;
+  /** The body is words with a link among them: drawn in the text style, as plain words are. */
+  words?: boolean;
 };
 
 // The sheet’s foot: the main act at the end, and at the start an act that opens a confirm, in the danger tone where it is a danger.
@@ -55,7 +64,7 @@ export function Sheet({
   line?: ReactNode;
   acts: SheetAct[];
   sections: SheetSection[];
-  foot: SheetFoot;
+  foot?: SheetFoot;
 }) {
   const { t } = useTranslation();
   const [node, watch] = useState<HTMLSpanElement | null>(null);
@@ -74,9 +83,9 @@ export function Sheet({
     const back = before.current;
     if (back) setTimeout(() => back.isConnected && back.focus());
   };
-  const drawn = sections.flatMap(({ title: heading, fields = [], body }) => {
+  const drawn = sections.flatMap(({ title: heading, fields = [], body, words }) => {
     const held = fields.filter(({ value }) => value !== undefined && value !== '');
-    return body || held.length > 0 ? [{ heading, held, body }] : [];
+    return body || held.length > 0 ? [{ heading, held, body, words }] : [];
   });
   return (
     <>
@@ -112,7 +121,7 @@ export function Sheet({
             <Group gap="md" wrap="nowrap" flex={1} align="flex-start">
               {lead}
               <Stack gap={4}>
-                <Drawer.Title fw={WEIGHTS.emphasis}>
+                <Drawer.Title fw={WEIGHTS.emphasis} lh={TOKENS.dialogTitle.lineHeight}>
                   {whole === undefined ? title : <Unbroken title={title} piece={whole} />}
                 </Drawer.Title>
                 {tags && (
@@ -142,13 +151,13 @@ export function Sheet({
                   ))}
                 </Group>
               )}
-              {drawn.map(({ heading, held, body }) => (
+              {drawn.map(({ heading, held, body, words }) => (
                 <Stack key={heading} gap={SPACING.sm}>
                   <Title order={3} {...TYPE.sectionLabel} tt="none" lts={0}>
                     {heading}
                   </Title>
                   {body ? (
-                    typeof body === 'string' ? (
+                    typeof body === 'string' || words ? (
                       <Text
                         {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}
                         className={classes.text}
@@ -160,14 +169,10 @@ export function Sheet({
                     )
                   ) : (
                     <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                      {held.map(({ label, value, mark, badge }) => (
-                        <DetailField
-                          key={label}
-                          label={label}
-                          value={value}
-                          mark={mark}
-                          badge={badge}
-                        />
+                      {held.map(({ label, value, mark, badge, whole: across }) => (
+                        <Box key={label} style={across ? { gridColumn: '1 / -1' } : undefined}>
+                          <DetailField label={label} value={value} mark={mark} badge={badge} />
+                        </Box>
                       ))}
                     </SimpleGrid>
                   )}
@@ -175,26 +180,28 @@ export function Sheet({
               ))}
             </Stack>
           </Drawer.Body>
-          <div className={classes.foot}>
-            <Group justify="space-between" wrap="nowrap">
-              {foot.start ? (
-                <Button
-                  variant="subtle"
-                  size="sm"
-                  color={foot.start.danger ? TONES.danger : undefined}
-                  fw={WEIGHTS.emphasis}
-                  onClick={foot.start.onClick}
-                >
-                  {foot.start.label}
-                </Button>
-              ) : (
-                <span />
-              )}
-              <ActionButton meaning="main" onClick={foot.main.onClick}>
-                {foot.main.label}
-              </ActionButton>
-            </Group>
-          </div>
+          {foot && (
+            <div className={classes.foot}>
+              <Group justify="space-between" wrap="nowrap">
+                {foot.start ? (
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    color={foot.start.danger ? TONES.danger : undefined}
+                    fw={WEIGHTS.emphasis}
+                    onClick={foot.start.onClick}
+                  >
+                    {foot.start.label}
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <ActionButton meaning="main" onClick={foot.main.onClick}>
+                  {foot.main.label}
+                </ActionButton>
+              </Group>
+            </div>
+          )}
         </Drawer.Content>
       </Drawer.Root>
     </>

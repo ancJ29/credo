@@ -396,7 +396,6 @@ export const GUIDELINE: {
       swatchTile: 'A picture’s mark drawn on the company’s colour. `SIZES.swatchTile`.',
       fileMark: 'The thumbnail of a picture in the settings file’s table. `SIZES.fileMark`.',
       notesDay: 'A day’s box in the notes card’s head, from 1280. `SIZES.notesDay`.',
-      notesNumber: 'The notes card’s tablet row: the number’s column. `SIZES.notesNumber`.',
       notesTotal: 'The notes card’s tablet row: the total’s column. `SIZES.notesTotal`.',
       notesState: 'The notes card’s tablet row: the state’s column. `SIZES.notesState`.',
       previewColumn:
@@ -410,7 +409,6 @@ export const GUIDELINE: {
       moneyCard: 'The money card of a day’s close, held in view from 768. `SIZES.moneyCard`.',
       driverPage:
         'The driver’s one delivery: its column and its head, at most. `SIZES.driverPage`.',
-      deliverySide: 'The office delivery page’s side column from 1200. `SIZES.deliverySide`.',
     },
     tones: {
       danger:
@@ -438,6 +436,8 @@ export const GUIDELINE: {
       date: 'A field that holds a day and stands alone, outside a form of several: the deliveries’ day, a day shown on its own. `WIDTHS.date` at most.',
       quantity:
         'The box of a quantity on an order’s line, beside its own label. `WIDTHS.quantity`.',
+      quantityPhone:
+        'The same box on a phone, between its minus and plus; it narrows where the line would not fit. `WIDTHS.quantityPhone`.',
       digits:
         'A box for a few digits, beside another: the first setup’s staff-code number of digits. `WIDTHS.digits`.',
       colour:
@@ -452,6 +452,8 @@ export const GUIDELINE: {
         'The least width of a reason beside its act: the staff settings’ “still people” caption beside its button; below `WIDTHS.reason` it takes a line of its own.',
       popover:
         'A popover that opens under a button: the filter bar’s “More”, the columns’ choice, and a column’s menu. `WIDTHS.popover`.',
+      popoverChoices:
+        'A popover of choices named by records, whose names are long: the places of a delivery order. `WIDTHS.popoverChoices`, never wider than the page less its margins.',
       popoverTwo:
         'The filter bar’s “More” where it holds ranges of days: two columns, `WIDTHS.popoverTwo` at most and never wider than the page less its margins.',
       iconTab:
@@ -539,6 +541,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'Its words; one site still passes words and a read-only field (item 658).',
         },
+        {
+          prop: 'reveal',
+          is: 'meaning',
+          line: 'Whether it is brought into view as it appears: what a press came to may stand far from the press.',
+        },
       ],
       decides: [
         {
@@ -613,6 +620,11 @@ export const GUIDELINE: {
           prop: 'error',
           is: 'content',
           line: 'A refusal said under the prefix box, as one kind’s prefix being the other kind’s.',
+        },
+        {
+          prop: 'refused',
+          is: 'meaning',
+          line: 'That a save was not sent for what these boxes hold: the wrong one is brought into view.',
         },
       ],
       decides: [{ what: 'Its text, the theme’s body.', from: [{ table: 'TYPE', key: 'body' }] }],
@@ -864,6 +876,11 @@ export const GUIDELINE: {
           prop: 'expanded',
           is: 'meaning',
           line: 'Whether what its press opens (a popover) is open now, which a screen reader is told; none says nothing.',
+        },
+        {
+          prop: 'tall',
+          is: 'meaning',
+          line: 'A main or another at a status button’s size, in a row where the two stand together.',
         },
       ],
       decides: [
@@ -1802,7 +1819,7 @@ export const GUIDELINE: {
         {
           prop: 'lines',
           is: 'content',
-          line: 'Each line: its cells for the table and, for a phone, the grey line under its name and its amount at the row’s end; for goods being edited, a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px).',
+          line: 'Each line: its cells for the table and, for a phone, the grey line under its name and its amount at the row’s end; for goods being edited, a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px); with `to`, its name is a quiet link to the product’s page.',
         },
         {
           prop: 'total',
@@ -1828,6 +1845,21 @@ export const GUIDELINE: {
           prop: 'unitUnder',
           is: 'content',
           line: 'For a card narrower than the table: the unit under the name in place of its column, and the table at the card’s width (default: a column of its own).',
+        },
+        {
+          prop: 'underLine',
+          is: 'meaning',
+          line: 'That the phone’s list stands under a tab’s line: inside the page’s edges, a line between rows alone, the amounts bold.',
+        },
+        {
+          prop: 'strong',
+          is: 'meaning',
+          line: 'That the names are bold: an order’s goods on a phone or being edited.',
+        },
+        {
+          prop: 'more',
+          is: 'content',
+          line: 'The press that draws the next lines of a long record.',
         },
       ],
       decides: [
@@ -1864,6 +1896,10 @@ export const GUIDELINE: {
         {
           name: 'Being edited, in a narrow card',
           line: 'The goods being edited as a table below 1200, the unit under the name, every removal whole.',
+        },
+        {
+          name: 'Under a tab’s line, on a phone',
+          line: 'Inside the page’s edges, a line between rows alone, the names and amounts bold.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2487,6 +2523,11 @@ export const GUIDELINE: {
         },
         { prop: 'value', is: 'content', line: 'The tab that is open; the screen holds it.' },
         { prop: 'onChange', is: 'content', line: 'What the screen does when another is pressed.' },
+        {
+          prop: 'tally',
+          is: 'meaning',
+          line: 'On a phone, one row of equal columns, each its count over its name.',
+        },
       ],
       decides: [
         {
@@ -2512,6 +2553,10 @@ export const GUIDELINE: {
           name: 'Four long tabs, on a phone',
           line: 'Names that do not fit one row wrap onto the next, each whole; one of forty characters wraps inside its own tab.',
         },
+        {
+          name: 'Tallies, on a phone',
+          line: 'One row of equal columns, each its count large over its name.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/PageTabs.test.tsx' },
@@ -2529,11 +2574,6 @@ export const GUIDELINE: {
           prop: 'problem',
           is: 'content',
           line: 'What is missing before it can be saved; none draws none.',
-        },
-        {
-          prop: 'problemAct',
-          is: 'content',
-          line: 'A quiet press beside the problem that takes the person to what is missing (its words, the name a screen reader hears, what it does); none draws none.',
         },
         {
           prop: 'count',
@@ -2567,11 +2607,6 @@ export const GUIDELINE: {
           name: 'A problem',
           tone: 'danger',
           line: 'The same, with what is missing under it and Save held back.',
-        },
-        {
-          name: 'A problem at a step',
-          tone: 'danger',
-          line: 'The problem with a quiet press beside it that opens the step it names.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2637,17 +2672,27 @@ export const GUIDELINE: {
           line: 'What the press does where the camera is refused or missing: the page leads on to the phone’s own camera app.',
         },
         {
+          prop: 'taken',
+          is: 'meaning',
+          line: 'The picture the shutter took, null while it is being made, with what “Dùng ảnh này” and “Chụp lại” do; none shows the camera.',
+        },
+        {
           prop: 'contained',
           is: 'meaning',
           line: 'Keeps the view inside the box it stands in, as the gallery’s states do; none covers the whole screen.',
         },
+        {
+          prop: 'cancelled',
+          is: 'meaning',
+          line: 'The delivery was cancelled: the live picture asks for the goods, not for delivered goods.',
+        },
       ],
       decides: [],
       fixes: [
-        'Its look: the whole screen on a dark ground, the live picture whole (never cropped), “Đóng” at the top and the one line and the shutter at the foot.',
-        'Its presses: the shutter is round and 72 px, “Đóng” and the press to the phone’s camera app are 44 px or more.',
+        'Its look: the whole screen on a dark ground, the live picture whole (never cropped), “Đóng” at the top and the one line and the shutter at the foot; a taken picture whole between them, covered by nothing.',
+        'Its presses: the shutter is round and 72 px, “Đóng” and the press to the phone’s camera app are 44 px or more; after the shot “Chụp lại” and “Dùng ảnh này”, side by side or one over the other, take the shutter’s place.',
         'Its words: the line says opening, live, refused or none; refused and none take the shutter away and offer the phone’s own camera app.',
-        'Its stream: stopped on the shot, on Close and when the view is left.',
+        'Its stream: stopped on the shot, on Close and when the view is left; a retake opens a new one.',
       ],
       states: [
         {
@@ -2662,6 +2707,10 @@ export const GUIDELINE: {
         {
           name: 'No camera',
           line: 'The device has none to use: the line says so and the same press leads on.',
+        },
+        {
+          name: 'Taken',
+          line: 'The picture as it will be sent, to be used or taken again; “Dùng ảnh này” has the focus.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2683,6 +2732,8 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The act beside it: the way out, or another way on; none draws none.',
         },
+        { prop: 'pinned', is: 'meaning', line: 'That it is pinned at every width.' },
+        { prop: 'oneRow', is: 'meaning', line: 'That on a phone the two acts share one row.' },
       ],
       decides: [{ what: 'The gap between its lines.', from: [{ table: 'SPACING', key: 'xs' }] }],
       fixes: [
@@ -2710,7 +2761,7 @@ export const GUIDELINE: {
         {
           prop: 'kind',
           is: 'meaning',
-          line: 'Which mark a delivery note wears: `late` (“Trễ”, amber with dark words, a clock) or `urgent` (“Gấp”, the danger’s solid with white words, a bolt). Its words are the dictionary’s.',
+          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt) or `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device). Its words are the dictionary’s.',
         },
         {
           prop: 'words',
@@ -2733,12 +2784,34 @@ export const GUIDELINE: {
         'Its words are never cut: one line at every width.',
       ],
       states: [
-        { name: 'Late', line: 'A waiting note past its day: “Trễ” on amber.' },
+        { name: 'Late', line: 'A waiting note past its day: “Quá hạn” on amber.' },
         { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the danger’s solid.' },
         {
           name: 'A count in place of the word',
           line: 'The home’s counts in the two marks’ pills.',
         },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: 'review',
+      followed: 'yes',
+    },
+    {
+      part: 'StopNumber',
+      takes: [
+        {
+          prop: 'n',
+          is: 'content',
+          line: 'The note’s number on the road; left out, a quiet dot in the same room.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: a circle of 24, dark ink on grey, its figure at weight 700; it grows with a phone’s text size.',
+        'Its place: before the customer’s name or the note’s number, on the first line; it never shrinks.',
+      ],
+      states: [
+        { name: 'A stop', line: 'The number, read “Điểm giao 2”.' },
+        { name: 'No number', line: 'A dot, said to no reader: the address has no point.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: 'review',
@@ -2757,6 +2830,7 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'The width of the page’s content column in px, for a page whose content is held to one: at a PC (1200 and up) the presses sit in a column of that width, centred under the content; with none, or on a phone and a tablet, the presses run the bar’s whole width.',
         },
+        { prop: 'note', is: 'content', line: 'What must stay in view over the presses.' },
       ],
       decides: [],
       fixes: [
@@ -2768,6 +2842,10 @@ export const GUIDELINE: {
         {
           name: 'On a phone',
           line: 'The back press square at the left and the main press filling the rest.',
+        },
+        {
+          name: 'With a note, on a phone',
+          line: 'A strip over the presses says what must stay in view.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2870,11 +2948,6 @@ export const GUIDELINE: {
           prop: 'quiet',
           is: 'meaning',
           line: 'Whether it opens with no box focused, where a box’s list or the keyboard would open over what the window shows; a press on a box does as usual.',
-        },
-        {
-          prop: 'bar',
-          is: 'content',
-          line: 'On a phone’s full screen, the foot as the app’s bottom bar: a square back press (named by its words) that closes it, then the main act filling the rest; none keeps the stacked buttons.',
         },
         {
           prop: 'children',
@@ -3445,6 +3518,7 @@ export const GUIDELINE: {
           line: 'The call of the number the line says: drawn right after the number on the line’s row, outside the press, only while the row is closed with its line.',
         },
         { prop: 'children', is: 'content', line: 'What is inside: the fields it hides.' },
+        { prop: 'first', is: 'meaning', line: 'The first of a window’s folds: no line over it.' },
       ],
       decides: [
         { what: 'The name’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
@@ -3494,6 +3568,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What a press on the link does besides following it (a list opens the record’s quick view); none leaves the link as it was.',
         },
+        {
+          prop: 'onPhone',
+          is: 'meaning',
+          line: 'That no row around it is the press, so the code is a link on a phone too; left out, no link there.',
+        },
       ],
       decides: [{ what: 'The code’s style.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],
       fixes: ['Its face: the code face, a link where it has an address.'],
@@ -3504,6 +3583,7 @@ export const GUIDELINE: {
           name: 'On a phone',
           line: 'The code in the code face with no link: the row it sits in is the press.',
         },
+        { name: 'A link on a phone', line: 'With `onPhone`, the code a link, a press of `PRESS`.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/RecordCode.test.tsx' },
@@ -3560,6 +3640,7 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That the act is at work: a spinner in place of the icon and no second press.',
         },
+        { prop: 'danger', is: 'meaning', line: 'That the act takes away: drawn red.' },
       ],
       decides: [],
       fixes: [
@@ -3632,7 +3713,7 @@ export const GUIDELINE: {
         {
           prop: 'wide',
           is: 'meaning',
-          line: 'That it holds two columns: it then opens as wide as the page allows less its margins, up to the table’s two-column width.',
+          line: 'That it holds more than the usual width: two columns (given alone), or choices named by long names (`choices`); it then opens at the table’s width for that, never wider than the page less its margins.',
         },
       ],
       decides: [
@@ -3640,6 +3721,10 @@ export const GUIDELINE: {
         {
           what: 'Its width where it holds two columns.',
           from: [{ table: 'WIDTHS', key: 'popoverTwo' }],
+        },
+        {
+          what: 'Its width where its choices have long names.',
+          from: [{ table: 'WIDTHS', key: 'popoverChoices' }],
         },
       ],
       fixes: [
@@ -3677,6 +3762,11 @@ export const GUIDELINE: {
         { prop: 'description', is: 'content', line: 'A hint under the label.' },
         { prop: 'required', is: 'meaning', line: 'That the form needs this phone.' },
         { prop: 'leftSection', is: 'content', line: 'An icon at the start of the box.' },
+        {
+          prop: 'error',
+          is: 'content',
+          line: 'What the screen says is wrong, in place of the box’s own: a needed box left empty.',
+        },
       ],
       decides: [],
       fixes: [
@@ -3768,15 +3858,23 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What a window does as the link is followed, so it closes; none does nothing more.',
         },
+        {
+          prop: 'quiet',
+          is: 'meaning',
+          line: 'That the name stands in a table’s cell or a small line: not bold, and with no page the words alone; left out, the bold name.',
+        },
+        { prop: 'whole', is: 'meaning', line: 'That it is kept on one line.' },
       ],
       decides: [{ what: 'The name’s weight.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],
       fixes: [
         'The name is bold, in the surrounding text’s size, a link only where `to` says so.',
+        'A quiet link takes the surrounding weight and, where a finger presses, a press of `PRESS` by padding that moves no line.',
         'A sentence written with the name’s mark (`NamedIn`) draws the name as this part, so the words around it stay the dictionary’s.',
       ],
       states: [
         { name: 'A link', line: 'The name bold and pressed to open its page.' },
         { name: 'The name alone', line: 'The name bold, as text.' },
+        { name: 'A quiet link', line: 'In a line of small text, the name a link of its weight.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
@@ -4016,7 +4114,7 @@ export const GUIDELINE: {
         {
           prop: 'sections',
           is: 'content',
-          line: 'The sections: each a title and its fields, a label over a value with a mark where it has one, or in place of fields a body (an address or a note as plain words in the text style; goods or any other blocks as they are given); a field with no value, and a section with nothing, are not drawn.',
+          line: 'The sections: each a title and its fields, a label over a value with a mark where it has one, or in place of fields a body (an address or a note as plain words in the text style; goods or any other blocks as they are given, or with `words` a sentence with a link in it, in the text style); a field with no value, and a section with nothing, are not drawn.',
         },
         {
           prop: 'foot',
@@ -4629,10 +4727,13 @@ export const GUIDELINE: {
         {
           prop: 'act',
           is: 'content',
-          line: 'The value’s own act: its words and what a press does; none draws none.',
+          line: 'The value’s own act: its words and what a press does; none draws none. As a pencil (`pencil`), the change of the value beside it, the words its accessible name.',
         },
       ],
-      decides: [{ what: 'The label’s style.', from: [{ table: 'TYPE', key: 'fieldLabel' }] }],
+      decides: [
+        { what: 'The label’s style.', from: [{ table: 'TYPE', key: 'fieldLabel' }] },
+        { what: 'The pencil’s icon size.', from: [{ table: 'ICON_SIZES', key: 'field' }] },
+      ],
       fixes: [
         'A dash for no value, and the small gap between the label and the value.',
         'The mark’s look: a `Tag` in the meaning it is given, beside the value.',
@@ -4644,6 +4745,11 @@ export const GUIDELINE: {
         {
           name: 'With its own act, on a phone',
           line: 'The field and a quiet button in one row, the act at its end.',
+        },
+        { name: 'With a pencil', line: 'The value and its pencil right beside it, on one line.' },
+        {
+          name: 'With a pencil, on a phone',
+          line: 'The same, the pencil a 44 px press; a long value wraps inside the room left of it.',
         },
         { name: 'On a phone', line: 'The label grey at 14 px over the value dark at 16 px.' },
       ],
@@ -4910,8 +5016,9 @@ export const GUIDELINE: {
         {
           prop: 'rows',
           is: 'content',
-          line: 'Each row’s key, name, its grey line and its figure; a total is a last row with no line.',
+          line: 'Each row’s key, name (words, or the record’s quiet link), its grey line and its figure; a total is a last row with no line.',
         },
+        { prop: 'underLine', is: 'meaning', line: 'That the list stands under a tab’s line.' },
       ],
       decides: [
         { what: 'Its rules.', from: [{ table: 'ROLES', key: 'border' }] },
@@ -5035,14 +5142,9 @@ export const GUIDELINE: {
         {
           prop: 'lines',
           is: 'content',
-          line: 'The grey lines under the name: where and how to reach them.',
+          line: 'The lines under the name, in plain text: where and how to reach them.',
         },
-        { prop: 'end', is: 'content', line: 'A press at the far end; none draws none.' },
-        {
-          prop: 'acts',
-          is: 'content',
-          line: 'The acts under the words; given, the card is drawn whole.',
-        },
+        { prop: 'acts', is: 'content', line: 'The acts under the words.' },
       ],
       decides: [
         { what: 'Its ground.', from: [{ table: 'ROLES', key: 'surface-sunken' }] },
@@ -5054,11 +5156,7 @@ export const GUIDELINE: {
         'The round mark is 40 px and hidden from a screen reader; the words carry the meaning.',
       ],
       states: [
-        {
-          name: 'One row, with a call press',
-          line: 'The name and the line wrap, the call press at the end.',
-        },
-        { name: 'Whole, with its acts', line: 'The name and each line wrap, the acts under them.' },
+        { name: 'With its acts', line: 'The name and each line wrap, the acts under them.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/CustomerBox.test.tsx' },
@@ -5270,187 +5368,76 @@ export const GUIDELINE: {
       part: 'FlowView',
       takes: [
         {
-          prop: 'config',
+          prop: 'line',
           is: 'content',
-          line: 'The company’s statuses, moves and rules, whole: the default for a company that set none.',
+          line: 'The company’s line of steps: credo’s default for a company that set none.',
         },
         {
           prop: 'keys',
           is: 'meaning',
-          line: 'Each status’s key is drawn quietly beside its word, where the reader writes the file.',
-        },
-        {
-          prop: 'departments',
-          is: 'content',
-          line: 'The company’s departments: a status that names one says “whose turn” in its colour; none where the page does not know them.',
+          line: 'Each step’s key is drawn quietly beside its word, where the reader writes the file.',
         },
         {
           prop: 'stockKept',
           is: 'meaning',
-          line: 'False where the company keeps no stock: no step says where the goods are; the config is not changed. None draws them as before.',
+          line: 'False where the company keeps no stock: no step says where the goods are; the line is not changed. None says it as the line does.',
+        },
+        {
+          prop: 'under',
+          is: 'content',
+          line: 'The page’s own line under a step (who may press it); none draws the steps as without it.',
+        },
+        {
+          prop: 'onEdit',
+          is: 'content',
+          line: 'Opens the sheet of a step, by the press at the end of its row; none draws no press.',
+        },
+        {
+          prop: 'onAdd',
+          is: 'content',
+          line: '“Thêm bước” under the order’s last step; none draws no press.',
+        },
+        {
+          prop: 'onReset',
+          is: 'content',
+          line: 'The quiet press at the foot that takes credo’s default back; none draws no press.',
         },
       ],
       decides: [
+        { what: 'The notes’ style.', from: [{ table: 'TYPE', key: 'caption' }] },
         {
-          what: 'The notes’ style (the default line, the column labels on a phone).',
-          from: [{ table: 'TYPE', key: 'caption' }],
+          what: 'A step’s number and the two heads.',
+          from: [{ table: 'TYPE', key: 'bodyStrong' }],
         },
-        { what: 'A step’s name and number.', from: [{ table: 'TYPE', key: 'bodyStrong' }] },
       ],
       fixes: [
-        'A card a kind, in the order the engine declares them, its steps numbered from 1 in the path’s order and ending with the kind’s first end; every other end is an exit under a dashed line, a × and no number.',
-        'At a step, in grey: how a record gets there (the buttons that land there, and every rule that leads there), what it does to the other kind (an arrow, the kind’s icon, a badge), and what the code always does there; the goods only as a small framed word where they are set aside or taken out.',
-        'A stage whose steps may all be pressed to each other says it once at the card’s foot, with the steps’ numbers; a stage with a way missing draws no such line: each step’s marks after “Chuyển được sang” say once where it leads, and a step that leads nowhere says no button moves it.',
-        'Where a step names its button, the line that tells how a record gets there says the name; at a stage’s own step it says it in place of credo’s words, and a company that confirms first reads “Xác nhận đơn” there.',
-        'A step’s name is its badge: in the colour the company gave it (one of its thirteen), else its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
-        'From 1200 two cards a row, below it one under another; on a phone the kinds are the tabs of one page, one card open at a time with no heading of its own, a step with one way says it in a line and a step with two or more holds them in a closed fold, “How it gets here”, whose line counts them; never a sideways scroll.',
-        'Read only: it draws no press that changes anything.',
+        'One path: the order’s steps, then the delivery’s, numbered through from 1; the cancel last, under a dashed line, a × and no number.',
+        'A step’s name is its badge, in the colour the company gave it, else its stage’s; its button is drawn as the order’s page draws it and is never pressed here.',
+        'Where the order reads another name than the delivery’s step, a line says it; where the goods are held or leave, a small framed word, at those two steps alone.',
+        'The only presses it draws itself open a sheet: a step’s, a new step’s, credo’s default again.',
       ],
       states: [
         {
           name: 'A company that set nothing',
-          line: 'One quiet line saying credo’s default is in use, today’s steps with the two rules at the steps they lead to.',
+          line: 'One quiet line saying credo’s default is in use, then today’s steps.',
         },
         {
-          name: 'Statuses of its own',
-          line: 'The company’s words as numbered steps, the goods where held or out, the rules at the step that starts them, the free stage said once at the foot.',
+          name: 'A line of its own',
+          line: 'The company’s words as numbered steps, the order’s name where it reads another, the goods held and gone at their two steps.',
         },
         {
           name: 'A company that keeps no stock',
-          line: 'The same steps with no goods at any of them, held or out.',
+          line: 'The same steps with no goods at any of them.',
         },
-        { name: 'With the keys', line: 'The same with each status’s key beside its word.' },
+        { name: 'With the keys', line: 'The same with each step’s key beside its word.' },
+        { name: 'Each step opens its sheet', line: 'A pencil at the end of each step.' },
         {
-          name: 'A way missing in a stage',
-          line: 'No line at the foot for that stage; each step’s marks say where it leads, and the steps that may not be pressed back hold no mark for the step before.',
-        },
-        {
-          name: 'Colours given to its own statuses',
-          line: 'The steps given a colour draw their names as badges in it; the others in their stage’s.',
-        },
-        {
-          name: 'Button names given to its statuses',
-          line: 'A step given the name of its button says it in the line that tells how a record gets there (“When “Bắt đầu giao” is pressed”); the confirm’s line reads the company’s name in place of credo’s words.',
-        },
-        {
-          name: 'Statuses of its own, on a phone',
-          line: 'One tab a kind, each card a register row, the same steps; each step’s press lines in a closed fold of their own.',
+          name: 'A line of its own, on a phone',
+          line: 'The same path in one column, each button and pencil wrapping under the name.',
         },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/parts/FlowView.test.tsx' },
-      followed: 'yes',
-      used: true,
-    },
-    {
-      part: 'FlowEditor',
-      takes: [
-        {
-          prop: 'draft',
-          is: 'content',
-          line: 'The draft of the company’s statuses, moves and rules: what the person chose, which statuses were made here and which saved ones were removed.',
-        },
-        {
-          prop: 'onChange',
-          is: 'content',
-          line: 'The act that takes the draft after a name, a tick, a choice, an add, a remove or a return to the default.',
-        },
-        {
-          prop: 'open',
-          is: 'meaning',
-          line: 'The status that is open (`kind/key`), or none: a status added opens by itself.',
-        },
-        { prop: 'onOpen', is: 'content', line: 'The act that opens or closes a status.' },
-        {
-          prop: 'asked',
-          is: 'meaning',
-          line: 'The statuses whose names the person has left once, so that a name missing is said at once and not while it is being typed.',
-        },
-        {
-          prop: 'languages',
-          is: 'meaning',
-          line: 'The languages the company uses: one name box for one, two for both.',
-        },
-        {
-          prop: 'stored',
-          is: 'content',
-          line: 'The config as it was read: whether it kept the goods decides what the goods tick and the return to the default say.',
-        },
-        {
-          prop: 'request',
-          is: 'content',
-          line: 'A step whose name box takes the cursor, asked afresh at each press of the save bar.',
-        },
-        {
-          prop: 'departments',
-          is: 'content',
-          line: 'The company’s departments, one of which a status may name as whose turn it is; none where the page does not know them, and no choice is drawn.',
-        },
-        {
-          prop: 'stockKept',
-          is: 'meaning',
-          line: 'False where the company keeps no stock: no tick keeps goods, no step says where they are, and what the draft holds of them is kept as it is. None draws them as before.',
-        },
-        {
-          prop: 'keys',
-          is: 'meaning',
-          line: 'Each status’s key and each colour’s code name, for the one who writes the file (credo’s console). None draws neither.',
-        },
-      ],
-      decides: [
-        {
-          what: 'The notes’ style (the hint under the names, where a status is reached from, a tick’s reason, the circle line).',
-          from: [{ table: 'TYPE', key: 'caption' }],
-        },
-        { what: 'The stage’s label over its rows.', from: [{ table: 'TYPE', key: 'groupLabel' }] },
-      ],
-      fixes: [
-        'The same path the reading page draws: a card a kind, steps numbered from 1, every step where it was with a pencil, and a “+” after each step of a stage where work goes on; a finished stage and an exit have none.',
-        'One step open at a time; a new step opens by itself with the cursor in its name box, and after Up or Down the cursor stays on the button pressed.',
-        'A new step has a way to and from every other step of its stage: the ways are one line, and “Limit” opens the ticks; a way a rule holds is a line with its reason, never a grey tick.',
-        'Where a step sends the other kind is asked of the check itself: a choice it refuses is left out, one that makes the rules run in a circle says so in its own line and stays off, and one answer alone is a line.',
-        'The button’s name is asked at every step a press lands on (a stage’s own step one of credo’s presses lands on, or a step a way of the company leads to), and at no other; a name two buttons share is said under its box and Save waits.',
-        'A forgotten way back is warned at the earlier step, with one press that mends it.',
-        'A step the company made has a remove, plain while it is not saved; a stage’s own step has none, cannot move, and goes back to credo’s word with both names emptied.',
-        'Where a kind declares goods, a tick under its head keeps them, and each step of a stage that holds goods says where they are; a step made here takes its stage’s word.',
-        'It draws no save: the page keeps the draft, the bar and the outcome.',
-      ],
-      states: [
-        {
-          name: 'A company that set nothing',
-          line: 'The default’s steps with a pencil each and a “+” after each step of a stage that goes on.',
-        },
-        {
-          name: 'Statuses of its own',
-          line: 'The company’s steps as numbered paths, the goods kept with a word at each step, a delivery’s step open with its ways and its choice.',
-        },
-        {
-          name: 'A company that keeps no stock, a status open',
-          line: 'The same step open with no goods word, and no tick under the kind’s head.',
-        },
-        {
-          name: 'A button name given, a status open',
-          line: 'A step a press lands on, open: the button’s name in both languages, each box saying credo’s words or “Chuyển sang” and the step while it is empty.',
-        },
-        {
-          name: 'A new status open',
-          line: 'The new step open, its goods word, its ways as one line and its acts.',
-        },
-        {
-          name: 'One name box',
-          line: 'The same where the company uses one language: a single box named “Step name”.',
-        },
-        {
-          name: 'A name missing',
-          line: 'The new status with no name: said under its box, in the danger tone.',
-        },
-        {
-          name: 'A new status open, on a phone',
-          line: 'The same on a phone, in one column.',
-        },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/parts/FlowEditor.test.tsx' },
       followed: 'yes',
       used: true,
     },
@@ -5489,6 +5476,11 @@ export const GUIDELINE: {
           prop: 'said',
           is: 'meaning',
           line: 'The message the box begins with: the figure moved meanwhile, or the count failed.',
+        },
+        {
+          prop: 'user',
+          is: 'content',
+          line: 'Who reads: who made a change is a link to their page for whoever may open staff; none draws words.',
         },
       ],
       decides: [
@@ -5607,6 +5599,11 @@ export const GUIDELINE: {
           prop: 'says',
           is: 'content',
           line: 'What the last move left, drawn under the buttons: a refusal, or a newer record.',
+        },
+        {
+          prop: 'inline',
+          is: 'meaning',
+          line: 'That the row has no box of its own: its presses join the acts row it stands in.',
         },
       ],
       decides: [
@@ -6074,6 +6071,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What the main act does with the draft: the screen writes it.',
         },
+        {
+          prop: 'selectBox',
+          is: 'content',
+          line: 'The box a choice section draws, the screen’s own.',
+        },
       ],
       decides: [
         { what: 'The drawer’s title style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] },
@@ -6145,6 +6147,260 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/PickerSheet.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'StepSheet',
+      takes: [
+        {
+          prop: 'draft',
+          is: 'content',
+          line: 'The step as it stands: its name, the company’s words for its button, what the button says without them, its colour.',
+        },
+        {
+          prop: 'languages',
+          is: 'content',
+          line: 'The languages the company uses: a box a language, or one box where it uses one; none draws both.',
+        },
+        {
+          prop: 'keys',
+          is: 'meaning',
+          line: 'Each colour’s code name beside its own, for the one who writes the file.',
+        },
+        { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
+        { prop: 'problem', is: 'content', line: 'Why the last save did not take.' },
+        {
+          prop: 'adding',
+          is: 'meaning',
+          line: 'A new step, not one that is there: its title says so.',
+        },
+        {
+          prop: 'onUp',
+          is: 'content',
+          line: 'One place up among the shop’s own steps; none draws no press.',
+        },
+        {
+          prop: 'onDown',
+          is: 'content',
+          line: 'One place down among the shop’s own steps; none draws no press.',
+        },
+        {
+          prop: 'removal',
+          is: 'content',
+          line: 'What a removal brings, said before the second press, or why the step stays; none draws neither.',
+        },
+        {
+          prop: 'offLines',
+          is: 'content',
+          line: 'What is said as the recording of the goods’ leaving is switched off.',
+        },
+        {
+          prop: 'unnamedLines',
+          is: 'content',
+          line: 'What is said as the order’s own name, there as the sheet opened, is emptied.',
+        },
+        {
+          prop: 'onSave',
+          is: 'content',
+          line: 'What it does at “Lưu”, handed only what was changed.',
+        },
+        {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What it does when it is closed with nothing saved.',
+        },
+      ],
+      decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
+      fixes: [
+        'A sheet from the bottom on a phone, a window from 768.',
+        'The name’s boxes, then the button’s, then the colour; then what only this step has.',
+        'A button’s box left empty says credo’s words, shown faint in it.',
+        'Nothing is stored before “Lưu”; a step with no name cannot be saved.',
+      ],
+      states: [
+        { name: 'One language', line: 'One box for the name and one for the button.' },
+        { name: 'Two languages', line: 'A box a language for each.' },
+        { name: 'With the colours’ code names', line: 'The colour says its code name too.' },
+        { name: 'Saved by someone else first', line: 'It says so and keeps what was typed.' },
+        { name: 'A new step', line: 'Empty boxes; “Lưu” waits for a name.' },
+        {
+          name: 'A step of the shop’s own',
+          line: '“Lên”, “Xuống” and “Xóa bước”, which says what goes before it is pressed again.',
+        },
+        {
+          name: 'A delivery step',
+          line: 'The order’s own name too, and whether the goods’ leaving is recorded.',
+        },
+        {
+          name: 'Back to credo’s default',
+          line: 'What is lost, a line each, and one press that takes it.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/FlowSettings.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'RecordOwn',
+      takes: [
+        {
+          prop: 'own',
+          is: 'content',
+          line: 'What the form’s boxes hold, their refusals among it (`useOwnBoxes`).',
+        },
+        { prop: 'bare', is: 'meaning', line: 'Inside a window, whose title names the boxes.' },
+        {
+          prop: 'sources',
+          is: 'content',
+          line: 'Each list of fields with the `extra` that holds its values.',
+        },
+        { prop: 'titled', is: 'meaning', line: 'The section’s name over values standing open.' },
+        {
+          prop: 'folded',
+          is: 'meaning',
+          line: 'On a page that is folds already, one field folds too.',
+        },
+        { prop: 'act', is: 'content', line: 'The press that changes the values, for who may.' },
+      ],
+      decides: [
+        { what: 'The fold’s title on a phone.', from: [{ table: 'TYPE', key: 'rowTitle' }] },
+      ],
+      fixes: [
+        'Up to three fields stand open; more stand in one fold.',
+        'A field with no value is left out of what is read.',
+      ],
+      states: [
+        { name: 'No field', line: 'Nothing is drawn.' },
+        { name: 'Three boxes', line: 'Open, under the section’s name, long names wrapping.' },
+        { name: 'Thirty boxes in a fold', line: 'One fold as long as a row, closed.' },
+        { name: 'Three values read', line: 'Name over value, two a row from 768.' },
+        { name: 'Thirty values in a fold', line: 'One fold, its grey line the number held.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/RecordOwn.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'StockChoices',
+      takes: [
+        {
+          prop: 'line',
+          is: 'content',
+          line: 'The company’s line: its own steps, whether it records the leaving, and the two moments chosen.',
+        },
+        { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
+        { prop: 'problem', is: 'content', line: 'Why the last save did not take.' },
+        { prop: 'onChange', is: 'content', line: 'What it does with a change, handed at once.' },
+      ],
+      decides: [{ what: 'The sentence’s style.', from: [{ table: 'TYPE', key: 'caption' }] }],
+      fixes: [
+        'A switch first; off draws no choice.',
+        '“Hàng rời cửa hàng” is offered only where the line records it.',
+        'No “Lưu”: each change is saved as it is made.',
+      ],
+      states: [
+        { name: 'Orders touch no goods', line: 'The switch alone, off.' },
+        {
+          name: 'Held from the confirm, out as they leave',
+          line: 'The two sets of cards and the sentence about counting again.',
+        },
+        {
+          name: 'A line that records no leaving',
+          line: 'Only “Khách đã nhận hàng” to take the goods out.',
+        },
+        { name: 'Saved by someone else first', line: 'It says so over the newer choices.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/pages/client/StockSteps.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'StepPeople',
+      takes: [
+        { prop: 'title', is: 'content', line: 'The press the list is for: the dialog’s title.' },
+        {
+          prop: 'owner',
+          is: 'content',
+          line: 'The owner’s name, who stands first, ticked for good; none where the page knows no name.',
+        },
+        {
+          prop: 'departments',
+          is: 'content',
+          line: 'The company’s departments; none draws no choice by department.',
+        },
+        {
+          prop: 'people',
+          is: 'content',
+          line: 'The working people but the owner, each with their department and whether they see the records.',
+        },
+        {
+          prop: 'list',
+          is: 'content',
+          line: 'The stored list; none for a step with today’s right.',
+        },
+        {
+          prop: 'unlisted',
+          is: 'content',
+          line: 'The words of the choice that keeps no list, where the step is not for everybody with the right; none says so.',
+        },
+        {
+          prop: 'record',
+          is: 'meaning',
+          line: 'What the press is made on, an order or a delivery note: the words for who cannot see it.',
+        },
+        {
+          prop: 'kept',
+          is: 'meaning',
+          line: 'The page has no staff to name: how many people the stored list names and leaves out, shown as counts; no choice of people, and the list given holds none.',
+        },
+        { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
+        { prop: 'problem', is: 'content', line: 'Why the last save did not take.' },
+        {
+          prop: 'onSave',
+          is: 'content',
+          line: 'What it does at “Lưu”, handed the list to store, none for today’s right.',
+        },
+        {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What it does when it is closed with nothing saved.',
+        },
+      ],
+      decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
+      fixes: [
+        'A sheet from the bottom on a phone, a window from 768.',
+        'Three choices as cards: no list (everybody with the right, or who the screen says), by department (only where the company has one), one by one.',
+        'The owner stands first, ticked and not to be unticked.',
+        'People are listed whole by name; a search box only above twenty of them.',
+        'Nothing is stored before “Lưu”; an id the staff no longer holds stays in the list.',
+      ],
+      states: [
+        { name: 'Four people, no department', line: 'One of them ticked.' },
+        {
+          name: 'Five departments',
+          line: 'One department ticked, with the two folds that add and leave out people.',
+        },
+        { name: 'One added and one left out', line: 'Each fold’s line says who.' },
+        { name: 'Nobody left', line: 'Nothing ticked: it says that only the owner may press.' },
+        {
+          name: 'Somebody who cannot open orders',
+          line: 'Their row says they cannot see orders yet.',
+        },
+        {
+          name: 'People shown as counts',
+          line: 'No person to name: departments alone to tick, the people already chosen counted.',
+        },
+        {
+          name: 'The line under a step',
+          line: 'Who may press, as a press that opens the sheet, naming the press where the step draws no button, with what else is said of the step (StepLine).',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/StepPeople.test.tsx' },
       followed: 'yes',
       used: true,
     },
@@ -6222,6 +6478,11 @@ export const GUIDELINE: {
       part: 'ListRow',
       takes: [
         { prop: 'lead', is: 'content', line: 'The row’s picture (the avatar); none draws none.' },
+        {
+          prop: 'leadFirst',
+          is: 'meaning',
+          line: 'That `lead` is part of what the row says (a stop’s number), not its picture: it stands on the name’s first line and is heard before the name.',
+        },
         {
           prop: 'name',
           is: 'content',
@@ -6377,6 +6638,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What the sheet holds, a drawer body of its own.',
         },
+        {
+          prop: 'contentStyle',
+          is: 'meaning',
+          line: 'Where the sheet stands and how tall, past its own.',
+        },
       ],
       decides: [],
       fixes: [
@@ -6479,6 +6745,40 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/GroupedList.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'RecordFacts',
+      takes: [
+        {
+          prop: 'groups',
+          is: 'content',
+          line: 'The cells of each subject, each a label and value or what is drawn as it is, and under them a foot.',
+        },
+      ],
+      decides: [{ what: 'The card’s padding.', from: [{ table: 'TOKENS', key: 'cardPadding' }] }],
+      fixes: ['Two columns, four from 1200; a cell left out leaves no hole.'],
+      states: [
+        { name: 'A customer’s facts', line: 'One subject: a pencil, a badge and a full row.' },
+        {
+          name: 'Two subjects',
+          line: 'A dashed line between them, a press at the foot of the second.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/RecordFacts.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'TurnUpright',
+      takes: [],
+      decides: [{ what: 'The phone’s size.', from: [{ table: 'ICON_SIZES', key: 'mark' }] }],
+      fixes: ['It covers the whole screen, above every window and under the camera.'],
+      states: [{ name: 'Held sideways', line: 'The turning phone and its one line.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/Gallery.samples.test.tsx' },
       followed: 'yes',
       used: true,
     },

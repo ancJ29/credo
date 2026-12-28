@@ -3,7 +3,7 @@ import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { type DemoFile, demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openRecord, required, shot, versionButton, WIDTHS } from '../support';
+import { holdStill, openRecord, required, shot, versionButton, WIDTHS } from '../support';
 
 /**
  * The customers and products from Excel, one walk of twenty-three screens, each in Vietnamese and in
@@ -175,6 +175,18 @@ async function walk(page: Page, language: Language, width: number) {
           page.getByRole('link', { name: words.lists[kind].toList, exact: true }),
         ).toBeVisible(),
       );
+  /** A record read, its note held or not: from 768 the one card of facts draws only what is held, and a phone's
+   * folded sections are each a heading, one that holds nothing saying so. */
+  const noteRead = async (note: string, held: boolean) => {
+    if (phone) {
+      await expect(page.getByRole('heading', { level: 3, name: note })).toBeVisible();
+      if (!held) await expect(page.getByText(words.person.nothingYet).first()).toBeVisible();
+      return;
+    }
+    const facts = page.locator('[data-part="record-facts"]');
+    await expect(facts).toBeVisible();
+    await expect(facts.getByText(note, { exact: true })).toHaveCount(held ? 1 : 0);
+  };
   /** By the keyboard: the pointer stays parked, so the hover scrollbar of the table never shows. */
   const read = () =>
     page.getByRole('button', { name: words.import.read, exact: true }).press('Enter');
@@ -269,22 +281,16 @@ async function walk(page: Page, language: Language, width: number) {
     await openRecord(page, name, words.staff.openFull);
   };
 
-  // 10. A customer's page, one with a note: two columns from 992.
+  // 10. A customer's page, one with a note: one card from 768.
   await openCustomer(NOTED_CUSTOMER.name);
   await expect(title(NOTED_CUSTOMER.name)).toBeVisible();
-  await expect(
-    page.getByRole('heading', { level: 3, name: words.lists.customers.note }),
-  ).toBeVisible();
+  await noteRead(words.lists.customers.note, true);
   await at('lists-10-customer');
 
-  // 11. A customer with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into (a record's page says "nothing yet" in it until then).
+  // 11. A customer with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into.
   await openCustomer(PLAIN_CUSTOMER.name);
   await expect(title(PLAIN_CUSTOMER.name)).toBeVisible();
-  // A record's page draws a section that holds nothing, at every width: the Note's heading with "nothing yet" for its words; the box is there in the edit.
-  await expect(
-    page.getByRole('heading', { level: 3, name: words.lists.customers.note }),
-  ).toHaveCount(1);
-  await expect(page.getByText(words.person.nothingYet).first()).toBeVisible();
+  await noteRead(words.lists.customers.note, false);
   await press(words.person.edit);
   await unfold(words.lists.customers.note);
   await expect(page.getByRole('textbox', { name: words.lists.customers.note })).toHaveValue('');
@@ -299,12 +305,10 @@ async function walk(page: Page, language: Language, width: number) {
     await openRecord(page, name, words.parts.openPage);
   };
 
-  // 12. A product's page, one with a note: read first, two columns from 992.
+  // 12. A product's page, one with a note: read first, one card from 768.
   await openProduct(NOTED_PRODUCT.name);
   await expect(title(NOTED_PRODUCT.name)).toBeVisible();
-  await expect(
-    page.getByRole('heading', { level: 3, name: words.lists.products.note }),
-  ).toBeVisible();
+  await noteRead(words.lists.products.note, true);
   // From 768 the stock card is open and its figures come by a call of their own after the page ("Đang tải tồn kho" first):
   // wait for the "in the warehouse" line before the picture. A phone's card is a closed fold row, so nothing to wait for.
   if (width >= WIDTHS.tablet) {
@@ -312,14 +316,10 @@ async function walk(page: Page, language: Language, width: number) {
   }
   await at('lists-12-product');
 
-  // 13. A product with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into (a record's page says "nothing yet" in it until then).
+  // 13. A product with no note, being edited: the page is read first at every width, so "Sửa" is pressed and the Note card's box is there, empty, to write one into.
   await openProduct(PLAIN_PRODUCT.name);
   await expect(title(PLAIN_PRODUCT.name)).toBeVisible();
-  // A record's page draws a section that holds nothing, at every width: the Note's heading with "nothing yet" for its words; the box is there in the edit.
-  await expect(
-    page.getByRole('heading', { level: 3, name: words.lists.products.note }),
-  ).toHaveCount(1);
-  await expect(page.getByText(words.person.nothingYet).first()).toBeVisible();
+  await noteRead(words.lists.products.note, false);
   await press(words.person.edit);
   await unfold(words.lists.products.note);
   await expect(page.getByRole('textbox', { name: words.lists.products.note })).toHaveValue('');
@@ -407,6 +407,17 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     addWindow().getByText(words.lists.customers.codeTaken, { exact: true }),
   ).toBeVisible();
+  // The refused box takes the focus, which scrolls the window only where the box was out of sight, so where the window stands hangs on where the typing left it: the box is put in its middle, its line under it, before the picture. Its fold may still be opening, and a scroll made then stops at the end the window has so far: it is made again at every frame until the box and the fold's height hold still.
+  await holdStill(
+    page.getByRole('textbox', { name: exactly(words.lists.columns.code) }),
+    (box) => {
+      box.scrollIntoView({ block: 'center' });
+      const fold = box.closest('[data-fold-item]');
+      return `${box.getBoundingClientRect().top} ${fold?.getBoundingClientRect().height}`;
+    },
+    15,
+    600,
+  );
   await at('lists-19-code-taken');
 
   // 20. Adding a product: a window over the list, the name, price and unit to type in, the code, the stock switch (on, as an

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { SearchBox } from '../components/atoms/SearchBox';
@@ -27,10 +28,12 @@ export type ListNarrowingWords = {
   searchClear: string;
   clear: string;
   noMatch: string;
+  /** The no-match line of a search alone, where the list says more than the words searched. */
+  noMatchSearch?: string;
 };
 
 /**
- * What every list draws of its narrowing, once: the search box and the bar that holds it (the filters beside it and the clear that goes while nothing narrows), the pager (its range shown for one page while a search or a filter narrows) and the no-match block (the clear button on a phone, where the bar's icon is not drawn). It is fed by the list's own state and words, so the staff list, the customers, the products and the orders cannot drift apart. `narrowed` says whether anything narrows (the typed words alone, unless the list has filters of its own), `alsoCleared` the criteria "Bỏ lọc" empties besides the words.
+ * What every list draws of its narrowing, once: the search box and the bar that holds it (the filters beside it and the clear that goes while nothing narrows), the pager (its range shown for one page while a search or a filter narrows) and the no-match block (the clear button on a phone, where the bar's icon is not drawn). It is fed by the list's own state and words, so the staff list, the customers, the products and the orders cannot drift apart. `narrowed` says whether anything narrows (the typed words alone, unless the list has filters of its own), `filtered` whether a filter does (the no-match block then speaks of the filters; else it says the words searched, with "Bỏ tìm kiếm"), `alsoCleared` the criteria "Bỏ lọc" empties besides the words.
  */
 export function useListNarrowing<C extends Base>({
   list,
@@ -38,13 +41,16 @@ export function useListNarrowing<C extends Base>({
   phone,
   narrowed = list.criteria.q.trim() !== '',
   alsoCleared,
+  filtered = false,
 }: {
   list: ListFeed<C>;
   words: ListNarrowingWords;
   phone: boolean;
   narrowed?: boolean;
   alsoCleared?: Partial<C>;
+  filtered?: boolean;
 }) {
+  const { t } = useTranslation();
   const { criteria, typed, setTyped, narrow, rowsShown, showMore } = list;
   const location = useLocation();
   // "Bỏ lọc", the bar's and the no-match block's alike: the words go and the filters in `alsoCleared`.
@@ -58,6 +64,12 @@ export function useListNarrowing<C extends Base>({
     setTyped('');
     narrow({ q: '' } as Partial<C>);
   };
+  // The words alone leave nothing: they are said, and the way out is "Bỏ tìm kiếm".
+  const typedWords = criteria.q.trim();
+  const searchOnly = typedWords !== '' && !filtered;
+  const searched = searchOnly
+    ? (words.noMatchSearch ?? t('staff.noMatchSearch', { q: typedWords }))
+    : undefined;
   const searchBox = (
     <SearchBox
       label={words.search}
@@ -90,15 +102,16 @@ export function useListNarrowing<C extends Base>({
     noMatch: (
       <PageState
         state="empty"
+        title={phone ? searched : undefined}
         add={
           phone ? (
-            <ActionButton meaning="other" onClick={clear}>
-              {words.clear}
+            <ActionButton meaning="other" onClick={searchOnly ? clearSearch : clear}>
+              {searchOnly ? t('staff.searchOff') : words.clear}
             </ActionButton>
           ) : undefined
         }
       >
-        {words.noMatch}
+        {phone && searchOnly ? undefined : (searched ?? words.noMatch)}
       </PageState>
     ),
     /** The pager over `total` found rows, `at` the page shown. */

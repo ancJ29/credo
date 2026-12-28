@@ -1,0 +1,19 @@
+info:
+  name: Who presses each step of a company
+  type: http
+  seq: 48
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/operator/clients/:code/flow/presses"
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

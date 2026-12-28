@@ -1,6 +1,6 @@
 import { phoneShown } from '@credo/shared';
 import { DEMO_CLIENTS } from '@credo/shared/demo';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
@@ -154,7 +154,9 @@ describe('ClientsPage', () => {
 
     await copyOf('binh-an');
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.operator.copyRefused);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `${words.operator.copyRefused}${window.location.origin}/login?client-code=binh-an`,
+    );
   });
 
   it('From the operator’s address a client’s copied link is the company’s own address', async () => {
@@ -168,6 +170,33 @@ describe('ClientsPage', () => {
       await copyOf('binh-an');
 
       expect(copied).toHaveBeenCalledExactlyOnceWith('https://binh-an.ridge.example.test/login');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('copies the link a company signs itself up at, its own address elsewhere and www from the operator’s, and says so or shows it where the clipboard refused', async () => {
+    const press = async () => {
+      draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+      user = userEvent.setup();
+      const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      await screen.findAllByRole('row');
+      await user.click(screen.getByRole('button', { name: words.operator.copySignUpLink }));
+      return writeText;
+    };
+    expect(await press()).toHaveBeenLastCalledWith(`${window.location.origin}/sign-up`);
+    expect((await screen.findByRole('status')).textContent).toBe(words.operator.signUpCopied);
+    cleanup();
+
+    vi.stubGlobal('location', new URL('https://operator.ridge.example.test/operator/clients'));
+    try {
+      const writeText = await press();
+      expect(writeText).toHaveBeenLastCalledWith('https://www.ridge.example.test/sign-up');
+      writeText.mockRejectedValue(new Error('denied'));
+      await user.click(screen.getByRole('button', { name: words.operator.copySignUpLink }));
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        `${words.operator.copyRefused}https://www.ridge.example.test/sign-up`,
+      );
     } finally {
       vi.unstubAllGlobals();
     }
@@ -291,7 +320,9 @@ describe('ClientsPage', () => {
       (await sheetOf('Old One')).getByRole('button', { name: words.operator.copyLink }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect((await screen.findByRole('alert')).textContent).toBe(words.operator.copyRefused);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `${words.operator.copyRefused}${window.location.origin}/login?client-code=old-one`,
+    );
   });
 
   it('With no client yet, the list says so and still offers to add the first', async () => {
@@ -375,14 +406,9 @@ describe('the waiting companies above the list', () => {
     await ask();
     await confirmApproval();
   };
-  const refuse = async () => {
-    await userEvent.click(
-      within(waitingRow()).getByRole('button', { name: words.person.moreActs }),
-    );
-    await userEvent.click(
-      within(waitingRow()).getByRole('menuitem', { name: words.operator.refuse }),
-    );
-  };
+  /** The row's one other act is its own press, not a menu of one. */
+  const refuse = () =>
+    userEvent.click(within(waitingRow()).getByRole('button', { name: words.operator.refuse }));
 
   it('lists each waiting company’s name, address, contact and day asked, Approve its main act, above the companies, each list under its heading', async () => {
     apiOf();
@@ -516,9 +542,26 @@ describe('the waiting companies above the list', () => {
     await waitFor(() => expect(onSignedOut).toHaveBeenCalledOnce());
   });
 
-  it('approves a company: opens the sheet of what to send her (the link, her phone and the password, each to copy), and "Done" closes it, leaving the line that says so, the waiting rows without it and the companies read again', async () => {
+  /** The message of an approval, as the window's one box holds it. */
+  const messageIn = (sheet: HTMLElement) =>
+    within(sheet).getByRole<HTMLTextAreaElement>('textbox', { name: words.invite.message }).value;
+  const lines = (...extra: string[]) =>
+    [
+      words.operator.messageHello
+        .replace('{{name}}', waiting.contactName)
+        .replace('{{company}}', waiting.name),
+      words.operator.messageLink.replace(
+        '{{link}}',
+        `${window.location.origin}/login?client-code=son-ha`,
+      ),
+      words.operator.messagePhone.replace('{{phone}}', '0903-555-012'),
+      ...extra,
+    ].join('\n');
+
+  it('approves a company: opens the window of the one message to send her (the link, her phone and the password), and “Done” after a copy closes it, leaving the waiting rows without it and the companies read again', async () => {
     const api = apiOf();
     await screen.findByText(waiting.name);
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
 
     await approve();
 
@@ -526,30 +569,27 @@ describe('the waiting companies above the list', () => {
     expect(
       within(sheet).getByText(words.operator.approvedTitle.replace('{{name}}', waiting.name)),
     ).toBeTruthy();
+    expect(within(sheet).getByText(waiting.code)).toBeTruthy();
     expect(
       within(sheet).getByText(
         words.operator.approvedIntro.replace('{{contactName}}', waiting.contactName),
       ),
     ).toBeTruthy();
-    expect(within(sheet).getByLabelText(words.operator.link)).toBeTruthy();
-    expect(within(sheet).getByDisplayValue('0903-555-012')).toBeTruthy();
-    expect(within(sheet).getByDisplayValue(MADE)).toBeTruthy();
-    expect(
-      within(sheet).getAllByRole('button', { name: new RegExp(words.operator.copy) }),
-    ).toHaveLength(3);
+    const message = lines(words.operator.messagePassword.replace('{{password}}', MADE));
+    expect(messageIn(sheet)).toBe(message);
+    fireEvent.click(within(sheet).getByRole('button', { name: words.invite.copy }));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(message);
+    await within(sheet).findByRole('button', { name: words.operator.copied });
     await userEvent.click(within(sheet).getByRole('button', { name: words.parts.done }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // Closed, the password is gone from the page.
-    expect(screen.queryByDisplayValue(MADE)).toBeNull();
-    expect((await screen.findByRole('status')).textContent).toContain(
-      words.operator.approved.replace('{{name}}', waiting.name),
-    );
+    expect(document.body.innerHTML).not.toContain(MADE);
     expect(api.approveSignUp).toHaveBeenCalledExactlyOnceWith('son-ha');
     expect(screen.queryByRole('button', { name: words.operator.approve })).toBeNull();
     expect(api.listClients).toHaveBeenCalledTimes(2);
   });
 
-  it('from an older BFF, which made no password, the sheet holds the link and the phone and no password row', async () => {
+  it('from an older BFF, which made no password, the message holds the link and the phone and no password line, and “Done” closes at once', async () => {
     apiOf({
       approveSignUp: vi.fn(() =>
         Promise.resolve({ kind: 'approved' as const, link: '/login', password: null }),
@@ -560,10 +600,9 @@ describe('the waiting companies above the list', () => {
     await approve();
 
     const sheet = await screen.findByRole('dialog');
-    expect(
-      within(sheet).getAllByRole('button', { name: new RegExp(words.operator.copy) }),
-    ).toHaveLength(2);
-    expect(within(sheet).queryByLabelText(words.operator.firstPassword)).toBeNull();
+    expect(messageIn(sheet)).toBe(lines());
+    await userEvent.click(within(sheet).getByRole('button', { name: words.parts.done }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('asks before an approval in a window: the company, its code, its owner and what opens; the row’s press sends nothing and Not now keeps the request', async () => {
@@ -675,7 +714,7 @@ describe('the waiting companies above the list', () => {
     await approve();
     expect((await screen.findByRole('alert')).textContent).toBe(words.operator.taken);
     await approve();
-    await screen.findByText(words.operator.approveFailed);
+    await screen.findByText(words.operator.approveFailed.replace('{{name}}', waiting.name));
 
     expect(api.approveSignUp).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('button', { name: words.operator.approve })).toBeTruthy();

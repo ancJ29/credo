@@ -26,11 +26,7 @@ async function started() {
   const w = await ordersTenant(cs, { today: () => date.now });
   const idOn = (day: string) => newFiledId('deliveries', day, newId());
   const confirm = async (draft: Awaited<ReturnType<typeof w.made>>, over: object = {}) =>
-    await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(draft.record.id),
-      w.sendBody(draft, w.driverOne, over),
-    );
+    await w.give(draft, over, w.office.call, w.driverOne);
   /** The requests numbered, as the days' lists keep the count: each day's own, summed. */
   const requests = async () => {
     let sum = 0;
@@ -79,8 +75,11 @@ describe('A delivery’s id says the day it was made, the page makes it at the p
     const { w, date, idOn, requests } = await started();
     const draft = await w.made();
     const id = idOn(DAY);
-    const body = w.sendBody(draft, w.driverOne, { id });
-    const press = () => w.office.call.send('POST', orderRoutes.confirm(draft.record.id), body);
+    const confirmed = w.orderDoc(
+      await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), { version: draft.v }),
+    );
+    const body = w.sendBody({ v: confirmed.v, record: draft.record }, w.driverOne, { id });
+    const press = () => w.office.call.send('POST', orderRoutes.send(draft.record.id), body);
 
     const first = await press();
     date.now += DAY_MS;
@@ -106,14 +105,17 @@ describe('A delivery’s id says the day it was made, the page makes it at the p
   });
 
   it('refuses a send with no id, an order’s id, a ulid alone and a malformed one, writing nothing', async () => {
-    const { w, confirm } = await started();
+    const { w } = await started();
     const draft = await w.made();
-    const { id: _own, ...none } = w.sendBody(draft);
+    const confirmed = w.orderDoc(
+      await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), { version: draft.v }),
+    );
+    const { id: _own, ...none } = w.sendBody({ v: confirmed.v, record: draft.record });
     const sent = (id: unknown) =>
-      w.office.call.send('POST', orderRoutes.confirm(draft.record.id), { ...none, id });
+      w.office.call.send('POST', orderRoutes.send(draft.record.id), { ...none, id });
 
     const replies = await Promise.all([
-      w.office.call.send('POST', orderRoutes.confirm(draft.record.id), none),
+      w.office.call.send('POST', orderRoutes.send(draft.record.id), none),
       sent(newFiledId('orders', DAY, newId())),
       sent(newId()),
       sent('not-an-id'),
@@ -122,10 +124,13 @@ describe('A delivery’s id says the day it was made, the page makes it at the p
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400, 400, 400, 400]);
     expect((await w.deliveriesOn(DAY)).records).toEqual([]);
-    expect((await confirm(draft)).statusCode).toBe(200);
+    const taken = w.sendBody({ v: confirmed.v, record: draft.record });
+    expect(
+      (await w.office.call.send('POST', orderRoutes.send(draft.record.id), taken)).statusCode,
+    ).toBe(200);
   });
 
-  it('refuses an id its list already holds for another delivery: a 409 carrying the order as it stands, which the page reads, and the order is left as it was, a draft', async () => {
+  it('refuses an id its list already holds for another delivery: a 409 carrying the order as it stands, which the page reads, and the order is left as it was, confirmed', async () => {
     const { w, idOn, confirm } = await started();
     const first = await w.made();
     const id = idOn(DAY);
@@ -138,8 +143,8 @@ describe('A delivery’s id says the day it was made, the page makes it at the p
     expect(taken.statusCode).toBe(409);
     expect(
       taken.json<{ current: { record: { id: string; state: string }; v: string } }>().current,
-    ).toMatchObject({ record: { id: second.record.id, state: 'draft' }, v: second.v });
-    expect((await w.read(DAY, second.record.id)).record.state).toBe('draft');
+    ).toMatchObject({ record: { id: second.record.id, state: 'confirmed' } });
+    expect((await w.read(DAY, second.record.id)).record.state).toBe('confirmed');
     expect((await w.deliveriesOn(DAY)).records).toHaveLength(1);
   });
 
@@ -169,11 +174,7 @@ describe('How far a delivery day may be', () => {
       date.now = Date.parse(`${orderDay}T09:00:00Z`);
       const draft = await w.made({ day: orderDay });
       date.now = Date.parse(`${DAY}T09:00:00Z`);
-      const reply = await w.office.call.send(
-        'POST',
-        orderRoutes.confirm(draft.record.id),
-        w.sendBody(draft, w.driverOne, { id: idOn(DAY), day }),
-      );
+      const reply = await w.give(draft, { id: idOn(DAY), day }, w.office.call, w.driverOne);
       return [day, reply.statusCode];
     };
     const old = addDays(DAY, -40);

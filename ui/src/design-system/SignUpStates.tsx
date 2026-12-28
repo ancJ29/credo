@@ -1,10 +1,10 @@
-import { normalisePhone } from '@credo/shared';
+import { normalisePhone, ROOT_NAME } from '@credo/shared';
 import { Box, Stack, Title } from '@mantine/core';
 import { IconCheck, IconX } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DoorCard } from '../components/organisms/DoorCard';
-import { ApprovedSheet } from '../parts/ApprovedSheet';
+import { OwnerMessageSheet } from '../parts/OwnerMessageSheet';
 import { PageShell } from '../parts/PageShell';
 import { SignUpForm } from '../parts/SignUpForm';
 import { UnknownClient } from '../pages/client/UnknownClient';
@@ -105,14 +105,17 @@ export function WaitingRows({ asked, approved }: { asked?: boolean; approved?: b
             ]}
           />
           {approved && (
-            <ApprovedSheet
-              company={{
-                name: COMPANY,
+            <OwnerMessageSheet
+              message={{
+                kind: 'approved',
+                company: COMPANY,
                 code: CODE,
-                contactName: words.person,
-                contactPhone: words.phone,
+                ownerName: words.person,
+                link: `https://${CODE}.example.com/login`,
+                phone: normalisePhone(words.phone),
+                rootName: ROOT_NAME,
+                password: 'Tbnkhmvrqc!4827',
               }}
-              password="k7@Qm4xT!p2W"
               onDone={NOTHING}
             />
           )}

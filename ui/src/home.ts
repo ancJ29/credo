@@ -58,7 +58,7 @@ export type OrderRow = { key: OrderRowKey; count: number; link: string; sum: num
 
 /**
  * The rows of "Đơn hàng" with something in them, from the orders read: each row's count is the orders the list's own judge
- * (`keepsOrder`) keeps with the row's criteria, so the number and the list it opens cannot disagree. "Cần bạn xử lý" is only
+ * (`keepsOrder`) keeps with the row's criteria, so the number and the list it opens cannot disagree. "Đang xử lý" is only
  * where `turns` says the viewer has a department's turn, and "Chưa thu tiền" only where `prices` says the viewer sees them;
  * its sum is the orders' `leftOf` added up.
  */
@@ -66,12 +66,23 @@ export function orderRows(
   orders: readonly Order[],
   flow: FlowConfig,
   today: string,
-  { turns, prices, mine }: { turns: boolean; prices: boolean; mine: (order: Order) => boolean },
+  {
+    turns,
+    prices,
+    mine,
+    owed = false,
+  }: {
+    turns: boolean;
+    prices: boolean;
+    mine: (order: Order) => boolean;
+    /** The company's setting `owedLate`. */
+    owed?: boolean | undefined;
+  },
 ): OrderRow[] {
   return ORDER_ROWS.flatMap((key) => {
     if ((key === 'turn' && !turns) || (key === 'unpaid' && !prices)) return [];
     const criteria = rowCriteria(key, flow);
-    const kept = orders.filter((order) => keepsOrder(order, criteria, flow, today, mine));
+    const kept = orders.filter((order) => keepsOrder(order, criteria, flow, today, mine, owed));
     if (kept.length === 0) return [];
     return [
       {
@@ -94,17 +105,19 @@ const collectOf = (notes: readonly DeliveryRequest[], driverId: string) =>
     driverId,
   ).toCollect;
 
-/** A driver's today, from what they carry (`useCarried`'s `earlier` and `today`): the next waiting note (late first, then urgent, then by number), the others, the sum still to collect on all of them, today's delivered notes and the cash they hold to hand in. */
+/** A driver's today, from what they carry (`useCarried`'s `earlier` and `today`): the next waiting note (late first, then urgent, then by number; `round`, where the company has a driver's round, puts the ones after the late in its order), the others, the sum still to collect on all of them, today's delivered notes and the cash they hold to hand in. */
 export function carriedToday(
   { earlier, today }: { earlier: readonly DeliveryRequest[]; today: readonly DeliveryRequest[] },
   day: string,
+  round?: (notes: readonly DeliveryRequest[]) => DeliveryRequest[],
 ) {
   // Every note carried is the person's own: their id is the one on the notes.
   const driverId = [...earlier, ...today][0]?.driver.id ?? '';
-  const waiting = sortedNotes(
+  const byRank = sortedNotes(
     [...earlier, ...today.filter((note) => note.state === 'waiting')],
     day,
   );
+  const waiting = round ? round(byRank) : byRank;
   const delivered = today.filter((note) => note.state === 'delivered');
   const [next, ...rest] = waiting;
   return {

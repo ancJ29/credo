@@ -1,48 +1,31 @@
-import { DEFAULT_FLOW, type FlowColour, type FlowConfig } from '@credo/shared';
+import { type FlowColour, DEFAULT_LINE } from '@credo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { Api } from '../../api';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
-import { type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
 
 beforeEach(hideByWidthNow);
 
-/** The company's flow as its copy gives it, the colour of the order status `key` changed to `colour`. */
-const coloured = (key: string, colour: string) => (spied: Spied, original: Api) => {
+/** The company's line as the copy gives it, the colour of "confirmed" one a newer build named. */
+const coloured = (colour: string) => (spied: Spied, original: Api) => {
   spied.listFieldsCopy.mockImplementation(async (version) => {
     const read = await original.listFieldsCopy(version);
     if (!read.changed) return read;
-    const flow: FlowConfig = read.data.flow ?? DEFAULT_FLOW;
-    const order = flow.kinds['order'];
-    return {
-      ...read,
-      data: {
-        ...read.data,
-        flow: {
-          ...flow,
-          kinds: {
-            ...flow.kinds,
-            order: {
-              ...order,
-              statuses: order.statuses.map((one) =>
-                one.key === key ? { ...one, colour: colour as FlowColour } : one,
-              ),
-            },
-          },
-        },
-      },
-    };
+    const line = read.data.line ?? DEFAULT_LINE;
+    const confirmed = { ...line.confirmed!, colour: colour as FlowColour };
+    return { ...read, data: { ...read.data, line: { ...line, confirmed } } };
   });
 };
 
 describe('the phone’s status chips', () => {
   it('draw a status whose colour this build does not know in the muted grey, and every other in its own', async () => {
     atWidth('phone');
-    openApp('/orders', { language: 'en', override: coloured('confirmed', 'a-newer-colour') });
+    openApp('/orders', { language: 'en', override: coloured('a-newer-colour') });
 
     const group = await screen.findByRole('group', { name: words.orders.chipsLabel });
     await waitFor(() => expect(within(group).getAllByRole('button').length).toBeGreaterThan(2));

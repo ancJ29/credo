@@ -1,5 +1,4 @@
 import {
-  addDays,
   isWalkIn,
   type Language,
   orderDayOf,
@@ -13,7 +12,7 @@ import { Tag } from '../../components/atoms/Tag';
 import { RecordCode } from '../../components/atoms/RecordCode';
 import type { OrderGroup } from '../../parts/OrderPhoneList';
 import { ORDER_ROWS } from '../../design-system/tokens';
-import { shownDay } from '../../day';
+import { namedDay, shownDay } from '../../day';
 import type { useMoney } from '../../number';
 import { heldDays } from '../../deliveryMarks';
 import { StatusMarked } from '../../parts/StatusMarked';
@@ -23,6 +22,9 @@ import { PaymentTag } from '../../parts/OrderPayments';
 import { groupsShown } from '../../paging';
 import { outsideTag } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
+import { PersonName } from '../../components/atoms/PersonName';
+import { customerPathFor, staffPathFor } from '../../parts/personPaths';
+import type { PageProps } from '../../page';
 
 /** What the orders' page draws as rows: a phone's and a tablet's groups, the PC's table under its day bands, and the viewer's own turn. */
 export function orderRows({
@@ -33,6 +35,7 @@ export function orderRows({
   moneyShown,
   words,
   today,
+  owed,
   phone,
   rowsShown,
   urgentFound,
@@ -44,7 +47,9 @@ export function orderRows({
   yoursTitle,
   setAllYours,
   quick,
+  user,
 }: {
+  user: PageProps['user'];
   t: TFunction;
   language: Language;
   money: ReturnType<typeof useMoney>;
@@ -52,6 +57,8 @@ export function orderRows({
   moneyShown: boolean;
   words: ReturnType<typeof useStatusWords>;
   today: string;
+  /** The company's setting `owedLate`. */
+  owed: boolean | undefined;
   phone: boolean;
   rowsShown: number;
   urgentFound: Order[];
@@ -72,17 +79,18 @@ export function orderRows({
         <Tag>{t('orders.walkIn')}</Tag>
       </Group>
     ) : (
-      order.customer.name
+      <PersonName quiet name={order.customer.name} to={customerPathFor(user, order.customer)} />
     );
   /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
-  const marked = (order: Order) => (
+  const marked = (order: Order, inTable = false) => (
     <StatusMarked
+      oneLine={inTable}
       status={order.state}
       size="sm"
       word={words.of('order', order)}
       stepColour={words.colourOf('order', order)}
       stepIcon={words.iconOf('order', order)}
-      late={orderIsLate(order, today)}
+      late={orderIsLate(order, today, owed)}
       urgent={orderIsUrgent(order)}
       held={heldDays(order, today)}
     />
@@ -92,12 +100,7 @@ export function orderRows({
   for (const order of restFound) dayCounts.set(order.day, (dayCounts.get(order.day) ?? 0) + 1);
   /** A day's head: "Hôm nay · 19/12/2026 · 11 đơn", yesterday's "Hôm qua", any other the date alone, then the count. */
   const dayHead = (day: string) => {
-    const named =
-      day === today
-        ? `${t('orders.dayToday')} · ${shownDay(day, language)}`
-        : day === addDays(today, -1)
-          ? `${t('orders.dayYesterday')} · ${shownDay(day, language)}`
-          : shownDay(day, language);
+    const named = namedDay(t, day, today, language);
     return t('orders.dayHead', { day: named, count: dayCounts.get(day)! });
   };
   /** A phone row's payment words, under its total: only on an order delivered and not fully paid (the one that asks for an act). */
@@ -134,7 +137,7 @@ export function orderRows({
       badge: marked(order),
       urgent: orderIsUrgent(order),
     });
-    // "Đơn gấp · N" above every other group, counted with the rows shown; "Cần bạn xử lý" follows it.
+    // "Đơn gấp · N" above every other group, counted with the rows shown; "Đang xử lý" follows it.
     const shown = groupsShown(
       [
         ...(urgentRows.length > 0
@@ -206,9 +209,19 @@ export function orderRows({
           shownDay(orderDayOf(order), language),
           customerCell(order),
           ...(prices && moneyShown ? [order.total === undefined ? '' : money(order.total)] : []),
-          marked(order),
+          marked(order, true),
           ...(moneyShown ? [<PaymentTag key="payment" order={order} />] : []),
-          order.request?.driver.name ?? outsideTag(t, order) ?? '',
+          order.request ? (
+            <PersonName
+              key="driver"
+              quiet
+              whole
+              name={order.request.driver.name}
+              to={staffPathFor(user, order.request.driver.id)}
+            />
+          ) : (
+            (outsideTag(t, order) ?? '')
+          ),
         ],
       };
     });
@@ -224,7 +237,7 @@ export function orderRows({
           onClick={plainPress(() => quick.open(order.id))}
         />,
         customerCell(order),
-        marked(order),
+        marked(order, true),
       ],
     }));
 

@@ -9,7 +9,7 @@ import { SaveMessage } from '../components/organisms/SaveMessage';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { sameWhateverTheKeyOrder } from '../rightsParent';
 import { CopyFailed } from './CopyAge';
-import { OwnFieldsEditor, ownDraftsOf, ownFieldsFrom } from './OwnFieldsEditor';
+import { OwnFieldsEditor, ownDraftsOf, ownFieldsFrom, ownSaidByBoxes } from './OwnFieldsEditor';
 import classes from './settings.module.css';
 
 /** What a save of a list's setup came to, or that the fields typed are not ones the BFF would take. */
@@ -34,7 +34,10 @@ export function ListSettings({
   onSave,
   onRefused,
   onReload,
+  picking,
 }: {
+  /** The products' list: a field may be picked on orders. */
+  picking?: boolean;
   head: Head;
   setup: ListSetup;
   /** The page's last re-read failed: the setup drawn is the one held before it. */
@@ -81,23 +84,29 @@ export function ListSettings({
           }}
           onReload={onReload}
         />
-        {outcome === 'invalidFields' && (
-          <FormMessage kind="error">{t('setup.ownInvalid')}</FormMessage>
+        {outcome === 'invalidFields' && !ownSaidByBoxes(own) && (
+          <FormMessage reveal kind="error">
+            {t('setup.ownInvalid')}
+          </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
           <SettingsSection title={t('lists.ownTitle')} id="own" split>
             <OwnFieldsEditor
               fields={own}
+              refused={outcome === 'invalidFields'}
               onChange={setOwn}
               nextKey={nextKey}
               open={open}
               onOpen={setOpen}
+              picking={picking}
             />
           </SettingsSection>
         </Stack>
         {changed.length > 0 && (
           <SaveBar
             fields={changed}
+            // one entry for the whole list, not what was changed in it: no number
+            count={false}
             problem={null}
             busy={saving}
             onUndo={() => {

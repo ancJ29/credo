@@ -16,17 +16,28 @@ export const SIGN_UPS_WAITING_MAX = 20;
  * draw the waiting screen and no other. */
 export const SIGN_UP_WAITING = 'waiting';
 
+/** A name as it is typed into a form that makes a company: every run of spaces is one space, then
+ * `nameSchema`. Stored records are read by `nameSchema` alone, so an old name reads as it stands. */
+export const typedNameSchema = z
+  .string()
+  .transform((typed) => typed.replace(/\s+/g, ' '))
+  .pipe(nameSchema);
+
+/** A phone as typed to be an owner's sign-in name: a real one, in the signs a phone's box lets
+ * through. The reader makes the digits of it (`normalisePhone`). */
+export const typedPhoneSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9 +]{1,20}$/)
+  .refine((typed) => phoneIsValid(normalisePhone(typed)), 'a phone');
+
 /** What the sign-up page sends, with no session and no company header: the company's name, her own full name (under a person's name rule), the phone
  * to call (a real one, since it is the owner's sign-in name). The
  * server makes the address from the name, and the approval makes the first password. */
 export const signUpRequestSchema = z.strictObject({
-  name: nameSchema,
-  contactName: nameSchema,
-  contactPhone: z
-    .string()
-    .trim()
-    .regex(/^[0-9 +]{1,20}$/)
-    .refine((typed) => phoneIsValid(normalisePhone(typed)), 'a phone'),
+  name: typedNameSchema,
+  contactName: typedNameSchema,
+  contactPhone: typedPhoneSchema,
 });
 export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
 
@@ -102,7 +113,20 @@ export const codeCandidates = (base: string): string[] => [
   }),
 ];
 
-/** The phone number of a company that signed itself up, kept in its own record at the approval: the
+/** A code typed by hand, as its box holds it: accents off, small letters, every run of spaces or
+ * signs one hyphen, none at the start, cut at `CLIENT_CODE_MAX`. One left at the end stays while
+ * typing and goes at the press. */
+export const codeTyped = (text: string) =>
+  folded(text)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-/, '')
+    .slice(0, CLIENT_CODE_MAX);
+
+/** The first of a name's addresses that `held` does not hold, or null where all are held. */
+export const freeCode = (base: string, held: ReadonlySet<string>): string | null =>
+  codeCandidates(base).find((code) => !held.has(code)) ?? null;
+
+/** The phone number of a company's owner, kept in the company's own record as it is made: the
  * digits alone, from 0, as `normalisePhone` makes them. It is the owner's sign-in name. */
 export const storedOwnerPhoneSchema = z.strictObject({ phone: z.string().refine(phoneIsValid) });
 export type StoredOwnerPhone = z.infer<typeof storedOwnerPhoneSchema>;

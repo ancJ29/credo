@@ -10,7 +10,7 @@ import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { createApi } from './api';
 import { browserPasskeys } from './browserPasskeys';
-import { scrambledStore } from './copies';
+import { type KeyValue, scrambledStore } from './copies';
 import { createDeviceStore } from './device';
 import { withLocalPasskey } from './localPasskeys';
 import { siteServesAnother } from './newVersion';
@@ -59,14 +59,20 @@ function realParts() {
 
 /** The staff copy is kept in IndexedDB, in a store of its own, on the real build alone: the fake
  * build keeps it in memory, as its data changes with every visit. */
-const store = createStore('credo', 'copies');
-const indexedDb = {
-  get: (key: string) => get<string>(key, store),
-  set: (key: string, value: string) => set(key, value, store),
-  del: (key: string) => del(key, store),
-  keys: async () => (await keys(store)).filter((key) => typeof key === 'string'),
+const kept = (database: string, name: string): KeyValue | undefined => {
+  if (fake) return undefined;
+  const store = createStore(database, name);
+  const indexedDb = {
+    get: (key: string) => get<string>(key, store),
+    set: (key: string, value: string) => set(key, value, store),
+    del: (key: string) => del(key, store),
+    keys: async () => (await keys(store)).filter((key) => typeof key === 'string'),
+  };
+  return encoded ? scrambledStore(indexedDb) : indexedDb;
 };
-const copyStore = fake ? undefined : encoded ? scrambledStore(indexedDb) : indexedDb;
+const copyStore = kept('credo', 'copies');
+/** A driver's photos not sent yet, and the orders typed and not saved: apart from the copies, which a new session empties. */
+const heldStore = kept('credo-held', 'photos');
 
 /** The address names a company only on the real build: the fake build is served at names of its own. */
 const address = fake ? undefined : location.hostname;
@@ -85,6 +91,7 @@ createRoot(document.getElementById('root')!).render(
       today={today}
       address={address}
       copyStore={copyStore}
+      heldStore={heldStore}
       pageIsOld={
         fake
           ? undefined

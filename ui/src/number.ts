@@ -1,4 +1,10 @@
-import { numberMarks, QUANTITY_MAX, readNumberText } from '@credo/shared';
+import {
+  numberMarks,
+  QUANTITY_MAX,
+  readNumberText,
+  toCollectOf,
+  type DeliveryRequest,
+} from '@credo/shared';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -55,6 +61,10 @@ export function useCollectWords() {
   );
 }
 
+/** What a note shows as money to collect: none on a cancelled note, which collects nothing (`toCollectOf` is the sums' own). */
+export const toCollectShown = (note: Pick<DeliveryRequest, 'state' | 'total' | 'collect'>) =>
+  note.state === 'cancelled' ? undefined : toCollectOf(note);
+
 /** The thousands mark and the decimal mark the language writes a number with: the one rule of `@credo/shared`'s `numberMarks`. */
 export const marksOf = numberMarks;
 
@@ -72,4 +82,32 @@ export function quantityOf(text: string, language: string): TypedQuantity {
   if (read.kind === 'none') return read;
   if (read.kind === 'bad' || read.value < 0.001 || read.value > QUANTITY_MAX) return NO_QUANTITY;
   return { kind: 'quantity', value: read.value };
+}
+
+/** A box of the size grid, read: a 0 there is an empty box, as a person leaves a size out. */
+export const cellOf = (text: string, language: string): TypedQuantity => {
+  const read = readNumberText(text, language, { minus: false, decimals: 3 });
+  return read.kind !== 'bad' && read.kind !== 'none' && read.value === 0
+    ? { kind: 'none' }
+    : quantityOf(text, language);
+};
+
+/** A quantity one press away: what the box holds one more (`by` 1) or one less (-1), in thousandths, so that 2,5
+ * becomes 3,5; an empty box counts as 1. None where the box holds no quantity, where one less would be under 1 (a
+ * line is taken away by its own press) and where one more passes `QUANTITY_MAX`. */
+export function steppedQuantity(typed: TypedQuantity, by: 1 | -1): number | null {
+  if (typed.kind === 'bad') return null;
+  const thousandths = Math.round((typed.kind === 'none' ? 1 : typed.value) * 1000) + by * 1000;
+  const next = thousandths / 1000;
+  return (by < 0 && next < 1) || next > QUANTITY_MAX ? null : next;
+}
+
+/** A box of the grid one press away: as `steppedQuantity`, but an empty box counts as 0, so that one more gives 1, and
+ * one less from 1 or under empties it (`''`). None where nothing can be done. */
+export function steppedCell(typed: TypedQuantity, by: 1 | -1): number | '' | null {
+  if (typed.kind === 'bad' || (typed.kind === 'none' && by < 0)) return null;
+  const thousandths = Math.round((typed.kind === 'none' ? 0 : typed.value) * 1000) + by * 1000;
+  const next = thousandths / 1000;
+  if (next > QUANTITY_MAX) return null;
+  return next <= 0 ? '' : next;
 }

@@ -3,8 +3,8 @@ import {
   type CustomerDoc,
   type CustomField,
   normalisePhone,
-  phoneShown,
   type ProductDoc,
+  sameValue,
   type SaveProductRequest,
 } from '@credo/shared';
 import type { ReactNode } from 'react';
@@ -13,9 +13,12 @@ import type { Api, DeleteRecordResult, SaveRecordResult } from '../../api';
 import { type CopyData, putDoc } from '../../copies';
 import type { ListKind } from '../../listSheet';
 import { textIn } from '../../listSheet';
-import { sameValue } from '../../settingsGroups';
 import type { PageProps } from '../../page';
+import { seesPrices } from '../../sees';
+import type { PinOn } from '../../pin';
+import { CustomerFacts } from '../../parts/CustomerFacts';
 import { CustomerForm } from '../../parts/CustomerForm';
+import { ProductFacts } from '../../parts/ProductFacts';
 import { ProductForm } from '../../parts/ProductForm';
 import { ProductStockOf } from '../../parts/ProductStock';
 
@@ -31,8 +34,8 @@ export type Spec<D, V> = {
   remove: (api: Api, id: string, read: D) => Promise<DeleteRecordResult<D>>;
   /** The name of whoever holds a code in the list's copy, other than this record: null where none does. */
   holderOf: (data: CopyData[ListKind], id: string, code: string) => string | null;
-  /** The name and the code the page is headed by, and the line under the title from 768 (a customer's code and phone, a product's code). */
-  head: (doc: D) => { name: string; code: string; line: string };
+  /** The name the page is headed by and the code, the line under the title. */
+  head: (doc: D) => { name: string; code: string };
   /** The sections (by the form's fold ids) a save changed, drawn open after it on a phone. */
   changed: (read: D, values: V) => string[];
   /** The words for a 400, when it is one of this kind's outcomes (a product the server refuses). */
@@ -40,6 +43,8 @@ export type Spec<D, V> = {
   refusedWords: 'lists.products.saveRefused' | 'lists.customers.saveFailed';
   /** What the record's page draws besides its form's own facts (a product's figures): none for a kind with none. */
   stock: (page: PageProps, doc: D) => ReactNode;
+  /** The record read from 768: its card of facts, in place of the form. */
+  facts: (page: PageProps, doc: D, fields: readonly CustomField[]) => ReactNode;
   form: (props: {
     formKey: number | string;
     doc: D;
@@ -61,6 +66,10 @@ export type Spec<D, V> = {
     pricesRequired: boolean;
     /** Whether the company manages inventory: a product's stock card is drawn only then. */
     stockKept: boolean;
+    /** What a customer's address is pinned with; none draws no press. */
+    pinOn: PinOn | undefined;
+    /** Whether a customer may have a usual delivery address (`keepsUsualPlaces`). */
+    usualPlaces: boolean;
     /** The save bar's undo: the edit ends, what was typed is dropped. */
     onUndo: () => void;
     onSave: (values: V) => void;
@@ -77,7 +86,7 @@ const ownChanged = (
     (key) => !built.includes(key) && JSON.stringify(was[key]) !== JSON.stringify(now?.[key]),
   );
 /** The keys of a customer's bag its address section draws. */
-const ADDRESS_KEYS = ['address', 'mapUrl', 'addresses'];
+const ADDRESS_KEYS = ['address', 'mapUrl', 'lat', 'lng', 'addresses', 'usualPlace'];
 
 type CustomerValues = { code: string; name: string; extra: Record<string, unknown> };
 type ProductValues = Omit<SaveProductRequest, 'version'>;
@@ -95,7 +104,6 @@ export const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
   head: ({ record: customer }) => ({
     name: customer.name,
     code: customer.code,
-    line: [customer.code, phoneShown(textIn(customer.extra['phone']))].filter(Boolean).join(' · '),
   }),
   changed: (read, { extra }) => {
     const moved = (key: string) => !sameValue(read.record.extra[key], extra[key]);
@@ -112,9 +120,27 @@ export const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
   refusedOn400: false,
   refusedWords: 'lists.customers.saveFailed', // never shown: a customer has no refused outcome
   stock: () => null,
-  form: ({ formKey, doc, fields, editing, saving, taken, holderOf, danger, onUndo, onSave }) => (
+  facts: (page, { record }, fields) => (
+    <CustomerFacts customer={record} fields={fields} usualPlaces={page.usualPlaces === true} />
+  ),
+  form: ({
+    formKey,
+    doc,
+    fields,
+    editing,
+    saving,
+    taken,
+    holderOf,
+    danger,
+    onUndo,
+    onSave,
+    pinOn,
+    usualPlaces,
+  }) => (
     <CustomerForm
       key={formKey}
+      pinOn={pinOn}
+      usualPlaces={usualPlaces}
       doc={doc}
       fields={fields}
       editing={editing}
@@ -138,7 +164,7 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
     (data as CopyData['products']).records.find(
       ({ record }) => record.id !== id && record.code === code,
     )?.record.name ?? null,
-  head: ({ record }) => ({ name: record.name, code: record.code, line: record.code }),
+  head: ({ record }) => ({ name: record.name, code: record.code }),
   changed: (read, values) => [
     ...(read.record.unit !== values.unit || read.record.price !== values.price
       ? ['unitPrice']
@@ -150,6 +176,16 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
   refusedOn400: true,
   refusedWords: 'lists.products.saveRefused',
   stock: (page, doc) => <ProductStockOf page={page} id={doc.record.id} unit={doc.record.unit} />,
+  facts: (page, doc, fields) => (
+    <ProductFacts
+      product={doc.record}
+      fields={fields}
+      prices={seesPrices(page.user)}
+      pricesRequired={page.pricesRequired !== false}
+      stock={<ProductStockOf page={page} id={doc.record.id} unit={doc.record.unit} />}
+      stockKept={page.stockKept !== false}
+    />
+  ),
   form: ({
     formKey,
     doc,

@@ -53,13 +53,11 @@
   }
 }
 
-/* A row with a tick, at every width (the phone's, the human's ask of 12-22): the name on a line of its own with the pencil at its end, and the mark, the note and the tick under it. */
+/* A row with a tick or a mark, at every width (the phone's, the human's ask of 12-22): the name on a line of its own with the
+   pencil at its end, and the mark, the note and the tick under it; where they do not fit one line the tick takes the next. */
 .head[data-tick='true'] {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    'name name pencil'
-    'mark note tick';
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   column-gap: var(--mantine-spacing-sm);
 }
@@ -68,24 +66,51 @@
   display: contents;
 }
 
+/* The name and the pencil fill the first line. */
 .head[data-tick='true'] .name {
-  grid-area: name;
+  flex: 1 0 calc(100% - var(--credo-press) - var(--mantine-spacing-sm));
+  max-width: calc(100% - var(--credo-press) - var(--mantine-spacing-sm));
+}
+
+.head[data-tick='true'] .pencil {
+  order: 1;
+  margin-inline-start: auto;
 }
 
 .head[data-tick='true'] .mark {
-  grid-area: mark;
+  order: 2;
 }
 
 .head[data-tick='true'] .note {
-  grid-area: note;
+  order: 3;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
+/* From 768 the name and the mark share the first line where there is room, the mark taking the next under a long name; on
+   a phone the name has its own line. The note and the tick stand under them at every width. */
+@media (--from-tablet) {
+  .head[data-tick='true']:has(.mark) .side:first-child {
+    display: flex;
+    flex: 1 0 calc(100% - var(--credo-press) - var(--mantine-spacing-sm));
+    flex-wrap: wrap;
+    max-width: calc(100% - var(--credo-press) - var(--mantine-spacing-sm));
+  }
+
+  .head[data-tick='true']:has(.mark) .name {
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+
+  /* A note never slips into what the first line has left beside the pencil. */
+  .head[data-tick='true']:has(.mark) .note {
+    flex-basis: auto;
+  }
+}
+
+/* The tick's words are never broken. */
 .head[data-tick='true'] .tick {
-  grid-area: tick;
-}
-
-/* The tick's column is as wide as its words, and the pencil shares it: it ends the line, not starts the column. */
-.head[data-tick='true'] .pencil {
-  grid-area: pencil;
-  justify-self: end;
+  order: 4;
+  margin-inline-start: auto;
+  white-space: nowrap;
 }

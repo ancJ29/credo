@@ -1,6 +1,7 @@
-import type { CustomField } from '@credo/shared';
+import { type CustomField, PICKS_REFUSED, type SetupList } from '@credo/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useCopy } from './copies';
-import type { ListKind } from './listSheet';
 import type { PageProps } from './page';
 
 const NONE: readonly CustomField[] = [];
@@ -14,11 +15,21 @@ const NONE: readonly CustomField[] = [];
  * that draws columns waits for nothing: they come when they come. A read held back for want of a
  * network counts as answered too: a record the device holds opens offline, and the fields come with the line.
  */
-export function useListFields(list: ListKind, page: PageProps) {
+export function useListFields(list: SetupList, page: PageProps) {
   const copy = useCopy('list-fields', page);
   return {
     fields: copy.data?.[list] ?? NONE,
     answered: copy.status !== 'loading' || copy.paused,
     version: copy.data?.version ?? '',
+    /** Reads the fields again after a first read that failed. */
+    reload: copy.reload,
   };
+}
+
+/** A save refused for cells by a field no longer picked on orders reads the fields again, so the form drops them. */
+export function useRereadOnRefused(detail: string | null) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (detail === PICKS_REFUSED) void client.invalidateQueries({ queryKey: ['list-fields'] });
+  }, [client, detail]);
 }

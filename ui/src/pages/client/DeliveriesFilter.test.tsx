@@ -205,7 +205,10 @@ describe('the delivery notes’ filter bar', () => {
     expect(await cards()).toEqual([NAM]);
     await user.clear(searchBox());
     await user.type(searchBox(), 'zzzz{Enter}');
-    expect(await screen.findByText(words.notesBar.noMatch)).toBeTruthy();
+    // a search alone says the words searched
+    expect(
+      await screen.findByText(words.staff.noMatchSearch.replace('{{q}}', 'zzzz')),
+    ).toBeTruthy();
   });
 
   it('keeps the days across a narrowing and the narrowing across a change of days, and an old `?day=` link opens with none', async () => {

@@ -353,7 +353,9 @@ describe('the import page', () => {
     expect(busy.getByText('3')).toBeTruthy();
     expect(busy.getByText(words.import.busy)).toBeTruthy();
     expect(busy.queryByText('Một')).toBeNull();
-    expect(busy.queryByText('Ba')).toBeNull();
+    // a row refused for good stands there too, with why
+    expect(busy.getByText('Ba')).toBeTruthy();
+    expect(busy.getByText(words.import.whyTaken)).toBeTruthy();
   });
 
   it('counts the rows the system was busy on among the rest, which Add the rest sends again: each then has its last answer alone, and one busy again is offered again', async () => {
@@ -866,7 +868,9 @@ describe('the import page', () => {
       await screen.findByRole('heading', { level: 2, name: words.forbidden.title }),
     ).toBeTruthy();
     expect(api.getStaffSetup).not.toHaveBeenCalled();
-    expect(within(screen.getByTestId('pc-only-page')).queryByText(words.import.title)).toBeNull();
+    // told so at every width: never that the page wants a computer
+    expect(screen.queryByTestId('pc-only-page')).toBeNull();
+    expect(screen.queryByText(words.import.title)).toBeNull();
   });
 });
 
@@ -1013,5 +1017,41 @@ describe('the import page below a PC’s width', () => {
     expect(
       within(await screen.findByTestId('pc-only-note')).getByText(wordsVi.import.pcOnly),
     ).toBeTruthy();
+  });
+});
+
+describe('a file with headings the import does not read', () => {
+  const read = async (extra: string[]) => {
+    openApp('/staff/import');
+    const columns = columnsOf(DEMO_STAFF_SETUP).map((column) => headingOf(column, 'en'));
+    const person = columns.map((_, at) => (at === 1 ? 'An' : ''));
+    await chooseAndRead(
+      new File(
+        [
+          csvOf([
+            [...columns, ...extra],
+            [...person, ...extra],
+          ]),
+        ],
+        'staff.csv',
+      ),
+    );
+    await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
+  };
+  const unread = (names: string) => words.import.unread.replace('{{names}}', names);
+
+  it('names each of a few', async () => {
+    await read(['Shoe size', 'Locker']);
+    expect(screen.getByText(unread('Shoe size, Locker'))).toBeTruthy();
+  });
+
+  it('names the first ten of more and says how many are left', async () => {
+    const extra = Array.from({ length: 12 }, (_, at) => `Extra ${at + 1}`);
+    await read(extra);
+    const said = [
+      extra.slice(0, 10).join(', '),
+      words.import.unreadMore.replace('{{count}}', '2'),
+    ].join(' ');
+    expect(screen.getByText(unread(said))).toBeTruthy();
   });
 });

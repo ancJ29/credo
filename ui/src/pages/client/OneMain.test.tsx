@@ -1,6 +1,6 @@
 import { addDays, type OrderDoc } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openApp, person, type Spied } from '../../../tests/open';
@@ -69,13 +69,11 @@ describe('one filled button a page: the order’s notices and day move', () => {
   ] as const)('an order %s, read by %s, draws at most one filled button', async (kind, person) => {
     openApp(`/orders/${order.id}`, { as: person, language: 'vi', override: as(kind) });
     await heading(order.number);
-    await screen.findByText(
-      kind === 'corrected' ? /^Đơn vừa được sửa lúc/ : words.orders.returning,
-    );
+    if (kind !== 'corrected') await screen.findByText(words.orders.returning);
     expect(filled().length).toBeLessThanOrEqual(1);
   });
 
-  it('the warehouse person who may only count stock gets "Đã nhận lại hàng" filled, and "Đã hiểu" beside it plain', async () => {
+  it('the warehouse person who may only count stock gets "Đã nhận lại hàng" filled', async () => {
     openApp(`/orders/${order.id}`, {
       as: WAREHOUSE,
       language: 'vi',
@@ -87,38 +85,36 @@ describe('one filled button a page: the order’s notices and day move', () => {
     await heading(order.number);
     await screen.findByText(words.orders.returning);
     expect(filled()).toEqual([words.orders.receivedBack]);
-    expect(screen.getByRole('button', { name: words.orders.seen })).toBeTruthy();
   });
 
-  it('an order put right alone has "Đã hiểu" filled for a person who has no other main act', async () => {
-    openApp(`/orders/${order.id}`, {
-      as: WAREHOUSE,
-      language: 'vi',
-      override: (spied, original) => {
-        as('corrected')(spied, original);
-        counter(spied);
-      },
-    });
+  it('an order put right alone keeps its next press filled, as before the correction', async () => {
+    const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
-    await screen.findByText(/^Đơn vừa được sửa lúc/);
-    expect(filled()).toEqual([words.orders.seen]);
+    await waitFor(() => expect(filled().length).toBe(1));
+    const before = filled();
+    drawn.unmount();
+
+    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', override: as('corrected') });
+    await heading(order.number);
+    await waitFor(() => expect(filled()).toEqual(before));
   });
 
-  it('the day move is plain beside the order’s other main act', async () => {
+  it('the day’s pencil adds no filled button to the page; its window has its own "Lưu"', async () => {
     openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
-    await pressMenuAct(user, words.orders.moveDay);
-    const box = await screen.findByLabelText<HTMLInputElement>(
+    const before = filled();
+    expect(before.length).toBeLessThanOrEqual(1);
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
+    const window_ = await screen.findByRole('dialog', { name: words.orders.moveDay });
+    const box = await within(window_).findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
-    const before = filled();
     typeDay(box, addDays(mine.day, 2));
-    const move = await screen.findByRole('button', { name: words.orders.moveDaySubmit });
-    expect(move.getAttribute('data-meaning')).toBe('other');
-    expect(filled()).toEqual(before);
-    expect(before.length).toBeLessThanOrEqual(1);
-    await user.click(move);
-    await waitFor(() => expect(filled().length).toBeLessThanOrEqual(1));
+    const save = within(window_).getByRole('button', { name: words.parts.save });
+    expect(filled()).toEqual([...before, words.parts.save]);
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(filled().length).toBeLessThanOrEqual(1);
   });
 
   it('while "Sửa lại đơn" is open, its "Lưu" is the page’s one filled button and the next move is plain', async () => {
@@ -137,7 +133,7 @@ describe('one filled button a page: the order’s notices and day move', () => {
 
   it('the send of an order with no delivery is plain while the form is open, and filled again once it closes', async () => {
     const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
-    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
+    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', confirmed: true });
     await heading(unsent.number);
     await waitFor(() => expect(filled()).toContain(words.orders.sendAgain));
     await pressMenuAct(user, words.orders.correct);
@@ -157,7 +153,9 @@ describe('one filled button a page: the order’s notices and day move', () => {
       tung.permissions = was;
     });
 
-    it('has "Mở để giao hàng" filled, and plain while the form is open', async () => {
+    it('has "Mở để giao hàng" filled, and not drawn while the form is open', async () => {
+      // a tablet: a PC is offered no way to the driver's page
+      atWidth('rows');
       openApp(`/orders/${order.id}`, { as: TUNG, language: 'vi' });
       await heading(order.number);
       const open = await screen.findByRole('link', { name: words.myDeliveries.open });
@@ -165,32 +163,11 @@ describe('one filled button a page: the order’s notices and day move', () => {
       await pressMenuAct(user, words.orders.correct);
       await screen.findByRole('button', { name: words.orders.correctSave });
       expect(filled()).toEqual([words.orders.correctSave]);
-      expect(open.getAttribute('data-meaning')).toBe('other');
-    });
-  });
+      expect(screen.queryByRole('link', { name: words.myDeliveries.open })).toBeNull();
 
-  it('the driver’s page draws "Đã hiểu" plain above the one filled photo press', async () => {
-    openApp(`/my-deliveries/${mine.id}`, {
-      as: TUNG,
-      language: 'vi',
-      override: (spied, original) =>
-        spied.deliveriesCopy.mockImplementation(async (day, version) => {
-          const read = await original.deliveriesCopy(day, version);
-          if (!read.changed) return read;
-          const records = read.data.records.map((doc) =>
-            doc.record.id === mine.id
-              ? { ...doc, record: { ...doc.record, corrected: mark } }
-              : doc,
-          );
-          return { ...read, data: { ...read.data, records } };
-        }),
+      await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
+      const back = await screen.findByRole('link', { name: words.myDeliveries.open });
+      expect(back.getAttribute('data-meaning')).toBe('main');
     });
-    await screen.findByText(/^Đơn vừa được sửa lúc/);
-    // the driver's page draws its presses in its bottom bar, whose filled one is the tone "main" (not the shared data-meaning)
-    expect(
-      [...document.querySelectorAll('[data-tone="main"]')].map((one) => one.textContent),
-    ).toEqual([words.myDeliveries.deliver]);
-    expect(filled()).toEqual([]);
-    expect(screen.getByRole('button', { name: words.orders.seen })).toBeTruthy();
   });
 });
