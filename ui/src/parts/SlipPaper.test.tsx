@@ -1,5 +1,5 @@
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
@@ -40,5 +40,44 @@ describe('the paper slip', () => {
     expect(screen.getByText(new RegExp(`^${words.orders.collectTotal}: `))).toBeTruthy();
     expect(screen.getByText(words.slip.giver)).toBeTruthy();
     expect(screen.getByText(words.slip.receiver)).toBeTruthy();
+  });
+
+  it('heads it with the shop as far as it is set, names the picks, and drops a logo that fails', () => {
+    const slip = slipOf(note, {
+      fields: { order: [], note: [] },
+      codeOf: (line) => line.code,
+      language: 'vi',
+      prices: true,
+      collects: true,
+    });
+    const drawn = draw(
+      <SlipPaper
+        shop={{
+          name: 'Shop',
+          logo: 'data:,',
+          address: '1 Lê Lợi',
+          phone: '0907500001',
+          language: 'vi',
+        }}
+        slips={[
+          {
+            ...slip,
+            total: 5000,
+            collect: 0,
+            lines: [{ ...slip.lines[0], picks: ['Màu: đỏ'] }],
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('1 Lê Lợi')).toBeTruthy();
+    expect(screen.getByText('Màu: đỏ')).toBeTruthy();
+    expect(
+      screen.getByText(`${words.orders.collectTotal}: ${words.myDeliveries.noCollect}`),
+    ).toBeTruthy();
+    expect(screen.getByText(words.orders.money.replace('{{amount}}', number(5000)))).toBeTruthy();
+    fireEvent.error(drawn.container.querySelector('img')!);
+    expect(drawn.container.querySelector('img')).toBeNull();
+    expect(screen.getByText('Shop')).toBeTruthy();
   });
 });

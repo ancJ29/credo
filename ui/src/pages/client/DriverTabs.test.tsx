@@ -1,4 +1,5 @@
-import { DEMO_DELIVERIES } from '@credo/shared/demo';
+import { addDays } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -43,6 +44,33 @@ describe('the driver’s tabs on a phone', () => {
       ]),
     );
     expect(screen.getAllByRole('tablist')).toHaveLength(1);
+  });
+});
+
+describe('the driver’s list of a company with a shop’s place', () => {
+  it('heads a later day by its own date, not “later”, since a round is one day’s', async () => {
+    atWidth('phone');
+    const day = addDays(DEMO_TODAY, 3);
+    const waiting = DEMO_DELIVERIES.find(
+      (one) => one.driver.code === TUNG && one.state === 'waiting',
+    )!;
+    openApp('/my-deliveries', {
+      as: TUNG,
+      language: 'vi',
+      override: (spied, original) => {
+        holdRequests(spied, [{ ...waiting, day }]);
+        spied.getConfig.mockImplementation(async () => {
+          const read = await original.getConfig();
+          const shopPlace = { address: 'Shop', lat: 10, lng: 106 };
+          return { ...read, config: { ...read.config, shopPlace } };
+        });
+      },
+    });
+
+    const date = new RegExp(`${day.slice(8)}/${day.slice(5, 7)}`);
+    await waitFor(() => expect(screen.getByRole('heading', { name: date, level: 3 })).toBeTruthy());
+    expect(screen.queryByText(words.myDeliveries.later)).toBeNull();
+    expect(cards()).toHaveLength(1);
   });
 });
 
