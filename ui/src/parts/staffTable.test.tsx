@@ -149,6 +149,20 @@ describe('the staff table’s columns, declared once', () => {
     expect(none.map(({ width }) => width)).toEqual(Array(4).fill(ownColumnWidth(1)));
   });
 
+  it('a company’s own column starts at the room its kind of value needs, a day drawn whole', () => {
+    const fields = (['date', 'choices', 'words', 'text'] as const).map((kind) => ({
+      key: kind,
+      label: { vi: kind, en: kind },
+      kind,
+      options: [],
+      inList: true,
+    }));
+    const columns = tableOf(root, { ...DEMO_STAFF_SETUP, customFields: fields }).columns;
+    const own = fields.map(({ key }) => columns.find((one) => one.key === `field-${key}`)!);
+    expect(own.map(({ fit }) => fit)).toEqual([110, 180, 180, 140]);
+    expect(own.map(({ whole }) => whole)).toEqual([true, false, false, false]);
+  });
+
   it('every column but the phones, the department and the own fields’ is a giving one cut with its whole text on hover; the phones stay on one line', () => {
     const find = (key: string) => tableOf().columns.find((column) => column.key === key)!;
     expect(find('phone').oneLine).toBe(true);

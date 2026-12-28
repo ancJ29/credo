@@ -12,10 +12,21 @@ import { newId } from '../../ids';
 const POINT = { lat: 10.5, lng: 106.5 };
 // the map's own window is another test's matter: a press answers it
 vi.mock('../../parts/PinWindow', () => ({
-  PinWindow: ({ onDone }: { onDone: (point: { lat: number; lng: number }) => void }) => (
-    <button type="button" onClick={() => onDone({ lat: 10.5, lng: 106.5 })}>
-      pin-done
-    </button>
+  PinWindow: ({
+    onDone,
+    onClose,
+  }: {
+    onDone: (point: { lat: number; lng: number }) => void;
+    onClose: () => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => onDone({ lat: 10.5, lng: 106.5 })}>
+        pin-done
+      </button>
+      <button type="button" onClick={onClose}>
+        pin-close
+      </button>
+    </>
   ),
 }));
 
@@ -94,6 +105,22 @@ describe('the note’s pin kept for the customer', () => {
     expect(screen.queryByText(notKept)).toBeNull();
   });
 
+  it('writes nothing where the customer holds that point already', async () => {
+    const { api } = await open({ address: ADDRESS, ...POINT });
+    await screen.findByRole('button', { name: words.orders.requestActs });
+    expect(api.saveCustomer).not.toHaveBeenCalled();
+    expect(screen.queryByText(kept)).toBeNull();
+  });
+
+  it('says neither while the customer’s record is being saved', async () => {
+    const { api } = await open({ address: ADDRESS }, (spied) => {
+      spied.saveCustomer.mockImplementation(() => new Promise(() => {}));
+    });
+    await waitFor(() => expect(api.saveCustomer).toHaveBeenCalled());
+    expect(screen.queryByText(kept)).toBeNull();
+    expect(screen.queryByText(notKept)).toBeNull();
+  });
+
   it('writes nothing for a person who may not change customers', async () => {
     const { api } = await open({ address: ADDRESS }, (spied, original) => {
       spied.me.mockImplementation(async () => {
@@ -145,6 +172,14 @@ describe('the note’s pin kept for the customer', () => {
     });
     expect(await screen.findByText(notKept)).toBeTruthy();
     expect(api.saveCustomer).toHaveBeenCalledTimes(ATTEMPTS);
+  });
+
+  it('says it could not where the customers cannot be read, and writes none of them', async () => {
+    const { api } = await open({ address: ADDRESS }, (spied) => {
+      spied.customersCopy.mockRejectedValue(new Error('offline'));
+    });
+    expect(await screen.findByText(notKept)).toBeTruthy();
+    expect(api.saveCustomer).not.toHaveBeenCalled();
   });
 
   it('says it could not where the save fails', async () => {

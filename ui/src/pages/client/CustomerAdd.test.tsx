@@ -1,12 +1,15 @@
 import { DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+
+// no map is drawn here: the pin's window stays waiting for one
+vi.mock('../../mapDraw', () => ({ draw: () => new Promise(() => {}) }));
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -57,6 +60,23 @@ describe('a second address in the add window', () => {
     expect(extra['usualPlace']).toBe(place.id);
   });
 
+  it('is kept but not the usual one once unticked, and is gone once removed', async () => {
+    const { window, api } = await fromList(usual);
+    await user.type(box(window, words.lists.columns.name), 'Cô Ba');
+    await user.click(await window.findByRole('button', { name: words.places.add }));
+    await user.type(box(window, words.places.address), DEPOT);
+    await user.click(window.getByRole('button', { name: words.places.remove }));
+    expect(window.queryByRole('textbox', { name: starting(words.places.address) })).toBeNull();
+    await user.click(window.getByRole('button', { name: words.places.add }));
+    await user.type(box(window, words.places.address), DEPOT);
+    await user.click(window.getByRole('checkbox', { name: words.places.usual }));
+    await create(window);
+    await waitFor(() => expect(api.addCustomer).toHaveBeenCalled());
+    const { extra } = api.addCustomer.mock.calls[0][0];
+    expect(extra['addresses']).toMatchObject([{ address: DEPOT }]);
+    expect(extra).not.toHaveProperty('usualPlace');
+  });
+
   it('is dropped when empty, and a link alone is said at its box', async () => {
     const { window, api } = await fromList(usual);
     await user.type(box(window, words.lists.columns.name), 'Cô Ba');
@@ -71,6 +91,49 @@ describe('a second address in the add window', () => {
     await create(window);
     await waitFor(() => expect(api.addCustomer).toHaveBeenCalled());
     expect(api.addCustomer.mock.calls[0][0].extra).toEqual({});
+  });
+});
+
+describe('a second address of a company that pins', () => {
+  const pins = (spied: Spied, original: Api) =>
+    spied.getConfig.mockImplementation(async () => {
+      const read = await original.getConfig();
+      const shopPlace = { address: 'Kho', lat: 10, lng: 106 };
+      return { ...read, config: { ...read.config, usualPlaces: true, shopPlace } };
+    });
+  const LINK = 'https://maps.google.com/?q=10.5,106.5';
+
+  const typed = async () => {
+    const drawn = await fromList(pins);
+    const { window } = drawn;
+    await user.type(box(window, words.lists.columns.name), 'Cô Ba');
+    await user.click(await window.findByRole('button', { name: words.places.add }));
+    await user.type(box(window, words.places.address), DEPOT);
+    const [, second] = window.getAllByRole('button', { name: words.places.addLink });
+    await user.click(second);
+    await user.click(box(window, words.places.link));
+    await user.paste(LINK);
+    await window.findByText(words.pin.pinned);
+    return drawn;
+  };
+
+  it('is stored with the point of the link pasted for it', async () => {
+    const { window, api } = await typed();
+    await create(window);
+    await waitFor(() => expect(api.addCustomer).toHaveBeenCalled());
+    expect(api.addCustomer.mock.calls[0][0].extra['addresses']).toMatchObject([
+      { address: DEPOT, mapUrl: LINK, lat: 10.5, lng: 106.5 },
+    ]);
+  });
+
+  it('is stored with no point once the pin is taken off', async () => {
+    const { window, api } = await typed();
+    await user.click(window.getByRole('button', { name: words.pin.change }));
+    await user.click(await screen.findByRole('button', { name: words.pin.remove }));
+    await create(window);
+    await waitFor(() => expect(api.addCustomer).toHaveBeenCalled());
+    const [place] = api.addCustomer.mock.calls[0][0].extra['addresses'] as object[];
+    expect(place).not.toHaveProperty('lat');
   });
 });
 

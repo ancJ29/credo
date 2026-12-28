@@ -2,7 +2,10 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { optionsOf } from '../../tests/choose';
+import { pickRow, sheetOf } from '../../tests/pickSheet';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
+import { DICTIONARIES } from '../i18n';
 import { type Pickable, RecordPicker } from './RecordPicker';
 
 const user = userEvent.setup({ delay: null });
@@ -55,6 +58,45 @@ describe('a picker over a long list', () => {
 
   it('draws the first 50 alone for whoever may not add', async () => {
     expect(await optionsOf(user, drawn())).toHaveLength(50);
+  });
+});
+
+describe('a picker pressed on a phone', () => {
+  const held = (value: string) => {
+    atWidth('phone');
+    const onChange = vi.fn();
+    const onText = vi.fn();
+    draw(
+      <RecordPicker
+        label="Sản phẩm"
+        placeholder="Chọn"
+        records={RECORDS}
+        value={value}
+        onChange={onChange}
+        onText={onText}
+        noMatch="Không có"
+        clearable
+      />,
+      'vi',
+    );
+    return { onChange, onText };
+  };
+
+  it('changes nothing where the chosen row is pressed again, and takes another', async () => {
+    const { onChange } = held('id-0');
+    await pickRow(user, 'Sản phẩm', /VT-001/);
+    expect(onChange).not.toHaveBeenCalled();
+    await pickRow(user, 'Sản phẩm', /VT-002/);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('id-1');
+  });
+
+  it('lets the choice go by its cross', async () => {
+    const { onChange, onText } = held('id-0');
+    await user.click(screen.getByRole('button', { name: DICTIONARIES.vi.parts.unpick }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('');
+    expect(onText).toHaveBeenLastCalledWith('');
+    await user.click(screen.getByRole('button', { name: /Sản phẩm/ }));
+    expect(await sheetOf('Sản phẩm')).toBeTruthy();
   });
 });
 
