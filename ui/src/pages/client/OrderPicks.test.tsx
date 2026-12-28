@@ -444,6 +444,64 @@ describe('a give by size and colour when the order moves under it', () => {
   });
 });
 
+describe('a give’s grid over a line that leaves the order', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('closes with the line, the give’s window staying', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const order = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+    let gone = false;
+    atWidth('wide');
+    openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: linesOf(order, (held) => (gone ? [] : [pickedLine(held[0], [cell('M', 10)])])),
+    });
+    await screen.findByRole('heading', { level: 2, name: new RegExp(order.number) });
+    await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
+    await user.click(await screen.findByRole('button', { name: /^Sửa size, màu: / }));
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2));
+    gone = true;
+    checkAgain();
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+  });
+});
+
+describe('a give’s picked cell that names no colour', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is named by its size alone where less of it is left than was picked', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const order = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+    let left = 10;
+    // picked before the colours were: the cell says its size only
+    const sizeOnly = () => ({ of: { size: 'M' }, quantity: left }) as ReturnType<typeof cell>;
+    atWidth('wide');
+    openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: linesOf(order, (held) => [pickedLine(held[0], [sizeOnly()])]),
+    });
+    await screen.findByRole('heading', { level: 2, name: new RegExp(order.number) });
+    await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
+    await user.click(await screen.findByRole('button', { name: /^Sửa size, màu: / }));
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2));
+    await user.click(
+      within(screen.getAllByRole('dialog')[1]).getByRole('button', { name: /^Xong/ }),
+    );
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+    left = 3;
+    checkAgain();
+    expect(await screen.findByText('M: chỉ còn 3')).toBeTruthy();
+  });
+});
+
 describe('a product picked meanwhile, chosen in the box that adds', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -599,6 +657,17 @@ describe('a confirmed order’s correction with sizes', () => {
       },
     });
     await start();
+    const free = DEMO_PRODUCTS.find(
+      (one) => !order.lines.some((line) => line.productId === one.id),
+    )!;
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.orders.product }),
+      named(free.name),
+    );
+    await press(words.parts.cancel);
+    await closed();
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
     await user.click(save());
     expect(await screen.findByText(words.orders.picksRefused)).toBeTruthy();
     await waitFor(() =>
@@ -606,8 +675,117 @@ describe('a confirmed order’s correction with sizes', () => {
     );
     await user.click(save());
     await waitFor(() => expect(drawn.api.correctOrder).toHaveBeenCalledTimes(2));
-    const [sent] = drawn.api.correctOrder.mock.calls[1][1].lines;
+    const [sent, plain] = drawn.api.correctOrder.mock.calls[1][1].lines;
     expect([sent.quantity, sent.cells]).toEqual([77, undefined]);
+    expect(plain).toEqual({ productId: free.id, quantity: 1 });
+  });
+
+  const freeProduct = () =>
+    DEMO_PRODUCTS.find((one) => !order.lines.some((line) => line.productId === one.id))!;
+  const addBox = () =>
+    screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product });
+  const route = (kv: ReturnType<typeof memory>, override = ticked) => {
+    atWidth('wide');
+    return openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: kv,
+      override,
+    });
+  };
+
+  it('a product added through its grid is a line, and the box that adds is empty again', async () => {
+    route(memory());
+    await start();
+    const free = freeProduct();
+    await choose(user, addBox(), named(free.name));
+    await user.type(await figure('Đen, M'), '4');
+    await press(/^Thêm vào đơn/);
+    await closed();
+    expect(addBox().value).toBe('');
+    expect(screen.getByRole('group', { name: new RegExp(`^${free.code} · `) })).toBeTruthy();
+    // and another chosen, then typed over, is no line in hand
+    const other = DEMO_PRODUCTS.filter(
+      (one) => !order.lines.some((line) => line.productId === one.id),
+    )[1];
+    await choose(user, addBox(), named(other.name));
+    await press(words.parts.cancel);
+    await closed();
+    await user.type(addBox(), 'x');
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: words.orders.addLine }).disabled,
+    ).toBe(true);
+    // the line's figures are put right through its grid again
+    await user.click(screen.getAllByRole('button', { name: /^Sửa size, màu: / })[0]);
+    expect((await figure('Đen, M')).value).toBe('77');
+  });
+
+  it('a grid left half typed comes back open with its figures', async () => {
+    const kv = memory();
+    const first = route(kv);
+    await screen.findByRole('heading', { level: 2, name: new RegExp(order.number) });
+    await pressMenuAct(user, words.orders.correct);
+    await user.click((await screen.findAllByRole('button', { name: /^Chọn size, màu: / }))[0]);
+    await user.type(await figure('Đen, M'), '6');
+    await waitFor(() => expect([...kv.held.values()].join()).toContain('"grid"'));
+    first.unmount();
+
+    route(kv);
+    await user.click(await screen.findByRole('button', { name: words.orders.editGoOn }));
+    expect((await figure('Đen, M')).value).toBe('6');
+  });
+
+  it('a kept one keeps its sizes where the products’ fields could not be read', async () => {
+    const kv = memory();
+    const first = route(kv);
+    await start();
+    await waitFor(() => expect([...kv.held.values()].join()).toContain('"cells"'));
+    first.unmount();
+
+    const drawn = route(kv, (api, original) => {
+      ticked(api, original);
+      api.listFieldsCopy.mockImplementation(() =>
+        Promise.reject(new ApiError(503, false, null, null)),
+      );
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.editGoOn }));
+    await screen.findByRole('heading', { name: words.orders.correct });
+    await user.click(save());
+    await waitFor(() => expect(drawn.api.correctOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.correctOrder.mock.calls[0][1].lines[0].cells).toEqual([
+      { of: { size: 'M', colour: 'Đen' }, quantity: 77 },
+    ]);
+  });
+
+  it('a line typed in comes back though its product has since been deleted, said as none', async () => {
+    const kv = memory();
+    const first = route(kv);
+    await screen.findByRole('heading', { level: 2, name: new RegExp(order.number) });
+    await pressMenuAct(user, words.orders.correct);
+    const free = freeProduct();
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.orders.product }),
+      named(free.name),
+    );
+    await press(words.parts.cancel);
+    await closed();
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    await waitFor(() => expect([...kv.held.values()].join()).toContain(free.id));
+    first.unmount();
+
+    route(kv, (api, original) => {
+      ticked(api, original);
+      const answer = api.productsCopy.getMockImplementation()!;
+      api.productsCopy.mockImplementation(async (version) => {
+        const read = await answer(version);
+        if (read.changed)
+          read.data.records = read.data.records.filter(({ record }) => record.id !== free.id);
+        return read;
+      });
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.editGoOn }));
+    expect(await screen.findByRole('group', { name: words.orders.movedNone })).toBeTruthy();
   });
 
   it('a kept one opens though the products could not be read', async () => {

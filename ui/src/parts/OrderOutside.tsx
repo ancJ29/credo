@@ -186,12 +186,8 @@ function MendDialog({
       acts={{
         main: {
           label: t('parts.save'),
-          // the box's Enter submits the window, whatever the press says
-          onClick: () => {
-            if (offered) {
-              onSave({ how: 'carrier', carrier, ...(code === '' ? {} : { code }) });
-            }
-          },
+          // the press is off where nothing is offered, and so is Enter in the box: the form's submit press is it
+          onClick: () => onSave({ how: 'carrier', carrier, ...(code === '' ? {} : { code }) }),
           busy,
           disabled: !offered,
         },
@@ -346,24 +342,24 @@ export function useOutside(
   };
   const offered =
     (ways.counter || ways.carrier) && doc !== null && mayGoOutside(doc.record) ? doc : null;
-  const awaiting =
-    doc !== null && awaitsOutside(doc.record) && presses.may({ press: 'outsideDone' }) ? doc : null;
+  // the order while it waits for its carrier's delivery, with what it was sent with
+  const sent =
+    doc !== null && awaitsOutside(doc.record) && doc.record.outside?.how === 'carrier'
+      ? { doc, outside: doc.record.outside }
+      : null;
+  const awaiting = sent && presses.may({ press: 'outsideDone' }) ? sent : null;
   // who the list of the note's "delivered" names marks a waiting note delivered, in its driver's place
   const byOffice =
     doc !== null && awaitsOffice(doc.record) && presses.may({ press: 'delivered' }) ? doc : null;
   const mendable =
-    doc !== null &&
-    awaitsOutside(doc.record) &&
-    presses.may({ press: 'outside', how: 'carrier' }, doc.record)
-      ? doc
-      : null;
+    sent && presses.may({ press: 'outside', how: 'carrier' }, sent.doc.record) ? sent : null;
   const read = ({ v, record: { outside } }: OrderDoc) => ({
     v,
     values:
       outside?.how === 'carrier' ? { carrier: outside.carrier, code: outside.code ?? '' } : {},
   });
   const opened = useOpenedOn(
-    mending && mendable ? read(mendable) : null,
+    mending && mendable ? read(mendable.doc) : null,
     mending ? [mending.field] : [],
   );
   const forbidden = t(presses.on ? 'orders.pressForbidden' : 'orders.outsideForbidden');
@@ -384,10 +380,9 @@ export function useOutside(
   const finish = awaiting
     ? {
         line: t('orders.doneByCarrier', {
-          carrier:
-            awaiting.record.outside?.how === 'carrier' ? awaiting.record.outside.carrier : '',
+          carrier: awaiting.outside.carrier,
         }),
-        run: () => page.api.outsideDelivered(awaiting.record.id, { version: awaiting.v }),
+        run: () => page.api.outsideDelivered(awaiting.doc.record.id, { version: awaiting.doc.v }),
       }
     : byOffice
       ? {
@@ -395,7 +390,7 @@ export function useOutside(
           run: () => page.api.markDelivered(byOffice.record.id, { version: byOffice.v }),
         }
       : undefined;
-  const asked = finish && (awaiting ?? byOffice);
+  const asked = finish && (awaiting?.doc ?? byOffice);
   return {
     /** A window is open over the order. */
     open: Boolean((confirming && finish) || (mending && mendable) || (asking && offered)),
@@ -421,11 +416,7 @@ export function useOutside(
     mend: mendable
       ? (field: Mending['field']) => {
           mender.clear();
-          const outside = mendable.record.outside;
-          setMending({
-            field,
-            value: outside?.how === 'carrier' ? (outside[field] ?? '') : '',
-          });
+          setMending({ field, value: mendable.outside[field] ?? '' });
         }
       : undefined,
     dialog: (
@@ -463,9 +454,9 @@ export function useOutside(
             }}
           />
         )}
-        {mending && mendable?.record.outside?.how === 'carrier' && (
+        {mending && mendable && (
           <MendDialog
-            outside={mendable.record.outside}
+            outside={mendable.outside}
             mending={mending}
             busy={mender.busy}
             outcome={mender.outcome}
@@ -473,7 +464,9 @@ export function useOutside(
             onType={(value) => setMending({ ...mending, value })}
             onSave={(outside) =>
               void mender
-                .run(() => page.api.mendCarrier(mendable.record.id, { version: opened.v, outside }))
+                .run(() =>
+                  page.api.mendCarrier(mendable.doc.record.id, { version: opened.v, outside }),
+                )
                 .then((done) => {
                   if (!done) return;
                   setMending(null);

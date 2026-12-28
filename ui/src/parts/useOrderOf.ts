@@ -97,9 +97,10 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   // person's hand. A step's message goes when the order does (a new version with no window open); what a
   // person chose and typed goes only when its window closes or its give goes through, never by a version.
   const steps = useSteps(presses.page, onDoc);
-  // The give opens on the planned day; where the company counts what it owes, on the last day said. One passed is
-  // refused by the give's own choice, which then opens on today.
-  const planned = doc ? (page.owedLate ? owedDayOf(doc.record) : doc.record.deliverOn) : undefined;
+  // The give opens on the planned day; where the company counts what it owes, on the last day said, and on today once
+  // that day has passed, so that a note is not late as it is made.
+  const said = doc && (page.owedLate ? owedDayOf(doc.record) : doc.record.deliverOn);
+  const planned = page.owedLate && said && said < page.today() ? page.today() : (said ?? undefined);
   const choice = useSendChoice(page, doc ? orderDayOf(doc.record) : '', planned);
   const stepsOf = doc && asking === null ? `${doc.record.id}:${doc.v}` : '';
   const [stepsFor, setStepsFor] = useState(stepsOf);
@@ -128,15 +129,17 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const outside = useOutside(page, doc, (saved) => putOrder(client, saved), onTheirs);
   // The status rows are drawn again with each version, but never under an open window, whose words would go.
   const [rowsAt, setRowsAt] = useState(doc?.v ?? '');
-  if (asking === null && !outside.open && rowsAt !== (doc?.v ?? '')) setRowsAt(doc?.v ?? '');
+  const version = doc?.v ?? '';
+  if (asking === null && !outside.open && rowsAt !== version) setRowsAt(version);
   const ownFields = useListFields('orders', page).fields;
   const kept = useTypedEdit(page, id, editor);
   /** The draft's save. Refused because the order moved, it goes again by itself where nothing of the form changed;
    * else the copy takes theirs, and the form says what changed and waits for the press. */
   const save = (request: SaveOrderRequest, changed: string[]) => {
-    const drawn = doc?.v === request.version ? doc : null;
+    // the form follows every newer version as it lands (`useOrderFollow`), so what is sent is typed over this one
+    const drawn = doc!;
     const again = (theirs: OrderDoc) =>
-      drawn && theirs.record.state === 'draft'
+      theirs.record.state === 'draft'
         ? againOver(drawn, theirs, boxesOfRequest(request, drawn), (one) =>
             one.part === 'own' ? ownFields.some(({ key }) => key === one.id) : true,
           )
@@ -144,7 +147,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     void record.save<Extract<OrderResult, { kind: 'done' }>>(
       async () => {
         const first = await page.api.saveOrder(id, request);
-        const over = first.kind === 'conflict' && first.current ? again(first.current) : null;
+        const over = first.kind === 'conflict' ? again(first.current) : null;
         return over ? await page.api.saveOrder(id, { ...request, ...over }) : first;
       },
       // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
@@ -160,7 +163,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
           putDoc(client, dayCopy('orders', day), theirs);
           void copy.check();
           // said by the form, line by line, in place of the refusal
-          if (drawn && !again(theirs)) record.clear();
+          if (!again(theirs)) record.clear();
         },
       },
     );

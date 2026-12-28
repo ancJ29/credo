@@ -1,6 +1,8 @@
-import type { CustomField, OrderDoc, Product } from '@credo/shared';
+import type { CustomField, OrderCustomer, OrderDoc, Product } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  buyerOf,
+  dayRange,
   heldBy,
   joined,
   keptLines,
@@ -54,6 +56,22 @@ describe('the order form state', () => {
     expect(drawn[2]).not.toHaveProperty('amount');
     expect(pricedLines([{ productId: 'b', quantity: 1 }], [product('b', 4)], null)[0]?.price).toBe(
       4,
+    );
+  });
+
+  it('holds a walk-in buyer’s pin beside the address it was set on', () => {
+    const customer = {
+      walkIn: true,
+      name: 'An',
+      extra: { address: '9 Lê Lợi', lat: 10.5, lng: 106.5 },
+    } as unknown as OrderCustomer;
+    expect(buyerOf(customer).pin).toEqual({ lat: 10.5, lng: 106.5, address: '9 Lê Lợi' });
+  });
+
+  it('counts the delivery’s first day from the day made where the order’s day is emptied', () => {
+    const made = '2026-12-20';
+    expect(dayRange('orders.deliverDateRange', made, '', 'vi')).toEqual(
+      dayRange('orders.deliverDateRange', made, made, 'vi'),
     );
   });
 

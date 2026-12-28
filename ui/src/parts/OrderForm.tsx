@@ -713,7 +713,7 @@ function FormFields({
       {existing && (
         <OrderMoved
           changes={changes}
-          docs={[latest]}
+          docs={[existing.doc]}
           products={products}
           customers={customers}
           fields={fields}

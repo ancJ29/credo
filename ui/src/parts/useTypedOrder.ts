@@ -91,14 +91,12 @@ export function useTypedNew(page: PageProps, asked: string | null, fresh: string
     });
   }, [asked, fresh, store]);
   const latest = useRef<TypedDraft | null>(null);
-  const held = useRef(false);
   const over = useRef(false);
   const id = read?.id ?? fresh;
   const key: TypedKey = { form: 'new', id };
   const found = read?.found;
   const write = () => {
     if (!page.typed || over.current || !latest.current) return Promise.resolve();
-    held.current = true;
     return page.typed.write(key, {
       ...latest.current,
       ...(orderId.current === undefined ? {} : { orderId: orderId.current }),
@@ -122,8 +120,8 @@ export function useTypedNew(page: PageProps, asked: string | null, fresh: string
       if (differs) {
         void write();
         name();
-      } else if (held.current || found) {
-        held.current = false;
+      } else {
+        // back at the start: nothing of it is to be kept
         void page.typed?.remove(key);
       }
     },
@@ -140,7 +138,8 @@ export function useTypedNew(page: PageProps, asked: string | null, fresh: string
     },
     cancel: () => {
       over.current = true;
-      if (latest.current) void page.typed?.discard(key, latest.current);
+      // the form hands over its boxes at its first draw, before anything can press "Hủy"
+      void page.typed?.discard(key, latest.current!);
       void navigate('/orders', { state: { dropped: id } });
     },
   };
@@ -185,8 +184,8 @@ export function useTypedEdit(page: PageProps, id: string, may: boolean) {
 
 /** The boxes of a saved order as an edit is kept from them: every own field as its box would show it. */
 function typedBoxesOf(doc: OrderDoc, fields: readonly CustomField[], language: string): TypedBoxes {
-  const { extra, ...boxes } = boxesOf(doc);
-  return { ...boxes, own: ownTextsOf(language, fields, extra ?? {}) };
+  const { extra: _stored, ...boxes } = boxesOf(doc);
+  return { ...boxes, own: ownTextsOf(language, fields, doc.record.extra) };
 }
 
 /** An open edit kept at every change: `drawn` is the version the boxes stand on, none while no form is open. */
@@ -260,7 +259,7 @@ export function restoredEdit(
   const now = boxesOf(doc);
   return followOrder(
     formBoxes(from.boxes),
-    { ...now, extra: values(ownTextsOf(language, fields, now.extra ?? {}), language) },
+    { ...now, extra: values(ownTextsOf(language, fields, doc.record.extra), language) },
     formBoxes(found.boxes),
   );
 }
@@ -324,8 +323,16 @@ export function useFormStart({
     const boxes = restored
       ? {
           ...restored.boxes,
+          // a box left empty on a correction, the order now a draft whose form has no box a line: the line keeps
+          // the order's own quantity, and one the order does not hold counts as one, as the add row's empty box does
           lines: restored.boxes.lines.map((line) =>
-            line.quantity > 0 ? line : { ...line, quantity: 1 },
+            line.quantity > 0
+              ? line
+              : {
+                  ...line,
+                  quantity:
+                    linesOf(doc).find((one) => one.productId === line.productId)?.quantity ?? 1,
+                },
           ),
           own: found!.boxes.own,
         }

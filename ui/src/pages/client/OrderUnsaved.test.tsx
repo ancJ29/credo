@@ -1,7 +1,8 @@
 import { addDays, WRONG_DATE } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
@@ -114,6 +115,30 @@ describe('a new order typed and not saved', () => {
   });
 });
 
+/** The orders' list reached again with the address's state still naming an order let go, as after a reload. */
+function Again() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate('/orders', { state: { dropped: 'gone' } })}>
+      again
+    </button>
+  );
+}
+
+describe('the orders’ list after a reload that forgot what was let go', () => {
+  it('offers nothing back', async () => {
+    openApp('/orders', {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      beside: <Again />,
+    });
+    await user.click(screen.getByRole('button', { name: 'again' }));
+    await screen.findByRole('heading', { level: 2, name: words.nav.orders }, SLOW);
+    expect(screen.queryByText(words.orders.letGoDone)).toBeNull();
+  });
+});
+
 describe('what a new order keeps on the device', () => {
   const open = (kv: KeyValue, options: Parameters<typeof openApp>[1] = {}) =>
     openApp('/orders/new', {
@@ -168,6 +193,60 @@ describe('what a new order keeps on the device', () => {
     expect((await customerBox()).value).toBe('');
     expect((await noteBox()).value).toBe('ghi tạm');
     expect(screen.getByLabelText<HTMLInputElement>(words.orders.quantity).value).toBe('7');
+  });
+
+  it('keeps an order of which only "Đơn gấp" is left, loaded again', async () => {
+    const kv = memory();
+    const first = open(kv);
+    await user.type(await screen.findByRole('textbox', { name: words.orders.note }, SLOW), 'x');
+    await user.click(screen.getByRole('switch', { name: words.orders.urgentSwitch }));
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    const id = [...kv.held.keys()][0].split('|').at(-1)!;
+    first.unmount();
+
+    const again = openApp(`/orders/new?typed=${id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      plain: true,
+      heldStore: kv,
+    });
+    await user.clear(await screen.findByRole('textbox', { name: words.orders.note }, SLOW));
+    expect(
+      screen
+        .getByRole('switch', { name: words.orders.urgentSwitch })
+        .getAttribute('aria-checked') ??
+        String(
+          screen.getByRole<HTMLInputElement>('switch', { name: words.orders.urgentSwitch }).checked,
+        ),
+    ).toBe('true');
+    expect(kv.held.size).toBe(1);
+    again.unmount();
+  });
+
+  it('writes nothing again where a save let go by "Hủy" is refused afterwards', async () => {
+    const kv = memory();
+    let refuse!: () => void;
+    const drawn = open(kv, {
+      override: (spied) =>
+        spied.createOrder.mockImplementation(
+          () =>
+            new Promise((_done, fail) => {
+              refuse = () => fail(new ApiError(400, false, null, null));
+            }),
+        ),
+    });
+    await fill();
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce(), SLOW);
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(kv.held.size).toBe(0), SLOW);
+    // the refusal and what follows it run out inside the act
+    await act(async () => {
+      refuse();
+      await Promise.resolve();
+    });
+    expect(kv.held.size).toBe(0);
   });
 
   it('is offered under a walk-in buyer’s typed name', async () => {
