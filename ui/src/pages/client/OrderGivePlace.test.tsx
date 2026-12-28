@@ -287,6 +287,117 @@ describe('the give window’s address', () => {
   });
 });
 
+/** As `knowing`, the customer's record changed further by `change`, read once `before` is over. */
+const andRecord =
+  (
+    override: ReturnType<typeof knowing>,
+    change: (extra: Record<string, unknown>) => Record<string, unknown>,
+    before?: Promise<void>,
+  ) =>
+  (spied: Spied, original: Api) => {
+    override(spied, original);
+    const read = spied.customersCopy.getMockImplementation()!;
+    spied.customersCopy.mockImplementation(async (version) => {
+      await before;
+      const copy = await read(version);
+      if (!copy.changed) return copy;
+      const records = copy.data.records.map((doc: CustomerDoc) =>
+        doc.record.id === customerId
+          ? { ...doc, record: { ...doc.record, extra: change(doc.record.extra) } }
+          : doc,
+      );
+      return { ...copy, data: { ...copy.data, records } };
+    });
+  };
+
+describe('the give window’s usual address', () => {
+  /** A company that keeps a customer's usual address. */
+  const usualCompany = (override: ReturnType<typeof knowing>) => (spied: Spied, original: Api) => {
+    override(spied, original);
+    spied.getConfig.mockImplementation(async () => {
+      const read = await original.getConfig();
+      return { ...read, config: { ...read.config, usualPlaces: true } };
+    });
+  };
+
+  it('leads the list and is chosen, the give waiting for the customer’s record that says which it is', async () => {
+    const third = newId();
+    let answer!: () => void;
+    const answered = new Promise<void>((done) => (answer = done));
+    // with a shop's place too: nothing is taken from a record not read yet
+    const { drawn } = await opened(
+      usualCompany(
+        withShop(
+          andRecord(
+            knowing(OWN, [
+              { id: newId(), address: SECOND },
+              { id: third, address: THIRD },
+            ]),
+            (extra) => ({ ...extra, usualPlace: third }),
+            answered,
+          ),
+        ),
+      ),
+    );
+    expect(give()).toHaveProperty('disabled', true);
+    answer();
+    expect((await card(THIRD)).getAttribute('aria-checked')).toBe('true');
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(placeOf(drawn)).toEqual({ address: THIRD });
+  });
+});
+
+describe('the give window’s address the record holds apart from the order’s', () => {
+  it('offers the customer’s main address where the order went to another, and sends it when chosen', async () => {
+    const { drawn } = await opened(
+      andRecord(knowing(OWN, []), (extra) => ({ ...extra, address: SECOND })),
+    );
+    await user.click(await card(SECOND));
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(placeOf(drawn)).toEqual({ address: SECOND });
+  });
+
+  it('sends the order’s own map link with the point the record holds now', async () => {
+    const { drawn } = await opened(
+      withShop(knowing(OWN, [{ id: newId(), address: OWN, ...{ lat: 10.5, lng: 106.5 } }], MAP)),
+    );
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(placeOf(drawn)).toEqual({ address: OWN, mapUrl: MAP, lat: 10.5, lng: 106.5 });
+  });
+
+  it('sends a walk-in buyer’s unpinned address as the order’s own, there being no record to pin it by', async () => {
+    const walkIn = (spied: Spied, original: Api) =>
+      changeOrders(spied, original, (doc: OrderDoc) =>
+        doc.record.id === draft.id
+          ? {
+              ...doc,
+              record: {
+                ...doc.record,
+                customer: { walkIn: true, name: 'Anh Ba', extra: { address: OWN } },
+              },
+            }
+          : doc,
+      );
+    const { drawn } = await opened(withShop(walkIn));
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(placeOf(drawn)).toBeUndefined();
+  });
+
+  it('pins a typed address by the point its map link holds', async () => {
+    const { drawn, dialog } = await opened(withShop(knowing('', [])));
+    await user.type(await dialog.findByRole('textbox', { name: words.orders.placeText }), THIRD);
+    await user.type(dialog.getByRole('textbox', { name: words.orders.placeLink }), '10.5, 106.5');
+    await user.tab();
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(placeOf(drawn)).toMatchObject({ address: THIRD, lat: 10.5, lng: 106.5 });
+  });
+});
+
 describe('a chosen address while the customer’s addresses change', () => {
   afterEach(() => {
     vi.useRealTimers();

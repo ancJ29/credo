@@ -231,8 +231,9 @@ export function useSendBoxes(
     if (!box?.picked) return undefined;
     const { of, cells } = box.picked;
     const all = [...of.cells, ...(opened?.cells ?? [])];
-    const grid = pickGrid({}, productFields, language, opened ?? of, all, true);
-    return grid ? { box, grid, cells } : undefined;
+    // a picked line holds a cell at least (`picksSchema`), so there is a grid to draw
+    const grid = pickGrid({}, productFields, language, opened ?? of, all, true)!;
+    return { box, grid, cells };
   };
   const open = choice.picking && gridOf(choice.picking.productId, choice.picking.opened);
   const { day, onDriver, onDay, adding, added } = choice;

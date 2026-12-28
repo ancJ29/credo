@@ -417,6 +417,32 @@ describe('a give by size and colour when the order moves under it', () => {
   });
 });
 
+describe('a give’s grid over a line that leaves the order', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('closes with the line, the give’s window staying', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const order = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+    let gone = false;
+    atWidth('wide');
+    openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: linesOf(order, (held) => (gone ? [] : [pickedLine(held[0], [cell('M', 10)])])),
+    });
+    await screen.findByRole('heading', { level: 2, name: new RegExp(order.number) });
+    await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
+    await user.click(await screen.findByRole('button', { name: /^Sửa size, màu: / }));
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2));
+    gone = true;
+    checkAgain();
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+  });
+});
+
 describe('a product picked meanwhile, chosen in the box that adds', () => {
   afterEach(() => {
     vi.useRealTimers();
