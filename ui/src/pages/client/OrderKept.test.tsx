@@ -8,6 +8,7 @@ import { choose, named } from '../../../tests/choose';
 import { changeCodes } from '../../../tests/codes';
 import { changeRequests } from '../../../tests/deliveries';
 import { openApp, type Spied } from '../../../tests/open';
+import { pressBox } from '../../../tests/pickSheet';
 import { refusedWith } from '../../../tests/refused';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
@@ -143,7 +144,11 @@ describe('what a person chose or typed on an order stays when the window’s wid
     await chosen(at(unsent), {
       override: (spied) => spied.sendOrder.mockImplementation((...ask) => closed.sendOrder(...ask)),
     });
-    await user.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: words.orders.sendAgainSubmit,
+      }),
+    );
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.moveClosed);
   });
 
@@ -232,21 +237,21 @@ describe('what a person chose or typed on an order stays when the window’s wid
   it('opens the confirm’s dialog at a phone’s width with the driver and the day chosen wide', async () => {
     await chosen();
 
-    // the dialog is the page's: it is still open on a phone's width, with no press
+    // the dialog is the page's: it is still open on a phone's width, with no press; a phone's boxes are presses
     turnTo('phone');
 
-    expect(await driverBox()).toBeTruthy();
-    expect(shown()).toEqual(KEPT);
+    expect((await pressBox(words.orders.driver)).textContent).toBe(DRIVER);
+    expect((await pressBox(words.orders.sendDay)).textContent).toBe(boxDay(tomorrow));
+    expect(confirm().hasAttribute('disabled')).toBe(false);
   });
 
-  it('starts fresh after “show theirs”', async () => {
+  it('keeps what was chosen over “show theirs”', async () => {
     await chosen(at(draft), { cue: 'sendOrder:409' });
     await user.click(confirm());
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
-    expect(shown()).toEqual({ driver: '', day: boxDay(DEMO_TODAY), confirm: 'off' });
+    expect(shown()).toEqual(KEPT);
   });
 });
 
@@ -311,12 +316,25 @@ describe('an old order shows the codes of today, and the kept ones where today�
     },
   };
 
+  /** The order's quick view, which says the customer's code; the page says the goods' alone. */
+  const sheetOfSent = async () => {
+    await user.click(await screen.findByRole('link', { name: sent.number }));
+    return within(
+      await screen.findByRole('dialog', {
+        name: words.orders.orderTitle.replace('{{number}}', sent.number),
+      }),
+    );
+  };
+
   it('reads the customer’s and the goods’ code as they are now, never the ones written', async () => {
     atWidth('wide');
-    openApp(at(sent), { as: LAN, language: 'vi', ...moved });
+    const listed = openApp('/orders', { as: LAN, language: 'vi', ...moved });
+    const sheet = await sheetOfSent();
+    expect(await sheet.findByText(now.customer)).toBeTruthy();
+    expect(sheet.queryByText(sentBuyer.code)).toBeNull();
+    listed.unmount();
 
-    expect(await screen.findByText(now.customer)).toBeTruthy();
-    expect(screen.queryByText(sentBuyer.code)).toBeNull();
+    openApp(at(sent), { as: LAN, language: 'vi', ...moved });
     await openLines();
     expect(await screen.findByText(`${now.product} · ${product.name}`)).toBeTruthy();
     expect(screen.queryByText(`${product.code} · ${product.name}`)).toBeNull();
@@ -324,6 +342,18 @@ describe('an old order shows the codes of today, and the kept ones where today�
 
   it('draws the kept codes at once, while the lists are not held, and the names as written', async () => {
     atWidth('wide');
+    const listed = openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        mapped(spied, original);
+        spied.customersCopy.mockImplementation(() => new Promise(() => undefined));
+        spied.productsCopy.mockImplementation(() => new Promise(() => undefined));
+      },
+    });
+    expect((await sheetOfSent()).getByText(sentBuyer.code)).toBeTruthy();
+    listed.unmount();
+
     openApp(at(sent), {
       as: LAN,
       language: 'vi',
@@ -333,14 +363,24 @@ describe('an old order shows the codes of today, and the kept ones where today�
         spied.productsCopy.mockImplementation(() => new Promise(() => undefined));
       },
     });
-
-    expect(await screen.findByText(sentBuyer.code)).toBeTruthy();
     await openLines();
     expect(await screen.findByText(`${product.code} · ${product.name}`)).toBeTruthy();
   });
 
   it('keeps the written codes where a list cannot be read', async () => {
     atWidth('wide');
+    const listed = openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        mapped(spied, original);
+        spied.customersCopy.mockRejectedValue(new ApiError(500));
+        spied.productsCopy.mockRejectedValue(new ApiError(500));
+      },
+    });
+    expect((await sheetOfSent()).getByText(sentBuyer.code)).toBeTruthy();
+    listed.unmount();
+
     openApp(at(sent), {
       as: LAN,
       language: 'vi',
@@ -350,19 +390,16 @@ describe('an old order shows the codes of today, and the kept ones where today�
         spied.productsCopy.mockRejectedValue(new ApiError(500));
       },
     });
-
-    expect(await screen.findByText(sentBuyer.code)).toBeTruthy();
     await openLines();
     expect(await screen.findByText(`${product.code} · ${product.name}`)).toBeTruthy();
   });
 
   it('does not take the code of whoever holds a deleted customer’s old code now, but shows the one written', async () => {
     atWidth('wide');
-    openApp(at(sent), {
+    openApp('/orders', {
       as: LAN,
       language: 'vi',
       override: (spied, original) => {
-        mapped(spied, original);
         spied.customersCopy.mockImplementation(async (version) => {
           const read = await original.customersCopy(version);
           if (!read.changed) return read;
@@ -377,8 +414,8 @@ describe('an old order shows the codes of today, and the kept ones where today�
       },
     });
 
-    const shown = await screen.findAllByText(sentBuyer.code);
-    expect(shown).toHaveLength(1);
-    await waitFor(() => expect(screen.getAllByText(sentBuyer.name).length).toBeGreaterThan(0));
+    const sheet = await sheetOfSent();
+    expect(await sheet.findAllByText(sentBuyer.code)).toHaveLength(1);
+    await waitFor(() => expect(sheet.getAllByText(sentBuyer.name).length).toBeGreaterThan(0));
   });
 });
