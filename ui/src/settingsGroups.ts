@@ -29,6 +29,7 @@ import { paletteOfColour } from './design-system/palettes';
 import type { GroupPageProps } from './groupPage';
 import { LANGUAGE_NAMES } from './i18n';
 import type { PageProps } from './page';
+import { settingsAddress } from './settingsAddress';
 import { BrandingPage } from './parts/BrandingPage';
 import { FlowSettings } from './parts/FlowSettings';
 import { DeliverySettings, OrderSettings } from './parts/DocumentSetupPage';
@@ -271,9 +272,6 @@ export const SECTIONS = [
   { section: 'orders', word: 'settings.groupsOrders' },
   { section: 'products', word: 'settings.groupsProducts' },
 ] as const;
-
-/** The address of Settings, or of one group in it: the one place it is made. */
-export const settingsAddress = (id?: GroupId): string => (id ? `/settings/${id}` : '/settings');
 
 /** The group an address names, a trailing slash allowed, or `undefined` for none or an unknown one. */
 export const groupAt = (pathname: string): SettingsGroup | undefined =>

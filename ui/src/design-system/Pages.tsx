@@ -102,7 +102,7 @@ import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PricesAsk } from '../parts/PricesAsk';
 import { PricesPage, ReconcilePage, StockPage } from '../parts/PricesPage';
 import { SettingsLanding } from '../parts/SettingsLanding';
-import { settingsAddress } from '../settingsGroups';
+import { settingsAddress } from '../settingsAddress';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import {
   drawIcon,
