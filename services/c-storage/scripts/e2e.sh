@@ -16,7 +16,7 @@ WANT=4.2.0
 have="$(bru --version 2>/dev/null)" || have="none"
 if [[ "$have" != "$WANT" ]]; then
   echo "e2e: needs Bruno CLI $WANT on PATH, found $have:" >&2
-  echo "  npm install -g @usebruno/cli@$WANT" >&2
+  echo "  npm install -g --ignore-scripts @usebruno/cli@$WANT" >&2
   exit 2
 fi
 
