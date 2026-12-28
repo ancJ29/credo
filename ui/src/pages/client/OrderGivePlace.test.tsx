@@ -1,13 +1,15 @@
 import { type CustomerDoc, isWalkIn, type OrderDoc } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { focusManager } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import type { Api } from '../../api';
+import { CHECK_EVERY_MS } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 import { newId } from '../../ids';
 
@@ -238,5 +240,93 @@ describe('the give window’s address', () => {
 
     await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     expect(drawn.api.sendOrder.mock.calls[0]?.[1].driverNote).toBe('Đi cổng sau');
+  });
+});
+
+describe('a chosen address while the customer’s addresses change', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    focusManager.setFocused(undefined);
+  });
+
+  /** The customer's book as the colleague leaves it, brought in by the check of a minute later. */
+  const moving = async (own = OWN) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const book = [
+      { id: newId(), address: SECOND },
+      { id: newId(), address: THIRD },
+    ];
+    const at = [...book];
+    const shown = await opened((spied, original) => {
+      knowing(own, at)(spied, original);
+      spied.checkCopies.mockImplementation(async (held) => {
+        const reply = await original.checkCopies(
+          'customers' in held ? { ...held, customers: '' } : held,
+        );
+        const moved = reply.moved?.['customers'] as { data: { records: CustomerDoc[] } };
+        for (const { record } of moved?.data.records ?? [])
+          if (record.id === customerId) {
+            const { address: _gone, mapUrl: _link, addresses: _book, ...rest } = record.extra;
+            record.extra = { ...rest, ...(own === '' ? {} : { address: own }), addresses: [...at] };
+          }
+        return reply;
+      });
+    });
+    const becomes = async (next: typeof book, gone: string) => {
+      at.splice(0, at.length, ...next);
+      vi.setSystemTime(Date.now() + CHECK_EVERY_MS + 1000);
+      act(() => focusManager.setFocused(false));
+      act(() => focusManager.setFocused(true));
+      await waitFor(() =>
+        expect(screen.getByRole('dialog', { name: giveTitle }).textContent).not.toContain(gone),
+      );
+    };
+    return { ...shown, book, becomes };
+  };
+  const sent = (spied: Spied) =>
+    (spied.sendOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place;
+
+  it('stays chosen as another leaves the list', async () => {
+    const { drawn, book, becomes } = await moving();
+    await user.click(await card(THIRD));
+    await becomes([book[1]], SECOND);
+
+    expect((await card(THIRD)).getAttribute('aria-checked')).toBe('true');
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(sent(drawn.api)).toEqual({ address: THIRD });
+  });
+
+  it('gone, leaves none chosen: the give waits for a choice among those left', async () => {
+    const { drawn, book, becomes } = await moving();
+    await user.click(await card(THIRD));
+    await becomes([book[0]], THIRD);
+
+    expect((await card(OWN)).getAttribute('aria-checked')).toBe('false');
+    expect((await card(SECOND)).getAttribute('aria-checked')).toBe('false');
+    expect(give().hasAttribute('disabled')).toBe(true);
+    await user.click(await card(SECOND));
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(sent(drawn.api)).toEqual({ address: SECOND });
+  });
+
+  it('gone with one left, shows that one unchosen', async () => {
+    const { book, becomes } = await moving('');
+    await user.click(await card(THIRD));
+    await becomes([book[0]], THIRD);
+
+    expect((await card(SECOND)).getAttribute('aria-checked')).toBe('false');
+    expect(give().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('gone with none left, waits for one typed', async () => {
+    const { dialog, becomes } = await moving('');
+    await user.click(await card(THIRD));
+    await becomes([], THIRD);
+
+    expect(give().hasAttribute('disabled')).toBe(true);
+    await user.type(await dialog.findByRole('textbox', { name: words.orders.placeText }), OWN);
+    expect(give().hasAttribute('disabled')).toBe(false);
   });
 });
