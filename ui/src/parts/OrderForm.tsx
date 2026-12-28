@@ -616,7 +616,8 @@ function FormFields({
   const forward = useRef(0);
   const navigate = useNavigate();
   const goTo = (next: number) => {
-    const to = new URLSearchParams(params);
+    // named in the entry left and in the one pushed, typed or not: an entry without the name starts another visit
+    const to = new URLSearchParams(kept?.name() ?? params);
     to.set('step', String(next));
     setParams(to);
   };

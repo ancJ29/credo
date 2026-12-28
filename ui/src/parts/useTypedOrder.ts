@@ -67,6 +67,8 @@ export type TypedHandle = {
   done: () => void;
   /** "Hủy": off the device, and offered back on the orders' list. */
   cancel: () => void;
+  /** Names the form in the address's own entry; the address's words with the name, to go on with. */
+  name: () => URLSearchParams;
 };
 
 /** A new order's form on the device: `ready` once what the address named has been read, `id` the id the form is
@@ -102,13 +104,15 @@ export function useTypedNew(page: PageProps, asked: string | null, fresh: string
       ...(orderId.current === undefined ? {} : { orderId: orderId.current }),
     });
   };
-  /** The address names the form from its first change, so that a reload finds it. Written only where it does not,
-   * and never by an answer that comes later: it would call the page back. */
+  /** The address names the form from its first change, so that a reload finds it, and from the first stage left, so
+   * that a way back finds this visit. Written only where it does not, and never by an answer that comes later: it
+   * would call the page back. */
   const name = () => {
-    if (over.current || params.get(TYPED) === id) return;
     const next = new URLSearchParams(params);
+    if (over.current || params.get(TYPED) === id) return next;
     next.set(TYPED, id);
     setParams(next, { replace: true });
+    return next;
   };
   const handle: TypedHandle | undefined = store && {
     found,
@@ -129,6 +133,7 @@ export function useTypedNew(page: PageProps, asked: string | null, fresh: string
       name();
       await within(write());
     },
+    name,
     done: () => {
       over.current = true;
       void page.typed?.remove(key);
