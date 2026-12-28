@@ -645,6 +645,7 @@ export function SendForm({
           records={drivers.map((driver) => ({
             id: driver.id,
             name: driver.name,
+            code: driver.code,
             line: codeOrNotNamed(driver, t('staffNames.notNamed')),
             words: [driver.name, driver.code],
             phone: '',

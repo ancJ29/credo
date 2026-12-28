@@ -117,8 +117,9 @@ function PressedCarrier({
             </SheetPress>
           )}
           instead={
+            // the box has room above for its focus ring, which the sheet's header would cut
             typing === null ? undefined : (
-              <Stack gap="sm" px="md" pb="md">
+              <Stack gap="sm" px="md" pt="xs" pb="md">
                 <TextInput
                   ref={input}
                   aria-label={label}
