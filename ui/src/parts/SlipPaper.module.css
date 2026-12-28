@@ -40,8 +40,15 @@
   overflow-wrap: anywhere;
 }
 
+/* A rule that forces or holds a break is said by its old name too (`page-break-*`), for Safari. */
 .slip + .slip {
+  page-break-before: always;
   break-before: page;
+}
+
+/* a phone or a number is never broken; the name beside it wraps instead */
+.whole {
+  white-space: nowrap;
 }
 
 .shop {
@@ -108,11 +115,20 @@
 }
 
 .lines tr {
+  page-break-inside: avoid;
   break-inside: avoid;
 }
 
+/* the row number whole, however many digits */
 .lines .at {
   width: 6mm;
+  white-space: nowrap;
+}
+
+/* a colour's line that wraps is set in, so that each colour reads as one */
+.pick {
+  padding-left: 4mm;
+  text-indent: -4mm;
 }
 
 /* a number and its unit never part */
@@ -129,8 +145,33 @@
 
 /* the quantities are what the reader counts */
 .lines .quantity,
-.lines .sum td {
+.total {
   font-weight: var(--credo-weight-title);
+}
+
+/* Held whole by both browsers (`break-inside`). Chrome also brings the last goods row along
+   (`break-before: avoid`); Safari does not, and there the number in the total says whose page it is. */
+.end {
+  page-break-inside: avoid;
+  break-inside: avoid;
+  page-break-before: avoid;
+  break-before: avoid;
+}
+
+/* the table's last row, drawn outside it so that it can stay with the signatures */
+.total {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  padding: 1mm 1.5mm;
+  border: 0.5pt solid;
+  border-top: 0;
+}
+
+.sums {
+  display: flex;
+  gap: 6mm;
+  text-align: right;
 }
 
 .collect {
@@ -142,7 +183,6 @@
   display: flex;
   margin-top: 5mm;
   padding-bottom: 20mm;
-  break-inside: avoid;
   text-align: center;
 }
 
