@@ -180,7 +180,9 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 12. Refusing it asks first.
   await open(page, language, { path: '/operator/clients', operator: true });
+  // the one act of a waiting row's menu is a press of its own
   await recordAct(page, words.person.moreActs, 'Sơn Hà Vật Liệu', words.operator.refuse, {
+    quick: true,
     exact: false,
   });
   await expect(
@@ -227,9 +229,8 @@ async function walk(page: Page, language: Language, width: number) {
   // 22. A company's settings file: the download is named for the company and reads back as its settings,
   // byte for byte; below the PC's width the import is a one-line note.
   await open(page, language, { path: '/operator/clients/demo/settings-file', operator: true });
-  // on a phone both sections are closed folds
+  // on a phone the copy's section is a closed fold; the import's is open, its one line
   await unfold(page, words.settings.file.copyTitle);
-  await unfold(page, words.settings.file.importTitle);
   const download = page.waitForEvent('download');
   await press(words.settings.file.download);
   const file = await download;
@@ -315,7 +316,7 @@ async function walk(page: Page, language: Language, width: number) {
     words.settings.group.stock.name,
     words.settings.group.flow.name,
   ]) {
-    await expect(page.getByRole('checkbox', { name: group })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: group, exact: true })).toBeChecked();
   }
   await at('op-28-settings-shown');
 

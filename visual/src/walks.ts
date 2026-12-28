@@ -1016,7 +1016,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients',
           operator: true,
-          steps: [{ press: 'person.moreActs' }, { press: 'operator.refuse' }],
+          steps: [{ press: 'operator.refuse' }],
         },
         sentence: {
           en: 'Refusing a waiting company asks first',

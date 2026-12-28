@@ -16,6 +16,9 @@ import { expect } from 'vitest';
 import { resolveDrawn, WALKS } from './walks';
 import { readWords } from './words';
 
+/** The minute the fake stamps a scene's delivery with (the data set's day at ten, UTC), as the machine that draws it reads its own zone: 17:00 in Vietnam, 10:00 on a runner. */
+const STORY_MINUTE = new Date(`${DEMO_TODAY}T10:00:00Z`).toTimeString().slice(0, 5);
+
 /** A key with no words shows as the key: a dotted name that starts with a group, bar a file name. */
 const KEY = new RegExp(
   `(?<![A-Za-z_.])(${Object.keys(DICTIONARIES.en).join('|')})(?!\\.(?:xlsx|csv)\\b)(\\.[a-z][A-Za-z0-9_]*)+`,
@@ -205,7 +208,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string | 
   // the line beside the badge: the story clock's minute and day
   'driver-deliveries:driver-4-delivered': (w) =>
     `main: ${w.orders.deliveredAt
-      .replace('{{time}}', '17:00')
+      .replace('{{time}}', STORY_MINUTE)
       .replace('{{day}}', w === DICTIONARIES.vi ? '04/11/2026' : '4 Nov 2026')}`,
   // the failure is an alert with its title and its text; the service answered, so the network is not named
   'driver-deliveries:driver-5-send-failed': (w) => `alert: ${w.myDeliveries.unsentAgain}`,

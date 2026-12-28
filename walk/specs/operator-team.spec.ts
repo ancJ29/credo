@@ -95,7 +95,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 4. A new link for the active colleague, asked in a confirm over the list, shown once. The stack's is minted, so masked.
   await open(page, language, LIST);
   await askFor(words.team.replaceLink);
-  await expect(title(fill(words.team.linkTitle))).toBeVisible();
+  await expect(title(fill(words.team.replaceTitle))).toBeVisible();
   await press(words.team.linkMake);
   await expect(title(words.team.linkMadeTitle)).toBeVisible();
   await at('tm-4-link', [page.getByRole('textbox', { name: exactly(words.team.link) })]);

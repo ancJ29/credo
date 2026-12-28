@@ -1017,7 +1017,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     const switchOf = page.getByRole('switch', {
       name: words.staff.switchFor.replace('{{name}}', 'Đặng Hoài Nam'),
     });
-    await switchOf.click();
+    // pressed on its label, which holds the drawn track: the track lies over the unseen input
+    await switchOf.locator('..').click();
     await expect(
       page
         .getByRole('dialog')

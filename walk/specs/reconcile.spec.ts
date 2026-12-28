@@ -172,8 +172,9 @@ async function walk(page: Page, language: Language, width: number) {
   const asked = async (opening: Opening) => {
     const client = await typed(opening);
     await press(words.reconcile.close);
+    // the question and the day's line under it are one heading, which names the dialog
     await expect(
-      page.getByText(words.reconcile.closeAsk.replace('{{name}}', driver.name), { exact: true }),
+      page.getByRole('dialog', { name: words.reconcile.closeAsk.replace('{{name}}', driver.name) }),
     ).toBeVisible();
     return client;
   };
@@ -266,11 +267,12 @@ async function walk(page: Page, language: Language, width: number) {
   await at('reconcile-8-failed');
   await page.unroute('**/api/reconciliations/*/*/close');
 
-  // 9. A week's requests, by day: each names its driver, and there is no cash to bring back and no close. A phone draws
-  // the driver in each row's line, from 768 a column of each day's table.
+  // 9. A week's requests, by day: each names its driver, and there is no cash to bring back and no close. A phone and a
+  // tablet draw rows with the driver in each, a PC a column of each day's table.
   await open(page, language, { path: `/deliveries?day=${WEEK_START}&to=${DEMO_TODAY}` });
-  await (width < WIDTHS.tablet
-    ? expect(page.getByText(driver.name).first()).toBeVisible()
+  await (width < WIDTHS.pc
+    ? // the driver filter's closed list holds the name too, ahead of the rows
+      expect(page.getByText(driver.name).filter({ visible: true }).first()).toBeVisible()
     : expect(
         page.getByRole('columnheader', { name: words.orders.driver, exact: true }).first(),
       ).toBeVisible());
