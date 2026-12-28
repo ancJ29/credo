@@ -369,4 +369,19 @@ describe('RecordLines with a press beside the picks', () => {
       if (width === 'wide') expect(screen.getAllByRole('columnheader')).toHaveLength(5);
     },
   );
+
+  it('draws what brings the rest of the lines under them, on a phone and from 768', () => {
+    const more = <button type="button">Show all</button>;
+    atWidth('phone');
+    const phone = draw(<RecordLines headings={headings} lines={lines} total={total} more={more} />);
+    const rows = screen.getAllByRole('listitem');
+    // after the lines and before the total
+    expect(within(rows.at(-2)!).getByRole('button', { name: 'Show all' })).toBeDefined();
+    phone.unmount();
+    atWidth('wide');
+    draw(<RecordLines headings={headings} lines={lines} total={total} more={more} />);
+    const table = screen.getByRole('table');
+    const press = screen.getByRole('button', { name: 'Show all' });
+    expect(table.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

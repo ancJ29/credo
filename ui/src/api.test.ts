@@ -3153,6 +3153,16 @@ describe('the API client', () => {
       });
     });
 
+    it('says an asked photo arrived, a refusal being an error', async () => {
+      const { calls, api } = fake(json({}), json({}, 403));
+      await api.photoSent(request.id, { id: tag });
+      await expect(api.photoSent(request.id, { id: tag })).rejects.toMatchObject({ status: 403 });
+      expect([calls[0].init.method, calls[0].path]).toEqual([
+        'POST',
+        `/api/deliveries/${request.id}/photo-sent`,
+      ]);
+    });
+
     it('asks where a delivery’s photo may be sent (a 409 being a conflict, a refusal an error) and sends the picture to that address in one try of 20 seconds, with its type and no handle', async () => {
       const photo = DEMO_WALK_PROOF;
       // the phone's time for the picture rides in the ask

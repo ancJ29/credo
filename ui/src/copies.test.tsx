@@ -32,6 +32,7 @@ import {
   endCopies,
   CHECK_EVERY_MS,
   type KeyValue,
+  ordersHeld,
   persistCopies,
   RENEW_AFTER_MS,
   dropDoc,
@@ -194,6 +195,18 @@ describe('the staff copy as one load', () => {
     next = () => Promise.resolve(whole(VERSION, doc(1)));
     act(() => result.current.reload());
     await waitFor(() => expect(result.current.status).toBe('ready'));
+  });
+});
+
+describe('the orders held', () => {
+  it('are none for a day still being read', async () => {
+    const client = makeQueryClient();
+    void client.prefetchQuery({
+      queryKey: [...COPIES.orders.key, TODAY],
+      queryFn: () => new Promise<never>(() => {}),
+    });
+    expect(ordersHeld(client)).toEqual([]);
+    await client.cancelQueries();
   });
 });
 

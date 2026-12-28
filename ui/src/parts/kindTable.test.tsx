@@ -215,3 +215,19 @@ describe('the customers’ and the products’ columns, declared once', () => {
     expect(held.cell(short)).toBe('0');
   });
 });
+
+describe('a company’s own list of words as a column', () => {
+  it('starts as wide as a list of choices does, to be read whole', () => {
+    // enough own fields that the shared room is at its least
+    const own = [
+      field('notes', 'words', true),
+      field('sizes', 'choices', true),
+      ...['a', 'b', 'c', 'd', 'e', 'f'].map((key) => field(key, 'number', true)),
+    ];
+    const [words, choices, number] = ['own:notes', 'own:sizes', 'own:a'].map((key) =>
+      tableOf('products', own).columns.find((one) => one.key === key)!,
+    );
+    expect([words.width, words.fit]).toEqual([choices.width, choices.fit]);
+    expect(words.width as number).toBeGreaterThan(number.width as number);
+  });
+});
