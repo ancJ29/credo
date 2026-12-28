@@ -1,4 +1,4 @@
-import { Button, Drawer, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Box, Button, Drawer, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,7 +23,14 @@ export type SheetAct = { label: string; icon: ReactNode; onClick?: () => void; h
 // A section of the sheet: its title, and its fields, each a label over its value with a mark where it has one, or in place of them a body (an address, a note, goods): plain words are drawn in the text style, any other body (blocks such as a list of goods, which a paragraph cannot hold) as it is given. A field with no value is not drawn, nor a section left with nothing.
 export type SheetSection = {
   title: string;
-  fields?: { label: string; value?: ReactNode; mark?: Mark; badge?: boolean }[];
+  fields?: {
+    label: string;
+    value?: ReactNode;
+    mark?: Mark;
+    badge?: boolean;
+    /** Across both columns: a value too long for half the panel (an address). */
+    whole?: boolean;
+  }[];
   body?: ReactNode;
   /** The body is words with a link among them: drawn in the text style, as plain words are. */
   words?: boolean;
@@ -162,14 +169,10 @@ export function Sheet({
                     )
                   ) : (
                     <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                      {held.map(({ label, value, mark, badge }) => (
-                        <DetailField
-                          key={label}
-                          label={label}
-                          value={value}
-                          mark={mark}
-                          badge={badge}
-                        />
+                      {held.map(({ label, value, mark, badge, whole: across }) => (
+                        <Box key={label} style={across ? { gridColumn: '1 / -1' } : undefined}>
+                          <DetailField label={label} value={value} mark={mark} badge={badge} />
+                        </Box>
                       ))}
                     </SimpleGrid>
                   )}

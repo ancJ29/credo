@@ -1,12 +1,11 @@
 import type { CustomField, FlowColour, FlowIcon, Language, Order } from '@credo/shared';
-import { isWalkIn, orderDayOf, orderOpen, owedDayOf, phoneShown } from '@credo/shared';
+import { isWalkIn, orderDayOf, orderOpen, owedDayOf } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
-import { textIn } from '../listSheet';
 import { orderIsLate } from '../orderFilter';
 import { customerCodeNow, type CodesNow } from '../codeNow';
 import { NoteMark } from '../components/atoms/NoteMark';
@@ -15,7 +14,10 @@ import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
 import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
-import { addressWithMap, hasParts, LinesTable, noRequestOf, useDeliveredNotes } from './OrderParts';
+import { customerFields } from './customerFields';
+import { hasParts, LinesTable, NoRequest, noRequestOf, useDeliveredNotes } from './OrderParts';
+import { lineParts } from '../lineParts';
+import classes from './OrderSheet.module.css';
 import { PaymentTag } from './OrderPayments';
 import { ownSection } from './ownFields';
 import { ownHeld } from './RecordOwn';
@@ -23,7 +25,7 @@ import { ownHeld } from './RecordOwn';
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
 
-/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own: its number, its state's badge with "Gấp" and the payment state, the customer, the day and the total (for whoever sees prices), "Sửa đơn" for a draft that whoever opens it may edit (every other state has no act), the customer's phone, the address as the order kept them with the way to the map under it and the customer's code as it is today, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, after it the order's note, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
+/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own but a lost note's (`NoRequest`): its number, its state's badge with "Gấp" and the payment state, the customer, the day and the total (for whoever sees prices), "Sửa đơn" for a draft that whoever opens it may edit (every other state has no act), the customer's phone, the address as the order kept them with the way to the map under it and the customer's code as it is today, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, after it the order's note, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
 export function OrderSheet({
   order,
   word,
@@ -32,6 +34,7 @@ export function OrderSheet({
   mayEdit,
   customerTo,
   user,
+  page,
   codes,
   prices = true,
   fields = [],
@@ -49,6 +52,8 @@ export function OrderSheet({
   customerTo?: string | undefined;
   /** Who reads: the goods, the delivery note and its driver are links for whoever may open them; left out, words. */
   user?: PageProps['user'] | undefined;
+  /** Where given, a lost delivery note's number in its sentence is its link (`NoRequest`). */
+  page?: PageProps | undefined;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
   /** Draw prices, amounts and the total: off for a person who does not see prices. */
@@ -65,42 +70,40 @@ export function OrderSheet({
   const money = useMoney();
   const notes = useDeliveredNotes(order);
   const { customer, request } = order;
-  const phone = textIn(customer.extra['phone']);
   // Where the company counts what it owes, the day said is that of a note since lost, and the order says it is late.
   const lastDay = owedToday === undefined ? order.deliverOn : owedDayOf(order);
   const noteTo = user && request ? deliveryPathFor(user, request.id) : undefined;
   const driverTo = user && request ? staffPathFor(user, request.driver.id) : undefined;
   const linked = noteTo !== undefined || driverTo !== undefined;
-  const said = request ? (
-    linked ? (
-      <>
-        <PersonName quiet name={request.number} to={noteTo} onClick={onClose} />
-        {' · '}
-        <NamedIn
-          quiet
-          sentence={t('orders.byDriver', { name: NAME_MARK })}
-          name={request.driver.name}
-          to={driverTo}
-        />
-        {` · ${t('orders.forDay', { day: shownDay(request.day, language) })}`}
-      </>
-    ) : (
-      [
-        request.number,
-        t('orders.byDriver', { name: request.driver.name }),
-        t('orders.forDay', { day: shownDay(request.day, language) }),
-      ].join(' · ')
-    )
-  ) : (
-    [
-      noRequestOf(t, order),
-      ...(lastDay !== undefined &&
-      !hasParts(order) &&
-      order.state !== 'fulfilled' &&
-      order.state !== 'cancelled'
-        ? [`${t('orders.deliverOn')}: ${shownDay(lastDay, language)}`]
-        : []),
-    ].join(' · ')
+  const said = lineParts(
+    request
+      ? [
+          linked ? (
+            <PersonName quiet name={request.number} to={noteTo} onClick={onClose} />
+          ) : (
+            request.number
+          ),
+          linked ? (
+            <NamedIn
+              quiet
+              sentence={t('orders.byDriver', { name: NAME_MARK })}
+              name={request.driver.name}
+              to={driverTo}
+            />
+          ) : (
+            t('orders.byDriver', { name: request.driver.name })
+          ),
+          t('orders.forDay', { day: shownDay(request.day, language) }),
+        ]
+      : [
+          page ? <NoRequest page={page} order={order} onClick={onClose} /> : noRequestOf(t, order),
+          lastDay !== undefined &&
+            !hasParts(order) &&
+            order.state !== 'fulfilled' &&
+            order.state !== 'cancelled' &&
+            `${t('orders.deliverOn')}: ${shownDay(lastDay, language)}`,
+        ],
+    classes.part,
   );
   return (
     <Sheet
@@ -149,11 +152,7 @@ export function OrderSheet({
           : []),
         {
           title: t('orders.customer'),
-          fields: [
-            { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
-            { label: t('lists.columns.address'), value: addressWithMap(customer) },
-            { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
-          ],
+          fields: customerFields(t, customerCodeNow(codes, customer), customer),
         },
         ...ownSection(
           t('own.title'),
@@ -181,7 +180,7 @@ export function OrderSheet({
         order.outside === undefined &&
         !hasParts(order)
           ? []
-          : [{ title: t('orders.sentTitle'), body: said, words: linked }]),
+          : [{ title: t('orders.sentTitle'), body: said, words: true }]),
         // the order's note is its own section after the delivery, as on its page
         { title: t('orders.note'), body: order.note },
       ]}

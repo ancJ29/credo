@@ -20,6 +20,7 @@ import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { oneLineBox } from '../oneLineBox';
 import { useNavigate } from 'react-router';
 import type { Api } from '../api';
 import { Fold } from '../components/atoms/Fold';
@@ -143,10 +144,9 @@ function CustomerBoxes({ form, change, tried, pinOn, pin, onPin, onPinWindow }: 
         onChange={(phone) => change({ phone })}
         showError={tried}
       />
-      <TextInput
+      <Textarea
         label={t('lists.columns.address')}
-        value={form.address}
-        onChange={(event) => change({ address: event.currentTarget.value })}
+        {...oneLineBox(form.address, (address) => change({ address }))}
       />
       <PinPlace on={pinOn} address={form.address} pin={pin} onPin={onPin} onWindow={onPinWindow} />
       <MapBox

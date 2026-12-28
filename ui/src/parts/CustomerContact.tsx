@@ -15,12 +15,13 @@ import {
   samePlace,
   pointOf,
 } from '@credo/shared';
-import { Stack, Text, TextInput } from '@mantine/core';
+import { Stack, Text, Textarea } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { MenuAct } from '../components/atoms/ActionMenu';
+import { oneLineBox } from '../oneLineBox';
 import { ICON_SIZES } from '../design-system/tokens';
 import { MapLink } from '../components/atoms/MapLink';
 import { PersonName } from '../components/atoms/PersonName';
@@ -181,10 +182,9 @@ function CustomerContact({
           />
         )}
         {places.includes('address') && (
-          <TextInput
+          <Textarea
             label={t('lists.columns.address')}
-            value={typed.address}
-            onChange={(event) => setTyped({ ...typed, address: event.currentTarget.value })}
+            {...oneLineBox(typed.address, (address) => setTyped({ ...typed, address }))}
           />
         )}
       </Stack>

@@ -30,6 +30,7 @@ import { PhoneText } from '../components/molecules/PhoneText';
 import { IconAddressBook, IconInfoCircle, IconMapPin, IconNote } from '@tabler/icons-react';
 import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { oneLineBox } from '../oneLineBox';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
 import { callOf } from '../staffNames';
@@ -301,21 +302,19 @@ export function CustomerForm({
     >
       {editing ? (
         <Stack gap="sm">
-          <TextInput
+          <Textarea
             aria-label={t('lists.columns.address')}
             maxLength={ADDRESS_MAX}
-            value={address}
-            onChange={(event) => setAddress(event.currentTarget.value)}
+            {...oneLineBox(address, setAddress)}
           />
           <PinPlace on={pinOn} address={address} pin={pin} onPin={setPin} />
           <MapBox value={mapUrl} onChange={setMapUrl} tried={tried} alone={urlAlone} />
           {book.map((place) => (
             <Stack key={place.id} gap="xs">
-              <TextInput
+              <Textarea
                 label={t('places.address')}
                 maxLength={ADDRESS_MAX}
-                value={place.address}
-                onChange={(event) => changeBook(place.id, { address: event.currentTarget.value })}
+                {...oneLineBox(place.address, (text) => changeBook(place.id, { address: text }))}
               />
               <PinPlace
                 on={pinOn}

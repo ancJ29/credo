@@ -63,7 +63,7 @@ import { useStops } from '../../stops';
 import { LeadingLine, RoundLine } from '../../parts/RoundLine';
 import { useDriverDayChange, useMayChangeDriver, waitingOf } from '../../parts/DriverChange';
 import { usePresses } from '../../presses';
-import { IconArrowsSort, IconPrinter } from '@tabler/icons-react';
+import { IconArrowsSort, IconPrinter, IconTruckDelivery } from '@tabler/icons-react';
 import { useSlips } from '../../useSlips';
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
@@ -385,7 +385,13 @@ export function DeliveriesPage(page: PageProps) {
               // no count would be true until every day is read
               acts={[
                 ...(mayChangeDriver && made.whole && waitingOf(rows, driver.id).length > 0
-                  ? [{ label: t('driverChange.day'), onClick: () => driverChange.ask(driver) }]
+                  ? [
+                      {
+                        label: t('driverChange.day'),
+                        icon: <IconTruckDelivery size={ICON_SIZES.field} />,
+                        onClick: () => driverChange.ask(driver),
+                      },
+                    ]
                   : []),
                 ...(parcels.length > 0
                   ? [

@@ -1,4 +1,5 @@
 import {
+  can,
   CANCEL_REASON_MAX,
   type DeliveryRequest,
   reasonsOf,
@@ -23,6 +24,8 @@ import { ICON_SIZES } from '../design-system/tokens';
 import { MapLink } from '../components/atoms/MapLink';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { deliveredOf } from '../givePart';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
+import { type PageProps, useLoad } from '../page';
 import { numberOf, priceOf, useMoney } from '../number';
 import { RecordLines, type LineAct, type RecordLine } from '../components/organisms/RecordLines';
 import { Dialog } from '../components/organisms/Dialog';
@@ -397,6 +400,43 @@ export function noRequestOf(t: TFunction, order: Order) {
   return dropped?.reason === undefined
     ? t('orders.notSent')
     : t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
+}
+
+/** `noRequestOf` as it is drawn: where it says a delivery was cancelled, that note's number is its link, for whoever may
+ * open delivery notes. The order keeps the number alone, so the note is found by its cancel's line in the order's history. */
+export function NoRequest({
+  page,
+  order,
+  onClick,
+}: {
+  page: PageProps;
+  order: Order;
+  onClick?: () => void;
+}) {
+  const { t } = useTranslation();
+  const said = noRequestOf(t, order);
+  const { dropped } = order;
+  const lost =
+    dropped?.reason !== undefined &&
+    said === t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
+  const history = useLoad(
+    ['order-history', order.id, dropped?.number],
+    () => page.api.orderHistory(order.id),
+    page,
+    { enabled: lost && can(page.user, 'deliveries.canView') && can(page.user, 'orders.canView') },
+  );
+  // the newest cancel is the lost note's
+  const id = history.data?.lines.find((act) => act.action === 'delivery.cancel')?.delivery;
+  if (!lost || id === undefined) return said;
+  return (
+    <NamedIn
+      quiet
+      sentence={t('orders.droppedWhy', { number: NAME_MARK, reason: dropped.reason })}
+      name={dropped.number}
+      to={`/deliveries/${id}`}
+      onClick={onClick}
+    />
+  );
 }
 
 /** The question of a cancel, asked once and apart from where it is pressed: a bottom sheet on a phone and a dialog from 768, its reasons (where `reasons` is given, its main waits until one is chosen or typed), the confirm in the danger tone and "Keep" beside it. The dialog stays up, its main running, until the outcome is in; it then closes itself (`onClose`), so a press again asks again. */
