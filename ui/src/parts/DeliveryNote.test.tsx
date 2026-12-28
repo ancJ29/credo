@@ -50,9 +50,8 @@ describe('the one act of a delivery note’s head', () => {
 });
 
 describe('the notes in a delivery note’s information', () => {
-  it('are the page’s memo and then the order’s note under its own name, the order’s only where there is one', () => {
-    const info = (_note: string | undefined) =>
-      draw(
+  it('are the customer’s card and then the page’s memo, and no note of the order', () => {
+    draw(
         <NoteInfo
           day={waiting.day}
           driver={{ name: waiting.driver.name }}
@@ -61,15 +60,9 @@ describe('the notes in a delivery note’s information', () => {
           total={undefined}
           collects
         />,
-      );
-    const noted = info('Call first');
+    );
 
     expect(screen.getByText('card').nextElementSibling).toBe(screen.getByText('memo'));
-    expect(screen.getByText(words.note)).toBeTruthy();
-    expect(screen.getByText('Call first')).toBeTruthy();
-    noted.unmount();
-
-    info(undefined);
     expect(screen.queryByText(words.note)).toBeNull();
   });
 });
