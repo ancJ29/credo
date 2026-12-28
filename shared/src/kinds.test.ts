@@ -27,6 +27,7 @@ const STAMP_ONLY = new Set([
   'order:20261228-0004-3165',
   'request:20261228-0004-f426',
   'closedDay:20261220-1700-9c3e',
+  'customer:20261228-1505-2b90',
 ]);
 
 describe('the kinds of record', () => {
@@ -89,13 +90,13 @@ describe('the kinds of record', () => {
     }
   });
 
-  it('lays only the newest version on a record of a kind whose later forms convert nothing, the customer in it left as it is', () => {
+  it('lays only the newest version on a record of a kind whose later forms convert nothing, and on the customer’s copy in it', () => {
     const customer = { id: 'c1', code: 'KH-001', name: 'A', extra: {} };
     const walkIn = { walkIn: true, name: 'Khách lẻ', extra: {} };
     for (const kind of [KINDS.order, KINDS.request]) {
       expect(upgraded(kind, { id: 'x', customer })).toEqual({
         id: 'x',
-        customer,
+        customer: { ...customer, schemaVersion: newestOf(KINDS.customer) },
         schemaVersion: newestOf(kind),
       });
       // a walk-in buyer holds no customer's form, so nothing of a customer's migrations reaches it

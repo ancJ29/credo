@@ -23,6 +23,8 @@ import {
   ROUTES,
   newFiledId,
   withheldFrom,
+  CUSTOMER_KIND,
+  newestOf,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId, newVersion } from '../ids';
@@ -1715,6 +1717,8 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
     });
     expect(draft.record.customer).toEqual({
       walkIn: true,
+      // the copy says the customers' form as one of a customer's does; nothing of a customer's migrations reaches it
+      schemaVersion: newestOf(CUSTOMER_KIND),
       name: 'Khách lẻ',
       extra: { phone: '0901222333', address: '5 Hai Bà Trưng', mapUrl: MAP },
     });
@@ -1725,7 +1729,12 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
       customerId: undefined,
       walkIn: { name: 'Khách lẻ', mapUrl: MAP },
     });
-    expect(bare.record.customer).toEqual({ walkIn: true, name: 'Khách lẻ', extra: {} });
+    expect(bare.record.customer).toEqual({
+      walkIn: true,
+      schemaVersion: newestOf(CUSTOMER_KIND),
+      name: 'Khách lẻ',
+      extra: {},
+    });
 
     const saved = w.orderDoc(
       await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
@@ -1733,7 +1742,12 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
         version: draft.v,
       }),
     );
-    expect(saved.record.customer).toEqual({ walkIn: true, name: 'Khách lẻ 2', extra: {} });
+    expect(saved.record.customer).toEqual({
+      walkIn: true,
+      schemaVersion: newestOf(CUSTOMER_KIND),
+      name: 'Khách lẻ 2',
+      extra: {},
+    });
 
     const sent = await w.confirmed(saved, w.driverOne, {
       place: { address: '9 Pasteur', mapUrl: MAP },
@@ -1742,6 +1756,7 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
     const delivery = await w.requestDoc(sent.record.request!.id);
     expect(delivery.record.customer).toEqual({
       walkIn: true,
+      schemaVersion: newestOf(CUSTOMER_KIND),
       name: 'Khách lẻ 2',
       extra: { address: '9 Pasteur', mapUrl: MAP },
     });

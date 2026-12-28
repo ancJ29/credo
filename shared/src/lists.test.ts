@@ -11,6 +11,7 @@ import { ADDRESS_MAX } from './point';
 import {
   ADDRESSES_MAX,
   addCustomerRequestSchema,
+  CUSTOMER_KIND,
   customerPlaces,
   usualPlaceOf,
   deliveryPlaceSchema,
@@ -114,12 +115,13 @@ describe('the customer and the product', () => {
 });
 
 describe('a list stored whole', () => {
+  // stamped with the newest form, as a record written now is: a record with none is read as the first and migrated
+  const customers = DEMO_CUSTOMERS.map((customer) => stamped(CUSTOMER_KIND, customer));
   const LISTS = [
-    { stored: storedCustomersSchema, copy: customersCopySchema, records: DEMO_CUSTOMERS },
+    { stored: storedCustomersSchema, copy: customersCopySchema, records: customers },
     {
       stored: storedProductsSchema,
       copy: productsCopySchema,
-      // stamped with the newest form, as a record written now is: a record with none is read as the first and migrated
       records: DEMO_PRODUCTS.map((product) => stamped(PRODUCT_KIND, product)),
     },
   ];
@@ -170,7 +172,7 @@ describe('a list stored whole', () => {
 
   it('An add or a save answers the record as its list keeps it and how the list moved; a delete, how it moved', () => {
     const copy = { before: '', after: tag };
-    const saved = { v: tag, record: DEMO_CUSTOMERS[0], copy };
+    const saved = { v: tag, record: stamped(CUSTOMER_KIND, DEMO_CUSTOMERS[0]), copy };
     expect(savedCustomerSchema.safeParse(saved).data).toEqual(saved);
     expect(savedProductSchema.safeParse({ v: tag, record: DEMO_PRODUCTS[0], copy }).success).toBe(
       true,
