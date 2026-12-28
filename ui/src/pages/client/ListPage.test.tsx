@@ -62,6 +62,13 @@ const productsOnce = (spied: Spied, original: Api, change: (docs: ProductDoc[]) 
     return read.changed ? { ...read, data: { records: change(read.data.records) } } : read;
   });
 
+/** The one card of a record read from 768, waited for. */
+const facts = () =>
+  waitFor(() => {
+    const card = document.querySelector<HTMLElement>('[data-part="record-facts"]');
+    expect(card).not.toBeNull();
+    return within(card!);
+  });
 /** A customer's page is read first: "Sửa" turns its details into boxes. */
 const edit = () => userEvent.click(screen.getByRole('button', { name: words.person.edit }));
 /** The customers' add window: its title, with the subject under it, names the dialog. */
@@ -270,9 +277,7 @@ describe('the customers and the products', () => {
 
     await openRecordPage(first.name, words.staff.openFull);
 
-    expect(
-      await screen.findByRole('heading', { level: 3, name: words.lists.customers.contacts }),
-    ).toBeTruthy();
+    expect(await facts()).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     await userEvent.click(await backLink(words.lists.customers.back));
     expect(
@@ -282,7 +287,7 @@ describe('the customers and the products', () => {
     expect(await screen.findByRole('table')).toBeTruthy();
   });
 
-  it('The customer’s page is read first: the code and name, the phone, the address and the note as text, each in its own card, in English and in Vietnamese; “Sửa” turns them into boxes, the code staying text and the danger zone going', async () => {
+  it('The customer’s page is read first: the code and name, the phone, the address and the note as text in one card, in English and in Vietnamese; “Sửa” turns them into boxes in their cards and the delete goes', async () => {
     const first = DEMO_CUSTOMERS[0];
     const card = (title: string) =>
       within(screen.getByRole('heading', { level: 3, name: title }).closest('section')!);
@@ -290,23 +295,18 @@ describe('the customers and the products', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: first.name })).toBeTruthy();
     const titles = () =>
-      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
-    // no basic card: the head says the name and the code
-    expect(titles()).toEqual([
-      words.lists.customers.contacts,
-      words.lists.customers.address,
-      words.lists.customers.note,
-      words.person.ownFields,
-      words.parts.dangerZone,
-    ]);
+      screen.queryAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+    const remove = (of: typeof words) =>
+      screen.queryByRole('button', { name: of.lists.customers.delete });
+    const read = await facts();
+    // read, the page is one card with no section of its own: the head says the name and the code
+    expect(titles()).toEqual([]);
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
-    expect(
-      card(words.lists.customers.contacts).getByText(phoneShown(textOf(first.extra['phone']))),
-    ).toBeTruthy();
-    expect(
-      card(words.lists.customers.address).getByText(String(first.extra['address'])),
-    ).toBeTruthy();
-    expect(card(words.lists.customers.note).getByText(String(first.extra['note']))).toBeTruthy();
+    expect(read.getByText(phoneShown(textOf(first.extra['phone'])))).toBeTruthy();
+    expect(read.getByText(String(first.extra['address']))).toBeTruthy();
+    expect(read.getByText(String(first.extra['note']))).toBeTruthy();
+    expect(read.getByText(DEMO_CUSTOMER_FIELDS[0].label.en)).toBeTruthy();
+    expect(remove(words)).toBeTruthy();
     expect(drawn.api.customersCopy).toHaveBeenCalledOnce();
 
     await edit();
@@ -318,6 +318,7 @@ describe('the customers and the products', () => {
       words.lists.customers.note,
       words.person.ownFields,
     ]);
+    expect(remove(words)).toBeNull();
     expect(valueOf(screen.getByRole('textbox', { name: starting(words.lists.columns.name) }))).toBe(
       first.name,
     );
@@ -342,29 +343,18 @@ describe('the customers and the products', () => {
 
     openApp(`/customers/${first.id}`, { language: 'vi' });
     expect(await screen.findByRole('heading', { level: 2, name: first.name })).toBeTruthy();
-    expect(titles()).toEqual([
-      wordsVi.lists.customers.contacts,
-      wordsVi.lists.customers.address,
-      wordsVi.lists.customers.note,
-      wordsVi.person.ownFields,
-      wordsVi.parts.dangerZone,
-    ]);
+    const vi = await facts();
+    expect(vi.getByText(wordsVi.lists.columns.address)).toBeTruthy();
+    expect(vi.getByText(wordsVi.lists.customers.note)).toBeTruthy();
+    expect(remove(wordsVi)).toBeTruthy();
   });
 
-  it('A customer with no note has a Note card that says there is nothing yet, for the editor and for a reader alike; the editor’s boxes give a place to write one', async () => {
+  it('A customer with no note reads no note cell, for the editor and for a reader alike; the editor’s boxes give a place to write one', async () => {
     const quiet = DEMO_CUSTOMERS[1];
     const office = openApp(`/customers/${quiet.id}`);
 
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
-    const titles = () =>
-      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
-    expect(titles()).toEqual([
-      words.lists.customers.contacts,
-      words.lists.customers.address,
-      words.lists.customers.note,
-      words.person.ownFields,
-      words.parts.dangerZone,
-    ]);
+    expect((await facts()).queryByText(words.lists.customers.note)).toBeNull();
     expect(screen.queryByText('—')).toBeNull();
     await edit();
     expect(valueOf(screen.getByRole('textbox', { name: words.lists.customers.note }))).toBe('');
@@ -378,16 +368,12 @@ describe('the customers and the products', () => {
       },
     });
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
-    expect(titles()).toEqual([
-      words.lists.customers.contacts,
-      words.lists.customers.address,
-      words.lists.customers.note,
-      words.person.ownFields,
-    ]);
+    expect((await facts()).queryByText(words.lists.customers.note)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
     expect(screen.queryByText('—')).toBeNull();
   });
 
-  it('A reader of a customer with no address has an Address card that says there is nothing yet, not an empty box', async () => {
+  it('A reader of a customer with no address reads no address cell, and no empty box', async () => {
     const noted = DEMO_CUSTOMERS[0];
     openApp(`/customers/${noted.id}`, {
       override: (spied, original) => {
@@ -408,26 +394,17 @@ describe('the customers and the products', () => {
     });
     expect(await screen.findByRole('heading', { level: 2, name: noted.name })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: words.lists.columns.address })).toBeNull();
-    // read at every width, a card with nothing in it says so
-    expect(
-      within(
-        screen
-          .getByRole('heading', { level: 3, name: words.lists.customers.address })
-          .closest('section')!,
-      ).getByText(words.person.nothingYet),
-    ).toBeTruthy();
+    const read = await facts();
+    expect(read.queryByText(words.lists.columns.address)).toBeNull();
+    expect(read.getByText(String(noted.extra['note']))).toBeTruthy();
     expect(screen.queryByText('—')).toBeNull();
   });
 
   it('Whoever may only see orders sees the values as text, with no “Sửa”, no box and no save bar', async () => {
     const noted = DEMO_CUSTOMERS[0];
-    openApp(`/customers/${noted.id}`, {
-      override: (spied) => {
-        spied.me.mockResolvedValue({
-          user: { name: 'Xem', root: false, permissions: READER },
-        });
-      },
-    });
+    const reader = (spied: Spied) =>
+      spied.me.mockResolvedValue({ user: { name: 'Xem', root: false, permissions: READER } });
+    const drawn = openApp(`/customers/${noted.id}`, { override: reader });
 
     expect(await screen.findByRole('heading', { level: 2, name: noted.name })).toBeTruthy();
     expect(screen.getAllByText(noted.name)).toHaveLength(1);
@@ -435,14 +412,18 @@ describe('the customers and the products', () => {
     expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
     expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
-    // the phone is read as text, with the call button a phone draws beside it
+    // the phone is read as text; the call is a phone's alone, beside the number
     const shownPhone = phoneShown(textOf(noted.extra['phone']));
     expect(screen.getByText(shownPhone)).toBeTruthy();
-    expect(
-      screen
-        .getByRole('link', { name: words.phone.call.replace('{{phone}}', shownPhone) })
-        .getAttribute('href'),
-    ).toBe(`tel:${normalisePhone(textOf(noted.extra['phone']))}`);
+    const call = words.phone.call.replace('{{phone}}', shownPhone);
+    expect(screen.queryByRole('link', { name: call })).toBeNull();
+    drawn.unmount();
+    atWidth('phone');
+    openApp(`/customers/${noted.id}`, { override: reader });
+    const links = await screen.findAllByRole('link', { name: call });
+    expect(links[0].getAttribute('href')).toBe(
+      `tel:${normalisePhone(textOf(noted.extra['phone']))}`,
+    );
   });
 
   it('A save sends the name, phone, address and note over the version read; an emptied field removes its own key and a key the page does not show survives; the new name shows, with a saved notice', async () => {
@@ -669,9 +650,7 @@ describe('the customers and the products', () => {
 
     await openRecordPage(first.name, words.parts.openPage);
 
-    expect(
-      await screen.findByRole('heading', { level: 3, name: words.lists.products.unitPrice }),
-    ).toBeTruthy();
+    expect(await facts()).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     await userEvent.click(await backLink(words.lists.products.back));
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.products })).toBeTruthy();
@@ -679,38 +658,29 @@ describe('the customers and the products', () => {
     expect(await screen.findByRole('table')).toBeTruthy();
   });
 
-  it('The product’s page is read first: the code, name, unit, price, stock and note as text, each in its own card, the price as the language writes a number, in English and in Vietnamese; “Sửa” turns them into boxes, the code staying text', async () => {
+  it('The product’s page is read first: the code, name, unit, price, stock and note as text in one card, the price as the language writes a number, in English and in Vietnamese; “Sửa” turns them into boxes in their cards', async () => {
     const noted = DEMO_PRODUCTS.find((one) => textOf(one.extra['note']) !== '')!;
     const card = (title: string) =>
       within(screen.getByRole('heading', { level: 3, name: title }).closest('section')!);
-    const headings = (of: typeof words) => [
-      of.lists.products.unitPrice,
-      of.lists.products.stock,
-      of.lists.products.note,
-      of.person.ownFields,
-      of.parts.dangerZone,
-    ];
     const drawn = openApp(`/products/${noted.id}`);
 
     expect(await screen.findByRole('heading', { level: 2, name: noted.name })).toBeTruthy();
-    expect(
-      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(headings(words));
+    const read = await facts();
+    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
-    const unit = card(words.lists.products.unitPrice);
-    expect(unit.getByText(noted.unit)).toBeTruthy();
+    expect(read.getByText(noted.unit)).toBeTruthy();
     expect(
-      unit.getByText(new RegExp(new Intl.NumberFormat('en').format(noted.price!))),
+      read.getByText(new RegExp(new Intl.NumberFormat('en').format(noted.price!))),
     ).toBeTruthy();
     // a product kept in stock draws its figures, which already say so: no “Có” beside them
     if (noted.stocked) {
-      expect(card(words.lists.products.stock).queryByText(words.lists.yes)).toBeNull();
-      expect(card(words.lists.products.stock).queryByText(words.lists.no)).toBeNull();
+      expect(read.queryByText(words.lists.yes)).toBeNull();
+      expect(read.queryByText(words.lists.no)).toBeNull();
     } else {
-      expect(card(words.lists.products.stock).getByText(words.lists.no)).toBeTruthy();
+      expect(read.getByText(words.lists.no)).toBeTruthy();
     }
-    expect(card(words.lists.products.note).getByText(noted.extra['note'] as string)).toBeTruthy();
+    expect(read.getByText(noted.extra['note'] as string)).toBeTruthy();
     expect(drawn.api.productsCopy).toHaveBeenCalledOnce();
 
     await edit();
@@ -745,16 +715,9 @@ describe('the customers and the products', () => {
 
     openApp(`/products/${noted.id}`, { language: 'vi' });
     expect(await screen.findByRole('heading', { level: 2, name: noted.name })).toBeTruthy();
-    expect(
-      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(headings(wordsVi));
-    expect(
-      within(
-        screen
-          .getByRole('heading', { level: 3, name: wordsVi.lists.products.unitPrice })
-          .closest('section')!,
-      ).getByText(new RegExp(new Intl.NumberFormat('vi').format(noted.price!))),
-    ).toBeTruthy();
+    const vi = await facts();
+    expect(vi.getByText(wordsVi.lists.products.price)).toBeTruthy();
+    expect(vi.getByText(new RegExp(new Intl.NumberFormat('vi').format(noted.price!)))).toBeTruthy();
   });
 
   it('A whole price saves as whole đồng, with the thousands mark read as the language writes it: 120.000 in Vietnamese is 120000', async () => {
@@ -877,8 +840,10 @@ describe('the customers and the products', () => {
     expect(
       screen.queryByText(new RegExp(new Intl.NumberFormat('en').format(noted.price!))),
     ).toBeNull();
-    expect(screen.getByRole('heading', { level: 3, name: words.lists.columns.unit })).toBeTruthy();
-    expect(screen.getByText(noted.extra['note'] as string)).toBeTruthy();
+    const read = await facts();
+    expect(read.getByText(words.lists.columns.unit)).toBeTruthy();
+    expect(read.queryByText(words.lists.products.price)).toBeNull();
+    expect(read.getByText(noted.extra['note'] as string)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
     expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -1052,20 +1017,12 @@ describe('the customers and the products', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('A product with no note has a Note card that says there is nothing yet in the reading, for the editor and for a reader alike; the editor’s box gives a place to write one', async () => {
+  it('A product with no note reads no note cell, for the editor and for a reader alike; the editor’s box gives a place to write one', async () => {
     const quiet = DEMO_PRODUCTS.find((one) => textOf(one.extra['note']) === '')!;
-    // the company's own fields hold no value on it: their card says so
-    const headings = [
-      words.lists.products.unitPrice,
-      words.lists.products.stock,
-      words.lists.products.note,
-    ];
-    const titles = () =>
-      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
     const office = openApp(`/products/${quiet.id}`);
 
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
-    expect(titles()).toEqual([...headings, words.person.ownFields, words.parts.dangerZone]);
+    expect((await facts()).queryByText(words.lists.products.note)).toBeNull();
     expect(screen.queryByText('—')).toBeNull();
     await edit();
     expect(
@@ -1087,13 +1044,11 @@ describe('the customers and the products', () => {
       },
     });
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
-    // A reader who does not see prices has the unit card with no price in its title.
-    expect(titles()).toEqual([
-      ...headings.map((title) =>
-        title === words.lists.products.unitPrice ? words.lists.columns.unit : title,
-      ),
-      words.person.ownFields,
-    ]);
+    // A reader who does not see prices has the unit and no price.
+    const read = await facts();
+    expect(read.getByText(words.lists.columns.unit)).toBeTruthy();
+    expect(read.queryByText(words.lists.products.price)).toBeNull();
+    expect(read.queryByText(words.lists.products.note)).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
@@ -1551,6 +1506,10 @@ describe('the lists open from a copy the browser keeps', () => {
       await userEvent.click(screen.getByRole('link', { name: words.lists[kind].newButton }));
       if (kind === 'customers') await addWindow();
       else await productWindow();
+      const copy = drawn.api[kind === 'customers' ? 'customersCopy' : 'productsCopy'];
+      // the customers' window reads their phones, so it checks their copy once as it opens
+      const asked = kind === 'customers' ? 2 : 1;
+      await waitFor(() => expect(copy).toHaveBeenCalledTimes(asked));
       await openMore();
       await user.type(boxOf(words.lists.columns.code), 'zz-90');
       await user.type(boxOf(words.lists.columns.name), 'Mới thêm');
@@ -1560,9 +1519,7 @@ describe('the lists open from a copy the browser keeps', () => {
       await userEvent.click(await backLink(back));
 
       expect(await screen.findByText('ZZ-90')).toBeTruthy();
-      expect(
-        drawn.api[kind === 'customers' ? 'customersCopy' : 'productsCopy'],
-      ).toHaveBeenCalledTimes(1);
+      expect(copy).toHaveBeenCalledTimes(asked);
     },
   );
 });

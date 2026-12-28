@@ -68,8 +68,10 @@ const byName = (down: boolean) =>
   [...DEMO_CUSTOMERS].sort((a, b) => (down ? inOrder(b.name, a.name) : inOrder(a.name, b.name)));
 
 const sortButton = (name: string) => screen.getByRole('button', { name });
-const section = (title: string) =>
-  within(screen.getByRole('heading', { level: 3, name: title }).closest('section')!);
+/** The one card of a record read from 768. */
+const card = () => within(document.querySelector<HTMLElement>('[data-part="record-facts"]')!);
+/** The customer's delete, on the head's row from 768. */
+const remove = () => screen.queryByRole('button', { name: words.lists.customers.delete });
 const edit = () => user.click(screen.getByRole('button', { name: words.person.edit }));
 const textboxes = () => screen.queryAllByRole('textbox');
 const nameBox = () =>
@@ -406,7 +408,7 @@ describe('the customers’ list, drawn as the staff list is', () => {
 
 describe('a customer’s page, read first', () => {
   it.each(WIDTHS)(
-    'at %s opens with no box, the head’s name and code not repeated and a section with nothing saying so',
+    'at %s opens with no box, the head’s name and code not repeated, an empty address left out from 768 and said on a phone',
     async (width) => {
       atWidth(width);
       openApp(`/customers/${first.id}`, {
@@ -430,12 +432,9 @@ describe('a customer’s page, read first', () => {
             .closest('section')!.textContent,
         ).toContain(words.person.nothingYet);
       } else {
-        expect(
-          section(words.lists.customers.address).getByText(words.person.nothingYet),
-        ).toBeTruthy();
-        expect(
-          section(words.lists.customers.note).getByText(String(first.extra['note'])),
-        ).toBeTruthy();
+        // a field with no value is no cell of the card
+        expect(card().queryByText(words.lists.columns.address)).toBeNull();
+        expect(card().getByText(String(first.extra['note']))).toBeTruthy();
         // the code stands in the head's line alone
         expect(screen.getAllByText(new RegExp(first.code))).toHaveLength(1);
       }
@@ -451,6 +450,7 @@ describe('a customer’s page, read first', () => {
     await screen.findByRole('heading', { level: 2, name: first.name });
     expect(await screen.findByRole('textbox', { name: words.lists.columns.phone })).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeNull();
+    expect(remove()).toBeNull();
     editing.unmount();
 
     openApp(
@@ -469,12 +469,12 @@ describe('a customer’s page, read first', () => {
       atWidth(width);
       const drawn = openApp(`/customers/${first.id}`, { language: 'vi' });
       await screen.findByRole('heading', { level: 2, name: first.name });
-      expect(screen.getByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeTruthy();
+      expect(remove()).toBeTruthy();
 
       await edit();
 
       expect(screen.queryByTestId('save-bar')).toBeNull();
-      expect(screen.queryByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeNull();
+      expect(remove()).toBeNull();
       expect(screen.getByRole('button', { name: words.person.stopEdit })).toBeTruthy();
       await user.type(screen.getByRole('textbox', { name: words.lists.columns.address }), ' 9');
       const bar = within(screen.getByTestId('save-bar'));
@@ -492,7 +492,7 @@ describe('a customer’s page, read first', () => {
 
       expect(textboxes()).toHaveLength(0);
       expect(screen.queryByTestId('save-bar')).toBeNull();
-      expect(screen.getByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeTruthy();
+      expect(remove()).toBeTruthy();
       expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
     },
   );
@@ -675,10 +675,8 @@ describe('a customer’s page, read first', () => {
     expect(drawn.api.saveCustomer).toHaveBeenCalledOnce();
     expect(textboxes()).toHaveLength(0);
     expect(screen.queryByTestId('save-bar')).toBeNull();
-    expect(
-      section(words.lists.customers.note).getByText(`${String(first.extra['note'])} Thêm.`),
-    ).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeTruthy();
+    expect(card().getByText(`${String(first.extra['note'])} Thêm.`)).toBeTruthy();
+    expect(remove()).toBeTruthy();
   });
 });
 
@@ -878,11 +876,13 @@ describe('a customer’s own fields, on their page', () => {
     openApp(`/customers/${first.id}`, { language: 'vi', override: withFields([]) });
 
     await screen.findByRole('heading', { level: 2, name: first.name });
+    // the edited page is drawn in sections, one of them the fields' where there are any
+    await edit();
 
     expect(screen.queryByRole('heading', { level: 3, name: ownTitle })).toBeNull();
   });
 
-  it('reads each field in the side column after the note: the value as the company named it, a field with no value left out', async () => {
+  it('reads each field in the card after the note: the value as the company named it, a field with no value left out', async () => {
     atWidth('wide');
     openApp(`/customers/${first.id}`, {
       language: 'vi',
@@ -891,15 +891,15 @@ describe('a customer’s own fields, on their page', () => {
 
     await screen.findByRole('heading', { level: 2, name: first.name });
 
-    const own = section(ownTitle);
-    expect(await own.findByText('Đại lý')).toBeTruthy();
-    expect(own.getByText(GROUP.label.vi)).toBeTruthy();
-    expect(own.queryByText(TAX.label.vi)).toBeNull();
-    expect(own.queryByText('—')).toBeNull();
+    await waitFor(() => expect(card().getByText('Đại lý')).toBeTruthy());
+    expect(card().getByText(GROUP.label.vi)).toBeTruthy();
+    expect(card().queryByText(TAX.label.vi)).toBeNull();
+    expect(card().queryByText('—')).toBeNull();
     expect(textboxes()).toHaveLength(0);
-    const titles = screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
-    expect(titles.indexOf(words.lists.customers.note)).toBeLessThan(titles.indexOf(ownTitle));
-    expect(titles.indexOf(ownTitle)).toBeLessThan(titles.indexOf(words.parts.dangerZone));
+    const note = card().getByText(String(first.extra['note']));
+    expect(
+      note.compareDocumentPosition(card().getByText('Đại lý')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('on a phone leaves a field with no value off the page, and says nothing yet where none has', async () => {
@@ -965,7 +965,7 @@ describe('a customer’s own fields, on their page', () => {
         }) as object,
       }),
     );
-    expect(await section(ownTitle).findByText('0312345678')).toBeTruthy();
+    await waitFor(() => expect(card().getByText('0312345678')).toBeTruthy());
   });
 
   it('keeps the value of a field the root removed, and one whose option was removed shows as itself and saves unchanged with no change in the bar', async () => {
@@ -1081,7 +1081,7 @@ describe('a customer’s own fields, in the add window', () => {
     expect(drawn.api.addCustomer).toHaveBeenCalledWith(
       expect.objectContaining({ extra: { taxId: '0312345678' } }),
     );
-    expect(await section(ownTitle).findByText('0312345678')).toBeTruthy();
+    await waitFor(() => expect(card().getByText('0312345678')).toBeTruthy());
   });
 
   it('opens the fold at a refused value and sends nothing; and says the details are too long', async () => {
@@ -1190,7 +1190,9 @@ describe('a customer’s own fields, in the list and its quick view', () => {
     await waitFor(() => expect(codes()).toContain(first.code));
     await user.clear(search);
     await user.type(search, 'MST-99{Enter}');
-    expect(await screen.findByText(words.lists.customers.noMatch)).toBeTruthy();
+    expect(
+      await screen.findByText(words.staff.noMatchSearch.replace('{{q}}', 'MST-99')),
+    ).toBeTruthy();
   });
 
   it('has every field in the quick view, the unmarked too, one line each', async () => {

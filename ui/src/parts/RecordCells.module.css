@@ -60,5 +60,5 @@
 
 /* The quiet press under the own values: its words start where the values do, its padding reaching out of the card's text. */
 .flush > button {
-  margin-inline-start: calc(-1 * var(--button-padding-x-sm) - 1px);
+  margin-inline-start: calc(-1 * var(--button-padding-x-sm) - var(--credo-px-1));
 }

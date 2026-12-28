@@ -61,7 +61,8 @@ describe('the staff rows', () => {
     expect(row).toBeDefined();
     const line = row.querySelector('[id$="-line"]')!;
     expect(row.querySelector('.mantine-Badge-root')).toBeNull();
-    expect(line.textContent).toBe('Văn phòng · Quản lý');
+    // the code first, then the unit
+    expect(line.textContent.replace(/\s/g, ' ')).toBe('EMP-0001 · Văn phòng · Quản lý');
     expect(within(row).getByText('Văn phòng').getAttribute('style')).toContain('var(--credo-dept-');
     expect(within(row).getByText('Quản lý').tagName).toBe('SPAN');
   });

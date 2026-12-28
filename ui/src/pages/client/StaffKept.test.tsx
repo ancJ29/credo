@@ -27,6 +27,9 @@ function memory(initial: Record<string, string> = {}): KeyValue & { held: Map<st
   };
 }
 
+/** A required box's label carries a star after its words. */
+const starting = (word: string) => new RegExp(`^${word}`);
+
 describe('the staff copy kept in the browser', () => {
   it('Keeps the list of a signed-in session, and signing out leaves no copy behind', async () => {
     const store = memory({ 'other/key': 'stays' });
@@ -80,9 +83,12 @@ describe('the staff copy kept in the browser', () => {
 
     const changed = memory(old);
     openApp('/password', { as: 'EMP-0001', copyStore: changed });
-    await user.type(await screen.findByLabelText(words.ownPassword.current), 'Fake-password-1!');
-    await user.type(screen.getByLabelText(words.ownPassword.new), 'Another-pass-1!');
-    await user.type(screen.getByLabelText(words.ownPassword.again), 'Another-pass-1!');
+    await user.type(
+      await screen.findByLabelText(starting(words.ownPassword.current)),
+      'Fake-password-1!',
+    );
+    await user.type(screen.getByLabelText(starting(words.ownPassword.new)), 'Another-pass-1!');
+    await user.type(screen.getByLabelText(starting(words.ownPassword.again)), 'Another-pass-1!');
     expect([...changed.held.keys()]).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: words.ownPassword.submit }));
     await waitFor(() => expect([...changed.held.keys()]).toEqual(['other/key']));

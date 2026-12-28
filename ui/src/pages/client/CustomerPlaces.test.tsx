@@ -44,12 +44,8 @@ const open = (change: (extra: Record<string, unknown>) => Record<string, unknown
 };
 const edit = () => user.click(screen.getByRole('button', { name: words.person.edit }));
 const saveBar = () => screen.getByRole('button', { name: words.settings.save });
-const addressCard = () =>
-  within(
-    screen
-      .getByRole('heading', { level: 3, name: words.lists.columns.address })
-      .closest('section')!,
-  );
+/** The one card of a customer read from 768. */
+const card = () => within(document.querySelector<HTMLElement>('[data-part="record-facts"]')!);
 const heading = () => screen.findByRole('heading', { level: 2, name: one.name });
 
 describe('a customer’s addresses: the main one with its map link, and the others', () => {
@@ -65,22 +61,27 @@ describe('a customer’s addresses: the main one with its map link, and the othe
     }));
     await heading();
 
-    const card = addressCard();
-    expect(card.getByText('1 Main St')).toBeTruthy();
-    expect(card.getByText('2 Side St')).toBeTruthy();
-    expect(card.getByText('3 Plain St')).toBeTruthy();
-    const links = card.getAllByRole('link', { name: words.places.view });
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([MAIN, SIDE]);
+    expect(card().getByText('1 Main St')).toBeTruthy();
+    expect(card().getByText('2 Side St')).toBeTruthy();
+    expect(card().getByText('3 Plain St')).toBeTruthy();
+    const links = card().getAllByRole('link', { name: words.myDeliveries.mapButton });
+    // the saved link, else a search for the address
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      MAIN,
+      SIDE,
+      'https://www.google.com/maps/search/?api=1&query=3%20Plain%20St',
+    ]);
     expect(links[0].getAttribute('target')).toBe('_blank');
     expect(links[0].getAttribute('rel')).toBe('noopener noreferrer');
   });
 
-  it('draws the address card with its empty line for a customer with no address, with no link', async () => {
+  it('draws no address cell for a customer with no address, with no link', async () => {
     open(({ address: _a, mapUrl: _m, addresses: _l, ...rest }) => rest);
     await heading();
 
-    expect(addressCard().getByText(words.person.nothingYet)).toBeTruthy();
-    expect(screen.queryByRole('link', { name: words.places.view })).toBeNull();
+    expect(card().queryByText(words.lists.columns.address)).toBeNull();
+    expect(card().queryByText(words.places.others)).toBeNull();
+    expect(screen.queryByRole('link', { name: words.myDeliveries.mapButton })).toBeNull();
   });
 
   it('reads another address alone where the main one is empty', async () => {
@@ -90,8 +91,8 @@ describe('a customer’s addresses: the main one with its map link, and the othe
     }));
     await heading();
 
-    expect(addressCard().getByText('2 Side St')).toBeTruthy();
-    expect(addressCard().queryByText('—')).toBeNull();
+    expect(card().getByText('2 Side St')).toBeTruthy();
+    expect(card().queryByText('—')).toBeNull();
   });
 
   it('adds an address with its link, keeps the main link, and sends the book with an id for each', async () => {
