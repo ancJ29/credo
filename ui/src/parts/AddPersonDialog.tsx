@@ -6,7 +6,7 @@ import {
   staffConfig,
   nameSchema,
 } from '@credo/shared';
-import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +32,7 @@ import { newId } from '../ids';
 import { beforeState } from '../useBefore';
 import { useMatches } from '../useMatches';
 import { useSave } from '../useSave';
+import { PickBox } from './PickBox';
 
 const EMPTY = {
   name: '',
@@ -278,7 +279,7 @@ export function AddPersonDialog({
     />
   );
   const departmentBox = (
-    <Select
+    <PickBox
       label={t('addPerson.department')}
       searchable
       allowDeselect={false}
@@ -332,7 +333,7 @@ export function AddPersonDialog({
                   <FieldPair>
                     {setup.departments.length > 0 && departmentBox}
                     {setup.positions.length > 0 && (
-                      <Select
+                      <PickBox
                         label={t('addPerson.position')}
                         searchable
                         value={form.position}

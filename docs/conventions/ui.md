@@ -146,6 +146,14 @@ keyboard, just datetime selector"; "for date-range selector, select 2 times"; "s
 component so that we consumer can use only one component for both UI"). `DayBox` and `DaysBox` are the app's only date
 boxes: a screen uses them and never asks the width for a date (section 4.5).
 
+**A choice is never typed on a phone, and no keyboard opens by itself** (the human, 2026-12-28: "for select box on mobile
+can we have a wrapper too"; "on mobile, I think it's more user-friendly to use drawer as selector"; "in case we allow to
+type, plz just do it after user decide, don't display the keyboard right away, disturbing"). `PickBox`, `PicksBox` and
+`RecordPicker` are the app's boxes of a list: a screen uses them and never asks the width for a choice (section 4.5).
+**On a phone the keyboard opens only at a press on a box to type in:** a window that opens, a row chosen, a switch turned or a
+record added never focuses one by itself, and the focus stays on, or goes to, the press just used. A window whose only
+purpose is typing (adding a customer or a person) still opens on its first box.
+
 A phone held sideways is asked to be turned upright, on every page, by one line over the screen (`TurnUpright` in `ui/src/components/organisms/TurnUpright.tsx`, drawn once by `Providers`; 2026-12-26); the camera alone is used either way.
 
 **The frame** is `ui/src/frame/Shell.tsx`; its places are in `ui/src/nav.ts`. What it holds:
@@ -322,9 +330,10 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
   not those of the old days.
 - **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are not drawn while a drawer filter other than the status is set; a search
   alone keeps them (2026-12-22): one way of narrowing shows at a time.
-- **Every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in the
-  Vietnamese order.** "Tất cả …" is a value in the text colour, never grey placeholder (`CountSelect`). A date range is pressed,
-  never typed: in the calendar from 768, on the wheels on a phone (section 4.5).
+- **From 768 every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in
+  the Vietnamese order.** "Tất cả …" is a value in the text colour, never grey placeholder (`CountSelect`). A date range is
+  pressed, never typed: in the calendar from 768, on the wheels on a phone. A long list in a phone's filter drawer is the
+  pick sheet (section 4.5).
 - **A set filter is always visible:** the count, the tint or its value in the row, one set in a computer's column menu too. Clearing takes one press. "Bỏ lọc" clears the
   search and the filters, never the status or the sort.
 
@@ -518,6 +527,15 @@ the words the box shows.
   day: a value no allowed day holds is paler, and the other wheels move to hold the one chosen. An empty birth date opens
   thirty years back. A range is two steps, "Từ ngày" with "Tiếp" (the given presets above the wheels), then "Đến ngày" with
   "Xong" and "Quay lại". From 768 the boxes are typed and picked on the calendar.
+- **A box of a list on a phone is pressed and opens a bottom sheet** headed by the box's label (`PickBox`, `PicksBox`,
+  `RecordPicker`, drawn by `ui/src/parts/PickSheet.tsx`; 2026-12-28: "on mobile, I think it's more user-friendly to use
+  drawer as selector"). The box looks as before, its ✕ emptying it without opening, and says its label and its value. The
+  chosen row is tinted and in view. **One choice: a press on a row is the whole answer.** Several: ticks, sent at "Xong"
+  alone. ✕, a press outside and a pull down change nothing. **A search stands only past 8 choices and is never focused by
+  the app:** the keyboard opens when the person presses it, the rows and the foot staying above it. The first 50 rows are
+  drawn, then "Xem thêm". The row that adds stays at the sheet's foot, naming the typed words. A carrier's name is chosen
+  from those used before, "Tên khác" turning the sheet into one box; with none used before it is a box to type in. Words
+  of one's own (a field of kind words) are typed. From 768 the boxes are Mantine's.
 - **The label sits above its box,** dark and semibold; a hint sits under the box only where it is a must (rule 4). An error stands
   under its box with an icon, in red, and replaces nothing; it goes as soon as the box is typed in. A box on a computer's settings page is the width of what it holds, never page wide; a phone's forms are full width. A switch has its
   sentence beside it. An input's text is large enough that a phone does not zoom the page on focus.
@@ -643,6 +661,9 @@ feature decide one thing:** a list the size of a company's staff, read all day, 
 - **A sheet's acts** stay at its foot; what it holds scrolls above them.
 - **A short choice or a confirm on a phone is a bottom sheet** sized to what it holds, with a grab handle and a title (`MenuSheet`,
   `PickerSheet`); a dialog with a box to type in fills the screen.
+- **A choice from a list on a phone is a bottom sheet, never a drop-down** (2026-12-28: "can we have a wrapper too";
+  section 4.5). A sheet opens with no box focused: no keyboard until a press ("don't display the keyboard right away,
+  disturbing").
 - **A popover** opens under its button, ending at the button's end (`ButtonPopover`); a tooltip shows only where a pointer hovers
   and the width is not a phone's.
 - **An icon alone** only where everyone reads it (add, edit, back, close, search, more, copy the link, clear); any other act keeps

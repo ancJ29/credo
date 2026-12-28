@@ -1,5 +1,5 @@
 import { Drawer } from '@mantine/core';
-import { useRef, type PointerEvent, type ReactNode } from 'react';
+import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SHEET_VARS, TOKENS } from '../../design-system/tokens';
 import { InRowOnPhone } from '../../inRowOnPhone';
@@ -37,6 +37,7 @@ export function BottomSheet({
   title,
   closeLabel,
   hold,
+  contentStyle,
   children,
 }: {
   opened: boolean;
@@ -44,6 +45,8 @@ export function BottomSheet({
   title: ReactNode;
   closeLabel?: string;
   hold?: boolean;
+  /** Where the sheet stands and how tall, past its own: over an open keyboard, or one height while its rows change. */
+  contentStyle?: CSSProperties | undefined;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -62,7 +65,7 @@ export function BottomSheet({
       // Drawn in the page, Mantine's fixed `inner` has no left edge: pinned to the screen's, and the panel itself is placed against the screen’s foot.
       styles={{
         inner: { insetInlineStart: 0 },
-        content: { position: 'fixed', insetInline: 0, bottom: 0 },
+        content: { position: 'fixed', insetInline: 0, bottom: 0, ...contentStyle },
       }}
     >
       <Drawer.Overlay />

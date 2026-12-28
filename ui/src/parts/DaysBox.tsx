@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { DAY_FORMAT, localToday, shownDay, weekdayDay } from '../day';
 import { opensOn, spanOf } from '../dayWheel';
 import { usePhone } from '../usePhone';
-import { DayPress } from './DayPress';
+import { BoxPress } from './BoxPress';
 import { DaySheet } from './DayWheels';
 import classes from './DaysBox.module.css';
 
@@ -123,7 +123,7 @@ export function DaysBox({
     const language = i18n.language as Language;
     return (
       <>
-        <DayPress
+        <BoxPress
           {...(input as unknown as InputBaseProps)}
           multiline
           boxRef={box}

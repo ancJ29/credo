@@ -152,7 +152,7 @@ export function Dialog({
     const box =
       (mainFirst ? form?.querySelector<HTMLElement>('[type=submit]:not([disabled])') : null) ??
       form?.querySelector<HTMLElement>(
-        'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled],[readonly]), textarea:not([disabled],[readonly])',
+        'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled],[readonly]), textarea:not([disabled],[readonly]), [data-box-press]:not([disabled])',
       ) ??
       (form?.querySelector('[readonly]') ? form.querySelector<HTMLElement>('[type=submit]') : null);
     if (!box || box.hasAttribute('data-autofocus')) return;

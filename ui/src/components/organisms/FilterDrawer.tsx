@@ -40,6 +40,27 @@ type FilterWords = {
   close: string;
 };
 
+/** A `select` section's box: what it is named by, its title, its choices and what is on. */
+type SelectBox = (box: {
+  labelledBy: string;
+  title: string;
+  choices: FilterChoice[];
+  value: string;
+  onChange: (value: string) => void;
+}) => ReactNode;
+
+/** The box where the screen gives none. */
+const PlainSelect: SelectBox = ({ labelledBy, choices, value, onChange }) => (
+  <Select
+    aria-labelledby={labelledBy}
+    searchable
+    allowDeselect={false}
+    data={choices}
+    value={value}
+    onChange={(next) => onChange(next as string)}
+  />
+);
+
 /** See its gallery entry. */
 export function FilterDrawer({
   words,
@@ -48,7 +69,10 @@ export function FilterDrawer({
   lead,
   countOf,
   onApply,
+  selectBox = PlainSelect,
 }: {
+  /** A `select` section's box, the screen's own, a part the components never import; left out, Mantine's. */
+  selectBox?: SelectBox;
   words: FilterWords;
   groups: FilterGroup[];
   /** How many filters are set now (a view that is only a default does not count). */
@@ -95,6 +119,7 @@ export function FilterDrawer({
           words={words}
           groups={groups}
           countOf={countOf}
+          selectBox={selectBox}
           onApply={(draft) => {
             onApply(draft);
             setOpened(false);
@@ -111,7 +136,9 @@ function Draft({
   groups,
   countOf,
   onApply,
+  selectBox: SelectBoxOf,
 }: {
+  selectBox: SelectBox;
   words: FilterWords;
   groups: FilterGroup[];
   countOf: (draft: Record<string, string>) => number;
@@ -146,13 +173,12 @@ function Draft({
                 {label}
               </h3>
               {group.kind === 'select' ? (
-                <Select
-                  aria-labelledby={`${id}-${key}`}
-                  searchable
-                  allowDeselect={false}
-                  data={choices}
+                <SelectBoxOf
+                  labelledBy={`${id}-${key}`}
+                  title={label}
+                  choices={choices}
                   value={draft[key]}
-                  onChange={(value) => setDraft({ ...draft, [key]: value as string })}
+                  onChange={(value) => setDraft({ ...draft, [key]: value })}
                 />
               ) : (
                 <div

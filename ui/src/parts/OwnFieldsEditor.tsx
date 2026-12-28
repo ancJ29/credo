@@ -13,7 +13,6 @@ import {
   Divider,
   Group,
   Input,
-  Select,
   SimpleGrid,
   Stack,
   Text,
@@ -27,6 +26,7 @@ import { RowList } from '../components/organisms/RowList';
 import { WEIGHTS } from '../design-system/tokens';
 import { DeleteButton } from './DeleteButton';
 import { optionValueFor } from '../optionValue';
+import { PickBox } from './PickBox';
 
 /** An option being edited; its `value` is empty until it is saved, and then it is the one the records hold. */
 type OptionDraft = { key: number; value: string; vi: string; en: string };
@@ -234,7 +234,7 @@ function OwnFieldInputs({
         error={nameless(field.en)}
         onChange={(event) => changeField({ en: event.currentTarget.value })}
       />
-      <Select
+      <PickBox
         label={t('setup.ownKind')}
         value={field.kind}
         // records hold the options' codes, so a saved field keeps its kind, as it keeps its code

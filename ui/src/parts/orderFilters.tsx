@@ -43,6 +43,7 @@ import {
 } from '../orderFilter';
 import { firstDayReached } from '../orders';
 import { RangeBox, RangeFilter } from './RangeFilter';
+import { DrawerPick } from './PickBox';
 
 /** What every filter of the orders' list holds: its key, its name, and whether it is set. */
 type Base = { label: string; set: boolean };
@@ -484,6 +485,7 @@ export function OrderFilterDrawer({
   };
   return (
     <FilterDrawer
+      selectBox={DrawerPick}
       words={{
         button: t('staff.filterButton'),
         title: t('orders.filterTitle'),
