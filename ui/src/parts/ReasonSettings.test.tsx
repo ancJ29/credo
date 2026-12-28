@@ -53,6 +53,16 @@ describe('the reasons a company offers', () => {
     },
   );
 
+  it('stores a list with every reason removed as none', SLOW, async () => {
+    const { api } = await opened();
+
+    while (boxes().length > 0) await press(words.reasons.remove.replace('{{n}}', '1'));
+    await save();
+
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    expect((await api.getConfig()).config.cancelReasons).toEqual([]);
+  });
+
   it('sends nothing while two boxes say one reason, and says so at the second', SLOW, async () => {
     const { api } = await opened();
     await user.clear(box(2));

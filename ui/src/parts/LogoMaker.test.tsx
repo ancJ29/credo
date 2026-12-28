@@ -73,6 +73,16 @@ describe('the logo maker’s window', () => {
     expect(within(window).queryByText(words.logoMaker.replaces)).toBeNull();
   });
 
+  it('opens with no letter for a company whose name box was emptied, and draws the set of none', async () => {
+    const { onLogoSet } = await open({
+      beforeOpen: () => user.clear(screen.getByLabelText(new RegExp(`^${words.name}`))),
+    });
+
+    expect(letterBox().value).toBe('');
+    await user.click(use());
+    expect(onLogoSet).not.toHaveBeenCalled();
+  });
+
   it('is a wide window whose palette keeps two to a row, while the page’s own palette stays at three', async () => {
     const { window } = await open();
 

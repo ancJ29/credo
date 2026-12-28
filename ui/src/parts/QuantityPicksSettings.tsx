@@ -117,8 +117,7 @@ export function QuantityPicksSettings({
   const doc = loaded.data;
   const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
 
-  async function send(picks: number[]) {
-    if (!doc) return;
+  async function send(doc: ConfigDoc, picks: number[]) {
     setSaved(false);
     const result = await write.run(() =>
       saveSetting({ read, save }, 'quantityPicks', doc.config.quantityPicks, picks),
@@ -138,7 +137,7 @@ export function QuantityPicksSettings({
           saved={quantityPicksOf(doc.config)}
           saving={write.busy}
           outcome={outcome}
-          onSave={send}
+          onSave={(picks) => send(doc, picks)}
           onReload={() => {
             write.clear();
             setSaved(false);

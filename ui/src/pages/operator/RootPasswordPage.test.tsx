@@ -1,3 +1,4 @@
+import { phoneShown } from '@credo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -145,6 +146,21 @@ describe('a client’s root password set anew', () => {
     });
     expect(document.body.innerHTML).not.toContain(GOOD);
     expect(screen.queryByRole('textbox', { name: words.invite.message })).toBeNull();
+  });
+
+  it('A typed password of a root who signs in by phone is said set with the number to sign in with', async () => {
+    const { api } = open();
+    await fill({ first: GOOD, again: GOOD });
+    api.setRootPassword.mockResolvedValueOnce({ made: null, ownerPhone: '0901234567' });
+
+    await userEvent.click(setButton());
+
+    expect(
+      await screen.findByText(
+        words.operator.rootDonePhone.replace('{{phone}}', phoneShown('0901234567')),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(words.operator.rootDoneIntro)).toBeNull();
   });
 
   it('Left empty, the app makes one: shown once with a copy button, and gone after the operator leaves', async () => {

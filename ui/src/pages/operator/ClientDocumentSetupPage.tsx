@@ -1,5 +1,6 @@
 import {
   type ClientStaffSetupReply,
+  type ConfigDoc,
   type DocumentSetupDoc,
   type DocumentSetupKind,
   PREFIX_TAKEN,
@@ -35,17 +36,19 @@ import { useRootTag } from './useRootTag';
 function ClientDrivers({
   api,
   code,
+  readSettings,
   onSignedOut,
 }: {
   api: Api;
   code: string;
+  readSettings: () => Promise<ConfigDoc>;
   onSignedOut: () => void;
 }) {
   const loaded = useLoad(['client-drivers', code], () => api.getClientStaffSetup(code), {
     onSignedOut,
   });
   // the shop's place section's own read, under its key: a place just saved there shows here at once
-  const settings = useLoad(['client-shop-place', code], () => api.getClientSettings(code), {
+  const settings = useLoad(['client-shop-place', code], readSettings, {
     onSignedOut,
   });
   const write = useSave<ClientStaffSetupReply>({ onSignedOut }, { refusedOn400: true });
@@ -110,6 +113,7 @@ function ClientDocumentSetupForm({
   const save = useSave<DocumentSetupDoc>({ onSignedOut });
   const tag = useRootTag(api, client.code, kind, onSignedOut);
   const taken = save.detail === PREFIX_TAKEN;
+  const readSettings = () => api.getClientSettings(client.code);
 
   async function send(setup: SaveDocumentSetupRequest['setup']) {
     setSaid(null);
@@ -173,14 +177,14 @@ function ClientDocumentSetupForm({
         <ReasonSettings
           kind={kind === 'deliveries' ? 'failReasons' : 'cancelReasons'}
           readKey={['client-reasons', client.code]}
-          read={() => api.getClientSettings(client.code)}
+          read={readSettings}
           save={clientCalls(api, client.code).save}
           onSignedOut={onSignedOut}
         />
         {kind === 'orders' && (
           <QuantityPicksSettings
             readKey={['client-picks', client.code]}
-            read={() => api.getClientSettings(client.code)}
+            read={readSettings}
             save={clientCalls(api, client.code).save}
             onSignedOut={onSignedOut}
           />
@@ -189,7 +193,7 @@ function ClientDocumentSetupForm({
           <OrderRulesSettings
             {...ORDER_RULES}
             readKey={['client-order-rules', client.code]}
-            read={() => api.getClientSettings(client.code)}
+            read={readSettings}
             save={clientCalls(api, client.code).save}
             onSignedOut={onSignedOut}
           />
@@ -198,7 +202,7 @@ function ClientDocumentSetupForm({
           <ShopPlaceSettings
             maps={maps}
             readKey={['client-shop-place', client.code]}
-            read={() => api.getClientSettings(client.code)}
+            read={readSettings}
             save={clientCalls(api, client.code).save}
             onSignedOut={onSignedOut}
           />
@@ -206,7 +210,7 @@ function ClientDocumentSetupForm({
         {kind === 'deliveries' && (
           <SlipSettings
             readKey={['client-slip', client.code]}
-            read={() => api.getClientSettings(client.code)}
+            read={readSettings}
             save={clientCalls(api, client.code).save}
             onSignedOut={onSignedOut}
           />
@@ -214,7 +218,7 @@ function ClientDocumentSetupForm({
         {kind === 'deliveries' && (
           <SpeakSettings
             readKey={['client-speak', client.code]}
-            read={() => api.getClientSettings(client.code)}
+            read={readSettings}
             save={clientCalls(api, client.code).save}
             onSignedOut={onSignedOut}
           />
@@ -223,13 +227,18 @@ function ClientDocumentSetupForm({
           <OrderRulesSettings
             {...DRIVER_RULES}
             readKey={['client-change-driver', client.code]}
-            read={() => api.getClientSettings(client.code)}
+            read={readSettings}
             save={clientCalls(api, client.code).save}
             onSignedOut={onSignedOut}
           />
         )}
         {kind === 'deliveries' && (
-          <ClientDrivers api={api} code={client.code} onSignedOut={onSignedOut} />
+          <ClientDrivers
+            api={api}
+            code={client.code}
+            readSettings={readSettings}
+            onSignedOut={onSignedOut}
+          />
         )}
       </Stack>
     </OneSaveBar>

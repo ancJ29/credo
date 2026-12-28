@@ -165,8 +165,7 @@ export function ReasonSettings({
   const doc = loaded.data;
   const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
 
-  async function send(reasons: string[]) {
-    if (!doc) return;
+  async function send(doc: ConfigDoc, reasons: string[]) {
     setSaved(false);
     const result = await write.run(() =>
       saveSetting({ read, save }, kind, doc.config[kind], reasons),
@@ -187,7 +186,7 @@ export function ReasonSettings({
           saved={doc.config[kind]}
           saving={write.busy}
           outcome={outcome}
-          onSave={send}
+          onSave={(reasons) => send(doc, reasons)}
           onReload={() => {
             write.clear();
             setSaved(false);

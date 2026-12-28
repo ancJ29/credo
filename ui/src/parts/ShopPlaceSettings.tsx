@@ -124,8 +124,7 @@ export function ShopPlaceSettings({
   const doc = loaded.data;
   const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
 
-  async function send(place: ShopPlace | undefined) {
-    if (!doc) return;
+  async function send(doc: ConfigDoc, place: ShopPlace | undefined) {
     setSaved(false);
     const result = await write.run(() =>
       saveSetting({ read, save }, 'shopPlace', doc.config.shopPlace, place),
@@ -146,7 +145,7 @@ export function ShopPlaceSettings({
           saved={doc.config.shopPlace}
           saving={write.busy}
           outcome={outcome}
-          onSave={send}
+          onSave={(place) => send(doc, place)}
           onReload={() => {
             write.clear();
             setSaved(false);
