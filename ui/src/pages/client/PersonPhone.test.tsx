@@ -328,7 +328,10 @@ describe('a person’s page on a phone', () => {
     await heading('EMP-0002');
 
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
-    expect(screen.getByRole('button', { name: words.person.emailAdd })).toBeTruthy();
+    const row = screen
+      .getByRole('button', { name: words.person.edit })
+      .closest('[data-act]')!.parentElement!;
+    expect(within(row).getByRole('button', { name: words.person.emailAdd })).toBeTruthy();
     expect(basic()).toBeNull();
   });
 
@@ -343,6 +346,8 @@ describe('a person’s page on a phone', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       words.invite.act,
       words.person.emailAdd,
+      words.person.switchOff,
+      words.person.delete,
     ]);
     await user.click(screen.getByRole('menuitem', { name: words.invite.act }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
@@ -622,9 +627,8 @@ describe('one edit of a person on a phone, both tabs', () => {
 
   it('saved from the profile tab, the permission changed on the other tab goes with the number', async () => {
     const { api } = await editedBoth();
-    expect(screen.getByTestId('save-bar').textContent).toContain(
-      words.settings.dirtyMany.replace('{{count}}', '2'),
-    );
+    // the rights are one set: the bar gives no number
+    expect(screen.getByTestId('save-bar').textContent).toContain(words.settings.dirtyAny);
 
     await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
@@ -635,9 +639,8 @@ describe('one edit of a person on a phone, both tabs', () => {
   it('saved from the permissions tab, the number changed on the other tab goes with the permission', async () => {
     const { api } = await editedBoth();
     await tab(words.person.tab.permissions);
-    expect(screen.getByTestId('save-bar').textContent).toContain(
-      words.settings.dirtyMany.replace('{{count}}', '2'),
-    );
+    // the rights are one set: the bar gives no number
+    expect(screen.getByTestId('save-bar').textContent).toContain(words.settings.dirtyAny);
 
     await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
@@ -675,13 +678,13 @@ describe('one edit of a person on a phone, both tabs', () => {
 });
 
 describe('a person’s page on a tablet', () => {
-  it('the sign-in acts are framed icons named by their words, in one row with the edit and the “…” menu, and they open their dialogs', async () => {
+  it('the sign-in acts say their words, in one row with the edit and the “…” menu, and they open their dialogs', async () => {
     atWidth('rows');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
     for (const name of [words.person.openQr, words.person.openPassword])
-      expect(screen.getByRole('button', { name }).textContent).toBe('');
+      expect(screen.getByRole('button', { name }).textContent).toBe(name);
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
 
@@ -689,18 +692,5 @@ describe('a person’s page on a tablet', () => {
     expect(
       await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) }),
     ).toBeTruthy();
-  });
-
-  it('both forms of each sign-in act are drawn, and the stylesheet hides one (the words from the PC, the icon below it), so the first paint is the right one', async () => {
-    openApp(at('EMP-0002'));
-    await heading('EMP-0002');
-
-    for (const name of [words.person.openQr, words.person.openPassword]) {
-      const [withWords, icon] = screen.getAllByRole('button', { name, hidden: true });
-      expect(withWords.textContent).toBe(name);
-      expect(withWords.className).toContain('mantine-visible-from-lg');
-      expect(icon.textContent).toBe('');
-      expect(icon.parentElement?.className).toContain('mantine-hidden-from-lg');
-    }
   });
 });

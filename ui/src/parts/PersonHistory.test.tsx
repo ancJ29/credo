@@ -210,7 +210,7 @@ describe('the history tab of a person’s page', () => {
     const { api } = openApp(at);
     await open();
     await screen.findByText(words.history.empty);
-    await userEvent.click(screen.getByRole('tab', { name: words.person.tab.profile }));
+    await userEvent.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
     await startEditing();
     await user.type(await screen.findByLabelText(words.person.phone), '0909');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
