@@ -98,16 +98,17 @@ export function OwnerMessageSheet({
           contactName: owner.ownerName,
         });
   if (leaving) {
+    const back = () => setLeaving(null);
     return (
       <Dialog
         opened
         sheet
         hold
-        onClose={() => setLeaving(null)}
+        onClose={back}
         title={t('operator.leaveTitle')}
         subject={owner.code}
         acts={{
-          main: { label: t('operator.leaveBack'), onClick: () => setLeaving(null) },
+          main: { label: t('operator.leaveBack'), onClick: back },
           others: [{ label: t('operator.leaveAnyway'), onClick: leaving }],
         }}
       >

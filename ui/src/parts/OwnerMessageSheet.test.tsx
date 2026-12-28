@@ -99,11 +99,11 @@ describe('the message for a company’s owner', () => {
     expect(asked()).toBeNull();
     expect(box().value).toContain(made.password);
 
-    // the question’s own close keeps the message too
+    // the question is held: Escape does not answer it
     await press(words.parts.done);
-    await press(words.parts.close);
-    expect(asked()).toBeNull();
-    expect(onDone).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(asked()).toBeTruthy();
+    await press(words.operator.leaveBack);
 
     await press(words.operator.another);
     await press(words.operator.leaveAnyway);
