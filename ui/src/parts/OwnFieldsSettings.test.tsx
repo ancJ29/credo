@@ -10,7 +10,7 @@ const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
 const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
 const add = () => screen.findByRole('button', { name: words.setup.ownAdd });
-const save = () => screen.getByRole('button', { name: words.parts.save });
+const save = () => screen.getByRole('button', { name: words.settings.save });
 
 async function typed(code: string) {
   await user.click(await add());
@@ -46,7 +46,10 @@ describe('the own fields of orders in Settings', () => {
     const { api } = openApp('/settings/orders');
     await user.click(await add());
     await user.click(save());
-    expect(await screen.findByText(words.setup.ownInvalid)).toBeTruthy();
+    // each empty box says what it lacks, no line over them
+    expect(await screen.findByText(words.setup.ownKeyMissing)).toBeTruthy();
+    expect(screen.getAllByText(words.setup.ownNameMissing)).toHaveLength(2);
+    expect(screen.queryByText(words.setup.ownInvalid)).toBeNull();
     expect(api.saveDocumentFields).not.toHaveBeenCalled();
   });
 
@@ -63,12 +66,14 @@ describe('the own fields of orders in Settings', () => {
     await typed('note');
     expect(screen.getByText(words.setup.ownKeyTaken)).toBeTruthy();
     await user.click(save());
-    await waitFor(() => expect(screen.getAllByText(words.setup.ownKeyTaken)).toHaveLength(2));
+    // said at the box alone
+    expect(screen.getAllByText(words.setup.ownKeyTaken)).toHaveLength(1);
+    expect(screen.queryByText(words.setup.ownInvalid)).toBeNull();
     expect(api.saveDocumentFields).not.toHaveBeenCalled();
   });
 
   it('says two options of one name at their boxes', SLOW, async () => {
-    openApp('/settings/orders');
+    const { api } = openApp('/settings/orders');
     await typed('channel');
     await user.click(screen.getAllByLabelText(words.setup.ownKind)[0]);
     await user.click(screen.getByRole('option', { name: words.setup.ownKindChoice }));
@@ -78,7 +83,8 @@ describe('the own fields of orders in Settings', () => {
     }
     expect(screen.getAllByText(words.setup.ownOptionTwice)).toHaveLength(2);
     await user.click(save());
-    expect(await screen.findAllByText(words.setup.ownOptionTwice)).toHaveLength(3);
+    expect(screen.getAllByText(words.setup.ownOptionTwice)).toHaveLength(2);
+    expect(api.saveDocumentFields).not.toHaveBeenCalled();
   });
 
   it('says a save over a newer one and reads it again', SLOW, async () => {

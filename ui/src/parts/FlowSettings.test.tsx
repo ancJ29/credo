@@ -20,6 +20,9 @@ const retype = async (input: HTMLElement, text: string) => {
 const save = () => user.click(screen.getByRole('button', { name: words.parts.save }));
 const ready = async () => await screen.findByRole('list', { name: words.flow.kind.order });
 
+/** A line about the leaving going, which names the step by the note’s own word at it. */
+const goes = (line: string, name = 'Shipped') => line.replace('{{name}}', name);
+
 describe('Settings › Statuses and rules', () => {
   it('own-statuses#flow-screen: tells a company that set nothing it uses credo’s default, with today’s statuses and no key, and leads back to Settings', async () => {
     const { api } = openApp(PATH);
@@ -293,7 +296,7 @@ describe('Settings › the shop’s own steps', () => {
     await user.click(screen.getByRole('button', { name: editOf('Prepared') }));
     await user.click(inSheet(words.flow.sheet.remove));
     expect(
-      within(sheet()).getByText(/list of who may press \(.+\) is no longer used/),
+      within(sheet()).getByText(/This step’s list of who may press \(.+\) is no longer used/),
     ).toBeTruthy();
     await user.keyboard('{Escape}');
     await closed();
@@ -341,7 +344,7 @@ describe('Settings › the shop’s own steps', () => {
     expect(within(sheet()).getByText(words.flow.sheet.unnamed)).toBeTruthy();
     expect(within(sheet()).queryByText(carrier)).toBeNull();
     await user.click(within(sheet()).getByRole('switch', { name: words.flow.sheet.records }));
-    expect(within(sheet()).getByText(words.flow.sheet.leftOff)).toBeTruthy();
+    expect(within(sheet()).getByText(goes(words.flow.sheet.leftOff))).toBeTruthy();
     expect(within(sheet()).getByText(carrier)).toBeTruthy();
     await save();
     await closed();
@@ -364,8 +367,8 @@ describe('Settings › the shop’s own steps', () => {
     await user.click(screen.getByRole('button', { name: editOf('On its way') }));
     await user.click(within(sheet()).getByRole('switch', { name: words.flow.sheet.records }));
 
-    expect(within(sheet()).getByText(words.flow.sheet.leftOffNote)).toBeTruthy();
-    expect(within(sheet()).queryByText(words.flow.sheet.leftOff)).toBeNull();
+    expect(within(sheet()).getByText(goes(words.flow.sheet.leftOffNote, onItsWay.en))).toBeTruthy();
+    expect(within(sheet()).queryByText(goes(words.flow.sheet.leftOff, onItsWay.en))).toBeNull();
   });
 
   it('says a step someone else took away is gone, saving nothing under its key’s name', async () => {
@@ -547,7 +550,7 @@ describe('Settings › the shop’s own steps', () => {
     await user.click(within(sheet()).getByRole('switch', { name: words.flow.sheet.records }));
     expect(within(sheet()).getByText(words.flow.sheet.leftStock)).toBeTruthy();
     expect(
-      within(sheet()).getByText(/list of who may press \(.+\) is no longer used/),
+      within(sheet()).getByText(/The list of who may press “On its way” \(.+\) is no longer used/),
     ).toBeTruthy();
     await user.keyboard('{Escape}');
     await closed();
