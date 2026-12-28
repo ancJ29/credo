@@ -3,7 +3,7 @@ import { useFirstRows } from '../useFirstRows';
 import { Box, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { shownDay } from '../day';
+import { dayOf, shownDay } from '../day';
 import { useMoney } from '../number';
 import {
   LinesTable,
@@ -21,7 +21,7 @@ import { OrderPayments } from './OrderPayments';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { productPathFor, staffPathFor } from './personPaths';
 import { OrderCancelledBox } from './DeliveryNote';
-import { DeliveredBody, DeliveredParts, OrderCustomer } from './DeliveredOrder';
+import { DeliveredBody, DeliveredParts, LiveNote, OrderCustomer } from './DeliveredOrder';
 import { useCopy } from '../copies';
 import { useListFields } from '../listFields';
 import { RecordOwn } from './RecordOwn';
@@ -65,6 +65,7 @@ function GoodsRow({
   return (
     <RecordLines
       underLine
+      strong
       more={first.more}
       headings={headings}
       lines={order.lines.slice(0, first.shown).map((line) =>
@@ -267,11 +268,22 @@ export function OrderView({
         {dayAsked && (
           <div className={classes.days}>
             <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />
-            <DetailField
-              label={t('orders.deliverOn')}
-              value={planned}
-              act={onMoveDay && { words: t('orders.moveDay'), onPress: onMoveDay, pencil: true }}
-            />
+            {/* once delivered it is the day it was, under the delivery note's word */}
+            <LiveNote page={viewer} order={order} sees={mayOpenRequest}>
+              {(note) => {
+                const done = order.state === 'fulfilled';
+                const at = done ? note?.deliveredAt : undefined;
+                return (
+                  <DetailField
+                    label={t(done ? 'orders.noteDay' : 'orders.deliverOn')}
+                    value={at === undefined ? planned : dayOf(at, language)}
+                    act={
+                      onMoveDay && { words: t('orders.moveDay'), onPress: onMoveDay, pencil: true }
+                    }
+                  />
+                );
+              }}
+            </LiveNote>
           </div>
         )}
         {sentAlone && (

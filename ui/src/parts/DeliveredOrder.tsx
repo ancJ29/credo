@@ -1,5 +1,6 @@
 import {
   type DeliveredPart,
+  type DeliveryRequest,
   isWalkIn,
   type Language,
   type Order,
@@ -24,10 +25,48 @@ import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { staffPathFor } from './personPaths';
 
 /**
+ * The order's live delivery as read, given to `children`, for whoever may see deliveries (`sees`). None for anyone else
+ * (nothing is then read), for an order with no live delivery, while it is not read or its read failed, and where the day held
+ * is out of date: it has the delivery as cancelled, or as still waiting under a delivered order.
+ */
+export function LiveNote({
+  page,
+  order,
+  sees,
+  children,
+}: {
+  page: PageProps | undefined;
+  order: Order;
+  sees: boolean;
+  children: (note: DeliveryRequest | undefined) => ReactNode;
+}) {
+  if (!page || !sees || !order.request) return <>{children(undefined)}</>;
+  return <ReadNote page={page} order={order} request={order.request} children={children} />;
+}
+
+function ReadNote({
+  page,
+  order,
+  request,
+  children,
+}: {
+  page: PageProps;
+  order: Order;
+  request: NonNullable<Order['request']>;
+  children: (note: DeliveryRequest | undefined) => ReactNode;
+}) {
+  const note = useDelivery(page, request).doc?.record;
+  const old =
+    note?.state === 'cancelled' || (order.state === 'fulfilled' && note?.state === 'waiting');
+  return <>{children(old ? undefined : note)}</>;
+}
+
+/**
  * The customer of an order as its page draws them, on the card a delivery note has: the name, the whole address and the phone,
- * then the call (a phone alone) and the map. A confirmed order's copy has its empty phone and address filled on the screen from
- * the customer's list (for whoever may see and change customers); a delivered one draws the delivery's copy, which the press
- * "Mark as delivered" fixed, for whoever may see deliveries; any other the copy the order kept.
+ * then the call (a phone alone) and the map. While the order has a live delivery, or was delivered in one, this is the
+ * delivery's customer, where the goods go, for whoever may see deliveries; else the copy the order kept. As on the delivery's
+ * own page, the empty phone and address of a waiting delivery, or of a confirmed order with none read, are filled on the
+ * screen from the customer's list (for whoever may see and change customers).
  */
 export function OrderCustomer({
   page,
@@ -41,17 +80,21 @@ export function OrderCustomer({
   const card = (customer: Order['customer']) => (
     <OrderCustomerCard page={page} customer={customer} />
   );
-  if (order.state === 'confirmed') {
-    return (
-      <FilledCustomer page={page} customer={order.customer}>
-        {card}
-      </FilledCustomer>
-    );
-  }
-  if (order.state === 'fulfilled' && order.request && seesDeliveries) {
-    return <DeliveredCustomer page={page} order={order} />;
-  }
-  return card(order.customer);
+  return (
+    <LiveNote page={page} order={order} sees={seesDeliveries}>
+      {(note) => {
+        const customer = note?.customer ?? order.customer;
+        const filled = note ? note.state === 'waiting' : order.state === 'confirmed';
+        return filled ? (
+          <FilledCustomer page={page} customer={customer}>
+            {card}
+          </FilledCustomer>
+        ) : (
+          card(customer)
+        );
+      }}
+    </LiveNote>
+  );
 }
 
 function OrderCustomerCard({ page, customer }: { page: PageProps; customer: Order['customer'] }) {
@@ -68,12 +111,6 @@ function OrderCustomerCard({ page, customer }: { page: PageProps; customer: Orde
       }
     />
   );
-}
-
-function DeliveredCustomer({ page, order }: { page: PageProps; order: Order }) {
-  const { doc } = useDelivery(page, order.request!);
-  const { customer } = doc?.record.state === 'delivered' ? doc.record : order;
-  return <OrderCustomerCard page={page} customer={customer} />;
 }
 
 /**
