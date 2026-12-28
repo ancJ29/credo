@@ -413,9 +413,9 @@ describe('the app', () => {
       undefined,
       tab,
     );
-    await user.type(await screen.findByLabelText(words.ownPassword.current), 'old');
-    await user.type(screen.getByLabelText(words.ownPassword.new), 'Aa1!aaaa');
-    await user.type(screen.getByLabelText(words.ownPassword.again), 'Aa1!aaaa');
+    await user.type(await screen.findByLabelText(labelled(words.ownPassword.current)), 'old');
+    await user.type(screen.getByLabelText(labelled(words.ownPassword.new)), 'Aa1!aaaa');
+    await user.type(screen.getByLabelText(labelled(words.ownPassword.again)), 'Aa1!aaaa');
     await userEvent.click(screen.getByRole('button', { name: words.ownPassword.submit }));
 
     await screen.findByText(words.ownPassword.changed);
