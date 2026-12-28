@@ -70,6 +70,13 @@ describe('a customer’s return of a delivered order', () => {
         .replace('{{unit}}', first.unit)
         .replace('{{name}}', first.name)
         .replace('{{good}}', '1');
+      // on a phone what came back is a fold of the information, closed until pressed
+      if (width === 'phone') {
+        const folds = screen.getAllByRole('button', {
+          name: new RegExp(`^${words.orders.customerReturn}`),
+        });
+        await user.click(folds.find((one) => one.hasAttribute('aria-expanded'))!);
+      }
       const link = await screen.findByRole('link', { name: first.name });
       expect(link.getAttribute('href')).toBe(`/products/${first.productId}`);
       expect(link.parentElement!.textContent).toBe(said);

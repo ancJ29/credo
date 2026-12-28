@@ -277,7 +277,11 @@ describe('a give by size and colour when the order moves under it', () => {
   });
   const order = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
   const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
-  const send = () => screen.getByRole('button', { name: words.orders.sendAgainSubmit });
+  // the give window's own press: the head's press under it reads the same
+  const send = () =>
+    within(screen.getAllByRole('dialog')[0]).getByRole('button', {
+      name: words.orders.sendAgainSubmit,
+    });
   const grid = () => screen.getAllByRole('dialog').at(-1)!;
   const inGrid = (label: string) => within(grid()).getByLabelText<HTMLInputElement>(label);
 
