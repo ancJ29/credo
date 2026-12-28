@@ -65,16 +65,18 @@ describe('OrderHead', () => {
     expect(screen.getByRole('button', { name: 'Hủy sửa' })).toBeTruthy();
   });
 
-  it('on a tablet keeps its link back above the head, and the menu at the title', () => {
+  it('on a tablet keeps its link back above the head, and the menu in the row of acts', () => {
     atWidth('rows');
     draw(head());
 
     expect(screen.getByRole('link', { name: 'Đơn hàng' }).getAttribute('href')).toBe('/orders');
     const title = screen.getByRole('heading', { level: 2, name: 'DH-261219-001' });
-    expect(within(title.parentElement!).getByRole('button', { name: 'menu' })).toBeTruthy();
+    expect(within(title.parentElement!).queryByRole('button', { name: 'menu' })).toBeNull();
+    const acts = screen.getByRole('button', { name: 'press' }).parentElement!;
+    expect(within(acts).getByRole('button', { name: 'menu' })).toBeTruthy();
   });
 
-  it('on a computer puts the buttons and the menu on the number’s line', () => {
+  it('on a computer puts the buttons and the menu in one row of acts', () => {
     atWidth('wide');
     draw(head({ tags: <span>nhãn</span> }));
 

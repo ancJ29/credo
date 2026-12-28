@@ -1,10 +1,11 @@
 import { AN_ID } from '../../../tests/made';
 import { LIST_FULL } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
+import { addRow, pressBox, sheetOf } from '../../../tests/pickSheet';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -21,13 +22,11 @@ const productBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.product });
 const optionNamed = async (name: string | RegExp) =>
   await within(await screen.findByRole('listbox')).findByRole('option', { name });
-const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
-/** A new order on a phone is filled a stage at a time: the products are the third, after a customer and a day. */
+/** A customer chosen first, as an order is written. These tests are drawn from 768, where a box is typed in and
+ * its words start the window that adds; a phone's box is pressed, not typed. */
 const toProducts = async () => {
   await user.type(await customerBox(), DEMO_CUSTOMERS[0].name);
   await user.click(await optionNamed(starting(DEMO_CUSTOMERS[0].name)));
-  await next();
-  await next();
 };
 const windowOf = async (title: string) =>
   within(await screen.findByRole('dialog', { name: starting(title) }));
@@ -58,7 +57,7 @@ const reader = {
 
 describe('adding a customer from the order', () => {
   it('a phone number typed starts the phone box, and “Hủy” goes back to the order with nothing chosen', async () => {
-    atWidth('phone');
+    atWidth('wide');
     openApp('/orders/new', { as: LAN, language: 'vi' });
     await user.type(await customerBox(), '0909 123 456');
     await user.click(await optionNamed(adds('0909 123 456')));
@@ -75,8 +74,7 @@ describe('adding a customer from the order', () => {
   it('with nothing typed the last row reads “Thêm khách hàng”, and a code typed under “Thông tin thêm” is sent', async () => {
     atWidth('phone');
     const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
-    await user.click(await customerBox());
-    await user.click(await optionNamed(words.lists.customers.newButton));
+    await addRow(user, words.orders.customer, words.lists.customers.newButton);
     const customer = await windowOf(words.lists.customers.newTitle);
     await user.type(boxIn(customer, words.lists.columns.name), 'Cô Ba');
     await user.click(customer.getByRole('button', { name: words.lists.more }));
@@ -86,7 +84,9 @@ describe('adding a customer from the order', () => {
     );
     await user.click(customer.getByRole('button', { name: words.lists.customers.create }));
 
-    await waitFor(async () => expect((await customerBox()).value).toBe('Cô Ba'));
+    await waitFor(async () =>
+      expect((await pressBox(words.orders.customer)).textContent).toBe('Cô Ba'),
+    );
     expect(drawn.api.addCustomer).toHaveBeenCalledExactlyOnceWith({
       id: AN_ID,
       code: 'kh-77',
@@ -96,7 +96,7 @@ describe('adding a customer from the order', () => {
   });
 
   it('a code the list holds is said at its box, the fold opened and the order kept, and the same name twice is told apart by the grey line', async () => {
-    atWidth('phone');
+    atWidth('wide');
     openApp('/orders/new', { as: LAN, language: 'vi' });
     await user.type(await customerBox(), 'Cô Hạnh');
     await user.click(await optionNamed(adds('Cô Hạnh')));
@@ -113,7 +113,7 @@ describe('adding a customer from the order', () => {
   });
 
   it('a phone, an address and its Google Maps link are sent together; a link that is not Google Maps’ waits, said at its box once the press was tried', async () => {
-    atWidth('phone');
+    atWidth('wide');
     const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
     await user.type(await customerBox(), 'Cô Ba');
     await user.click(await optionNamed(adds('Cô Ba')));
@@ -140,7 +140,7 @@ describe('adding a customer from the order', () => {
   });
 
   it('a failed add is said in the window and keeps what was typed', async () => {
-    atWidth('phone');
+    atWidth('wide');
     openApp('/orders/new', {
       as: LAN,
       language: 'vi',
@@ -158,7 +158,7 @@ describe('adding a customer from the order', () => {
 
 describe('adding a product from the order', () => {
   it('asks the name, the unit and the price, says each at its box, and “Hủy” goes back with nothing chosen', async () => {
-    atWidth('phone');
+    atWidth('wide');
     const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
     await toProducts();
     await user.type(await productBox(), 'Gạch');
@@ -179,7 +179,7 @@ describe('adding a product from the order', () => {
   });
 
   it('starts the unit as the last one used: the unit of the order’s last line, else of the product last in the list', async () => {
-    atWidth('phone');
+    atWidth('wide');
     openApp('/orders/new', { as: LAN, language: 'vi' });
     await toProducts();
     const last = DEMO_PRODUCTS.at(-1)!;
@@ -205,7 +205,7 @@ describe('adding a product from the order', () => {
   });
 
   it('a code the list holds is said at its box, the fold opened, every box kept; a failed add is said in the window', async () => {
-    atWidth('phone');
+    atWidth('wide');
     const { api: spied } = openApp('/orders/new', {
       as: LAN,
       language: 'vi',
@@ -260,7 +260,7 @@ describe('adding a product from the order', () => {
   });
 
   it('a product chosen by mistake is let go by emptying the box, and then no line is saved', async () => {
-    atWidth('phone');
+    atWidth('wide');
     openApp('/orders/new', { as: LAN, language: 'vi' });
     await toProducts();
     await user.type(await productBox(), DEMO_PRODUCTS[1].code);
@@ -282,6 +282,15 @@ describe('the order of someone who may not add', () => {
   it('reads “not found” where nothing is found, and no row that adds, for a customer and for a product', async () => {
     atWidth('phone');
     openApp('/orders/new', reader);
+    // a phone's sheet holds no row that adds either
+    await user.click(await pressBox(words.orders.customer));
+    const sheet = await sheetOf(words.orders.customer);
+    expect(sheet.getAllByRole('radio').length).toBeGreaterThan(0);
+    expect(sheet.queryByRole('button', { name: words.lists.customers.newButton })).toBeNull();
+    cleanup();
+
+    atWidth('wide');
+    openApp('/orders/new', reader);
     await user.type(await customerBox(), 'zzzz');
     expect(await screen.findByText(words.lists.customers.noMatch)).toBeTruthy();
     expect(screen.queryByRole('option')).toBeNull();
@@ -291,8 +300,6 @@ describe('the order of someone who may not add', () => {
       screen.getByRole('textbox', { name: starting(words.orders.walkInName) }),
       'Khách',
     );
-    await next();
-    await next();
     await user.type(await productBox(), 'zzzz');
     expect(await screen.findByText(words.lists.products.noMatch)).toBeTruthy();
   });

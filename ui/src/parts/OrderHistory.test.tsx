@@ -413,11 +413,15 @@ describe('the history of an order, on a phone', () => {
     await user.click(await fold());
 
     expect(await screen.findByText(vi.history.failed)).toBeTruthy();
-    expect(screen.getAllByText(sent.customer.name, { exact: false }).length).toBeGreaterThan(0);
+    // the head stands over the failed tab
+    expect(screen.getByRole('heading', { level: 2, name: new RegExp(sent.number) })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: vi.history.open }));
 
     expect(await screen.findByText(given('Bình'))).toBeTruthy();
     expect(screen.queryByText(vi.history.failed)).toBeNull();
+    // and the order's own information is still there to read
+    await user.click(screen.getByRole('tab', { name: vi.orders.tabInfo }));
+    expect(screen.getAllByText(sent.customer.name, { exact: false }).length).toBeGreaterThan(0);
     expect(api.orderHistory).toHaveBeenCalledTimes(2);
   });
 });

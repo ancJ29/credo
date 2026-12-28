@@ -403,14 +403,15 @@ describe('the orders’ search and pages', () => {
     expect(weeksRead()).toBe(2);
   }, 30_000);
 
-  it('on a phone “Clear filters” under a search that finds nothing empties the box and gives every day back, the title and the box staying', async () => {
+  it('on a phone “Bỏ tìm kiếm” under a search that finds nothing empties the box and gives every day back, the title and the box staying', async () => {
     atWidth('phone');
     drawn('/orders');
     await screen.findByRole('link', named(sorted[0]));
     await user.type(box(), 'zzzz');
     expect(screen.getByText(noMatchFor('zzzz'))).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    // a search alone leaves nothing: its way out takes the words off, the filters being untouched
+    await user.click(screen.getByRole('button', { name: words.staff.searchOff }));
     expect(box().value).toBe('');
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
@@ -557,7 +558,8 @@ describe('the orders’ search and pages', () => {
     await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'));
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
+    // the header's button and the empty page's own
+    expect(screen.getAllByRole('link', { name: words.orders.new })).toHaveLength(2);
     expect(earlier()).toBeTruthy();
   });
 
