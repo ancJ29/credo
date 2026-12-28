@@ -478,6 +478,17 @@ cell each up to eight, more in one fold, with one quiet press; the payments. Und
 "Thông tin": "Sản phẩm" first and open, the same table on both pages, with the same rights (the returned goods under it), "Ảnh" for a delivered one (first and open on a
 note its driver delivered), "Lịch sử" last.
 
+**From 768 a customer's, a product's and a person's page, while read, are drawn the same way** (the human, 2026-12-28:
+"yes, apply the same style to customer, product and person pages"). What items 3, 5 and 6 above and "Which column" say of
+the acts beside the title, the two columns, the danger zone and a person's "Hồ sơ" tab is, for these three, a phone's and
+the edit's. The way back, then one line: the name and the code after it (a person: the picture, the name, the line of
+today). One row of acts under it: "Sửa" first and filled, the others in words, "⋯"; one take-away stands red at the row's
+right end, and where there is more than one (a person: the passkeys, the lock, the delete) all stand last in "⋯", none at
+the end. Then the card (`RecordFacts`): a customer's phone, address with its map, note, other addresses and own fields; a
+product's unit and price, its stock across the card's width with all its acts, own fields and note; a person's phones,
+note, personal items and own fields. A card with nothing says "Chưa có thông tin". Under a person's card the tabs, no
+"Hồ sơ": "Đăng nhập" first and open, the rights, "Lịch sử"; "Sửa" pressed anywhere but the rights opens the profile's boxes.
+
 **Which column.** `DetailColumns` puts the facts of the record in the main (seven twelfths) and what is beside them in the side
 column (five); below the medium break it is one column, the main first. A section's head is never set as small grey capitals
 directly above its labels (2026-12-07), and a page's title is the name of the row that opens it (2026-12-02).

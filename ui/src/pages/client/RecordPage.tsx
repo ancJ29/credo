@@ -1,6 +1,6 @@
 import { can, CODE_TAKEN } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
-import { IconTrash } from '@tabler/icons-react';
+import { Stack, Text, Title } from '@mantine/core';
+import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { PageState } from '../../components/organisms/PageState';
 import { type ReactNode, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,13 +25,18 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { DangerZone } from '../../components/organisms/DangerZone';
 import { DeleteRecordDialog } from '../../parts/DeleteRecordDialog';
 import { SaveMessage } from '../../components/organisms/SaveMessage';
+import { ActionButton } from '../../components/atoms/ActionButton';
 import { BackLink } from '../../components/atoms/BackLink';
+import headClasses from '../../parts/OrderHead.module.css';
+import { RecordHead } from '../../parts/RecordHead';
 import { PageShell } from '../../parts/PageShell';
 import { CUSTOMER, PRODUCT, type Spec } from './recordSpecs';
 import { pinOn } from '../../pin';
 
 /**
- * One customer or product: the name and code over its form. Whoever may
+ * One customer or product: the name and code over its form. From 768, while read, it is drawn as an order's page is:
+ * the head, one row of acts ("Sửa" first, the delete at its end) and one card of facts (`Spec.facts`); the form is a
+ * phone's and the edit's. Whoever may
  * edit orders changes the fields and saves them over the version read: a conflict, a failure or a
  * refusal keeps what was typed. A record is read first at every width: "Sửa" in the head (the pencil on a phone) turns
  * the details into boxes, the save bar counts the changes with an undo, the danger zone is not drawn while the boxes are
@@ -140,6 +145,95 @@ function Record<D extends { v: string }, V>({
   const head = spec.head(doc);
   // On a phone the head is the card: the title row (the way back, the pencil or its cancel) over the name and the code.
   const card: RecordCard = { code: head.code, parent: t(`nav.${kind}`), edit };
+  // What the page says of the last write, and of an add pressed again.
+  const said = (
+    <>
+      {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
+      <SaveMessage
+        outcome={taken ? null : record.outcome}
+        words={{
+          saved: t(`lists.${kind}.saved`),
+          failed: t(`lists.${kind}.saveFailed`),
+          forbidden: t(`lists.${kind}.saveForbidden`),
+          refused: t(spec.refusedWords),
+          conflict: t(`lists.${kind}.conflict`),
+          reload: t(`lists.${kind}.conflictReload`),
+        }}
+        // The refusal carried their newer record: the copy takes it, unless a check has brought it, or a newer one,
+        // since the form was drawn. The form starts afresh from it.
+        onReload={() => {
+          if (doc.v === record.drawn!.v) spec.put(client, record.theirs!);
+          record.reload();
+        }}
+      />
+    </>
+  );
+  const asked = asking && (
+    <DeleteRecordDialog
+      page={page}
+      kind={kind}
+      name={head.name}
+      code={head.code}
+      remove={() => spec.remove(api, id, doc)}
+      onClose={() => setAsking(false)}
+      onConflict={(theirs) => spec.put(client, theirs)}
+      onDeleted={(moved) => {
+        // The list, which says who went; the copy then drops the record, so the page never draws itself without it.
+        void navigate(`/${kind}`, { state: { deleted: head.name } });
+        dropDoc(client, kind, id, moved);
+      }}
+    />
+  );
+  // Read from 768: the head, its one row of acts and the card, with no form.
+  if (!onPhone && !editing) {
+    return (
+      <Loaded status={status} onRetry={copy.reload}>
+        <Stack gap="md">
+          <RecordHead
+            back={back}
+            title={
+              <div className={headClasses.heading}>
+                <Title order={2} className={headClasses.number}>
+                  {head.name}
+                </Title>
+                <Text span c="dimmed" style={TOKENS.codeFace}>
+                  {head.code}
+                </Text>
+              </div>
+            }
+          >
+            {edit && (
+              <div data-act="press">
+                <ActionButton
+                  meaning="main"
+                  tall
+                  icon={<IconPencil size={ICON_SIZES.button} />}
+                  onClick={edit.onEdit}
+                >
+                  {edit.edit}
+                </ActionButton>
+              </div>
+            )}
+            {deletable && (
+              <div data-act="take">
+                <ActionButton
+                  meaning="other"
+                  actColour="danger"
+                  icon={<IconTrash size={ICON_SIZES.button} />}
+                  onClick={() => setAsking(true)}
+                >
+                  {t(`lists.${kind}.delete`)}
+                </ActionButton>
+              </div>
+            )}
+          </RecordHead>
+          {said}
+          {spec.facts(page, doc, own.fields)}
+          {asked}
+        </Stack>
+      </Loaded>
+    );
+  }
   // The danger zone: the form places it, and draws none while the boxes are open.
   const danger = deletable ? (
     <DangerZone
@@ -170,24 +264,7 @@ function Record<D extends { v: string }, V>({
         onRetry={copy.reload}
       >
         {pulling}
-        {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
-        <SaveMessage
-          outcome={taken ? null : record.outcome}
-          words={{
-            saved: t(`lists.${kind}.saved`),
-            failed: t(`lists.${kind}.saveFailed`),
-            forbidden: t(`lists.${kind}.saveForbidden`),
-            refused: t(spec.refusedWords),
-            conflict: t(`lists.${kind}.conflict`),
-            reload: t(`lists.${kind}.conflictReload`),
-          }}
-          // The refusal carried their newer record: the copy takes it, unless a check has brought it, or a newer one,
-          // since the form was drawn. The form starts afresh from it.
-          onReload={() => {
-            if (doc.v === record.drawn!.v) spec.put(client, record.theirs!);
-            record.reload();
-          }}
-        />
+        {said}
         <RecordSections
           editing={editing}
           foldEditing={onPhone}
@@ -225,22 +302,7 @@ function Record<D extends { v: string }, V>({
               ),
           })}
         </RecordSections>
-        {asking && (
-          <DeleteRecordDialog
-            page={page}
-            kind={kind}
-            name={head.name}
-            code={head.code}
-            remove={() => spec.remove(api, id, doc)}
-            onClose={() => setAsking(false)}
-            onConflict={(theirs) => spec.put(client, theirs)}
-            onDeleted={(moved) => {
-              // The list, which says who went; the copy then drops the record, so the page never draws itself without it.
-              void navigate(`/${kind}`, { state: { deleted: head.name } });
-              dropDoc(client, kind, id, moved);
-            }}
-          />
-        )}
+        {asked}
       </PageShell>
     </Loaded>
   );

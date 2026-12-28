@@ -5,6 +5,7 @@ import { BackLink } from '../components/atoms/BackLink';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { TitleRow, Unbroken } from '../components/molecules/TitleRow';
 import { usePhone } from '../usePhone';
+import { ActRow } from './ActRow';
 import classes from './OrderHead.module.css';
 
 /** The letters of a customer's or a driver's circle: the first letter of each of the last two words that hold one, as a
@@ -88,10 +89,10 @@ export function OrderHead({
           </div>
           {facts !== '' && <span className={classes.day}>{facts}</span>}
         </div>
-        <div className={classes.acts}>
+        <ActRow>
           {buttons}
           {menu && <div data-act="menu">{menu}</div>}
-        </div>
+        </ActRow>
       </div>
     );
   return (

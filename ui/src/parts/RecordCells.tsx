@@ -9,6 +9,7 @@ import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import type { Fact, FactGroup } from '../components/organisms/RecordFacts';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { NothingYet } from './NothingYet';
 import { textIn } from '../listSheet';
 import type { PageProps } from '../page';
 import { initialsOf } from './OrderHead';
@@ -44,41 +45,63 @@ export function CustomerFact({ page, customer }: { page: PageProps; customer: Or
   );
 }
 
-/** The cell of the address a record goes to, whole, the way to the map right after it, and `under` it what the page
- * offers there; none where the customer has no address and no way to a map. */
+/** An address as a record's card reads it: its words whole and the way to the map of `extra` right after them, `under`
+ * them what else is said of it. */
+export function AddressLine({
+  extra,
+  under,
+}: {
+  extra: Record<string, unknown>;
+  under?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const map = mapOf(extra);
+  return (
+    <div className={classes.address}>
+      <Text component="span" size="sm">
+        {textIn(extra['address'])}
+      </Text>
+      {map !== '' && (
+        <Anchor
+          href={map}
+          target="_blank"
+          rel="noopener noreferrer"
+          size="sm"
+          className={classes.map}
+        >
+          <IconMapPin size={ICON_SIZES.inline} aria-hidden />
+          {t('myDeliveries.mapButton')}
+        </Anchor>
+      )}
+      {under && <div className={classes.under}>{under}</div>}
+    </div>
+  );
+}
+
+/** The cell of the address a record goes to, two columns wide, named `label` where it is not where goods go; none where
+ * the customer has no address and no way to a map. */
 export function useAddressFact() {
   const { t } = useTranslation();
-  return (customer: OrderCustomer, under?: ReactNode): Fact | false => {
-    const address = textIn(customer.extra['address']);
-    const map = mapOf(customer.extra);
-    if (address === '' && map === '') return false;
+  return (
+    customer: Pick<OrderCustomer, 'extra'>,
+    under?: ReactNode,
+    label?: string,
+  ): Fact | false => {
+    if (textIn(customer.extra['address']) === '' && mapOf(customer.extra) === '') return false;
     return {
       key: 'address',
       wide: true,
-      label: t('orders.addressHeading'),
-      children: (
-        <div className={classes.address}>
-          <Text component="span" size="sm">
-            {address}
-          </Text>
-          {map !== '' && (
-            <Anchor
-              href={map}
-              target="_blank"
-              rel="noopener noreferrer"
-              size="sm"
-              className={classes.map}
-            >
-              <IconMapPin size={ICON_SIZES.inline} aria-hidden />
-              {t('myDeliveries.mapButton')}
-            </Anchor>
-          )}
-          {under && <div className={classes.under}>{under}</div>}
-        </div>
-      ),
+      label: label ?? t('orders.addressHeading'),
+      children: <AddressLine extra={customer.extra} under={under} />,
     };
   };
 }
+
+/** A card's groups, or where none holds a cell or a press, the one line that says there is nothing yet. */
+export const heldGroups = (groups: readonly FactGroup[]): readonly FactGroup[] =>
+  groups.some(({ facts, foot }) => !!foot || facts.some(Boolean))
+    ? groups
+    : [{ key: 'none', facts: [{ key: 'none', full: true, node: <NothingYet /> }] }];
 
 /** The group of a record's own values in its card: a cell for each that holds one, more than `OWN_CELLS` in one fold,
  * and under them the quiet press that changes them, which stands alone where none is held. */

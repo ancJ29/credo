@@ -18,18 +18,22 @@ import {
   nameSchema,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
+import { IconPencil } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { BackLink } from '../../components/atoms/BackLink';
 import { HeadParts, UnitWords } from '../../components/atoms/UnitWords';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import type { FieldAct } from '../../components/molecules/DetailField';
 import { type EditAct, RecordActs } from '../../components/molecules/RecordActs';
-import type { RecordCard } from '../../components/organisms/PageHeader';
+import { PageHeader, type RecordCard } from '../../components/organisms/PageHeader';
+import { PersonFacts } from '../../parts/PersonFacts';
+import { RecordHead } from '../../parts/RecordHead';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { type RecordOutcome, SaveMessage } from '../../components/organisms/SaveMessage';
 import { DangerZone } from '../../components/organisms/DangerZone';
@@ -290,14 +294,15 @@ function PersonForm({
     event.preventDefault();
     send();
   };
+  const phone = usePhone();
   // A box of the profile the save refuses is said at its box, so the person is taken there.
   const savePermissions = () => {
-    if (!send()) onTab('profile');
+    // read from 768 there is no profile tab to be taken to
+    if (!send() && (phone || editing)) onTab('profile');
   };
   // The bars of both tabs name the same changes, since either one saves them all.
   const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 
-  const phone = usePhone();
   const tablet = useMatches(null, TABLET_QUERY);
   // The acts a place of the page picks, in its order, each shown to whom the server lets do it, as the person stands.
   const acts = <Key extends ActKey>(...keys: Key[]) => personActs(user, employee, fields, keys);
@@ -355,12 +360,32 @@ function PersonForm({
         }))
       : [];
   const head = [...signing.filter(({ key }) => !(tablet && key === 'invite')), ...lone];
+  // From 768, while read, the page is drawn as an order's: a head with one row of acts, one card, the tabs under it.
+  const reading = !phone && !editing;
+  // One dangerous act stands red at the row's end; of several, all stand last in "⋯".
+  const [takeAway, ...others] = dangerRows;
+  const menuActs: MenuAct[] = [
+    ...more,
+    ...(others.length > 0
+      ? dangerRows.map(({ title, icon, onAct }) => ({
+          label: title,
+          icon,
+          onClick: onAct,
+          danger: true,
+        }))
+      : []),
+  ];
+  // The rights are chosen in their own tab; from any other, "Sửa" opens the profile's boxes.
+  const startEdit = () => {
+    if (!phone && !(tab === 'permissions' && user.root && working && !isOwner)) onTab('profile');
+    onEditing(true);
+  };
   const edit: EditAct | undefined = editable
     ? {
         editing,
         edit: t('person.edit'),
         stop: t('person.stopEdit'),
-        onEdit: () => onEditing(true),
+        onEdit: startEdit,
         onStop: () => onEditing(false),
       }
     : undefined;
@@ -500,26 +525,9 @@ function PersonForm({
     edit,
   };
 
-  return (
-    <PageShell
-      title={employee.name}
-      actions={
-        <RecordActs
-          acts={head}
-          edit={edit}
-          menu={{ label: t('person.moreActs'), acts: more }}
-          keepPlace={editing}
-        />
-      }
-      back={{ href: backTo, children: t('staff.title') }}
-      card={card}
-      recordStatus={employee.archived ? 'inactive' : undefined}
-      subtitle={line}
-      lead={lead}
-      status="ready"
-    >
-      {pulling}
-      {actsRow}
+  // What the page says of the last write, and of an add pressed again.
+  const said = (
+    <>
       <SaveMessage
         outcome={taken ? null : outcome}
         words={{
@@ -549,18 +557,10 @@ function PersonForm({
         </FormMessage>
       )}
       {keysRemoved && <FormMessage kind="saved">{t('person.passkeysRemoved')}</FormMessage>}
-      <RecordSections
-        editing={editing}
-        foldEditing={phone}
-        keptOpen={phone && !editing ? keptOpen : []}
-        nothing={t('person.nothingYet')}
-      >
-        <PageTabs
-          tabs={tabs}
-          value={tabs.some((one) => one.value === tab) ? tab : 'profile'}
-          onChange={onTab}
-        />
-      </RecordSections>
+    </>
+  );
+  const asked = (
+    <>
       {isPersonAct(dialog) && (
         <PersonActDialog
           act={dialog}
@@ -605,6 +605,109 @@ function PersonForm({
           onConflict={actions.onConflict}
         />
       )}
+    </>
+  );
+  const shownTabs = reading ? tabs.filter(({ value }) => value !== 'profile') : tabs;
+  const sections = (
+    <RecordSections
+      editing={editing}
+      foldEditing={phone}
+      keptOpen={phone && !editing ? keptOpen : []}
+      nothing={t('person.nothingYet')}
+    >
+      <PageTabs
+        tabs={shownTabs}
+        value={shownTabs.some((one) => one.value === tab) ? tab : shownTabs[0].value}
+        onChange={onTab}
+      />
+    </RecordSections>
+  );
+  if (reading)
+    return (
+      <Stack gap="md">
+        <RecordHead
+          back={{ href: backTo, children: t('staff.title') }}
+          title={
+            <PageHeader
+              title={employee.name}
+              status={employee.archived ? 'inactive' : undefined}
+              subtitle={line}
+              lead={lead}
+            />
+          }
+        >
+          {edit && (
+            <div data-act="press">
+              <ActionButton
+                meaning="main"
+                tall
+                icon={<IconPencil size={ICON_SIZES.button} />}
+                onClick={edit.onEdit}
+              >
+                {edit.edit}
+              </ActionButton>
+            </div>
+          )}
+          {head.map(({ key, label, icon, onClick }) => (
+            <div key={key} data-act="press">
+              <ActionButton meaning="plain" icon={icon} onClick={onClick}>
+                {label}
+              </ActionButton>
+            </div>
+          ))}
+          {menuActs.length > 0 && (
+            <div data-act="menu">
+              <ActionMenu label={t('person.moreActs')} acts={menuActs} />
+            </div>
+          )}
+          {takeAway && others.length === 0 && (
+            <div data-act="take">
+              <ActionButton
+                meaning="other"
+                actColour="danger"
+                icon={takeAway.icon}
+                onClick={takeAway.onAct}
+              >
+                {takeAway.title}
+              </ActionButton>
+            </div>
+          )}
+        </RecordHead>
+        {said}
+        <PersonFacts
+          employee={employee}
+          setup={setup}
+          held={draftOf(doc, customFields, i18n.language)}
+          seesPersonal={sees}
+          today={page.today()}
+        />
+        {sections}
+        {asked}
+      </Stack>
+    );
+  return (
+    <PageShell
+      title={employee.name}
+      actions={
+        <RecordActs
+          acts={head}
+          edit={edit}
+          menu={{ label: t('person.moreActs'), acts: more }}
+          keepPlace={editing}
+        />
+      }
+      back={{ href: backTo, children: t('staff.title') }}
+      card={card}
+      recordStatus={employee.archived ? 'inactive' : undefined}
+      subtitle={line}
+      lead={lead}
+      status="ready"
+    >
+      {pulling}
+      {actsRow}
+      {said}
+      {sections}
+      {asked}
     </PageShell>
   );
 }
