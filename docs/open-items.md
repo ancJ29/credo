@@ -1649,7 +1649,7 @@ In `dayDeliveries` (`scripts/src/demo/apply.ts`) the ask is `driver.must`, so a 
 
 ## 473. The template guard does not read which condition each address branch names, nor the rule's logic or the domain's pattern — the machine; `[DEFERRED]` (the review of the company address, 2026-11-14, Low)
 
-`resolved()` in `ops/test.sh` takes every `Fn::If` one way and the rule's check asks only for one rule mentioning both names; six mutations of a copied guard (aliases or certificate under `HasSlack`, the app's address under `HasMoreBoxes`, the rule asserting `Domain` alone or always true, `AllowedPattern` set to `.*`) all passed it. Fix: `resolved` takes only `Fn::If`s on `HasDomain` and asserts the three conditionals name it; the rule and the pattern pinned by value.
+`resolved()` in `ops/test.sh` takes every `Fn::If` one way and the rule's check asks only for one rule mentioning both names; six mutations of a copied guard (aliases or certificate under another condition, the app's address under `HasMoreBoxes`, the rule asserting `Domain` alone or always true, `AllowedPattern` set to `.*`) all passed it. Fix: `resolved` takes only `Fn::If`s on `HasDomain` and asserts the three conditionals name it; the rule and the pattern pinned by value.
 
 ## 474. The operator's name has three homes, the script's refusal message says a client exists when none does, and the fake makes the kept-back codes — the machine; `[DEFERRED]` (the review of the company address, 2026-11-14, Low)
 
