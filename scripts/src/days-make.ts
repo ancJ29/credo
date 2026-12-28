@@ -43,6 +43,7 @@ import {
 import type { DaysAt } from './days-pace';
 import {
   askedCells,
+  asSent,
   between,
   type DemoDays,
   type PlannedOrder,
@@ -218,7 +219,7 @@ export async function makeDays({
       { cancel: config.cancelReasons ?? [], fail: config.failReasons ?? [] },
       new Set(customers.filter((one) => depotOf(one) !== undefined).map((one) => one.code)),
     );
-    const plan = [...drawn, ...readyOrders(today, days, drawn, goods, drivers.length)].filter(
+    const plan = asSent(drawn, readyOrders(today, days, drawn, goods, drivers.length)).filter(
       (order) => order.made <= now,
     );
     planned = plan.length;

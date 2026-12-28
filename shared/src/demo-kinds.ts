@@ -2558,7 +2558,7 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
     ],
     next: [
       ready('KH-010', 'zalo'),
-      ready('KH-013', 'phone', { urgent: true }),
+      ready('KH-013', 'phone'),
       ready('KH-018', 'zalo'),
       // goes to its nhà xe at An Sương
       ready('KH-007', 'counter'),

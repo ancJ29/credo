@@ -775,7 +775,9 @@ describe('the kinds of company a seed fills', () => {
         'KH-007',
         'KH-041',
       ]);
-      expect([...today, ...next].filter((one) => one.urgent)).toHaveLength(2);
+      // an urgent order goes the next day at the latest, and one written yesterday for tomorrow would not
+      expect(today.filter((one) => one.urgent)).toHaveLength(1);
+      expect(next.filter((one) => one.urgent)).toHaveLength(0);
       expect(today.flatMap((one) => one.driverNote ?? [])).toEqual([
         'Gọi trước 15 phút',
         'Giao cửa sau',

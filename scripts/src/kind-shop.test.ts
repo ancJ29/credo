@@ -179,6 +179,8 @@ describe('the shop of a kind, for a command of the stack', () => {
       const keys = setup.customFields.map(({ key }) => key);
       expect(keys.slice(0, own.length)).toEqual(own.map(({ key }) => key));
       expect(keys).toContain(added);
+      // no two of them read by one name
+      expect(new Set(setup.customFields.map(({ label }) => label.vi)).size).toBe(keys.length);
     }
     expect(delivered.extra['orderChannel']).toBe('Zalo');
     expect(done.extra['crates']).toBe('12');
