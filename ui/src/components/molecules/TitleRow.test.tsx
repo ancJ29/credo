@@ -51,7 +51,7 @@ describe('TitleRow', () => {
     expect(screen.getByRole('link', { name: 'More' }).textContent).toBe('More');
   });
 
-  it('a long title keeps the parent’s name whole, which takes at most half the row and wraps inside it, and takes a second line itself', () => {
+  it('a long title keeps the parent’s name whole, which takes at most the row and wraps inside it, the title taking a line of its own under it', () => {
     draw(
       <TitleRow
         title="Settings: Staff and their fields"
@@ -63,7 +63,7 @@ describe('TitleRow', () => {
 
     const link = screen.getByRole('link', { name: 'Settings' });
     expect(link.textContent).toBe('Settings');
-    expect(link.style.maxWidth).toBe('50%');
+    expect(link.style.maxWidth).toBe('100%');
     expect(link.style.whiteSpace).toBe('');
     expect(link.style.flexShrink).toBe('0');
     expect(link.lastElementChild?.getAttribute('style')).toContain('overflow-wrap: anywhere');

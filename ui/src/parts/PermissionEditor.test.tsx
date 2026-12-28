@@ -211,7 +211,9 @@ describe('PermissionEditor', () => {
   });
 
   it('says what a right granted while the one it needs is refused needs, from what each right comes to', () => {
-    const need = `${words.act.create}: ${words.needs.replace('{{what}}', words.customers_canView)}`;
+    const need = words.needs
+      .replace('{{rights}}', words.act.create)
+      .replace('{{what}}', `“${words.act.view}”`);
     const { unmount } = draw(
       <PermissionEditor
         kind="person"
