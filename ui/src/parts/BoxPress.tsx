@@ -32,8 +32,8 @@ export function BoxPress({
 }) {
   const made = useId();
   const id = box.id ?? made;
-  const { 'aria-label': ariaLabel, 'aria-labelledby': labelledBy } = box;
-  const named = box.label ? `${id}-label` : (labelledBy ?? (ariaLabel ? id : undefined));
+  const { 'aria-labelledby': labelledBy } = box;
+  const named = box.label ? `${id}-label` : (labelledBy ?? id);
   const held = shown !== '' && shown !== null;
   return (
     <InputBase
@@ -43,7 +43,7 @@ export function BoxPress({
             id,
             multiline: true,
             classNames: { input: classes.value },
-            'aria-labelledby': held && named ? `${named} ${id}-value` : labelledBy,
+            'aria-labelledby': held ? `${named} ${id}-value` : labelledBy,
           }
         : {})}
       component="button"

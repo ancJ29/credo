@@ -26,7 +26,7 @@ export function PickingWindow({
       onTexts={picking.type}
       picks={picks}
       locked={locked}
-      onDone={picking.done}
+      onDone={open.done}
       onCancel={picking.cancel}
     />
   );

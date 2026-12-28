@@ -40,8 +40,6 @@ export function OneSaveBar({ children }: { children: ReactNode }) {
   const [saving, setSaving] = useState(false);
   const report = useCallback((id: string, state: State | null) => {
     setSections((was) => {
-      const held = was.get(id);
-      if (state ? held?.changed === state.changed && held.busy === state.busy : !held) return was;
       const next = new Map(was);
       if (state) next.set(id, state);
       else next.delete(id);
@@ -50,18 +48,27 @@ export function OneSaveBar({ children }: { children: ReactNode }) {
   }, []);
   const changed = [...sections].filter(([, state]) => state.changed).map(([id]) => id);
   const busy = saving || [...sections.values()].some((state) => state.busy);
-  const press = useRef<() => void>(() => undefined);
+  // What the press reads as it is made: a section holds the page from its first draw.
+  const latest = useRef({ changed, busy });
   useLayoutEffect(() => {
-    press.current = () => {
-      if (busy) return;
-      setSaving(true);
-      void (async () => {
-        for (const id of changed) await acts.current.get(id)?.save();
-        setSaving(false);
-      })();
-    };
+    latest.current = { changed, busy };
   });
-  const page = useMemo(() => ({ acts, report, saveAll: () => press.current() }), [report]);
+  const page = useMemo(
+    () => ({
+      acts,
+      report,
+      saveAll: () => {
+        const { changed, busy } = latest.current;
+        if (busy) return;
+        setSaving(true);
+        void (async () => {
+          for (const id of changed) await acts.current.get(id)?.save();
+          setSaving(false);
+        })();
+      },
+    }),
+    [report],
+  );
   return (
     <OnePage.Provider value={page}>
       <Stack gap="lg">
