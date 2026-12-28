@@ -14,7 +14,6 @@ import {
   boxNameSchema,
   clientCodeSchema,
   KEPT_CODES,
-  nameSchema,
   passkeyNameSchema,
 } from './records';
 import { typedNameSchema, typedPhoneSchema } from './signups';
