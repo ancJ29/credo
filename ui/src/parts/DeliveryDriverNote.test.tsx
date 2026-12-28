@@ -50,6 +50,12 @@ function Drawn({ page, first }: { page: PageProps; first: DeliveryDoc | null }) 
       <button type="button" onClick={() => setDoc(docOf(MEMO, 99))}>
         another act
       </button>
+      <button type="button" onClick={() => setDoc(docOf(MEMO, 2))}>
+        their memo
+      </button>
+      <button type="button" onClick={() => setDoc(docOf(undefined, 3))}>
+        another act on it
+      </button>
     </>
   );
 }
@@ -193,5 +199,39 @@ describe('a delivery’s memo for its driver, on its page', () => {
     }
     drawn(null);
     expect(named(words.addDriverNote)).toBeNull();
+  });
+});
+
+describe('a memo window open while the delivery moves under it', () => {
+  const typed = async (save: ReturnType<typeof drawn>) => {
+    save.mockResolvedValue({ kind: 'conflict', current: docOf(MEMO, 2) });
+    const window = await open(words.addDriverNote);
+    await user.type(window.box, 'của tôi');
+    return window;
+  };
+  // the page's own buttons stand under the window, out of a person's reach: the delivery moves by itself
+  const moves = (name: string) => fireEvent.click(screen.getByText(name));
+
+  it('saves over the version it opened on where a colleague wrote the memo, and over theirs once that was shown', async () => {
+    const save = drawn(docOf());
+    const window = await typed(save);
+    moves('their memo');
+
+    await user.click(window.save);
+    expect(save.mock.lastCall![1]).toEqual({ version: demoId(1), driverNote: 'của tôi' });
+    await user.click(
+      await window.window.findByRole('button', { name: DICTIONARIES.vi.orders.showTheirs }),
+    );
+    await user.click(window.save);
+    expect(save.mock.lastCall![1]).toEqual({ version: demoId(2), driverNote: 'của tôi' });
+  });
+
+  it('saves over the newer version where only something else moved', async () => {
+    const save = drawn(docOf());
+    const window = await typed(save);
+    moves('another act on it');
+
+    await user.click(window.save);
+    expect(save.mock.lastCall![1].version).toBe(demoId(3));
   });
 });

@@ -24,6 +24,7 @@ import type { PageProps } from '../page';
 import { usePresses } from '../presses';
 import { usePhone } from '../usePhone';
 import { type Outcome, useSave } from '../useSave';
+import { useOpenedOn } from '../useOpenedOn';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { BoxPress } from './BoxPress';
 import { useSheetBox } from './PickBox';
@@ -357,6 +358,15 @@ export function useOutside(
     presses.may({ press: 'outside', how: 'carrier' }, doc.record)
       ? doc
       : null;
+  const read = ({ v, record: { outside } }: OrderDoc) => ({
+    v,
+    values:
+      outside?.how === 'carrier' ? { carrier: outside.carrier, code: outside.code ?? '' } : {},
+  });
+  const opened = useOpenedOn(
+    mending && mendable ? read(mendable) : null,
+    mending ? [mending.field] : [],
+  );
   const forbidden = t(presses.on ? 'orders.pressForbidden' : 'orders.outsideForbidden');
   const closeMend = () => {
     setMending(null);
@@ -464,9 +474,7 @@ export function useOutside(
             onType={(value) => setMending({ ...mending, value })}
             onSave={(outside) =>
               void mender
-                .run(() =>
-                  page.api.mendCarrier(mendable.record.id, { version: mendable.v, outside }),
-                )
+                .run(() => page.api.mendCarrier(mendable.record.id, { version: opened.v, outside }))
                 .then((done) => {
                   if (!done) return;
                   setMending(null);
@@ -475,6 +483,7 @@ export function useOutside(
             }
             onTheirs={(current) => {
               mender.clear();
+              opened.shown(read(current));
               onTheirs(current);
             }}
             onClose={closeMend}

@@ -20,6 +20,7 @@ import { mergeExtra, ownStored, ownTextsOf, type OwnTexts, refusedFields } from 
 import { ownValueShown } from '../ownValue';
 import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
+import { useOpenedOn } from '../useOpenedOn';
 import { useSave } from '../useSave';
 import { OwnFieldInput } from './ownFields';
 import { StepSays } from './StepSays';
@@ -275,7 +276,10 @@ type Written<Doc> = { kind: 'done'; doc: Doc } | { kind: 'conflict'; current?: u
  * field: "Sửa" where a value is held, else "Thêm". `says` is what the page says once saved. The state is
  * held where this is called, so that a page that draws again at another width keeps it.
  */
-export function useOwnWindow<Saved extends { v: string }, Theirs>(
+export function useOwnWindow<
+  Saved extends { v: string },
+  Theirs extends { v: string; record: { extra: Record<string, unknown> } },
+>(
   page: PageProps,
   {
     fields,
@@ -301,19 +305,23 @@ export function useOwnWindow<Saved extends { v: string }, Theirs>(
   const [saved, setSaved] = useState<string | null>(null);
   const own = useOwnBoxes(fields, record?.extra ?? {});
   const offered = may && record !== null && fields.length > 0;
+  const opened = useOpenedOn(
+    open && record ? { v: record.v, values: record.extra } : null,
+    Object.keys(own.typedChanges),
+  );
   // what was typed and what the last press said go with the window, at its opening as at its closing
   const show = (next: boolean) => {
     own.reset();
     saving.clear();
     setOpen(next);
   };
-  const save = async (version: string) => {
+  const save = async () => {
     const extra = own.take();
     if (extra === null) return;
     setSaved(null);
     const result = await saving.run(
       () =>
-        write(extra, version) as Promise<
+        write(extra, opened.v) as Promise<
           { kind: 'done'; doc: Saved } | { kind: 'conflict'; current?: Theirs }
         >,
     );
@@ -338,7 +346,7 @@ export function useOwnWindow<Saved extends { v: string }, Theirs>(
           acts={{
             main: {
               label: t('parts.save'),
-              onClick: () => void save(record.v),
+              onClick: () => void save(),
               busy: saving.busy,
               disabled: !own.changed,
             },
@@ -350,7 +358,10 @@ export function useOwnWindow<Saved extends { v: string }, Theirs>(
             save={saving}
             failed={t('own.failed')}
             forbidden={t('own.forbidden')}
-            onTheirs={onTheirs}
+            onTheirs={(current) => {
+              opened.shown({ v: current.v, values: current.record.extra });
+              onTheirs(current);
+            }}
           />
         </Dialog>
       ) : null,
