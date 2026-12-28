@@ -2376,7 +2376,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0007'),
-          steps: [{ press: 'person.delete', via: 'person.moreActs' }, { fill: 'person.deleteCodeLabel', text: 'EMP-0007' }],
+          steps: [
+            { press: 'person.delete', via: 'person.moreActs' },
+            { fill: 'person.deleteCodeLabel', text: 'EMP-0007' },
+          ],
         },
         sentence: {
           en: 'Deleting a person: the question says what goes and what stays, and the red button waits for the staff code',
