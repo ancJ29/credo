@@ -2,7 +2,6 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
-import { wayBack } from '../../../tests/wayBack';
 import { ApiError } from '../../api';
 import { WIDTHS } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';

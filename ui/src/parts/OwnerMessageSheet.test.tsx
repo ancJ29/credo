@@ -33,9 +33,10 @@ const press = (name: string) => user.click(screen.getByRole('button', { name }))
 /** Whether a reload or a closed tab would be asked about now. */
 const reloadAsks = () => {
   const event = createEvent('beforeunload', window, {}, { EventType: 'Event' });
-  Object.defineProperty(event, 'preventDefault', { value: vi.fn() });
+  const prevented = vi.fn();
+  Object.defineProperty(event, 'preventDefault', { value: prevented });
   fireEvent(window, event);
-  return vi.mocked(event.preventDefault).mock.calls.length > 0;
+  return prevented.mock.calls.length > 0;
 };
 const asked = () => screen.queryByRole('dialog', { name: new RegExp(words.operator.leaveTitle) });
 

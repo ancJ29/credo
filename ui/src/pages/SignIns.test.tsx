@@ -24,8 +24,6 @@ const at = (code: string) => `/staff/${person(code).id}`;
 /** The Sign-in tab of the person's page, opened: the email and the passkeys are there. */
 const toSignIn = async () =>
   userEvent.click(await screen.findByRole('tab', { name: words.person.tab.signIn }));
-const toProfile = async () =>
-  userEvent.click(await screen.findByRole('tab', { name: words.person.tab.profile }));
 const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
 const NEW = 'New-password-2@';
 const OLD = 'Old-password-1!';

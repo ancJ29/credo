@@ -80,7 +80,6 @@ function setup(
     operatorSignOut: vi.fn(() => Promise.resolve()),
     operatorMe: vi.fn(() => Promise.resolve({ operator: ONE })),
     makeClient: vi.fn(() => Promise.resolve({ kind: 'made' as const, client: made })),
-    companiesOfPhone: vi.fn(() => Promise.resolve({ companies: [], whole: true })),
     listOperators: vi.fn(() => Promise.resolve([])),
     listSignUps: vi.fn(() => Promise.resolve([])),
     addOperator: vi.fn(() => Promise.resolve({ kind: 'taken' as const })),

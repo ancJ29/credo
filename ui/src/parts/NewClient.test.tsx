@@ -156,7 +156,9 @@ describe('NewClient', () => {
     );
     expect(screen.getByText(words.phoneHas.replace('{{names}}', 'Hoa Mộc'))).toBeTruthy();
 
-    rerender(<NewClient status="idle" found={{ companies: [], whole: false }} onSubmit={vi.fn()} />);
+    rerender(
+      <NewClient status="idle" found={{ companies: [], whole: false }} onSubmit={vi.fn()} />,
+    );
     expect(screen.getByText(words.phoneUnchecked)).toBeTruthy();
     rerender(<NewClient status="idle" found="failed" onSubmit={vi.fn()} />);
     expect(screen.getByText(words.phoneUnchecked)).toBeTruthy();
@@ -208,7 +210,9 @@ describe('NewClient', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       words.codeMoved.replace('{{code}}', 'minh-phat'),
     );
-    expect(screen.getByText(`${window.location.origin}/login?client-code=minh-phat-2`)).toBeTruthy();
+    expect(
+      screen.getByText(`${window.location.origin}/login?client-code=minh-phat-2`),
+    ).toBeTruthy();
     expect(screen.queryByLabelText(labelled(words.code))).toBeNull();
   });
 

@@ -20,7 +20,7 @@ const user = userEvent.setup({ delay: null });
 const NEEDS = new RegExp(`requires “${words.permissions.act.view}”\\.$`);
 /** The rights a box's lines say require it, one name each. */
 const wanting = (lines: HTMLElement[]) =>
-  lines.flatMap((line) => line.textContent!.split(':')[0].split(', '));
+  lines.flatMap((line) => line.textContent.split(':')[0].split(', '));
 
 /** The ticks of the rights alone: the tick before each box's title ticks the whole box and is not one of them. */
 const rightsIn = (row: { getAllByRole: (role: 'checkbox') => HTMLElement[] }) =>
