@@ -49,9 +49,21 @@ export function RecordLines({
           ...(acting ? [{ heading: '' }] : []),
         ]}
         rows={lines.map((line) => {
-          const { key, name: words, to, unit, price, quantity, amount, note, act, open } = line;
-          // Under the name: a note where no price column holds it, then the picks.
-          const under = (!prices && note) || line.picks;
+          const {
+            key,
+            name: words,
+            to,
+            unit,
+            price,
+            quantity,
+            amount,
+            note,
+            after,
+            act,
+            open,
+          } = line;
+          // Under the name: a note where no price column holds it, then the picks and what comes after them.
+          const under = (!prices && note) || line.picks || after;
           const plain = <PersonName quiet name={words} to={to} />;
           const named = strong ? (
             <Text span inherit {...TYPE.bodyStrong}>
@@ -71,6 +83,11 @@ export function RecordLines({
               {line.picks && (
                 <Picks inherit texts={line.picks} act={open?.beside ? open : undefined} />
               )}
+              {after && (
+                <Text size="xs" c="var(--credo-warning-text)" style={lined(after)}>
+                  {after}
+                </Text>
+              )}
             </>
           ) : (
             named
@@ -78,14 +95,7 @@ export function RecordLines({
           return {
             key,
             cells: [
-              ...(unitUnder
-                ? [
-                    <>
-                      {name}
-                      <Text {...TYPE.caption}>{unit}</Text>
-                    </>,
-                  ]
-                : [name, unit]),
+              ...(unitUnder ? [name] : [name, unit]),
               ...(prices
                 ? [
                     note ? (
@@ -100,18 +110,16 @@ export function RecordLines({
                     ),
                   ]
                 : []),
-              quantity,
+              // with no unit column the unit goes with its figure
+              unitUnder ? `${quantity} ${unit}`.trim() : quantity,
               ...(prices ? [amount] : []),
+              // always at the end, so “Xóa” stands in one column whether or not a row has “Sửa”
               ...(acting
                 ? [
-                    atEnd(open) ? (
-                      <Group gap="xs" wrap="nowrap" justify="flex-end">
-                        <Act act={atEnd(open)!} />
-                        {act && <Act act={act} />}
-                      </Group>
-                    ) : (
-                      act && <Act act={act} />
-                    ),
+                    <Group gap="xs" wrap="nowrap" justify="flex-end">
+                      {atEnd(open) && <Act act={atEnd(open)!} />}
+                      {act && <Act act={act} />}
+                    </Group>,
                   ]
                 : []),
             ],
@@ -146,7 +154,7 @@ export function RecordLines({
       data-under={underLine || undefined}
       style={{ listStyle: 'none', padding: 0, marginBlock: 0 }}
     >
-      {lines.map(({ key, name, to, each, sum, note, act, picks, open }) => (
+      {lines.map(({ key, name, to, each, sum, note, after, act, picks, open }) => (
         <li key={key} className={classes.row}>
           <div className={classes.name}>
             <Text {...(strong ? TYPE.bodyStrong : {})}>
@@ -159,6 +167,11 @@ export function RecordLines({
               </Text>
             )}
             {picks && <Picks texts={picks} act={open?.beside ? open : undefined} />}
+            {after && (
+              <Text size="sm" c="var(--credo-warning-text)" style={lined(after)}>
+                {after}
+              </Text>
+            )}
           </div>
           <div className={classes.end}>
             {prices && <Text className={classes.sum}>{sum}</Text>}
@@ -209,7 +222,7 @@ export type LineAct = {
 function Picks({ texts, act, inherit }: { texts: string[]; act?: LineAct; inherit?: boolean }) {
   return texts.map((text, at) => {
     const said = (
-      <Text key={text} inherit={inherit}>
+      <Text key={text} inherit={inherit} className={classes.pickLine}>
         {text}
       </Text>
     );
@@ -255,6 +268,8 @@ export type RecordLine = {
   sum: string;
   /** A line in the warning tone: under the price from 768, under the grey line on a phone (a price that moved). */
   note?: string;
+  /** A line in the warning tone under the name and its picks, at every width (“Đã giao …”, “Còn lại: …”). */
+  after?: string | undefined;
   /** A plain quiet button: the table’s last column from 768, under the amount at the row’s end on a phone. */
   act?: LineAct;
   /** How the quantity is made up, one text a line under the name (`picksShown`). */

@@ -181,6 +181,18 @@ describe('the picks as they are read', () => {
     ]);
   });
 
+  it('reads one box alone colour first', () => {
+    expect(shown([cell('M', 'black', 10)])).toEqual(['Đen: M\u00a010']);
+  });
+
+  it('keeps the line’s order of colours for what is left of it', () => {
+    const line = [cell('M', 'black', 1), cell('M', 'white', 1), cell('L', 'black', 1)];
+    const left = picksOf([cell('M', 'white', 1), cell('L', 'black', 1)], fields)!;
+    expect(picksShown(left, 'vi', line)).toEqual(['Đen: L\u00a01', 'Trắng: M\u00a01']);
+    const oneSize = picksOf([cell('M', 'white', 1), cell('M', 'black', 1)], fields)!;
+    expect(picksShown(oneSize, 'vi', line)).toEqual(['M: Đen\u00a01, Trắng\u00a01']);
+  });
+
   it('is one block headed by the field’s name where there is one field', () => {
     const one = [
       { of: { size: 'M' }, quantity: 2.5 },

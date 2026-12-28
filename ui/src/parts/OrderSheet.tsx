@@ -15,7 +15,7 @@ import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
 import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
-import { addressWithMap, hasParts, LinesTable, noRequestOf } from './OrderParts';
+import { addressWithMap, hasParts, LinesTable, noRequestOf, useDeliveredNotes } from './OrderParts';
 import { PaymentTag } from './OrderPayments';
 import { ownSection } from './ownFields';
 import { ownHeld } from './RecordOwn';
@@ -63,6 +63,7 @@ export function OrderSheet({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
+  const notes = useDeliveredNotes(order);
   const { customer, request } = order;
   const phone = textIn(customer.extra['phone']);
   // Where the company counts what it owes, the day said is that of a note since lost, and the order says it is late.
@@ -167,6 +168,7 @@ export function OrderSheet({
               lines={order.lines}
               total={order.total}
               rows
+              notes={notes}
               codes={codes}
               prices={prices}
               productTo={user && ((id) => productPathFor(user, id))}
