@@ -12,6 +12,7 @@ import {
   BARE_FLOW,
   CLIENT_HEADER,
   COPIES_ROUTE,
+  type ConfigDoc,
   type CopiesReply,
   customerPlaces,
   dayCopy,
@@ -371,6 +372,23 @@ describe('the days of a shop, made through the product’s own back end', () => 
       for (const line of order.lines) expect(line).not.toHaveProperty('picks');
       expect(order.note).toContain(order.lines[0].code);
     }
+  }, 60_000);
+
+  it('cancels with no reason, and fails no delivery, for a company that keeps no lists of reasons', async () => {
+    await up(false);
+    const root = await asRoot();
+    const { config, version } = await root<ConfigDoc>('GET', '/api/config');
+    const { cancelReasons: _cancel, failReasons: _fail, ...without } = config;
+    await root('PUT', '/api/config', { config: without, version });
+
+    await make(DAYS);
+
+    const { orders, notes } = await read();
+    const cancelled = orders.filter((order) => order.state === 'cancelled');
+    expect(cancelled.length).toBeGreaterThan(0);
+    for (const order of cancelled) expect(order.cancelReason).toBeUndefined();
+    expect(notes.length).toBeGreaterThan(0);
+    for (const one of notes) expect(one.failed).toBeUndefined();
   }, 60_000);
 
   it('delivers to the first saved place where the company keeps no usual address', async () => {

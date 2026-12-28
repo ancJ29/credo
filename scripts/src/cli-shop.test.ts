@@ -62,6 +62,15 @@ describe('pnpm stack under DEMO_FILL=kind:<key>', () => {
     expect(build).not.toHaveBeenCalled();
   });
 
+  it('refuses a fill that is neither the demo’s own nor a kind, naming it', async () => {
+    build.mockClear();
+
+    expect(await run(['--', 'true'], 'tomorrow')).toBe(2);
+
+    expect(printed).toEqual(['error: DEMO_FILL must be around-today, not "tomorrow"']);
+    expect(build).not.toHaveBeenCalled();
+  });
+
   it('gives the command both companies in CREDO_SHOP, one JSON line, and the demo company as it is', async () => {
     const file = join(dir, 'shop');
 
