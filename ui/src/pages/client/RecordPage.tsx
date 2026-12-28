@@ -10,7 +10,7 @@ import type { RecordSaved } from '../../api';
 import type { RecordCard } from '../../components/organisms/PageHeader';
 import { type EditAct, RecordActs } from '../../components/molecules/RecordActs';
 import { RecordSections } from '../../components/organisms/SectionCard';
-import { ICON_SIZES, TOKENS } from '../../design-system/tokens';
+import { ICON_SIZES, TOKENS, TYPE } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { dropDoc, useCopy, useSought } from '../../copies';
@@ -196,7 +196,7 @@ function Record<D extends { v: string }, V>({
                 <Title order={2} className={headClasses.number}>
                   {head.name}
                 </Title>
-                <Text span c="dimmed" style={TOKENS.codeFace}>
+                <Text span c={TYPE.caption.c} style={TOKENS.codeFace}>
                   {head.code}
                 </Text>
               </div>
