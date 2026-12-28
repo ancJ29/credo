@@ -71,7 +71,7 @@ async function walk(page: Page, language: Language, width: number) {
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const form = title(words.operator.rootPassword);
   const code = () => page.getByRole('textbox', { name: exactly(words.operator.rootCodeLabel) });
-  const password = (label: string) => page.getByLabel(label, { exact: true });
+  const password = (label: string) => page.getByLabel(exactly(label));
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();

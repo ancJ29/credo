@@ -150,7 +150,8 @@ export async function fillDay(
     let held = Number(await wheel.getAttribute('aria-valuenow'));
     for (let turns = 0; held !== value; turns++) {
       if (turns > 150) throw new Error(`the wheel ${name} did not reach ${value}: ${held}`);
-      await wheel.press(held < value ? 'ArrowDown' : 'ArrowUp');
+      // ArrowUp turns the wheel one value on, ArrowDown one back
+      await wheel.press(held < value ? 'ArrowUp' : 'ArrowDown');
       await expect(wheel).not.toHaveAttribute('aria-valuenow', String(held));
       held = Number(await wheel.getAttribute('aria-valuenow'));
     }

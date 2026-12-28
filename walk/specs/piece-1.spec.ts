@@ -320,6 +320,8 @@ async function walk(page: Page, language: Language, width: number) {
   // 25. Settings › Orders: the code's two boxes and the example line of today's first code. Then Delivery requests, the
   // same page for the other kind (numbered 31, after the walk's last).
   await openGroup(page, words, width, 'orders');
+  // on a phone the section is a closed fold, its line the code alone
+  await unfold(page, words.documents.ordersTitle);
   await expect(page.getByText(documentExample(words, 'DH-'))).toBeVisible();
   await at('25-settings-orders');
   await openGroup(page, words, width, 'deliveries');
