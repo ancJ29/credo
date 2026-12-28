@@ -298,6 +298,7 @@ export function useFormStart({
   products,
   fields,
   productFields,
+  judged,
 }: {
   doc: OrderDoc | null;
   found: TypedForm | undefined;
@@ -307,6 +308,8 @@ export function useFormStart({
   fields: readonly CustomField[];
   /** The products' own fields: a kept or copied line's cells come back only where the save would take them. */
   productFields: readonly CustomField[];
+  /** The products' fields were read: ones that could not be say nothing against a cell. */
+  judged: boolean;
 }) {
   const { i18n } = useTranslation();
   // Read once: the form is the person's from then on.
@@ -330,11 +333,8 @@ export function useFormStart({
     const source = boxes ?? copy;
     const customerId = source?.customerId ?? '';
     const walkInOn = boxes ? boxes.walkInOn : copy ? copy.walkIn !== undefined : false;
-    const lines = keptLines(
-      source?.lines.filter((line) => sold(line.productId)) ?? linesOf(doc),
-      productFields,
-      doc,
-    );
+    const held = source?.lines.filter((line) => sold(line.productId)) ?? linesOf(doc);
+    const lines = judged ? keptLines(held, productFields, doc) : held;
     const grid =
       found?.grid && sold(found.grid.productId)
         ? {
