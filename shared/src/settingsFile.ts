@@ -22,7 +22,7 @@ import {
   type StaffSwitches,
 } from './fields';
 import type { FlowConfig } from './flow-config';
-import { checkLine, type Line, type LineProblem } from './line';
+import { checkLine, lineSchema, type Line, type LineProblem } from './line';
 import { type SetupList } from './list-setup';
 import {
   PRESS_LIMITS,
@@ -46,6 +46,7 @@ import {
   type StaffSetup,
   type StaffUnit,
 } from './staff';
+import { storedOf } from './stored';
 import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } from './wire';
 
 /** The settings a file brings, laid over the company's own: a file that names no choice about prices, about stock, about reconciling, no reasons for a delivery not made or a cancelled order, no ready numbers of a quantity, no shop's place, no paper slip, no choice about speaking in place of typing, or no mark letters (one written before the
@@ -185,13 +186,15 @@ const TICK_PARTS = {
   staffSwitches: { schema: staffSwitchesSchema, keys: Object.keys(staffSwitchesSchema.shape) },
 } as const;
 
+/** A record of names in one order, whatever order its names were held in. */
+const byName = <T>(record: Record<string, T>): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 /** A unit as the file carries it: its name and its permissions, the keys sorted so the same unit is the same bytes. */
 const fileUnitOf = ({ name, permissions }: FileUnit): FileUnit => ({
   name,
-  permissions: Object.fromEntries(
-    Object.entries(permissions)
-      .filter(([, allowed]) => allowed !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  permissions: byName(
+    Object.fromEntries(Object.entries(permissions).filter(([, allowed]) => allowed !== undefined)),
   ),
 });
 
@@ -263,9 +266,10 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
   for (const part of ['orderFields', 'deliveryFields'] as const) {
     if (parts[part]?.length) file[part] = customFieldsSchema.parse(parts[part]);
   }
-  if (parts.line) file.line = parts.line;
+  // by the reading the line is stored by: the schema's order, and no line the app holds is refused
+  if (parts.line) file.line = storedOf(lineSchema).parse(parts.line);
   // no list, no part: a company that limits no step writes the file it always wrote
-  if (parts.presses && Object.keys(parts.presses).length > 0) file.presses = parts.presses;
+  if (parts.presses && Object.keys(parts.presses).length > 0) file.presses = byName(parts.presses);
   if (parts.pictures) {
     const held = parts.pictures;
     file.pictures = Object.fromEntries(

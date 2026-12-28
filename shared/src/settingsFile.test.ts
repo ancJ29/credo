@@ -8,7 +8,7 @@ import {
   type StaffSwitches,
 } from './fields';
 import { DEMO_OWN_LINE } from './demo';
-import { DEFAULT_LINE } from './line';
+import { DEFAULT_LINE, type Line } from './line';
 import type { FlowConfig } from './flow-config';
 import { DEFAULT_FLOW } from './orders-flow';
 import { PERMISSIONS, commonLayer, type PermissionLayer, resolvePermissions } from './permissions';
@@ -1000,6 +1000,25 @@ describe('the line of steps', () => {
     }
   });
 
+  it('writes one line the same, whatever order its keys are held in, and again as read back', () => {
+    const turned = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(turned);
+      if (value === null || typeof value !== 'object') return value;
+      return Object.fromEntries(
+        Object.entries(value)
+          .reverse()
+          .map(([key, held]) => [key, turned(held)]),
+      );
+    };
+    const written = settingsFileOf({ line: DEMO_OWN_LINE }, 'minh-phat');
+    expect(settingsFileOf({ line: turned(DEMO_OWN_LINE) as Line }, 'minh-phat')).toBe(written);
+    const read = readSettingsFile(written) as { parts: Partial<ClientConfiguration> };
+    expect(settingsFileOf(read.parts, 'minh-phat')).toBe(written);
+    // a held line the schema would now refuse (a word over its limit) is still written
+    const long = { steps: [], confirmed: { word: { vi: 'x'.repeat(500), en: 'x' } } };
+    expect(settingsFileOf({ line: long }, 'minh-phat')).toContain('x'.repeat(500));
+  });
+
   it('own-statuses#17: a line the check refuses names the reason and where', () => {
     const steps = [{ key: 'left', word: { vi: 'x', en: 'x' } }];
     for (const [line, problem, at] of [
@@ -1385,6 +1404,14 @@ describe('who presses each step, in the file', () => {
     expect(text).not.toContain(left);
     expect(text).not.toContain(here[0].id);
     expect(readSettingsFile(text)).toEqual({ kind: 'read', company: 'acme', parts: { presses } });
+  });
+
+  it('writes the steps in one order, whatever order they are held in, and again as read back', () => {
+    const text = settingsFileOf({ presses: written }, 'acme');
+    const turned = Object.fromEntries(Object.entries(written).reverse());
+    expect(settingsFileOf({ presses: turned }, 'acme')).toBe(text);
+    const read = readSettingsFile(text) as { parts: Partial<ClientConfiguration> };
+    expect(settingsFileOf(read.parts, 'acme')).toBe(text);
   });
 
   it('writes nothing for a company that limits no step: the same bytes as before', () => {
