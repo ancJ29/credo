@@ -12,11 +12,10 @@ such a trigger fires at that environment's stack, not at a stack for each client
 
 ## 1. A client's server that stops reaches no one — the machine proposes, the human places the alert; waits for a signed client (the architecture plan, 2026-10-27)
 
-Ridge's five alarms are applied; one was forced there on 2026-11-13, its alarm and its return to
-normal each reaching the Slack channel, and the lost-entry alarm was proved there on 2026-12-09 ([the recap](recaps/2026-11-12-slack-alarm.md), [the
-runbook](../ops/README.md#the-watch)). Open: the scheduled check that fails when the continuous copy
-lags or the disk is low, production's alarms (one more stack, the same five, applied and one forced
-before the first client goes live), and a spend alarm. Where production's alert lands is the human's.
+No environment made from the code tells anyone anything: the alarms and their notifier left on 2026-12-28, and
+another health check comes later ([the watch](../ops/README.md#the-watch)). Open: that health check, the scheduled
+check that fails when the continuous copy lags or the disk is low among it, and a spend alarm. Where production's
+alert lands is the human's.
 
 ## 2. The plan's assumptions are unmeasured — *parked* until a review (the architecture plan, 2026-10-27)
 
@@ -1411,22 +1410,6 @@ Gap 4 and the passage near it say what the wait leaves: one guesser trying many 
 
 `claim.ts`'s `rmSync` of the draft after a failed write is run by every failing case but asserted by none: each fails at the folder's creation, before any draft exists. The case it guards, a written draft whose rename then fails, cannot be staged as root without a mock (a directory standing at the claim's name throws earlier, at the existence check). *Fix:* pin the draft's removal on a failed rename with a mocked `renameSync`, or drop the line as unreachable. *Trigger:* the next change to `claim.ts`.
 
-## 365. A changed Slack workspace ID is two runs by the runbook, which no real run has shown — the machine; `[OPEN]` (the Slack alarm's review, 2026-11-12, Low)
-
-`ops/README.md` ("The watch") now says a changed workspace ID is `none` and `none` with `--take AlertsChannel --take AlertsChannelRole` first, then the new IDs, because the channel's configuration name is fixed and both it and the workspace ID need a replacement that would create the new one while the old still holds the name (CloudFormation's page for `AWS::Chatbot::SlackChannelConfiguration`). The review read that page and did not run it; the stack run on ridge has not been made yet. *Fix:* read the first real change of a workspace ID, or the change set of the second run, and correct the runbook if the replacement works in one run. *Trigger:* the first change of the workspace ID on any stack, or the stack run on ridge.
-
-## 366. Whether AWS lists parameters on a `REVIEW_IN_PROGRESS` stack is unread; the Slack IDs now take no previous value on a creation either way — the machine; `[OPEN]` (the Slack alarm's review, 2026-11-12, Low)
-
-`slack_param_plan` in `ops/lib.sh` answers `previous` only when the run is not a creation (`CS_TYPE` is not `CREATE`), because a creation would otherwise send `UsePreviousValue` for a parameter that has no previous value. A stack left in `REVIEW_IN_PROGRESS` is a creation (`ops/lib.sh#L346`). The review could not tell whether `describe-stacks` lists the template's parameters on such a stack; the guard is a precaution that costs nothing either way. *Fix:* on the next real run that meets such a stack, read what `describe-stacks` returned; if it lists none, the extra condition is dead and goes. *Trigger:* a stack run meeting `REVIEW_IN_PROGRESS`.
-
-## 367. The forced alarm's count of actions run rests on AWS's wording for a successful action, not seen on a real run — the machine; `[OPEN]` (the Slack alarm's review, 2026-11-12, Medium)
-
-The one-off `watch-force` counts an alarm-history Action item as a success when its summary starts "Successfully executed action" or its data says `actionState` is `Succeeded`, and waits for two delivered notifications in the topic's metrics. Both shapes come from AWS's reference examples and the reviewer's reading, and a failed action is counted nowhere; the field names and the delivered count's lag are untested against a real alarm. *Fix:* after the first forced alarm on ridge, read the log, and set the filter to the exact fields seen. *Trigger:* the first run of the forced alarm.
-
-## 368. The watch's two one-offs leave three smaller gaps — the machine; `[OPEN]` (the Slack alarm's review, 2026-11-12, Info)
-
-`watch-stack` gives no end time for its wait; neither one-off refuses when ridge is absent (the stack script would then create the whole environment); and step 10 of the plan counts "seven Add lines", which becomes two if ridge is rebuilt from `main` after the merge. AWS also says a metric alarm returns to its state "quickly, often within seconds", where the runbook, the force script's header and the plan say about five minutes, so the two messages can arrive close together. *Fix:* print an end time, add a refusal when the ridge stack is absent, and say "two or seven" at step 10. *Trigger:* before the stack run on ridge.
-
 ## 369. The destroy's stop line names every workflow as off, though only the ones this run switched off are — the machine; `[DEFERRED]` (the reread of the ridge cycle's fix pass, 2026-11-12, Low)
 
 `ops/destroy.sh`, the stop line near `#L87` with the disable at `#L346-L362`: `WF_OFF=1` is set once the first workflow is off, and the line then says the workflow (`ci.yml`) was switched off and is still off. If the read-back finds it still `active` (`#L362`), the line is false for it, as the line names `ci.yml` alone now that the seed workflow is gone; the line above it says so. *Fix:* make `WF_OFF` the list of workflows this run switched off or found off, added to as each disable returns; at `#L362` take the one that read back active out of the list before the `fail`, and have the line name the list. *Trigger:* the next change to the destroy's stop line, or before the rehearsal on ridge.
@@ -1438,14 +1421,6 @@ The one-off `watch-force` counts an alarm-history Action item as a success when 
 ## 371. The rerun the stop line advises cannot see the disk, and ends saying the disk is gone — the machine; `[DEFERRED]` (the reread of the ridge cycle's fix pass, 2026-11-12, Low)
 
 `ops/destroy.sh#L226-L240`: the disk outlives the box (`DeleteOnTermination: false`, `env.yml#L128`). After a stop between the box's termination and the disk reading back gone (`#L419`, `#L422`, `#L423`, `#L427`), a rerun finds the box terminated and clears `BOX`, never reads `VOL`, skips step 6d and the last read at `#L485`, deletes the stack, and ends on "Gone: the box and its disk" (`#L518`). The disk is still there, holding the records and still billed. This is the original code; the stop line now sends people to it. *Fix:* on a stop in that stretch, the line names the disk `$VOL` and says a rerun cannot see it, so it is kept or deleted by hand; or, when the box is already terminated, the stack path lists the unattached volumes, as the no-stack path does at `#L320-L324`. *Trigger:* the same as item 369.
-
-## 372. `slack_params_guard` passes the `add_slack_params` call moved inside the creation branch — the machine; `[DEFERRED]` (the Slack alarm's reread of the fix pass, 2026-11-12, Low)
-
-The guard in `ops/test.sh` counts the call once and asks for `add_param BoxPort` within the three lines above it, so the call moved to the first line under `if [ "$CS_TYPE" = CREATE ]` still passes, although its message says "before the creation and update paths split". The loss on an update would be loud: no Slack parameter is sent, the parameters fall to the default `none`, and the change-set guard refuses the channel's removal at `--plan`. *Fix:* pin the env branch's depth (the call at four spaces) or check that the next line is the creation `if`. *Trigger:* the next edit of the env branch of `ops/stack.sh`.
-
-## 373. The forced alarm reads a failed action as "not seen" after 14 minutes, not as failed — the machine; `[DEFERRED]` (the Slack alarm's reread of the fix pass, 2026-11-12, Low)
-
-The one-off `watch-force` counts only successful Action items, so a refused publish leaves the count at 0 and the run ends "not seen by" the deadline; the next reader hunts a lag instead of a failure. *Fix:* count the "Failed to execute action" items beside the successes and name them in the note. *Trigger:* the first run of the forced alarm (with item 367).
 
 ## 378. The check cannot read the copy's lag after a restart, and the deploy job's check always runs just after one — the machine; `[DEFERRED]` (the continuous copy's review, fix pass, 2026-11-12, Medium 2)
 
@@ -1616,9 +1591,9 @@ The row's check, `git diff --stat pre-merge -- '*.test.ts'`, misses `*.test.tsx`
 
 Two AWS pages disagree: the Parameters page says a `CommaDelimitedList` "should be one more than the total number of commas", so a blank is one empty name, while the SAM CLI page says a collection that resolves to an empty list is "silently skipped". Neither says what CloudFormation's own `AWS::LanguageExtensions` does. The template no longer depends on it: the default and the runbook's removal are the word `none` (never a blank), the loop's ids have a stem of their own (`More`), so no name, an empty one included, makes one equal to the home box's, and `HasMoreBoxes` keeps the loop out for the word `none`; `ops/test.sh` expands the loop for the word, for an empty name and for one name. What stays unread is only that `ops/stack.sh env ridge --plan` with the word `none` on a stack with no box added shows no loop resource; the sitting's first `--plan` can name it.
 
-## 447. A box added has no alarm, and the destroy's list of what a stack delete keeps names the home box's ids alone — the machine; `[DEFERRED]` (the pooled shape's step 6, 2026-11-14, Low)
+## 447. The destroy's list of what a stack delete keeps names the home box's ids alone — the machine; `[DEFERRED]` (the pooled shape's step 6, 2026-11-14, Low)
 
-`ops/env.yml`'s `AlarmBox` watches `Box` alone, so a box added that fails its status check says nothing to Slack; and `DESTROY_BY_HAND` in `ops/lib.sh` (read by `ops/destroy.sh` and compared with the template by `ops/test.sh`) lists the home box's ids, while a stack delete also keeps each box added's instance and records disk (`MoreBoxb2`, `MoreRecordsVolumeb2`), which the destroy's own check of retained resources would not name. Ridge runs one box and returns to one after each rehearsal (the plan's acts), so neither bites yet; a client's stack with a box added needs both first.
+`DESTROY_BY_HAND` in `ops/lib.sh` (read by `ops/destroy.sh` and compared with the template by `ops/test.sh`) lists the home box's ids, while a stack delete also keeps each box added's instance and records disk (`MoreBoxb2`, `MoreRecordsVolumeb2`), which the destroy's own check of retained resources would not name. Ridge runs one box and returns to one after each rehearsal (the plan's acts), so neither bites yet; a client's stack with a box added needs both first.
 
 ## 448. A key run drops `STORAGE_BOXES` from the function's settings — the machine; `[DEFERRED]` (the pooled shape's step 6, 2026-11-14, Low)
 

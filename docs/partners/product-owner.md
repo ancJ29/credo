@@ -102,7 +102,7 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 
 - A list of every order not yet delivered waits for the order and delivery screens' round.
 - Marking a delivery delivered before its day is allowed for now, to be settled.
-- Before the first real company: production itself, not set up yet. Alarms, copies kept 30 days and putting one company back are built.
+- Before the first real company: production itself, not set up yet. Copies kept 30 days and putting one company back are built; a health check that tells somebody is not, and comes later.
 
 **Put aside by the owner's word:** showing where a driver is on a map; a trial order kept apart from real ones (the first order is a real one, kept like any other); design for weak phones.
 

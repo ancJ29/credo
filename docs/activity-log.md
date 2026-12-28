@@ -188,7 +188,7 @@ failures are visible in the request log.
 reached, that failure cannot be recorded *in* the audit log; it goes to the back end's own request
 log, the one the function has written a line per request to all along. So **the guarantee, in one
 sentence: an entry is attempted before the response, a failure to write it is recorded in the request
-log, and the user's request succeeds either way** (the human's decision, 2026-11-10: a change is never refused when its entry fails) — and a lost entry is findable in that log, and it raises `AlarmLostEntry` (one or more in five minutes, to the watch's topic; `ops/env.yml`'s `BffLostEntryFilter` and `AlarmLostEntry`, [the watch](../ops/README.md#the-watch)). Not "nothing is lost".
+log, and the user's request succeeds either way** (the human's decision, 2026-11-10: a change is never refused when its entry fails) — and a lost entry is findable in that log (nothing raises an alarm: [the watch](../ops/README.md#the-watch)). Not "nothing is lost".
 
 ### The alternative that was not taken
 

@@ -157,8 +157,7 @@ the photo store's three. The whole list is `bff/src/env.ts`'s `BFF_ENV_KEYS`.
   role and door, and the back end's door and its rules into the box (`ops/env.yml`'s `BoxFromBff` and
   `BoxFromBffActivity`, the second the activity log's writing port); the BFF with its function, role, groups and two log
   groups; the HTTP API with its integration, route, stage and permission; the bucket of screens with its access and
-  policy, the page-path rewrite and the distribution; the deploy role; the night stop, under the template's `HasNight`; the
-  watch (the alarms and their channel to one topic); and the loop that makes each added box (`MoreBox<name>`: instance, role,
+  policy, the page-path rewrite and the distribution; the deploy role; the night stop, under the template's `HasNight`; and the loop that makes each added box (`MoreBox<name>`: instance, role,
   profile, records disk and attachment, start schedule).
 - **The box.** The home box (`ops/env.yml`'s `Box`), whose type, disk size and image are template
   parameters the added boxes read too, kept by the stack on replacement and on deletion

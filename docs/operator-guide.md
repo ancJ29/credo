@@ -128,17 +128,6 @@ You will see one `Modify` of `Distribution` and nothing removed or replaced. The
 `--plan`, which prints CloudFront's own name. In Cloudflare, one wildcard record, `*.<the domain's first part>`, to that name, DNS only. Then [deploy a change](#deploy-a-change), and [a lost
 passkey](#a-lost-passkey) for an operator who held passkeys at the old address.
 
-### The alarms and their Slack channel
-
-The Slack steps are by hand, in [`ops/README.md`](../ops/README.md), "The watch": **no command yet**. Then:
-
-```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && CREDO_SLACK_WORKSPACE_ID=<workspace id> CREDO_SLACK_CHANNEL_ID=<channel id> bash ops/stack.sh env ridge --plan
-```
-
-You will see the change: a topic, its alarms ([the watch](../ops/README.md#the-watch)), a channel and its role added, nothing changed or removed.
-Then the same without `--plan`; its log ends `== exit 0` and its outputs read `Watch = alarms reach Slack`.
-
 ### Production's first environment
 
 **no command yet**: no production stack exists; [`ops/README.md`](../ops/README.md), "On production", says
@@ -473,7 +462,7 @@ aws ec2 attach-volume --region "$CREDO_REGION" --volume-id <id> --instance-id <n
 You will see the attachment, its state `attaching`. The rest is in [`ops/README.md`](../ops/README.md), "A
 left-behind volume".
 
-### An alarm in the Slack channel
+### Something looks wrong
 
 ```sh
 cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/check.sh ridge --reads-only
@@ -482,9 +471,8 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 About 3 minutes, changing nothing. Near its end the log reads `== green`, or `== red` followed by one line
 for each thing that failed.
 
-An alarm named `AlarmLostEntry` is different: a change was saved but its entry did not reach the activity log, and the
-check does not show it. It returns to normal by itself some 16 minutes after the last such entry
-([the watch](../ops/README.md#the-watch)).
+The check does not show a change whose entry did not reach the activity log: the back end's log says
+`audit entry lost` ([the watch](../ops/README.md#the-watch)).
 
 Then [see whether the services answer](#see-whether-the-services-answer): **in the console**:
 `/operator/services`.
