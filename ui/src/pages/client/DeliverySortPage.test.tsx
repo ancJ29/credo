@@ -10,6 +10,7 @@ import type { KeyValue } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 import { loadPages } from '../../lazyPage';
 import { sceneParts } from '../../scene';
+import { SLOW } from '../../../tests/wait';
 
 await loadPages();
 
@@ -75,7 +76,8 @@ async function arranged() {
   return { api, ids, stored, open, another };
 }
 
-const downs = () => screen.findAllByRole('button', { name: /down/i });
+// the page's first draw of the file is cold, past the default second when run alone
+const downs = () => screen.findAllByRole('button', { name: /down/i }, SLOW);
 const save = () => screen.getByRole('button', { name: words.parts.save });
 const drawnIds = () =>
   [...document.querySelectorAll<HTMLElement>('[data-row]')].map((row) => row.dataset.row);
