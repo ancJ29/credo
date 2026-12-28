@@ -9,6 +9,7 @@ import { shownDay } from '../day';
 import { WIDTHS } from '../design-system/tokens';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
+import { useOpenedOn } from '../useOpenedOn';
 import { DayBox } from './DayBox';
 import { StepSays } from './StepSays';
 
@@ -33,15 +34,19 @@ export function useDayMove(
   const [moved, setMoved] = useState<{ day: string; v: string } | null>(null);
   // said of the note as that move left it alone: any later act on it saves a new version
   const movedTo = moved && moved.v === doc?.v ? moved.day : null;
+  const read = ({ v, record }: DeliveryDoc) => ({ v, values: { day: record.day } });
+  const opened = useOpenedOn(open && doc ? read(doc) : null, picked === null ? [] : ['day']);
   // what was chosen and what the last press said go with the window, at its opening as at its closing
   const show = (next: boolean) => {
     setPicked(null);
     moving.clear();
     setOpen(next);
   };
-  const move = async ({ record, v }: DeliveryDoc, day: string) => {
+  const move = async ({ record }: DeliveryDoc, day: string) => {
     setMoved(null);
-    const result = await moving.run(() => page.api.moveDelivery(record.id, { version: v, day }));
+    const result = await moving.run(() =>
+      page.api.moveDelivery(record.id, { version: opened.v, day }),
+    );
     if (result) {
       putDelivery(client, result.doc);
       setMoved({ day: result.doc.record.day, v: result.doc.v });
@@ -88,7 +93,10 @@ export function useDayMove(
           save={moving}
           failed={t('orders.moveFailed')}
           forbidden={t('orders.moveForbidden')}
-          onTheirs={onTheirs}
+          onTheirs={(current) => {
+            opened.shown(read(current));
+            onTheirs(current);
+          }}
         />
       </Dialog>
     );

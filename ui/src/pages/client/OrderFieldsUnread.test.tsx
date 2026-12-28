@@ -1,7 +1,7 @@
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
@@ -106,7 +106,13 @@ const noteBox = () =>
 const po = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Số PO' }, SLOW);
 
 describe('the company’s fields could not be read', () => {
-  afterEach(() => online(true));
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    online(true);
+  });
 
   it('draws no form over an unsaved order until they are, which then comes back whole', async () => {
     const kv = memory();
@@ -178,8 +184,9 @@ describe('the company’s fields could not be read', () => {
   });
 
   it('draws no copy of an order either', async () => {
-    open(`/orders/new?copy=${draft.id}`, memory(), unread().override);
+    const drawn = open(`/orders/new?copy=${draft.id}`, memory(), unread().override);
     expect(await retry()).toBeTruthy();
+    expect(drawn.api.listFieldsCopy).toHaveBeenCalledOnce();
     expect(customerBox()).toBeNull();
   });
 
@@ -196,5 +203,42 @@ describe('the company’s fields could not be read', () => {
     open(`/orders/${draft.id}`, kv, unread().override);
     expect(await retry()).toBeTruthy();
     expect(noteBox()).toBeNull();
+  });
+
+  /** The clock moved on, far enough for a read that asks itself again to have done so many times. */
+  const settled = () => act(() => vi.advanceTimersByTimeAsync(1000));
+
+  it.each(['wide', 'phone'] as const)(
+    'asks for them once and draws a new, empty order without them, %s; opened again it asks again',
+    async (width) => {
+      atWidth(width);
+      const drawn = openApp('/orders/new', {
+        as: 'EMP-0001',
+        language: 'vi',
+        override: unread().override,
+        beside: ['/customers', '/orders/new'].map((to) => <Go key={to} to={to} />),
+      });
+      const reads = () => drawn.api.listFieldsCopy.mock.calls.length;
+      await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW);
+      await settled();
+      expect(reads()).toBe(1);
+      expect(screen.queryByText('Số PO')).toBeNull();
+
+      await go('/customers');
+      await screen.findByText(DEMO_CUSTOMERS[0].name, {}, SLOW);
+      await settled();
+      expect(reads()).toBe(2);
+      await go('/orders/new');
+      await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW);
+      await settled();
+      expect(reads()).toBe(3);
+    },
+  );
+
+  it('asks for them once over a draft, whose form comes too', async () => {
+    const drawn = open(`/orders/${draft.id}`, memory(), unread().override);
+    await screen.findByRole('textbox', { name: words.orders.note }, SLOW);
+    await settled();
+    expect(drawn.api.listFieldsCopy).toHaveBeenCalledOnce();
   });
 });

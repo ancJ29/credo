@@ -429,6 +429,9 @@ const copyQuery = <N extends CopyName>(
   queryKey: keyOf(name),
   staleTime: CHECK_EVERY_MS,
   refetchOnMount: every || renewIsDue(client) ? ('always' as const) : true,
+  // A first read that failed is asked again by a page that opens with nobody drawing the copy, never by a part
+  // drawn beside one that does: the read would leave that one loading, which takes the part away, without end.
+  retryOnMount: (query: { getObserversCount: () => number }) => query.getObserversCount() <= 1,
   queryFn: () => readCopy(client, name, page),
 });
 
