@@ -1,8 +1,9 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
+import { PHONE_QUERY, SHORT_QUERY } from '../design-system/tokens';
 import { spanOf } from '../dayWheel';
 import { DICTIONARIES } from '../i18n';
 import { DaySheet } from './DayWheels';
@@ -102,5 +103,127 @@ describe('a day wheel read by the main act', () => {
     press();
     expect(onKeep).toHaveBeenCalledExactlyOnceWith('2027-01-06');
     sizes.remove();
+  });
+});
+
+describe('a day wheel turned by a key, a press or its own rest', () => {
+  const day = async () => wheel(words.fields.wheelDay);
+  const kept = (onKeep: ReturnType<typeof vi.fn>) => {
+    press();
+    return onKeep.mock.lastCall?.[0] as string;
+  };
+
+  it('steps by the arrows past a day the month has not, and ends by Home and End', async () => {
+    const onKeep = vi.fn();
+    draw(<Sheet onKeep={onKeep} />, 'vi');
+    const box = await day();
+    fireEvent.keyDown(box, { key: 'ArrowUp' });
+    expect(kept(onKeep)).toBe('2026-12-29');
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    // the 27th is before the least this month: the day is kept, the month the nearest that has it
+    expect(kept(onKeep)).toBe('2027-01-27');
+    fireEvent.keyDown(box, { key: 'End' });
+    expect(kept(onKeep)).toBe('2027-01-31');
+    fireEvent.keyDown(box, { key: 'Home' });
+    expect(kept(onKeep)).toBe('2027-01-01');
+    const year = await wheel(words.fields.wheelYear);
+    // the years do not go round: past the last there is none
+    fireEvent.keyDown(year, { key: 'ArrowDown' });
+    expect(kept(onKeep)).toBe('2026-12-28');
+    fireEvent.keyDown(year, { key: 'ArrowDown' });
+    fireEvent.keyDown(year, { key: 'a' });
+    expect(kept(onKeep)).toBe('2026-12-28');
+  });
+
+  it('chooses where the wheel lies: at once at the browser’s scrollend, never under a finger', async () => {
+    const onKeep = vi.fn();
+    draw(<Sheet onKeep={onKeep} />, 'vi');
+    const box = await day();
+    const from = box.scrollTop;
+    fireEvent.touchStart(box, { changedTouches: [{ clientX: 0, clientY: 0 }] });
+    box.scrollTop = from + ROW;
+    fireEvent.scroll(box);
+    fireEvent(box, new Event('scrollend'));
+    expect(box.getAttribute('aria-valuenow')).toBe('28');
+    fireEvent.touchMove(box, { changedTouches: [{ clientX: 0, clientY: 0 }] });
+    fireEvent.touchEnd(box, { changedTouches: [] });
+    fireEvent(box, new Event('scrollend'));
+    expect(box.getAttribute('aria-valuenow')).toBe('29');
+  });
+
+  it('comes to rest by itself where the browser says no scrollend, a finger held still and lifted too', async () => {
+    vi.useFakeTimers();
+    // jsdom knows the event: a browser without it
+    const holder: object = Object.hasOwn(window, 'onscrollend')
+      ? window
+      : (Object.getPrototypeOf(window) as object);
+    const known = Object.getOwnPropertyDescriptor(holder, 'onscrollend');
+    Reflect.deleteProperty(holder, 'onscrollend');
+    try {
+      draw(<Sheet onKeep={vi.fn()} />, 'vi');
+      const box = screen.getByRole('spinbutton', { name: words.fields.wheelDay });
+      const from = box.scrollTop;
+      fireEvent.wheel(box);
+      box.scrollTop = from + ROW;
+      fireEvent.scroll(box);
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(box.getAttribute('aria-valuenow')).toBe('29');
+
+      fireEvent.touchStart(box, { changedTouches: [{ clientX: 0, clientY: 0 }] });
+      box.scrollTop += ROW;
+      fireEvent.scroll(box);
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(box.getAttribute('aria-valuenow')).toBe('29');
+      fireEvent.touchCancel(box, { changedTouches: [] });
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(box.getAttribute('aria-valuenow')).toBe('30');
+    } finally {
+      vi.useRealTimers();
+      if (known) Object.defineProperty(holder, 'onscrollend', known);
+    }
+  });
+
+  it('jumps back to the middle copy at a rest in another, which draws the same', async () => {
+    draw(<Sheet onKeep={vi.fn()} />, 'vi');
+    const box = await day();
+    const from = box.scrollTop;
+    // the person's mouse wheel, a whole turn of the thirty-one days further on
+    fireEvent.wheel(box);
+    box.scrollTop = from + 31 * ROW;
+    fireEvent.scroll(box);
+    fireEvent(box, new Event('scrollend'));
+    expect(box.scrollTop).toBe(from);
+    expect(box.getAttribute('aria-valuenow')).toBe('28');
+  });
+
+  it('is told its place again where the browser had not laid it out as the sheet opened', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => frames.push(fn));
+    try {
+      draw(<Sheet onKeep={vi.fn()} />, 'vi');
+      const box = screen.getByRole('spinbutton', { name: words.fields.wheelDay });
+      const at = box.scrollTop;
+      box.scrollTop = 0;
+      act(() => frames.forEach((fn) => fn(0)));
+      expect(box.scrollTop).toBe(at);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('draws three rows on a low window', async () => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = vi.fn((query: string) => ({
+      ...real(query),
+      matches: query === SHORT_QUERY || query === PHONE_QUERY,
+    }));
+    try {
+      draw(<Sheet onKeep={vi.fn()} />, 'vi');
+      const box = await day();
+      expect(box.parentElement!.style.getPropertyValue('--rows')).toBe('3');
+    } finally {
+      window.matchMedia = real;
+    }
   });
 });

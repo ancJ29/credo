@@ -252,16 +252,15 @@ describe('a right taken away', () => {
 
   it('stops what it drew at the next ask, which says who the person is now: the menu and the items go, the page they may still see stays', async () => {
     const { api, pass } = left(`/staff/${person('EMP-0005').id}`, 'EMP-0001');
-    expect(
-      await screen.findByRole('heading', { level: 3, name: words.fields.personalCard }),
-    ).toBeTruthy();
+    // their card of facts, the personal details among them
+    expect(await screen.findByText('000 100 000 005')).toBeTruthy();
     expect(menu().getByRole('link', { name: words.nav.customers })).toBeTruthy();
 
     api.checkCopies.mockResolvedValueOnce({ moved: {}, user: only('staff.canView') });
     await pass(CHECK_EVERY_MS + 1_000);
 
     await waitFor(() => expect(entries()).toEqual([words.nav.home, words.nav.staff]));
-    expect(screen.queryByRole('heading', { level: 3, name: words.fields.personalCard })).toBeNull();
+    expect(screen.queryByText(words.fields.idCard)).toBeNull();
     expect(document.body.innerHTML).not.toContain('000 100 000 005');
     expect(screen.getByRole('heading', { level: 2, name: person('EMP-0005').name })).toBeTruthy();
   });

@@ -141,7 +141,7 @@ describe('OpenableRow', () => {
     expect(screen.getByText('Text').closest('.mantine-Badge-root')!.outerHTML).toBe(tag);
   });
 
-  it('marks a row that has a tick, so it lays its name on a line of its own and its mark, note and tick under it', () => {
+  it('marks a row that has a tick or a mark, so it lays its name on a line of its own and its mark, note and tick under it', () => {
     const row = (withTick: boolean) => (
       <OpenableRow
         name="Kho"
@@ -170,6 +170,18 @@ describe('OpenableRow', () => {
       expect(head.contains(part)).toBe(true);
 
     rerender(row(false));
+
+    expect(container.querySelector('[data-tick]')).not.toBeNull();
+
+    rerender(
+      <OpenableRow
+        name="Kho"
+        note="5 people"
+        open={false}
+        onToggle={vi.fn()}
+        openLabel="Edit Kho"
+      />,
+    );
 
     expect(container.querySelector('[data-tick]')).toBeNull();
   });

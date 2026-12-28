@@ -153,7 +153,7 @@ describe('one filled button a page: the order’s notices and day move', () => {
       tung.permissions = was;
     });
 
-    it('has "Mở để giao hàng" filled, and plain while the form is open', async () => {
+    it('has "Mở để giao hàng" filled, and not drawn while the form is open', async () => {
       openApp(`/orders/${order.id}`, { as: TUNG, language: 'vi' });
       await heading(order.number);
       const open = await screen.findByRole('link', { name: words.myDeliveries.open });
@@ -161,7 +161,11 @@ describe('one filled button a page: the order’s notices and day move', () => {
       await pressMenuAct(user, words.orders.correct);
       await screen.findByRole('button', { name: words.orders.correctSave });
       expect(filled()).toEqual([words.orders.correctSave]);
-      expect(open.getAttribute('data-meaning')).toBe('other');
+      expect(screen.queryByRole('link', { name: words.myDeliveries.open })).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
+      const back = await screen.findByRole('link', { name: words.myDeliveries.open });
+      expect(back.getAttribute('data-meaning')).toBe('main');
     });
   });
 });

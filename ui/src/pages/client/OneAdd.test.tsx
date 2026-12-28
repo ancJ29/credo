@@ -161,7 +161,9 @@ describe('a person pressed twice', () => {
       screen.getByText(words.person.savedBefore).closest<HTMLElement>('[role="alert"]')!;
     expect(within(message()).getByRole('button', { name: words.person.openPassword })).toBeTruthy();
 
-    await user.click(await screen.findByRole('button', { name: words.person.switchOff }));
+    // a danger act of a person stands in "⋯"
+    await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
+    await user.click(await screen.findByRole('menuitem', { name: words.person.switchOff }));
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: words.person.switchOffConfirm,

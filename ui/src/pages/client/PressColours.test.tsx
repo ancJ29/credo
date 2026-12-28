@@ -77,9 +77,7 @@ describe('credo’s own presses wear the colour the company gave their button', 
     await user.click(row);
     await user.click(await screen.findByRole('radio', { name: words.orders.reasonChangedMind }));
     const sheet = within(await screen.findByRole('dialog'));
-    const last = sheet.getByRole('button', {
-      name: words.orders.cancelOrderConfirm.replace('{{number}}', draft.number),
-    });
+    const last = sheet.getByRole('button', { name: words.orders.cancelOrder });
     expect(last.hasAttribute('data-colour')).toBe(false);
     expect(last.getAttribute('style') ?? '').toContain('--mantine-color-danger-');
   });
@@ -95,8 +93,8 @@ describe('credo’s own presses wear the colour the company gave their button', 
     expect(colourOf(cancel)).toBe('info');
     expect(cancel.getAttribute('data-look')).toBe('outline');
     await user.click(cancel);
-    const last = await screen.findByRole('button', {
-      name: words.orders.cancelOrderConfirm.replace('{{number}}', draft.number),
+    const last = within(await screen.findByRole('dialog')).getByRole('button', {
+      name: words.orders.cancelOrder,
     });
     expect(last.hasAttribute('data-colour')).toBe(false);
     expect(last.getAttribute('data-variant')).toBe('filled');
@@ -147,7 +145,8 @@ describe('credo’s own presses wear the colour the company gave their button', 
     expect(send.getAttribute('data-tone')).toBe('success');
     expect(send.getAttribute('style') ?? '').toContain(`--button-bg: ${flowTone('hue-5')?.solid}`);
     const retake = screen.getByRole('button', { name: words.myDeliveries.addPhoto });
-    expect(retake.getAttribute('data-tone')).toBe('plain');
+    expect(retake.getAttribute('data-variant')).toBe('default');
+    expect(retake.hasAttribute('data-colour')).toBe(false);
     expect(retake.getAttribute('style') ?? '').not.toContain(
       `--button-bg: ${flowTone('hue-5')?.solid}`,
     );

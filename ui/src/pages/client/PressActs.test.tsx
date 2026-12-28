@@ -1,6 +1,6 @@
 import type { Line } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, saves } from '../../../tests/open';
@@ -95,20 +95,22 @@ describe('credo’s own presses read the act the company named', () => {
     expect(screen.queryByRole('button', { name: 'Giao' })).toBeNull();
   });
 
-  it('status-colors#S12: a phone’s cancel row and sheet are titled by the act, and its last press says the act and the number', async () => {
+  it('status-colors#S12: a phone’s cancel row and sheet are titled by the act and name the record, its last press saying the act alone', async () => {
     atWidth('phone');
     const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: flowIs() });
 
     await user.click(await screen.findByRole('button', { name: 'Bỏ đơn' }));
     await user.click(await screen.findByRole('radio', { name: words.orders.reasonChangedMind }));
     const sheet = within(await screen.findByRole('dialog'));
-    expect(sheet.getByRole('heading', { name: 'Bỏ đơn' })).toBeTruthy();
-    await user.click(sheet.getByRole('button', { name: `Bỏ đơn ${draft.number}` }));
+    expect(
+      sheet.getByRole('heading', { name: new RegExp(`^Bỏ đơn.*${draft.number}`) }),
+    ).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Bỏ đơn' }));
 
     expect(drawn.api.cancelOrder).toHaveBeenCalledOnce();
   });
 
-  it('status-colors#S12: after a cancel pressed by the act’s name, the message and the history line are credo’s own words, as without an act', async () => {
+  it('status-colors#S12: after a cancel pressed by the act’s name, no message is drawn and the history line is credo’s own words, as without an act', async () => {
     atWidth('wide');
     const drawn = openApp(`/orders/${draft.id}`, {
       as: LAN,
@@ -125,23 +127,31 @@ describe('credo’s own presses read the act the company named', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Bỏ đơn' }));
     await user.click(await screen.findByRole('radio', { name: words.orders.reasonChangedMind }));
-    await user.click(await screen.findByRole('button', { name: `Bỏ đơn ${draft.number}` }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Bỏ đơn' }),
+    );
     expect(drawn.api.cancelOrder).toHaveBeenCalledOnce();
 
-    expect((await screen.findByRole('status')).textContent).toBe('Đã hủy đơn hàng.');
+    // a cancel just saved draws no line of its own: the order's state says it
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('status')).toBeNull();
     await user.click(await screen.findByRole('tab', { name: words.history.title }));
     expect(await screen.findByRole('heading', { name: 'Hủy đơn hàng' })).toBeTruthy();
     expect(screen.queryByText(/Bỏ đơn/)).toBeNull();
   });
 
-  it('status-colors#S12: from 768 the order’s cancel card says the act, the question first and its press with the number', async () => {
+  it('status-colors#S12: from 768 the order’s cancel card says the act, the question first, its window naming the record and its press the act', async () => {
     atWidth('wide');
     const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: flowIs() });
 
     await user.click(await screen.findByRole('button', { name: 'Bỏ đơn' }));
     expect(drawn.api.cancelOrder).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('radio', { name: words.orders.reasonChangedMind }));
-    await user.click(await screen.findByRole('button', { name: `Bỏ đơn ${draft.number}` }));
+    const asked = within(screen.getByRole('dialog'));
+    expect(
+      asked.getByRole('heading', { name: new RegExp(`^Bỏ đơn.*${draft.number}`) }),
+    ).toBeTruthy();
+    await user.click(asked.getByRole('button', { name: 'Bỏ đơn' }));
     expect(drawn.api.cancelOrder).toHaveBeenCalledOnce();
   });
 
@@ -156,7 +166,7 @@ describe('credo’s own presses read the act the company named', () => {
     expect(await screen.findByRole('button', { name: words.orders.confirmAlone })).toBeTruthy();
   });
 
-  it('status-colors#S12: the office’s cancel of a delivery is titled by the act, its last press saying the act and the number', async () => {
+  it('status-colors#S12: the office’s cancel of a delivery is titled by the act, naming the note, its last press saying the act alone', async () => {
     atWidth('wide');
     const drawn = openApp(`/deliveries/${waiting.id}`, {
       as: LAN,
@@ -166,7 +176,11 @@ describe('credo’s own presses read the act the company named', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Bỏ yêu cầu' }));
     await user.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
-    await user.click(screen.getByRole('button', { name: `Bỏ yêu cầu ${waiting.number}` }));
+    const asked = within(screen.getByRole('dialog'));
+    expect(
+      asked.getByRole('heading', { name: new RegExp(`^Bỏ yêu cầu.*${waiting.number}`) }),
+    ).toBeTruthy();
+    await user.click(asked.getByRole('button', { name: 'Bỏ yêu cầu' }));
     expect(drawn.api.cancelDelivery).toHaveBeenCalledOnce();
   });
 
@@ -184,7 +198,7 @@ describe('credo’s own presses read the act the company named', () => {
 
     // a send that failed says so in credo's words, and its retry is “Gửi lại”, not the act
     expect((await screen.findByRole('alert')).textContent).toBe(
-      words.myDeliveries.unsent + words.myDeliveries.unsentText,
+      words.myDeliveries.notReported + words.myDeliveries.unsentAgain,
     );
     expect(await screen.findByRole('button', { name: words.myDeliveries.resend })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();

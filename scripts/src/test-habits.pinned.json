@@ -95,7 +95,7 @@
     "ui/src/pages/operator/ServicesPage.test.tsx": 1,
     "ui/src/pages/operator/SettingsFilePage.test.tsx": 2,
     "ui/src/parts/DayClose.test.tsx": 1,
-    "ui/src/parts/DaysBox.test.tsx": 6,
+    "ui/src/parts/DaysBox.test.tsx": 3,
     "ui/src/parts/DetailCards.test.tsx": 2,
     "ui/src/parts/LogoMaker.test.tsx": 3,
     "ui/src/parts/OrderPayments.test.tsx": 1,

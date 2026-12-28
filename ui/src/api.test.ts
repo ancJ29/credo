@@ -3442,7 +3442,12 @@ describe('the API client’s time limit', () => {
 
   it('A client’s staff setup is read with its counts and saved over the version read at the client’s route; a 409 is a conflict, and a failure throws its status', async () => {
     const setup = { departments: [], positions: [], extra: {} };
-    const read = { setup, version: 's1', people: { departments: { d1: 2 }, positions: {} } };
+    const read = {
+      setup,
+      version: 's1',
+      stepsSet: true,
+      people: { departments: { d1: 2 }, positions: {} },
+    };
     const { calls, api } = fake(
       json(read),
       json({}, 404),

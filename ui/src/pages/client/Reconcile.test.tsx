@@ -41,7 +41,7 @@ const closeButton = () => screen.findByRole('button', { name: words.reconcile.cl
 const driverDay = async (name: string, w: typeof words = words) => {
   await screen.findByRole('heading', { name: w.reconcile.open });
   // the line under the title, the name a link or words by the reader's right
-  await waitFor(() => expect(document.body.textContent).toContain(`${name} · `));
+  await waitFor(() => expect(document.body.textContent).toContain(`${name}\u00a0· `));
 };
 /** The gap box of the money card: what it says as it changes. */
 const gapBox = () => document.querySelector<HTMLElement>('[data-gap]')!;
@@ -218,17 +218,21 @@ describe('a driver’s day opened', () => {
       'italic',
     );
     expect(await cardOf(words.reconcile.waitingHead.split(' · ')[0])).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
-      deliveriesAddress(DEMO_TODAY),
-    );
+    expect(
+      within(screen.getByRole('main'))
+        .getByRole('link', { name: words.reconcile.back })
+        .getAttribute('href'),
+    ).toBe(deliveriesAddress(DEMO_TODAY));
     document.body.innerHTML = '';
 
     openApp(`/deliveries/${DEMO_TODAY}/drivers/${demoId(999)}`, { as: LAN });
     expect(await screen.findByText(words.reconcile.noRequests)).toBeTruthy();
     // the way back to the day's list, the only one a phone has here
-    expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
-      deliveriesAddress(DEMO_TODAY),
-    );
+    expect(
+      within(screen.getByRole('main'))
+        .getByRole('link', { name: words.reconcile.back })
+        .getAttribute('href'),
+    ).toBe(deliveriesAddress(DEMO_TODAY));
   });
 });
 
@@ -669,7 +673,7 @@ describe('a driver’s day on a phone', () => {
     const driver = await screen.findByRole('link', { name: 'Võ Thanh Tùng' });
     expect(driver.getAttribute('href')).toBe(`/staff/${TUNG.id}`);
     expect(driver.parentElement!.parentElement!.textContent).toContain(
-      `Võ Thanh Tùng · ${words.orders.forDay.replace('{{day}}', shownDay(DEMO_TODAY, 'en'))}`,
+      `Võ Thanh Tùng\u00a0· ${words.orders.forDay.replace('{{day}}', shownDay(DEMO_TODAY, 'en'))}`,
     );
     expect(screen.queryByRole('heading', { name: /Võ Thanh Tùng/ })).toBeNull();
   });
