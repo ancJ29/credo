@@ -33,7 +33,6 @@ import { usePhone } from '../usePhone';
 import { type useOutside } from './OrderOutside';
 import { IconFileArrowLeft, IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
-import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
 import { usePresses } from '../presses';
 import { OrderMoves } from './StatusMoves';
@@ -617,10 +616,4 @@ function SendDialog({
       />
     </Dialog>
   );
-}
-
-/** The link that calls the order's customer, where the order kept a number the phone can dial; none otherwise. */
-export function orderCallHref(doc: OrderDoc) {
-  const number = doc.record.customer.extra['phone'];
-  return typeof number === 'string' ? callHref(number) : undefined;
 }

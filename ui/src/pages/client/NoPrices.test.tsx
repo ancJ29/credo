@@ -72,7 +72,9 @@ describe('the orders’ list of a company that typed no price', () => {
 
     // no filter holds the orders back: every order of the list is drawn
     expect(await screen.findByRole('link', { name: confirmed.number })).toBeTruthy();
-    expect(screen.queryByText(words.orders.noMatch)).toBeNull();
+    expect(
+      screen.queryByText(new RegExp(`^${words.orders.noMatchSince.replace('{{day}}', '.+')}$`)),
+    ).toBeNull();
   });
 
   it('draws a phone’s rows with no total', async () => {

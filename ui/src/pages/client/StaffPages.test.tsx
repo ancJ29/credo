@@ -1510,7 +1510,7 @@ describe('a person’s page', () => {
     await choose(
       user,
       screen.getByRole('combobox', { name: words.person.department }),
-      words.person.noneChosen,
+      words.staff.noDepartment,
     );
     await user.click(screen.getByRole('button', { name: words.settings.save }));
     await waitFor(async () =>

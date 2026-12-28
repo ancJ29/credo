@@ -182,7 +182,7 @@ describe('a delivery of an earlier day still waiting', () => {
     await user.upload(await screen.findByLabelText(words.myDeliveries.photoField), file);
     await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
     expect(
-      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+      await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
     ).toBeTruthy();
 
     await user.click(screen.getAllByRole('link', { name: words.nav.orders })[0]);
@@ -351,7 +351,7 @@ describe('the story on the phone', () => {
       await user.upload(await screen.findByLabelText(words.myDeliveries.photoField), file);
       await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
       expect(
-        await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+        await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
       ).toBeTruthy();
       // the press fixed where it went, on the delivery and nowhere else
       const kept = await deliveryAt(drawn.api, waiting.day, waiting.id);

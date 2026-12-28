@@ -21,7 +21,7 @@ const pageTitled = (order: { number: string }) =>
     name: words.orders.orderTitle.replace('{{number}}', order.number),
   });
 const press = (name: string) => screen.findByRole('button', { name });
-const titled = new RegExp(`^${words.orders.outsideTitle.replace('{{number}}', free.number)}`);
+const titled = new RegExp(`^${words.orders.outside}`);
 const inWindow = async () => within(await screen.findByRole('dialog', { name: titled }));
 const carrierName = () => screen.findByRole('combobox', { name: /Nhà vận chuyển/ });
 

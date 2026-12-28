@@ -131,6 +131,7 @@ function setup(
     listClients: vi.fn(() => Promise.resolve(CLIENTS)),
     operatorServices: vi.fn(() => Promise.reject(new ApiError(null))),
     operatorBoxes: vi.fn(() => Promise.reject(new ApiError(null))),
+    companiesOfPhone: vi.fn(() => Promise.resolve({ companies: [], whole: true })),
     ...overrides,
   } satisfies Api;
   const drawn = drawApp(
@@ -331,14 +332,8 @@ describe('the operator’s page', () => {
         .value,
     ).toBe(`${window.location.origin}/login?client-code=minh-phat`);
     expect(
-      screen.getByRole<HTMLTextAreaElement>('textbox', { name: labelled(words.operator.rootName) })
-        .value,
-    ).toBe('root');
-    expect(
-      screen.getByRole<HTMLTextAreaElement>('textbox', {
-        name: labelled(words.operator.firstPassword),
-      }).value,
-    ).toBe(made.password);
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.invite.message }).value,
+    ).toContain(words.operator.messagePassword.replace('{{password}}', made.password));
 
     await userEvent.click(screen.getByRole('button', { name: words.operator.another }));
 
@@ -370,9 +365,7 @@ describe('the operator’s page', () => {
     expect(
       screen.getByLabelText<HTMLInputElement>(labelled(words.operator.companyName)).value,
     ).toBe('Minh Phát');
-    expect(
-      screen.queryByRole('textbox', { name: labelled(words.operator.firstPassword) }),
-    ).toBeNull();
+    expect(screen.queryByRole('textbox', { name: words.invite.message })).toBeNull();
   });
 
   it('A make that fails says nothing was made, and what was typed stays', async () => {
@@ -511,7 +504,7 @@ describe('the operator’s page', () => {
       signedIn,
     );
     await makeAClient();
-    await screen.findByRole('textbox', { name: labelled(words.operator.firstPassword) });
+    await screen.findByRole('textbox', { name: words.invite.message });
 
     await userEvent.click(screen.getByRole('button', { name: 'operator' }));
     await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));

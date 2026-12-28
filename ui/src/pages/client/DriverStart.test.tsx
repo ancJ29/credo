@@ -183,7 +183,7 @@ describe('the driver’s foot on a waiting note', () => {
     await user.click(send());
     await waitFor(() => expect(api.deliver).toHaveBeenCalledOnce());
     expect(
-      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+      await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
     ).toBeTruthy();
   });
 
@@ -199,7 +199,7 @@ describe('the driver’s foot on a waiting note', () => {
 
     await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
 
-    await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0]));
+    await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0]));
     expect(screen.queryByText(words.orders.statusMoveFailed)).toBeNull();
   });
 

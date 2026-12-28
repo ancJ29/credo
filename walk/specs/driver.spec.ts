@@ -287,10 +287,8 @@ async function walk(page: Page, language: Language, width: number) {
   // a second photo to the same note: "Chụp thêm", the first becoming a thumbnail
   await takePhoto(undefined, words.myDeliveries.addPhoto);
   await press(words.myDeliveries.send);
-  // the done banner is a block of the page, no status
-  await expect(page.getByRole('main')).toContainText(
-    words.myDeliveries.doneAt.replace('{{time}}', ''),
-  );
+  // the line beside the badge says when it was delivered, no status
+  await expect(page.getByRole('main')).toContainText(words.orders.deliveredAt.split('{{')[0]);
   // the note's proof holds both photos, stacked
   const proofs = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(proofs).toHaveCount(2);
@@ -313,14 +311,14 @@ async function walk(page: Page, language: Language, width: number) {
     page.getByText(
       new RegExp(`^(${pattern(words.orders.proofTaken)}|${pattern(words.orders.proofTakenFile)})$`),
     );
-  // The done box's title says the minute the server took the delivery: the fake's story clock on one side, the real time on the stack. It is a block as wide as the box's text on both sides, so the mask hides the minute and moves nothing.
+  // The line beside the badge says the minute and the day the server took the delivery: the fake's story clock on one side, the real time on the stack. It is one block of its own words on both sides, so the mask hides the time and moves nothing.
   const deliveredAt = (): Locator =>
-    page.getByText(new RegExp(`^${pattern(words.myDeliveries.doneAt)}$`));
+    page.getByText(new RegExp(`^${pattern(words.orders.deliveredAt)}$`));
   await expect(caption().first()).toBeVisible();
   // The photos are masked on both sides: the stack's carry the server's own minute, the fake's the story clock, and with them unmasked on one side only the bottom bar would show through one mask and not the other.
   // Their words vary in length from pass to pass and can wrap: each gets a fixed stand-in of its own words before the mask.
   await steadyLine(caption(), [words.orders.proofTaken, words.orders.proofTakenFile]);
-  await steadyLine(deliveredAt(), [words.myDeliveries.doneAt]);
+  await steadyLine(deliveredAt(), [words.orders.deliveredAt]);
   await at('driver-4-delivered', [caption(), deliveredAt(), proofs]);
 
   // 5. A send that failed, the photo kept. On the stack the BFF's answer is a stubbed 503.

@@ -241,6 +241,10 @@ const dayHeadOf = (value: string, count: number) =>
     .replace('{{count}}', String(count));
 const earlier = () => screen.queryByRole('button', { name: words.orders.earlier });
 
+/** The line of a search that finds nothing, whatever day it says it reads from. */
+const noMatchFor = (q: string) =>
+  new RegExp(`^${words.orders.noMatchSearchSince.replace('{{q}}', q).replace('{{day}}', '.+')}$`);
+
 describe('the orders’ search and pages', () => {
   beforeEach(hideByWidthNow);
 
@@ -318,7 +322,7 @@ describe('the orders’ search and pages', () => {
     await search(draftCustomer.code);
     await waitFor(() => expect(numbers().length).toBeGreaterThan(0));
     await search('moi-77');
-    expect(await screen.findByText(words.orders.noMatch)).toBeTruthy();
+    expect(await screen.findByText(noMatchFor('moi-77'))).toBeTruthy();
   });
 
   it('on a phone a press on an order’s row opens it', async () => {
@@ -386,7 +390,7 @@ describe('the orders’ search and pages', () => {
     expect(address()).toBe('');
 
     await search('khach cu');
-    expect(screen.getByText(words.orders.noMatch)).toBeTruthy();
+    expect(screen.getByText(noMatchFor('khach cu'))).toBeTruthy();
     // from 768 the bar's filter-off icon is the one “Clear filters”
     expect(screen.getAllByRole('button', { name: words.staff.filtersClear })).toHaveLength(1);
     expect(screen.queryByRole('table')).toBeNull();
@@ -404,7 +408,7 @@ describe('the orders’ search and pages', () => {
     drawn('/orders');
     await screen.findByRole('link', named(sorted[0]));
     await user.type(box(), 'zzzz');
-    expect(screen.getByText(words.orders.noMatch)).toBeTruthy();
+    expect(screen.getByText(noMatchFor('zzzz'))).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     expect(box().value).toBe('');
@@ -688,7 +692,7 @@ describe('the orders’ search and pages', () => {
     const future = dayCode(ORDER_NUMBERING, addDays(DEMO_TODAY, 5), 1);
     for (const typed of ['khach xa', '0900000000', 'DH-00042', '261332', future]) {
       await search(typed);
-      expect(await screen.findByText(words.orders.noMatch)).toBeTruthy();
+      expect(await screen.findByText(noMatchFor(typed))).toBeTruthy();
     }
     expect(strays()).toEqual([]);
   }, 30_000);
@@ -702,7 +706,7 @@ describe('the orders’ search and pages', () => {
     drawn('/orders', { far: true, gate });
     await screen.findByText(ord(16), {}, SLOW);
     await search(FAR_CODE);
-    expect(screen.queryByText(words.orders.noMatch)).toBeNull();
+    expect(screen.queryByText(noMatchFor(FAR_CODE))).toBeNull();
     expect(screen.getByLabelText(words.common.loading)).toBeTruthy();
     release();
     await waitFor(() => expect(numbers()).toEqual([FAR_CODE]), SLOW);

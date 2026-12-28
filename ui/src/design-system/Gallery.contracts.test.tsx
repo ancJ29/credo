@@ -556,7 +556,9 @@ describe('Gallery', () => {
     expect(at(1).getByRole('img', { name: myDeliveries.photoAlt })).toBeDefined();
     expect(named(1, myDeliveries.send)).not.toBeNull();
     expect(named(2, myDeliveries.toList)).not.toBeNull();
-    expect(at(2).getByText(new RegExp(myDeliveries.doneAt.split('{{')[0]))).toBeDefined();
+    expect(
+      at(2).getByText(new RegExp(DICTIONARIES.en.orders.deliveredAt.split('{{')[0])),
+    ).toBeDefined();
     expect(named(3, myDeliveries.resend)).not.toBeNull();
     expect(at(3).getByRole('alert').textContent).toContain(myDeliveries.unsent);
     expect(at(4).getByRole('alert').textContent).toContain(DICTIONARIES.en.orders.reasonAway);

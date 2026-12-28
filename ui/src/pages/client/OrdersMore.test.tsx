@@ -213,6 +213,9 @@ describe('the orders’ filters of “More”', () => {
   });
 });
 
+/** The line of a filter that leaves no order, whatever day it says it reads from. */
+const NO_MATCH = new RegExp(`^${words.orders.noMatchSince.replace('{{day}}', '.+')}$`);
+
 describe('a link that names what no order names', () => {
   beforeEach(hideByWidthNow);
 
@@ -226,7 +229,7 @@ describe('a link that names what no order names', () => {
       beside: <Probe />,
       override: (spied) => holdOrders(spied, [only]),
     });
-    await screen.findByText(words.orders.noMatch, {}, SLOW);
+    await screen.findByText(NO_MATCH, {}, SLOW);
     expect(
       (screen.getAllByRole('combobox', { name: words.orders.driver })[0] as HTMLInputElement).value,
     ).toBe('ghost');
@@ -246,7 +249,7 @@ describe('a link that names what no order names', () => {
       beside: <Probe />,
       override: (spied) => holdOrders(spied, [only]),
     });
-    await screen.findByText(words.orders.noMatch, {}, SLOW);
+    await screen.findByText(NO_MATCH, {}, SLOW);
     await waitFor(() =>
       expect(
         (screen.getAllByRole('combobox', { name: words.orders.driver })[0] as HTMLInputElement)
@@ -258,7 +261,7 @@ describe('a link that names what no order names', () => {
   it('filter-bar: a walk-in link with no walk-in order, and a customer no copy names, keep their choice', async () => {
     atWidth('wide');
     openApp(`/orders?f=${encodeState({ c: '*walk-in' })}`, { beside: <Probe /> });
-    await screen.findByText(words.orders.noMatch, {}, SLOW);
+    await screen.findByText(NO_MATCH, {}, SLOW);
     await more();
     expect(
       screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.customer }).value,
@@ -268,7 +271,7 @@ describe('a link that names what no order names', () => {
   it('filter-bar: a customer no one names, held by no copy, is said by its key', async () => {
     atWidth('wide');
     openApp(`/orders?f=${encodeState({ c: 'ghost' })}`, { beside: <Probe /> });
-    await screen.findByText(words.orders.noMatch, {}, SLOW);
+    await screen.findByText(NO_MATCH, {}, SLOW);
     await more();
     expect(
       screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.customer }).value,

@@ -264,7 +264,7 @@ describe('Settings › the shop’s own steps', () => {
     expect(
       within(sheet()).getByText(words.flow.sheet.removed.replace('{{name}}', 'New')),
     ).toBeTruthy();
-    await user.click(inSheet(words.flow.sheet.keep));
+    await user.click(inSheet(words.parts.cancel));
     await user.click(inSheet(words.flow.sheet.remove));
     await user.click(inSheet(words.flow.sheet.remove));
     await closed();

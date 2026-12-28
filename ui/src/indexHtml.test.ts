@@ -128,7 +128,7 @@ describe('a browser too old for the app', () => {
       ['vi', 'Nếu bạn mở từ Zalo, hãy mở đường dẫn này bằng Chrome.'],
       ['vi', 'Nếu máy không cập nhật được, hãy mở Credo trên điện thoại hoặc máy tính khác.'],
       ['en', 'Credo does not work on this device'],
-      ['en', 'The browser on this device is too old to run Credo.'],
+      ['en', 'The browser on this device is too old.'],
       [
         'en',
         `Update Chrome or Safari to the latest version and open Credo again. An iPhone needs iOS ${ios} or later (iPhone 8 and newer).`,

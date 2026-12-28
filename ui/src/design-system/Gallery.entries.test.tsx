@@ -1039,7 +1039,7 @@ describe('Gallery', () => {
         name: new RegExp(fill(dict.operator.approvedTitle, { name: NAME })),
       }),
     ).toBeDefined();
-    expect(made.getByLabelText(dict.operator.firstPassword)).toBeDefined();
+    expect(made.getByLabelText(dict.invite.message)).toBeDefined();
     expect(made.getByRole('button', { name: dict.parts.done })).toBeDefined();
     // 4. The words: Vietnamese beside English.
     expect(words.signUp.title).toBe('Đăng ký công ty của bạn');

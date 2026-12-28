@@ -61,7 +61,8 @@ const open = async (
   return { onLogoSet, window: await screen.findByRole('dialog') };
 };
 const use = () => screen.getByRole('button', { name: words.logoMaker.use });
-const letterBox = () => screen.getByLabelText<HTMLInputElement>(words.logoMaker.letter);
+const letterBox = () =>
+  within(screen.getByRole('dialog')).getByLabelText<HTMLInputElement>(words.markLetters);
 
 describe('the logo maker’s window', () => {
   it('opens with the first letter of the name and the page’s colour, and no line of replacing where the company has no picture', async () => {
