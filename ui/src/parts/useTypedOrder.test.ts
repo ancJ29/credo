@@ -1,6 +1,8 @@
+import type { OrderDoc } from '@credo/shared';
+import { DEMO_ORDERS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import type { TypedBoxes, TypedForm } from '../typedOrders';
-import { linesAndNoteAlone, restoredAddRow } from './useTypedOrder';
+import { linesAndNoteAlone, restoredAddRow, restoredEdit } from './useTypedOrder';
 
 const boxes: TypedBoxes = {
   customerId: 'c1',
@@ -42,5 +44,24 @@ describe('the add row as it comes back', () => {
   it('stays where the line is not picked, or its grid is open', () => {
     expect(restoredAddRow(addRow, [{ productId: 'p', quantity: 2 }], undefined)).toBe(addRow);
     expect(restoredAddRow(addRow, picked, { productId: 'p', texts: {} })).toBe(addRow);
+  });
+});
+
+describe('a kept edit read off the device with no order day', () => {
+  const doc: OrderDoc = { v: '2', record: DEMO_ORDERS[0] };
+
+  // the device's reader takes a day of none (`TypedBoxes`), whatever wrote it
+  it('stands on the day of the version it was typed on, else on none', () => {
+    const found = kept({ orderedOn: null, own: {} });
+    expect(restoredEdit(found, doc, [], 'vi').boxes.orderedOn).toBe(
+      doc.record.orderedOn ?? doc.record.day,
+    );
+    const undated = {
+      ...found,
+      from: { v: '1', boxes: { ...boxes, orderedOn: null, own: {} } },
+    };
+    expect(restoredEdit(undated, doc, [], 'vi').boxes.orderedOn).toBe(
+      doc.record.orderedOn ?? doc.record.day,
+    );
   });
 });

@@ -443,6 +443,38 @@ describe('a give’s grid over a line that leaves the order', () => {
   });
 });
 
+describe('a give’s picked cell that names no colour', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is named by its size alone where less of it is left than was picked', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const order = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+    let left = 10;
+    // picked before the colours were: the cell says its size only
+    const sizeOnly = () => ({ of: { size: 'M' }, quantity: left }) as ReturnType<typeof cell>;
+    atWidth('wide');
+    openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: linesOf(order, (held) => [pickedLine(held[0], [sizeOnly()])]),
+    });
+    await screen.findByRole('heading', { level: 2, name: new RegExp(order.number) });
+    await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
+    await user.click(await screen.findByRole('button', { name: /^Sửa size, màu: / }));
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2));
+    await user.click(
+      within(screen.getAllByRole('dialog')[1]).getByRole('button', { name: /^Xong/ }),
+    );
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+    left = 3;
+    checkAgain();
+    expect(await screen.findByText('M: chỉ còn 3')).toBeTruthy();
+  });
+});
+
 describe('a product picked meanwhile, chosen in the box that adds', () => {
   afterEach(() => {
     vi.useRealTimers();

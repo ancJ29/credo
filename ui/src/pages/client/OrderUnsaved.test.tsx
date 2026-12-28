@@ -1,6 +1,6 @@
 import { addDays, WRONG_DATE } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -206,6 +206,32 @@ describe('what a new order keeps on the device', () => {
     ).toBe('true');
     expect(kv.held.size).toBe(1);
     again.unmount();
+  });
+
+  it('writes nothing again where a save let go by "Hủy" is refused afterwards', async () => {
+    const kv = memory();
+    let refuse!: () => void;
+    const drawn = open(kv, {
+      override: (spied) =>
+        spied.createOrder.mockImplementation(
+          () =>
+            new Promise((_done, fail) => {
+              refuse = () => fail(new ApiError(400, false, null, null));
+            }),
+        ),
+    });
+    await fill();
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce(), SLOW);
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(kv.held.size).toBe(0), SLOW);
+    // the refusal and what follows it run out inside the act
+    await act(async () => {
+      refuse();
+      await Promise.resolve();
+    });
+    expect(kv.held.size).toBe(0);
   });
 
   it('is offered under a walk-in buyer’s typed name', async () => {
