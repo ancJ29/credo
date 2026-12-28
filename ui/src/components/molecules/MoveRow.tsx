@@ -98,7 +98,7 @@ export function MoveRow({
       actIcon={icon}
       icon={symbol}
       busy={busy}
-      tall={arranged}
+      tall={arranged || inline}
       disabled={open === true ? undefined : disabled}
       onClick={onPress}
     >

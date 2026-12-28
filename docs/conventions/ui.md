@@ -464,16 +464,18 @@ note carries the order's fields ticked "Trên phiếu" and its own; the driver r
 **From 768 an order's page and a delivery note's page are one screen with one card** (`RecordFacts`; the human,
 2026-12-28: "for detail page, plz have a look at legacy app / no need to copy, but plz keep the style"). It replaces, from 768,
 what the three paragraphs above say of their information tab; a phone's two pages are as they say. The way back, then one line:
-the number, the badge with its marks and, at the line's end, the day placed (a note: nothing). Then one row of every act from the
-left (the step's presses, the other worded ones, "⋯"), the cancel last at its right end; what a press left is said under the
+the number and the badge with its marks (the day placed is a cell of the card, the total the foot of the goods' table). Then one
+row of every act from the left (the step's presses, the other worded ones, "⋯"), all one height, the second acts alike, the
+cancel last at its right end; a note's "In phiếu" is a press of the row, never in "⋯", and where "⋯" would stand alone over one
+or two acts they are worded presses; what a press left is said under the
 row, and nothing stands at the page's foot. A cancelled record's box follows. Then the card, always in view, its subjects
 parted by a dashed line, a cell a fact (small grey capitals over the value, its pencil), two columns, four from 1200, none
 for a fact not there: the customer (circle, name, the phone as text); the days, the driver and the delivery note's number with
 its badge (the carrier and its code where sent outside; on a note the order's link and the money to collect), the address two
 columns wide with the map as a quiet link after it, and the note or the memo for the driver two wide (an empty memo only for
 whoever may write it: "Chưa có ghi chú" and the pencil); an order's delivered parts, a row a part; the company's own fields, a
-cell each up to eight, more in one fold, with one quiet press; the total and the payments. Under the card the tabs, no
-"Thông tin": "Sản phẩm" first and open (the returned goods under the table), "Ảnh" for a delivered one (first and open on a
+cell each up to eight, more in one fold, with one quiet press; the payments. Under the card the tabs, no
+"Thông tin": "Sản phẩm" first and open, the same table on both pages, with the same rights (the returned goods under it), "Ảnh" for a delivered one (first and open on a
 note its driver delivered), "Lịch sử" last.
 
 **Which column.** `DetailColumns` puts the facts of the record in the main (seven twelfths) and what is beside them in the side

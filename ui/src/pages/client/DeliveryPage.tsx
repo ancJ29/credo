@@ -26,7 +26,7 @@ import {
   NoteStatusBox,
 } from '../../parts/DeliveryNote';
 import { putDelivery, putDoc } from '../../copies';
-import { usePressActs, usePressColours, useStatusWords } from '../../flow';
+import { backMovesFor, useFlow, usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { useDayMove } from '../../parts/DeliveryDayMove';
 import { useDriverChange, useMayChangeDriver } from '../../parts/DriverChange';
@@ -36,6 +36,7 @@ import { NoteOwn, noteSources, useNoteFields } from '../../parts/NoteOwn';
 import { OrderHead } from '../../parts/OrderHead';
 import { CustomerFact, useAddressFact, useOwnGroup } from '../../parts/RecordCells';
 import { RecordFacts } from '../../components/organisms/RecordFacts';
+import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { Caption } from '../../components/atoms/Caption';
 import { NoteMark } from '../../components/atoms/NoteMark';
@@ -48,14 +49,15 @@ import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
-import { OpenToDeliver } from '../../parts/OpenToDeliver';
-import { CancelAsk, deliveryReasons } from '../../parts/OrderParts';
+import { OpenToDeliver, opensToDeliver } from '../../parts/OpenToDeliver';
+import { CancelAsk, deliveryReasons, LinesTable } from '../../parts/OrderParts';
 import { OrderHistory } from '../../parts/OrderHistory';
 import { ProofList, ProofPhotos } from '../../parts/ProofPhotos';
 import { StepSays } from '../../parts/StepSays';
 import { type PageProps, useLoad } from '../../page';
 import { useSave } from '../../useSave';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, WIDE_QUERY } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
@@ -63,7 +65,7 @@ import { PageTabs, type PageTab } from '../../components/organisms/PageTabs';
 import { seesCollect, seesPrices, useDelivery, useStaff } from '../../sees';
 import { usePresses } from '../../presses';
 import { callHref, phoneOf } from '../../staffNames';
-import { staffPathFor } from '../../parts/personPaths';
+import { productPathFor, staffPathFor } from '../../parts/personPaths';
 import { useCodesNow } from '../../codeNow';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -93,6 +95,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const client = useQueryClient();
   const copy = useDelivery(page, { id });
   const phone = usePhone();
+  const wide = useMatches(null, WIDE_QUERY);
+  const flow = useFlow(page);
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const presses = usePresses(page);
@@ -175,8 +179,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   /** The page of a note read: on a phone one column with its information in a tab; from 768 the head, one row of acts, one card of facts and the tabs under it. */
   function layout(note: DeliveryDoc, one: DeliveryRequest) {
     const back = deliveriesBack(page.lists, one.day);
-    const menu: MenuAct[] = [
-      ...(slips.may && one.state !== 'cancelled'
+    const printing: MenuAct[] =
+      slips.may && one.state !== 'cancelled'
         ? [
             {
               label: t('slip.print'),
@@ -185,7 +189,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               onClick: () => slips.print([one]),
             },
           ]
-        : []),
+        : [];
+    const others: MenuAct[] = [
       ...(driverCall === undefined
         ? []
         : [
@@ -203,6 +208,18 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       ...notePin.acts,
       ...stepBack.acts,
     ];
+    // The print is in a phone's menu; from 768 it is a press of the acts' row.
+    const menu = phone ? [...printing, ...others] : others;
+    // A "⋯" that would stand alone in the row over one or two acts is those acts, each a worded press.
+    const offered = presses.moves('request', one, i18n.language as Language);
+    const bare =
+      !phone &&
+      printing.length === 0 &&
+      !mayCancel &&
+      !opensToDeliver(page.user, one) &&
+      offered.length === backMovesFor(flow, 'request', one, offered).length &&
+      menu.length <= 2;
+    const worded = bare ? menu : printing;
     const card = (filled: DeliveryRequest['customer']) => (
       <CustomerCard
         page={page}
@@ -243,13 +260,24 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const lines: PageTab = {
       value: 'lines',
       label: t('orders.lines'),
-      panel: (
+      // from 768 the goods are the order's table
+      panel: phone ? (
         <NoteLines
           request={one}
           codes={codes}
           prices={prices}
           totalShown={collects}
           user={page.user}
+        />
+      ) : (
+        <LinesTable
+          lines={one.lines}
+          total={one.total}
+          codes={codes}
+          prices={prices}
+          totalShown={collects}
+          productTo={(productId) => productPathFor(page.user, productId)}
+          unitUnder={!wide}
         />
       ),
     };
@@ -470,13 +498,25 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               {delivered !== undefined && <Caption component="span">{delivered}</Caption>}
             </>
           }
-          menu={<ActionMenu label={t('orders.requestActs')} acts={menu} />}
+          menu={bare ? undefined : <ActionMenu label={t('orders.requestActs')} acts={menu} />}
           buttons={
             <>
               {moves}
               <div data-act="press">
                 <OpenToDeliver page={page} request={one} />
               </div>
+              {worded.map((act) => (
+                <div key={act.label} data-act="press">
+                  <ActionButton
+                    meaning={act.danger ? 'quietDanger' : 'plain'}
+                    icon={act.icon}
+                    disabled={act.disabled}
+                    onClick={act.onClick}
+                  >
+                    {act.label}
+                  </ActionButton>
+                </div>
+              ))}
               {cancelPress && <div data-act="take">{cancelPress}</div>}
               <div data-act="under">{says}</div>
             </>

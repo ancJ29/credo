@@ -91,6 +91,16 @@
   order: 1;
 }
 
+/* The "⋯" as high as the presses beside it, at a computer's width too. */
+.acts [data-act='menu'] > button {
+  min-width: var(--credo-press);
+  min-height: var(--credo-press);
+}
+
+.acts [data-act='window'] {
+  position: absolute;
+}
+
 .acts [data-act='take'] {
   order: 2;
   margin-inline-start: auto;

@@ -1,5 +1,5 @@
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
 import { DICTIONARIES } from '../../i18n';
@@ -41,7 +41,8 @@ describe('an order’s card from 768', () => {
 
     expect(card().getByText(words.orders.driver)).toBeTruthy();
     expect(await screen.findByRole('button', { name: words.orders.moveDay })).toBeTruthy();
-    expect(card().getByText(words.orders.total)).toBeTruthy();
+    // the total stands in the goods' table alone
+    expect(screen.getByText(words.orders.total)).toBeTruthy();
     expect(card().getByText(words.payments.title)).toBeTruthy();
     expect(tab(words.orders.tabInfo)).toBeNull();
     expect(tab(words.orders.lines)!.getAttribute('aria-selected')).toBe('true');
@@ -53,7 +54,7 @@ describe('an order’s card from 768', () => {
     expect(press(words.orders.moveDay)).toBeNull();
     expect(press(words.payments.record)).toBeNull();
     expect(press(words.orders.cancelOrder)).toBeNull();
-    expect(card().queryByText(words.orders.total)).toBeNull();
+    expect(screen.queryByText(words.orders.total)).toBeNull();
     expect(card().queryByText(words.payments.title)).toBeNull();
   });
 });
@@ -81,6 +82,17 @@ describe('a delivery note’s card from 768', () => {
     expect(card().getByRole('link', { name: note.order.number })).toBeTruthy();
     expect(press(words.orders.cancelRequest)).toBeTruthy();
     expect(tab(words.orders.tabInfo)).toBeNull();
+  });
+
+  it('draws the goods’ prices only to whoever sees prices', async () => {
+    await open();
+    expect(screen.getByRole('columnheader', { name: words.orders.price })).toBeTruthy();
+    cleanup();
+
+    await open(without('prices.canView'));
+    expect(screen.getByRole('columnheader', { name: words.orders.quantity })).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: words.orders.price })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: words.orders.amount })).toBeNull();
   });
 
   it('draws no pencil or cancel to someone who may only read, and the order’s number as words to one who may not open orders', async () => {

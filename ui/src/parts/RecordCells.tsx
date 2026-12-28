@@ -26,7 +26,7 @@ export function CustomerFact({ page, customer }: { page: PageProps; customer: Or
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   return (
-    <Group gap="xs" wrap="nowrap" align="center">
+    <Group gap="xs" wrap="nowrap" align="flex-start">
       <div aria-hidden className={classes.letters}>
         {initialsOf(customer.name)}
       </div>
@@ -104,9 +104,11 @@ export function useOwnGroup() {
               badge: field.kind === 'choice',
             })),
       foot: act && (
-        <ActionButton meaning="quiet" onClick={act.onPress}>
-          {act.words}
-        </ActionButton>
+        <div className={classes.flush}>
+          <ActionButton meaning="quiet" onClick={act.onPress}>
+            {act.words}
+          </ActionButton>
+        </div>
       ),
     };
   };

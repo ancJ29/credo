@@ -414,7 +414,7 @@ export function OrderStatusRow({
         <div data-act="through">
           <div data-act="take">{press}</div>
           <div data-act="under">{said}</div>
-          {cancelling}
+          <div data-act="window">{cancelling}</div>
         </div>
       );
     return (
@@ -425,39 +425,10 @@ export function OrderStatusRow({
       </Stack>
     );
   }
-  const body = (
+  // From 768 a closed window still draws an element of no size, which would take a gap of the acts' row: the windows stand
+  // out of the row's flow.
+  const windows = (
     <>
-      {/* beside the buttons, at whichever side the row puts them */}
-      {turn !== null &&
-        (inline ? (
-          <Text data-act="turn">{turn}</Text>
-        ) : (
-          <Text ta={stacked ? undefined : 'end'}>{turn}</Text>
-        ))}
-      <OrderMoves
-        page={page}
-        doc={doc}
-        unsaved={unsaved}
-        filled={turn === null && filled && (!gives || !confirming)}
-        acts={acts}
-        inline={inline}
-        busy={steps.busy || outside?.busy === true || back?.busy === true}
-        below={
-          <>
-            <StepSays
-              save={said}
-              failed={t('orders.stepFailed')}
-              forbidden={t('orders.cancelOrderForbidden')}
-              onTheirs={onTheirs}
-            />
-            {outside?.says}
-            {back?.says}
-            {says}
-          </>
-        }
-        onDone={onDone}
-        onTheirs={onTheirs}
-      />
       {asking === 'give' && (
         <SendDialog
           page={page}
@@ -509,6 +480,42 @@ export function OrderStatusRow({
           onClose={closeAsk}
         />
       )}
+    </>
+  );
+  const body = (
+    <>
+      {/* beside the buttons, at whichever side the row puts them */}
+      {turn !== null &&
+        (inline ? (
+          <Text data-act="turn">{turn}</Text>
+        ) : (
+          <Text ta={stacked ? undefined : 'end'}>{turn}</Text>
+        ))}
+      <OrderMoves
+        page={page}
+        doc={doc}
+        unsaved={unsaved}
+        filled={turn === null && filled && (!gives || !confirming)}
+        acts={acts}
+        inline={inline}
+        busy={steps.busy || outside?.busy === true || back?.busy === true}
+        below={
+          <>
+            <StepSays
+              save={said}
+              failed={t('orders.stepFailed')}
+              forbidden={t('orders.cancelOrderForbidden')}
+              onTheirs={onTheirs}
+            />
+            {outside?.says}
+            {back?.says}
+            {says}
+          </>
+        }
+        onDone={onDone}
+        onTheirs={onTheirs}
+      />
+      {inline ? <div data-act="window">{windows}</div> : windows}
     </>
   );
   return inline ? <div data-act="through">{body}</div> : <Stack gap={8}>{body}</Stack>;

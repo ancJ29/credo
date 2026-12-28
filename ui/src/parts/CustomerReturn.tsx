@@ -10,6 +10,7 @@ import { newId } from '../ids';
 import { numberOf, plainNumberOf } from '../number';
 import type { PageProps } from '../page';
 import { returnOf, type ReturnTyped } from '../returnLines';
+import { usePhone } from '../usePhone';
 import { useSave } from '../useSave';
 import { StepSays } from './StepSays';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
@@ -67,6 +68,7 @@ export function useCustomerReturn(
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const save = useSave<OrderDoc>(page);
+  const phone = usePhone();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState<ReturnTyped>({});
   const [done, setDone] = useState(false);
@@ -98,7 +100,8 @@ export function useCustomerReturn(
     says: done && !open && <FormMessage kind="success">{t('orders.returnDone')}</FormMessage>,
     press: mayReturn && (
       <ActionButton
-        meaning="other"
+        // from 768 it stands in the head's row, as that row's other second acts
+        meaning={phone ? 'other' : 'plain'}
         onClick={() => {
           save.clear();
           setDone(false);

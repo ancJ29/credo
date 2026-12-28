@@ -372,59 +372,66 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             title={t('orders.orderTitle', { number: doc.record.number })}
             back={{ href: '/orders', children: t('orders.back') }}
             head={
-              <OrderHead
-                number={t('orders.orderTitle', { number: doc.record.number })}
-                code={doc.record.number}
-                status={doc.record.state}
-                statusWord={words.of('order', doc.record)}
-                statusColour={words.colourOf('order', doc.record)}
-                statusIcon={words.iconOf('order', doc.record)}
-                // from 768 the total stands in the card
-                facts={[
-                  shownDay(orderDayOf(doc.record), i18n.language as Language),
-                  ...(phone && seesPrices(page.user) && doc.record.total !== undefined
-                    ? [money(doc.record.total)]
-                    : []),
-                ].join(' · ')}
-                menu={
-                  menuActs.length > 1 && !correcting ? (
-                    <ActionMenu label={t('person.moreActs')} acts={menuActs} />
-                  ) : undefined
-                }
-                back={{
-                  href: '/orders',
-                  children: t('orders.back'),
-                  parent: t('nav.orders'),
-                }}
-                stopEdit={
-                  phone && editing && drafting ? (
-                    <ActionButton
-                      meaning="quiet"
-                      onClick={() => {
-                        kept.drop();
-                        record.edit(false);
-                      }}
-                    >
-                      {t('person.stopEdit')}
-                    </ActionButton>
-                  ) : undefined
-                }
-                tags={
-                  <>
-                    {page.owedLate && orderIsLate(doc.record, page.today(), true) && (
-                      <NoteMark kind="late" />
-                    )}
-                    {doc.record.urgent === true && orderOpen(doc.record) && (
-                      <NoteMark kind="urgent" />
-                    )}
-                    {held ? (
-                      <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>
-                    ) : null}
-                    <PaymentTag order={doc.record} />
-                  </>
-                }
-                buttons={correcting ? undefined : acts}
-              />
+              // from 768 what comes under the acts stands as far from them as under a note's
+              <Box mb={phone ? undefined : 'xs'}>
+                <OrderHead
+                  number={t('orders.orderTitle', { number: doc.record.number })}
+                  code={doc.record.number}
+                  status={doc.record.state}
+                  statusWord={words.of('order', doc.record)}
+                  statusColour={words.colourOf('order', doc.record)}
+                  statusIcon={words.iconOf('order', doc.record)}
+                  // from 768 the day stands in the card, and the total in the goods' table
+                  facts={
+                    phone
+                      ? [
+                          shownDay(orderDayOf(doc.record), i18n.language as Language),
+                          ...(seesPrices(page.user) && doc.record.total !== undefined
+                            ? [money(doc.record.total)]
+                            : []),
+                        ].join(' · ')
+                      : ''
+                  }
+                  menu={
+                    menuActs.length > 1 && !correcting ? (
+                      <ActionMenu label={t('person.moreActs')} acts={menuActs} />
+                    ) : undefined
+                  }
+                  back={{
+                    href: '/orders',
+                    children: t('orders.back'),
+                    parent: t('nav.orders'),
+                  }}
+                  stopEdit={
+                    phone && editing && drafting ? (
+                      <ActionButton
+                        meaning="quiet"
+                        onClick={() => {
+                          kept.drop();
+                          record.edit(false);
+                        }}
+                      >
+                        {t('person.stopEdit')}
+                      </ActionButton>
+                    ) : undefined
+                  }
+                  tags={
+                    <>
+                      {page.owedLate && orderIsLate(doc.record, page.today(), true) && (
+                        <NoteMark kind="late" />
+                      )}
+                      {doc.record.urgent === true && orderOpen(doc.record) && (
+                        <NoteMark kind="urgent" />
+                      )}
+                      {held ? (
+                        <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>
+                      ) : null}
+                      <PaymentTag order={doc.record} />
+                    </>
+                  }
+                  buttons={correcting ? undefined : acts}
+                />
+              </Box>
             }
             card={{
               words: doc.record.customer.name,

@@ -10,9 +10,7 @@ import { type Fact, type FactGroup, RecordFacts } from '../components/organisms/
 import { SectionCard } from '../components/organisms/SectionCard';
 import { dayOf, shownDay } from '../day';
 import { useStatusWords } from '../flow';
-import { useMoney } from '../number';
 import { type PageProps, useLoad } from '../page';
-import { seesPrices } from '../sees';
 import { ReturnedLines } from './CustomerReturn';
 import { DeliveredParts, type OrderGoesTo } from './DeliveredOrder';
 import { deliveredWords, OrderCancelledBox } from './DeliveryNote';
@@ -68,7 +66,6 @@ export function OrderFacts({
 }: OrderFactsProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const money = useMoney();
   const words = useStatusWords(viewer);
   const addressFact = useAddressFact();
   const ownGroup = useOwnGroup();
@@ -164,7 +161,6 @@ export function OrderFacts({
               }),
             },
           ];
-  const paid = seesPrices(viewer.user);
   const groups: FactGroup[] = [
     {
       key: 'customer',
@@ -180,7 +176,7 @@ export function OrderFacts({
     {
       key: 'delivery',
       facts: [
-        dayAsked && {
+        {
           key: 'day',
           label: t('orders.day'),
           value: shownDay(orderDayOf(order), language),
@@ -231,12 +227,6 @@ export function OrderFacts({
     {
       key: 'money',
       facts: [
-        paid &&
-          order.total !== undefined && {
-            key: 'total',
-            label: t('orders.total'),
-            value: money(order.total),
-          },
         payments !== null && {
           key: 'payments',
           wide: true,
