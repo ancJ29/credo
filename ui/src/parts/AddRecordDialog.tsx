@@ -24,7 +24,7 @@ import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { TickList } from '../components/atoms/TickList';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { oneLineBox } from '../oneLineBox';
 import { useNavigate } from 'react-router';
@@ -104,7 +104,7 @@ type KindBoxes = {
   /** Whether the company has a usual delivery address: only then is a second address taken. */
   usualPlaces: boolean;
   second: Second | null;
-  onSecond: (second: Second | null) => void;
+  onSecond: Dispatch<SetStateAction<Second | null>>;
 };
 
 type Wrong = { name: boolean; phone?: boolean; map?: boolean; unit?: boolean; price?: boolean };
@@ -241,6 +241,13 @@ function CustomerBoxes({
               onChange={(mapUrl) => onSecond({ ...second, mapUrl })}
               tried={tried}
               alone={linkAlone(second.address, second.mapUrl)}
+              pins={{
+                on: pinOn,
+                address: second.address,
+                pin: second.pin,
+                // over the box as it stands now: an address typed in the same moment is kept
+                onPin: (next) => onSecond((was) => was && { ...was, pin: next }),
+              }}
             />
             <TickList
               items={[{ key: second.id, label: t('places.usual'), ticked: second.usual }]}

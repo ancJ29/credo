@@ -36,7 +36,25 @@ describe('the place of a written address', () => {
       words: '327A, Hà Huy Giáp',
       at: 'door',
     });
-    expect(map.sent).toEqual([`327A Hà Huy Giáp, ${HCM}`]);
+    // the map does not know the district: the door stands
+    expect(map.sent).toEqual([`327A Hà Huy Giáp, ${HCM}`, `Quận 12, ${HCM}`]);
+  });
+
+  it('takes a door of the first answer near the district typed, and none far from it', async () => {
+    const written = '15 Lê Lợi, Thuận An, Bình Dương';
+    const district = { [`Thuận An, ${HCM}`]: [hit('Thuận An', 0, undefined, 14)] };
+    const inside = standIn({ ...district, [`15 Lê Lợi, ${HCM}`]: [hit('in', 9000, '15')] });
+    expect(await inside.find(written)).toMatchObject({ words: 'in', at: 'door' });
+    expect(inside.sent).toHaveLength(2);
+    const far = { ...district, [`15 Lê Lợi, ${HCM}`]: [hit('old city', 15_000, '15')] };
+    const outside = standIn(far);
+    expect(await outside.find(written)).toMatchObject({ words: 'Thuận An', at: 'area' });
+    expect(outside.sent).toEqual([`15 Lê Lợi, ${HCM}`, `Thuận An, ${HCM}`, written]);
+    // the whole address still gives the door, or the street near the district
+    const door = standIn({ ...far, [written]: [hit('right', 500, '15')] });
+    expect(await door.find(written)).toMatchObject({ words: 'right', at: 'door' });
+    const street = standIn({ ...far, [written]: [hit('Lê Lợi', 500)] });
+    expect(await street.find(written)).toMatchObject({ words: 'Lê Lợi', at: 'street' });
   });
 
   it('is the street where no answer holds the number', async () => {

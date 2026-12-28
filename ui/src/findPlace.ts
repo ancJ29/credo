@@ -2,7 +2,8 @@
  * The point of a written address: OpenStreetMap's public lookup (Nominatim), from the person's own browser. Its usage
  * policy (https://operations.osmfoundation.org/policies/nominatim/) is read before this lookup is changed, and met so:
  * by a person's own press alone and never while typing, at most three calls a press (the street and today's province;
- * then the ward or district as written; then the whole address), stopping at the first sure answer; the address alone is
+ * the ward or district as written, where the address names one; then the whole address), stopping at the first sure
+ * answer, and a door is sure only near that ward or district where the map knows it; the address alone is
  * sent, from its street on, never a name or a phone (`addressAsked.ts`); one call a second, one at a time and an answer
  * kept (`lookups.ts`); the page's origin identifies the application; the map the answer is shown on carries the credit.
  * The address of the service is this one constant, so a switch to another, which the service may ask for, is this line
@@ -40,20 +41,21 @@ export const findPlaceBy =
     const first = await call(asked.street);
     // offline or refused: no more is asked
     if (first === null) return null;
-    const doors = doorsAt(first, asked.number);
-    const sure = oneDoor(doors);
-    if (sure) return found(sure, 'door');
-
+    // asked before any door is said: the same street and number stand in more than one district
     const area = asked.area === undefined ? undefined : (await call(asked.area))?.[0];
-    const chosen = area && nearest(doors, area.point);
-    if (chosen) return found(chosen, 'door');
+    // with an area the map knows, a door counts only near it; without one, only where the answers mean one place
+    const doorOf = (hits: readonly Hit[]) => {
+      const doors = doorsAt(hits, asked.number);
+      return area ? nearest(doors, area.point) : oneDoor(doors);
+    };
+    const sure = doorOf(first);
+    if (sure) return found(sure, 'door');
 
     let whole: readonly Hit[] = [];
     // with no number typed no door can be sure, so the whole is asked only where nothing was found
     if (asked.number !== undefined || first.length === 0) {
       whole = (await call(asked.whole)) ?? [];
-      const more = doorsAt(whole, asked.number);
-      const door = oneDoor(more) ?? (area && nearest(more, area.point));
+      const door = doorOf(whole);
       if (door) return found(door, 'door');
     }
 

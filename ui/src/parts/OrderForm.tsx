@@ -413,7 +413,7 @@ function FormFields({
               on: pinOn(page),
               address: buyer.address,
               pin: buyer.pin,
-              onPin: (pin) => setBuyer({ ...buyer, pin }),
+              onPin: (pin) => setBuyer((was) => ({ ...was, pin })),
             }}
           />
         </>
