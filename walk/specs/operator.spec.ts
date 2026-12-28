@@ -198,10 +198,7 @@ async function walk(page: Page, language: Language, width: number) {
     hasText: words.operator.approvedTitle.replace('{{name}}', 'Sơn Hà Vật Liệu'),
   });
   await expect(sheet).toBeVisible();
-  await at('op-13-approved', [
-    sheet.getByLabel(words.operator.link, { exact: true }),
-    sheet.getByLabel(words.operator.firstPassword, { exact: true }),
-  ]);
+  await at('op-13-approved', [sheet.getByLabel(words.invite.message, { exact: true })]);
   // "Done" closes it.
   await sheet.getByRole('button', { name: words.parts.done, exact: true }).click();
 
@@ -430,13 +427,18 @@ async function walk(page: Page, language: Language, width: number) {
   await fillClient();
   await press(words.operator.make);
   await expect(title(words.operator.madeTitle)).toBeVisible();
-  await expect(field(words.operator.rootName)).toHaveValue('root');
-  // What screens 30 to 33 open the company by: read from the boxes, never printed or kept past this walk.
+  // What screens 30 to 33 open the company by: read from the message, never printed or kept past this walk.
+  const said = await field(words.invite.message).inputValue();
+  const line = (template: string) =>
+    said
+      .split('\n')
+      .find((one) => one.startsWith(template.split('{{')[0]))!
+      .slice(template.split('{{')[0].length);
   const made = {
-    link: await field(words.operator.link).inputValue(),
-    password: await field(words.operator.firstPassword).inputValue(),
+    link: line(words.operator.messageLink),
+    password: line(words.operator.messagePassword),
   };
-  await at('op-3-made', [field(words.operator.link), field(words.operator.firstPassword)]);
+  await at('op-3-made', [field(words.invite.message)]);
 
   // 4. A code already taken: the data set holds hoa-sen.
   await open(page, language, { path: '/operator/clients/new', operator: true });
@@ -455,7 +457,7 @@ async function walk(page: Page, language: Language, width: number) {
   await typed(words.operator.companyName, 'Minh Phát');
   await typed(words.operator.ownerName, 'Nguyễn Thị Hoa');
   await press(words.operator.make);
-  await expect(page.getByText(words.operator.codeInvalid, { exact: true })).toBeVisible();
+  await expect(page.getByText(words.operator.codeShort, { exact: true })).toBeVisible();
   await expect(boxes()).toBeVisible();
   await unfocus();
   await at('op-8-code-invalid', await figures());

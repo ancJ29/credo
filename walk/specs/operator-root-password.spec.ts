@@ -153,10 +153,16 @@ async function walk(page: Page, language: Language, width: number) {
   const before = FULL() ? await sessionBefore() : '';
   await press(words.operator.rootSet);
   await expect(title(words.operator.rootMadeTitle)).toBeVisible();
-  const made = page.getByRole('textbox', { name: exactly(words.operator.rootMadePassword) });
+  const made = page.getByRole('textbox', { name: exactly(words.invite.message) });
   await at('rp-3-made', [made]);
   if (FULL()) {
-    await endsOldAndOpensNew(before, current, await made.inputValue());
+    // the password is the message's last line, after its words
+    const said = await made.inputValue();
+    await endsOldAndOpensNew(
+      before,
+      current,
+      said.slice(said.lastIndexOf(words.operator.messagePassword.split('{{')[0])).split(': ')[1],
+    );
   }
 
   // 4. Not set: the service failed, the password as it was.
