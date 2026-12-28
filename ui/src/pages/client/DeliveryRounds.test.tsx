@@ -170,7 +170,8 @@ describe('a round’s count of stops with no point', () => {
         SLOW,
       ),
     );
-    const row = document.querySelector(`[data-note="${theirs[2].id}"]`);
+    const { id } = theirs[2];
+    const row = document.querySelector(`[data-note="${id}"]`);
     expect(document.activeElement).toBe(row);
     expect(scroll.mock.contexts).toContain(row);
     scroll.mockRestore();
