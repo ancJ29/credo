@@ -83,6 +83,54 @@ describe('a draft’s edit typed at a computer’s width, the page loaded again'
 const quantity = async () =>
   (await screen.findAllByLabelText<HTMLInputElement>(words.orders.quantity, {}, SLOW))[0];
 
+describe('a draft’s edit typed on a phone, the page loaded again', () => {
+  it('is offered to go on, which opens the form with what was typed', async () => {
+    const kv = memory();
+    const open = () =>
+      openApp(`/orders/${draft.id}`, {
+        as: 'EMP-0001',
+        language: 'vi',
+        plain: true,
+        heldStore: kv,
+      });
+    // typed at a computer’s width, loaded again on a phone
+    atWidth('wide');
+    const first = open();
+    await user.type(await noteBox(), ' của tôi');
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    first.unmount();
+
+    atWidth('phone');
+    const saving = open();
+    expect(screen.queryByRole('button', { name: words.orders.saveDraft })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: words.orders.editGoOn }, SLOW));
+    await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }, SLOW));
+    await waitFor(() => expect(saving.api.saveOrder).toHaveBeenCalledOnce(), SLOW);
+    expect(saving.api.saveOrder.mock.calls[0][1].note).toBe(`${draft.note ?? ''} của tôi`.trim());
+  });
+
+  it('draws no form until the device has answered what it holds', async () => {
+    atWidth('wide');
+    const kv = memory();
+    let answer!: () => void;
+    const answered = new Promise<void>((done) => (answer = done));
+    openApp(`/orders/${draft.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      plain: true,
+      heldStore: { ...kv, get: (key) => answered.then(() => kv.get(key)) },
+    });
+    await screen.findByRole(
+      'heading',
+      { level: 2, name: words.orders.orderTitle.replace('{{number}}', draft.number) },
+      SLOW,
+    );
+    expect(screen.queryByRole('textbox', { name: words.orders.note })).toBeNull();
+    answer();
+    expect((await noteBox()).value).toBe(draft.note ?? '');
+  });
+});
+
 describe('a correction typed, the page loaded again over a newer order', () => {
   it('keeps the person’s line, says theirs, and is let go by the save', async () => {
     atWidth('wide');

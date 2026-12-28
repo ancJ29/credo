@@ -254,6 +254,26 @@ describe('an order on a phone, read', () => {
   });
 });
 
+describe('a confirmed order whose goods are held with no delivery', () => {
+  it('says for how many days', async () => {
+    atWidth('phone');
+    openApp(at(unsent), {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) =>
+        changeOrders(spied, original, (doc) =>
+          doc.record.id === unsent.id
+            ? {
+                ...doc,
+                record: { ...doc.record, goods: 'held', confirmedOn: addDays(DEMO_TODAY, -4) },
+              }
+            : doc,
+        ),
+    });
+    expect(await screen.findByText(vi.orders.heldDays.replace('{{count}}', '4'))).toBeTruthy();
+  });
+});
+
 describe('an order on a phone, its steps', () => {
   it('gives a confirmed order from its quick act: a dialog asks the driver and the day, and the page says it is done', async () => {
     atWidth('phone');

@@ -79,4 +79,51 @@ describe('a new order pressed, its answer lost, the page loaded again and presse
       1,
     );
   });
+
+  it('says it was saved before where the second press holds something else', async () => {
+    const user = userEvent.setup({ delay: null });
+    const kv = memory();
+    atWidth('wide');
+    let held: Api['createOrder'] | undefined;
+    const first = openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: kv,
+      // The order is saved, and its answer never arrives.
+      override: (api, original) => {
+        held = (request) => original.createOrder(request);
+        api.createOrder.mockImplementation(async (request) => {
+          await held!(request);
+          throw new Error('lost');
+        });
+      },
+    });
+    await choose(user, await customerBox(), named(DEMO_CUSTOMERS[0].name));
+    await user.click(screen.getByRole('combobox', { name: words.orders.product }));
+    const list = await screen.findByRole('listbox');
+    await user.click(await within(list).findByText(DEMO_PRODUCTS[0].name, {}, SLOW));
+    await user.click(save());
+    await screen.findByText(words.orders.saveFailed, {}, SLOW);
+    const [key] = [...kv.held.keys()];
+    const form = key.split('|').at(-1)!;
+    const id = first.api.createOrder.mock.calls[0][0].id;
+    expect(id.endsWith(form)).toBe(true);
+    first.unmount();
+
+    const again = openApp(`/orders/new?typed=${form}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: kv,
+      // the same back end as before
+      override: (api) => {
+        api.createOrder.mockImplementation(held!);
+        api.ordersCopy.mockImplementation((day, version) => first.api.ordersCopy(day, version));
+      },
+    });
+    expect((await customerBox()).value).toBe(DEMO_CUSTOMERS[0].name);
+    await user.type(screen.getByRole('textbox', { name: words.orders.note }), 'Gọi trước');
+    await user.click(save());
+    expect(await screen.findByText(words.parts.savedBefore, {}, SLOW)).toBeTruthy();
+    expect(again.api.createOrder).toHaveBeenCalledOnce();
+  });
 });
