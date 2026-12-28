@@ -17,6 +17,9 @@ type ErrorWord =
   | 'fields.invalidDate'
   | 'fields.invalidText';
 
+/** How far back a phone's wheels open on an empty birth date. */
+const BIRTH_YEARS_BACK = 30;
+
 type Props = {
   fields: StaffFields;
   texts: PersonalTexts;
@@ -63,6 +66,7 @@ export function PersonalCard({
       description={newer[key]}
       value={texts[key] || null}
       onChange={(day) => onChange({ [key]: day ?? '' })}
+      opensYearsBack={key === 'birthDate' ? BIRTH_YEARS_BACK : undefined}
     />
   );
   return (

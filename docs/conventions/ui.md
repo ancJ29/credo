@@ -141,6 +141,11 @@ told it is not supported; no design is made for it.
 | Only here | pull to refresh, swipe a row, call a number, "Cỡ chữ" | | import from Excel, column sort and filters, resizing a column |
 
 A page made only for a computer (the import) shows a short note and the way back on the other two, and a page made only for a phone (the driver's delivery; a route marked as a phone's alone in `ui/src/nav.ts`) says on a computer that its address is a phone's, with the way back; a tablet draws it (`ui/src/frame/ViewOnly.tsx`; 2026-12-26).
+**A day is never typed on a phone** (the human, 2026-12-28: "plz help me fix the date selector on mobile, don't display
+keyboard, just datetime selector"; "for date-range selector, select 2 times"; "switch between mobile and PC inside the
+component so that we consumer can use only one component for both UI"). `DayBox` and `DaysBox` are the app's only date
+boxes: a screen uses them and never asks the width for a date (section 4.5).
+
 A phone held sideways is asked to be turned upright, on every page, by one line over the screen (`TurnUpright` in `ui/src/components/organisms/TurnUpright.tsx`, drawn once by `Providers`; 2026-12-26); the camera alone is used either way.
 
 **The frame** is `ui/src/frame/Shell.tsx`; its places are in `ui/src/nav.ts`. What it holds:
@@ -318,8 +323,8 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
 - **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are not drawn while a drawer filter other than the status is set; a search
   alone keeps them (2026-12-22): one way of narrowing shows at a time.
 - **Every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in the
-  Vietnamese order.** "Tất cả …" is a value in the text colour, never grey placeholder (`CountSelect`). A date range is pressed in
-  the calendar, never typed.
+  Vietnamese order.** "Tất cả …" is a value in the text colour, never grey placeholder (`CountSelect`). A date range is pressed,
+  never typed: in the calendar from 768, on the wheels on a phone (section 4.5).
 - **A set filter is always visible:** the count, the tint or its value in the row, one set in a computer's column menu too. Clearing takes one press. "Bỏ lọc" clears the
   search and the filters, never the status or the sort.
 
@@ -501,6 +506,14 @@ the words the box shows.
   `DetailField`'s `act` as a pencil (`ui/src/components/molecules/DetailField.tsx`), the day's window
   (`ui/src/parts/DeliveryDayMove.tsx`).
 - **Nothing opens over a window's title** until a press: no calendar or list opens by itself as the window does.
+- **A date box on a phone is pressed and opens a sheet of three wheels, day, month, year,** in figures under "Ngày", "Tháng" and
+  "Năm" (`DayBox`, `DaysBox`, `ui/src/parts/DayWheels.tsx`; 2026-12-28: "if possible, make it scrollable"). The box looks as
+  before, its ✕ emptying it without opening. The sheet is headed by the box's label and the day with its weekday; "Hôm nay"
+  and "Ngày mai" (or "Hôm qua" where no later day is taken) answer whole; "Xong" keeps; "Hủy", ✕, a press outside and a pull
+  down change nothing. Only a day the box may hold can be kept (`ui/src/dayWheel.ts`), so a phone says no refusal of a
+  day: a value no allowed day holds is paler, and the other wheels move to hold the one chosen. An empty birth date opens
+  thirty years back. A range is two steps, "Từ ngày" with "Tiếp" (the given presets above the wheels), then "Đến ngày" with
+  "Xong" and "Quay lại". From 768 the boxes are typed and picked on the calendar.
 - **The label sits above its box,** dark and semibold; a hint sits under the box only where it is a must (rule 4). An error stands
   under its box with an icon, in red, and replaces nothing; it goes as soon as the box is typed in. A box on a computer's settings page is the width of what it holds, never page wide; a phone's forms are full width. A switch has its
   sentence beside it. An input's text is large enough that a phone does not zoom the page on focus.

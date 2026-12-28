@@ -1,7 +1,15 @@
+import type { InputBaseProps } from '@mantine/core';
 import { DateInput, type DateInputProps } from '@mantine/dates';
+import { useUncontrolled } from '@mantine/hooks';
+import type { Language } from '@credo/shared';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { readDay } from '../day';
+import { localToday, readDay, weekdayDay } from '../day';
+import { PRESET_WORDS } from '../dayPresets';
+import { opensOn, quickDays, spanOf } from '../dayWheel';
+import { usePhone } from '../usePhone';
+import { DayPress } from './DayPress';
+import { DaySheet } from './DayWheels';
 
 /** The day in the box's own order: day/month/year. */
 const inBox = (day: string) => day.split('-').reverse().join('/');
@@ -9,24 +17,16 @@ const inBox = (day: string) => day.split('-').reverse().join('/');
 /** `YYYY-MM-DD`, as the app keeps a day. */
 type Day = string;
 
-/**
- * The app's one date box: Mantine's `DateInput` as the theme sets it, with a placeholder naming the order it reads (day,
- * month, year), and, when it is left holding typed text it did not take (not a real day, or outside its bounds: the box goes back to the day it held, or empties), the words that name that text under it until the next change. The caller's own `error` wins.
- */
-export function DayBox({
-  error,
-  minDate,
-  maxDate,
-  onChange,
-  needed,
-  ...rest
-}: Omit<DateInputProps, 'minDate' | 'maxDate' | 'onBlur' | 'onInput' | 'placeholder'> & {
+type Props = Omit<DateInputProps, 'minDate' | 'maxDate' | 'onBlur' | 'onInput' | 'placeholder'> & {
   minDate?: Day;
   /** The last day the box takes: a typed day after it is refused with words, as one before `minDate` is. */
   maxDate?: Day;
   /** What an empty box says, for a day that must be given: as it opens empty, is cleared or is left; not while typed in. */
   needed?: string;
-}) {
+};
+
+/** The box from 768: typed, or picked on the calendar. */
+function TypedDayBox({ error, minDate, maxDate, onChange, needed, ...rest }: Props) {
   const { t } = useTranslation();
   const [refused, setRefused] = useState<string | null>(null);
   // Only text a person typed is judged: a day the box was given outside its bounds is the caller's to say.
@@ -65,5 +65,95 @@ export function DayBox({
         setRefused(null);
       }}
     />
+  );
+}
+
+/** The box on a phone: pressed, it opens the day wheels; no keyboard. */
+function WheelDayBox({
+  error,
+  minDate,
+  maxDate,
+  onChange,
+  needed,
+  value,
+  defaultValue,
+  clearable = true,
+  readOnly,
+  disabled,
+  opensYearsBack,
+  ...rest
+}: Props & { opensYearsBack?: number | undefined }) {
+  const { t, i18n } = useTranslation();
+  const [day, setDay] = useUncontrolled<Day | null>({
+    value: value as Day | null | undefined,
+    defaultValue: (defaultValue as Day | undefined) ?? null,
+    finalValue: null,
+    onChange: (next) => onChange?.(next),
+  });
+  // The day on the wheels while the sheet is open.
+  const [turning, setTurning] = useState<Day | null>(null);
+  const box = useRef<HTMLButtonElement>(null);
+  const today = localToday();
+  const bounds = { min: minDate, max: maxDate };
+  const span = spanOf(bounds, today, day);
+  const close = () => {
+    setTurning(null);
+    box.current?.focus({ preventScroll: true });
+  };
+  const keep = (next: Day) => {
+    setDay(next);
+    close();
+  };
+  // The caller's markup-only props are an input's, which the press takes as they are.
+  const input = rest as unknown as InputBaseProps & { 'aria-label'?: string };
+  return (
+    <>
+      <DayPress
+        {...input}
+        boxRef={box}
+        disabled={disabled}
+        readOnly={readOnly}
+        shown={day ? inBox(day) : ''}
+        placeholder={t('fields.dayOrder')}
+        error={error ?? (day ? undefined : needed)}
+        onOpen={() => setTurning(opensOn(day, today, span, opensYearsBack))}
+        onClear={clearable && day && !readOnly && !disabled ? () => setDay(null) : undefined}
+      />
+      {turning !== null && (
+        <DaySheet
+          title={typeof rest.label === 'string' ? rest.label : (input['aria-label'] ?? '')}
+          subject={weekdayDay(turning, i18n.language as Language)}
+          presses={quickDays(bounds, today).map((quick) => ({
+            label: t(PRESET_WORDS[quick.key]),
+            onPress: () => keep(quick.day),
+          }))}
+          day={turning}
+          span={span}
+          onDay={setTurning}
+          done={t('parts.done')}
+          other={{ label: t('parts.cancel'), onClick: close }}
+          onKeep={keep}
+          onClose={close}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * The app's one date box. From 768 it is Mantine's `DateInput` as the theme sets it, with a placeholder naming the order
+ * it reads (day, month, year), and, when it is left holding typed text it did not take (not a real day, or outside its
+ * bounds: the box goes back to the day it held, or empties), the words that name that text under it until the next
+ * change. On a phone it is pressed, never typed, and opens the day wheels, which keep only a day inside the bounds;
+ * `opensYearsBack` is where they open on an empty box, that many years before today. The caller's own `error` wins.
+ */
+export function DayBox({
+  opensYearsBack,
+  ...props
+}: Props & { opensYearsBack?: number | undefined }) {
+  return usePhone() ? (
+    <WheelDayBox {...props} opensYearsBack={opensYearsBack} />
+  ) : (
+    <TypedDayBox {...props} />
   );
 }
