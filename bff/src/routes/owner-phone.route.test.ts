@@ -1,5 +1,10 @@
 import {
+  createClientReplySchema,
+  type CStorageClient,
+  CStorageError,
   DEVICE_HEADER,
+  ownerPhoneReplySchema,
+  ROUTES,
   recordKeys,
   signInMethodsReplySchema,
   signUpApprovedReplySchema,
@@ -9,10 +14,12 @@ import {
 } from '@credo/shared';
 import { putPart } from '../../tests/settings';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { recordingActivity } from '../../tests/audit';
+import { freshTenant, type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';
 import { staffTenant } from '../../tests/staff';
 import { bffOn, DEVICE, ROOT, scoped, signIn, withAuth } from '../../tests/tenant';
+import { newId } from '../ids';
 import { SIGN_UP_LOG_MESSAGE } from '../sign-up-log';
 
 let cs: RunningCStorage;
@@ -313,5 +320,181 @@ describe('credo is told by one fixed log line when a request is saved', () => {
     await t.approve();
 
     expect(told(t.lines)).toEqual([]);
+  });
+});
+
+describe('a company the operator adds with its owner’s phone, and the lookup of a phone', () => {
+  /** A BFF over a home box and a second box `b2`, an operator joined, its log and audit kept. */
+  async function operated(second?: (real: CStorageClient) => CStorageClient) {
+    const other = (await freshTenant(cs)).client;
+    const lines: string[] = [];
+    const audit = recordingActivity();
+    const t = await bffOn(cs, {
+      boxes: { b2: second ? second(other) : other },
+      activity: audit.client,
+      logger: { stream: { write: (line: string) => void lines.push(line) } },
+    });
+    const op = await joinedOperator(t);
+    const make = (code: string, more: object = {}) =>
+      t.app.inject({
+        method: 'POST',
+        url: ROUTES.operatorClients,
+        headers: withAuth(op.authId),
+        payload: { code, name: `Company ${code}`, ownerName: 'Nguyễn Thị Hoa', ...more },
+      });
+    const lookup = (phone: string, headers: Record<string, string> = withAuth(op.authId)) =>
+      t.app.inject({
+        method: 'POST',
+        url: ROUTES.operatorOwnerPhone,
+        headers,
+        payload: { phone },
+      });
+    const idOf = async (code: string) =>
+      ((await t.client.getRecord(recordKeys.client(code)))?.data as { id: string }).id;
+    return { ...t, other, lines, audit, op, make, lookup, idOf };
+  }
+
+  it('signs the owner in by the phone, keeps it as her number, and folds the names’ spaces', async () => {
+    const t = await operated();
+    const made = await t.make('hoa-sen', {
+      name: 'Hoa   Sen',
+      ownerName: 'Nguyễn  Thị Hoa',
+      ownerPhone: '+84 901 234 567',
+    });
+    expect(made.statusCode).toBe(201);
+    const { password } = createClientReplySchema.parse(made.json());
+    const door = scoped(t.app, 'hoa-sen');
+
+    for (const name of [PHONE, 'root']) {
+      const { response, body } = await signIn(door, { name, password });
+      expect([name, response.statusCode]).toEqual([name, 200]);
+      expect(body).toMatchObject({ user: { name: 'Nguyễn Thị Hoa' } });
+    }
+    const keys = recordKeys.tenant(await t.idOf('hoa-sen'));
+    expect((await t.client.getRecord(keys.ownerPhone))?.data).toEqual({ phone: PHONE });
+    expect(JSON.stringify((await t.client.getRecord(keys.employees))?.data)).toContain(
+      `"phone":"${PHONE}"`,
+    );
+    expect((await t.client.getRecord(recordKeys.client('hoa-sen')))?.data).toMatchObject({
+      name: 'Hoa Sen',
+    });
+  });
+
+  it('makes a company without a phone as before, and refuses a bad one writing nothing', async () => {
+    const t = await operated();
+    const before = (await t.client.listRecords('tenant.')).records.length;
+    expect((await t.make('bad-phone', { ownerPhone: '12 34' })).statusCode).toBe(400);
+    expect(await t.client.getRecord(recordKeys.client('bad-phone'))).toBeNull();
+    expect((await t.client.listRecords('tenant.')).records).toHaveLength(before);
+
+    expect((await t.make('no-phone')).statusCode).toBe(201);
+    const keys = recordKeys.tenant(await t.idOf('no-phone'));
+    expect(await t.client.getRecord(keys.ownerPhone)).toBeNull();
+    expect(JSON.stringify((await t.client.getRecord(keys.employees))?.data)).not.toContain('phone');
+  });
+
+  it('names every company the phone opens, on either box, by code and name alone, not kept', async () => {
+    const t = await operated();
+    await t.make('on-home', { ownerPhone: PHONE });
+    await t.make('on-second', { ownerPhone: PHONE, box: 'b2' });
+    await t.make('another', { ownerPhone: '0912000111' });
+    await t.make('no-phone');
+
+    const answer = await t.lookup('0901 234 567');
+
+    expect(answer.statusCode).toBe(200);
+    expect(answer.headers['cache-control']).toBe('no-store');
+    const found = ownerPhoneReplySchema.parse(answer.json());
+    expect(found.whole).toBe(true);
+    expect(found.companies.sort((a, b) => a.code.localeCompare(b.code))).toEqual([
+      { code: 'on-home', name: 'Company on-home' },
+      { code: 'on-second', name: 'Company on-second' },
+    ]);
+    expect((await t.lookup('0999999999')).json()).toEqual({ companies: [], whole: true });
+  });
+
+  it('reads more companies than it reads at once', async () => {
+    const t = await operated();
+    await t.make('held', { ownerPhone: PHONE });
+    for (let at = 0; at < 21; at += 1) {
+      await t.client.putRecord(recordKeys.client(`old-${at}`), { id: newId(), name: 'Old' });
+    }
+
+    expect((await t.lookup(PHONE)).json()).toEqual({
+      companies: [{ code: 'held', name: 'Company held' }],
+      whole: true,
+    });
+  });
+
+  it('says the answer is not whole where a box is silent or a record does not read, never a 500', async () => {
+    let silent = false;
+    const t = await operated((real) => ({
+      ...real,
+      getRecord: (key) =>
+        silent ? Promise.reject(new CStorageError(503, 'down')) : real.getRecord(key),
+    }));
+    await t.make('on-home', { ownerPhone: PHONE });
+    await t.make('on-second', { ownerPhone: PHONE, box: 'b2' });
+    silent = true;
+    const home = [{ code: 'on-home', name: 'Company on-home' }];
+
+    const first = await t.lookup(PHONE);
+    expect(first.statusCode).toBe(200);
+    expect(first.json()).toEqual({ companies: home, whole: false });
+
+    // a box this back end does not hold, and a record that is no phone
+    silent = false;
+    await t.client.putRecord(recordKeys.client('elsewhere'), {
+      id: newId(),
+      name: 'Elsewhere',
+      box: 'gone',
+    });
+    const broken = newId();
+    await t.client.putRecord(recordKeys.client('broken'), { id: broken, name: 'Broken' });
+    await t.client.putRecord(recordKeys.tenant(broken).ownerPhone, { phone: 'x' });
+    const second = ownerPhoneReplySchema.parse((await t.lookup(PHONE)).json());
+    expect(second.whole).toBe(false);
+    expect(second.companies).toHaveLength(2);
+    expect(t.lines.join('\n')).not.toContain(PHONE);
+  });
+
+  it('answers the operator alone, and takes a whole phone alone', async () => {
+    const t = await operated();
+    await t.make('on-home', { ownerPhone: PHONE });
+    for (const headers of [{}, withAuth(`${DEVICE}.made-up`)]) {
+      const refused = await t.lookup(PHONE, headers);
+      expect(refused.statusCode).toBe(401);
+      expect(refused.body).not.toContain('on-home');
+    }
+    expect((await t.lookup('0901')).statusCode).toBe(400);
+  });
+
+  it('puts no phone and no password in a log line or an audit entry', async () => {
+    const t = await operated();
+    const made = await t.make('on-home', { ownerPhone: PHONE });
+    const { password } = createClientReplySchema.parse(made.json());
+    await t.lookup(PHONE);
+
+    expect(t.lines.filter((line) => line.includes('/owner-phone')).length).toBeGreaterThan(0);
+    expect(t.audit.entries).toHaveLength(1);
+    const kept = `${t.lines.join('\n')}${JSON.stringify(t.audit.entries)}`;
+    for (const secret of [PHONE, password]) expect(kept).not.toContain(secret);
+  });
+
+  it('the public sign-up answers a phone that opens a company as it answers any other', async () => {
+    const t = await operated();
+    await t.make('on-home', { ownerPhone: PHONE });
+    const ask = (name: string, contactPhone: string) =>
+      t.app.inject({
+        method: 'POST',
+        url: signUpRoutes.send,
+        payload: { name, contactName: 'Nguyễn Văn An', contactPhone },
+      });
+
+    const held = await ask('Phú Quý', PHONE);
+    const free = await ask('Vạn Lộc', '0912000111');
+
+    expect([held.statusCode, held.json()]).toEqual([201, { code: 'phu-quy' }]);
+    expect([free.statusCode, free.json()]).toEqual([201, { code: 'van-loc' }]);
   });
 });

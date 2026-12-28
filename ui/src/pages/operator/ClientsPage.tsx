@@ -5,6 +5,9 @@ import {
   type WaitingSignUp,
   normalisePhone,
   phoneShown,
+  phoneOfName,
+  ROOT_NAME,
+  signUpAddress,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
@@ -12,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { Dialog } from '../../components/organisms/Dialog';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -21,8 +25,8 @@ import { companyAddress } from '../../companyGroups';
 import { dayOf } from '../../day';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { Loaded } from '../../frame/Loaded';
-import { ApprovedSheet } from '../../parts/ApprovedSheet';
 import { CompanySheet } from '../../parts/CompanySheet';
+import { OwnerMessageSheet } from '../../parts/OwnerMessageSheet';
 import { useQuick } from '../../quick';
 import { useLoad, type OperatorPageProps } from '../../page';
 import { GroupHeading } from '../../parts/SettingsLanding';
@@ -68,7 +72,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   );
   const [said, setSaid] = useState<
     | { kind: 'copied'; name: string }
-    | { kind: 'taken' | 'unavailable' }
+    | { kind: 'taken' | 'unavailable' | 'signUpCopied' }
     | { kind: 'failed'; name: string }
     | { kind: 'clipboard'; address: string }
     | null
@@ -99,17 +103,30 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
     setAsking(null);
   }
 
-  async function copy(name: string, code: string) {
+  async function copyAddress(address: string, copied: NonNullable<typeof said>) {
     setSaid(null);
-    const address = clientAddress(window.location.origin, code);
     try {
       await navigator.clipboard.writeText(address);
-      setSaid({ kind: 'copied', name });
+      setSaid(copied);
     } catch {
       // The browser refused the clipboard (an address without its rights): the service is up, so it is not said to be down.
       setSaid({ kind: 'clipboard', address });
     }
   }
+  const copy = (name: string, code: string) =>
+    copyAddress(clientAddress(window.location.origin, code), { kind: 'copied', name });
+  /** The page a company signs itself up at, to send to one that asks. */
+  const signUpCopy = (
+    <ActionButton
+      meaning="other"
+      wide={onPhone}
+      onClick={() =>
+        void copyAddress(signUpAddress(window.location.origin), { kind: 'signUpCopied' })
+      }
+    >
+      {t('operator.copySignUpLink')}
+    </ActionButton>
+  );
 
   const words = {
     name: t('operator.colName'),
@@ -209,14 +226,22 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
         <PageHeader
           title={t('nav.clients')}
           actions={
-            <ActionButton meaning="main" to="/operator/clients/new">
-              {t('operator.add')}
-            </ActionButton>
+            <ActionRow>
+              {signUpCopy}
+              <ActionButton meaning="main" to="/operator/clients/new">
+                {t('operator.add')}
+              </ActionButton>
+            </ActionRow>
           }
         />
       )}
       {said?.kind === 'copied' && (
         <FormMessage kind="success">{t('operator.linkCopied', { name: said.name })}</FormMessage>
+      )}
+      {said?.kind === 'signUpCopied' && (
+        <FormMessage reveal kind="success">
+          {t('operator.signUpCopied')}
+        </FormMessage>
       )}
       {said?.kind === 'taken' && <FormMessage kind="error">{t('operator.taken')}</FormMessage>}
       {said?.kind === 'failed' && (
@@ -288,9 +313,18 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
         />
       )}
       {made && (
-        <ApprovedSheet
-          company={made.company}
-          password={made.password}
+        <OwnerMessageSheet
+          message={{
+            kind: 'approved',
+            company: made.company.name,
+            code: made.company.code,
+            ownerName: made.company.contactName,
+            link: clientAddress(window.location.origin, made.company.code),
+            // an older request whose number is no real phone signs in by "root"
+            phone: phoneOfName(made.company.contactPhone),
+            rootName: ROOT_NAME,
+            password: made.password,
+          }}
           onDone={() => setMade(null)}
         />
       )}
@@ -348,6 +382,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
           </Stack>
         )}
       </Loaded>
+      {onPhone && signUpCopy}
     </Stack>
   );
 }

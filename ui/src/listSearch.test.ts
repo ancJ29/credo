@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { encodeState } from './addressState';
 import {
   holdsTyped,
+  namedFirst,
   searchCriteriaOf,
   searchParamsOf,
   searchSetup,
@@ -84,5 +85,21 @@ describe('the typed words', () => {
     expect(holdsTyped('0900 000 001', ['DH-00001', 'DH-00000'], '0900 000 001')).toBe(true);
     expect(holdsTyped('0900 000 001', ['DH-00001 000 0900'], '')).toBe(false);
     expect(holdsTyped('- -', ['x'], '0900 000 001')).toBe(false);
+  });
+});
+
+describe('the order of what a picker finds', () => {
+  const rows = [
+    { name: 'Gia Huy', code: 'KH-001', rest: 'Quận 12' },
+    { name: 'Minh Quân', code: 'KH-002', rest: 'Thủ Đức' },
+    { name: 'Lan Anh', code: 'QUAN-9', rest: 'Quận 1' },
+  ];
+  const found = (typed: string) =>
+    namedFirst(typed, rows, (row) => [row.name, row.code]).map((row) => row.name);
+
+  it('puts a name or a code that holds the words first, each group in its order, and loses none', () => {
+    expect(found('Quân')).toEqual(['Minh Quân', 'Lan Anh', 'Gia Huy']);
+    expect(found('minh quan')).toEqual(['Minh Quân', 'Gia Huy', 'Lan Anh']);
+    expect(found('')).toEqual(['Gia Huy', 'Minh Quân', 'Lan Anh']);
   });
 });

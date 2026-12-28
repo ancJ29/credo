@@ -220,6 +220,23 @@ describe('the API client', () => {
     ).rejects.toMatchObject({ status: 401 });
   });
 
+  it('A client is made with its owner’s phone, and a phone is looked up, the number in the body alone', async () => {
+    const made = { link: '/login?client-code=minh-phat', rootName: 'root', password: 'x' };
+    const found = { companies: [{ code: 'hoa-sen', name: 'Hoa Sen' }], whole: false };
+    const { calls, api } = fake(json(made, 201), json(found), json({}, 401));
+
+    await api.makeClient('minh-phat', 'A', 'B', undefined, undefined, '0901234567');
+    expect(await api.companiesOfPhone('0901234567')).toEqual(found);
+    await expect(api.companiesOfPhone('0901234567')).rejects.toMatchObject({ status: 401 });
+
+    expect(calls[0]?.init.body).toBe(
+      '{"code":"minh-phat","name":"A","ownerName":"B","ownerPhone":"0901234567"}',
+    );
+    expect([calls[1]?.init.method, calls[1]?.path]).toEqual(['POST', '/api/operator/owner-phone']);
+    expect(calls[1]?.init.body).toBe('{"phone":"0901234567"}');
+    expect(headersOf(calls[1]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
   it('A client is deleted by DELETE on its own path, the touch in the body; how many records are left comes back, and a refusal or a wrong shape is an error', async () => {
     const { calls, api } = fake(
       json({ left: 3 }),

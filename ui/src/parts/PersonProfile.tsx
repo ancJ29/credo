@@ -9,7 +9,7 @@ import {
   type StaffUnit,
   nameSchema,
 } from '@credo/shared';
-import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +28,7 @@ import type { Draft } from '../profileDraft';
 import { OwnFieldsCard } from './ownFields';
 import { PersonalCard } from './personalFields';
 import { SectionCard } from '../components/organisms/SectionCard';
+import { PickBox } from './PickBox';
 
 type Props = {
   employee: Employee;
@@ -111,7 +112,7 @@ export function PersonProfile({
     none: string,
   ) =>
     root ? (
-      <Select
+      <PickBox
         label={label}
         searchable
         value={draft[key]}

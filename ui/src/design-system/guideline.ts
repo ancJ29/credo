@@ -3715,6 +3715,11 @@ export const GUIDELINE: {
         { prop: 'description', is: 'content', line: 'A hint under the label.' },
         { prop: 'required', is: 'meaning', line: 'That the form needs this phone.' },
         { prop: 'leftSection', is: 'content', line: 'An icon at the start of the box.' },
+        {
+          prop: 'error',
+          is: 'content',
+          line: 'What the screen says is wrong, in place of the box’s own: a needed box left empty.',
+        },
       ],
       decides: [],
       fixes: [

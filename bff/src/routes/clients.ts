@@ -6,6 +6,7 @@ import {
   createClientRequestSchema,
   type CStorageClient,
   HOME_BOX,
+  normalisePhone,
   readCompanyFile,
   ROUTES,
   type ServicesReply,
@@ -88,13 +89,20 @@ export function registerClientRoutes(
       // The page read the file already; it is read again here, and one refused makes nothing.
       const read = body.file === undefined ? null : readCompanyFile(body.file);
       if (read?.kind === 'refused') throw new HttpError(400, 'Bad request', { details: 'file' });
+      // The owner's sign-in name, kept as digits and as her own number, as an approval keeps it.
+      const ownerPhone =
+        body.ownerPhone === undefined ? undefined : normalisePhone(body.ownerPhone);
       const made = await createClient(storage, {
         code: body.code,
         name: body.name,
         madeAt: now(),
         box: { name: box, storage: held },
         ...STARTING_COMPANY,
-        owner: { name: body.ownerName },
+        ...(ownerPhone === undefined ? {} : { ownerPhone }),
+        owner: {
+          name: body.ownerName,
+          ...(ownerPhone === undefined ? {} : { phone: ownerPhone }),
+        },
         ...(read ? { file: read.company } : {}),
       });
       if (made === 'taken') throw new HttpError(409, 'That code is taken');

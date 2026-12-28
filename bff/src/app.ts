@@ -47,6 +47,7 @@ import {
 } from './routes/document-setup';
 import { registerClientListSetupRoutes, registerListSetupRoutes } from './routes/list-setup';
 import { registerClientRoutes } from './routes/clients';
+import { registerOwnerPhoneRoutes } from './routes/owner-phone';
 import { registerDeleteClientRoutes } from './routes/clients-delete';
 import { registerConfigRoutes } from './routes/config';
 import { registerCopies } from './routes/copies';
@@ -488,6 +489,7 @@ export function buildApp({
   registerOperatorTeamRoutes(app, { storage, now, confirmed });
   registerSignUpRoutes(app, { storage, now: signUpNow });
   registerClientRoutes(app, { storage, boxes, boxStorage, now, build });
+  registerOwnerPhoneRoutes(app, { storage, boxStorage });
 
   registerListSetupRoutes(app, { build });
   registerDocumentSetupRoutes(app);

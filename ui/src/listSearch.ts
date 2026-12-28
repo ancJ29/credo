@@ -65,3 +65,15 @@ export function holdsTyped(typed: string, words: readonly string[], phone: strin
     return text.includes(word) || (digits !== '' && own.includes(digits));
   });
 }
+
+/** The rows found, those whose name or code (`named`) holds every word typed before those found by the rest, an address or a phone; each group in the order given. */
+export function namedFirst<Row>(
+  typed: string,
+  rows: readonly Row[],
+  named: (row: Row) => readonly string[],
+): Row[] {
+  const byName: Row[] = [];
+  const byRest: Row[] = [];
+  for (const row of rows) (holdsTyped(typed, named(row), '') ? byName : byRest).push(row);
+  return [...byName, ...byRest];
+}

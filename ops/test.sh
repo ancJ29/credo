@@ -5988,8 +5988,8 @@ rp_make_copy() { # <code>: the operator's own create on this state's database; p
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
 }
-# The length of a first password the app makes (madePassword: 4 classes + 8 more): bff/src/calling/password.ts
-RP_PW_LEN=12
+# The length of a first password the app makes (madePassword: a capital, nine small letters, ! and four digits): bff/src/calling/password.ts
+RP_PW_LEN=15
 rp_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
 rp_calls() { cat "$S/aws.calls" "$S/ssh.calls" 2>/dev/null | wc -l | tr -d ' '; }
 rp_exits() { grep -c -e '-O exit' "$S/ssh.calls" || true; }
