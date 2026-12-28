@@ -163,13 +163,27 @@ describe('order-correct: a confirmed order put right', () => {
     );
     failing.unmount();
 
-    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', cue: 'correctOrder:409' });
+    // somebody else writes the note between the form's read and its save
+    openApp(`/orders/${order.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      override: (spied, original) =>
+        spied.correctOrder.mockImplementationOnce(async (id, request) => {
+          await original.correctOrder(id, { ...request, note: 'Của người khác' });
+          return original.correctOrder(id, request);
+        }),
+    });
     await heading(order.number);
     await pressMenuAct(user, words.orders.correct);
     await user.type(await screen.findByLabelText(words.orders.note), 'x');
     await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
-    await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
+    // what changed is said line by line, the form stays and keeps what was typed
+    expect(await screen.findByText(words.orders.moved)).toBeTruthy();
+    expect(screen.getByText(/Của người khác/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: words.orders.correct })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(
+      `${order.note ?? ''}x`,
+    );
   });
 
   /** The form's own "Hủy": the status row's cancel reads the same. */
@@ -213,12 +227,14 @@ describe('order-correct: a confirmed order put right', () => {
     expect(screen.queryByText(words.orders.correctFailed)).toBeNull();
   });
 
-  it('"Sửa đơn" pressed again while the form is open keeps what was typed', async () => {
+  it('"Sửa đơn" is not offered again while the form is open, and what was typed stays', async () => {
     openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
     await pressMenuAct(user, words.orders.correct);
     await user.type(await screen.findByLabelText(words.orders.note), 'Gọi trước');
-    await pressMenuAct(user, words.orders.correct);
+    // while the form is open the page draws no press beside it, so nothing can start it over
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.correct })).toBeNull();
     expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(
       `${order.note ?? ''}Gọi trước`,
     );
