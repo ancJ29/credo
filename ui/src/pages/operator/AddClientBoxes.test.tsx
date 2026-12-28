@@ -33,9 +33,19 @@ const page = (operatorBoxes: Api['operatorBoxes']) => {
   return makeClient;
 };
 
+const PHONE = '0903123456';
+/** The window of the message for the owner of the company just made. */
+const madeWindow = () =>
+  screen.findByRole('dialog', {
+    name: new RegExp(words.operator.madeTitle.replace('{{name}}', 'Minh Phát')),
+  });
+/** What the make is sent: the code made from the name, the box, no file, the phone. */
+const sent = (box: string | undefined) =>
+  ['minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa', box, undefined, PHONE] as const;
+
 async function fillAndMake() {
-  await user.type(screen.getByLabelText(labelled(words.operator.code)), 'minh-phat');
   await user.type(screen.getByLabelText(labelled(words.operator.companyName)), 'Minh Phát');
+  await user.type(screen.getByLabelText(labelled(words.operator.ownerPhone)), PHONE);
   await user.type(screen.getByLabelText(labelled(words.operator.ownerName)), 'Nguyễn Thị Hoa');
   await userEvent.click(screen.getByRole('button', { name: words.operator.make }));
 }
@@ -47,15 +57,8 @@ describe('AddClientPage, the boxes', () => {
 
     await fillAndMake();
 
-    expect(
-      await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle }),
-    ).toBeTruthy();
-    expect(makeClient).toHaveBeenCalledExactlyOnceWith(
-      'minh-phat',
-      'Minh Phát',
-      'Nguyễn Thị Hoa',
-      'b2',
-    );
+    expect(await madeWindow()).toBeTruthy();
+    expect(makeClient).toHaveBeenCalledExactlyOnceWith(...sent('b2'));
   });
 
   it('With the home box left chosen no box is sent', async () => {
@@ -64,10 +67,8 @@ describe('AddClientPage, the boxes', () => {
 
     await fillAndMake();
 
-    expect(
-      await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle }),
-    ).toBeTruthy();
-    expect(makeClient).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
+    expect(await madeWindow()).toBeTruthy();
+    expect(makeClient).toHaveBeenCalledExactlyOnceWith(...sent(undefined));
   });
 
   it('A list that does not come leaves the form with no choice, and a company is made on the home box', async () => {
@@ -75,11 +76,9 @@ describe('AddClientPage, the boxes', () => {
 
     await fillAndMake();
 
-    expect(
-      await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle }),
-    ).toBeTruthy();
+    expect(await madeWindow()).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
-    expect(makeClient).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
+    expect(makeClient).toHaveBeenCalledExactlyOnceWith(...sent(undefined));
   });
 
   it('signs the person out where the boxes are read after a session that ended', async () => {

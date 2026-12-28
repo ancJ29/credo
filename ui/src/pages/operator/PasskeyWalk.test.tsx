@@ -112,24 +112,19 @@ describe.each(['en', 'vi'] as const)(
     it('Screen 6 opens the prompt over the form, which keeps what was typed', async () => {
       open('/operator/clients/new', 'makeClient:401', true);
       await title(words.operator.newTitle);
+      const box = (word: string) => screen.getByLabelText<HTMLInputElement>(new RegExp(`^${word}`));
       await user.type(
-        await screen.findByLabelText(new RegExp(`^${words.operator.code}`)),
-        'minh-phat',
-      );
-      await user.type(
-        screen.getByLabelText(new RegExp(`^${words.operator.companyName}`)),
+        await screen.findByLabelText(new RegExp(`^${words.operator.companyName}`)),
         'Minh Phát',
       );
-      await user.type(
-        screen.getByLabelText(new RegExp(`^${words.operator.ownerName}`)),
-        'Nguyễn Thị Hoa',
-      );
+      await user.type(box(words.operator.ownerPhone), '0903123456');
+      await user.type(box(words.operator.ownerName), 'Nguyễn Thị Hoa');
       await press(words.operator.make);
 
       expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
-      expect(
-        screen.getByLabelText<HTMLInputElement>(new RegExp(`^${words.operator.code}`)).value,
-      ).toBe('minh-phat');
+      expect(box(words.operator.companyName).value).toBe('Minh Phát');
+      expect(box(words.operator.ownerPhone).value).toBe('0903123456');
+      expect(box(words.operator.ownerName).value).toBe('Nguyễn Thị Hoa');
     });
   },
 );
