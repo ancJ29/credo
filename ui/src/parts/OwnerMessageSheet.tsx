@@ -2,6 +2,7 @@ import { phoneShown } from '@credo/shared';
 import { Stack, Text, Textarea } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { useMessageCopy } from '../useMessageCopy';
 import { usePhone } from '../usePhone';
@@ -124,9 +125,6 @@ export function OwnerMessageSheet({
       onClose={onDone}
       title={title}
       subject={owner.code}
-      problem={
-        refused ? t('operator.messageRefused') : shareFailed ? t('invite.sendFailed') : undefined
-      }
       acts={{
         main: {
           label: copied ? t('operator.copied') : t('invite.copy'),
@@ -146,6 +144,12 @@ export function OwnerMessageSheet({
     >
       <Stack>
         <Text>{intro}</Text>
+        {/* Said over the message, not under it where the window's presses would cover it. */}
+        {(refused || shareFailed) && (
+          <FormMessage reveal kind="error">
+            {refused ? t('operator.messageRefused') : t('invite.sendFailed')}
+          </FormMessage>
+        )}
         <Textarea
           ref={box}
           label={t('invite.message')}

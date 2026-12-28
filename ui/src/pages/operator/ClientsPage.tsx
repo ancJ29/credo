@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { Dialog } from '../../components/organisms/Dialog';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -225,12 +226,12 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
         <PageHeader
           title={t('nav.clients')}
           actions={
-            <>
+            <ActionRow>
               {signUpCopy}
               <ActionButton meaning="main" to="/operator/clients/new">
                 {t('operator.add')}
               </ActionButton>
-            </>
+            </ActionRow>
           }
         />
       )}

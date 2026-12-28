@@ -1,4 +1,4 @@
-import { Group, Input, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Group, Input, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -17,6 +17,9 @@ export type CodeBox = {
   onUse: (code: string) => void;
   onBlur: () => void;
 };
+
+/** The side padding of a quiet press, Mantine's own at `sm`, taken back. */
+const QUIET_INSET = 'calc(-1.125rem * var(--mantine-scale))';
 
 type Props = {
   /** The company's sign-in address as the code makes it, or none while no code stands. */
@@ -67,16 +70,19 @@ export function ClientCode({ address, box, passedOver, onEdit }: Props) {
     <Stack gap={0}>
       <Group justify="space-between" wrap="nowrap">
         <Input.Label>{t('operator.link')}</Input.Label>
-        <ActionButton
-          meaning="quiet"
-          label={t('operator.codeEdit')}
-          onClick={() => {
-            setPressed(true);
-            onEdit();
-          }}
-        >
-          {t('person.edit')}
-        </ActionButton>
+        {/* Its word, not its padding, ends where the boxes end. */}
+        <Box style={{ marginInlineEnd: QUIET_INSET }}>
+          <ActionButton
+            meaning="quiet"
+            label={t('operator.codeEdit')}
+            onClick={() => {
+              setPressed(true);
+              onEdit();
+            }}
+          >
+            {t('person.edit')}
+          </ActionButton>
+        </Box>
       </Group>
       {read}
       {once}
