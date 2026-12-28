@@ -111,6 +111,18 @@ export async function showSideMenu(
   await expect(page.getByRole('navigation', { name: words.nav.menu }).first()).toBeVisible();
 }
 
+/** A choice in an empty box found by its label: from 768 the box is typed in and its options lie under it; on a phone it is a press that opens a sheet of rows, one a choice. `within` is the part of the page to look for the box in, where another press on the page bears its name. */
+export async function pickFrom(
+  page: Page,
+  label: RegExp,
+  option: RegExp,
+  within: Page | Locator = page,
+): Promise<void> {
+  const phone = onPhone(page);
+  await within.getByRole(phone ? 'button' : 'combobox', { name: label }).click();
+  await page.getByRole(phone ? 'radio' : 'option', { name: option }).click();
+}
+
 /** A section folded on a phone (a settings page's, its head a button named by its title, closed when the page opens), opened where it is closed; a tablet and a PC draw it open, and an open one is left as it is. The head is waited for, so a page still being drawn is not passed by, and a title with no fold on a phone is a red. */
 export async function unfold(page: Page, title: string): Promise<void> {
   if ((page.viewportSize()?.width ?? WIDTHS.pc) >= WIDTHS.tablet) return;
