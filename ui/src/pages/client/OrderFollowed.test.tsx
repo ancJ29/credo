@@ -127,5 +127,11 @@ describe('a draft followed as it moves under its form', () => {
     await page.real().confirmOrder(draft.id, { version: moved.v });
     await user.click(save());
     await screen.findByText(words.orders.confirmedMeanwhile, {}, SLOW);
+    // "Hủy" lets what was typed go and reads the order as it stands
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(
+      () => expect(screen.queryByText(words.orders.confirmedMeanwhile)).toBeNull(),
+      SLOW,
+    );
   });
 });
