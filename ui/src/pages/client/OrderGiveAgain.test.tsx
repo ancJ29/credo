@@ -88,3 +88,39 @@ describe('a give whose planned day has passed', () => {
     }
   });
 });
+
+describe('an order whose delivery note was lost for a reason', () => {
+  it('links the note’s number to it, found by its cancel in the order’s history', async () => {
+    atWidth('wide');
+    openApp(
+      `/orders/${DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!.id}`,
+      {
+        as: LAN,
+        language: 'vi',
+        override: (spied, original) => {
+          spied.ordersCopy.mockImplementation(async (of, version) => {
+            const read = await original.ordersCopy(of, version);
+            if (read.changed)
+              for (const { record } of read.data.records)
+                if (record.request === null && record.state === 'confirmed')
+                  record.dropped = { number: 'PG-9', reason: 'khách vắng', day: DEMO_TODAY };
+            return read;
+          });
+          spied.orderHistory.mockResolvedValue({
+            lines: [
+              {
+                id: 'c1',
+                action: 'delivery.cancel',
+                delivery: '01AAAAAAAAAAAAAAAAAAAAAAAA',
+                at: `${DEMO_TODAY}T09:00:00.000Z`,
+                by: 'Tuấn',
+              },
+            ],
+          });
+        },
+      },
+    );
+    const link = await screen.findByRole('link', { name: 'PG-9' });
+    expect(link.getAttribute('href')).toBe('/deliveries/01AAAAAAAAAAAAAAAAAAAAAAAA');
+  });
+});
