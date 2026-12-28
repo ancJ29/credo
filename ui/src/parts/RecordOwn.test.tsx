@@ -267,6 +267,23 @@ describe('a delivery note’s own values', () => {
     );
   });
 
+  it('stand in one fold in a phone’s give window, which opens to the boxes', SLOW, async () => {
+    atWidth('phone');
+    openApp(`/orders/${draft.id}`, {
+      language: 'vi',
+      confirmed: true,
+      override: having([], undefined, FOUR),
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+    const window = within(
+      await screen.findByRole('dialog', { name: new RegExp(`^${words.orders.confirm}`) }),
+    );
+    const fold = await window.findByRole('button', { name: words.own.title });
+    expect(window.queryByRole('textbox', { name: TAKER.label.vi })).toBeNull();
+    await user.click(fold);
+    expect(await window.findByRole('textbox', { name: TAKER.label.vi })).toBeTruthy();
+  });
+
   it('are changed on the note’s page by the office, and read by the driver', SLOW, async () => {
     const { api } = openApp(`/deliveries/${waiting.id}`, {
       language: 'vi',
