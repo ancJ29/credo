@@ -90,6 +90,17 @@ export function shownDay(day: string, language: Language) {
   ).format(Date.parse(`${day}T00:00:00Z`));
 }
 
+/** A `YYYY-MM-DD` day with its weekday before it: `Thứ Hai, 28/12/2026`. */
+export function weekdayDay(day: string, language: Language) {
+  return formatterOf(language, {
+    weekday: 'long',
+    day: language === 'vi' ? '2-digit' : 'numeric',
+    month: language === 'vi' ? '2-digit' : 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(Date.parse(`${day}T00:00:00Z`));
+}
+
 /** A day as a list's head names it: "Hôm nay · 19/12/2026" today, "Hôm qua · …" yesterday, any other the date alone. */
 export function namedDay(t: TFunction, day: string, today: string, language: Language) {
   const shown = shownDay(day, language);

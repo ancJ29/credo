@@ -1,0 +1,69 @@
+/* The names over the three wheels, each over its own. */
+.names,
+.wheels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--mantine-spacing-xs);
+  text-align: center;
+}
+
+.wheels {
+  --pad: calc((var(--rows) - 1) / 2);
+  position: relative;
+}
+
+/* The middle row, the one that is chosen. */
+.frame {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--credo-press) * var(--pad));
+  height: var(--credo-press);
+  border: var(--credo-px-1) solid var(--credo-border-strong);
+  border-radius: var(--mantine-radius-md);
+  pointer-events: none;
+}
+
+/* A wheel is the browser's own scroll, so a finger's flick keeps its inertia; it never hands the scroll on. */
+.wheel {
+  height: calc(var(--credo-press) * var(--rows));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+
+/* A wheel of one value has nothing to scroll: a pull on it must not move what is behind. */
+.wheel[data-still] {
+  touch-action: none;
+}
+
+.list {
+  padding-block: calc(var(--credo-press) * var(--pad));
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--credo-press);
+  scroll-snap-align: center;
+  color: var(--credo-text-muted);
+  font-size: 1rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.row[data-pale] {
+  opacity: 0.4;
+}
+
+.row[data-at] {
+  color: var(--credo-text);
+  font-size: 1.25rem;
+  font-weight: var(--credo-weight-emphasis);
+}

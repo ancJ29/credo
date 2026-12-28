@@ -80,6 +80,12 @@ export const UNMOVED_WINDOW = { transition: 'fade', duration: 200 } as const;
  * one layer: the title at 1000, the sheet at 200). */
 export const WINDOW_TITLE_LAYER = 100;
 
+/** A window too low for the day wheels' five rows: they show three. */
+export const SHORT_QUERY = '(max-height: 699.98px)';
+
+/** A person who asked their device for less movement: the day wheels jump, never glide. */
+export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
 /** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
 export const PHONE_QUERY = BREAK_QUERIES.phone;
 
