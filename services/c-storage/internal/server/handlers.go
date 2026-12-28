@@ -324,7 +324,7 @@ type statusBody struct {
 	LastWriteAt *time.Time `json:"lastWriteAt"`
 }
 
-// status answers what the copy's check and the watch read from outside the box: the free bytes of
+// status answers what the copy's check reads from outside the box: the free bytes of
 // the disk under the file and of the system disk, and when the last write committed.
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	free, system, err := s.store.Disks(r.Context())
