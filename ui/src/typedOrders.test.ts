@@ -115,6 +115,18 @@ describe('the orders typed and not saved', () => {
     expect(store.discarded('f1')).toBeUndefined();
   });
 
+  it('keeps another person’s discarded order when one signs out', async () => {
+    const kv = memory();
+    const mine = typedOrders(kv, lan, at(NOW));
+    await mine.discard(key, draft('mine'));
+    await typedOrders(kv, { company: 'demo', person: 'nam' }, at(NOW)).discard(key, draft('his'));
+    await mine.forget();
+    expect(mine.discarded('f1')).toBeUndefined();
+    expect(
+      typedOrders(kv, { company: 'demo', person: 'nam' }, at(NOW)).discarded('f1')?.boxes.note,
+    ).toBe('his');
+  });
+
   it('lets an order go after three days, when read and at the sweep, and reads an unknown shape as none', async () => {
     const kv = memory();
     await typedOrders(kv, lan, at(NOW - TYPED_MS)).write(key, draft('old'));
