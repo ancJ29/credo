@@ -164,6 +164,26 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
   });
 
+  it('a colleague removed with the reader’s passkey leaves the list, read again', async () => {
+    const { api } = open();
+    await screen.findAllByRole('row');
+    const ask = () =>
+      userEvent.click(within(rowOf('Lan Anh')).getByRole('button', { name: words.team.delete }));
+    await ask();
+    await userEvent.click(await screen.findByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.deleteOperator).not.toHaveBeenCalled();
+    await ask();
+
+    await userEvent.click(await screen.findByRole('button', { name: words.team.deleteMake }));
+
+    await waitFor(() => expect(screen.queryByText('Lan Anh')).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Minh Quân')).toBeTruthy();
+    expect(api.deleteOperator).toHaveBeenCalledOnce();
+    expect(api.listOperators).toHaveBeenCalledTimes(2);
+  });
+
   it('the new link of one invited opens its confirm over the list', async () => {
     open();
     await screen.findAllByRole('row');

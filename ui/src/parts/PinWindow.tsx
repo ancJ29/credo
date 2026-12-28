@@ -138,9 +138,8 @@ export function PinWindow({
                 main: {
                   label: done ?? t('pin.done'),
                   disabled: !ready,
-                  onClick: () => {
-                    if (ready) onDone({ lat: round(seen.at.lat), lng: round(seen.at.lng) });
-                  },
+                  // disabled until there is a point to take
+                  onClick: () => onDone({ lat: round(seen!.at.lat), lng: round(seen!.at.lng) }),
                 },
                 others: [
                   ...(asked.pin && onRemove ? [{ label: t('pin.remove'), onClick: onRemove }] : []),

@@ -265,6 +265,11 @@ describe('Who may press, on the statuses page', () => {
     expect(screen.getByRole('button', { name: named(act.vi, who.driverOnly) })).toBeTruthy();
     expect(screen.queryByRole('button', { name: named(act.vi, who.everybody) })).toBeNull();
     expect(screen.queryByText(who.outside)).toBeNull();
+
+    // its sheet says which of the two presses it is
+    await user.click(screen.getByRole('button', { name: second }));
+    const title = who.titleOutside.replace('{{button}}', act.vi);
+    expect(await screen.findByRole('dialog', { name: title })).toBeTruthy();
   });
 
   it('keeps what was ticked when someone else saved first, shows theirs, and saves over it', async () => {

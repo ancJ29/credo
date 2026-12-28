@@ -132,8 +132,7 @@ export function OrderRulesSettings({
   const doc = loaded.data;
   const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
 
-  async function send(ticks: Ticks) {
-    if (!doc) return;
+  async function send(doc: ConfigDoc, ticks: Ticks) {
     setSaved(false);
     const was = ticksOf(doc.config, rules);
     const changes = rules
@@ -157,7 +156,7 @@ export function OrderRulesSettings({
           saved={ticksOf(doc.config, rules)}
           saving={write.busy}
           outcome={outcome}
-          onSave={send}
+          onSave={(ticks) => send(doc, ticks)}
           onReload={() => {
             write.clear();
             setSaved(false);

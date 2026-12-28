@@ -90,10 +90,9 @@ export function FlowPath({
     return t('orders.nextTo', { status: nameOf('request', row.key) });
   };
 
-  const lineUnder = (kind: StepRow['kind'], key: string, named: boolean) => {
-    const step = stepAt(kind, key);
-    return step === undefined ? null : under?.(kind, step, named);
-  };
+  // every row of the line is a step of its kind's path
+  const lineUnder = (kind: StepRow['kind'], key: string, named: boolean) =>
+    under?.(kind, stepAt(kind, key)!, named);
 
   const one = (row: StepRow, number: number | null, last: boolean) => {
     const { kind, key, order } = row;

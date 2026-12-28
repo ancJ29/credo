@@ -2,13 +2,15 @@ import type { CustomField } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { byRoot, editing, openApp, person, type Spied } from '../../tests/open';
 import { SLOW } from '../../tests/wait';
+import { draw } from '../../tests/render';
 import { atWidth, hideByWidthNow } from '../../tests/width';
 import type { Api } from '../api';
 import { DICTIONARIES } from '../i18n';
 import { choose, named } from '../../tests/choose';
+import { RecordOwn, useOwnBoxes } from './RecordOwn';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -278,5 +280,48 @@ describe('a delivery note’s own values', () => {
     expect(api.saveDeliveryFields).toHaveBeenCalledOnce();
     expect(screen.getByText('7')).toBeTruthy();
     expect(screen.getByRole('button', { name: words.own.edit })).toBeTruthy();
+  });
+});
+
+describe('the boxes of a form’s own values', () => {
+  const PRICE = field('price', 'Giá', { kind: 'number' });
+  const PACKS = field('packs', 'Kiện', { kind: 'number' });
+
+  function Kept({ fields, texts }: { fields: CustomField[]; texts: Record<string, string> }) {
+    const own = useOwnBoxes(fields, {}, { texts, language: 'en' });
+    return <RecordOwn own={own} />;
+  }
+
+  it('write a number typed in the other language as the one shown writes it, and leave what does not read', () => {
+    draw(<Kept fields={[PRICE, PACKS, TAKER]} texts={{ price: '1.5', packs: 'many' }} />, 'vi');
+    const value = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name }).value;
+    expect(value('Giá')).toBe('1,5');
+    expect(value('Kiện')).toBe('many');
+    expect(value(TAKER.label.vi)).toBe('');
+  });
+
+  it.each([
+    [{}, ''],
+    [{ channel: 'Zalo' }, words.person.heldCountOne],
+    [{ channel: 'Zalo', taker: 'Lan' }, words.person.heldCount],
+  ])('stand in one fold from the fourth field, which says how many hold a value', (texts, said) => {
+    draw(<Kept fields={FOUR} texts={texts} />, 'vi');
+    const fold = screen.getByRole('button', { name: words.own.title });
+    const line = said.replace('{{count}}', String(Object.keys(texts).length));
+    expect(fold.parentElement!.textContent).toContain(`${words.own.title}${line}`);
+  });
+
+  it('keep only the press on a page of folds where no value is held', () => {
+    const onPress = vi.fn();
+    draw(
+      <RecordOwn
+        sources={[{ fields: THREE, extra: {} }]}
+        folded
+        act={{ words: 'Thêm', onPress }}
+      />,
+      'vi',
+    );
+    expect(screen.getByRole('button', { name: 'Thêm' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.own.title })).toBeNull();
   });
 });

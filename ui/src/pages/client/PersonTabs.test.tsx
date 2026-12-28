@@ -34,6 +34,26 @@ const fromMenu = async (name: string) => {
   await user.click(await screen.findByRole('menuitem', { name }));
 };
 
+describe('the rights tab from 768', () => {
+  it('keeps its place when “Edit” is pressed on it, and a save refused at the profile’s boxes goes to them', async () => {
+    const { api } = openApp(at('EMP-0002'));
+    await toTab(words.person.tab.permissions);
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    const rights = () => screen.getByRole('tab', { name: words.person.tab.permissions });
+    expect(rights().getAttribute('aria-selected')).toBe('true');
+
+    await toTab(words.person.tab.profile);
+    await user.clear(screen.getByRole('textbox', { name: new RegExp(words.person.name) }));
+    await toTab(words.person.tab.permissions);
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+
+    expect(
+      screen.getByRole('tab', { name: words.person.tab.profile }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(api.saveEmployee).not.toHaveBeenCalled();
+  });
+});
+
 describe('a person’s page, read first', () => {
   it('shows the avatar’s letters, the name, the status and one line of who they are, the short name first, and under the card three tabs for the root, the sign-in open', async () => {
     const hung = person('EMP-0002');

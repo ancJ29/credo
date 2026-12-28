@@ -87,8 +87,7 @@ export function SpeakSettings({
   const doc = loaded.data;
   const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
 
-  async function send(on: boolean) {
-    if (!doc) return;
+  async function send(doc: ConfigDoc, on: boolean) {
     setSaved(false);
     const result = await write.run(() =>
       saveSetting({ read, save }, 'speakToType', doc.config.speakToType, on),
@@ -108,7 +107,7 @@ export function SpeakSettings({
           saved={speaksToType(doc.config)}
           saving={write.busy}
           outcome={outcome}
-          onSave={send}
+          onSave={(on) => send(doc, on)}
           onReload={() => {
             write.clear();
             setSaved(false);
