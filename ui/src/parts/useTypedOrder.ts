@@ -323,8 +323,16 @@ export function useFormStart({
     const boxes = restored
       ? {
           ...restored.boxes,
+          // a box left empty on a correction, the order now a draft whose form has no box a line: the line keeps
+          // the order's own quantity, and one the order does not hold counts as one, as the add row's empty box does
           lines: restored.boxes.lines.map((line) =>
-            line.quantity > 0 ? line : { ...line, quantity: 1 },
+            line.quantity > 0
+              ? line
+              : {
+                  ...line,
+                  quantity:
+                    linesOf(doc).find((one) => one.productId === line.productId)?.quantity ?? 1,
+                },
           ),
           own: found!.boxes.own,
         }

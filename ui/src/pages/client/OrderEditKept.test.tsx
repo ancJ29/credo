@@ -1,8 +1,9 @@
 import { madeOn } from '@credo/shared';
-import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { choose, named } from '../../../tests/choose';
 import { pressMenuAct } from '../../../tests/orderMenu';
 import { openApp } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
@@ -82,6 +83,65 @@ describe('a draft’s edit typed at a computer’s width, the page loaded again'
 
 const quantity = async () =>
   (await screen.findAllByLabelText<HTMLInputElement>(words.orders.quantity, {}, SLOW))[0];
+
+describe('a correction left with boxes emptied, the order then taken back to a draft', () => {
+  it('brings no quantity nobody typed: the line keeps the order’s own', async () => {
+    atWidth('wide');
+    const kv = memory();
+    let real!: Api;
+    const free = DEMO_PRODUCTS.find(
+      (one) => !order.lines.some((line) => line.productId === one.id),
+    )!;
+    const first = openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: kv,
+      override: (_api, original) => {
+        real = original;
+      },
+    });
+    await pressMenuAct(user, words.orders.correct);
+    await user.clear(await quantity());
+    // a line added, and its box emptied too
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.orders.product }),
+      named(free.name),
+    );
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    const added = screen.getAllByLabelText(words.orders.quantity).at(-2)!;
+    await user.clear(added);
+    await waitFor(
+      () => expect([...kv.held.values()].join().match(/"quantity":0/g)).toHaveLength(2),
+      SLOW,
+    );
+    first.unmount();
+
+    const read = await real.ordersCopy(madeOn(order.id)!, '');
+    const held = read.changed && read.data.records.find(({ record }) => record.id === order.id);
+    if (!held) throw new Error('the order is not on its day');
+    await real.reopenOrder(order.id, { version: held.v });
+
+    const again = openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: kv,
+      override: (api) => {
+        for (const name of Object.keys(api) as (keyof Api)[]) {
+          const call = real[name].bind(real) as (...sent: unknown[]) => never;
+          api[name].mockImplementation(call);
+        }
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }, SLOW));
+    await waitFor(() => expect(again.api.saveOrder).toHaveBeenCalledOnce(), SLOW);
+    expect(again.api.saveOrder.mock.calls[0][1].lines.map((line) => line.quantity)).toEqual([
+      ...order.lines.map((line) => line.quantity),
+      // the added line has none of its own: an empty quantity counts as one, as the add row's does
+      1,
+    ]);
+  });
+});
 
 describe('a draft’s kept edit on a customer since deleted', () => {
   it('keeps the order’s own customer, and says none lost', async () => {
