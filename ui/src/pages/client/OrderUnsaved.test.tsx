@@ -112,6 +112,43 @@ describe('what a new order keeps on the device', () => {
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
   };
 
+  it('comes back with what the lists no longer hold left out and said, the rest as typed', async () => {
+    const kv = memory();
+    const first = open(kv);
+    await fill();
+    await user.type(await noteBox(), 'ghi tạm');
+    await user.type(screen.getByLabelText(words.orders.quantity), '7');
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    first.unmount();
+    const id = [...kv.held.keys()][0]!.split('|').at(-1)!;
+
+    openApp(`/orders/new?typed=${id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      plain: true,
+      heldStore: kv,
+      override: (spied, original) => {
+        spied.customersCopy.mockImplementation(async (version) => {
+          const read = await original.customersCopy(version);
+          if (!read.changed) return read;
+          const records = read.data.records.filter(({ record }) => record.id !== customer.id);
+          return { ...read, data: { ...read.data, records } };
+        });
+        spied.productsCopy.mockImplementation(async (version) => {
+          const read = await original.productsCopy(version);
+          if (!read.changed) return read;
+          const records = read.data.records.filter(({ record }) => record.id !== product.id);
+          return { ...read, data: { ...read.data, records } };
+        });
+      },
+    });
+    expect(await screen.findByText(words.orders.customerLost, {}, SLOW)).toBeTruthy();
+    expect(screen.getByText(words.orders.copyLeftOut.replace('{{count}}', '1'))).toBeTruthy();
+    expect((await customerBox()).value).toBe('');
+    expect((await noteBox()).value).toBe('ghi tạm');
+    expect(screen.getByLabelText<HTMLInputElement>(words.orders.quantity).value).toBe('7');
+  });
+
   it('is offered under a walk-in buyer’s typed name', async () => {
     const kv = memory();
     const first = open(kv);
