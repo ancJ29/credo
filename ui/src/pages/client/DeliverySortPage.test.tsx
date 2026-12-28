@@ -2,7 +2,7 @@ import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { person } from '../../../tests/open';
+import { openApp, person } from '../../../tests/open';
 import { drawApp } from '../../../tests/render';
 import { type Api } from '../../api';
 import { App } from '../../App';
@@ -123,4 +123,27 @@ describe('the sort page over an order that stands', () => {
     expect(call).toHaveBeenCalledTimes(1);
     expect((await stored()).stops).toEqual(theirs);
   });
+});
+
+describe('who may sort a day', () => {
+  it.each(['deliveries.canView', 'deliveries.canArrange'] as const)(
+    'is nobody who holds %s alone: the page is refused and no order is read or written',
+    async (right) => {
+      const drawn = openApp('/deliveries/sort', {
+        override: (spied) =>
+          spied.me.mockResolvedValue({
+            user: {
+              name: 'Xem',
+              root: false,
+              permissions: { 'orders.canView': true, [right]: true },
+            },
+          }),
+      });
+
+      expect(await screen.findByText(words.forbidden.title, {}, SLOW)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: words.parts.save })).toBeNull();
+      expect(drawn.api.roundsCopy).not.toHaveBeenCalled();
+      expect(drawn.api.orderRound).not.toHaveBeenCalled();
+    },
+  );
 });
