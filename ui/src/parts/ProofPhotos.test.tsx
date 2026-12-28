@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
@@ -7,17 +8,23 @@ import type { PageProps } from '../page';
 import { ProofPhotos } from './ProofPhotos';
 
 const words = DICTIONARIES.en.orders;
+const user = userEvent.setup({ delay: null });
 
 describe('the proof of a delivery', () => {
-  const proof = (reply: {
-    photos: { url: string; taken?: { by: string; at: number; source: 'camera' | 'file' } }[];
-  }) => {
+  const proof = (
+    reply: {
+      photos: { url: string; taken?: { by: string; at: number; source: 'camera' | 'file' } }[];
+    },
+    grid?: boolean,
+  ) => {
+    const getDeliveryPhoto = vi.fn().mockResolvedValue(reply);
     const page = {
-      api: { getDeliveryPhoto: vi.fn().mockResolvedValue(reply) },
+      api: { getDeliveryPhoto },
       onSignedOut: vi.fn(),
       onForbidden: vi.fn(),
     } as unknown as PageProps;
-    return draw(<ProofPhotos page={page} id="d1" />);
+    draw(<ProofPhotos page={page} id="d1" grid={grid} />);
+    return getDeliveryPhoto;
   };
   const URL = 'https://photos.example/a?sig=1';
 
@@ -67,5 +74,29 @@ describe('the proof of a delivery', () => {
     expect(await screen.findByText(words.proofMissing)).toBeTruthy();
     expect(document.querySelectorAll('img')).toHaveLength(1);
     expect(screen.getByText(/Taken by Minh/)).toBeTruthy();
+  });
+
+  it('of a grid opens one photo whole in a window, which closes back to the grid', async () => {
+    atWidth('wide');
+    proof({ photos: [{ url: URL }, { url: `${URL}2` }] }, true);
+
+    await waitFor(() => expect(document.querySelectorAll('img')).toHaveLength(2));
+    await user.click(document.querySelector('img')!.closest('button')!);
+    const window_ = await screen.findByRole('dialog', { name: words.proofAlt });
+    expect(window_.querySelector('img')?.getAttribute('src')).toBe(URL);
+    await user.click(within(window_).getByRole('button', { name: DICTIONARIES.en.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.querySelectorAll('img')).toHaveLength(2);
+  });
+
+  it('that did not load reads the addresses again at “Retry”', async () => {
+    atWidth('wide');
+    const read = proof({ photos: [{ url: URL }] });
+
+    await waitFor(() => expect(document.querySelector('img')).not.toBeNull());
+    fireEvent.error(document.querySelector('img')!);
+    await user.click(await screen.findByRole('button', { name: DICTIONARIES.en.common.retry }));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(document.querySelector('img')).not.toBeNull();
   });
 });

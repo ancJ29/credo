@@ -110,11 +110,11 @@ export function InviteDialog({
       }}
     >
       <Stack>
-        {link === null ? (
+        {invite.data === null ? (
           invite.status === 'loading' && <PageState state="loading" />
         ) : (
           <>
-            {invite.data?.replaced && (
+            {invite.data.replaced && (
               <FormMessage kind="warning">{t('person.signInReplaced')}</FormMessage>
             )}
             <Textarea

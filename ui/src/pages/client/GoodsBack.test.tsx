@@ -218,3 +218,30 @@ describe('an order whose goods are on their way back', () => {
     await waitFor(() => expect(moved.api.receiveOrderBack).toHaveBeenCalledOnce());
   });
 });
+
+describe('a draft whose goods are still on their way back', () => {
+  it('leaves the filled button to the confirm: "Đã nhận lại hàng" is offered plain', async () => {
+    openApp(`/orders/${order.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      override: (spied, original) =>
+        changeOrders(spied, original, (doc) =>
+          doc.record.id === order.id
+            ? {
+                ...doc,
+                record: {
+                  ...doc.record,
+                  state: 'draft',
+                  request: null,
+                  goods: 'out',
+                  returning: true,
+                },
+              }
+            : doc,
+        ),
+    });
+    await heading(order.number);
+    const press = await screen.findByRole('button', { name: words.orders.receivedBack });
+    expect(press.closest('[data-meaning]')!.getAttribute('data-meaning')).toBe('other');
+  });
+});

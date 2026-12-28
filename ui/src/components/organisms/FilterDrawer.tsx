@@ -145,9 +145,10 @@ function Draft({
   onApply: (draft: Record<string, string>) => void;
 }) {
   const id = useId();
-  const [draft, setDraft] = useState<Record<string, string>>(() =>
-    Object.fromEntries(groups.map(({ key, chosen }) => [key, chosen])),
-  );
+  const applied = () => Object.fromEntries(groups.map(({ key, chosen }) => [key, chosen]));
+  const [started, setDraft] = useState<Record<string, string>>(applied);
+  // a section that came while the drawer was open (a list still being read) starts from what is applied
+  const draft = { ...applied(), ...started };
   const kept = countOf(draft);
   const multi = new Set(groups.filter((group) => group.multi === true).map(({ key }) => key));
   /** Whether a choice is on in the draft: a multi filter's keys are a comma list, and '' ("All") is on while none is. */

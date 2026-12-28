@@ -250,7 +250,6 @@ export function OrderStatusRow({
   const iconOf = usePressIcons(page);
   const flow = useFlow(page);
   const presses = usePresses(page);
-  const stacked = useMatches(null, PRESS_QUERY);
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
   const rest = restOf(order);
@@ -426,7 +425,7 @@ export function OrderStatusRow({
         </div>
       );
     return (
-      <Stack gap={8} mt="md" align={phone ? 'stretch' : 'flex-start'}>
+      <Stack gap={8} mt="md" align="stretch">
         {press}
         {said}
         {cancelling}
@@ -493,12 +492,7 @@ export function OrderStatusRow({
   const body = (
     <>
       {/* beside the buttons, at whichever side the row puts them */}
-      {turn !== null &&
-        (inline ? (
-          <Text data-act="turn">{turn}</Text>
-        ) : (
-          <Text ta={stacked ? undefined : 'end'}>{turn}</Text>
-        ))}
+      {turn !== null && (inline ? <Text data-act="turn">{turn}</Text> : <Text>{turn}</Text>)}
       <OrderMoves
         page={page}
         doc={doc}

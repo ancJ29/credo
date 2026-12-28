@@ -1019,3 +1019,39 @@ describe('the import page below a PC’s width', () => {
     ).toBeTruthy();
   });
 });
+
+describe('a file with headings the import does not read', () => {
+  const read = async (extra: string[]) => {
+    openApp('/staff/import');
+    const columns = columnsOf(DEMO_STAFF_SETUP).map((column) => headingOf(column, 'en'));
+    const person = columns.map((_, at) => (at === 1 ? 'An' : ''));
+    await chooseAndRead(
+      new File(
+        [
+          csvOf([
+            [...columns, ...extra],
+            [...person, ...extra],
+          ]),
+        ],
+        'staff.csv',
+      ),
+    );
+    await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
+  };
+  const unread = (names: string) => words.import.unread.replace('{{names}}', names);
+
+  it('names each of a few', async () => {
+    await read(['Shoe size', 'Locker']);
+    expect(screen.getByText(unread('Shoe size, Locker'))).toBeTruthy();
+  });
+
+  it('names the first ten of more and says how many are left', async () => {
+    const extra = Array.from({ length: 12 }, (_, at) => `Extra ${at + 1}`);
+    await read(extra);
+    const said = [
+      extra.slice(0, 10).join(', '),
+      words.import.unreadMore.replace('{{count}}', '2'),
+    ].join(' ');
+    expect(screen.getByText(unread(said))).toBeTruthy();
+  });
+});

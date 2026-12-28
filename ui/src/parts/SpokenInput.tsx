@@ -284,16 +284,14 @@ function SpokenWindow({
 export function SpokenInput({
   value,
   onChange,
-  label,
-  'aria-label': ariaLabel,
+  'aria-label': name,
   placeholder,
   maxLength,
   spoken,
 }: {
   value: string;
   onChange: (words: string) => void;
-  label?: string;
-  'aria-label'?: string;
+  'aria-label': string;
   placeholder?: string;
   maxLength?: number;
   spoken?: boolean | undefined;
@@ -313,8 +311,7 @@ export function SpokenInput({
   if (!spoken || (!phone && !open)) {
     return (
       <TextInput
-        label={label}
-        aria-label={ariaLabel}
+        aria-label={name}
         placeholder={placeholder}
         maxLength={maxLength}
         value={value}
@@ -323,7 +320,6 @@ export function SpokenInput({
     );
   }
 
-  const name = label ?? ariaLabel ?? '';
   const show = () => {
     const view = boxRef.current!.ownerDocument.defaultView!;
     const make = recognizerIn(view);
@@ -351,7 +347,6 @@ export function SpokenInput({
         type="button"
         multiline
         ref={boxRef}
-        label={label}
         aria-label={value ? `${name}: ${value}` : name}
         aria-haspopup="dialog"
         classNames={{ input: classes.box }}

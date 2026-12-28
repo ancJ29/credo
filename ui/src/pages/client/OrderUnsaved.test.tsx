@@ -5,7 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { pickRow, pressBox } from '../../../tests/pickSheet';
 import { SLOW } from '../../../tests/wait';
+import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import type { KeyValue } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
@@ -33,6 +35,19 @@ const noteBox = () =>
   screen.findByRole<HTMLTextAreaElement>('textbox', { name: words.orders.note }, SLOW);
 
 describe('a new order typed and not saved', () => {
+  it('on a phone too the list says it was let go, with the press that brings it back', async () => {
+    atWidth('phone');
+    const kv = memory();
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi', plain: true, heldStore: kv });
+    await pickRow(user, words.orders.customer, named(customer.name));
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+
+    await press(words.parts.cancel);
+    await screen.findByText(words.orders.letGoDone, {}, SLOW);
+    await press(words.orders.letGoBack);
+    expect((await pressBox(words.orders.customer)).textContent).toContain(customer.name);
+  });
+
   it('comes back after "Hủy", is offered on the next new order, and goes only once "Bỏ" is confirmed', async () => {
     const kv = memory();
     const open = () =>

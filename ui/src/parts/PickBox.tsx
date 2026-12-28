@@ -31,8 +31,9 @@ export function useSheetBox() {
   };
 }
 
-type OneProps = Omit<SelectProps, 'data'> & {
+type OneProps = Omit<SelectProps, 'data' | 'label'> & {
   data: Choice[];
+  label?: string;
   /** The sheet's title where the box is named by another element (`aria-labelledby`). */
   sheetTitle?: string | undefined;
 };
@@ -70,10 +71,7 @@ function PressedPickBox({
       />
       {sheet.open && (
         <PickSheet
-          title={
-            sheetTitle ??
-            (typeof rest.label === 'string' ? rest.label : (input['aria-label'] ?? ''))
-          }
+          title={String(sheetTitle ?? rest.label ?? input['aria-label'])}
           rows={data}
           chosen={chosen ? chosen.value : []}
           none={t('common.nothingFound')}
@@ -123,7 +121,7 @@ export function DrawerPick({
   );
 }
 
-type SeveralProps = Omit<MultiSelectProps, 'data'> & { data: Choice[] };
+type SeveralProps = Omit<MultiSelectProps, 'data' | 'label'> & { data: Choice[]; label: string };
 
 function PressedPicksBox({
   data,
@@ -155,7 +153,7 @@ function PressedPicksBox({
           ) : (
             <Group component="span" gap="xs">
               {value.map((one) => (
-                <Pill key={one}>{names.get(one) ?? one}</Pill>
+                <Pill key={one}>{names.get(one)}</Pill>
               ))}
             </Group>
           )
@@ -169,7 +167,7 @@ function PressedPicksBox({
       />
       {sheet.open && (
         <PickSheet
-          title={typeof rest.label === 'string' ? rest.label : ''}
+          title={rest.label}
           rows={data}
           chosen={ticked}
           multi

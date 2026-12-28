@@ -192,30 +192,27 @@ export function OrderView({
     (!cancelled && (order.state !== 'draft' || order.dropped !== undefined));
   // A delivered order says so in its request row, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
-  const driver = (rest: string[]) =>
+  const driver = () =>
     request && (
       <NamedIn
-        sentence={[t('orders.byDriver', { name: NAME_MARK }), ...rest].join(' · ')}
+        sentence={t('orders.byDriver', { name: NAME_MARK })}
         name={request.driver.name}
         to={staffPathFor(viewer.user, request.driver.id)}
       />
     );
-  // The delivery's day stands once: where the days row is drawn it is said there, not again in the delivery's row.
-  const dayHere =
-    request && !dayAsked ? t('orders.forDay', { day: shownDay(request.day, language) }) : undefined;
   const sentRow = request ? (
     mayOpenRequest ? (
       <Stack gap="xs">
-        <MenuRow inset to={`/deliveries/${request.id}`} line={dayHere}>
+        <MenuRow inset to={`/deliveries/${request.id}`}>
           {request.number}
         </MenuRow>
-        <Text>{driver([])}</Text>
+        <Text>{driver()}</Text>
       </Stack>
     ) : (
       <Text>
         {request.number}
         {' · '}
-        {driver(dayHere === undefined ? [] : [dayHere])}
+        {driver()}
       </Text>
     )
   ) : (
@@ -259,9 +256,7 @@ export function OrderView({
       ? t('orders.outsideCounter')
       : outside.carrier
     : request
-      ? [t('orders.byDriver', { name: request.driver.name }), dayHere]
-          .filter((part) => part !== undefined)
-          .join(' · ')
+      ? t('orders.byDriver', { name: request.driver.name })
       : undefined;
   // A block that would hold its one sentence alone is that sentence under its name, no fold.
   const sentAlone = noteBlock && outside === undefined && request === null && !parted;
