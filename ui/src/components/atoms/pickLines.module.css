@@ -1,0 +1,5 @@
+/* One line of a line's picks (“Đen: M 10, L 20”): what wraps hangs, so three colours read as three. */
+.line {
+  padding-inline-start: 1em;
+  text-indent: -1em;
+}

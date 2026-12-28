@@ -510,3 +510,59 @@ export function readyOrders(
     };
   });
 }
+
+/** How far at least, in minutes of the clock, a second try's delivery falls from the minute the first one failed at. */
+const APART = 30;
+
+/** An order whose first delivery failed, delivered the next day at another minute than the failure, by a share drawn for it
+ * already (who does its steps); any other order as it was. */
+function atAnotherMinute(order: PlannedOrder): PlannedOrder {
+  const { failed } = order;
+  if (!failed) return order;
+  const opening = (day: string) => vietnamAt(day, OPENS) + FIRST_DELIVERY * 60_000;
+  const first = (failed.at - opening(vietnamDay(failed.at))) / 60_000;
+  const shift = APART + Math.floor(order.helper * (DELIVERY_SPAN - 2 * APART));
+  const minute = (first + shift) % (DELIVERY_SPAN + 1);
+  return { ...order, delivered: opening(failed.sentFor) + minute * 60_000 };
+}
+
+/** The days an order's delivery notes stand on: none where it has no note; the day given for, and the day delivered where
+ * that is another (moved, or given again). */
+const noteDays = (order: PlannedOrder) => {
+  if (order.cancelled || order.carrier) return [];
+  return order.late ? [order.sentFor] : [order.sentFor, vietnamDay(order.delivered)];
+};
+
+/**
+ * The planned orders and the ready ones as the shop sends them, nothing drawn anew: one customer's notes of one day go to one
+ * driver (a ready order's where there is one, else the first written's), days joined by an order whose notes stand on both;
+ * and a delivery that failed is not made at the same minute the next day.
+ */
+export function asSent(
+  plan: readonly PlannedOrder[],
+  ready: readonly PlannedOrder[],
+): PlannedOrder[] {
+  const joined = new Map<string, string>();
+  const rootOf = (key: string): string => {
+    const up = joined.get(key);
+    return up === undefined ? key : rootOf(up);
+  };
+  const keysOf = (order: PlannedOrder) => noteDays(order).map((day) => `${order.customer} ${day}`);
+  for (const order of [...plan, ...ready]) {
+    const [first, ...others] = keysOf(order);
+    for (const other of others) {
+      const [root, joining] = [rootOf(first), rootOf(other)];
+      if (root !== joining) joined.set(joining, root);
+    }
+  }
+  const drivers = new Map<string, number>();
+  for (const order of [...ready, ...plan]) {
+    const [key] = keysOf(order);
+    if (key !== undefined && !drivers.has(rootOf(key))) drivers.set(rootOf(key), order.driver);
+  }
+  return [...plan, ...ready].map((order) => {
+    const [key] = keysOf(order);
+    const sent = atAnotherMinute(order);
+    return key === undefined ? sent : { ...sent, driver: drivers.get(rootOf(key))! };
+  });
+}

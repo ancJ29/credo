@@ -70,7 +70,7 @@ function GoodsRow({
       lines={order.lines.slice(0, first.shown).map((line) =>
         lineRow(line, {
           moved: moved.get(line.productId),
-          note: notes.get(line.productId),
+          after: notes.get(line.productId),
           code: codes('products', { id: line.productId, code: line.code }),
           to: productTo(line.productId),
         }),
@@ -219,6 +219,7 @@ export function OrderView({
     parted ? (
       <DeliveredParts
         parts={order.delivered!}
+        lines={order.lines}
         mayOpen={mayOpenRequest}
         rest={cancelled || (order.state === 'fulfilled' && request) ? null : rest}
       />

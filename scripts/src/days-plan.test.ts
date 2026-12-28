@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { addDays, NOTE_MAX, vietnamAt, vietnamDay } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
-import { askedCells, between, noteLine, planDays, readyOrders } from './days-plan';
+import { askedCells, asSent, between, noteLine, planDays, readyOrders } from './days-plan';
 import type { DemoDays, PlannedOrder } from './days-plan';
 
 const DAYS = DEMO_KINDS.find((kind) => kind.days)!.days!;
@@ -160,7 +160,7 @@ describe('the ready orders of a shop', () => {
   const DRIVERS = 3;
 
   it.each(FORTNIGHT)(
-    'gives one driver five notes of %s and one five of the next day, each with an urgent one and one with no point, all written and given the evening before',
+    'gives one driver five notes of %s and one five of the next day, an urgent one today alone and one with no point in each, all written and given the evening before',
     (today) => {
       const plan = planDays(today, DAYS, CUSTOMERS, PRODUCTS, REASONS);
       const ready = readyOrders(today, DAYS, plan, PRODUCTS, DRIVERS);
@@ -172,7 +172,7 @@ describe('the ready orders of a shop', () => {
         const notes = ready.filter((one) => one.sentFor === day && !one.carrier);
         expect(notes).toHaveLength(5);
         expect(new Set(notes.map((one) => one.driver)).size).toBe(1);
-        expect(notes.filter((one) => one.urgent)).toHaveLength(1);
+        expect(notes.filter((one) => one.urgent)).toHaveLength(day === today ? 1 : 0);
         expect(notes.filter((one) => one.customer === DAYS.ready!.customer.code)).toHaveLength(1);
       }
       for (const one of ready) {
@@ -389,8 +389,46 @@ describe('the month of the sportswear shop', () => {
       for (const line of order.lines) expect([10, 20, 30, 50, 100]).toContain(line.quantity);
       expect(order.noteExtra).toEqual({ parcels: Math.ceil(pieces / 60) });
       expect(order.promised).toBe(order.sentFor);
+      if (order.urgent) expect(order.sentFor).toBe(addDays(order.day, 1));
     }
   });
+
+  it.each(MONTHS)(
+    'sends one customer’s notes of a day with one driver, and a second try at another minute, of $today',
+    ({ today, plan }) => {
+      const ready = readyOrders(today, WHOLE, plan, GOODS, 3);
+      const sent = asSent(plan, ready);
+      const drivers = new Map<string, Set<number>>();
+      for (const order of sent) {
+        if (order.cancelled || order.carrier) continue;
+        const days = order.late ? [order.sentFor] : [order.sentFor, vietnamDay(order.delivered)];
+        for (const day of days) {
+          const key = `${order.customer} ${day}`;
+          drivers.set(key, (drivers.get(key) ?? new Set()).add(Math.floor(order.driver * 3)));
+        }
+      }
+      for (const [key, of] of drivers) expect(of.size, key).toBe(1);
+      // the ready ones keep their one driver a day
+      expect(sent.slice(plan.length)).toEqual(ready);
+      // nothing but who drives, and when a second try delivers, differs
+      const rest = ({ driver: _driver, delivered: _at, ...order }: PlannedOrder) => order;
+      expect(sent.map(rest)).toEqual([...plan, ...ready].map(rest));
+      const clock = (at: number) => (at - vietnamAt(vietnamDay(at), '00:00')) / 60_000;
+      for (const [at, order] of sent.entries()) {
+        const before = [...plan, ...ready][at];
+        if (!order.failed) expect(order.delivered).toBe(before.delivered);
+        else {
+          expect(vietnamDay(order.delivered)).toBe(order.failed.sentFor);
+          expect(Math.abs(clock(order.delivered) - clock(order.failed.at))).toBeGreaterThanOrEqual(
+            30,
+          );
+          expect(order.delivered).toBeGreaterThan(order.failed.again);
+          expect(clock(order.delivered)).toBeGreaterThanOrEqual(9 * 60);
+          expect(clock(order.delivered)).toBeLessThanOrEqual(17 * 60 + 30);
+        }
+      }
+    },
+  );
 
   it('takes anyone where no buyer is left, and any product where fewer are sold than asked', () => {
     const few = planDays(
@@ -427,8 +465,9 @@ describe('an entry without the new parts', () => {
     const plan = planDays('2026-12-28', before, CUSTOMERS, PRODUCTS, REASONS, PLACED);
 
     expect(hash(plan)).toBe('4b2e826c8df671c53a4e1da86ea58e77d8e21cd3896c9bebb8a62a7c20d43c53');
+    // moved once since: the next day's ready list holds no urgent order (12-28)
     expect(hash(readyOrders('2026-12-28', before, plan, PRODUCTS, 3))).toBe(
-      '9492deeebaff4dac5be2b1f631f2f23043ff6fb9eab4fbabbbce0d4cf515e060',
+      '70c11258e2ba640d69fc19a24b62f12833eaf21e4e4dbfcf58f14009b3a0caee',
     );
     // the first eight customers order more often than the rest
     expect(part(plan, (order) => order.customer <= 'KH-008')).toBeGreaterThan(0.3);

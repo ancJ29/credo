@@ -99,6 +99,8 @@ export function useLineRow(prices = true) {
     more: {
       moved?: number;
       note?: string;
+      /** Said under the line's picks: what was delivered of it and what is left. */
+      after?: string | undefined;
       act?: () => void;
       code?: string;
       to?: string | undefined;
@@ -129,6 +131,7 @@ export function useLineRow(prices = true) {
       (!prices || more.moved === undefined
         ? undefined
         : t('orders.priceMoved', { price: priceOf(more.moved, i18n.language) })),
+    after: more.after,
     act: more.act && {
       words: t('orders.remove'),
       label: t('orders.removeLine', { name: line.name }),
@@ -186,7 +189,7 @@ export function LinesTable({
       lines={lines.slice(0, first.shown).map((line) =>
         lineRow(line, {
           code: codes?.('products', { id: line.productId, code: line.code }),
-          note: notes?.get(line.productId),
+          after: notes?.get(line.productId),
           to: productTo?.(line.productId),
         }),
       )}
@@ -336,6 +339,7 @@ export const hasParts = (order: Order) => (order.delivered?.length ?? 0) > 0;
 export function useDeliveredNotes(order: Order) {
   const { t, i18n } = useTranslation();
   const rest = new Map(restOf(order).map(({ productId, picks }) => [productId, picks]));
+  const ordered = new Map(order.lines.map(({ productId, picks }) => [productId, picks?.cells]));
   return new Map(
     [...deliveredOf(order)].map(([productId, { done, all, unit }]) => {
       const said = t('orders.deliveredOf', {
@@ -345,7 +349,7 @@ export function useDeliveredNotes(order: Order) {
       });
       const left = rest.get(productId);
       if (!left) return [productId, said];
-      const cells = picksShown(left, i18n.language as Language).join(' · ');
+      const cells = picksShown(left, i18n.language as Language, ordered.get(productId)).join(' · ');
       return [productId, `${said}\n${t('orders.pickLeft', { cells })}`];
     }),
   );

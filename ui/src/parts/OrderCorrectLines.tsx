@@ -16,6 +16,7 @@ import { numberOf, plainNumberOf, quantityOf } from '../number';
 import type { PageProps } from '../page';
 import type { useShownInHand } from '../useShownInHand';
 import { NothingPicked } from './NothingPicked';
+import pickClasses from '../components/atoms/pickLines.module.css';
 import classes from './OrderCorrect.module.css';
 import type { Lines } from './orderFormState';
 import { QuantityBox } from './QuantityBox';
@@ -92,12 +93,16 @@ export function OrderCorrectLines({
               <Group align="flex-start" wrap="nowrap" gap="sm">
                 <Stack gap={0} className={classes.picked}>
                   {name}
-                  <Text>
+                  <Text {...TYPE.caption}>
                     {typed.kind === 'quantity' && numberOf(typed.value, language)}{' '}
                     {productOf(row.productId)?.unit}
                   </Text>
                   {picks &&
-                    picksShown(picks, language).map((text) => <Text key={text}>{text}</Text>)}
+                    picksShown(picks, language).map((text) => (
+                      <Text key={text} className={pickClasses.line}>
+                        {text}
+                      </Text>
+                    ))}
                 </Stack>
                 <Stack gap={0} align="flex-end">
                   {grid && (
