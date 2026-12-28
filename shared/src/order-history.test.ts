@@ -559,4 +559,19 @@ describe('One delivery’s part of its order’s history', () => {
     expect(said(entries, 'd1')).toEqual(['order.status>request', 'order.send']);
     expect(said(entries, 'd2')).toEqual(['order.send']);
   });
+
+  it('keeps the live delivery through a confirm that gave none', () => {
+    const confirmed = at(2, {
+      action: 'order.confirm',
+      memo: {
+        by: 'Tuấn',
+        after: { state: 'confirmed' },
+        outcome: 'saved',
+        moved: [{ kind: 'request', to: 'ready', rule: 'r' }],
+      },
+    });
+    const entries = [gives(1, 'order.send', 'd1'), confirmed];
+
+    expect(said(entries, 'd1')).toEqual(['order.confirm>request', 'order.send']);
+  });
 });

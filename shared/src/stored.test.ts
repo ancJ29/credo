@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import * as everything from './index';
-import { customerSchema, storedCustomersSchema } from './lists';
+import { CUSTOMER_KIND, customerSchema, storedCustomersSchema } from './lists';
 import { ORDER_KIND, orderSchema, storedOrdersSchema } from './orders';
 import { newestOf } from './schema-forms';
 import { employeeSchema } from './staff';
@@ -25,7 +25,17 @@ describe('storedOf', () => {
       later: 1,
       records: [{ v: 'v1', later: 2, record: { ...customer, later: 3 } }],
     };
-    expect(storedOf(storedCustomersSchema).parse(list)).toEqual(list);
+    // a customer read back takes its newest form, and the unknown fields stay
+    expect(storedOf(storedCustomersSchema).parse(list)).toEqual({
+      later: 1,
+      records: [
+        {
+          v: 'v1',
+          later: 2,
+          record: { ...customer, later: 3, schemaVersion: newestOf(CUSTOMER_KIND) },
+        },
+      ],
+    });
 
     const line = {
       productId: 'p1',
@@ -51,8 +61,14 @@ describe('storedOf', () => {
     };
     expect(storedOf(orderSchema).parse(order)).toEqual(order);
     // a record with no form is read as the first and stamped with the kind's newest, the rest kept
+    const stamped = {
+      ...order,
+      // the customer the order holds takes its own kind's newest form
+      customer: { ...customer, schemaVersion: newestOf(CUSTOMER_KIND) },
+      schemaVersion: newestOf(ORDER_KIND),
+    };
     expect(storedOf(storedOrdersSchema).parse({ records: [{ v: 'v', record: order }] })).toEqual({
-      records: [{ v: 'v', record: { ...order, schemaVersion: newestOf(ORDER_KIND) } }],
+      records: [{ v: 'v', record: stamped }],
     });
 
     const person = {
