@@ -215,23 +215,41 @@ describe('what a person chose or typed on an order stays when the window’s wid
     expect(quantityBox().value).toBe('7');
   });
 
-  it('keeps a product name typed and not chosen through a phone’s width and back, and does not take the box’s first emptying for the person’s', async () => {
+  it('keeps the line, the customer, the note and the days through a phone’s width and back, and gives the product box back empty of a half-typed name', async () => {
     atWidth('wide');
     openApp(at(draft), { as: LAN, language: 'vi', plain: true });
-    const productBox = () =>
-      screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product });
-    await user.type(await screen.findByRole('combobox', { name: words.orders.product }), 'zzz');
-    expect(productBox().value).toBe('zzz');
+    const added = DEMO_PRODUCTS.find(
+      (one) => !draft.lines.some((line) => line.productId === one.id),
+    )!;
+    const box = (name: string) => screen.getByRole<HTMLInputElement>('combobox', { name });
+    const noteBox = () =>
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.orders.note });
+    const dayOf = (name: string) =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${name}`) });
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.orders.product }),
+      named(added.name),
+    );
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    await user.type(noteBox(), 'giao buổi sáng');
+    typeDay(dayOf(words.orders.deliverOn), tomorrow);
+    const customer = box(words.orders.customer).value;
+    expect(customer).not.toBe('');
+    await user.type(box(words.orders.product), 'zzz');
 
     turnTo('phone');
-    expect(screen.getByRole('button', { name: words.person.stopEdit })).toBeTruthy();
+    // a phone's box is pressed, never typed, so it holds no name: the half-typed search word is no typed work
     turnTo('wide');
 
-    expect(productBox().value).toBe('zzz');
-    // still the person's text: the name is refused, so a draft is not saved with it
+    expect(box(words.orders.product).value).toBe('');
+    expect(screen.getAllByText(added.name, { exact: false }).length).toBeGreaterThan(0);
+    expect(box(words.orders.customer).value).toBe(customer);
+    expect(noteBox().value).toContain('giao buổi sáng');
+    expect(dayOf(words.orders.deliverOn).value).toBe(boxDay(tomorrow));
     expect(
       screen.getByRole('button', { name: words.orders.saveDraft }).hasAttribute('disabled'),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('opens the confirm’s dialog at a phone’s width with the driver and the day chosen wide', async () => {

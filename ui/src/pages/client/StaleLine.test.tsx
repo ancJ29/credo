@@ -42,6 +42,8 @@ describe('a page whose re-read failed says so under its head', () => {
     vi.useRealTimers();
   });
   it('the driver’s list and request: a first read draws no line, a check that fails draws it over what was held, on both', async () => {
+    // a tablet: the list's panel there leads to the page
+    atWidth('rows');
     openApp('/my-deliveries', {
       as: TUNG,
       override: (spied, original) => failsAfterFirst(spied, original, 'deliveriesCopy', MADE_DAYS),

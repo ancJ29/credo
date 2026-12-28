@@ -63,7 +63,12 @@ describe('a draft’s edit typed at a computer’s width, the page loaded again'
       },
       SLOW,
     );
-    await user.click(within(asked).getByRole('button', { name: words.orders.letGo }));
+    // "Hủy" keeps it
+    await user.click(within(asked).getByRole('button', { name: words.parts.cancel }));
+    expect(kv.held.size).toBe(1);
+    await user.click(screen.getByRole('button', { name: words.orders.letGo }));
+    const again = await screen.findByRole('dialog', {}, SLOW);
+    await user.click(within(again).getByRole('button', { name: words.orders.letGo }));
     await waitFor(async () => expect((await noteBox()).value).toBe(draft.note ?? ''), SLOW);
     expect(kv.held.size).toBe(0);
   });

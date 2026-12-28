@@ -270,4 +270,40 @@ describe('a note given to another driver', () => {
     // the photo is still held: nothing the office did takes it off the phone
     expect(heldStore.held.size).toBe(1);
   });
+
+  it('is read again at once as a press of theirs is refused, and then says whose it is', async () => {
+    let taken = false;
+    openApp(at(waiting), {
+      as: 'EMP-0005',
+      override: (spied, original) => {
+        spied.getConfig.mockImplementation(async () => {
+          const read = await original.getConfig();
+          return { ...read, config: { ...read.config, changeDriver: true } };
+        });
+        // the office gives the note away while the press is on its way: the next read of its day says so
+        const given = (request: typeof waiting) =>
+          taken && request.id === waiting.id
+            ? { ...request, driver: { ...request.driver, id: demoId(999), code: 'EMP-0099' } }
+            : request;
+        changeRequests(
+          spied,
+          {
+            ...original,
+            deliveriesCopy: (day, version) => original.deliveriesCopy(day, taken ? '' : version),
+          },
+          given,
+        );
+        spied.failDelivery.mockImplementation(() => {
+          taken = true;
+          return Promise.reject(new ApiError(403, true, null, null));
+        });
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: words.myDeliveries.fail }));
+    await userEvent.click(screen.getAllByRole('radio')[0]);
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.failMain }));
+
+    expect(await screen.findByText(words.driverChange.otherDriver)).toBeTruthy();
+    expect(screen.queryByText(waiting.customer.name)).toBeNull();
+  });
 });
