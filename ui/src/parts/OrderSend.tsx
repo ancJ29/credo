@@ -29,6 +29,7 @@ import { Box, Group, Input, Radio, Stack, Text, Textarea, TextInput } from '@man
 import { IconCalendar, IconMapPin, IconPencil, IconUser } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { oneLineBox } from '../oneLineBox';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { MapLink } from '../components/atoms/MapLink';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
@@ -416,13 +417,12 @@ function PlaceBoxes({
   const valueOf = (key: string) => (key === '' ? 'own' : key);
   const boxes = (
     <Stack gap="sm" w="100%">
-      <TextInput
+      <Textarea
         aria-label={t('orders.placeText')}
         placeholder={t('orders.placeTyped')}
         autoComplete="off"
         maxLength={ADDRESS_MAX}
-        value={places.text}
-        onChange={(event) => places.onText(event.currentTarget.value)}
+        {...oneLineBox(places.text, places.onText)}
       />
       <PinPlace
         on={places.pinOn}

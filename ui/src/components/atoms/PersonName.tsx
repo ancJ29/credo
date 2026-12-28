@@ -59,18 +59,20 @@ export function NamedIn({
   name,
   to,
   quiet,
+  onClick,
 }: {
   sentence: string;
   name: string;
   to?: string | undefined;
   quiet?: boolean;
+  onClick?: (() => void) | undefined;
 }) {
   const [before = '', ...rest] = sentence.split(NAME_MARK);
   if (quiet && to === undefined) return <>{[before, ...rest].join(name)}</>;
   return (
     <>
       {before}
-      <PersonName name={name} to={to} quiet={quiet} />
+      <PersonName name={name} to={to} quiet={quiet} onClick={onClick} />
       {rest.join(NAME_MARK)}
     </>
   );

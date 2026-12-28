@@ -399,6 +399,7 @@ export function OrdersPage(page: PageProps) {
       )}
       {quick.shown && (
         <OrderSheet
+          page={page}
           user={page.user}
           codes={codes}
           prices={prices}

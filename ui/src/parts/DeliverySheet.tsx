@@ -1,13 +1,13 @@
 import type { DeliveryRequest, FlowColour, FlowIcon, Language } from '@credo/shared';
-import { isWalkIn, phoneShown } from '@credo/shared';
+import { isWalkIn } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet } from '../components/organisms/Sheet';
 import { dayOf, minuteOf, shownDay } from '../day';
-import { textIn } from '../listSheet';
 import { customerCodeNow, type CodesNow } from '../codeNow';
 import { Tag } from '../components/atoms/Tag';
-import { addressWithMap, LinesTable } from './OrderParts';
+import { customerFields } from './customerFields';
+import { LinesTable } from './OrderParts';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
 import { ownSection } from './ownFields';
@@ -52,7 +52,6 @@ export function DeliverySheet({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const { customer, deliveredAt } = request;
-  const phone = textIn(customer.extra['phone']);
   /** A field's value: the words, or with a page to go to their link, which closes the view. */
   const linked = (name: string, to: string | undefined) =>
     to === undefined ? name : <PersonName quiet name={name} to={to} onClick={onClose} />;
@@ -109,11 +108,7 @@ export function DeliverySheet({
         },
         {
           title: t('orders.customer'),
-          fields: [
-            { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
-            { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
-            { label: t('lists.columns.address'), value: addressWithMap(customer) },
-          ],
+          fields: customerFields(t, customerCodeNow(codes, customer), customer),
         },
         ...noteSources(fields, request).flatMap((source) =>
           ownSection(

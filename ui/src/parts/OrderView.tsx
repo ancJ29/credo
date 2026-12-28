@@ -8,7 +8,7 @@ import { useMoney } from '../number';
 import {
   LinesTable,
   hasParts,
-  noRequestOf,
+  NoRequest,
   useDeliveredNotes,
   movedOf,
   useLineHeadings,
@@ -154,7 +154,7 @@ export function OrderView({
   const prices = seesPrices(viewer.user);
   const productTo = (id: string) => productPathFor(viewer.user, id);
   const notes = useDeliveredNotes(order);
-  const none = noRequestOf(t, order);
+  const none = <NoRequest page={viewer} order={order} />;
   // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does; with none, its "not chosen" word.
   // Where the company counts what it owes, the day of a note since lost is the last one said, and it is the one shown.
   const said = viewer.owedLate ? owedDayOf(order) : order.deliverOn;

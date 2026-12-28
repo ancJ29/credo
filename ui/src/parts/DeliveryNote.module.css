@@ -9,9 +9,18 @@
   min-width: 0;
 }
 
-/* The day and the driver side by side, one over the other only where the width cannot hold both (a phone's largest text). */
+/* The day and the driver side by side, the day as wide as what it holds and the driver the rest; one over the other only where the two do not fit. */
 .pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--mantine-spacing-md);
+}
+
+.pair > * {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.pair > :last-child {
+  flex-grow: 1;
 }

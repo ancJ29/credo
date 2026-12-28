@@ -23,6 +23,8 @@ export type RowAct = {
   main?: boolean;
   /** Stays open while the other presses are held (it saves nothing of the record). */
   open?: boolean;
+  /** Moves the record nowhere (the urgent mark): in the arranged row it stands after every press that does. */
+  aside?: boolean;
   onPress: () => void;
 };
 
@@ -93,6 +95,7 @@ export function MoveRow({
       actIcon={icon}
       icon={symbol}
       busy={busy}
+      tall={arranged}
       disabled={open === true ? undefined : disabled}
       onClick={onPress}
     >
@@ -117,7 +120,7 @@ export function MoveRow({
         {under}
       </Stack>
     );
-  // The order page's row, in the fixed order: the next step (filled), the plain press, the other moves and presses (outlined), the take-away.
+  // The order page's row, in the fixed order: the next step (filled), the plain press, the other moves and presses (outlined), what moves nothing, the take-away. Every press is one size.
   const filled = acts.find((act) => act.main === true);
   const next =
     main !== undefined
@@ -125,18 +128,24 @@ export function MoveRow({
       : filled !== undefined
         ? { ...own(filled, 'main'), key: 'main', symbol: undefined }
         : undefined;
-  const shown = acts.filter((act) => act !== filled || main !== undefined);
+  const rowed = acts.filter((act) => act !== filled || main !== undefined);
+  const shown = rowed.filter((act) => act.aside !== true);
   const all = [
     ...(next === undefined ? [] : [next]),
     ...shown.filter((act) => act.colour === undefined).map((act) => own(act, 'plain')),
     ...offered,
     ...shown.filter((act) => act.colour !== undefined).map((act) => own(act, 'other')),
+    ...rowed.filter((act) => act.aside === true).map((act) => own(act, 'plain')),
     ...taken,
   ];
   let buttons: ReactNode;
   if (stacked) {
     // Row 1: the main beside the plain press, each as wide as its words (never cut), the two sharing the line when they fit and one a line when they do not; the rest in rows of two (halves where the words allow), a lone one the whole width.
-    const first = all.filter((press) => press.meaning !== 'other').slice(0, 2);
+    // What moves nothing is not drawn up beside the main one, past a move still below it.
+    const outlined = all.some((press) => press.meaning === 'other' && press.key !== 'take');
+    const first = all
+      .filter((press) => press.meaning !== 'other' && !(outlined && press.aside === true))
+      .slice(0, 2);
     const rest = all.filter((press) => !first.includes(press));
     const rows = [
       ...(first.length > 0 ? [first] : []),
@@ -198,5 +207,6 @@ type Press = {
   icon?: FlowIcon | undefined;
   symbol?: ReactNode;
   open?: boolean;
+  aside?: boolean;
   onPress: () => void;
 };

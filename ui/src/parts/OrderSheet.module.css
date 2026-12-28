@@ -1,0 +1,5 @@
+/* The delivery's line breaks between its parts, never inside one that fits a line. */
+.part {
+  display: inline-block;
+  max-width: 100%;
+}

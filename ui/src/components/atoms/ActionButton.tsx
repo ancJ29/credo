@@ -27,6 +27,13 @@ const LOOKS = {
   quietDanger: { variant: 'subtle', color: TONES.danger },
 } as const;
 
+/** A status button's height, words and corners; `field` is the page's main one on a phone. */
+const statusSize = (field: boolean) => ({
+  '--button-height': field ? scaledPx(SIZES.field) : PRESS,
+  '--button-fz': scaledPx(15),
+  '--button-radius': '10px',
+});
+
 /**
  * The button of an act that moves a record to a status, drawn from that status's one colour name (the badge's too):
  * `filled` (the status's `solid` as ground, white words, pressed `hover`), `outline` (a white ground, `solid` words and
@@ -109,10 +116,8 @@ export function StatusButton({
   const shared = {
     classNames: { root: classes.root },
     style: {
-      '--button-height': phone && main === true ? scaledPx(SIZES.field) : PRESS,
+      ...statusSize(phone && main === true),
       '--button-padding-x': scaledPx(phone ? 12 : 16),
-      '--button-fz': scaledPx(15),
-      '--button-radius': '10px',
       '--button-bg': look.bg,
       '--button-hover': look.hover,
       '--button-color': look.text,
@@ -168,6 +173,7 @@ export function ActionButton({
   actIcon,
   opens,
   expanded,
+  tall,
 }: {
   meaning: 'main' | 'other' | 'quiet' | 'danger' | 'quietDanger' | 'plain';
   children: string;
@@ -187,8 +193,11 @@ export function ActionButton({
   opens?: 'dialog';
   /** That what its press opens is open now, which a screen reader is told; for the looks that are not a status's. */
   expanded?: boolean;
+  /** A main or another with no colour at a status button's size, for a row where the two stand together. */
+  tall?: boolean;
 }) {
   const sized = useSizedIcon();
+  const phone = useMatches(null, PHONE_QUERY);
   const inRowOnPhone = useContext(InRowOnPhone);
   const full = wide || inRowOnPhone;
   // `visibleFrom`: the width from which it is drawn, decided by the stylesheet (Mantine's break), so a narrower screen never shows it.
@@ -220,9 +229,12 @@ export function ActionButton({
   const shared = {
     ...LOOKS[meaning],
     size: 'sm',
-    fw: WEIGHTS.emphasis,
+    fw: tall ? 600 : WEIGHTS.emphasis,
     fullWidth: full,
-    style: { width: full ? '100%' : 'fit-content' },
+    style: {
+      ...(tall ? statusSize(phone && meaning === 'main') : {}),
+      width: full ? '100%' : 'fit-content',
+    } as CSSProperties,
     loading: busy,
     disabled,
     leftSection: sized(icon),

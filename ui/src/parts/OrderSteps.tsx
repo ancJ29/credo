@@ -316,7 +316,13 @@ export function OrderStatusRow({
     });
   }
   if (urgent !== undefined) {
-    acts.push({ key: 'urgent', word: urgent.word, symbol: urgent.icon, onPress: urgent.onPress });
+    acts.push({
+      key: 'urgent',
+      word: urgent.word,
+      symbol: urgent.icon,
+      aside: true,
+      onPress: urgent.onPress,
+    });
   }
   if (lone !== undefined) {
     acts.push({
@@ -324,6 +330,7 @@ export function OrderStatusRow({
       word: lone.label,
       symbol: lone.icon,
       open: true,
+      aside: true,
       onPress: lone.onClick,
     });
   }
