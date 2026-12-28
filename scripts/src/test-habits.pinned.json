@@ -71,7 +71,6 @@
     "ui/src/pages/client/ListImportPage.test.tsx": 2,
     "ui/src/pages/client/ListPage.test.tsx": 1,
     "ui/src/pages/client/MyDeliveries.test.tsx": 1,
-    "ui/src/pages/client/MyDeliveriesFit.test.tsx": 1,
     "ui/src/pages/client/OrderBoxes.test.tsx": 1,
     "ui/src/pages/client/OrderPhone.test.tsx": 1,
     "ui/src/pages/client/OrderPicture.test.tsx": 2,
