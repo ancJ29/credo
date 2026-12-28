@@ -1,6 +1,6 @@
 import { addDays, madeOn } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
@@ -133,5 +133,52 @@ describe('a draft followed as it moves under its form', () => {
       () => expect(screen.queryByText(words.orders.confirmedMeanwhile)).toBeNull(),
       SLOW,
     );
+  });
+
+  it('says the company’s own field another changed, keeps what was typed in it, and a phone’s folded draft says what it holds', async () => {
+    const field = {
+      key: 'po',
+      label: { vi: 'Số PO', en: 'PO' },
+      kind: 'text' as const,
+      options: [],
+      inList: false,
+    };
+    atWidth('wide');
+    let real!: Api;
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      plain: true,
+      override: (spied, original) => {
+        real = original;
+        spied.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          if (read.changed) read.data.orders = [field];
+          return read;
+        });
+      },
+    });
+    const box = () => screen.findByRole<HTMLInputElement>('textbox', { name: /^Số PO/ }, SLOW);
+    await user.type(await box(), 'của tôi');
+    const read = await real.ordersCopy(madeOn(draft.id)!, '');
+    const held = read.changed && read.data.records.find(({ record }) => record.id === draft.id);
+    if (!held) throw new Error('the draft is not on its day');
+    await real.saveOrder(draft.id, {
+      version: held.v,
+      customerId: (held.record.customer as { id: string }).id,
+      lines: held.record.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: { po: 'của họ' },
+    });
+    await user.click(save());
+    const text = `${words.orders.movedPart
+      .replace('{{part}}', 'Số PO')
+      .replace('{{was}}', words.orders.movedNone)
+      .replace('{{now}}', 'của họ')}. ${words.orders.movedYours.replace('{{mine}}', 'của tôi')}`;
+    expect(await screen.findByText(text, {}, SLOW)).toBeTruthy();
+    expect((await box()).value).toBe('của tôi');
+
+    act(() => atWidth('phone'));
+    const folded = screen.getByText(words.own.title).closest('[role="button"], button');
+    expect(folded?.textContent).toContain('của tôi');
   });
 });
