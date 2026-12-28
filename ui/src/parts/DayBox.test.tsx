@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { typeDay } from '../../tests/typeDay';
@@ -107,6 +107,18 @@ describe('the date box on a phone', () => {
     act(words.parts.done);
     expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-10-12');
     expect(press().textContent).toBe('12/10/2026');
+  });
+
+  it('is closed by Escape with nothing changed', async () => {
+    const onChange = vi.fn();
+    draw(<DayBox label="Ngày" value="2026-10-10" onChange={onChange} />, 'vi');
+    fireEvent.click(press());
+    await onTheWheels('12');
+    fireEvent.keyDown(window, { key: 'a' });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('keeps a named day at its press, the day it names by today', async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  weekdayDay,
   DAY_FORMAT,
   dayOf,
   localToday,
@@ -78,6 +79,13 @@ describe('a day typed into a date box', () => {
   it('is no day when it is not a real one', () => {
     expect(readDay('30/02/2026')).toBeNull();
     expect(readDay('2026-10-29')).toBeNull();
+  });
+});
+
+describe('a day with its weekday', () => {
+  it('names the weekday before the day, in each language', () => {
+    expect(weekdayDay('2026-12-28', 'vi')).toBe('Thứ Hai, 28/12/2026');
+    expect(weekdayDay('2026-12-28', 'en')).toBe('Monday, 28 Dec 2026');
   });
 });
 

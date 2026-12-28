@@ -5,7 +5,16 @@ import { describe, expect, it } from 'vitest';
 import type { FlowStep } from './flowView';
 import i18next from 'i18next';
 import { DICTIONARIES } from './i18n';
-import { blocked, pressPeople, pressWords, stepAsk, stepsOfPerson, whoCounted } from './whoPresses';
+import {
+  blocked,
+  pressPeople,
+  pressWords,
+  stepAsk,
+  stepsOfPerson,
+  sameAsDelivered,
+  whoCounted,
+  whoSaid,
+} from './whoPresses';
 
 const step = (over: Partial<FlowStep> = {}): FlowStep => ({
   key: 'x',
@@ -180,5 +189,49 @@ describe('who a list names that cannot press, on the sportswear shop', () => {
         .every(({ sees }) => sees),
     ).toBe(true);
     expect(blocked(list, staff, left)).toHaveLength(3);
+  });
+});
+
+describe('a step’s line of who may press', () => {
+  it('names the departments and people, those left out after them; the owner where nobody is left', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'en', resources: { en: { translation: DICTIONARIES.en } } });
+    const unit = { id: 'd', name: 'Kho' };
+    const worker = (id: string, name: string, archived = false) => ({
+      employee: { id, name, archived, department: unit },
+    });
+    const staff = {
+      setup: { departments: [unit], positions: [], extra: {} },
+      people: [worker('a', 'An'), worker('b', 'Bình'), worker('c', 'Cường', true)],
+    } as unknown as Parameters<typeof whoSaid>[1];
+    const said = (list: Parameters<typeof whoSaid>[0]) => whoSaid(list, staff, i18n.t, 'all');
+
+    expect(said(undefined)).toEqual({ who: 'all', nobodyLeft: false });
+    expect(said({ departments: ['d'], people: [], without: [] })).toEqual({
+      who: 'Kho',
+      nobodyLeft: false,
+    });
+    // a person left out is named after the department; a person locked is in neither
+    expect(said({ departments: ['d'], people: [], without: ['b', 'c'] }).who).toBe(
+      `Kho, ${DICTIONARIES.en.flow.who.without.replace('{{names}}', 'Bình')}`,
+    );
+    const owner = DICTIONARIES.en.flow.who.owner;
+    expect(said({ departments: [], people: ['c'], without: [] })).toEqual({
+      who: owner,
+      nobodyLeft: true,
+    });
+    expect(said({ departments: [], people: [], without: [] })).toEqual({
+      who: owner,
+      nobodyLeft: false,
+    });
+  });
+
+  it('says the order’s own end is read alike with the driver’s report only where their buttons bear one name', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'en', resources: { en: { translation: DICTIONARIES.en } } });
+    const read = { t: i18n.t, language: 'en' as const };
+    const plain = DICTIONARIES.en.flow.button.request.deliver;
+    expect(sameAsDelivered(DEFAULT_FLOW, plain, read)).toBe(true);
+    expect(sameAsDelivered(DEFAULT_FLOW, 'Handed over', read)).toBe(false);
   });
 });
