@@ -884,6 +884,7 @@ export const vi: Dictionary = {
     change: 'Sửa vị trí ghim',
     title: 'Ghim vị trí',
     found: 'Kéo bản đồ để ghim đúng cửa.',
+    streetOnly: 'Chỉ tìm thấy đường, chưa thấy số nhà. Kéo bản đồ đến đúng cửa.',
     notFound: 'Không tìm thấy địa chỉ này. Kéo bản đồ đến đúng nơi.',
     noMap: 'Không mở được bản đồ. Địa chỉ vẫn lưu được.',
     noMapRetry: 'Không mở được bản đồ. Hãy thử lại.',

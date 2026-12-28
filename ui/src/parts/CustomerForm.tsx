@@ -308,7 +308,13 @@ export function CustomerForm({
             {...oneLineBox(address, setAddress)}
           />
           <PinPlace on={pinOn} address={address} pin={pin} onPin={setPin} />
-          <MapBox value={mapUrl} onChange={setMapUrl} tried={tried} alone={urlAlone} />
+          <MapBox
+            value={mapUrl}
+            onChange={setMapUrl}
+            tried={tried}
+            alone={urlAlone}
+            pins={{ on: pinOn, address, pin, onPin: setPin }}
+          />
           {book.map((place) => (
             <Stack key={place.id} gap="xs">
               <Textarea
@@ -327,6 +333,12 @@ export function CustomerForm({
                 onChange={(value) => changeBook(place.id, { mapUrl: value })}
                 tried={tried}
                 alone={placeAlone(place)}
+                pins={{
+                  on: pinOn,
+                  address: place.address,
+                  pin: place.pin,
+                  onPin: (next) => changeBook(place.id, { pin: next }),
+                }}
               />
               {usualPlaces && (
                 <TickList

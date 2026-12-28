@@ -527,6 +527,10 @@ the words the box shows.
   day: a value no allowed day holds is paler, and the other wheels move to hold the one chosen. An empty birth date opens
   thirty years back. A range is two steps, "Từ ngày" with "Tiếp" (the given presets above the wheels), then "Đến ngày" with
   "Xong" and "Quay lại". From 768 the boxes are typed and picked on the calendar.
+- **The pin's window says how sure the lookup is** (2026-12-28), and what it found stands in grey under the address, in the
+  map's own words. The house number found: "Kéo bản đồ để ghim đúng cửa.", "Xong" open. The street alone, or several doors
+  far apart: "Chỉ tìm thấy đường, chưa thấy số nhà. Kéo bản đồ đến đúng cửa.". Nothing: the map opens near the area written.
+  In the last two "Xong" waits until the map is moved. A Google Maps link that holds its place pins the address typed.
 - **A box of a list on a phone is pressed and opens a bottom sheet** headed by the box's label (`PickBox`, `PicksBox`,
   `RecordPicker`, drawn by `ui/src/parts/PickSheet.tsx`; 2026-12-28: "on mobile, I think it's more user-friendly to use
   drawer as selector"). The box looks as before, its ✕ emptying it without opening, and says its label and its value. The

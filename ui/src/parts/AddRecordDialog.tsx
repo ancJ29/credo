@@ -154,6 +154,7 @@ function CustomerBoxes({ form, change, tried, pinOn, pin, onPin, onPinWindow }: 
         onChange={(mapUrl) => change({ mapUrl })}
         tried={tried}
         alone={linkAlone(form.address, form.mapUrl)}
+        pins={{ on: pinOn, address: form.address, pin, onPin }}
       />
     </>
   );

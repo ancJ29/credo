@@ -1,18 +1,30 @@
-import { mapUrlIsValid } from '@credo/shared';
+import { mapUrlIsValid, type Pin, type Point } from '@credo/shared';
 import { TextInput } from '@mantine/core';
 import { IconMapPin, IconPlus } from '@tabler/icons-react';
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ICON_SIZES } from '../design-system/tokens';
+import { linkOfNumbers, pointInLink } from '../linkPoint';
+import type { PinOn } from '../pin';
 
-/** The box a place's Google Maps link is pasted in, behind a small button with a plus and the box's name until a link is there or the button is pressed (the focus then goes to the box): empty is none, a link that is not Google Maps' is refused under the box once a save was tried, and so is a link typed beside no address (`alone`, `linkAlone`), which would not be kept. */
+/** The pin beside the address a link goes with. */
+type Pins = {
+  /** None where the company pins nothing: a link then sets no pin. */
+  on: PinOn | undefined;
+  address: string;
+  pin: Pin | undefined;
+  onPin: (pin: Pin | undefined) => void;
+};
+
+/** The box a place's Google Maps link is pasted in, behind a small button with a plus and the box's name until a link is there or the button is pressed (the focus then goes to the box): empty is none, a link that is not Google Maps' is refused under the box once a save was tried, and so is a link typed beside no address (`alone`, `linkAlone`), which would not be kept. A link typed now that holds its place (`pointInLink`) pins the address typed, or the one typed after it, where the company pins (`pins`); two numbers copied off a map become the link to them. */
 export function MapBox({
   value,
   onChange,
   tried,
   alone = false,
   shown,
+  pins,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -22,10 +34,36 @@ export function MapBox({
   alone?: boolean;
   /** The box is always drawn, with this visible label and placeholder, and never behind that button. None: as before. */
   shown?: { label: string; placeholder: string };
+  pins?: Pins;
 }) {
   const { t } = useTranslation();
   const [pressed, setPressed] = useState(false);
   const box = useRef<HTMLInputElement>(null);
+  /** The person has written in the box: a link saved before moves no pin. */
+  const [written, setWritten] = useState(false);
+  /** The point this box last pinned. */
+  const put = useRef<Point>(undefined);
+  // after the draw, never in the box's own change: a form that holds both in one object would lose one of them
+  const follow = useEffectEvent(() => {
+    if (!written || !pins?.on) return;
+    const point = pointInLink(value);
+    const address = pins.address.trim();
+    if (point) {
+      if (address === '') return;
+      put.current = point;
+      pins.onPin({ ...point, address });
+    } else if (put.current) {
+      // the link this pin came from is gone, and the pin with it, unless it was moved since
+      if (pins.pin?.lat === put.current.lat && pins.pin.lng === put.current.lng)
+        pins.onPin(undefined);
+      put.current = undefined;
+    }
+  });
+  useEffect(() => follow(), [written, value, pins?.address]);
+  const write = (next: string) => {
+    setWritten(true);
+    onChange(next);
+  };
   if (shown === undefined && !pressed && value === '')
     return (
       <ActionButton
@@ -56,7 +94,15 @@ export function MapBox({
               ? t('places.needsAddress')
               : undefined
       }
-      onChange={(event) => onChange(event.currentTarget.value)}
+      onChange={(event) => {
+        const text = event.currentTarget.value;
+        // more than one character at once is a paste; numbers typed wait for the box to be left
+        write((text.length - value.length > 1 ? linkOfNumbers(text) : undefined) ?? text);
+      }}
+      onBlur={() => {
+        const link = linkOfNumbers(value);
+        if (link) write(link);
+      }}
     />
   );
 }

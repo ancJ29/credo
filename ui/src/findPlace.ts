@@ -1,42 +1,68 @@
 /**
  * The point of a written address: OpenStreetMap's public lookup (Nominatim), from the person's own browser. Its usage
  * policy (https://operations.osmfoundation.org/policies/nominatim/) is read before this lookup is changed, and met so:
- * by a person's own press alone and never while typing, at most two a press (the address, then its last parts alone
- * where it is not found); the address alone is sent, never a name or a phone; one
- * call a second, one at a time and an answer kept (`lookups.ts`); the page's origin identifies the application; the
- * map the answer is shown on carries the credit. The address of the service is this one constant, so a switch to
- * another, which the service may ask for, is this line and a release.
+ * by a person's own press alone and never while typing, at most three calls a press (the street and today's province;
+ * then the ward or district as written; then the whole address), stopping at the first sure answer; the address alone is
+ * sent, from its street on, never a name or a phone (`addressAsked.ts`); one call a second, one at a time and an answer
+ * kept (`lookups.ts`); the page's origin identifies the application; the map the answer is shown on carries the credit.
+ * The address of the service is this one constant, so a switch to another, which the service may ask for, is this line
+ * and a release.
  */
-import { type Point, pointOf } from '@credo/shared';
+import { addressAsked } from './addressAsked';
 import { type Ask, askNominatim } from './lookups';
 import type { Maps } from './page';
+import { doorsAt, type Found, type Hit, hitsIn, nearest, oneDoor } from './placeHits';
 
 /** Where the lookup goes. */
 const NOMINATIM_SEARCH = 'https://nominatim.openstreetmap.org/search';
 /** How far around the shop an answer is preferred, in degrees each way; a preference, never a bound. */
 const AROUND = 0.5;
 
-/** The point of the first answer, none where there is none (the lookup gives its degrees as text). */
-function foundIn(answer: unknown): Point | null {
-  const first = Object(Array.isArray(answer) ? answer[0] : undefined) as Record<string, unknown>;
-  const degrees = (text: unknown) =>
-    typeof text === 'string' && text.trim() !== '' ? Number(text) : undefined;
-  return pointOf({ lat: degrees(first['lat']), lng: degrees(first['lon']) }) ?? null;
-}
+const found = ({ point, words }: Hit, at: Found['at']): Found => ({ point, words, at });
 
-/** The lookup over a queue and a cache. */
-const findPlaceBy =
+/** The lookup over a queue and a cache. A door is said only where the answer holds the very number typed. */
+export const findPlaceBy =
   (ask: Ask): Maps['find'] =>
-  (address, near, language) => {
-    const words = address.trim().replace(/\s+/g, ' ');
+  async (address, near, language) => {
+    const asked = addressAsked(address);
+    if (!asked) return null;
     const around = near
       ? `&viewbox=${near.lng - AROUND},${near.lat + AROUND},${near.lng + AROUND},${near.lat - AROUND}`
       : '';
-    return ask(
-      `find:${language}:${around}:${words.toLowerCase()}`,
-      `${NOMINATIM_SEARCH}?format=jsonv2&limit=1&countrycodes=vn&accept-language=${language}${around}&q=${encodeURIComponent(words)}`,
-      foundIn,
-    );
+    // none where the call failed
+    const call = (words: string) =>
+      ask(
+        `find:${language}:${around}:${words.toLowerCase()}`,
+        `${NOMINATIM_SEARCH}?format=jsonv2&addressdetails=1&limit=5&countrycodes=vn&accept-language=${language}${around}&q=${encodeURIComponent(words)}`,
+        hitsIn,
+      );
+
+    const first = await call(asked.street);
+    // offline or refused: no more is asked
+    if (first === null) return null;
+    const doors = doorsAt(first, asked.number);
+    const sure = oneDoor(doors);
+    if (sure) return found(sure, 'door');
+
+    const area = asked.area === undefined ? undefined : (await call(asked.area))?.[0];
+    const chosen = area && nearest(doors, area.point);
+    if (chosen) return found(chosen, 'door');
+
+    let whole: readonly Hit[] = [];
+    // with no number typed no door can be sure, so the whole is asked only where nothing was found
+    if (asked.number !== undefined || first.length === 0) {
+      whole = (await call(asked.whole)) ?? [];
+      const more = doorsAt(whole, asked.number);
+      const door = oneDoor(more) ?? (area && nearest(more, area.point));
+      if (door) return found(door, 'door');
+    }
+
+    const hits = [...first, ...whole];
+    const streets = hits.filter((hit) => hit.street);
+    const street = area ? nearest(streets, area.point) : streets[0];
+    if (street) return found(street, 'street');
+    const wide = area ?? hits[0];
+    return wide ? found(wide, 'area') : null;
   };
 
 /** The browser's own lookup, in the app's one queue. */
