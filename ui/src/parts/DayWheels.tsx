@@ -79,7 +79,9 @@ function Wheel({
   const middle = Math.floor(copies / 2) * length;
 
   const rows = () => box.current!.firstElementChild!.children;
-  const rowHeight = () => (rows()[0] as HTMLElement).offsetHeight || ROW_PX;
+  // The height as laid out, fraction and all: a whole px short or over, added up over the rows above, is another row. It
+  // is read from the style, which a sheet still sliding or growing into place does not change.
+  const rowHeight = () => parseFloat(getComputedStyle(rows()[0]).height) || ROW_PX;
   const rowAt = () => Math.round(box.current!.scrollTop / rowHeight());
   const mark = (at: number) => {
     const row = rows()[at];

@@ -14,7 +14,7 @@ const ROW = 44;
 
 // jsdom scrolls nothing: the scroll position is kept by hand, and `scrollTo` moves none of it, as a glide just begun.
 const tops = new WeakMap<Element, number>();
-const kept = ['scrollTop', 'scrollTo'].map(
+const kept = ['scrollTop', 'scrollTo', 'offsetHeight'].map(
   (name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const,
 );
 
@@ -82,5 +82,25 @@ describe('a day wheel read by the main act', () => {
     fireEvent.scroll(month);
     press();
     expect(onKeep).toHaveBeenCalledExactlyOnceWith('2027-02-02');
+  });
+
+  it('takes the row in the frame where a row’s height is not a whole px, far down the wheel', async () => {
+    // The text size "Rất lớn": a row is laid out 57.2 px high, which `offsetHeight` rounds to 57.
+    const sizes = document.head.appendChild(document.createElement('style'));
+    sizes.textContent = '[role="spinbutton"] > div > div { height: 57.2px; }';
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get: () => 57,
+    });
+    const onKeep = vi.fn();
+    draw(<Sheet onKeep={onKeep} />, 'vi');
+    const day = await wheel(words.fields.wheelDay);
+    fireEvent.touchStart(day, { changedTouches: [{ clientX: 0, clientY: 0 }] });
+    // Row 160 of the days, which go round: the 6th.
+    day.scrollTop = 160 * 57.2;
+    fireEvent.scroll(day);
+    press();
+    expect(onKeep).toHaveBeenCalledExactlyOnceWith('2027-01-06');
+    sizes.remove();
   });
 });
