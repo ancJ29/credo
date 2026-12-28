@@ -155,7 +155,9 @@ describe('a day wheel turned by a key, a press or its own rest', () => {
   it('comes to rest by itself where the browser says no scrollend, a finger held still and lifted too', async () => {
     vi.useFakeTimers();
     // jsdom knows the event: a browser without it
-    const holder = Object.hasOwn(window, 'onscrollend') ? window : Object.getPrototypeOf(window);
+    const holder: object = Object.hasOwn(window, 'onscrollend')
+      ? window
+      : (Object.getPrototypeOf(window) as object);
     const known = Object.getOwnPropertyDescriptor(holder, 'onscrollend');
     Reflect.deleteProperty(holder, 'onscrollend');
     try {
