@@ -58,6 +58,9 @@ export default defineConfig({
       // elsewhere: words-main.ts only binds src/words.ts's runWords to the process and to its folder;
       // src/words.test.ts runs runWords on temporary folders.
       //
+      // elsewhere: pictures-main.ts only binds src/pictures.ts's runPictures to the process and to its
+      // environment; src/pictures.test.ts runs runPictures against a stand-in bucket, and the entry as a process.
+      //
       // elsewhere: seed-main.ts only binds src/seed.ts's runSeed to the process and to the terminal's
       // prompts (one unechoed) and its checkbox question; src/seed.test.ts runs runSeed on a fake app.
       //
@@ -84,6 +87,7 @@ export default defineConfig({
         'src/measure-main.ts',
         'src/close-measure-main.ts',
         'src/words-main.ts',
+        'src/pictures-main.ts',
         'src/lists-main.ts',
         'src/seed-main.ts',
         'src/seed-support.ts',
