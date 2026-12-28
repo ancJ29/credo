@@ -207,8 +207,6 @@ function useLines(page: PageProps) {
             paid ??
             (act.reason === undefined ? (
               title
-            ) : typeof title === 'string' ? (
-              `${title}: ${act.reason}`
             ) : (
               <>
                 {title}

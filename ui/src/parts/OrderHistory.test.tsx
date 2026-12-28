@@ -228,6 +228,7 @@ describe('the history of an order, on a phone', () => {
     openApp(at, {
       language: 'vi',
       override: reading([
+        act({ id: 'w6', action: 'delivery.driver', to: 'Dũng' }),
         act({ id: 'w5', action: 'delivery.cancel' }),
         act({ id: 'w4', action: 'order.cancel' }),
         act({ id: 'w3', action: 'order.send', to: 'Cường' }),
@@ -240,6 +241,9 @@ describe('the history of an order, on a phone', () => {
     // the older line gave the order to nobody before it: a first give reads "given", the next "given again"
     await screen.findByText(vi.history.order.givenAgain.replace('{{name}}', 'Cường'));
     expect(screen.getByRole('heading', { name: given('Bình') })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: vi.history.order.driver.replace('{{name}}', 'Dũng') }),
+    ).toBeTruthy();
     for (const word of [
       vi.history.by.deliveryCancel,
       vi.history.by.orderCancel,
@@ -485,6 +489,23 @@ describe('the history of an order, from 768', () => {
       name: vi.orders.orderTitle.replace('{{number}}', draft.number),
     });
     expect(screen.queryByRole('heading', { name: vi.history.title })).toBeNull();
+  });
+});
+
+describe('the history of one delivery', () => {
+  it('shows that delivery’s part alone, on the delivery’s page', async () => {
+    atWidth('wide');
+    const note = sent.request!;
+    openApp(`/deliveries/${note.id}`, {
+      language: 'vi',
+      override: reading([
+        act({ id: 'd2', action: 'delivery.deliver', delivery: note.id, by: 'Bình' }),
+        act({ id: 'd1', action: 'delivery.cancel', delivery: 'another' }),
+      ]),
+    });
+    await user.click(await fold());
+    expect(await screen.findByRole('heading', { name: vi.history.order.delivered })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: vi.history.by.deliveryCancel })).toBeNull();
   });
 });
 

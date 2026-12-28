@@ -61,4 +61,44 @@ describe('a walk-in buyer’s address pinned on the map', () => {
       ...POINT,
     });
   });
+
+  it('is set by a map link that holds its place, and goes with the order', async () => {
+    atWidth('wide');
+    const drawn = openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      plain: true,
+      override: (spied, original) => {
+        spied.getConfig.mockImplementation(async () => {
+          const read = await original.getConfig();
+          return {
+            ...read,
+            config: { ...read.config, shopPlace: { address: 'Shop', lat: 10, lng: 106 } },
+          };
+        });
+      },
+    });
+    await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }));
+    await user.type(
+      screen.getByRole('textbox', { name: new RegExp(`^${words.orders.walkInName}`) }),
+      'Anh Ba',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: words.lists.columns.address }),
+      '12 Lê Lợi',
+    );
+    await user.click(screen.getByRole('button', { name: words.places.addLink }));
+    await user.type(screen.getByRole('textbox', { name: words.places.link }), '10.5, 106.5');
+    await user.tab();
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.orders.product }),
+      named(DEMO_PRODUCTS[0].name),
+    );
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    const { mapUrl, ...walkIn } = drawn.api.createOrder.mock.calls[0][0].walkIn!;
+    expect(mapUrl).toContain('10.5');
+    expect(walkIn).toEqual({ name: 'Anh Ba', address: '12 Lê Lợi', ...POINT });
+  });
 });
