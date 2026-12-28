@@ -1618,6 +1618,7 @@ describe('the dates of an order', () => {
       orderedOn: '2026-12-01',
     });
     expect(requestOrderOf({ ...plain, urgent: true })).toEqual({ ...bare, urgent: true });
+    expect(requestOrderOf(plain, { po: 'PO-7' })).toEqual({ ...bare, extra: { po: 'PO-7' } });
   });
 
   it('sets the dates a save sent: the day typed in takes the placed date off, an empty planned day takes the plan off, a date left out stays', () => {
