@@ -166,6 +166,11 @@ describe('who presses each step, on the operator’s page of a company’s statu
       .replace('{{who}}', who.everybody);
     expect(await screen.findByRole('button', { name: second })).toBeTruthy();
     expect(screen.queryByText(who.outside)).toBeNull();
+
+    // its sheet says which of the two presses it is
+    await user.click(screen.getByRole('button', { name: second }));
+    const title = who.titleOutside.replace('{{button}}', act.en);
+    expect(screen.getByRole('dialog', { name: title })).toBeTruthy();
   });
 
   it('takes a list off, and says a save that failed or met a newer one in the sheet', async () => {
