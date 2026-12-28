@@ -63,7 +63,7 @@
 
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
-| 22 | In window O, open order A | The state "Đã giao" (Delivered, green) and your picture, behind the tab "Ảnh" (Photo) on a computer and in the fold "Phiếu giao hàng" on a phone, not "Chưa nhận được ảnh chụp giao hàng." (The photo did not arrive) | Both | [ ] | Note: |
+| 22 | In window O, open order A | The state "Đã giao" (Delivered, green) and your picture, behind the tab "Ảnh" (Photo) on a computer and in the fold "Phiếu giao hàng" on a phone, not "Không tải được ảnh." (The photo could not be loaded) | Both | [ ] | Note: |
 | 23 | Open order B | The state "Mới" (New) still, "Phiếu giao GH-… đã bị hủy: Khách vắng." (The request … was cancelled: …), "Bạn có thể chọn lại tài xế và ngày giao mới." (You can choose a driver and a day again) and the act "Giao lại đơn này" (Re-dispatch delivery) | Both | [ ] | Note: |
 | 24 | Open the page "Phiếu giao hàng" (Delivery notes) for today | Requests A (Đã giao) and B (Đã hủy) of `Võ Thanh Tùng` are listed under the driver | Both | [ ] | Note: |
 
