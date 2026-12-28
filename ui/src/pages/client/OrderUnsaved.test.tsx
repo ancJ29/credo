@@ -180,6 +180,34 @@ describe('what a new order keeps on the device', () => {
     expect(screen.getByLabelText<HTMLInputElement>(words.orders.quantity).value).toBe('7');
   });
 
+  it('keeps an order of which only "Đơn gấp" is left, loaded again', async () => {
+    const kv = memory();
+    const first = open(kv);
+    await user.type(await screen.findByRole('textbox', { name: words.orders.note }, SLOW), 'x');
+    await user.click(screen.getByRole('switch', { name: words.orders.urgentSwitch }));
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    const id = [...kv.held.keys()][0].split('|').at(-1)!;
+    first.unmount();
+
+    const again = openApp(`/orders/new?typed=${id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      plain: true,
+      heldStore: kv,
+    });
+    await user.clear(await screen.findByRole('textbox', { name: words.orders.note }, SLOW));
+    expect(
+      screen
+        .getByRole('switch', { name: words.orders.urgentSwitch })
+        .getAttribute('aria-checked') ??
+        String(
+          screen.getByRole<HTMLInputElement>('switch', { name: words.orders.urgentSwitch }).checked,
+        ),
+    ).toBe('true');
+    expect(kv.held.size).toBe(1);
+    again.unmount();
+  });
+
   it('is offered under a walk-in buyer’s typed name', async () => {
     const kv = memory();
     const first = open(kv);

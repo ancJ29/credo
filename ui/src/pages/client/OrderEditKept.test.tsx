@@ -83,6 +83,39 @@ describe('a draft’s edit typed at a computer’s width, the page loaded again'
 const quantity = async () =>
   (await screen.findAllByLabelText<HTMLInputElement>(words.orders.quantity, {}, SLOW))[0];
 
+describe('a draft’s kept edit on a customer since deleted', () => {
+  it('keeps the order’s own customer, and says none lost', async () => {
+    atWidth('wide');
+    const kv = memory();
+    const first = openApp(`/orders/${draft.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      plain: true,
+      heldStore: kv,
+    });
+    await user.type(await noteBox(), 'x');
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    first.unmount();
+
+    const customer = draft.customer as { id: string; name: string };
+    openApp(`/orders/${draft.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      plain: true,
+      heldStore: kv,
+      override: (spied, original) =>
+        spied.customersCopy.mockImplementation(async (version) => {
+          const read = await original.customersCopy(version);
+          if (read.changed)
+            read.data.records = read.data.records.filter(({ record }) => record.id !== customer.id);
+          return read;
+        }),
+    });
+    await waitFor(async () => expect((await noteBox()).value).toBe('x'), SLOW);
+    expect(screen.queryByText(words.orders.customerLost)).toBeNull();
+  });
+});
+
 describe('a draft’s edit typed on a phone, the page loaded again', () => {
   it('is offered to go on, which opens the form with what was typed', async () => {
     const kv = memory();
