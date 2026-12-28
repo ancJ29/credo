@@ -76,8 +76,7 @@ async function arranged() {
   return { api, ids, stored, open, another };
 }
 
-// the page's first draw of the file is cold, past the default second when run alone
-const downs = () => screen.findAllByRole('button', { name: /down/i }, SLOW);
+const downs = () => screen.findAllByRole('button', { name: /down/i });
 const save = () => screen.getByRole('button', { name: words.parts.save });
 const drawnIds = () =>
   [...document.querySelectorAll<HTMLElement>('[data-row]')].map((row) => row.dataset.row);
