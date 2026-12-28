@@ -2,6 +2,7 @@ import { addDays, WRONG_DATE } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
@@ -96,6 +97,30 @@ describe('a new order typed and not saved', () => {
     await user.click(goOn);
     await waitFor(async () => expect((await customerBox()).value).toBe(customer.name), SLOW);
     expect(screen.getAllByText(product.name, { exact: false }).length).toBeGreaterThan(0);
+  });
+});
+
+/** The orders' list reached again with the address's state still naming an order let go, as after a reload. */
+function Again() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate('/orders', { state: { dropped: 'gone' } })}>
+      again
+    </button>
+  );
+}
+
+describe('the orders’ list after a reload that forgot what was let go', () => {
+  it('offers nothing back', async () => {
+    openApp('/orders', {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      beside: <Again />,
+    });
+    await user.click(screen.getByRole('button', { name: 'again' }));
+    await screen.findByRole('heading', { level: 2, name: words.nav.orders }, SLOW);
+    expect(screen.queryByText(words.orders.letGoDone)).toBeNull();
   });
 });
 

@@ -214,46 +214,52 @@ describe('a correction left with a quantity emptied', () => {
 });
 
 describe('a draft’s kept edit on an order confirmed since', () => {
-  it('says it cannot go on as it is, offers no way on, and can still be let go', async () => {
-    atWidth('wide');
-    const kv = memory();
-    let real!: Api;
-    const first = openApp(`/orders/${draft.id}`, {
-      as: 'EMP-0001',
-      language: 'vi',
-      plain: true,
-      heldStore: kv,
-      override: (_api, original) => {
-        real = original;
-      },
-    });
-    // a buyer changed: more than the lines and the note a confirmed order takes
-    await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
-    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
-    first.unmount();
+  it.each([
+    ['confirmed', 'confirmOrder', words.orders.confirmedKept],
+    ['cancelled', 'cancelOrder', words.orders.locked],
+  ] as const)(
+    '%s: says it cannot go on as it is, offers no way on, and can still be let go',
+    async (_state, act, said) => {
+      atWidth('wide');
+      const kv = memory();
+      let real!: Api;
+      const first = openApp(`/orders/${draft.id}`, {
+        as: 'EMP-0001',
+        language: 'vi',
+        plain: true,
+        heldStore: kv,
+        override: (_api, original) => {
+          real = original;
+        },
+      });
+      // a buyer changed: more than the lines and the note a confirmed order takes
+      await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
+      await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+      first.unmount();
 
-    const read = await real.ordersCopy(madeOn(draft.id)!, '');
-    const held = read.changed && read.data.records.find(({ record }) => record.id === draft.id);
-    if (!held) throw new Error('the draft is not on its day');
-    await real.confirmOrder(draft.id, { version: held.v });
+      const read = await real.ordersCopy(madeOn(draft.id)!, '');
+      const held = read.changed && read.data.records.find(({ record }) => record.id === draft.id);
+      if (!held) throw new Error('the draft is not on its day');
+      await real[act](draft.id, { version: held.v });
 
-    openApp(`/orders/${draft.id}`, {
-      as: 'EMP-0001',
-      language: 'vi',
-      plain: true,
-      heldStore: kv,
-      override: (api) => {
-        for (const name of Object.keys(api) as (keyof Api)[]) {
-          const call = real[name].bind(real) as (...sent: unknown[]) => never;
-          api[name].mockImplementation(call);
-        }
-      },
-    });
-    expect(await screen.findByText(words.orders.confirmedKept, {}, SLOW)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.orders.editGoOn })).toBeNull();
-    await user.click(screen.getByRole('button', { name: words.orders.letGo }));
-    const asked = await screen.findByRole('dialog', {}, SLOW);
-    await user.click(within(asked).getByRole('button', { name: words.orders.letGo }));
-    await waitFor(() => expect(kv.held.size).toBe(0), SLOW);
-  });
+      openApp(`/orders/${draft.id}`, {
+        as: 'EMP-0001',
+        language: 'vi',
+        plain: true,
+        heldStore: kv,
+        override: (api) => {
+          for (const name of Object.keys(api) as (keyof Api)[]) {
+            const call = real[name].bind(real) as (...sent: unknown[]) => never;
+            api[name].mockImplementation(call);
+          }
+        },
+      });
+      expect(await screen.findByText(said, {}, SLOW)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: words.orders.editGoOn })).toBeNull();
+      await user.click(screen.getByRole('button', { name: words.orders.letGo }));
+      const asked = await screen.findByRole('dialog', {}, SLOW);
+      await user.click(within(asked).getByRole('button', { name: words.orders.letGo }));
+      await waitFor(() => expect(kv.held.size).toBe(0), SLOW);
+    },
+  );
 });
