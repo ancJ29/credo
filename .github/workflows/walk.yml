@@ -2,12 +2,13 @@
 # pass on a runner of its own, counted raw against each other and against the committed bases (Linux's, named -linux). It starts on
 # a push of candidate alone, made by the check queue's runner (ops/candidate.sh); nothing else starts it, and it deploys nothing. Its
 # jobs read the repository and write artifacts; the last alone holds a credential: the environment `pictures` (open to candidate
-# alone), whose key to the pictures' private bucket one step of it is given. A newer push replaces a run still going. A red here is a
-# defect to fix, never a run to repeat; every red of the one run is in the verdict job's list.
+# alone), whose key to the pictures' private bucket two steps of it are given, the fetch and the send. The base pictures are not
+# in git: git holds their list (walk/pictures.sha256). A newer push replaces a run still going. A red here is a defect to fix,
+# never a run to repeat; every red of the one run is in the verdict job's list.
 #   build    the stack, the services walk's stack and the fake, once; the passes packed into at most 12 shards
 #   shard    one runner a shard, one pass at a time
-#   verdict  the counts, the verdict, and on a green whole run every base picture the bucket lacks sent to it and the bases to
-#            commit (walk/run.sh --gh-build, --gh-shard, --gh-join; scripts/src/pictures.ts)
+#   verdict  the list's pictures fetched from the bucket, the counts, the verdict, and on a green whole run every base picture the
+#            bucket lacks sent to it and the list to commit (walk/run.sh --gh-build, --gh-shard, --gh-join; scripts/src/pictures.ts)
 name: walk
 
 on:
@@ -324,7 +325,8 @@ jobs:
     permissions:
       contents: read
     # the pictures' key: this job holds a credential, so it restores no cache (a cache entry is written by jobs that run no
-    # less than the repository's code and its packages', and what it restores would run beside the key)
+    # less than the repository's code and its packages', and what it restores would run beside the key). So the pictures are
+    # fetched whole each run.
     environment: pictures
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -337,6 +339,17 @@ jobs:
         run: npm install -g --ignore-scripts pnpm@12.10.1
       - name: Install
         run: pnpm install --frozen-lockfile
+      # Before the count: every picture of the list, at its path in the checkout (git ignores them), each summed. One missing,
+      # altered or unreadable, or a key missing or refused, is red here, naming it.
+      - name: Fetch the pictures from the store
+        timeout-minutes: 6
+        env:
+          PICTURES_ENDPOINT: ${{ secrets.PICTURES_ENDPOINT }}
+          PICTURES_KEY_ID: ${{ secrets.PICTURES_KEY_ID }}
+          PICTURES_KEY_SECRET: ${{ secrets.PICTURES_KEY_SECRET }}
+        run: |
+          pnpm --filter @credo/scripts run pictures fetch --list "$GITHUB_WORKSPACE/walk/pictures.sha256" --root "$GITHUB_WORKSPACE"
+          pnpm --filter @credo/scripts run pictures check --list "$GITHUB_WORKSPACE/walk/pictures.sha256" --root "$GITHUB_WORKSPACE"
       - name: The plan
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -377,7 +390,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
       # Only a green whole run fills the store: every picture of the list the bucket lacks, confirmed there before the list
-      # is kept. The key is this step's alone.
+      # is kept. The key is this step's and the fetch's alone.
       - name: Send the pictures to the store
         if: success() && steps.join.outputs.part != 'yes'
         timeout-minutes: 8
