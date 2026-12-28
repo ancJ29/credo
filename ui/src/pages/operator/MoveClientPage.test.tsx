@@ -409,7 +409,10 @@ describe('the page that moves a company to another box', () => {
         'heading',
         {
           level: 2,
-          name: words.companyTitle.replace('{{name}}', 'Hoa Sen').replace('{{code}}', 'hoa-sen'),
+          // the title keeps the code on one line by a word joiner after each hyphen
+          name: words.companyTitle
+            .replace('{{name}}', 'Hoa Sen')
+            .replace('{{code}}', 'hoa-\u2060sen'),
         },
         { timeout: 4000 },
       ),

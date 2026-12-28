@@ -157,13 +157,41 @@ async function signInAsOperator() {
   await userEvent.click(await screen.findByRole('button', { name: words.passkey.signInButton }));
 }
 
-async function makeAClient(code = 'minh-phat', name = 'Minh Phát') {
+const box = (word: string) => screen.getByLabelText<HTMLInputElement>(labelled(word));
+/** The three boxes a company needs; its code is made from the name. */
+async function fillAClient(name = 'Minh Phát') {
   await userEvent.click(await screen.findByRole('link', { name: words.operator.add }));
-  await user.type(await screen.findByLabelText(labelled(words.operator.code)), code);
-  await user.type(screen.getByLabelText(labelled(words.operator.companyName)), name);
-  await user.type(screen.getByLabelText(labelled(words.operator.ownerName)), 'Nguyễn Thị Hoa');
-  await userEvent.click(screen.getByRole('button', { name: words.operator.make }));
+  await user.type(await screen.findByLabelText(labelled(words.operator.companyName)), name);
+  await user.type(box(words.operator.ownerPhone), '0903123456');
+  await user.type(box(words.operator.ownerName), 'Nguyễn Thị Hoa');
 }
+const make = () => userEvent.click(screen.getByRole('button', { name: words.operator.make }));
+async function makeAClient() {
+  await fillAClient();
+  await make();
+}
+/** The code typed by hand, over the one made from the name. */
+async function typeCode(code: string) {
+  await userEvent.click(screen.getByRole('button', { name: words.operator.codeEdit }));
+  await user.clear(box(words.operator.code));
+  await user.type(box(words.operator.code), code);
+}
+/** What the make is sent: the code, the name, the owner, no box, no file, the owner's phone. */
+const SENT = [
+  'minh-phat',
+  'Minh Phát',
+  'Nguyễn Thị Hoa',
+  undefined,
+  undefined,
+  '0903123456',
+] as const;
+/** The window of the message for the owner of the company just made. */
+const madeWindow = () =>
+  screen.findByRole('dialog', {
+    name: new RegExp(words.operator.madeTitle.replace('{{name}}', 'Minh Phát')),
+  });
+const address = () =>
+  screen.getByText(`${window.location.origin}/login?client-code=minh-phat`).textContent;
 
 describe('the operator’s page', () => {
   it('opens at /operator, in credo’s name and colour, and asks no company anything', async () => {
@@ -315,67 +343,67 @@ describe('the operator’s page', () => {
     expect(operatorMe).toHaveBeenCalledTimes(2);
   });
 
-  it('The operator makes a client from a code and a name, and is shown once its link, its root’s name and its first password', async () => {
+  it('The operator makes a client from a name, a phone and an owner, and is shown once the message with its link, the phone and the first password', async () => {
     const { api } = setup({}, signedIn);
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     await makeAClient();
 
-    expect(
-      await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle }),
-    ).toBeTruthy();
-    expect(api.makeClient).toHaveBeenCalledExactlyOnceWith(
-      'minh-phat',
-      'Minh Phát',
-      'Nguyễn Thị Hoa',
-    );
-    expect(
-      screen.getByRole<HTMLTextAreaElement>('textbox', { name: labelled(words.operator.link) })
-        .value,
-    ).toBe(`${window.location.origin}/login?client-code=minh-phat`);
-    expect(
-      screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.invite.message }).value,
-    ).toContain(words.operator.messagePassword.replace('{{password}}', made.password));
+    const sheet = within(await madeWindow());
+    expect(api.makeClient).toHaveBeenCalledExactlyOnceWith(...SENT);
+    expect(sheet.getByText('minh-phat')).toBeTruthy();
+    const message = sheet.getByRole<HTMLTextAreaElement>('textbox', {
+      name: words.invite.message,
+    }).value;
+    for (const line of [
+      words.operator.messageLink.replace(
+        '{{link}}',
+        `${window.location.origin}/login?client-code=minh-phat`,
+      ),
+      words.operator.messagePhone.replace('{{phone}}', '0903-123-456'),
+      words.operator.messagePassword.replace('{{password}}', made.password),
+    ])
+      expect(message.split('\n')).toContain(line);
 
-    await userEvent.click(screen.getByRole('button', { name: words.operator.another }));
+    await userEvent.click(sheet.getByRole('button', { name: words.invite.copy }));
+    await userEvent.click(sheet.getByRole('button', { name: words.operator.another }));
 
-    expect(await screen.findByLabelText(labelled(words.operator.code))).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.body.innerHTML).not.toContain(made.password);
-    expect(screen.getByLabelText<HTMLInputElement>(labelled(words.operator.code)).value).toBe('');
+    expect(box(words.operator.companyName).value).toBe('');
   });
 
   it('A code typed in capitals, or with spaces around it, is lowered and trimmed before it is sent', async () => {
     const { api } = setup({}, signedIn);
-    await makeAClient('  Minh-PHAT ');
+    await fillAClient();
+    await typeCode('  Minh-PHAT ');
+    await make();
 
-    await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle });
-    expect(api.makeClient).toHaveBeenCalledExactlyOnceWith(
-      'minh-phat',
-      'Minh Phát',
-      'Nguyễn Thị Hoa',
-    );
+    await madeWindow();
+    expect(api.makeClient).toHaveBeenCalledExactlyOnceWith(...SENT);
   });
 
   it('A code already taken is refused, says so, and what was typed stays', async () => {
     setup({ makeClient: () => Promise.resolve({ kind: 'taken' }) }, signedIn);
-    await makeAClient();
+    await fillAClient();
+    await typeCode('minh-phat');
+    await make();
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.operator.taken);
-    expect(screen.getByLabelText<HTMLInputElement>(labelled(words.operator.code)).value).toBe(
-      'minh-phat',
-    );
     expect(
-      screen.getByLabelText<HTMLInputElement>(labelled(words.operator.companyName)).value,
-    ).toBe('Minh Phát');
+      await screen.findByText(words.operator.codeHeld.replace('{{code}}', 'minh-phat')),
+    ).toBeTruthy();
+    expect(box(words.operator.code).value).toBe('minh-phat');
+    expect(box(words.operator.companyName).value).toBe('Minh Phát');
     expect(screen.queryByRole('textbox', { name: words.invite.message })).toBeNull();
   });
 
-  it('A make that fails says nothing was made, and what was typed stays', async () => {
+  it('A make that fails says it may not have been made, and what was typed stays', async () => {
     setup({ makeClient: () => Promise.reject(new ApiError(503)) }, signedIn);
     await makeAClient();
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.operator.failed);
-    expect(screen.getByLabelText<HTMLInputElement>(labelled(words.operator.code)).value).toBe(
-      'minh-phat',
-    );
+    expect(address()).toBeTruthy();
+    expect(box(words.operator.companyName).value).toBe('Minh Phát');
+    expect(box(words.operator.ownerName).value).toBe('Nguyễn Thị Hoa');
   });
 
   it('A client added leads the list the operator goes back to, and the password is not on it', async () => {
@@ -392,8 +420,11 @@ describe('the operator’s page', () => {
         ...CLIENTS,
       ]);
     setup({ listClients }, signedIn);
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     await makeAClient();
-    await userEvent.click(await screen.findByRole('link', { name: words.operator.back }));
+    const sheet = within(await madeWindow());
+    await userEvent.click(sheet.getByRole('button', { name: words.invite.copy }));
+    await userEvent.click(sheet.getByRole('button', { name: words.parts.done }));
 
     const cells = await screen.findAllByRole('cell');
     expect(cells[0]?.textContent).toBe('Minh Phátminh-phat');
@@ -409,14 +440,15 @@ describe('the operator’s page', () => {
       .mockResolvedValue({ kind: 'made', client: made });
     const { device, api, passkeys } = setup({ makeClient }, signedIn);
     await makeAClient();
+    const kept = () => {
+      expect(address()).toBeTruthy();
+      expect(box(words.operator.companyName).value).toBe('Minh Phát');
+      expect(box(words.operator.ownerPhone).value).toBe('0903123456');
+      expect(box(words.operator.ownerName).value).toBe('Nguyễn Thị Hoa');
+    };
 
     expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(labelled(words.operator.code)).value).toBe(
-      'minh-phat',
-    );
-    expect(
-      screen.getByLabelText<HTMLInputElement>(labelled(words.operator.companyName)).value,
-    ).toBe('Minh Phát');
+    kept();
     expect(makeClient).toHaveBeenCalledOnce();
     expect(device.operatorAuthId()).toBe('d.op');
 
@@ -426,17 +458,10 @@ describe('the operator’s page', () => {
     expect(passkeys.authenticate).toHaveBeenCalledOnce();
     expect(api.operatorPasskeySignIn).toHaveBeenCalledOnce();
     expect(makeClient).toHaveBeenCalledOnce();
-    expect(screen.getByLabelText<HTMLInputElement>(labelled(words.operator.code)).value).toBe(
-      'minh-phat',
-    );
-    expect(
-      screen.getByLabelText<HTMLInputElement>(labelled(words.operator.companyName)).value,
-    ).toBe('Minh Phát');
+    kept();
 
-    await userEvent.click(screen.getByRole('button', { name: words.operator.make }));
-    expect(
-      await screen.findByRole('heading', { level: 2, name: words.operator.madeTitle }),
-    ).toBeTruthy();
+    await make();
+    await madeWindow();
     expect(makeClient).toHaveBeenCalledTimes(2);
   });
 
@@ -455,7 +480,8 @@ describe('the operator’s page', () => {
 
     expect(await screen.findByRole('button', { name: 'Ops Two' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByLabelText<HTMLInputElement>(labelled(words.operator.code)).value).toBe('');
+    expect(box(words.operator.companyName).value).toBe('');
+    expect(box(words.operator.ownerName).value).toBe('');
     expect(device.operatorAuthId()).toBe('d.other');
   });
 

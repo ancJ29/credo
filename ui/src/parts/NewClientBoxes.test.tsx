@@ -23,11 +23,17 @@ const TWO = [
   { name: 'b2', companies: 1, freeBytes: 112 * GIB },
 ];
 
+const PHONE = '0903123456';
+
 async function fill() {
-  await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
   await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+  await user.type(screen.getByLabelText(labelled(words.ownerPhone)), PHONE);
   await user.type(screen.getByLabelText(labelled(words.ownerName)), 'Nguyễn Thị Hoa');
 }
+
+/** What a filled form sends: the code made from the name, the box, no file, the phone. */
+const sent = (box: string | undefined) =>
+  ['minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa', box, undefined, PHONE] as const;
 
 describe('NewClient, the list of boxes', () => {
   it('The form lists each box with its free disk and its companies, the home box chosen', () => {
@@ -49,15 +55,15 @@ describe('NewClient, the list of boxes', () => {
     await fill();
 
     await userEvent.click(screen.getByRole('button', { name: words.make }));
-    expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
+    expect(onSubmit).toHaveBeenLastCalledWith(...sent(undefined));
 
     await userEvent.click(screen.getByRole('radio', { name: /^b2/ }));
     await userEvent.click(screen.getByRole('button', { name: words.make }));
-    expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa', 'b2');
+    expect(onSubmit).toHaveBeenLastCalledWith(...sent('b2'));
 
     await userEvent.click(screen.getByRole('radio', { name: /^home/ }));
     await userEvent.click(screen.getByRole('button', { name: words.make }));
-    expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
+    expect(onSubmit).toHaveBeenLastCalledWith(...sent(undefined));
   });
 
   it('A box that did not answer is shown so and cannot be chosen', () => {

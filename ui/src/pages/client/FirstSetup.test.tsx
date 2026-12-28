@@ -28,6 +28,12 @@ const counts = (_width: Width) =>
     name: words.number,
   });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
+/** The press she made shows it is under way: its own wait, with no line of words beside it. */
+const waiting = (name: string) =>
+  waitFor(() => expect(button(name).hasAttribute('data-loading')).toBe(true));
+/** The line on the code: from 1280 the card's title says whose it is, so the code stands alone. */
+const codeLine = (width: Width, code: string) =>
+  width === 'wide' ? code : words.codeLine.replace('{{code}}', code);
 const said = (text: string) => screen.findByText(text);
 const create = (count: number) => words.create.replace('{{count}}', String(count));
 
@@ -87,7 +93,7 @@ describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
     expect(button(words.createDepartments).hasAttribute('disabled')).toBe(false);
     expect(button(words.toOrder).getAttribute('data-meaning')).toBe('other');
     expect(screen.queryByRole('button', { name: words.later })).toBeNull();
-    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-002'))).toBeTruthy();
+    expect(screen.getByText(codeLine(width, 'NV-002'))).toBeTruthy();
     expect(
       (screen.getAllByRole('button', { name: words.less })[0] as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -246,7 +252,7 @@ describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
 
     await user.click(button(create(4)));
 
-    expect(await said(words.creating)).toBeTruthy();
+    await waiting(create(4));
     expect(names().every((box) => box.disabled)).toBe(true);
     expect(counts(width).every((box) => box.disabled)).toBe(true);
     expect(button(words.toOrder).hasAttribute('disabled')).toBe(true);
@@ -605,7 +611,7 @@ describe('the first setup, mended', () => {
       override: (spied) => spied.firstSetup.mockImplementation(() => press.answer),
     });
     await user.click(button(words.createDepartments));
-    expect(await said(words.creating)).toBeTruthy();
+    await waiting(words.createDepartments);
 
     await user.click(screen.getByText('go-orders'));
     await ordersShown();
@@ -815,7 +821,7 @@ describe.each(WIDTHS)('the first setup with people already there, at %s', (_name
       expect(screen.queryByRole('columnheader', { name: words.numberWide })).toBeNull();
     }
     // the line on the code says the first new one, the next after theirs, never her own
-    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-004'))).toBeTruthy();
+    expect(screen.getByText(codeLine(width, 'NV-004'))).toBeTruthy();
   });
 
   it('reads one person as one', async () => {

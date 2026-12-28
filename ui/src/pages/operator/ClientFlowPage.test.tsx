@@ -132,7 +132,10 @@ describe('who presses each step, on the operator’s page of a company’s statu
     expect(within(sheet).queryByRole('radio', { name: new RegExp(who.people) })).toBeNull();
     expect(within(sheet).getByText(counted(2))).toBeTruthy();
     expect(within(sheet).getByText(who.without.replace('{{names}}', counted(1)))).toBeTruthy();
-    expect(within(sheet).getByRole('checkbox', { name: who.always })).toBeTruthy();
+    // the console knows no owner by name: their row stands ticked and locked
+    const owner = within(sheet).getByRole<HTMLInputElement>('checkbox', { name: who.ownerRow });
+    expect([owner.checked, owner.disabled]).toEqual([true, true]);
+    expect(within(sheet).getByText(who.pressesAlways)).toBeTruthy();
     await user.click(within(sheet).getByRole('checkbox', { name: 'Kho' }));
     await save();
 
