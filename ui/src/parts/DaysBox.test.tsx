@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { plain } from '../../tests/markup';
 import { draw } from '../../tests/render';
@@ -115,14 +115,95 @@ describe('the range box', () => {
     expect(field.textContent).toBe(boxDays('2026-12-21', '2026-12-27'));
   });
 
-  it('stands the presets in a wrapping row above the calendar below 768', async () => {
+  it('on a phone offers the presets over the first step’s wheels, and a press on one is the range', async () => {
     atWidth('phone');
-    const { field } = box({ presets: PRESETS });
+    const { field, onChange } = box({ presets: PRESETS });
     fireEvent.click(field);
-    const preset = await screen.findByRole('button', { name: 'Hôm nay' });
-    expect(preset.className).toMatch(/_preset/);
-    expect(preset.parentElement!.className).toMatch(/_list/);
-    expect(preset.parentElement!.parentElement!.className).toMatch(/_root/);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tuần này' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ day: '2026-12-21', to: '2026-12-27' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('on a phone takes the first day then the last, giving nothing until the second is kept', async () => {
+    atWidth('phone');
+    const { field, onChange } = box({ presets: PRESETS, maxDate: '2026-12-31' });
+    const act = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const turn = async (day: string) => {
+      const wheel = await screen.findByRole('spinbutton', { name: words.fields.wheelDay });
+      fireEvent.click(within(wheel).getAllByText(day)[0]);
+    };
+    fireEvent.click(field);
+    await turn('5');
+    act(words.fields.rangeNext);
+    // the last day has no presets, and going back keeps the first day
+    expect(screen.queryByRole('button', { name: 'Tuần này' })).toBeNull();
+    act(words.fields.rangeBack);
+    act(words.fields.rangeNext);
+    expect(onChange).not.toHaveBeenCalled();
+    await turn('9');
+    act(words.parts.done);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ day: '2026-12-05', to: '2026-12-09' });
+    expect(field.textContent).toBe(boxDays('2026-12-05', '2026-12-09'));
+  });
+
+  it('on a phone keeps the range’s own last day where it still fits, and ✕ or cancel changes nothing', async () => {
+    atWidth('phone');
+    const { field, onChange } = box({ day: '2026-12-10', to: '2026-12-12' });
+    const act = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(field);
+    await screen.findByRole('spinbutton', { name: words.fields.wheelDay });
+    act(words.parts.cancel);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(field);
+    act(words.fields.rangeNext);
+    act(words.parts.done);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ day: '2026-12-10', to: '2026-12-12' });
+  });
+
+  it('on a phone refuses a preset of more days than it may hold, keeping the days it had', async () => {
+    atWidth('phone');
+    const { field, onChange } = box({ presets: PRESETS, most: 2 });
+    fireEvent.click(field);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tuần này' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(words.fields.daysTooMany.replace('{{most}}', '2').replace('{{n}}', '7')),
+    ).toBeTruthy();
+    expect(field.textContent).toBe(boxDays('2026-12-18'));
+  });
+
+  it('on a phone, empty, shows its placeholder; the last day offers no more than the most days, and one day is named', async () => {
+    atWidth('phone');
+    const { field, onChange } = box({
+      day: null,
+      to: null,
+      most: 3,
+      placeholder: 'Chọn ngày',
+      named: () => 'Hôm nay',
+    });
+    expect(field.textContent).toBe('Chọn ngày');
+    const act = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const turn = async (day: string) => {
+      const wheel = await screen.findByRole('spinbutton', { name: words.fields.wheelDay });
+      fireEvent.click(within(wheel).getAllByText(day)[0]);
+    };
+    fireEvent.click(field);
+    await turn('10');
+    act(words.fields.rangeNext);
+    await turn('20');
+    act(words.parts.done);
+    const taken = onChange.mock.lastCall![0] as { day: string; to: string };
+    expect(taken.day.slice(8)).toBe('10');
+    // the 20th is past the three days it may hold
+    expect(Number(taken.to.slice(8))).toBeLessThanOrEqual(12);
+  });
+
+  it('writes one day it has a name for with that name before the date', () => {
+    atWidth('phone');
+    const { field } = box({ named: () => 'Hôm nay' });
+    expect(field.textContent).toBe(`Hôm nay · ${boxDays('2026-12-18')}`);
   });
 
   it('holds no range at all while it is given none: its placeholder, a pick makes the range, and closing it unpicked changes nothing', async () => {

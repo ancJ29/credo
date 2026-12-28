@@ -115,14 +115,19 @@ describe('the delivery requests of a range of days', () => {
       const count = DEMO_DELIVERIES.filter((one) => one.day === day).length;
       const drawn = openApp(deliveriesAddress(day), { as: LAN });
       await wholeLine();
-      await waitFor(() => expect(headings()[0]).toBe(`${shownDay(day, 'en')} · ${count}`));
+      // no count of none
+      const counted = count > 0 ? ` · ${count}` : '';
+      await waitFor(() => expect(headings()[0]).toBe(`${shownDay(day, 'en')}${counted}`));
       drawn.unmount();
     }
     const none = openApp(`/deliveries?day=${DEMO_TODAY}&f=${encodeState({ q: 'zzzz' })}`, {
       as: LAN,
     });
-    expect(await screen.findByText(words.notesBar.noMatch)).toBeTruthy();
-    await waitFor(() => expect(headings()).toEqual([`${shownDay(DEMO_TODAY, 'en')} · 0`]));
+    // a search alone says the words searched
+    expect(
+      await screen.findByText(words.staff.noMatchSearch.replace('{{q}}', 'zzzz')),
+    ).toBeTruthy();
+    await waitFor(() => expect(headings()).toEqual([shownDay(DEMO_TODAY, 'en')]));
     none.unmount();
 
     atWidth('wide');
@@ -215,7 +220,9 @@ describe('the delivery requests of a range of days', () => {
     // the number opens the request's page in a new tab by a press with a modifier; the page is reached by its address here
     await userEvent.click(within(table).getByRole('link', { name: mine.number }));
     await userEvent.click(await screen.findByRole('button', { name: words.parts.openPage }));
-    const back = await screen.findByRole('link', { name: words.reconcile.back });
+    const back = await within(screen.getByRole('main')).findByRole('link', {
+      name: words.reconcile.back,
+    });
     expect(back.getAttribute('href')).toBe(deliveriesAddress(FIRST, DEMO_TODAY));
     await userEvent.click(back);
     expect((await box()).textContent).toBe(boxDays(FIRST, DEMO_TODAY));
@@ -229,7 +236,9 @@ describe('the delivery requests of a range of days', () => {
     expect(screen.getAllByRole('table')[0].closest('[class*="tight"]')).toBeNull();
     await userEvent.click(await screen.findByRole('link', { name: mine.number }));
     await userEvent.click(await screen.findByRole('button', { name: words.parts.openPage }));
-    const back = await screen.findByRole('link', { name: words.reconcile.back });
+    const back = await within(screen.getByRole('main')).findByRole('link', {
+      name: words.reconcile.back,
+    });
     expect(back.getAttribute('href')).toBe(deliveriesAddress(DEMO_TODAY));
   });
 

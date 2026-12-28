@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { WayBack } from '../components/organisms/PageHeader';
 import { FrameContext } from '../frame/Shell';
 import { PHONE_QUERY } from '../design-system/tokens';
-import { settingsAddress } from '../settingsGroups';
+import { settingsAddress } from '../settingsAddress';
 import { useMatches } from '../useMatches';
 
 /** Whether the person has one section of Settings open, and so no landing to go back to: set by the company's `SettingsPage`, left false by the console and the gallery, whose heads draw as ever. */

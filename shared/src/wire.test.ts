@@ -781,6 +781,7 @@ describe('signUpAddress', () => {
 describe('the change of a delivery’s driver', () => {
   it('has its own route under the delivery', () => {
     expect(deliveryRoutes.driver('D1')).toBe('/api/deliveries/D1/driver');
+    expect(deliveryRoutes.point('D1')).toBe('/api/deliveries/D1/point');
   });
 });
 

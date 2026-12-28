@@ -217,10 +217,10 @@ describe('RightsBox', () => {
     box({
       box: customers,
       dotted: (id) => id === 'customers.canCreate',
-      needs: (id) => (id === 'customers.canCreate' ? 'Yêu cầu quyền “Xem khách hàng”.' : undefined),
+      needs: (id) => (id === 'customers.canCreate' ? '“Xem”' : undefined),
     });
 
-    const line = screen.getByText('Thêm: Yêu cầu quyền “Xem khách hàng”.');
+    const line = screen.getByText('Thêm: cần quyền “Xem”.');
     const described = tick(words.customers_canCreate).getAttribute('aria-describedby') ?? '';
     expect(described.split(' ')).toContain(line.id);
     expect(described.split(' ')).toHaveLength(2);

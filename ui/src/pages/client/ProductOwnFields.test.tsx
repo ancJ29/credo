@@ -68,6 +68,8 @@ export const withProductFields =
 const section = (title: string) =>
   within(screen.getByRole('heading', { level: 3, name: title }).closest('section')!);
 const heading = () => screen.findByRole('heading', { level: 2, name: product.name });
+/** The one card of a record read from 768. */
+const card = () => within(document.querySelector<HTMLElement>('[data-part="record-facts"]')!);
 const edit = () => user.click(screen.getByRole('button', { name: words.person.edit }));
 const save = () => screen.getByRole('button', { name: words.settings.save });
 
@@ -112,7 +114,10 @@ describe('a product’s own fields, on its page', () => {
     await heading();
 
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(await section(ownTitle).findByText('Hà Tiên')).toBeTruthy();
+    // read from 768 the value is a cell of the card
+    await waitFor(() => expect(card().getByText('Hà Tiên')).toBeTruthy());
+    expect(card().getByText(BRAND.label.vi)).toBeTruthy();
+    expect(card().queryByText(WEIGHT.label.vi)).toBeNull();
     await edit();
     const own = section(ownTitle);
     expect(
@@ -271,8 +276,8 @@ describe('a product’s own fields, on its page', () => {
     });
     await heading();
 
-    const own = section(ownTitle);
-    expect(await own.findByText('Hạng A')).toBeTruthy();
+    await waitFor(() => expect(card().getByText('Hạng A')).toBeTruthy());
+    const own = card();
     expect(own.getByText(BRAND.label.vi)).toBeTruthy();
     expect(own.getByText(SINCE.label.vi)).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -564,7 +569,7 @@ describe('a product’s own fields, in the list and its quick view', () => {
     expect(screen.getByRole('link', { name: product.name })).toBeTruthy();
     await user.clear(search);
     await user.type(search, '777{Enter}');
-    expect(await screen.findByText(words.lists.products.noMatch)).toBeTruthy();
+    expect(await screen.findByText(words.staff.noMatchSearch.replace('{{q}}', '777'))).toBeTruthy();
   });
 
   it('has every field in the quick view, the unmarked too, one line each', async () => {

@@ -18,7 +18,7 @@ const noteBox = () =>
 const save = () => screen.getByRole<HTMLButtonElement>('button', { name: words.orders.saveDraft });
 
 describe('a note for the warehouse and the driver', () => {
-  it('is typed in the folded box of a new order and kept by the save', async () => {
+  it('is typed in its box of a new order, open from 768, and kept by the save', async () => {
     atWidth('wide');
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
     await choose(
@@ -34,10 +34,8 @@ describe('a note for the warehouse and the driver', () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByLabelText(words.orders.quantity)),
     );
-    expect(
-      screen.getByRole('button', { name: words.orders.note }).getAttribute('aria-expanded'),
-    ).toBe('false');
-    await user.click(screen.getByRole('button', { name: words.orders.note }));
+    // no fold to open from 768: the box stands under its title
+    expect(screen.queryByRole('button', { name: words.orders.note })).toBeNull();
     await user.type(await noteBox(), NOTE);
     await user.click(save());
 
@@ -47,7 +45,6 @@ describe('a note for the warehouse and the driver', () => {
   it('counts a change of the note alone as a change to save, keeps it after the save, and takes it off with an empty box', async () => {
     atWidth('wide');
     openApp(`/orders/${draft.id}`, { as: 'EMP-0001', language: 'vi' });
-    await user.click(await screen.findByRole('button', { name: words.orders.note }));
     const box = await noteBox();
     expect(save().disabled).toBe(true);
 

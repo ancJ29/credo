@@ -2,6 +2,7 @@ import { DEMO_ORDERS } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
 import { ApiError } from '../../api';
@@ -38,8 +39,10 @@ describe('an order taken back to draft from the page’s “⋯” menu', () => 
       const menu = await menuOf(width);
       await user.click(menu.getByRole(width === 'phone' ? 'button' : 'menuitem', { name: REOPEN }));
 
-      const ask = within(await screen.findByRole('dialog', { name: REOPEN }));
+      const ask = within(await screen.findByRole('dialog', { name: named(REOPEN) }));
       expect(ask.getByText(words.orders.reopenText)).toBeTruthy();
+      // the question says which order it asks about
+      expect(ask.getByText(unsent.number, { exact: false })).toBeTruthy();
       expect(drawn.api.reopenOrder).not.toHaveBeenCalled();
       await user.click(ask.getByRole('button', { name: REOPEN }));
       await waitFor(() => expect(drawn.api.reopenOrder).toHaveBeenCalledOnce());
@@ -58,9 +61,9 @@ describe('an order taken back to draft from the page’s “⋯” menu', () => 
     for (const _ of [1, 2]) {
       const menu = await menuOf('wide');
       await user.click(menu.getByRole('menuitem', { name: REOPEN }));
-      const ask = within(await screen.findByRole('dialog', { name: REOPEN }));
+      const ask = within(await screen.findByRole('dialog', { name: named(REOPEN) }));
       await user.click(ask.getByRole('button', { name: words.orders.keepAsIs }));
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: REOPEN })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: named(REOPEN) })).toBeNull());
     }
 
     expect(drawn.api.reopenOrder).not.toHaveBeenCalled();
@@ -81,7 +84,7 @@ describe('an order taken back to draft from the page’s “⋯” menu', () => 
     const menu = await menuOf('wide');
     await user.click(menu.getByRole('menuitem', { name: REOPEN }));
     await user.click(
-      within(await screen.findByRole('dialog', { name: REOPEN })).getByRole('button', {
+      within(await screen.findByRole('dialog', { name: named(REOPEN) })).getByRole('button', {
         name: REOPEN,
       }),
     );

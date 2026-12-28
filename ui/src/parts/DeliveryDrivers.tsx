@@ -18,7 +18,7 @@ import { TYPE } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { useStaff } from '../sees';
-import { settingsAddress } from '../settingsGroups';
+import { settingsAddress } from '../settingsAddress';
 import { useSave } from '../useSave';
 import { useSavePart } from './OneSaveBar';
 import classes from './settings.module.css';

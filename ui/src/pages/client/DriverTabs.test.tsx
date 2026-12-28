@@ -1,12 +1,19 @@
-import { screen, waitFor } from '@testing-library/react';
+import { DEMO_DELIVERIES } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { holdRequests } from '../../../tests/deliveries';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { encodeState } from '../../addressState';
 import { DICTIONARIES } from '../../i18n';
 
 const TUNG = 'EMP-0005';
+/** The driver's notes with each waiting one urgent: the toggle is drawn only where a tab holds an urgent one. */
+const urgentNotes = DEMO_DELIVERIES.filter((one) => one.driver.code === TUNG).map((one) =>
+  one.state === 'waiting' ? { ...one, order: { ...one.order, urgent: true as const } } : one,
+);
+const withUrgent = (spied: Parameters<typeof holdRequests>[0]) => holdRequests(spied, urgentNotes);
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const urgentToggle = () => screen.findByRole('button', { name: words.myDeliveries.onlyUrgent });
@@ -14,8 +21,13 @@ const dayFilter = (day: string) =>
   screen.findByRole('button', { name: words.myDeliveries.filterDay.replace('{{day}}', day) });
 const tabNamed = (name: string) => screen.findByRole('tab', { name: new RegExp(`^${name}`) });
 const cards = () => screen.queryAllByTestId('driver-card');
-/** A delivery's page's ways back to the list: the link and the bar's press. */
-const back = async () => (await screen.findAllByRole('link', { name: words.myDeliveries.back }))[0];
+/** A delivery's page's ways back to the list (the link and the bar's press), apart from the menu's own link. */
+const back = async () =>
+  (
+    await within(screen.getByRole('main')).findAllByRole('link', {
+      name: words.myDeliveries.back,
+    })
+  )[0];
 
 describe('the driver’s tabs on a phone', () => {
   it('a company with its own steps gives a driver four tabs, each drawn whole with its count, in one list', async () => {
@@ -27,7 +39,7 @@ describe('the driver’s tabs on a phone', () => {
         expect.stringMatching(/^Chờ lấy hàng\d+$/),
         expect.stringMatching(/^Đang giao\d+$/),
         expect.stringMatching(/^Đã giao\d+$/),
-        expect.stringMatching(/^Không giao\d+$/),
+        expect.stringMatching(/^Đã hủy\d+$/),
       ]),
     );
     expect(screen.getAllByRole('tablist')).toHaveLength(1);
@@ -37,7 +49,7 @@ describe('the driver’s tabs on a phone', () => {
 describe('the driver’s list comes back as it was left', () => {
   it('the day and “only urgent” and the tab survive a delivery opened and left by its way back', async () => {
     atWidth('phone');
-    openApp('/my-deliveries', { as: TUNG, language: 'vi' });
+    openApp('/my-deliveries', { as: TUNG, language: 'vi', override: withUrgent });
     await user.click(await dayFilter(words.myDeliveries.allDays));
     await user.click(await screen.findByRole('radio', { name: words.orders.dayToday }));
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
@@ -53,8 +65,8 @@ describe('the driver’s list comes back as it was left', () => {
     await user.click(await tabNamed(words.orders.state.delivered));
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
     await user.click(cards()[0]);
-    // the delivered one's main press leads to the list too
-    await user.click(await screen.findByRole('link', { name: words.myDeliveries.toList }));
+    // a delivered one of an open day has the way back beside the press for a forgotten photo
+    await user.click(await back());
 
     const open = await tabNamed(words.orders.state.delivered);
     expect(open.getAttribute('aria-selected')).toBe('true');
@@ -69,6 +81,7 @@ describe('the driver’s list comes back as it was left', () => {
     openApp(`/my-deliveries?tab=${tab}&f=${encodeState({ day: 'later', urgent: true })}`, {
       as: TUNG,
       language: 'vi',
+      override: withUrgent,
     });
     expect(await screen.findByText(words.notesBar.noMatch)).toBeTruthy();
     expect(screen.queryByText(words.myDeliveries.tabEmpty)).toBeNull();

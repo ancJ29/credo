@@ -4,6 +4,7 @@ import {
   type CustomField,
   normalisePhone,
   type ProductDoc,
+  sameValue,
   type SaveProductRequest,
 } from '@credo/shared';
 import type { ReactNode } from 'react';
@@ -12,7 +13,6 @@ import type { Api, DeleteRecordResult, SaveRecordResult } from '../../api';
 import { type CopyData, putDoc } from '../../copies';
 import type { ListKind } from '../../listSheet';
 import { textIn } from '../../listSheet';
-import { sameValue } from '../../settingsGroups';
 import type { PageProps } from '../../page';
 import { seesPrices } from '../../sees';
 import type { PinOn } from '../../pin';

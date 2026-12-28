@@ -257,7 +257,7 @@ describe('RecordLines', () => {
     ['with prices', true, ['Product', 'Price', 'Quantity', 'Amount', ''], 'Total'],
     ['without prices', false, ['Product', 'Quantity', ''], 'Total'],
   ])(
-    'with the unit under the name, %s: no unit column, no least width, the total under its columns',
+    'with no unit column, %s: the unit with its figure, no least width, the total under its columns',
     (_, prices, headed, label) => {
       atWidth('rows');
       draw(
@@ -272,9 +272,9 @@ describe('RecordLines', () => {
 
       expect(screen.getAllByRole('columnheader').map((one) => one.textContent)).toEqual(headed);
       const [first, , foot] = screen.getAllByRole('row').slice(1);
-      expect(within(first).getAllByRole('cell')[0].textContent).toBe(
-        prices ? 'Sticky ricebox' : `Sticky rice${NOTE}box`,
-      );
+      const drawn = within(first).getAllByRole('cell');
+      expect(drawn[0].textContent).toBe(prices ? 'Sticky rice' : `Sticky rice${NOTE}`);
+      expect(drawn[headed.indexOf('Quantity')].textContent).toBe('12 box');
       const cells = within(foot)
         .getAllByRole('cell')
         .map((one) => one.textContent);

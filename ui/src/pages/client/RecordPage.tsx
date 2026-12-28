@@ -196,7 +196,7 @@ function Record<D extends { v: string }, V>({
                 <Title order={2} className={headClasses.number}>
                   {head.name}
                 </Title>
-                <Text span c={TYPE.caption.c} style={TOKENS.codeFace}>
+                <Text span {...TYPE.caption} style={TOKENS.codeFace}>
                   {head.code}
                 </Text>
               </div>

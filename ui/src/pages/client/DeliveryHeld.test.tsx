@@ -1,5 +1,5 @@
 import { DAY_CLOSED, PHOTOS_FULL } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
+import { DEMO_DELIVERIES, DEMO_TODAY, DEMO_WALK_PROOF, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -102,7 +102,7 @@ describe('a photo added after the delivery', () => {
     await screen.findByRole('button', { name: words.myDeliveries.addPhoto });
     await take();
     expect((await screen.findByRole('alert')).textContent).toBe(
-      words.myDeliveries.unsent + words.myDeliveries.unsentText,
+      notSent(1) + words.myDeliveries.unsentText,
     );
     expect(await held()).toBeTruthy();
     expect(screen.getByText(notSent(1))).toBeTruthy();
@@ -125,7 +125,7 @@ describe('a photo added after the delivery', () => {
       });
       await screen.findByRole('button', { name: words.myDeliveries.addPhoto });
       await take();
-      expect((await screen.findByRole('alert')).textContent).toBe(said);
+      expect((await screen.findByRole('alert')).textContent).toBe(notSent(1) + said);
       expect(await held()).toBeTruthy();
       expect(heldStore.held.size).toBe(1);
       expect(resend() === null).toBe(detail === DAY_CLOSED);
@@ -230,5 +230,44 @@ describe('a sign-out', () => {
     openApp('/more', { as: 'EMP-0005', heldStore });
     await userEvent.click(await screen.findByRole('button', { name: words.user.signOut }));
     await waitFor(() => expect(heldStore.held.size).toBe(0));
+  });
+});
+
+/** The driver's page of a note the office gave to another, in a company that changes drivers. */
+const givenAway = (heldStore: KeyValue) =>
+  openApp(at(waiting), {
+    as: 'EMP-0005',
+    heldStore,
+    override: (spied, original) => {
+      spied.getConfig.mockImplementation(async () => {
+        const read = await original.getConfig();
+        return { ...read, config: { ...read.config, changeDriver: true } };
+      });
+      changeRequests(spied, original, (request) =>
+        request.id === waiting.id
+          ? { ...request, driver: { ...request.driver, id: demoId(999), code: 'EMP-0099' } }
+          : request,
+      );
+    },
+  });
+
+describe('a note given to another driver', () => {
+  it('is not read by the driver it left: the page says whose it is, keeps count of the photos on this phone, and reports nothing', async () => {
+    const heldStore = memory();
+    const first = openApp(at(waiting), { as: 'EMP-0005', heldStore });
+    await take();
+    await waitFor(() => expect(heldStore.held.size).toBe(1));
+    left(first);
+
+    givenAway(heldStore);
+    expect(await screen.findByText(words.driverChange.otherDriver)).toBeTruthy();
+    expect(
+      await screen.findByText(words.driverChange.photosOne.replace('{{count}}', '1')),
+    ).toBeTruthy();
+    expect(screen.queryByText(waiting.customer.name)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
+    // the photo is still held: nothing the office did takes it off the phone
+    expect(heldStore.held.size).toBe(1);
   });
 });

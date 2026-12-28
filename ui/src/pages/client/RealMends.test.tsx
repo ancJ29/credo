@@ -82,11 +82,10 @@ describe('a paper slip after its print', () => {
     const title = () => document.title;
     const marked = () => document.body.hasAttribute('data-slips');
     const paper = () => screen.queryByText(words.slip.receiver);
-    const press = async () => {
-      await user.click(await screen.findByRole('button', { name: words.orders.requestActs }));
-      await user.click(await screen.findByRole('menuitem', { name: words.slip.print }));
-    };
-    await screen.findByRole('button', { name: words.orders.requestActs });
+    // from 768 the print is a press of the note's row of acts
+    const press = async () =>
+      user.click(await screen.findByRole('button', { name: words.slip.print }));
+    await screen.findByRole('button', { name: words.slip.print });
     const was = title();
 
     await press();

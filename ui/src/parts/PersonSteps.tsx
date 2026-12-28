@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { useCopy } from '../copies';
 import { useFlow, useGiveAct, useStateWord } from '../flow';
 import { type PageProps, useLoad } from '../page';
-import { settingsAddress } from '../settingsGroups';
+import { settingsAddress } from '../settingsAddress';
 import { stepsOfPerson } from '../whoPresses';
 
 /** A person's steps once the company limits any: read on the root's own route, which alone says who is left out. */

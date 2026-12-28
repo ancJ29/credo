@@ -57,7 +57,8 @@ describe('the office’s deliveries while the days are read five at a time', () 
 
     expect(await screen.findByText(words.orders.noNotes)).toBeTruthy();
     await wholeLine();
-    expect(screen.queryByRole('status')).toBeNull();
+    // the empty day's words are a status of their own: what is gone is the growing line
+    expect(screen.queryByText(growingLine())).toBeNull();
   });
 
   it('draws the day’s groups as far as they are read, with no count in a group’s title and no cash to bring back, and draws both when every day is read', async () => {

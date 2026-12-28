@@ -15,6 +15,9 @@ const READER = { 'customers.canView': true };
 /** What only the customer's page has: its first card. The quick view's title reads as the page's, so a test never waits for that. */
 const onPage = () =>
   screen.findByRole('heading', { level: 3, name: words.lists.customers.contacts });
+/** The page read from 768: no section titles, one card. */
+const onRead = () =>
+  waitFor(() => expect(document.querySelector('[data-part="record-facts"]')).toBeTruthy());
 const nameOf = (customer: { name: string }) => screen.findByRole('link', { name: customer.name });
 const sheetOf = async (customer: { name: string }) =>
   within(await screen.findByRole('dialog', { name: customer.name }));
@@ -68,7 +71,7 @@ describe('the customers’ quick view', () => {
     await user.click(await nameOf(first));
     await user.click((await sheetOf(first)).getByRole('button', { name: words.staff.openFull }));
 
-    await onPage();
+    await onRead();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
   });
@@ -90,7 +93,7 @@ describe('the customers’ quick view', () => {
     const sheet = await sheetOf(first);
     expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
     await user.click(sheet.getByRole('button', { name: words.staff.openFull }));
-    await onPage();
+    await onRead();
   });
 
   it('leaves a press with Ctrl, Cmd, Shift or Alt, and a middle press, to the browser: no quick view, and the link still holds the page’s address', async () => {
@@ -160,7 +163,7 @@ describe('the customers’ quick view', () => {
 
     await user.keyboard('{Enter}');
     await user.click((await sheetOf(first)).getByRole('button', { name: words.staff.openFull }));
-    await onPage();
+    await onRead();
     expect(screen.queryByRole('table')).toBeNull();
   });
 

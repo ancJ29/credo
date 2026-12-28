@@ -118,9 +118,9 @@ fence's kept box.
   commit before it is answered ([c-storage's memo](../services/c-storage/docs/memo/c-storage.md), [the log's](../services/audit-backbone/docs/memo/a-201-means-committed.md)).
 - **The activity log has its own copy** in the records' bucket, under its own path, and a restore for it
   ([the log's design](activity-log.md), [the runbook](../ops/README.md#restoring-the-records)).
-- **The operator gets an alarm the day an activity entry is lost**, in the watch's Slack channel; the change stands, its
-  entry is missing from the history. It was proved on ridge on 2026-12-09, and a script fires it by hand to prove it
-  again ([the runbook](../ops/README.md#the-watch)).
+- **A lost activity entry is written in the back end's log** (`audit entry lost`); the change stands, its
+  entry is missing from the history. Nobody is told: the alarms left the code on 2026-12-28 and another health
+  check comes later ([the runbook](../ops/README.md#the-watch)).
 
 **Not covered yet, each with the trigger that makes it matter** ([open items](open-items.md)):
 
@@ -132,7 +132,7 @@ fence's kept box.
   systemd handing its folder to the log's own user at the first start ([open item 381](open-items.md)). Trigger: the first
   replacement box.
 - A lost entry is still not kept and sent again. Trigger: a client whose rules ask for a complete trail.
-- The alarms exist on ridge alone: production's are applied before the first client goes live ([open item 1](open-items.md)).
+- Nothing alerts on any environment made from the code: a health check comes before the first client goes live ([open item 1](open-items.md)).
 
 ### The tree guard: every deployed path is compared
 
@@ -203,7 +203,7 @@ orchestrating session's check of that date, not re-run) and consistent with the 
 edge node.** It was written here as CloudFront's, on the reading that the field is the immediate TCP
 connection and the template makes the API a CloudFront origin (`ops/env.yml`, `Distribution`); that was
 reasoning and the run disagrees with it. Why is not established (item 157). It is live on ridge: the change set ran green there on 2026-11-08 at 17:10 (the run ended with exit 0), and three lines were read back from the log group at 18:12, each with all ten fields of the stage's format. With nothing yet telling anyone when a client's
-server stops (ridge has its alarms, production none: [open item 1](open-items.md)), **a guessing run against a real client would leave lines
+server stops ([open item 1](open-items.md)), **a guessing run against a real client would leave lines
 in the function's log that someone could read afterwards, and nobody is told to read them.
 Requests the stage's throttle refuses are answered 429 by API Gateway and never reach the function,
 so they leave nothing in the function's log and appear only in the stage's log, which is what this

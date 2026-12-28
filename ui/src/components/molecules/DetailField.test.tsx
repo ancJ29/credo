@@ -126,7 +126,9 @@ describe('DetailField', () => {
 
         const button = screen.getByRole('button', { name: 'Change email' });
         const line = screen.getByText('an@example.vn').parentElement!;
-        expect(button.parentElement).toBe(line);
+        // in a box of its own one line tall, so the press never makes its line taller than the value
+        expect(button.parentElement!.style.height).toBe('1lh');
+        expect(button.parentElement!.parentElement).toBe(line);
         // the pencil never leaves its value's line
         expect(line.style.getPropertyValue('--group-wrap')).toBe('nowrap');
         expect(button.textContent).toBe('');

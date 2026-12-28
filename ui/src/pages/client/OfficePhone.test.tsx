@@ -92,7 +92,9 @@ describe('the office’s tables on a phone', () => {
 
     await wholeLine();
     const group = await screen.findByRole('region', { name: TUNG.name });
-    const first = within(group).getAllByRole('link')[0];
+    // the card's head names the driver; the day's row is the first under it, before any note
+    const first = within(group).getAllByRole('link')[1];
+    expect(first.getAttribute('href')).toBe(`/deliveries/${DEMO_TODAY}/drivers/${TUNG.id}`);
     expect(first.textContent).toContain(words.reconcile.open);
     expect(first.textContent).toContain(words.orders.collectTotal);
     expect(first.textContent).toContain(money(driverDay(today, TUNG.id).toCollect));
@@ -101,7 +103,9 @@ describe('the office’s tables on a phone', () => {
     expect(
       await screen.findByText(words.reconcile.deliveredHead.replace('{{n}}', '1')),
     ).toBeTruthy();
-    expect(await screen.findByText(new RegExp(`^${TUNG.name} · `))).toBeTruthy();
+    // whose day it is: the driver's name, a link for who may open staff, then the day
+    const whose = await screen.findByRole('link', { name: TUNG.name });
+    expect(whose.parentElement!.textContent).toMatch(new RegExp(`^${TUNG.name}\\s· .`));
   });
 
   it('A closed day’s row says it is reconciled, and the gap', async () => {
@@ -111,7 +115,7 @@ describe('the office’s tables on a phone', () => {
     openApp(deliveriesAddress(yesterday), { as: LAN });
 
     const group = await screen.findByRole('region', { name: driverName });
-    const first = within(group).getAllByRole('link')[0];
+    const first = within(group).getAllByRole('link')[1];
     expect(first.textContent).toContain(words.reconcile.rowClosedAt.split(' {{')[0]);
     expect(first.textContent).toContain(words.reconcile.rowShort.replace('{{amount}}', money(GAP)));
   });

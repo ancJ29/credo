@@ -67,6 +67,8 @@ const open = (path: string, override: ReturnType<typeof having>, as?: string) =>
   openApp(path, { language: 'vi', override, ...(as ? { as } : {}) });
 const number = () => screen.findAllByText(new RegExp(draft.number));
 const boxOf = (name: string) => screen.findByRole('textbox', { name });
+/** The one card of a record read from 768. */
+const card = () => within(document.querySelector<HTMLElement>('[data-part="record-facts"]')!);
 const folded = () => screen.findByRole('button', { name: words.own.title });
 
 beforeEach(hideByWidthNow);
@@ -80,7 +82,7 @@ describe('an order’s own values on its page', () => {
   });
 
   it(
-    'adds them in a window, saves them over the version read and reads them in a fold',
+    'adds them in a window, saves them over the version read and reads them in the card',
     SLOW,
     async () => {
       const { api } = open(`/orders/${sent.id}`, having(THREE));
@@ -102,9 +104,9 @@ describe('an order’s own values on its page', () => {
         version: expect.any(String) as string,
         extra: { crates: 4 },
       });
-      await user.click(await folded());
-      expect(await screen.findByRole('button', { name: words.own.edit })).toBeTruthy();
-      expect(screen.getByText('4')).toBeTruthy();
+      await waitFor(() => expect(card().getByText(CRATES.label.vi)).toBeTruthy());
+      expect(card().getByRole('button', { name: words.own.edit })).toBeTruthy();
+      expect(card().getByText('4')).toBeTruthy();
     },
   );
 
@@ -146,15 +148,19 @@ describe('the boxes of a draft’s own values', () => {
     );
   });
 
-  it('stand in one fold for four, a refused box holds the save and says why', SLOW, async () => {
-    const { api } = open(`/orders/${draft.id}`, having(FOUR));
-    await number();
-    await user.click(await folded());
-    await user.type(await boxOf(CRATES.label.vi), 'x');
-    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
-    expect(await screen.findByText(words.fields.invalidNumber)).toBeTruthy();
-    expect(api.saveOrder).not.toHaveBeenCalled();
-  });
+  it(
+    'stand open in their card from 768 however many, a refused box holds the save and says why',
+    SLOW,
+    async () => {
+      const { api } = open(`/orders/${draft.id}`, having(FOUR));
+      await number();
+      await user.type(await boxOf(CRATES.label.vi), 'x');
+      expect(screen.queryByRole('button', { name: words.own.title })).toBeNull();
+      await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+      expect(await screen.findByText(words.fields.invalidNumber)).toBeTruthy();
+      expect(api.saveOrder).not.toHaveBeenCalled();
+    },
+  );
 
   it('stand in one fold on a phone too', SLOW, async () => {
     atWidth('phone');
@@ -178,7 +184,6 @@ describe('the boxes of a draft’s own values', () => {
     const long = Object.fromEntries(wide.map(({ key }) => [key, 'a'.repeat(450)]));
     const { api } = open(`/orders/${draft.id}`, having(wide));
     await number();
-    await user.click(await folded());
     const boxes = await screen.findAllByRole('textbox', { name: /^Trường / });
     for (const box of boxes) {
       await user.click(box);
@@ -201,15 +206,12 @@ describe('a delivery note’s pages', () => {
     expect(screen.queryByText(CRATES.label.vi)).toBeNull();
   });
 
-  it(
-    'show the office the same, under the section’s name, and its quick view too',
-    SLOW,
-    async () => {
-      open(`/deliveries/${waiting.id}`, having(THREE, values));
-      expect(await screen.findByText('Zalo')).toBeTruthy();
-      expect(screen.getByText(words.own.title)).toBeTruthy();
-    },
-  );
+  it('show the office the same, in the note’s card', SLOW, async () => {
+    open(`/deliveries/${waiting.id}`, having(THREE, values));
+    await waitFor(() => expect(card().getByText('Zalo')).toBeTruthy());
+    expect(card().getByText(CHANNEL.label.vi)).toBeTruthy();
+    expect(card().queryByText(CRATES.label.vi)).toBeNull();
+  });
 
   it('show it in the list’s quick view', SLOW, async () => {
     open('/deliveries', having(THREE, values));

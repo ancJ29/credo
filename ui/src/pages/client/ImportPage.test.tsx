@@ -868,7 +868,9 @@ describe('the import page', () => {
       await screen.findByRole('heading', { level: 2, name: words.forbidden.title }),
     ).toBeTruthy();
     expect(api.getStaffSetup).not.toHaveBeenCalled();
-    expect(within(screen.getByTestId('pc-only-page')).queryByText(words.import.title)).toBeNull();
+    // told so at every width: never that the page wants a computer
+    expect(screen.queryByTestId('pc-only-page')).toBeNull();
+    expect(screen.queryByText(words.import.title)).toBeNull();
   });
 });
 

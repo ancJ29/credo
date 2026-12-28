@@ -2,8 +2,9 @@ import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { choose, named } from '../../../tests/choose';
+import { named } from '../../../tests/choose';
 import { changeCopy, openApp, type Spied } from '../../../tests/open';
+import { pickRow, pressBox } from '../../../tests/pickSheet';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -47,6 +48,11 @@ const nothingFocused = () => {
   );
 };
 
+/** The driver's box of a phone, pressed and never typed: its sheet is its list. */
+const press = () => pressBox(words.orders.driver);
+const sheetShut = () =>
+  expect(screen.queryByRole('dialog', { name: words.orders.driver })).toBeNull();
+
 const turnTo = (width: 'wide' | 'phone') => {
   act(() => {
     atWidth(width);
@@ -67,10 +73,10 @@ describe('the window that gives an order on a phone, with one person who can del
     const dialog = within(await screen.findByRole('dialog'));
     const submit = await dialog.findByRole('button', { name: words.orders.confirmSubmit });
 
-    expect((await box()).value).toBe(DRIVER);
+    expect((await press()).textContent).toBe(DRIVER);
     expect(nothingFocused()).toBe(true);
     expect(submit.hasAttribute('disabled')).toBe(false);
-    expect(screen.queryByRole('listbox')).toBeNull();
+    sheetShut();
   });
 
   it('with two, the box is empty, "Giao" waits and nothing is focused, so no list opens', async () => {
@@ -85,9 +91,9 @@ describe('the window that gives an order on a phone, with one person who can del
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const dialog = within(await screen.findByRole('dialog'));
 
-    expect((await box()).value).toBe('');
+    expect((await press()).textContent).toBe(words.orders.chooseDriver);
     expect(nothingFocused()).toBe(true);
-    expect(screen.queryByRole('listbox')).toBeNull();
+    sheetShut();
     expect(
       dialog.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('disabled'),
     ).toBe(true);
@@ -100,28 +106,6 @@ describe('the window that gives an order on a phone, with one person who can del
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
 
     expect(await screen.findByText(words.orders.noDrivers)).toBeTruthy();
-  });
-
-  it('is let go by hand once the held name is typed over, and "Giao" waits', async () => {
-    atWidth('phone');
-    openApp(`/orders/${draft.id}`, {
-      as: LAN,
-      language: 'vi',
-      confirmed: true,
-      override: only('EMP-0005'),
-    });
-    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
-    const dialog = within(await screen.findByRole('dialog'));
-    const driver = await box();
-
-    await user.type(driver, 'x');
-
-    expect(driver.value).toBe(`${DRIVER}x`);
-    await waitFor(() =>
-      expect(
-        dialog.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('disabled'),
-      ).toBe(true),
-    );
   });
 
   it('"Giao" pressed with the answer held back, then refused: no list opens over the day and the focus is not in the driver\'s box', async () => {
@@ -149,12 +133,12 @@ describe('the window that gives an order on a phone, with one person who can del
 
     await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(true));
-    expect(screen.queryByRole('listbox')).toBeNull();
-    expect(document.activeElement).not.toBe(await box());
+    sheetShut();
+    expect(document.activeElement).not.toBe(await press());
     answer.release!();
     expect((await dialog.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
-    expect(screen.queryByRole('listbox')).toBeNull();
-    expect(document.activeElement).not.toBe(await box());
+    sheetShut();
+    expect(document.activeElement).not.toBe(await press());
   });
 
   it('the day cleared: the focus stays in the day and the list of drivers stays shut', async () => {
@@ -168,21 +152,19 @@ describe('the window that gives an order on a phone, with one person who can del
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(nothingFocused()).toBe(true);
-    const day = dialog.getByLabelText<HTMLInputElement>(words.orders.sendDay);
-    await user.click(day);
-
-    await user.clear(day);
+    // the day box's cross empties it, with no sheet of days
+    await user.click(dialog.getByRole('button', { name: words.fields.dayClear }));
 
     await waitFor(() =>
       expect(
         dialog.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('disabled'),
       ).toBe(true),
     );
-    expect(document.activeElement).toBe(day);
-    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.activeElement).not.toBe(await press());
+    sheetShut();
   });
 
-  it('with two, a window opened again with the driver already chosen opens with nothing focused, no list over the day', async () => {
+  it('with two, the driver chosen is dropped with the closed window: opened again the box is empty, nothing focused, no list over the day', async () => {
     atWidth('phone');
     openApp(`/orders/${draft.id}`, {
       as: LAN,
@@ -192,7 +174,7 @@ describe('the window that gives an order on a phone, with one person who can del
     });
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const first = within(await screen.findByRole('dialog'));
-    await choose(user, await box(), named(DRIVER));
+    await pickRow(user, words.orders.driver, named(DRIVER));
     await user.click(first.getByRole('button', { name: words.parts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -200,10 +182,10 @@ describe('the window that gives an order on a phone, with one person who can del
 
     const again = within(await screen.findByRole('dialog'));
     const submit = again.getByRole('button', { name: words.orders.confirmSubmit });
-    expect((await box()).value).toBe(DRIVER);
-    expect(submit.hasAttribute('disabled')).toBe(false);
+    expect((await press()).textContent).toBe(words.orders.chooseDriver);
+    expect(submit.hasAttribute('disabled')).toBe(true);
     expect(nothingFocused()).toBe(true);
-    expect(screen.queryByRole('listbox')).toBeNull();
+    sheetShut();
   });
 
   it('holds the same person for "Giao lại đơn này"', async () => {
@@ -218,11 +200,33 @@ describe('the window that gives an order on a phone, with one person who can del
     await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
     await screen.findByRole('dialog');
 
-    expect((await box()).value).toBe(DRIVER);
+    expect((await press()).textContent).toBe(DRIVER);
   });
 });
 
 describe('the dialog of an order from 768, with one person who can deliver', () => {
+  it('is let go by hand once the held name is typed over, and "Giao" waits', async () => {
+    atWidth('wide');
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      confirmed: true,
+      override: only('EMP-0005'),
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const driver = await box();
+
+    await user.type(driver, 'x');
+
+    expect(driver.value).toBe(`${DRIVER}x`);
+    await waitFor(() =>
+      expect(
+        dialog.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('disabled'),
+      ).toBe(true),
+    );
+  });
+
   it('holds her name in the box and "Giao" ready, the focus on "Giao" and not in the box', async () => {
     atWidth('wide');
     openApp(`/orders/${draft.id}`, {

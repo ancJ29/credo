@@ -273,7 +273,11 @@ describe('an order’s payment section', () => {
     await user.tab();
 
     expect(
-      window.getByText(words.fields.beforeDay.replaceAll('{{day}}', inBox(ORDER_BEHIND_DAYS))),
+      window.getByText(
+        words.fields.beforeDay
+          .replaceAll('{{typed}}', inBox(ORDER_BEHIND_DAYS + 1))
+          .replaceAll('{{day}}', inBox(ORDER_BEHIND_DAYS)),
+      ),
     ).toBeTruthy();
     expect(window.getByRole('button', { name: words.payments.record })).toHaveProperty(
       'disabled',

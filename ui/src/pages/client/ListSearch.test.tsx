@@ -220,7 +220,8 @@ describe('the customers’ and the products’ search and pages', () => {
     drawn('/customers');
     await screen.findByText('Cửa hàng Vật liệu Hưng Thịnh');
     await search('zzzz');
-    expect(screen.getByText(words.lists.customers.noMatch)).toBeTruthy();
+    // the words alone left nothing, so they are said
+    expect(screen.getByText(words.staff.noMatchSearch.replace('{{q}}', 'zzzz'))).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     expect(codes()).toHaveLength(DEMO_CUSTOMERS.length);
@@ -228,14 +229,14 @@ describe('the customers’ and the products’ search and pages', () => {
     expect(address()).toBe('');
   });
 
-  it('on a phone “Clear filters” under a search that finds nothing empties the box and gives every row back, the title and the box staying', async () => {
+  it('on a phone the press under a search that finds nothing takes the search off: it empties the box and gives every row back, the title and the box staying', async () => {
     atWidth('phone');
     drawn('/products');
     await screen.findByText('Xi măng PCB40');
     await user.type(box(), 'zzzz');
-    expect(screen.getByText(words.lists.products.noMatch)).toBeTruthy();
+    expect(screen.getByText(words.staff.noMatchSearch.replace('{{q}}', 'zzzz'))).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await user.click(screen.getByRole('button', { name: words.staff.searchOff }));
     expect(box().value).toBe('');
     expect(screen.getByRole('heading', { level: 2, name: words.nav.products })).toBeTruthy();
     expect(phoneRows()).toHaveLength(DEMO_PRODUCTS.length);
@@ -373,7 +374,10 @@ describe('the customers’ and the products’ search and pages', () => {
     atWidth('phone');
     drawn('/products', { none: true });
     await screen.findByText(words.lists.products.empty);
-    expect(screen.getByRole('link', { name: words.lists.products.newButton })).toBeTruthy();
+    // the title row keeps its add, and the empty state carries its own
+    const adds = screen.getAllByRole('link', { name: words.lists.products.newButton });
+    expect(adds).toHaveLength(2);
+    expect(adds.filter((add) => add.closest('[data-title-row]'))).toHaveLength(1);
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
