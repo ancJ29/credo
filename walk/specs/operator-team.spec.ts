@@ -104,7 +104,8 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, NEW);
   await nameBox().fill(DEMO_INVITED_NAME.toLowerCase());
   await press(words.team.make);
-  await expect(page.getByRole('alert')).toHaveText(words.team.taken);
+  // said under the name's box
+  await expect(page.getByText(words.team.taken, { exact: true })).toBeVisible();
   await expect(nameBox()).toHaveValue(DEMO_INVITED_NAME.toLowerCase());
   await unfocus();
   await at('tm-6-taken');

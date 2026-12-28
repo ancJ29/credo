@@ -13,6 +13,15 @@ import { CHECK_EVERY_MS } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 import { newId } from '../../ids';
 
+// the map's own window is another test's matter: a press answers it
+vi.mock('../../parts/PinWindow', () => ({
+  PinWindow: ({ onDone }: { onDone: (point: { lat: number; lng: number }) => void }) => (
+    <button type="button" onClick={() => onDone({ lat: 10.5, lng: 106.5 })}>
+      pin-done
+    </button>
+  ),
+}));
+
 const words = DICTIONARIES.vi;
 
 /** The give window is titled by the act and the order it is for, so its name is read by its start. */
@@ -116,6 +125,41 @@ const give = () =>
   within(screen.getByRole('dialog', { name: giveTitle })).getByRole('button', {
     name: words.orders.confirmSubmit,
   });
+
+/** As `knowing`, in a company with a shop's place, whose deliveries are put in order by their points. */
+const withShop = (override: ReturnType<typeof knowing>) => (spied: Spied, original: Api) => {
+  override(spied, original);
+  spied.getConfig.mockImplementation(async () => {
+    const read = await original.getConfig();
+    return {
+      ...read,
+      config: { ...read.config, shopPlace: { address: 'Shop', lat: 10, lng: 106 } },
+    };
+  });
+};
+const placeOf = (drawn: Awaited<ReturnType<typeof opened>>['drawn']) =>
+  (drawn.api.sendOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place;
+
+describe('the give window’s address on the map', () => {
+  it('takes the point the customer’s record holds now for the order’s unpinned address', async () => {
+    const { drawn } = await opened(
+      withShop(knowing(OWN, [{ id: newId(), address: OWN, ...{ lat: 10.5, lng: 106.5 } }])),
+    );
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(placeOf(drawn)).toEqual({ address: OWN, lat: 10.5, lng: 106.5 });
+  });
+
+  it('sends the pin put on a typed address', async () => {
+    const { drawn, dialog } = await opened(withShop(knowing('', [])));
+    await user.type(await dialog.findByRole('textbox', { name: words.orders.placeText }), THIRD);
+    await user.click(await dialog.findByRole('button', { name: words.pin.press }));
+    await user.click(await screen.findByRole('button', { name: 'pin-done' }));
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(placeOf(drawn)).toEqual({ address: THIRD, lat: 10.5, lng: 106.5 });
+  });
+});
 
 describe('the give window’s address', () => {
   it('offers the addresses the customer has saved to whoever may give, without the right to see customers', async () => {

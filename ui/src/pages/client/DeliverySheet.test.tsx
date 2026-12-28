@@ -160,6 +160,7 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
   });
 
   it('leads a delivered card to its own page by “Mở trang đầy đủ”', async () => {
+    atWidth('rows');
     openApp('/my-deliveries?tab=delivered', { as: 'EMP-0005', language: 'vi' });
     await user.click(await cardOf(delivered));
 
@@ -184,6 +185,15 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
     await user.click((await sheetOf(old)).getByRole('button', { name: words.myDeliveries.open }));
 
     expect(await screen.findByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
+  });
+
+  it('has no press at its foot on a PC, where the driver’s page is refused', async () => {
+    openApp('/my-deliveries', { as: 'EMP-0005', language: 'vi' });
+    await user.click(await cardOf(waiting));
+
+    const sheet = await sheetOf(waiting);
+    expect(sheet.queryByRole('button', { name: words.myDeliveries.open })).toBeNull();
+    expect(sheet.queryByRole('button', { name: words.parts.openPage })).toBeNull();
   });
 
   it('opens the page at once on a phone, with no panel', async () => {

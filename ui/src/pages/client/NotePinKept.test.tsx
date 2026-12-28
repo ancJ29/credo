@@ -12,10 +12,21 @@ import { newId } from '../../ids';
 const POINT = { lat: 10.5, lng: 106.5 };
 // the map's own window is another test's matter: a press answers it
 vi.mock('../../parts/PinWindow', () => ({
-  PinWindow: ({ onDone }: { onDone: (point: { lat: number; lng: number }) => void }) => (
-    <button type="button" onClick={() => onDone({ lat: 10.5, lng: 106.5 })}>
-      pin-done
-    </button>
+  PinWindow: ({
+    onDone,
+    onClose,
+  }: {
+    onDone: (point: { lat: number; lng: number }) => void;
+    onClose: () => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => onDone({ lat: 10.5, lng: 106.5 })}>
+        pin-done
+      </button>
+      <button type="button" onClick={onClose}>
+        pin-close
+      </button>
+    </>
   ),
 }));
 
@@ -32,6 +43,7 @@ const OTHER = { id: newId(), address: 'Kho Bình Tân', note: 'x' };
 const open = async (
   extra: Record<string, unknown>,
   more?: (spied: Spied, original: Api) => void,
+  { refused = false } = {},
 ) => {
   atWidth('wide');
   const drawn = openApp(`/deliveries/${waiting.id}`, {
@@ -59,6 +71,7 @@ const open = async (
   await waitFor(() => expect(drawn.api.customersCopy).toHaveBeenCalled());
   await user.click(screen.getByRole('button', { name: 'pin-done' }));
   // the note has its point: what follows it has started
+  if (refused) return drawn;
   await waitFor(() => expect(screen.queryByText(words.stops.noPlace)).toBeNull());
   return drawn;
 };
@@ -152,5 +165,40 @@ describe('the note’s pin kept for the customer', () => {
       spied.saveCustomer.mockRejectedValue(new Error('lost'));
     });
     expect(await screen.findByText(notKept)).toBeTruthy();
+  });
+
+  it('shows the newer note where the pin itself was refused over it', async () => {
+    const theirs = 'Gọi trước khi đến';
+    await open(
+      { address: ADDRESS },
+      (spied) => {
+        spied.setPoint.mockImplementationOnce((_id, request) =>
+          Promise.resolve({
+            kind: 'conflict',
+            current: { v: request.version, record: { ...waiting, driverNote: theirs } },
+          }),
+        );
+      },
+      { refused: true },
+    );
+    expect(await screen.findByText(words.orders.conflict)).toBeTruthy();
+    expect(screen.queryByText(theirs)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.orders.showTheirs }));
+    expect(await screen.findByText(theirs)).toBeTruthy();
+  });
+
+  it('is moved later from the note’s menu, and a map left moves nothing', async () => {
+    const { api } = await open({ address: ADDRESS });
+    const change = async () => {
+      await user.click(await screen.findByRole('button', { name: words.orders.requestActs }));
+      await user.click(await screen.findByRole('menuitem', { name: words.pin.change }));
+    };
+    await change();
+    await user.click(screen.getByRole('button', { name: 'pin-close' }));
+    expect(screen.queryByRole('button', { name: 'pin-done' })).toBeNull();
+    expect(api.setPoint).toHaveBeenCalledTimes(1);
+    await change();
+    await user.click(screen.getByRole('button', { name: 'pin-done' }));
+    await waitFor(() => expect(api.setPoint).toHaveBeenCalledTimes(2));
   });
 });

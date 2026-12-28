@@ -1,5 +1,5 @@
 import { FLOW_COLOURS } from '@credo/shared';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -72,6 +72,36 @@ describe('Gallery, the samples', () => {
     expect(figure('Failed').getByRole('alert').textContent).toBe(DICTIONARIES.vi.common.loadFailed);
   });
 
+  it('TurnUpright’s sample is the line a phone held sideways reads', () => {
+    open(`${BASE}/organisms/turn-upright`);
+    expect(figure('Held sideways').getByRole('alert').textContent).toBe(
+      DICTIONARIES.vi.common.turnUpright,
+    );
+  });
+
+  it('the phone plates of the tallies, the bar’s note and the goods under a tab’s line draw them', () => {
+    const inFrame = (path: string, state: string) => {
+      open(`${BASE}/organisms/${path}`);
+      const frame = part().getByTitle<HTMLIFrameElement>(`${state}, at the phone’s width`);
+      atWidth('phone');
+      act(() => {
+        fireEvent.load(frame);
+      });
+      const inside = within(frame.contentDocument!.body);
+      return inside;
+    };
+    const tallies = inFrame('page-tabs', 'Tallies, on a phone');
+    expect(tallies.getAllByRole('tab')).toHaveLength(3);
+    fireEvent.click(tallies.getAllByRole('tab')[1]);
+    expect(tallies.getAllByRole('tab')[1].getAttribute('aria-selected')).toBe('true');
+    cleanup();
+    const bar = inFrame('bottom-bar', 'With a note, on a phone');
+    expect(bar.getByText(SAMPLES.vi.shopAddress)).toBeDefined();
+    cleanup();
+    const goods = inFrame('record-lines', 'Under a tab’s line, on a phone');
+    expect(goods.getByText(SAMPLES.vi.lines[0].name)).toBeDefined();
+  });
+
   it('RightsBox’s samples tick a right, turn a position’s dot back to a dash, and say what a right needs', async () => {
     open(`${BASE}/organisms/rights-box`);
     const { permissions } = DICTIONARIES.vi;
@@ -83,7 +113,9 @@ describe('Gallery, the samples', () => {
     await waitFor(() => expect((tick as HTMLInputElement).checked).toBe(true));
     expect(
       figure('A right that needs another').getByText(
-        `${permissions.act.create}: ${permissions.needs.replace('{{what}}', permissions.customers_canView)}`,
+        permissions.needs
+          .replace('{{rights}}', permissions.act.create)
+          .replace('{{what}}', `“${permissions.act.view}”`),
       ),
     ).toBeTruthy();
     const position = figure('A position’s dash and dots');

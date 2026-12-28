@@ -1,12 +1,13 @@
-import { madeOn } from '@credo/shared';
-import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { addDays, madeOn } from '@credo/shared';
+import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
+import { shownDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -75,5 +76,109 @@ describe('a draft followed as it moves under its form', () => {
     await user.click(save());
     await saved();
     await waitFor(() => expect(said()).toBeNull(), SLOW);
+  });
+
+  it('says each part another changed as it was and as it is, with what the person typed, and that the order can no longer be changed once it is confirmed', async () => {
+    const page = open();
+    await user.type(await noteBox(), 'của tôi');
+    const theirs = async () => {
+      const read = await page.real().ordersCopy(madeOn(draft.id)!, '');
+      const held = read.changed && read.data.records.find(({ record }) => record.id === draft.id);
+      if (!held) throw new Error('the draft is not on its day');
+      return held;
+    };
+    const held = await theirs();
+    const [first] = held.record.lines;
+    const other = DEMO_CUSTOMERS.find(
+      (one) => one.id !== (held.record.customer as { id: string }).id,
+    )!;
+    const added = DEMO_PRODUCTS.find(
+      (one) => !held.record.lines.some((line) => line.productId === one.id),
+    )!;
+    await page.real().saveOrder(draft.id, {
+      version: held.v,
+      customerId: other.id,
+      note: 'của họ',
+      orderedOn: addDays(DEMO_TODAY, -1),
+      deliverOn: addDays(DEMO_TODAY, 1),
+      lines: [{ productId: added.id, quantity: 4 }],
+      extra: held.record.extra,
+    });
+    await user.click(save());
+    await screen.findByText(words.orders.moved, {}, SLOW);
+    const line = (part: string, was: string, now: string) =>
+      words.orders.movedPart
+        .replace('{{part}}', part)
+        .replace('{{was}}', was)
+        .replace('{{now}}', now);
+    const none = words.orders.movedNone;
+    for (const text of [
+      `${line(words.orders.note, held.record.note ? `“${held.record.note}”` : none, '“của họ”')}. ${words.orders.movedYours.replace('{{mine}}', '“của tôi”')}`,
+      line(words.orders.customer, held.record.customer.name, other.name),
+      line(first.name, String(first.quantity), none),
+      line(added.name, none, '4'),
+      line(words.orders.deliverOn, none, shownDay(addDays(DEMO_TODAY, 1), 'vi')),
+      line(words.orders.day, shownDay(DEMO_TODAY, 'vi'), shownDay(addDays(DEMO_TODAY, -1), 'vi')),
+    ]) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+
+    const moved = await theirs();
+    await page.real().confirmOrder(draft.id, { version: moved.v });
+    await user.click(save());
+    await screen.findByText(words.orders.confirmedMeanwhile, {}, SLOW);
+    // "Hủy" lets what was typed go and reads the order as it stands
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(
+      () => expect(screen.queryByText(words.orders.confirmedMeanwhile)).toBeNull(),
+      SLOW,
+    );
+  });
+
+  it('says the company’s own field another changed, keeps what was typed in it, and a phone’s folded draft says what it holds', async () => {
+    const field = {
+      key: 'po',
+      label: { vi: 'Số PO', en: 'PO' },
+      kind: 'text' as const,
+      options: [],
+      inList: false,
+    };
+    atWidth('wide');
+    let real!: Api;
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      plain: true,
+      override: (spied, original) => {
+        real = original;
+        spied.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          if (read.changed) read.data.orders = [field];
+          return read;
+        });
+      },
+    });
+    const box = () => screen.findByRole<HTMLInputElement>('textbox', { name: /^Số PO/ }, SLOW);
+    await user.type(await box(), 'của tôi');
+    const read = await real.ordersCopy(madeOn(draft.id)!, '');
+    const held = read.changed && read.data.records.find(({ record }) => record.id === draft.id);
+    if (!held) throw new Error('the draft is not on its day');
+    await real.saveOrder(draft.id, {
+      version: held.v,
+      customerId: (held.record.customer as { id: string }).id,
+      lines: held.record.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: { po: 'của họ' },
+    });
+    await user.click(save());
+    const text = `${words.orders.movedPart
+      .replace('{{part}}', 'Số PO')
+      .replace('{{was}}', words.orders.movedNone)
+      .replace('{{now}}', 'của họ')}. ${words.orders.movedYours.replace('{{mine}}', 'của tôi')}`;
+    expect(await screen.findByText(text, {}, SLOW)).toBeTruthy();
+    expect((await box()).value).toBe('của tôi');
+
+    act(() => atWidth('phone'));
+    const folded = screen.getByText(words.own.title).closest('[role="button"], button');
+    expect(folded?.textContent).toContain('của tôi');
   });
 });

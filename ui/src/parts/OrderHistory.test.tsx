@@ -177,6 +177,42 @@ describe('the history of an order, on a phone', () => {
     ]);
   });
 
+  it('says a carrier and a code put right from what to what, a correction that sent the order back with no word of the company’s, and why each cancel was', async () => {
+    openApp(at, {
+      language: 'vi',
+      override: reading([
+        act({
+          id: 'm6',
+          action: 'order.correct',
+          ruled: { status: 'confirmed', rule: 'repack', kind: 'order' },
+        }),
+        act({
+          id: 'm5',
+          action: 'order.carrier',
+          mended: { carrier: { from: 'Cũ', to: 'Mới' }, code: { to: 'A1' } },
+        }),
+        act({ id: 'm4', action: 'order.carrier', mended: { code: { from: 'A1' } } }),
+        act({ id: 'm3', action: 'order.carrier', mended: { code: { from: 'A1', to: 'B2' } } }),
+        act({ id: 'm2', action: 'delivery.cancel', failed: true, reason: 'khách vắng' }),
+        act({ id: 'm1', action: 'order.cancel', rest: true }),
+      ]),
+    });
+    await user.click(await fold());
+
+    const code = vi.history.order;
+    const titles = await screen.findAllByRole('heading', {
+      name: new RegExp(`Cũ|A1|khách vắng|${code.cancelRest}|tự động`),
+    });
+    expect(titles.map((one) => one.textContent)).toEqual([
+      ruled('Mới', code.after.corrected),
+      `${code.carrierChanged.replace('{{from}}', 'Cũ').replace('{{to}}', 'Mới')}; ${code.codeAdded.replace('{{to}}', 'A1')}`,
+      code.codeRemoved.replace('{{from}}', 'A1'),
+      code.codeChanged.replace('{{from}}', 'A1').replace('{{to}}', 'B2'),
+      `${code.failReported}: khách vắng`,
+      code.cancelRest,
+    ]);
+  });
+
   it('reads the account owner’s own acts in words, never the log’s own', async () => {
     openApp(at, {
       language: 'vi',
