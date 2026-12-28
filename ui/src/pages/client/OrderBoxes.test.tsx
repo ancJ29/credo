@@ -126,7 +126,7 @@ describe('the driver box of a step that sends', () => {
       [...root.children].map(
         (one) => `${one.tagName}:${one.querySelector('label')?.textContent ?? ''}`,
       ),
-    ).toEqual([`DIV:${words.orders.driver}`, `DIV:${words.orders.sendDay}`, 'INPUT:']);
+    ).toEqual([`DIV:${words.orders.driver} *`, `DIV:${words.orders.sendDay}`, 'INPUT:']);
     expect(root.querySelectorAll('a, button, [role=alert]')).toHaveLength(0);
     expect((root.firstElementChild as HTMLElement).style.width).toBe('100%');
     cleanup();
