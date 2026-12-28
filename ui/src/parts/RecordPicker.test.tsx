@@ -178,6 +178,8 @@ describe('a name typed and not chosen, as the window crosses 768', () => {
       />,
       'vi',
     );
-    expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Sản phẩm' }).value).toBe('vt-11');
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Sản phẩm' }).value).toBe(
+      'vt-11',
+    );
   });
 });
