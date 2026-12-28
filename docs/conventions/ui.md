@@ -432,8 +432,12 @@ collects nothing, so no money to collect is drawn on it anywhere. The driver's o
 
 **An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,
 2026-12-26) follows the note's. The head holds the number, "⋯", the badge with its marks, the day it was placed and the total,
-then the step's presses; never the customer. "Thông tin" opens with the customer's card. Under it the day placed stands beside
-the delivery day with its pencil, only while a delivery day is asked, and that day is not said again in the delivery; then the
+then the step's presses; never the customer. "Thông tin" opens with the customer's card. **While a delivery
+note is live, or once it was delivered, the card says that note's address, phone and map,** where the goods go, for whoever may
+see deliveries, and so does the order's quick view; else the order's own (2026-12-28: an order said the shop's address in Đà Lạt
+while its note went to a coach office). Under it the day placed stands beside
+the delivery day with its pencil, only while a delivery day is asked, and that day is not said again in the delivery; once
+delivered it reads "Ngày giao", the day it was. Then the
 delivery note, the goods the customer returned (a closed fold), the payments and the order's note, each a fold on a phone and
 open from 768; a delivery block that would hold one sentence is that sentence under its name, no fold. A cancelled order says
 why in one box under its head, as a cancelled note does, never inside the delivery's section. The customer's code is read on the customer's page, and the call is the card's press, not an act of "⋯".
@@ -465,7 +469,7 @@ act that is no edit, keeps its words, at the end of its value's row on a phone a
 fold's italic line). A person's page and its own-acts list are described in "History" below.
 
 **History** is one list, newest first, by day under a grey sentence-case heading: an icon, what was done, to which record, the
-time (`ui/src/components/atoms/ActList.tsx`). It names the fields that changed, never their values. A phone's row that names a
+time (`ui/src/components/atoms/ActList.tsx`). On a phone every row is two lines, what was done, then who or what and the time. It names the fields that changed, never their values. A phone's row that names a
 record or a person is one press (a chevron at its end), the code a link only where the press is not the whole row. A person's
 own page ("Hồ sơ của tôi") adds basic information, how the person signs in and the last own acts.
 

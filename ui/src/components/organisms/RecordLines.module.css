@@ -4,10 +4,6 @@
   border-top: 1px solid var(--credo-border);
 }
 
-.list[data-under] {
-  border-top: none;
-}
-
 .row {
   display: flex;
   align-items: flex-start;
@@ -15,6 +11,22 @@
   gap: calc(12px * var(--credo-scale, 1));
   padding: calc(10px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1));
   border-bottom: 1px solid var(--credo-border);
+}
+
+/* Under a tab's line: a delivery note's rows (`LineRows`), inside the page's edges, a line between rows alone. */
+.list[data-under] {
+  margin-inline: 0;
+  border-top: none;
+}
+
+.list[data-under] > .row {
+  padding: var(--mantine-spacing-sm) 0;
+  border-top: 1px solid var(--credo-border);
+  border-bottom: none;
+}
+
+.list[data-under] > .row:first-child {
+  border-top: none;
 }
 
 .name {
