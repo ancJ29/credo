@@ -192,9 +192,7 @@ describe('My deliveries', () => {
       days.map((one) => {
         const shown = shownDay(one, 'en');
         if (one === DEMO_TODAY) return `${words.orders.dayToday} · ${shown}`;
-        return one === addDays(DEMO_TODAY, -1)
-          ? `${words.orders.dayYesterday} · ${shown}`
-          : shown;
+        return one === addDays(DEMO_TODAY, -1) ? `${words.orders.dayYesterday} · ${shown}` : shown;
       }),
     );
     expect(screen.getAllByText(/^\d+ notes?$/).map((one) => one.textContent)).toEqual(
