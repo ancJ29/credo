@@ -12,8 +12,8 @@ import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
-const customer = DEMO_CUSTOMERS[0]!;
-const product = DEMO_PRODUCTS[0]!;
+const customer = DEMO_CUSTOMERS[0];
+const product = DEMO_PRODUCTS[0];
 
 function memory(): KeyValue & { held: Map<string, string> } {
   const held = new Map<string, string>();
@@ -71,7 +71,7 @@ describe('a new order typed and not saved', () => {
     await press(words.orders.unsavedMany.replace('{{count}}', '2'));
     expect(screen.getByText(words.orders.unsavedNobody)).toBeTruthy();
     const nobody = async () =>
-      (await screen.findAllByRole('button', { name: words.orders.letGo }, SLOW))[0]!;
+      (await screen.findAllByRole('button', { name: words.orders.letGo }, SLOW))[0];
     const asked = () =>
       screen.findByRole(
         'dialog',
@@ -120,7 +120,7 @@ describe('what a new order keeps on the device', () => {
     await user.type(screen.getByLabelText(words.orders.quantity), '7');
     await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
     first.unmount();
-    const id = [...kv.held.keys()][0]!.split('|').at(-1)!;
+    const id = [...kv.held.keys()][0].split('|').at(-1)!;
 
     openApp(`/orders/new?typed=${id}`, {
       as: 'EMP-0001',

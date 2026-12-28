@@ -222,7 +222,8 @@ describe('what a person chose or typed on an order stays when the window’s wid
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
     const box = (name: string) => screen.getByRole<HTMLInputElement>('combobox', { name });
-    const noteBox = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.orders.note });
+    const noteBox = () =>
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.orders.note });
     const dayOf = (name: string) =>
       screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${name}`) });
     await choose(

@@ -120,7 +120,7 @@ describe('the words of a box said on a phone', () => {
     for (const shut of [
       () => press(words.speak.close),
       () => user.type(field(), '{Escape}'),
-      () => act(async () => void window.dispatchEvent(new PopStateEvent('popstate'))),
+      () => Promise.resolve(act(() => void window.dispatchEvent(new PopStateEvent('popstate')))),
     ]) {
       await user.click(box());
       await press(words.speak.clear);

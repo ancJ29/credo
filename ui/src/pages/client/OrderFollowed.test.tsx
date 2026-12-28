@@ -115,7 +115,7 @@ describe('a draft followed as it moves under its form', () => {
     for (const text of [
       `${line(words.orders.note, held.record.note ? `“${held.record.note}”` : none, '“của họ”')}. ${words.orders.movedYours.replace('{{mine}}', '“của tôi”')}`,
       line(words.orders.customer, held.record.customer.name, other.name),
-      line(first!.name, String(first!.quantity), none),
+      line(first.name, String(first.quantity), none),
       line(added.name, none, '4'),
       line(words.orders.deliverOn, none, shownDay(addDays(DEMO_TODAY, 1), 'vi')),
       line(words.orders.day, shownDay(DEMO_TODAY, 'vi'), shownDay(addDays(DEMO_TODAY, -1), 'vi')),

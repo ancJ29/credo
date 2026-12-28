@@ -51,11 +51,11 @@ describe('a walk-in buyer’s address pinned on the map', () => {
     await choose(
       user,
       screen.getByRole('combobox', { name: words.orders.product }),
-      named(DEMO_PRODUCTS[0]!.name),
+      named(DEMO_PRODUCTS[0].name),
     );
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
-    expect(drawn.api.createOrder.mock.calls[0]![0].walkIn).toEqual({
+    expect(drawn.api.createOrder.mock.calls[0][0].walkIn).toEqual({
       name: 'Anh Ba',
       address: '12 Lê Lợi',
       ...POINT,
