@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
+import type { Pin } from '@credo/shared';
+import type { Maps } from '../page';
 import { MapBox, mapUrlTyped } from './MapBox';
 
 const words = DICTIONARIES.en;
@@ -24,7 +26,7 @@ function Boxed({
       value={value}
       onChange={setValue}
       tried={tried}
-      {...(label === undefined ? {} : { label })}
+      {...(label === undefined ? {} : { shown: { label, placeholder: '' } })}
     />
   );
 }
@@ -58,6 +60,79 @@ describe('the box a map link is pasted in', () => {
   it('says nothing of a good link or of none, once a save was tried', () => {
     draw(<Boxed first="https://maps.app.goo.gl/x" tried />);
     expect(screen.queryByText(words.places.invalid)).toBeNull();
+  });
+});
+
+function Pinning({ pins = true, saved = '' }: { pins?: boolean; saved?: string }) {
+  const [value, setValue] = useState(saved);
+  const [address, setAddress] = useState('');
+  const [pin, setPin] = useState<Pin>();
+  return (
+    <>
+      <input aria-label="address" value={address} onChange={(e) => setAddress(e.target.value)} />
+      <MapBox
+        value={value}
+        onChange={setValue}
+        tried={false}
+        pins={{
+          on: pins ? { maps: {} as Maps } : undefined,
+          address,
+          pin,
+          onPin: setPin,
+        }}
+      />
+      <output>{pin ? `${pin.lat},${pin.lng} ${pin.address}` : ''}</output>
+    </>
+  );
+}
+
+const LINK = 'https://maps.google.com/?q=10.8668,106.6798';
+const link = async () => {
+  await user.click(screen.getByRole('button', { name: words.places.addLink }));
+  return screen.getByRole<HTMLInputElement>('textbox', { name: words.places.link });
+};
+const pinned = () => screen.getByRole('status').textContent;
+
+describe('the pin a link gives', () => {
+  it('waits for the address, follows it, and goes with its link', async () => {
+    draw(<Pinning />);
+    const box = await link();
+    await user.click(box);
+    await user.paste(LINK);
+    expect(pinned()).toBe('');
+    await user.type(screen.getByRole('textbox', { name: 'address' }), '1 Main');
+    expect(pinned()).toBe('10.8668,106.6798 1 Main');
+    await user.clear(box);
+    await vi.waitFor(() => expect(pinned()).toBe(''));
+  });
+
+  it('is made of two numbers pasted, or typed and left', async () => {
+    draw(<Pinning />);
+    const box = await link();
+    await user.type(screen.getByRole('textbox', { name: 'address' }), 'A');
+    await user.click(box);
+    await user.paste('10.8668, 106.6798');
+    expect(box.value).toBe(LINK);
+    await user.clear(box);
+    await user.type(box, '10.5, 106.5');
+    expect(box.value).toBe('10.5, 106.5');
+    await user.tab();
+    expect(box.value).toBe('https://maps.google.com/?q=10.5,106.5');
+    expect(pinned()).toBe('10.5,106.5 A');
+  });
+
+  it('is none where the company pins nothing, and none from a link saved before', async () => {
+    draw(<Pinning pins={false} />);
+    await user.type(screen.getByRole('textbox', { name: 'address' }), 'A');
+    await user.click(await link());
+    await user.paste(LINK);
+    expect(pinned()).toBe('');
+  });
+
+  it('is none from a link saved before', async () => {
+    draw(<Pinning saved={LINK} />);
+    await user.type(screen.getByRole('textbox', { name: 'address' }), 'A');
+    expect(pinned()).toBe('');
   });
 });
 

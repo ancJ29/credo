@@ -448,6 +448,12 @@ function PlaceBoxes({
         tried
         alone={linkAlone(places.text, places.map)}
         shown={{ label: t('orders.placeLink'), placeholder: t('orders.placeLinkHint') }}
+        pins={{
+          on: places.pinOn,
+          address: places.text,
+          pin: places.pin,
+          onPin: (next) => places.onPin?.(next),
+        }}
       />
     </Stack>
   );

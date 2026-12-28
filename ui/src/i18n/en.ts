@@ -887,6 +887,7 @@ export const en = {
     change: 'Change the pin',
     title: 'Pin the location',
     found: 'Move the map to put the pin on the door.',
+    streetOnly: 'Only the street was found, not the house number. Move the map to the door.',
     notFound: 'This address was not found. Move the map to the right place.',
     noMap: 'The map could not be opened. The address can still be saved.',
     noMapRetry: 'The map could not be opened. Please try again.',

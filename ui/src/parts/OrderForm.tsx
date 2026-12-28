@@ -409,6 +409,12 @@ function FormFields({
             onChange={(mapUrl) => setBuyer({ ...buyer, mapUrl })}
             tried
             alone={urlAlone}
+            pins={{
+              on: pinOn(page),
+              address: buyer.address,
+              pin: buyer.pin,
+              onPin: (pin) => setBuyer((was) => ({ ...was, pin })),
+            }}
           />
         </>
       )}

@@ -118,7 +118,7 @@ export function CustomerForm({
   const [usual, setUsual] = useState(firstUsual);
   const [pin, setPin] = useState(() => pinOf(customer.extra));
   const changeBook = (id: string, next: Partial<Book[number]>) =>
-    setBook(book.map((place) => (place.id === id ? { ...place, ...next } : place)));
+    setBook((was) => was.map((place) => (place.id === id ? { ...place, ...next } : place)));
   // The fields the form was drawn with: a field that arrives while it is open waits for the next draw.
   const [fields] = useState(given);
   const [firstOwn] = useState(() => ownTextsOf(i18n.language, fields, customer.extra));
@@ -308,7 +308,13 @@ export function CustomerForm({
             {...oneLineBox(address, setAddress)}
           />
           <PinPlace on={pinOn} address={address} pin={pin} onPin={setPin} />
-          <MapBox value={mapUrl} onChange={setMapUrl} tried={tried} alone={urlAlone} />
+          <MapBox
+            value={mapUrl}
+            onChange={setMapUrl}
+            tried={tried}
+            alone={urlAlone}
+            pins={{ on: pinOn, address, pin, onPin: setPin }}
+          />
           {book.map((place) => (
             <Stack key={place.id} gap="xs">
               <Textarea
@@ -327,6 +333,12 @@ export function CustomerForm({
                 onChange={(value) => changeBook(place.id, { mapUrl: value })}
                 tried={tried}
                 alone={placeAlone(place)}
+                pins={{
+                  on: pinOn,
+                  address: place.address,
+                  pin: place.pin,
+                  onPin: (next) => changeBook(place.id, { pin: next }),
+                }}
               />
               {usualPlaces && (
                 <TickList

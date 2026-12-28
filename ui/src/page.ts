@@ -12,12 +12,13 @@ import type { ColumnWidths, ShownColumns } from './device';
 import type { HeldPhotoStore } from './heldPhotos';
 import type { ListKeep } from './listKeep';
 import type { TypedOrderStore } from './typedOrders';
+import type { Found } from './placeHits';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 
 /** The device's map, handed down as the lookup of a place's words is. */
 export type Maps = {
-  /** The point of a written address, or none: one press, never while typing. */
-  find: (address: string, near: Point | undefined, language: Language) => Promise<Point | null>;
+  /** The place of a written address, or none: one press, never while typing. */
+  find: (address: string, near: Point | undefined, language: Language) => Promise<Found | null>;
   /** Draws the map in `box`; `moved` is told the middle after each move. Rejects where it cannot be drawn. */
   draw: (
     box: HTMLElement,
