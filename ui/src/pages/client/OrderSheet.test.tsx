@@ -386,3 +386,47 @@ describe('the quick view of an order whose day said has passed, or that was canc
     expect(sheet.queryByRole('heading', { name: words.orders.sentTitle })).toBeNull();
   });
 });
+
+describe('the quick view of an order delivered in part', () => {
+  it('says under a picked line which of its figures are still to go', async () => {
+    const [line] = draft.lines;
+    const cell = (size: string, quantity: number) => ({ of: { size }, quantity });
+    const parted = {
+      ...draft,
+      state: 'confirmed' as const,
+      request: null,
+      lines: [
+        {
+          ...line,
+          quantity: 5,
+          picks: {
+            fields: [{ key: 'size', label: { vi: 'Cỡ', en: 'Size' } }],
+            cells: [cell('M', 3), cell('L', 2)],
+          },
+        },
+      ],
+      delivered: [
+        {
+          id: sent.request!.id,
+          number: sent.request!.number,
+          day: sent.request!.day,
+          lines: [
+            {
+              ...line,
+              quantity: 3,
+              picks: {
+                fields: [{ key: 'size', label: { vi: 'Cỡ', en: 'Size' } }],
+                cells: [cell('M', 3)],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(parted) });
+    await user.click(await numberOf(parted));
+
+    const [left] = words.orders.pickLeft.split('{{');
+    expect((await sheetOf(parted)).getByText((text) => text.includes(left.trim()))).toBeTruthy();
+  });
+});

@@ -239,3 +239,14 @@ describe('a microphone that does not work', () => {
     expect(status()).toBe(DICTIONARIES.en.speak.noMicIphone);
   });
 });
+
+describe('an empty box where the page may not listen', () => {
+  const user = userEvent.setup({ delay: null });
+
+  it('opens on the keyboard, saying where its microphone is', async () => {
+    atWidth('phone');
+    draw(<Box first="" said={vi.fn()} />, 'vi');
+    await user.click(screen.getByRole('button', { name: /^Ghi lý do/ }));
+    expect(screen.getByRole('status').textContent).toBe(words.speak.board);
+  });
+});

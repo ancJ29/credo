@@ -166,3 +166,23 @@ describe('the orders typed and not saved', () => {
     expect(await store.list('new')).toEqual([]);
   });
 });
+
+describe('a kept form read back', () => {
+  it('holds a buyer’s pin and the order it was copied from, and is dropped where the pin is not whole', async () => {
+    const kv = memory();
+    const pin = { lat: 10.7, lng: 106.7, address: '12 Lê Lợi' };
+    const kept: TypedDraft = {
+      ...draft('a'),
+      boxes: { ...draft('a').boxes, buyer: { ...buyer, address: pin.address, pin } },
+      copy: { id: 'O1', number: 'DH-1' },
+    };
+    await typedOrders(kv, lan, at(NOW)).write(key, kept);
+    const read = await typedOrders(kv, lan, at(NOW)).read(key);
+    expect(read?.boxes.buyer.pin).toEqual(pin);
+    expect(read?.copy).toEqual({ id: 'O1', number: 'DH-1' });
+
+    const [at0, stored] = [...kv.held][0];
+    kv.held.set(at0, stored.replace('"lat":10.7', '"lat":"10.7"'));
+    expect(await typedOrders(kv, lan, at(NOW)).read(key)).toBeUndefined();
+  });
+});
