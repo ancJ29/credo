@@ -1,10 +1,12 @@
-import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
+import { addDays, WRONG_DATE } from '@credo/shared';
+import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
+import { ApiError } from '../../api';
 import type { KeyValue } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 
@@ -88,5 +90,54 @@ describe('a new order typed and not saved', () => {
     await user.click(goOn);
     await waitFor(async () => expect((await customerBox()).value).toBe(customer.name), SLOW);
     expect(screen.getAllByText(product.name, { exact: false }).length).toBeGreaterThan(0);
+  });
+});
+
+describe('what a new order keeps on the device', () => {
+  const open = (kv: KeyValue, options: Parameters<typeof openApp>[1] = {}) =>
+    openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      plain: true,
+      heldStore: kv,
+      ...options,
+    });
+  const fill = async () => {
+    await choose(user, await customerBox(), named(customer.name));
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.orders.product }),
+      named(product.name),
+    );
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+  };
+
+  it('leaves the device once everything typed is taken out again', async () => {
+    const kv = memory();
+    open(kv);
+    await user.type(await noteBox(), 'ghi');
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    await user.clear(await noteBox());
+    await waitFor(() => expect(kv.held.size).toBe(0), SLOW);
+  });
+
+  it('presses again with a new id an order whose id, kept from an earlier day, is refused for its date', async () => {
+    let today = DEMO_TODAY;
+    const drawn = open(memory(), {
+      today: () => today,
+      override: (spied) =>
+        spied.createOrder
+          .mockRejectedValueOnce(new ApiError(500))
+          .mockRejectedValueOnce(new ApiError(400, false, null, WRONG_DATE)),
+    });
+    await fill();
+    await press(words.orders.saveDraft);
+    await screen.findByText(words.orders.saveFailed, {}, SLOW);
+    today = addDays(DEMO_TODAY, 1);
+    await press(words.orders.saveDraft);
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledTimes(3), SLOW);
+    const [first, second, third] = drawn.api.createOrder.mock.calls.map(([sent]) => sent.id);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
   });
 });
