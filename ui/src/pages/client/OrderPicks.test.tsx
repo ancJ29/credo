@@ -208,6 +208,14 @@ describe('a size and a colour picked on an order’s line', () => {
     await screen.findByRole('heading', { level: 2, name: new RegExp(order.number) });
     await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
     await user.click(await screen.findByRole('button', { name: /^Sửa size, màu: / }));
+    // “Hủy” shuts the grid and leaves the give as it was
+    await user.click(
+      within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', {
+        name: words.parts.cancel,
+      }),
+    );
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: /^Sửa size, màu: / }));
     // the grid stands over the give's window
     const grid = () => screen.getAllByRole('dialog').at(-1)!;
     const box = () => within(grid()).getByLabelText<HTMLInputElement>('Đen, M');
