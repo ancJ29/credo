@@ -141,14 +141,13 @@ the child: `waitUntilUp` also needs the child's own log to say it is listening
 (`scripts/src/running/processes.ts`). The route tests retry on another port. *Trigger:* a second
 `pnpm stack` failing this way, when it retries too.
 
-## 12. A lockfile for Bruno CLI in CI — the machine; *parked* until the CLI's dependencies are a problem (the ridge plan, step 12, 2026-10-28)
+## 12. Nothing watches the Bruno lock for advisories — the machine; *parked* until the CLI's version moves (the ridge plan, step 12, 2026-10-28)
 
-Home: [the ridge plan](plans/2026-10-28-ridge.md#deploys-from-github-actions). `npm install -g
-@usebruno/cli@4.2.0` pins the CLI but not its 500-odd dependencies, and the `deploy` job runs it
-beside the deploy role. The job installs with `--ignore-scripts` and runs `bru` without the job's
-credentials, which holds the install scripts and the secrets. A lockfile (or a vendored install
-checked by hash) would also pin the code that runs. Add it when a dependency's release breaks a
-run, or when the CLI's version moves.
+Home: [the ridge plan](plans/2026-10-28-ridge.md#deploys-from-github-actions). The GitHub jobs install Bruno
+CLI from [`ops/bruno/package-lock.json`](../ops/bruno/package-lock.json) ([the script](../ops/bruno-install.sh)),
+so its 500-odd dependencies move only when the lock is made again. Neither Dependabot nor an audit step reads
+that lock or any other here (ci.yml's job `audit` is the activity log's gate), so a published fault in one of them
+is not reported. Trigger: the CLI's version moves, which remakes the lock.
 
 ## 13. The public URL in front of ridge's c-storage, parked — the human; *parked* until someone or a machine beyond the human's Mac needs it (the ridge URL plan, 2026-10-28)
 
@@ -1558,10 +1557,6 @@ Every job named `node-version: 26`, which took the newest 26.x each run; the too
 ## 425. Each package job repeats the repository-wide eslint, prettier and knip, about 52 seconds of the 11-13 run — the machine; `[DEFERRED]` (the toolchain cache step of the split, 2026-11-14, Low)
 
 `ops/gate.sh` runs those three over the whole repository whichever package it was asked for, so the six jobs of the split do the same work six times; the downloads they also repeated are cached since this step. *Fix, if wanted:* run the three in one job and the packages' typecheck and tests in the rest. *Trigger:* GitHub's run of the split with its caches, read for the per-job minutes of those three steps.
-
-## 432. A restored Node toolchain may keep the Bruno CLI's whole dependency tree as it was at the first save, so e2e would test a frozen tree — the machine; *parked* until the first re-run of the cache change (the review of the toolchain cache, 2026-11-14, Low)
-
-The e2e job's cache holds the Node prefix, and `npm install -g @usebruno/cli@4.2.0` over a restored prefix may keep the dependency versions it finds rather than resolve the newest; the e2e comment's promise that bru works without its newest dependencies would then cover one old tree. The deploy no longer restores anything (its Bruno install resolves fresh each run), so a broken new transitive version would pass e2e and fail only in the deploy's ridge check. *To read:* the "Install Bruno CLI" step of e2e's second run on one ref: "up to date" or "added 0" means the old tree is kept; "added N" or "changed N" means it resolves anew. *Fix, if it is kept:* install Bruno with `--prefix` into `$RUNNER_TEMP`, as the walks deploy does for wrangler, or save the Node prefix before the install. *Trigger:* that second run's log.
 
 ## 433. `cache_guards`' credential reading has two holes: a `cache: false` under another step satisfies the setup-go test, and `permissions: write-all` is not read as a credential — the machine; `[DEFERRED]` (the reread of the toolchain cache, 2026-11-14, Low)
 

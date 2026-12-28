@@ -244,8 +244,9 @@ DEPLOY_ENVS="ridge fjord"
 # prompt on an id none of its steps deletes; ops/test.sh row 14 compares the list with env.yml.
 # shellcheck disable=SC2034 # read by destroy.sh and test.sh
 DESTROY_BY_HAND="Box CopyBucket RecordsVolume UiBucket"
-# WANT_BRUNO: the Bruno CLI version ops/check.sh runs and ops/remake.sh refuses to start without, one home.
-# shellcheck disable=SC2034 # read by check.sh and remake.sh
+# WANT_BRUNO: the Bruno CLI version ops/check.sh runs and ops/remake.sh refuses to start without, one home; the
+# GitHub jobs' lock (ops/bruno) names it too, held by test.sh.
+# shellcheck disable=SC2034 # read by check.sh, remake.sh and test.sh
 WANT_BRUNO=4.2.0
 # REAL: 1 once real_ok has run on an unlisted environment. Set to 0 here, before any environment is read
 # by a script, so a stray REAL=1 in a shell or a workflow's env cannot narrow ridge's check.
