@@ -70,6 +70,10 @@ function Pinning({ pins = true, saved = '' }: { pins?: boolean; saved?: string }
   return (
     <>
       <input aria-label="address" value={address} onChange={(e) => setAddress(e.target.value)} />
+      {/* the map's window puts the pin elsewhere */}
+      <button type="button" onClick={() => setPin({ lat: 1, lng: 2, address })}>
+        move
+      </button>
       <MapBox
         value={value}
         onChange={setValue}
@@ -104,6 +108,17 @@ describe('the pin a link gives', () => {
     expect(pinned()).toBe('10.8668,106.6798 1 Main');
     await user.clear(box);
     await vi.waitFor(() => expect(pinned()).toBe(''));
+  });
+
+  it('stays where the person moved it, though its link goes', async () => {
+    draw(<Pinning />);
+    const box = await link();
+    await user.type(screen.getByRole('textbox', { name: 'address' }), 'A');
+    await user.click(box);
+    await user.paste(LINK);
+    await user.click(screen.getByRole('button', { name: 'move' }));
+    await user.clear(box);
+    expect(pinned()).toBe('1,2 A');
   });
 
   it('is made of two numbers pasted, or typed and left', async () => {

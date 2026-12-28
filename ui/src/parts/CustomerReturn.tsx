@@ -22,8 +22,9 @@ export function ReturnedLines({ page, order }: { page: PageProps; order: OrderDo
   const language = i18n.language;
   return (
     <Stack gap={2}>
-      {(order.returns ?? [])
-        .flatMap(({ lines }) => lines)
+      {/* drawn only where something came back */}
+      {order
+        .returns!.flatMap(({ lines }) => lines)
         .map(({ productId, quantity, good }, at) => {
           const line = order.lines.find((one) => one.productId === productId)!;
           return (

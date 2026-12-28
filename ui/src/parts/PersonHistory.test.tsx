@@ -607,3 +607,36 @@ describe('the history tab of a person’s page', () => {
     expect((await screen.findByText('KH-1')).closest('a')).toBeNull();
   });
 });
+
+describe('who and what a line of a person’s history says', () => {
+  it('links who did an act to their page, never to the page it is read on, and says a failed delivery and a cancel of the rest as what they were', async () => {
+    const other = person('EMP-0001');
+    const at_ = '2026-11-28T10:00:00.000Z';
+    openApp(at, {
+      override: (spied) => {
+        spied.personHistory.mockResolvedValue({
+          lines: [
+            { id: 'a', action: 'employee.save', at: at_, by: 'Lan', byId: other.id },
+            { id: 'b', action: 'employee.save', at: at_, by: 'Hùng', byId: hung.id },
+          ],
+          next: null,
+        });
+        spied.personHistoryBy.mockResolvedValue({
+          lines: [
+            { id: 'c', action: 'order.cancel', at: at_, failed: true },
+            { id: 'd', action: 'order.cancel', at: at_, rest: true },
+          ],
+          next: null,
+        });
+      },
+    });
+    await open();
+
+    expect(await screen.findByText(words.history.by.deliveryFail)).toBeTruthy();
+    expect(screen.getByText(words.history.by.orderCancelRest)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Lan' }).getAttribute('href')).toBe(
+      `/staff/${other.id}`,
+    );
+    expect(screen.queryByRole('link', { name: 'Hùng' })).toBeNull();
+  });
+});

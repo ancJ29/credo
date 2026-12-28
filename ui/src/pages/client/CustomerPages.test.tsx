@@ -407,6 +407,19 @@ describe('the customers’ list, drawn as the staff list is', () => {
 });
 
 describe('a customer’s page, read first', () => {
+  it('checks the copy again at a phone’s pull from the top', async () => {
+    atWidth('phone');
+    const { api } = openApp(`/customers/${first.id}`, { language: 'vi' });
+    await screen.findByRole('button', { name: words.person.edit });
+    const before = api.customersCopy.mock.calls.length;
+
+    fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
+    fireEvent.touchEnd(document);
+
+    await waitFor(() => expect(api.customersCopy.mock.calls.length).toBe(before + 1));
+  });
+
   it.each(WIDTHS)(
     'at %s opens with no box, the head’s name and code not repeated, an empty address left out from 768 and said on a phone',
     async (width) => {
