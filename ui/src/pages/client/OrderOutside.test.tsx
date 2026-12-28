@@ -424,6 +424,9 @@ describe('the order page’s "Giao ngoài"', () => {
     expect(box.value).toBe('');
     await user.type(box, 'Bưu điện{Enter}');
     await save(window, 'Bưu điện');
+
+    await user.click(await press(words.orders.changeCode));
+    expect(await screen.findByRole('dialog', { name: words.orders.changeCode })).toBeTruthy();
   });
 
   it('sends nothing on a question or a window left by "Hủy", keeps what was typed when a save fails, and shows the newer order after a conflict', async () => {

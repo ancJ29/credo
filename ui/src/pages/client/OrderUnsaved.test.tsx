@@ -112,6 +112,20 @@ describe('what a new order keeps on the device', () => {
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
   };
 
+  it('is offered under a walk-in buyer’s typed name', async () => {
+    const kv = memory();
+    const first = open(kv);
+    await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
+    await user.type(
+      screen.getByRole('textbox', { name: new RegExp(`^${words.orders.walkInName}`) }),
+      'Anh Ba',
+    );
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    first.unmount();
+    open(kv);
+    expect(await screen.findByText('Anh Ba', {}, SLOW)).toBeTruthy();
+  });
+
   it('leaves the device once everything typed is taken out again', async () => {
     const kv = memory();
     open(kv);
