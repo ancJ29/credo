@@ -1,6 +1,8 @@
 import {
+  ADDRESS_MAX,
   addCustomerRequestSchema,
   addProductRequestSchema,
+  can,
   type CustomerDoc,
   extraIsValid,
   nameSchema,
@@ -15,8 +17,12 @@ import {
   type ProductDoc,
   unitSchema,
 } from '@credo/shared';
-import { NumberInput, Stack, Textarea, TextInput } from '@mantine/core';
+import { NumberInput, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
+import { TickList } from '../components/atoms/TickList';
+import { FormMessage } from '../components/molecules/FormMessage';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,11 +32,11 @@ import type { Api } from '../api';
 import { Fold } from '../components/atoms/Fold';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { Dialog } from '../components/organisms/Dialog';
-import { putDoc } from '../copies';
+import { putDoc, useCopy } from '../copies';
 import { failedWords } from '../failedWords';
 import { newId } from '../ids';
 import { useListFields } from '../listFields';
-import type { ListKind } from '../listSheet';
+import { type ListKind, textIn } from '../listSheet';
 import { marksOf } from '../number';
 import { mergeExtra, type OwnTexts, ownStored, refusedFields } from '../ownTexts';
 import type { PageProps } from '../page';
@@ -55,6 +61,16 @@ const EMPTY = {
   stocked: true,
 };
 type Form = typeof EMPTY;
+
+/** The one delivery address the window takes besides the main one, where the company has a usual place: the id it keeps
+ * in the book, and whether it is ticked as the usual one. */
+type Second = {
+  id: string;
+  address: string;
+  mapUrl: string;
+  pin?: Pin | undefined;
+  usual: boolean;
+};
 
 /** What a text typed in the order's box starts: a phone number starts the phone box, anything else the name. */
 function customerStart(typed: string): Form {
@@ -81,6 +97,14 @@ type KindBoxes = {
   pin: Pin | undefined;
   onPin: (pin: Pin | undefined) => void;
   onPinWindow: (open: boolean) => void;
+  /** The customer who already holds the phone typed, none for whoever may not see customers. */
+  same: CustomerDoc | undefined;
+  /** Chooses them for the order the window stands over; none over the list. */
+  onSame: ((doc: CustomerDoc) => void) | undefined;
+  /** Whether the company has a usual delivery address: only then is a second address taken. */
+  usualPlaces: boolean;
+  second: Second | null;
+  onSecond: (second: Second | null) => void;
 };
 
 type Wrong = { name: boolean; phone?: boolean; map?: boolean; unit?: boolean; price?: boolean };
@@ -134,7 +158,20 @@ function ProductBoxes({ form, change, tried, wrong, price, onPrice, pricesRequir
   );
 }
 
-function CustomerBoxes({ form, change, tried, pinOn, pin, onPin, onPinWindow }: KindBoxes) {
+function CustomerBoxes({
+  form,
+  change,
+  tried,
+  pinOn,
+  pin,
+  onPin,
+  onPinWindow,
+  same,
+  onSame,
+  usualPlaces,
+  second,
+  onSecond,
+}: KindBoxes) {
   const { t } = useTranslation();
   return (
     <>
@@ -144,6 +181,27 @@ function CustomerBoxes({ form, change, tried, pinOn, pin, onPin, onPinWindow }: 
         onChange={(phone) => change({ phone })}
         showError={tried}
       />
+      {same && (
+        <FormMessage
+          kind="warning"
+          act={
+            onSame && (
+              <ActionButton meaning="other" onClick={() => onSame(same)}>
+                {t('contact.chooseSame')}
+              </ActionButton>
+            )
+          }
+        >
+          {/* over an order the name is words: a link would leave the window and what it holds */}
+          <Text size="sm">
+            <NamedIn
+              sentence={t('contact.samePhone', { name: NAME_MARK })}
+              name={same.record.name}
+              to={onSame ? undefined : `/customers/${same.record.id}`}
+            />
+          </Text>
+        </FormMessage>
+      )}
       <Textarea
         label={t('lists.columns.address')}
         {...oneLineBox(form.address, (address) => change({ address }))}
@@ -155,6 +213,43 @@ function CustomerBoxes({ form, change, tried, pinOn, pin, onPin, onPinWindow }: 
         tried={tried}
         alone={linkAlone(form.address, form.mapUrl)}
       />
+      {usualPlaces &&
+        (second === null ? (
+          <ActionButton
+            meaning="other"
+            onClick={() => onSecond({ id: newId(), address: '', mapUrl: '', usual: true })}
+          >
+            {t('places.add')}
+          </ActionButton>
+        ) : (
+          <Stack gap="xs">
+            <Textarea
+              label={t('places.address')}
+              maxLength={ADDRESS_MAX}
+              {...oneLineBox(second.address, (address) => onSecond({ ...second, address }))}
+            />
+            <PinPlace
+              on={pinOn}
+              address={second.address}
+              pin={second.pin}
+              onPin={(next) => onSecond({ ...second, pin: next })}
+              onWindow={onPinWindow}
+            />
+            <MapBox
+              value={second.mapUrl}
+              onChange={(mapUrl) => onSecond({ ...second, mapUrl })}
+              tried={tried}
+              alone={linkAlone(second.address, second.mapUrl)}
+            />
+            <TickList
+              items={[{ key: second.id, label: t('places.usual'), ticked: second.usual }]}
+              onChange={(_, usual) => onSecond({ ...second, usual })}
+            />
+            <ActionButton meaning="quiet" onClick={() => onSecond(null)}>
+              {t('places.remove')}
+            </ActionButton>
+          </Stack>
+        ))}
     </>
   );
 }
@@ -247,7 +342,8 @@ type Props = {
 } & (
   | {
       kind: 'customers';
-      /** `already`: the customer was saved by an earlier press of this window, with other content than this press sent. */
+      /** The customer the order is for now: the one added, or one already held and chosen for their phone (`already`
+       * false). `already`: the customer was saved by an earlier press of this window, with other content than this press sent. */
       onAdded?: (doc: CustomerDoc, already: boolean) => void;
     }
   | {
@@ -283,6 +379,20 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
   /** The company's own fields of the list, which the window shows as they arrive. */
   const { fields } = useListFields(kind, page);
   const [own, setOwn] = useState<OwnTexts>({});
+  const [second, setSecond] = useState<Second | null>(null);
+  const usualPlaces = page.usualPlaces === true;
+  /** The customers are read for their phones, by whoever may see them. */
+  const seesCustomers = kind === 'customers' && can(page.user, 'customers.canView');
+  const customers = useCopy('customers', page, { every: true, enabled: seesCustomers });
+  const typedPhone = normalisePhone(form.phone);
+  const same =
+    seesCustomers && phoneIsValid(typedPhone)
+      ? customers.data?.records.find(
+          ({ record }) =>
+            // not the one this window saved already, its answer lost
+            record.id !== id && normalisePhone(textIn(record.extra['phone'])) === typedPhone,
+        )
+      : undefined;
   /** The bag the add would send is past the most `extra` may hold. */
   const [tooLong, setTooLong] = useState(false);
   // A value refused after a try is said at its field until it fits.
@@ -319,13 +429,29 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
     setTooLong(false);
     if (
       Object.values(reading.wrong).some(Boolean) ||
+      (second !== null &&
+        (!mapUrlTyped(second.mapUrl) || linkAlone(second.address, second.mapUrl))) ||
       !codeValue.success ||
       refusedFields(i18n.language, fields, own).length > 0
     ) {
       return;
     }
     const kept = ownStored(i18n.language, fields, own) as Record<string, string | number | null>;
-    const extra = mergeExtra({}, { ...reading.extra, ...kept });
+    const extra: Record<string, unknown> = mergeExtra({}, { ...reading.extra, ...kept });
+    // The second address as the customer's page stores its book; an empty one is dropped.
+    const address = second?.address.trim();
+    if (second && address) {
+      const mapUrl = second.mapUrl.trim();
+      extra['addresses'] = [
+        {
+          id: second.id,
+          address,
+          ...(mapUrl ? { mapUrl } : {}),
+          ...pinnedAt(second.pin, address),
+        },
+      ];
+      if (second.usual) extra['usualPlace'] = second.id;
+    }
     // Thirty long texts pass the bag's bound: said here, where the add would only say it failed.
     if (!extraIsValid(extra)) {
       setMoreOpen(true);
@@ -358,6 +484,14 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
     pin,
     onPin: setPin,
     onPinWindow: setPinning,
+    same,
+    onSame:
+      kind === 'customers' && rest.onAdded
+        ? (doc) => (rest.onAdded as (doc: CustomerDoc, already: boolean) => void)(doc, false)
+        : undefined,
+    usualPlaces,
+    second,
+    onSecond: setSecond,
   };
   return (
     <Dialog

@@ -1,0 +1,127 @@
+import { DEMO_CUSTOMERS } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { openApp, type Spied } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
+import type { Api } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const LAN = 'EMP-0001';
+const held = DEMO_CUSTOMERS.find((one) => typeof one.extra['phone'] === 'string')!;
+const PHONE = String(held.extra['phone']);
+const DEPOT = 'Nhà xe Kim Long, Bến xe An Sương';
+const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+
+const usual = (spied: Spied, original: Api) =>
+  spied.getConfig.mockImplementation(async () => {
+    const read = await original.getConfig();
+    return { ...read, config: { ...read.config, usualPlaces: true } };
+  });
+
+const windowOf = async () =>
+  within(await screen.findByRole('dialog', { name: starting(words.lists.customers.newTitle) }));
+const fromList = async (override?: (spied: Spied, original: Api) => void) => {
+  atWidth('wide');
+  const drawn = openApp('/customers', { as: LAN, language: 'vi', ...(override && { override }) });
+  await user.click(await screen.findByRole('link', { name: words.lists.customers.newButton }));
+  return { ...drawn, window: await windowOf() };
+};
+type Win = Awaited<ReturnType<typeof windowOf>>;
+const box = (dialog: Win, label: string) => dialog.getByRole('textbox', { name: starting(label) });
+const create = (dialog: Win) =>
+  user.click(dialog.getByRole('button', { name: words.lists.customers.create }));
+
+describe('a second address in the add window', () => {
+  it('is not offered where the company has no usual place', async () => {
+    const { window } = await fromList();
+    expect(window.queryByRole('button', { name: words.places.add })).toBeNull();
+  });
+
+  it('is stored as the customer’s book, ticked as the usual one', async () => {
+    const { window, api } = await fromList(usual);
+    await user.type(box(window, words.lists.columns.name), 'Cô Ba');
+    await user.click(await window.findByRole('button', { name: words.places.add }));
+    await user.type(box(window, words.places.address), ` ${DEPOT} `);
+    expect(
+      window.getByRole<HTMLInputElement>('checkbox', { name: words.places.usual }).checked,
+    ).toBe(true);
+    await create(window);
+    await waitFor(() => expect(api.addCustomer).toHaveBeenCalled());
+    const { extra } = api.addCustomer.mock.calls[0][0];
+    const [place] = extra['addresses'] as { id: string; address: string }[];
+    expect(extra['addresses']).toEqual([{ id: place.id, address: DEPOT }]);
+    expect(extra['usualPlace']).toBe(place.id);
+  });
+
+  it('is dropped when empty, and a link alone is said at its box', async () => {
+    const { window, api } = await fromList(usual);
+    await user.type(box(window, words.lists.columns.name), 'Cô Ba');
+    await user.click(await window.findByRole('button', { name: words.places.add }));
+    const [, second] = window.getAllByRole('button', { name: words.places.addLink });
+    await user.click(second);
+    await user.type(box(window, words.places.link), 'https://maps.app.goo.gl/abc');
+    await create(window);
+    expect(await window.findByText(words.places.needsAddress)).toBeTruthy();
+    expect(api.addCustomer).not.toHaveBeenCalled();
+    await user.clear(box(window, words.places.link));
+    await create(window);
+    await waitFor(() => expect(api.addCustomer).toHaveBeenCalled());
+    expect(api.addCustomer.mock.calls[0][0].extra).toEqual({});
+  });
+});
+
+describe('a phone another customer holds', () => {
+  const said = (dialog: Win) =>
+    dialog.queryByRole('link', { name: held.name }) ?? dialog.queryByText(held.name);
+
+  it('is said once whole, the name a link over the list, and never stops the add', async () => {
+    const { window, api } = await fromList();
+    await user.type(box(window, words.lists.columns.name), 'Cô Ba');
+    await user.type(box(window, words.lists.columns.phone), PHONE.slice(0, -1));
+    expect(said(window)).toBeNull();
+    await user.type(box(window, words.lists.columns.phone), PHONE.slice(-1));
+    const link = await window.findByRole('link', { name: held.name });
+    expect(link.getAttribute('href')).toBe(`/customers/${held.id}`);
+    expect(window.queryByRole('button', { name: words.contact.chooseSame })).toBeNull();
+    await create(window);
+    await waitFor(() => expect(api.addCustomer).toHaveBeenCalled());
+  });
+
+  it('over an order is chosen with one press, the name words, nothing added', async () => {
+    atWidth('wide');
+    const { api } = openApp('/orders/new', { as: LAN, language: 'vi' });
+    const customerBox = () =>
+      screen.findByRole<HTMLInputElement>('combobox', { name: starting(words.orders.customer) });
+    await user.click(await customerBox());
+    await user.click(
+      await within(await screen.findByRole('listbox')).findByRole('option', {
+        name: words.lists.customers.newButton,
+      }),
+    );
+    const window = await windowOf();
+    await user.type(box(window, words.lists.columns.phone), PHONE);
+    await user.click(await window.findByRole('button', { name: words.contact.chooseSame }));
+    await waitFor(async () => expect((await customerBox()).value).toBe(held.name));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(words.orders.savedBefore.replace('{{name}}', held.name))).toBeNull();
+    expect(api.addCustomer).not.toHaveBeenCalled();
+  });
+
+  it('is not said to whoever may not see customers', async () => {
+    atWidth('wide');
+    const { api } = openApp('/customers', {
+      as: LAN,
+      language: 'vi',
+      override: (spied) => {
+        spied.me.mockResolvedValue({
+          user: { name: 'Xem', root: false, permissions: { 'customers.canCreate': true } },
+        });
+      },
+    });
+    await waitFor(() => expect(api.me).toHaveBeenCalled());
+    expect(api.customersCopy).not.toHaveBeenCalled();
+  });
+});

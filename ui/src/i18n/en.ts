@@ -2387,6 +2387,10 @@ export const en = {
     add: 'Add',
     title: 'Contact details of {{name}}',
     theirs: 'Someone else has just saved “{{value}}”. Saving again replaces it with yours.',
+    samePhone: 'This number is already on file: {{name}}',
+    chooseSame: 'Choose that customer',
+    pinKept: 'Saved the location for {{name}}.',
+    pinNotKept: 'Could not save the location for {{name}}.',
   },
   reconcile: {
     dayOpen: 'Reconciliation open',
