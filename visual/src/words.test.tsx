@@ -186,9 +186,13 @@ describe('the passkeys walk, drawn', () => {
     const drawn = resolveDrawn(WALKS.slice(2, 3), SCREENS);
     const words = await readWords(drawn.get('operator-passkeys:pk-6-sign-in-ended')!, 'en', false);
 
-    expect(words.some((line) => line.startsWith('textbox "Client code" = "minh-phat"'))).toBe(true);
-    expect(words.some((line) => line.startsWith('textbox "Company name" = "Minh Phát"'))).toBe(
-      true,
+    expect(words.some((line) => line.endsWith('/login?client-code=minh-phat'))).toBe(true);
+    expect(words).toEqual(
+      expect.arrayContaining([
+        'textbox "Company name" = "Minh Phát"',
+        'textbox "Sign-in phone number" = "0909123456"',
+        'textbox "Company admin\'s full name" = "Nguyễn Thị Hoa"',
+      ]),
     );
   });
 });
@@ -225,7 +229,7 @@ const ROOT_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> =
     `heading: ${w.operator.rootPassword}`,
     `textbox "${w.operator.rootCodeLabel}" = "${DEMO_CODE}"`,
   ],
-  'operator-root-password:rp-2-rule': (w) => [`alert: ${w.person.passwordInvalid}`],
+  'operator-root-password:rp-2-rule': (w) => [`form: ${w.person.passwordInvalid}`],
   'operator-root-password:rp-3-made': (w) => [`heading: ${w.operator.rootMadeTitle}`],
   'operator-root-password:rp-4-failed': (w) => [`alert: ${w.operator.rootFailed}`],
 };
@@ -260,7 +264,7 @@ const TEAM_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> =
     `heading: ${w.team.deleteTitle.replace('{{name}}', DEMO_INVITED_NAME)}`,
     `button: ${w.team.deleteMake}`,
   ],
-  'operator-team:tm-6-taken': (w) => [`alert: ${w.team.taken}`],
+  'operator-team:tm-6-taken': (w) => [`form: ${w.team.taken}`],
 };
 
 /** What each client delete screen must say, in either language: the line that makes it that screen. */

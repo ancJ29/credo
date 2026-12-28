@@ -52,7 +52,7 @@ const moneyIn = (w: (typeof DICTIONARIES)['en'], amount: number) =>
   w.orders.money.replace('{{amount}}', numberIn(w, amount));
 
 /** A line only a scene whose steps ran can hold, for each piece-2 screen, in a language's words. */
-export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
+export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string | string[]> = {
   'admin-staff-setup:setup-1-departments-positions': (w) =>
     `heading: ${w.settings.group.staff.name}`,
   // the field just added has no key yet; the saved ones show theirs
@@ -60,7 +60,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'admin-staff:staff-1-list': (w) => `heading: ${w.staff.title}`,
   'admin-staff:staff-2-add': (w) => `textbox "${w.addPerson.name}" = "Mai Linh"`,
   'admin-staff:staff-3-added': (w) => `textbox "${w.addPerson.firstPassword}" = "Tbnkhmvrqc!4827"`,
-  'admin-staff:staff-4-person': () => `region: ${phoneShown('0903 111 002')}`,
+  'admin-staff:staff-4-person': () => `main: ${phoneShown('0903 111 002')}`,
   'admin-staff:staff-5-permissions': (w) => `checkbox "${w.permissions.staff_canDelete}" checked`,
   'admin-staff:staff-6-password': (w) => `textbox "${w.person.passwordShown}" = "Tbnkhmvrqc!4827"`,
   'admin-staff:staff-7-archive': (w) => `button: ${w.person.switchOffConfirm}`,
@@ -119,7 +119,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'admin-staff:staff-44-delete': (w) => `textbox "${w.person.deleteCodeLabel}" = "EMP-0007"`,
   'admin-staff:staff-18-qr': (w) => `img: ${w.person.qrImage}`,
   'office-staff:office-6-password': (w) => `status: ${w.ownPassword.changed}`,
-  'office-staff:office-7-password-wrong': (w) => `alert: ${w.ownPassword.wrong}`,
+  'office-staff:office-7-password-wrong': (w) => `form: ${w.ownPassword.wrong}`,
   'office-staff:office-8-passkeys': (w) => `heading: ${w.ownPasskeys.title}`,
   'office-staff:office-9-passkey-remove-asked': (w) => `button: ${w.ownPasskeys.removeConfirm}`,
   'office-staff:office-10-passkey-removed': (w) => `status: ${w.ownPasskeys.removed}`,
@@ -163,8 +163,11 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-orders:orders-3-confirm': (w) =>
     `combobox "${w.orders.driver}" = "${DRIVER_SHOWN}" placeholder "${w.orders.chooseDriver}"`,
   // the draft is confirmed alone, then given: the message of a give, with the request the give made
-  'office-orders:orders-4-confirmed': (w) =>
-    `status: ${w.orders.done.given.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)}`,
+  // the message's number is a link of its own, so the message and the number are two lines
+  'office-orders:orders-4-confirmed': (w) => [
+    `status: ${w.orders.done.given.split(' {{number}}')[0]}`,
+    `link: ${DEMO_NEXT_REQUEST_NUMBER}`,
+  ],
   'office-orders:orders-5-requests': (w) => `heading: ${w.nav.deliveries}`,
   'office-orders:orders-6-request': () => `heading: ${WAITING.number}`,
   // the order's give again is a button of the status row, at every width
@@ -198,11 +201,15 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   // the count is the caption
   'driver-deliveries:driver-3-photo': (w) =>
     `main: ${w.myDeliveries.photoCount.replace('{{count}}', '1').replace('{{max}}', String(PROOF_MAX))}`,
+  // the line beside the badge: the story clock's minute and day
   'driver-deliveries:driver-4-delivered': (w) =>
-    `main: ${w.orders.deliveredAt.split(' {{time}}')[0]}`,
-  // the failure is an alert with its title and its text
-  'driver-deliveries:driver-5-send-failed': (w) => `alert: ${w.myDeliveries.unsentText}`,
-  'driver-deliveries:driver-6-cancelled': (w) => `alert: ${w.orders.state.cancelled}`,
+    `main: ${w.orders.deliveredAt
+      .replace('{{time}}', '17:00')
+      .replace('{{day}}', w === DICTIONARIES.vi ? '04/11/2026' : '4 Nov 2026')}`,
+  // the failure is an alert with its title and its text; the service answered, so the network is not named
+  'driver-deliveries:driver-5-send-failed': (w) => `alert: ${w.myDeliveries.unsentAgain}`,
+  // a note the office cancelled with no reason says so by its badge alone
+  'driver-deliveries:driver-6-cancelled': (w) => `main: ${w.orders.state.cancelled}`,
   // the driver's home, where a sign-in lands
   'driver-deliveries:driver-7-home': (w) => `heading: ${w.nav.home}`,
   'office-reconcile:reconcile-1-requests': (w) =>
@@ -250,7 +257,9 @@ export async function proves(key: string) {
       key,
     );
     const words = await readWords(what, language, navigation);
-    expect(words, `${key} ${language}`).toContain(PROOF[key](DICTIONARIES[language]));
+    expect(words, `${key} ${language}`).toEqual(
+      expect.arrayContaining([PROOF[key](DICTIONARIES[language])].flat()),
+    );
     // Drawn again from a fresh start, a screen reads the same: an answer is kept by the
     // fingerprint of these words, so one that changes between builds can never stay answered.
     expect(await readWords(what, language, navigation), `${key} ${language} again`).toEqual(words);
