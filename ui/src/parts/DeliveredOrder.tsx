@@ -1,4 +1,11 @@
-import { type DeliveredPart, isWalkIn, type Language, type Order, picksShown } from '@credo/shared';
+import {
+  type DeliveredPart,
+  isWalkIn,
+  type Language,
+  type Order,
+  type OrderLine,
+  picksShown,
+} from '@credo/shared';
 import { numberOf } from '../number';
 import { Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
@@ -141,10 +148,13 @@ export function DeliveredBody({
  */
 export function DeliveredParts({
   parts,
+  lines = [],
   mayOpen,
   rest,
 }: {
   parts: readonly DeliveredPart[];
+  /** The order's own lines: a part's colours read in their line's order. */
+  lines?: readonly OrderLine[];
   mayOpen: boolean;
   rest: ReactNode;
 }) {
@@ -156,7 +166,9 @@ export function DeliveredParts({
         const goods = part.lines
           .map((line) => {
             const said = `${line.name} ${numberOf(line.quantity, language)} ${line.unit}`;
-            return line.picks ? `${said} (${picksShown(line.picks, language).join(' · ')})` : said;
+            if (!line.picks) return said;
+            const ordered = lines.find((one) => one.productId === line.productId)?.picks?.cells;
+            return `${said} (${picksShown(line.picks, language, ordered).join(' · ')})`;
           })
           .join(', ');
         const day = shownDay(part.day, language);

@@ -41,3 +41,8 @@
 .end .act button {
   min-height: var(--credo-press);
 }
+
+/* A line of a line's picks: the one look every screen gives it. */
+.pickLine {
+  composes: line from '../atoms/pickLines.module.css';
+}
