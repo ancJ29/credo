@@ -219,3 +219,36 @@ describe('the orders whose turn it is', () => {
     expect(api.staffCopy).not.toHaveBeenCalled();
   });
 });
+
+describe('a list that is all the viewer’s turn', () => {
+  it('draws the card alone, with no empty table under it', async () => {
+    const first = openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns' });
+    await ready();
+    const numbers = await waitFor(() => {
+      const found = card();
+      expect(found).not.toBeNull();
+      return within(found!)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.querySelector('td')!.textContent);
+    });
+    first.unmount();
+
+    openApp('/orders', {
+      as: WAREHOUSE,
+      language: 'vi',
+      ownStatuses: 'turns',
+      override: (spied, original) =>
+        spied.ordersCopy.mockImplementation(async (day, version) => {
+          const read = await original.ordersCopy(day, version);
+          if (!read.changed) return read;
+          const records = read.data.records.filter(({ record }) => numbers.includes(record.number));
+          return { ...read, data: { ...read.data, records } };
+        }),
+    });
+    await ready();
+    await waitFor(() => expect(card()).not.toBeNull());
+    expect(listRows()).toHaveLength(0);
+    expect(screen.queryByRole('table', { name: words.nav.orders })).toBeNull();
+  });
+});

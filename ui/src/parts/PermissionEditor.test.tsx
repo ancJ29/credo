@@ -7,7 +7,7 @@ import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { departmentsGive } from '../rightsParent';
-import { PermissionEditor } from './PermissionEditor';
+import { PermissionEditor, withoutRights } from './PermissionEditor';
 import { RIGHT_TICKS, RIGHTS_BOXES } from '../../tests/rights';
 
 const words = DICTIONARIES.vi.permissions;
@@ -294,5 +294,20 @@ describe('PermissionEditor', () => {
     });
     expect(screen.getAllByText(words.differsBase).length).toBeGreaterThan(0);
     expect(screen.queryByText(words.dependsDepartment)).toBeNull();
+  });
+});
+
+describe('the rights a company has nothing to act on', () => {
+  it('offers the arranging of a day only to a company that has its shop’s place', () => {
+    const offered = (company: { shop?: unknown }) => {
+      editor({ without: withoutRights(company) });
+      const found = screen.queryByRole('checkbox', {
+        name: words.deliveries_canArrange,
+      });
+      cleanup();
+      return found !== null;
+    };
+    expect(offered({})).toBe(false);
+    expect(offered({ shop: { lat: 10, lng: 106 } })).toBe(true);
   });
 });

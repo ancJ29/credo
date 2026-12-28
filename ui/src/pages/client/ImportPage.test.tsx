@@ -1019,3 +1019,28 @@ describe('the import page below a PC’s width', () => {
     ).toBeTruthy();
   });
 });
+
+describe('a file with more headings the import does not read than a line can name', () => {
+  it('names the first ten and says how many more', async () => {
+    openApp('/staff/import');
+    const columns = columnsOf(DEMO_STAFF_SETUP).map((column) => headingOf(column, 'en'));
+    const extra = Array.from({ length: 12 }, (_, at) => `Extra ${at + 1}`);
+    await chooseAndRead(
+      new File(
+        [
+          csvOf([
+            [...columns, ...extra],
+            [...columns.map((_, at) => (at === 1 ? 'An' : '')), ...extra],
+          ]),
+        ],
+        'staff.csv',
+      ),
+    );
+    await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
+    const said = [
+      extra.slice(0, 10).join(', '),
+      words.import.unreadMore.replace('{{count}}', '2'),
+    ].join(' ');
+    expect(screen.getByText(words.import.unread.replace('{{names}}', said))).toBeTruthy();
+  });
+});

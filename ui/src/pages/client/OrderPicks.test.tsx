@@ -1,11 +1,11 @@
-import { type OrderDoc, type OrderLine, PICKS_REFUSED } from '@credo/shared';
+import { DEFAULT_LINE, type OrderDoc, type OrderLine, PICKS_REFUSED } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_EMPLOYEES, DEMO_ORDERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
-import { openApp, type Spied } from '../../../tests/open';
+import { byRoot, openApp, type Spied } from '../../../tests/open';
 import { pressMenuAct } from '../../../tests/orderMenu';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
@@ -169,6 +169,33 @@ describe('a size and a colour picked on an order’s line', () => {
     expect(drawn.api.correctOrder.mock.calls[0][1].lines[0].cells).toEqual([
       { of: { size: 'M', colour: 'Đen' }, quantity: 3 },
     ]);
+  });
+
+  it('correction where the company gave the first state no word names the state the packed order goes back to', async () => {
+    const order = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+    atWidth('wide');
+    openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: (api, original, device) => {
+        ticked(api, original);
+        // a company with one step of its own, and no word for the state the order goes back to
+        void byRoot(device, () =>
+          original.saveFlowSetup({ line: { steps: [DEFAULT_LINE.steps[0]] }, version: null }),
+        );
+      },
+    });
+    await screen.findByRole('heading', { level: 2, name: new RegExp(order.number) });
+    await pressMenuAct(user, words.orders.correct);
+    await user.click((await screen.findAllByRole('button', { name: /^Chọn size, màu: / }))[0]);
+    await user.type(await figure('Đen, M'), '3');
+    await press(/^Xong/);
+    await closed();
+    expect(
+      screen.getByText(
+        words.orders.correctReturns.replace('{{status}}', words.orders.state.confirmed),
+      ),
+    ).toBeTruthy();
   });
 
   it('a give takes a part by its cells, never more than is left', async () => {

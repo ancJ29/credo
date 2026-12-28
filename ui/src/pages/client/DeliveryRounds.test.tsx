@@ -157,3 +157,22 @@ describe('the delivery notes’ list of a company with a round and slips', () =>
     print.mockRestore();
   });
 });
+
+describe('a round’s count of stops with no point', () => {
+  it('leads to the first such note: it is brought into view and takes the focus', async () => {
+    atWidth('wide');
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    openApp('/deliveries', { override: round(first) });
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: words.stops.noPlaceCountOne.replace('{{n}}', '1') },
+        SLOW,
+      ),
+    );
+    const row = document.querySelector(`[data-note="${theirs[2].id}"]`);
+    expect(document.activeElement).toBe(row);
+    expect(scroll.mock.contexts).toContain(row);
+    scroll.mockRestore();
+  });
+});
