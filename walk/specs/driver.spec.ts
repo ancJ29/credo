@@ -22,7 +22,7 @@ import {
 
 /**
  * The driver's phone: the walk of seven screens, each in Vietnamese and in English. The note's page is a phone's and a
- * tablet's alone: at a PC's width the walk ends on the note that says so (screen 2), and the camera (screen 3's first
+ * tablet's alone: at a PC's width the walk ends on the request's quick view (screen 2), and the camera (screen 3's first
  * picture) is a phone's, so 7 screens at 390 and 768 (the camera at 390 alone) and 3 at 1280. The `driver-fake` project runs it on `pnpm fake -- …` and the `driver-full`
  * project on the stack (`pnpm stack -- …`); both write their pictures for `walk/run.sh` to compare,
  * raw. Each screen opens on a client of its own, the driver signed in by the QR code the root issued
@@ -230,27 +230,29 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(preview).toBeVisible();
     await expect(preview).toHaveJSProperty('complete', true);
   };
-  /** The note's page heads itself as the office's does: "Phiếu giao hàng <number>". A PC is told that the address is a
-   * phone's, the page kept hidden under that note. */
+  /** The note's page heads itself as the office's does: "Phiếu giao hàng <number>". The page is a phone's and a
+   * tablet's alone: at a PC's width the request is read in its quick view, over the list. */
   const opened = async (opening: Opening) => {
     const client = await listed(opening);
     await request().click();
     // From 768 the card opens the request's quick view, whose foot leads on to the page where the photo and the press are; its title reads as the page's, so the panel's going is waited for.
+    const panel = page.getByRole('dialog', {
+      name: words.orders.requestTitle.replace('{{number}}', waiting.number),
+      exact: true,
+    });
+    if (width >= BREAKS.wide) {
+      await expect(panel).toBeVisible();
+      return client;
+    }
     if (width >= WIDTHS.tablet) {
-      const panel = page.getByRole('dialog', {
-        name: words.orders.requestTitle.replace('{{number}}', waiting.number),
-        exact: true,
-      });
       await panel.getByRole('button', { name: words.myDeliveries.open, exact: true }).click();
       await expect(panel).toHaveCount(0);
     }
     await expect(
-      width >= BREAKS.wide
-        ? page.getByText(words.common.phoneOnly, { exact: true })
-        : page.getByRole('heading', {
-            name: words.orders.requestTitle.replace('{{number}}', waiting.number),
-            exact: true,
-          }),
+      page.getByRole('heading', {
+        name: words.orders.requestTitle.replace('{{number}}', waiting.number),
+        exact: true,
+      }),
     ).toBeVisible();
     return client;
   };

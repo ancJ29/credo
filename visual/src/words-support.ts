@@ -172,7 +172,8 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string | 
   'office-orders:orders-6-request': () => `heading: ${WAITING.number}`,
   // the order's give again is a button of the status row, at every width
   'office-orders:orders-7-cancelled': (w) => `button: ${w.orders.sendAgain}`,
-  'office-orders:orders-8-conflict': (w) => `alert: ${w.orders.conflict}`,
+  // their save changed what was typed over: the form says what changed, line by line
+  'office-orders:orders-8-conflict': (w) => `alert: ${w.orders.moved}`,
   'office-orders:orders-9-confirm-failed': (w) => `alert: ${w.orders.stepFailed}`,
   'office-orders:orders-10-no-drivers': (w) => `alert: ${w.orders.noDrivers}`,
   'office-orders:orders-11-fulfilled': () => `heading: ${DELIVERED.order.number}`,
