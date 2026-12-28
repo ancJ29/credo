@@ -52,10 +52,7 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
     const waitingRow = async () =>
       within(await screen.findByRole('row', { name: /Sơn Hà Vật Liệu/ }));
     await userEvent.click(
-      (await waitingRow()).getByRole('button', { name: words.person.moreActs }),
-    );
-    await userEvent.click(
-      (await waitingRow()).getByRole('menuitem', { name: words.operator.refuse }),
+      (await waitingRow()).getByRole('button', { name: words.operator.refuse }),
     );
     expect(
       screen.getByText(words.operator.refuseTitle.replace('{{name}}', 'Sơn Hà Vật Liệu')),
@@ -71,12 +68,17 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
         name: words.operator.approve,
       }),
     );
-    // the sheet of what to send her, then "Done" and the line that says it
+    // the window of what to send her, then "Done": the password is uncopied, so it asks first
     const sheet = await screen.findByRole('dialog');
     expect(
       within(sheet).getByText(words.operator.approvedTitle.replace('{{name}}', 'Sơn Hà Vật Liệu')),
     ).toBeTruthy();
     await userEvent.click(within(sheet).getByRole('button', { name: words.parts.done }));
+    await userEvent.click(
+      within(
+        await screen.findByRole('dialog', { name: new RegExp(words.operator.leaveTitle) }),
+      ).getByRole('button', { name: words.operator.leaveAnyway }),
+    );
     // the approved company is in the list now, its name a press
     expect(await screen.findByRole('button', { name: 'Sơn Hà Vật Liệu' })).toBeTruthy();
   });

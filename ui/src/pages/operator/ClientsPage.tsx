@@ -34,7 +34,7 @@ import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { usePhone } from '../../usePhone';
 import { useSave } from '../../useSave';
 
-/** The clients on this stack, newest first as the BFF answers, as the records of a list at every width: the name with its code, the box and the day, one press that copies the client's sign-in link and the company's page (its name opens a quick view of it from 768, a phone's press the page) and the delete (last, in the danger tone) in a menu. Above them, the sign-ups waiting for approval, drawn the same: "Approve" the main act and refusing in the menu, asked in a dialog. */
+/** The clients on this stack, newest first as the BFF answers, as the records of a list at every width: the name with its code, the box and the day, one press that copies the client's sign-in link and the company's page (its name opens a quick view of it from 768, a phone's press the page) and the delete (last, in the danger tone) in a menu. Above them, the sign-ups waiting for approval, drawn the same: "Approve" the main act and refusing the other, asked in a dialog. */
 export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
