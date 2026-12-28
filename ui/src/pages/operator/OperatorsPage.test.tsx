@@ -167,7 +167,13 @@ describe('the operators of the console', () => {
   it('a colleague removed with the reader’s passkey leaves the list, read again', async () => {
     const { api } = open();
     await screen.findAllByRole('row');
-    await userEvent.click(within(rowOf('Lan Anh')).getByRole('button', { name: words.team.delete }));
+    const ask = () =>
+      userEvent.click(within(rowOf('Lan Anh')).getByRole('button', { name: words.team.delete }));
+    await ask();
+    await userEvent.click(await screen.findByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.deleteOperator).not.toHaveBeenCalled();
+    await ask();
 
     await userEvent.click(await screen.findByRole('button', { name: words.team.deleteMake }));
 
