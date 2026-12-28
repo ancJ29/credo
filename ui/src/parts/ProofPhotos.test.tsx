@@ -17,13 +17,14 @@ describe('the proof of a delivery', () => {
     },
     grid?: boolean,
   ) => {
+    const getDeliveryPhoto = vi.fn().mockResolvedValue(reply);
     const page = {
-      api: { getDeliveryPhoto: vi.fn().mockResolvedValue(reply) },
+      api: { getDeliveryPhoto },
       onSignedOut: vi.fn(),
       onForbidden: vi.fn(),
     } as unknown as PageProps;
     draw(<ProofPhotos page={page} id="d1" grid={grid} />);
-    return page.api.getDeliveryPhoto;
+    return getDeliveryPhoto;
   };
   const URL = 'https://photos.example/a?sig=1';
 

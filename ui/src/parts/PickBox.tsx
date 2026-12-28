@@ -31,8 +31,9 @@ export function useSheetBox() {
   };
 }
 
-type OneProps = Omit<SelectProps, 'data'> & {
+type OneProps = Omit<SelectProps, 'data' | 'label'> & {
   data: Choice[];
+  label?: string;
   /** The sheet's title where the box is named by another element (`aria-labelledby`). */
   sheetTitle?: string | undefined;
 };
@@ -70,7 +71,7 @@ function PressedPickBox({
       />
       {sheet.open && (
         <PickSheet
-          title={sheetTitle ?? String(rest.label ?? input['aria-label'])}
+          title={String(sheetTitle ?? rest.label ?? input['aria-label'])}
           rows={data}
           chosen={chosen ? chosen.value : []}
           none={t('common.nothingFound')}

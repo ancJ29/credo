@@ -1026,7 +1026,15 @@ describe('a file with headings the import does not read', () => {
     const columns = columnsOf(DEMO_STAFF_SETUP).map((column) => headingOf(column, 'en'));
     const person = columns.map((_, at) => (at === 1 ? 'An' : ''));
     await chooseAndRead(
-      new File([csvOf([[...columns, ...extra], [...person, ...extra]])], 'staff.csv'),
+      new File(
+        [
+          csvOf([
+            [...columns, ...extra],
+            [...person, ...extra],
+          ]),
+        ],
+        'staff.csv',
+      ),
     );
     await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
   };

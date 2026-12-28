@@ -136,7 +136,7 @@ describe('the grid on a phone, with no ready numbers', () => {
 });
 
 describe('the grid’s limits', () => {
-  it('holds the main press over a sum, and over more boxes, than a line takes', async () => {
+  it('holds the main press over a sum, and over more boxes, than a line takes', () => {
     const whole = String(QUANTITY_MAX);
     const first = draw(<Held done={vi.fn()} start={{ M: whole, L: whole }} />, 'vi');
     expect(screen.getByText(words.orders.quantityBad)).toBeTruthy();
