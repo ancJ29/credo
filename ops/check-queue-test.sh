@@ -175,9 +175,11 @@ case $mode in
 esac
 WALK
 echo "pinned a" >"$T/seed/visual/src/resolved.pinned.txt"
-mkdir -p "$T/seed/.github/workflows" "$T/seed/walk/specs/a.spec.ts-snapshots"
+mkdir -p "$T/seed/.github/workflows" "$T/seed/walk"
 echo "name: ci" >"$T/seed/.github/workflows/ci.yml"
-echo "one picture" >"$T/seed/walk/specs/a.spec.ts-snapshots/one-linux.png"
+# the pictures are not in git: the list is, a line a picture (its sum, its path)
+PIC=walk/specs/a.spec.ts-snapshots/one-linux.png
+printf '%s  %s\n' "$(echo "one picture" | { shasum -a 256 2>/dev/null || sha256sum; } | cut -d' ' -f1)" "$PIC" >"$T/seed/walk/pictures.sha256"
 echo "// test" >"$T/seed/visual/src/resolved.test.ts"
 echo "check:" >"$T/seed/services/c-storage/Makefile"
 echo "check:" >"$T/seed/services/audit-backbone/Makefile"
@@ -360,10 +362,11 @@ case "$1 $2" in
         [ "$mode" != nobases ] || exit 1
         mkdir -p "$dir"
         if [ "$mode" = otherbases ]; then echo 0123456789012345678901234567890123456789; else echo "$there"; fi >"$dir/run.txt"
-        git --git-dir="$R/.bare" ls-tree -r --name-only "$there" -- walk/specs | grep -- '-snapshots/' | while IFS= read -r f; do
-          if [ "$mode" = moved ]; then s=$(echo moved | sum); else s=$(git --git-dir="$R/.bare" cat-file blob "$there:$f" | sum); fi
-          echo "$s  $f"
-        done >"$dir/bases.sha256"
+        if [ "$mode" = moved ]; then
+          echo "$(echo moved | sum)  walk/specs/a.spec.ts-snapshots/one-linux.png" >"$dir/bases.sha256"
+        else
+          git --git-dir="$R/.bare" cat-file blob "$there:walk/pictures.sha256" >"$dir/bases.sha256"
+        fi
         ;;
       walk-pictures)
         mkdir -p "$dir/walk/specs/x-snapshots"
@@ -760,6 +763,8 @@ check "  saved: each run's jobs, the walk's verdict and bases" "4" \
   "$(cd "$(field "$ID" saved)" && ls walk-jobs.json ci-jobs.json walk-verdict/join.log walk-bases/bases.sha256 2>/dev/null | wc -l | tr -d ' ')"
 check "  the new pictures fetched into the same folder, after the verdict" "1 1" \
   "$([ -s "$(field "$ID" saved)/walk-bases/walk/specs/x-snapshots/n.png" ] && echo 1 || echo 0) $(awk '/^== verdict: green/ {v = 1} v && /^== artifact walk-pictures: saved/ {print 1; exit}' "$(clog "$ID")")"
+check "  and added to the Mac's copy under its sum" "new 1" \
+  "$(cat "$R/pictures/$(echo new | { shasum -a 256 2>/dev/null || sha256sum; } | cut -d' ' -f1)" 2>/dev/null) $(grep -c "^== pictures: [0-9]* added to $R/pictures\$" "$(clog "$ID")")"
 T0=$(git -C "$WZ" rev-parse HEAD)
 rc=0
 out=$(bash "$CQ" --lands "$GREEN" --worktree "$WZ" 2>&1) || rc=$?
@@ -770,6 +775,15 @@ n=$(pushes)
 crun "$WZ" "$c"
 check "green, no further push, no further press" "green $n 1 1" \
   "$(field "$ID" verdict) $(pushes) $(grep -c '^gh workflow run' "$T/gh.calls") $(grep -c 'nothing is pushed, its runs are read' "$(clog "$ID")")"
+
+echo "== candidate: a Mac copy that cannot be made leaves the verdict as it is"
+rm -rf "$R/pictures"
+: >"$R/pictures"
+fresh nocopy
+crun "$WZ"
+check "green, lands yes, the line says none was added" "green yes 1" \
+  "$(field "$ID" verdict) $(field "$ID" lands) $(grep -c "^== pictures: the Mac's copy .* cannot be made: none added\$" "$(clog "$ID")")"
+rm -f "$R/pictures"
 
 echo "== candidate: red is red: the walk, ci, a run never listed, no step run, a cancel on GitHub, the bases unread, a failed push"
 red_case() { # <mode> <name> <text of the why>
@@ -877,7 +891,8 @@ reap "$RPID" 15 "the runner's end once its lane is gone"
 check "a lane that is gone: the runner ends by itself, exit 1, saying so" "1 1 gone" \
   "$RRC $(grep -c '^== verdict: the runner ended: the candidate lane is gone' "$ROUT") $([ -d "$Q/runner.lock" ] && echo there || echo gone)"
 
-echo "== --lands where pictures moved: no on the commit GitHub ran, yes with exactly its pictures, no with a code line or a picture over"
+echo "== --lands where pictures moved: no on the commit GitHub ran, yes with exactly its list, no with a list changed, short, over or
+a picture in git, or a code line"
 back
 gh_mode moved
 cstart
@@ -887,44 +902,58 @@ B=$ID
 stop_runner
 check "green, lands yes" "green yes" "$(field "$B" verdict) $(field "$B" lands)"
 lands() { rc=0; out=$(bash "$CQ" --lands "$B" --worktree "$WZ" 2>&1) || rc=$?; } # rc, out
+NOT_GH='^== lands: no: walk/pictures.sha256 is not GitHub.s list: '
 lands
-check "on the commit GitHub ran: no, the pictures named" "1 1" "$rc $(grep -c '^== lands: no: the base pictures are not GitHub.s: .*one-linux.png' <<<"$out")"
-echo moved >"$WZ/walk/specs/a.spec.ts-snapshots/one-linux.png"
-git -C "$WZ" commit -q -am "walk: bases"
+check "on the commit GitHub ran: no, the picture named" "1 1" "$rc $(grep -c "$NOT_GH.*one-linux.png" <<<"$out")"
+LIST=$WZ/walk/pictures.sha256
+cp "$(field "$B" saved)/walk-bases/bases.sha256" "$LIST"
+git -C "$WZ" commit -q -am "walk: the pictures' list"
 lands
-check "with GitHub's pictures on top: yes" "0 1" "$rc $(grep -c '^== lands: yes:' <<<"$out")"
+check "with GitHub's list on top, one commit, no second run: yes" "0 1" "$rc $(grep -c '^== lands: yes:' <<<"$out")"
 GOOD=$(git -C "$WZ" rev-parse HEAD)
-PIC=walk/specs/a.spec.ts-snapshots/one-linux.png
 echo "$WZ" >"$T/lands-race"
 lands
-check "a commit made while the sums are read: the line names the commit that was read, not the new one" "0 1 moved" \
+check "a commit made while the list is read: the line names the commit that was read, not the new one" "0 1 moved" \
   "$rc $(grep -c "^== lands: yes: main may move to $GOOD " <<<"$out") $([ "$(git -C "$WZ" rev-parse HEAD)" != "$GOOD" ] && echo moved || echo same)"
 git -C "$WZ" reset -q --hard "$GOOD"
-chmod +x "$WZ/$PIC"
+chmod +x "$LIST"
 git -C "$WZ" commit -q -am "executable"
 lands
-check "a picture committed as 100755: no" "1 1" "$rc $(grep -c '^== lands: no: .*not a plain file' <<<"$out")"
+check "a list committed as 100755: no" "1 1" "$rc $(grep -c '^== lands: no: .*not a plain file' <<<"$out")"
 git -C "$WZ" reset -q --hard "$GOOD"
-echo moved >"$T/outside.png"
-ln -sf "$T/outside.png" "$WZ/$PIC"
+cp "$LIST" "$T/outside.sha256"
+ln -sf "$T/outside.sha256" "$LIST"
 git -C "$WZ" commit -q -am "a link"
 lands
-check "a picture that is a link to a file outside: no" "1 1" "$rc $(grep -c '^== lands: no: .*not a plain file' <<<"$out")"
+check "a list that is a link to a file outside: no" "1 1" "$rc $(grep -c '^== lands: no: .*not a plain file' <<<"$out")"
 git -C "$WZ" reset -q --hard "$GOOD"
-echo other >"$WZ/$PIC"
-git -C "$WZ" commit -q -am "another picture"
+sed "s/^[0-9a-f]\{64\}/$(printf '%064d' 0)/" "$LIST" >"$T/list" && cp "$T/list" "$LIST"
+git -C "$WZ" commit -q -am "a sum changed by hand"
+lands
+check "a sum changed by hand: no" "1 1" "$rc $(grep -c "$NOT_GH" <<<"$out")"
+cp "$(field "$B" saved)/walk-bases/bases.sha256" "$LIST"
+git -C "$WZ" update-index --assume-unchanged walk/pictures.sha256
+lands
+check "  and hidden by assume-unchanged: the committed one is read, no" "1 1" "$rc $(grep -c "$NOT_GH" <<<"$out")"
+git -C "$WZ" update-index --no-assume-unchanged walk/pictures.sha256
+git -C "$WZ" reset -q --hard "$GOOD"
+: >"$LIST"
+git -C "$WZ" commit -q -am "a line missing"
+lands
+check "a line missing: no" "1 1" "$rc $(grep -c "$NOT_GH.*1 of GitHub.s not in it" <<<"$out")"
+git -C "$WZ" reset -q --hard "$GOOD"
+printf '%064d  walk/specs/a.spec.ts-snapshots/two-linux.png\n' 0 >>"$LIST"
+git -C "$WZ" commit -q -am "a line over"
+lands
+check "a line more: no" "1 1" "$rc $(grep -c "$NOT_GH""1 of its lines" <<<"$out")"
+git -C "$WZ" reset -q --hard "$GOOD"
+mkdir -p "$WZ/walk/specs/a.spec.ts-snapshots"
 echo moved >"$WZ/$PIC"
-git -C "$WZ" update-index --assume-unchanged "$PIC"
+git -C "$WZ" add -f "$PIC"
+git -C "$WZ" commit -q -m "a picture in git"
 lands
-check "a committed picture hidden by assume-unchanged: no" "1 1" "$rc $(grep -c '^== lands: no: the base pictures are not' <<<"$out")"
-git -C "$WZ" update-index --no-assume-unchanged "$PIC"
+check "a picture committed beside the right list: no" "1 1" "$rc $(grep -c '^== lands: no: git holds pictures' <<<"$out")"
 git -C "$WZ" reset -q --hard "$GOOD"
-echo "more" >"$WZ/walk/specs/a.spec.ts-snapshots/two-linux.png"
-git -C "$WZ" add -A
-git -C "$WZ" commit -q -m "a picture over"
-lands
-check "with a picture over: no" "1 1" "$rc $(grep -c '^== lands: no: the base pictures are not' <<<"$out")"
-git -C "$WZ" reset -q --hard HEAD~1
 echo "// one line" >>"$WZ/walk/run.sh"
 lands
 check "with a tree not clean: no" "1 1" "$rc $(grep -c 'is not clean' <<<"$out")"

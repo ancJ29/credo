@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import {
   useStandIns,
+  listPictures,
   git,
   pictures,
   bump,
@@ -371,6 +372,7 @@ describe('walk/run.sh on GitHub: --gh-build, --gh-shard and --gh-join', () => {
       writeFileSync(bases(l, screen, os), readFileSync(pictures.plain));
     git(l.tree, 'add', '.');
     git(l.tree, 'commit', '-q', '-m', 'bases');
+    listPictures(l.tree);
     return l;
   }
   const folderOf = (l: ReturnType<typeof layout>) => join(l.root, 'gh');
@@ -513,6 +515,9 @@ describe('walk/run.sh on GitHub: --gh-build, --gh-shard and --gh-join', () => {
     // s3's base is not what the fake takes: moved; s2's is equal
     writeFileSync(bases(l, 's3'), readFileSync(pictures.moved));
     git(l.tree, 'commit', '-q', '-am', 'a base off');
+    listPictures(l.tree);
+    // a shard reads the list alone: GitHub's checkout holds no picture
+    for (const screen of ['s2', 's3']) rmSync(bases(l, screen));
     const folder = folderOf(l);
     expect(run(l, ['--gh-build', folder, 'operator'], GH).code).toBe(0);
     const k = [1, 2, 3, 4, 5].find((i) => shardLines(folder, i)[0]?.startsWith('fake'));
@@ -583,6 +588,37 @@ describe('walk/run.sh on GitHub: --gh-build, --gh-shard and --gh-join', () => {
     expect(readFileSync(join(pair, 'b/s2-en-390.png'))).toEqual(readFileSync(pictures.moved));
   });
 
+  it('--gh-join refuses before the count when a picture of the list is not there, naming it', () => {
+    const l = based();
+    const { folder } = walked(l);
+    rmSync(bases(l, 's3'));
+
+    const { out, code } = run(l, ['--gh-join', folder, '--write'], GH);
+
+    expect(code).toBe(2);
+    expect(out).toContain(
+      '== missing: walk/specs/operator.spec.ts-snapshots/s3-en-390-operator-full-linux.png',
+    );
+    expect(out).toMatch(/== refused: 1 of walk\/pictures.sha256's pictures are not here/);
+    expect(out).not.toContain('compare ');
+    expect(existsSync(join(folder, 'bases'))).toBe(false);
+  });
+
+  it('--gh-shard and --gh-join refuse a tree with no list', () => {
+    const l = based();
+    const { folder } = walked(l);
+    rmSync(join(l.tree, 'walk/pictures.sha256'));
+
+    for (const args of [
+      ['--gh-shard', folder, '1'],
+      ['--gh-join', folder],
+    ]) {
+      const { out, code } = run(l, args, GH);
+      expect(code).toBe(2);
+      expect(out).toContain('== refused: no walk/pictures.sha256');
+    }
+  });
+
   it('--gh-join with --write writes the green walks’ bases under -linux names, removes the -darwin ones and hands over bases/', () => {
     const l = based('darwin');
     const { folder, codes } = walked(l, { GITHUB_SHA: 'abc123' });
@@ -628,6 +664,7 @@ describe('walk/run.sh on GitHub: --gh-build, --gh-shard and --gh-join', () => {
     // a base the pictures differ from, so a write would show in the tree
     writeFileSync(bases(l, 's3'), readFileSync(pictures.moved));
     git(l.tree, 'commit', '-q', '-am', 'a base off');
+    listPictures(l.tree);
     const { folder } = walked(l, { SHIM_MOVED_IN: 'full-2' });
 
     const { out, code } = run(l, ['--gh-join', folder, '--write'], GH);
@@ -654,6 +691,7 @@ describe('walk/run.sh on GitHub, after a red: --only-file, a part’s join, and 
       writeFileSync(bases(l, screen), readFileSync(pictures.plain));
     git(l.tree, 'add', '.');
     git(l.tree, 'commit', '-q', '-m', 'bases');
+    listPictures(l.tree);
     return l;
   }
   const shardLines = (folder: string) =>

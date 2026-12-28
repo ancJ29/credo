@@ -16,8 +16,10 @@ campaign's plan, never part of this page: they went stale as fixes landed, the f
   and from `GUIDELINE` in [`ui/src/design-system/guideline.ts`](../../ui/src/design-system/guideline.ts), which the gallery
   shows and `guideline.test.ts` holds. This page says what each one means and which screen uses it.
 - **The Vietnamese is quoted as the screen draws it** (`vi.ts`); the English prose is the page's own.
-- **The pictures are the walk's bases** (`vi`, at 1280, 768 and 390), links below, kept true by the pins. Nothing here is a
-  picture of another app.
+- **The pictures are the walk's bases** (`vi`, at 1280, 768 and 390), named by the links below, kept true by the pins. Nothing
+  here is a picture of another app. Git holds no picture, so a link opens nothing on GitHub: a picture is the file named by its
+  sum in the credo root's `pictures/` folder, the sum on the line of [`walk/pictures.sha256`](../../walk/pictures.sha256) that
+  ends in the link's path.
 
 ## 1. At a glance
 

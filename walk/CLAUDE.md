@@ -2,11 +2,11 @@
 Stack: Playwright on Chromium · Gate: `pnpm check` from the root typechecks and lints this package and runs no spec; the real check is the `walk` workflow on GitHub (`.github/workflows/walk.yml`, started by a push of `candidate`, the check queue's `candidate` item), and `walk/run.sh <walk> --fake-look` or `--only` for the small loops on the Mac · Ship: none
 
 The browser walks: one spec per walk, each screen shot in two languages at three widths, on the fake
-and on a stack, the pictures counted raw against the committed bases and, up to 1,000 px a picture, against each other.
+and on a stack, the pictures counted raw against the bases (GitHub's last green run's, listed by sum in `walk/pictures.sha256`) and, up to 1,000 px a picture, against each other.
 
 ## What belongs here, and what does not
 
-- **A spec, its two projects, its row in the walk table and its base images** belong here.
+- **A spec, its two projects, its row in the walk table and its base pictures' lines in `pictures.sha256`** belong here.
 - **A screen's scene and question belong in `visual`;** its own test and its steps' replay, in `ui`.
 - **The pixel reader and the count belong in `scripts`;** `walk/support.ts`'s `shot` only calls it.
 - **The screen widths belong in `shared`:** `WIDTHS` in `shared/src/widths.ts`, which `walk/support.ts` re-exports.
@@ -69,9 +69,14 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   `--default-tile-height=4096`, `--max-untiled-layer-width=4096` and `--max-untiled-layer-height=4096`,
   or the menu's gradient falls two ways from machine to machine ([the plan](../docs/plans/2026-10-31-walk-steady.md)).
 - **The bases are GitHub's runners':** their names end `-linux` (`BASES_OS` in `walk/run.sh`; `WALKS`' seventh column
-  names the project only), and only a green run on GitHub writes them (`--gh-join --write`, committed by the
-  session from the folder `walk-bases` that `ops/candidate.sh` saves: the sums from the artifact of that name, the pictures from `walk-pictures`). On the Mac the verdict and `--write` refuse; `--fake-look` and
+  names the project only), and only a green run on GitHub writes them (`--gh-join --write`). On the Mac the verdict and `--write` refuse; `--fake-look` and
   `--only` run and do not compare against the bases.
+- **The base pictures are not in git** (their folders, `specs/*-snapshots/`, are ignored): git holds `walk/pictures.sha256`, a line a
+  picture, its sum and its path, never edited by hand but to drop a walk that is gone. Each picture is one object of a private
+  bucket named by its sum. The shards compare sums; the last job fetches and checks the pictures before the count, which
+  refuses to start unless every line has its file. A green run's new list is `bases.sha256` in the folder `walk-bases` that
+  `ops/candidate.sh` saves, and the session commits it as `walk/pictures.sha256`; `check-queue.sh --lands` asks that the two be
+  byte for byte the same. On the Mac the pictures are in `<credo root>/pictures/`, one file a picture named by its sum.
 - **A failed test keeps a light trace, a passed one none** (`trace` in the config: actions, console and the walk's own API
   calls; no DOM snapshots and no screenshots, so nothing runs in the page around an action; the lost driver choice at 1280
   was not a matter of timing but the picture's 1-px instant, below). It is `trace.zip` in the test's folder under the pass's `--output` folder: on the Mac

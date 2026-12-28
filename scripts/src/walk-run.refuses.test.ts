@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import {
   useStandIns,
+  listPictures,
   git,
   temp,
   pictures,
@@ -419,6 +420,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const first = run(l, ['operator', '--moved', 'all', '--write']);
       git(l.tree, 'add', '.');
       git(l.tree, 'commit', '-q', '-m', 'bases');
+      listPictures(l.tree);
       const folder = /^ {2}pictures and results in (.*)$/m.exec(first.out)?.[1] ?? '';
       expect(folder).not.toBe('');
       return { l, folder };
@@ -443,6 +445,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const base = baseOf(l, 's2');
       writeFileSync(base, Buffer.concat([readFileSync(base), Buffer.from([0])]));
       git(l.tree, 'commit', '-q', '-am', 'a base off by one byte');
+      listPictures(l.tree);
 
       const off = run(l, ['operator', '--bytes', folder]);
 

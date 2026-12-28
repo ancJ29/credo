@@ -2918,7 +2918,8 @@ passes "  and in the deploy workflow" cache_guards "$DEPLOY_WF"
 passes ".node-version is one exact Node 26 release" node_pin_guard "$REPO_DIR/.node-version"
 echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there) and deploy/**'s"
 # candidate_walk_guard <walk.yml>: its pushes and permissions; one environment, `pictures`, on the last job (verdict) alone;
-# and the pictures' three secrets, in the env of that job's send step alone, comment lines aside
+# the pictures' three secrets, in the env of that job's fetch and send steps alone, comment lines aside; and the fetch before
+# the count, checking what it brought, its red never passed over
 candidate_walk_guard() {
   tojson "$1" >"$WORK/cand-walk.json"
   must "$WORK/cand-walk.json" "walk.yml does not start on a push of candidate alone" '.on == {"push":{"branches":["candidate"]}}'
@@ -2927,9 +2928,12 @@ candidate_walk_guard() {
   must "$WORK/cand-walk.json" "walk.yml names an environment other than pictures on its last job alone" \
     '[.jobs | to_entries[] | select(.value | has("environment")) | [.key, .value.environment]] == [["verdict","pictures"]]'
   # shellcheck disable=SC2016 # the workflow's literal text
-  must "$WORK/cand-walk.json" "walk.yml does not give its send step the three pictures secrets alone" \
-    '[.jobs.verdict.steps[] | select(.name == "Send the pictures to the store") | .env] == [{"PICTURES_ENDPOINT":"${{ secrets.PICTURES_ENDPOINT }}","PICTURES_KEY_ID":"${{ secrets.PICTURES_KEY_ID }}","PICTURES_KEY_SECRET":"${{ secrets.PICTURES_KEY_SECRET }}"}]'
-  [ "$(grep -v '^ *#' "$1" | grep -ow 'secrets' | wc -l | tr -d ' ')" = 3 ] || die "walk.yml names a secret outside the send step's env"
+  must "$WORK/cand-walk.json" "walk.yml does not give its fetch and send steps the three pictures secrets alone" \
+    '[.jobs.verdict.steps[] | select(.name == "Fetch the pictures from the store" or .name == "Send the pictures to the store") | .env] == ({"PICTURES_ENDPOINT":"${{ secrets.PICTURES_ENDPOINT }}","PICTURES_KEY_ID":"${{ secrets.PICTURES_KEY_ID }}","PICTURES_KEY_SECRET":"${{ secrets.PICTURES_KEY_SECRET }}"} | [., .])'
+  [ "$(grep -v '^ *#' "$1" | grep -ow 'secrets' | wc -l | tr -d ' ')" = 6 ] || die "walk.yml names a secret outside its fetch and send steps' env"
+  # shellcheck disable=SC2016 # jq's own variables
+  must "$WORK/cand-walk.json" "walk.yml does not fetch and check the pictures before the count, a red ending the job" \
+    '.jobs.verdict.steps as $s | ($s | map(.name)) as $n | ($n | index("Fetch the pictures from the store")) as $f | $f != null and $f < ($n | index("The counts and the verdict")) and ($s[$f] | (has("if") or has("continue-on-error") | not) and (.run | contains("run pictures fetch ") and contains("run pictures check ")))'
 }
 # candidate_ci_guard <ci.yml>: candidate's and deploy/**'s pushes are ignored, and the press stays
 candidate_ci_guard() {
@@ -2944,7 +2948,7 @@ candidate_docs_guard() { # <docs.yml>
 CAND_WALK=$REPO_DIR/.github/workflows/walk.yml
 CAND_CI=$REPO_DIR/.github/workflows/ci.yml
 CAND_DOCS=$REPO_DIR/.github/workflows/docs.yml
-passes "walk.yml starts on candidate alone, asks contents: read, and gives the pictures' key to its send step alone" candidate_walk_guard "$CAND_WALK"
+passes "walk.yml starts on candidate alone, asks contents: read, fetches the pictures before the count and gives their key to its fetch and send steps alone" candidate_walk_guard "$CAND_WALK"
 passes "ci.yml ignores candidate and deploy/**, and keeps its press" candidate_ci_guard "$CAND_CI"
 passes "docs.yml ignores candidate and deploy/**" candidate_docs_guard "$CAND_DOCS"
 sed 's/^      - candidate$/      - candidate\n      - main/' "$CAND_WALK" >"$WORK/walk-twobranches.yml"
@@ -2958,15 +2962,21 @@ refuses "  a second environment, on a shard, is refused" "an environment other t
 sed 's/^    environment: pictures$/    environment: ridge/' "$CAND_WALK" >"$WORK/walk-otherenv.yml"
 refuses "  and another environment on the last job" "an environment other than pictures on its last job alone" candidate_walk_guard "$WORK/walk-otherenv.yml"
 awk '$0 == "  shard:" {print; print "    secrets: inherit"; next} 1' "$CAND_WALK" >"$WORK/walk-secret.yml"
-refuses "  a walk that hands a job its secrets is refused" "names a secret outside the send step's env" candidate_walk_guard "$WORK/walk-secret.yml"
+refuses "  a walk that hands a job its secrets is refused" "names a secret outside its fetch and send steps' env" candidate_walk_guard "$WORK/walk-secret.yml"
 awk '/^      SHARD: / {print; print "      KEY: ${{ secrets.PICTURES_KEY_SECRET }}"; next} 1' "$CAND_WALK" >"$WORK/walk-otherjob.yml"
-refuses "  a secret in another job is refused" "names a secret outside the send step's env" candidate_walk_guard "$WORK/walk-otherjob.yml"
+refuses "  a secret in another job is refused" "names a secret outside its fetch and send steps' env" candidate_walk_guard "$WORK/walk-otherjob.yml"
 awk '$0 == "  verdict:" {f = 1} f && /^      - name: Install$/ {print; print "        env:"; print "          KEY: ${{ secrets.PICTURES_KEY_ID }}"; next} 1' "$CAND_WALK" >"$WORK/walk-otherstep.yml"
-refuses "  and one given to another step, the install" "names a secret outside the send step's env" candidate_walk_guard "$WORK/walk-otherstep.yml"
+refuses "  and one given to another step, the install" "names a secret outside its fetch and send steps' env" candidate_walk_guard "$WORK/walk-otherstep.yml"
 awk '$0 == "    environment: pictures" {print; print "    env:"; print "      KEY: ${{ secrets.PICTURES_KEY_SECRET }}"; next} 1' "$CAND_WALK" >"$WORK/walk-joblevel.yml"
-refuses "  and one at job level" "names a secret outside the send step's env" candidate_walk_guard "$WORK/walk-joblevel.yml"
+refuses "  and one at job level" "names a secret outside its fetch and send steps' env" candidate_walk_guard "$WORK/walk-joblevel.yml"
 awk '/^          PICTURES_KEY_SECRET: / {print; print "          OTHER: ${{ secrets.AWS_ROLE_ARN }}"; next} 1' "$CAND_WALK" >"$WORK/walk-fourth.yml"
 refuses "  and a fourth secret in the send step" "the three pictures secrets alone" candidate_walk_guard "$WORK/walk-fourth.yml"
+awk '$0 == "        id: join" {print; print "        env:"; print "          KEY: ${{ secrets.PICTURES_KEY_SECRET }}"; next} 1' "$CAND_WALK" >"$WORK/walk-third.yml"
+refuses "  and one given to a third step, the count" "names a secret outside its fetch and send steps' env" candidate_walk_guard "$WORK/walk-third.yml"
+sed '/run pictures check --list/d' "$CAND_WALK" >"$WORK/walk-nocheck.yml"
+refuses "  a fetch whose pictures are not checked is refused" "does not fetch and check the pictures before the count" candidate_walk_guard "$WORK/walk-nocheck.yml"
+awk '$0 == "      - name: Fetch the pictures from the store" {print; print "        continue-on-error: true"; next} 1' "$CAND_WALK" >"$WORK/walk-passover.yml"
+refuses "  and one whose red is passed over" "does not fetch and check the pictures before the count" candidate_walk_guard "$WORK/walk-passover.yml"
 sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: ["other", "deploy/**"]#' "$CAND_CI" >"$WORK/ci-nocand.yml"
 refuses "  a ci.yml that does not ignore candidate is refused" "does not ignore pushes of candidate" candidate_ci_guard "$WORK/ci-nocand.yml"
 sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: ["candidate"]#' "$CAND_CI" >"$WORK/ci-nodeploy-ignore.yml"
@@ -2977,6 +2987,26 @@ sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: []#' "$C
 refuses "  a docs.yml that does not ignore candidate is refused" "does not ignore pushes of candidate" candidate_docs_guard "$WORK/docs-nocand.yml"
 sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: ["candidate"]#' "$CAND_DOCS" >"$WORK/docs-nodeploy-ignore.yml"
 refuses "  and one that forgets deploy/** is refused" "candidate and deploy/** alone" candidate_docs_guard "$WORK/docs-nodeploy-ignore.yml"
+echo "== the walks' base pictures are not in git: git holds their list alone, walk/pictures.sha256"
+# pictures_out_guard <repository>: git tracks no file of a walk's snapshot folder, and .gitignore ignores them
+pictures_out_guard() {
+  local tracked
+  tracked=$(git -C "$1" ls-files -- 'walk/specs/*-snapshots/*' | head -n 3 | tr '\n' ' ') || die "git could not list $1"
+  [ -z "$tracked" ] || die "git tracks a walk's picture, which the list alone holds: $tracked"
+  grep -qxF '/walk/specs/*-snapshots/' "$1/.gitignore" || die ".gitignore does not ignore the walks' snapshot folders"
+}
+passes "git tracks no walk's picture, and ignores their folders" pictures_out_guard "$REPO_DIR"
+git init -q "$WORK/pictures-repo"
+mkdir -p "$WORK/pictures-repo/walk/specs/a.spec.ts-snapshots"
+cp "$REPO_DIR/.gitignore" "$WORK/pictures-repo/.gitignore"
+echo picture >"$WORK/pictures-repo/walk/specs/a.spec.ts-snapshots/one-linux.png"
+git -C "$WORK/pictures-repo" add -A
+passes "  a picture left in its folder is not tracked" pictures_out_guard "$WORK/pictures-repo"
+git -C "$WORK/pictures-repo" add -f walk/specs/a.spec.ts-snapshots/one-linux.png
+refuses "  a tracked picture is refused" "git tracks a walk's picture" pictures_out_guard "$WORK/pictures-repo"
+git -C "$WORK/pictures-repo" rm -q --cached walk/specs/a.spec.ts-snapshots/one-linux.png
+: >"$WORK/pictures-repo/.gitignore"
+refuses "  and folders that are not ignored" "does not ignore the walks' snapshot folders" pictures_out_guard "$WORK/pictures-repo"
 printf '26\n' >"$WORK/node-version-loose"
 refuses "  a loose .node-version, whose cache key would never change with the release, is refused" "exact 26.x.y" node_pin_guard "$WORK/node-version-loose"
 awk '$0 == "  app-ui:" {f = 1} f && !d && /^      - name: Restore the pnpm store$/ {skip = 7; d = 1} skip > 0 {skip--; next} 1' "$WORKFLOW" >"$WORK/wf-nostore.yml"

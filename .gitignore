@@ -88,3 +88,7 @@ ds-bundle/
 .design-sync/learnings/
 .design-sync/node_modules
 .design-sync/lib/dist/
+
+# The walks' base pictures are not in git: git holds their list, walk/pictures.sha256 (scripts/src/pictures.ts);
+# GitHub's last job fetches them to these paths before its count. ops/test.sh is red if git tracks one.
+/walk/specs/*-snapshots/

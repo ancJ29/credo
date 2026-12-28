@@ -20,10 +20,13 @@
 # THE PICTURES: after the verdict is written, a green whole walk's changed and new base pictures (the artifact walk-pictures)
 # are downloaded into <CAND_OUT>/walk-bases beside the sums: 15 minutes at most, a line every CAND_TICK seconds, never judged
 # (the verdict's exit stands whatever comes of it), and never past 65 minutes of the whole run, inside the runner's limit.
+# Each is then added to the Mac's copy, <CAND_ROOT>/pictures, one file a picture named by its sum (what the looks read a
+# "before" from; git holds the list alone, walk/pictures.sha256): never judged either.
 # THE ENVIRONMENT (the runner's): CAND_ROOT CAND_WORKTREE CAND_COMMIT CAND_ADDRESS CAND_SSH CAND_GITHUB_TREE CAND_OUT (where
 # the results are saved) CAND_RESULT (a key=value file the runner reads). For the tests only: CAND_TICK (30), CAND_TRIES (6),
 # CAND_LIMIT_S (2700).
-# WHAT IT CHANGES: on GitHub, the branch `candidate` and the runs it starts; nothing else. Locally, CAND_OUT and CAND_RESULT.
+# WHAT IT CHANGES: on GitHub, the branch `candidate` and the runs it starts; nothing else. Locally, CAND_OUT, CAND_RESULT
+# and new files in <CAND_ROOT>/pictures.
 # EXIT: 0 both runs ended green and were read (a part: the walk); 1 a run is red, cancelled, missing or unread; 2 refused
 # before the push (a `== refused:` line).
 # shellcheck disable=SC2153 # the CAND_ values come by the environment, from the runner
@@ -383,6 +386,21 @@ verdict() {
   return 1
 }
 
+# keep_pictures <folder>: its pictures into the Mac's copy, each named by its sum; a failure is said and changes no result
+keep_pictures() {
+  local to=$CAND_ROOT/pictures sum file n=0 lost=0
+  mkdir -p "$to" 2>/dev/null || {
+    say "== pictures: the Mac's copy $to cannot be made: none added"
+    return 0
+  }
+  find "$1" -type f -name '*.png' -exec shasum -a 256 {} + >"$TMPD/sums" 2>>"$TMPD/gh.err" || say "== pictures: not every picture could be summed"
+  while read -r sum file; do
+    [ -f "$to/$sum" ] && continue
+    if cp "$file" "$to/$sum.part" 2>>"$TMPD/gh.err" && mv "$to/$sum.part" "$to/$sum"; then n=$((n + 1)); else lost=$((lost + 1)); fi
+  done <"$TMPD/sums"
+  say "== pictures: $n added to $to$([ "$lost" = 0 ] || echo ", $lost not")"
+}
+
 # fetch_pictures: the header's "THE PICTURES", after the verdict; it changes no result
 fetch_pictures() {
   local limit pid start now said rc=0
@@ -409,6 +427,7 @@ fetch_pictures() {
   wait "$pid" || rc=$?
   if [ "$rc" = 0 ]; then
     say "== artifact walk-pictures: saved in $CAND_OUT/walk-bases ($(date '+%H:%M:%S'))"
+    keep_pictures "$CAND_OUT/walk-bases"
   else
     say "== artifact walk-pictures: not saved (no picture changed or new, or the download failed or ran out of time)"
   fi
