@@ -13,7 +13,6 @@
 # environment that may hold real data `stop` is refused, box by box, while that box's records hold a company, one being deleted or a
 # waiting sign-up (lib.sh's store_holdings, read on the box, no key leaving it), so a real company is never put to sleep by it;
 # an empty store (production before its first client) is stopped, and its box is the parked one. Ridge is stopped as before.
-# The stack's alarm on the box reads a stopped box as down: one message to the stack's channel at the stop and one at the start.
 # While the box sleeps the BFF answers 503 and the app shows its unavailable screen (nothing here changes a screen).
 # Run from a worktree whose ops/ is origin/main's. Expected length: stop about 2 minutes, start about 2 to 3 minutes.
 # NIGHT_TRIES and NIGHT_PAUSE (the waits for the tunnel and /health after a start) are the tests'.
@@ -108,9 +107,6 @@ if [ "$ACTION" = stop ]; then
     echo "the way back: ops/night.sh $ENVNAME start, or the stack's schedule at 9:00 (+07), starts it; the app shows its unavailable screen meanwhile"
   else
     echo "the way back: nothing starts it (the stack's night is off, so no schedule at 9:00): ops/night.sh $ENVNAME start; the app shows its unavailable screen meanwhile"
-  fi
-  if [ "$REAL" = 1 ] && [ "${#proved[@]}" -gt 0 ]; then
-    echo "the stack's box alarm reads a stopped box as down: one message in the environment's channel now, and one when it is started again"
   fi
 else
   step "each stopped box started, and c-storage answering"

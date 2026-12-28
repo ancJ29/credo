@@ -215,7 +215,10 @@ else
   ALLOWED=$(aws cloudformation get-template-summary --template-body "file://$WORK/env.yml" --query ResourceTypes --output json) ||
     fail "CloudFormation could not read origin/main's ops/env.yml for its resource types. Nothing was destroyed."
   jq -e 'type == "array" and length > 0' <<<"$ALLOWED" >/dev/null || fail "origin/main's ops/env.yml gave no resource types. Nothing was destroyed."
-  STRANGE=$(jq -r --argjson ok "$ALLOWED" '.StackResourceSummaries[] | select(.ResourceType as $t | ($ok | index($t)) == null) | "\(.ResourceType) \(.LogicalResourceId)"' <<<"$STACK_RES")
+  # A type an older env.yml declared and today's does not: a stack not updated since still holds it, and the
+  # stack delete removes it.
+  RETIRED_TYPES='["AWS::Chatbot::SlackChannelConfiguration", "AWS::SNS::Topic", "AWS::Logs::MetricFilter", "AWS::CloudWatch::Alarm"]'
+  STRANGE=$(jq -r --argjson ok "$ALLOWED" --argjson retired "$RETIRED_TYPES" '.StackResourceSummaries[] | select(.ResourceType as $t | ($ok + $retired | index($t)) == null) | "\(.ResourceType) \(.LogicalResourceId)"' <<<"$STACK_RES")
   [ -z "$STRANGE" ] || fail "the stack holds resources of a type env.yml does not declare: $STRANGE. Not clearly $ENVNAME's. Nothing was destroyed."
   phys() { jq -r --arg id "$1" '.StackResourceSummaries[] | select(.LogicalResourceId == $id) | .PhysicalResourceId // empty' <<<"$STACK_RES"; }
   # DESTROY_BY_HAND (lib.sh, read by ops/test.sh row 14 against ops/env.yml) lists the logical ids a stack
@@ -374,7 +377,7 @@ no_runs
 say ""
 say "== RE-UP: what it takes to bring $ENVNAME back (this heading is in the log for the session that does it)"
 say "-- the commands, in order. Run from the worktree at main, whose ops/ must match origin/main. Each is alone below."
-say "   1. make $ENVNAME again and turn the workflows back on. Put CREDO_DOMAIN, CREDO_CERTIFICATE_ARN, CREDO_SLACK_WORKSPACE_ID and CREDO_SLACK_CHANNEL_ID in front of it: a stack made without the two Slack IDs has no Slack channel:"
+say "   1. make $ENVNAME again and turn the workflows back on. Put CREDO_DOMAIN and CREDO_CERTIFICATE_ARN in front of it:"
 say "        cd $REPO_DIR && bash $OPS_DIR/remake.sh $ENVNAME"
 say "      That runs ops/stack.sh env $ENVNAME, ops/release.sh, ops/app.sh and ops/check.sh, then turns on: $(workflows_of "$ENVNAME" | tr '\n' ' ')"
 say "      If the stack step ends with \"the box never answered through the endpoint\", the secret AWS_ROLE_ARN of environment $ENVNAME still holds the deleted role's address: run remake.sh again (the stack is then an update, and it reaches the secret step)."
@@ -636,6 +639,6 @@ else
 fi
 say "   $ENVNAME is gone until it is re-created. $RECORDS_FATE The way back is the RE-UP section above (also in the log under '== RE-UP'). The command that remakes $ENVNAME and turns the workflows back on:"
 say "        cd $REPO_DIR && bash $OPS_DIR/remake.sh $ENVNAME"
-say "   (with CREDO_DOMAIN, CREDO_CERTIFICATE_ARN, CREDO_SLACK_WORKSPACE_ID and CREDO_SLACK_CHANNEL_ID in front of it: a stack made without the two Slack IDs has no Slack channel)"
+say "   (with CREDO_DOMAIN and CREDO_CERTIFICATE_ARN in front of it)"
 say "   Then the operator, whose link you open to make your passkey:"
 say "        cd $REPO_DIR && bash $OPS_DIR/operator.sh $ENVNAME"

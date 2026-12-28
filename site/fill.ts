@@ -45,16 +45,6 @@ export const SHAPES: Readonly<Record<string, Shape>> = {
     hint: 'arn:aws:acm:us-east-1:…:certificate/…',
     wrong: 'the whole long name that starts with arn:aws:acm:us-east-1:',
   },
-  'Slack workspace': {
-    pattern: /^T[0-9A-Z]{4,254}$/,
-    hint: 'T…',
-    wrong: 'the workspace’s ID: T, then capital letters and digits',
-  },
-  'Slack channel': {
-    pattern: /^[CG][0-9A-Z]{4,254}$/,
-    hint: 'C… or G…',
-    wrong: 'the channel’s ID, not its name: C or G, then capital letters and digits',
-  },
 };
 
 const STYLE = `

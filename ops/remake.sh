@@ -10,9 +10,8 @@
 # workflow is turned on. Every step can be run again, so after a stop the remedy is to run this again.
 # One case: when the box never answered (ops/stack.sh dies with "the box never answered through the
 # endpoint"), the run again is an update, and it reaches the step that writes GitHub's secret.
-# The stack's settings (CREDO_DOMAIN, CREDO_CERTIFICATE_ARN, CREDO_SLACK_WORKSPACE_ID, CREDO_SLACK_CHANNEL_ID) are
-# read by ops/stack.sh from your environment and passed through unchanged. A stack made fresh without the two Slack
-# IDs has no Slack channel. No --plan: on a creation there is nothing to remove, and stack.sh's own guard still
+# The stack's settings (CREDO_DOMAIN, CREDO_CERTIFICATE_ARN) are read by ops/stack.sh from your environment and
+# passed through unchanged. No --plan: on a creation there is nothing to remove, and stack.sh's own guard still
 # refuses any removal or replacement.
 # Needs the three things it checks first: gh logged in, the Bruno CLI (check.sh's version), and
 # pnpm install done. Run from a worktree whose ops/ is origin/main's, in a terminal holding an AWS
@@ -25,7 +24,7 @@ set -euo pipefail
 
 [ $# -eq 1 ] || {
   echo "usage: ops/remake.sh <env>" >&2
-  echo "       in front of it, when the stack has them: CREDO_DOMAIN, CREDO_CERTIFICATE_ARN, CREDO_SLACK_WORKSPACE_ID, CREDO_SLACK_CHANNEL_ID" >&2
+  echo "       in front of it, when the stack has them: CREDO_DOMAIN, CREDO_CERTIFICATE_ARN" >&2
   exit 2
 }
 ENVNAME=$1
@@ -105,5 +104,4 @@ echo "== $ENVNAME is remade from main and checked. It is empty: it holds no oper
 echo "   Your next step, the operator's one-time link, which you open at the new address to make your passkey:"
 echo "        cd $REPO_DIR && bash $OPS_DIR/operator.sh $ENVNAME"
 echo "   The app's address may be a new one: anything that holds the old address (links, Bruno environment files, bookmarks, a DNS record) is repointed by hand."
-echo "   A stack made without CREDO_SLACK_WORKSPACE_ID and CREDO_SLACK_CHANNEL_ID has no Slack channel: its alarms then reach nobody in Slack."
 verdict

@@ -22,9 +22,8 @@ export function clockHeldAt(held: number | undefined, now: () => number) {
   return held === undefined ? now : () => held;
 }
 
-/** The client of the BFF's own c-storage, as its environment names it: the app's, and the watch's on
- * Lambda, which hands no `fetch` since no call's budget bounds it. */
-export function storageClientOf(config: BffEnv, fetch?: typeof globalThis.fetch) {
+/** The client of the BFF's own c-storage, as its environment names it. */
+function storageClientOf(config: BffEnv, fetch?: typeof globalThis.fetch) {
   return createCStorageClient({
     baseUrl: config.C_STORAGE_URL,
     internalAccessKey: config.INTERNAL_ACCESS_KEY,

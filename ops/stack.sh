@@ -9,12 +9,12 @@
 # (the loop over MoreBoxes); a blank value is the word none, which the template reads as no box. Without the flag the stack keeps the list it has: a box is
 # added or taken out by naming the whole list. A box taken out is a removal, which the guard refuses unless it is
 # named with --take (its instance, its records disk, its attachment, its role and its profile).
-# --night on|off (env only) is the stack's NightStop parameter: on makes the box's start schedule at 9:00 +07 (one a box), its group, the role it
-# takes and the alarm for a failed start, and the box's own timer, switched on by the next release (ops/release.sh), stops it at 22:00; off takes
+# --night on|off (env only) is the stack's NightStop parameter: on makes the box's start schedule at 9:00 +07 (one a box), its group and the role it
+# takes, and the box's own timer, switched on by the next release (ops/release.sh), stops it at 22:00; off takes
 # them away, and the next release switches the timer off, so run it a day before 22:00. Without the flag the stack keeps the value it has
 # (a stack made before the parameter has none, so the template's off stands), as --more-boxes does.
-# Switching off removes those four, and the guard refuses each unless it is named: --night off --take NightGroup --take NightStartRole
-# --take BoxStart --take AlarmStart, and --take MoreBoxStart<name> for each box added (the template's own ids, the ones HasNight holds).
+# Switching off removes those three, and the guard refuses each unless it is named: --night off --take NightGroup --take NightStartRole
+# --take BoxStart, and --take MoreBoxStart<name> for each box added (the template's own ids, the ones HasNight holds).
 # A box taken out while the night is on is six: its start schedule, MoreBoxStart<name>, with the five of its own.
 # Once the update completes, the copy under each box taken out (its <name>/records/ and <name>/activity/ in the copy bucket, the records' and
 # the activity log's) is deleted and read back empty; --plan shows both paths, their count and their newest time first. A box added clears
@@ -255,8 +255,6 @@ case "$KIND" in
     # c-storage's and the activity log's ports, each from the unit that sets it: the template has no default, so a run without either fails
     add_param BoxPort "$BOX_PORT"
     add_param AuditPort "$AUDIT_PORT"
-    # The Slack alarm's two IDs, from the environment: both or neither, the stack's own kept on an update
-    add_slack_params
     # The boxes added: the list given, else the stack's own kept (a stack made before the parameter has none to keep)
     if [ "$MORE_BOXES_GIVEN" = 1 ]; then
       add_param MoreBoxes "$MORE_BOXES"
