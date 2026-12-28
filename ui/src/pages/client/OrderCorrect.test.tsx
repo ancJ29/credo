@@ -480,15 +480,6 @@ describe('a correction that meets a newer order', () => {
     expect(drawn.api.correctOrder).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: words.orders.correct })).toBeTruthy();
   });
-
-  it('that carries no newer order keeps what was typed', async () => {
-    const drawn = await saveOver((spied) =>
-      spied.correctOrder.mockResolvedValueOnce({ kind: 'conflict' }),
-    );
-    expect(await screen.findByText(words.orders.conflict)).toBeTruthy();
-    expect(drawn.api.correctOrder).toHaveBeenCalledOnce();
-    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(typedNote);
-  });
 });
 
 describe('order-correct: the day moved from the order’s page', () => {

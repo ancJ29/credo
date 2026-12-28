@@ -269,24 +269,24 @@ export function OrderCorrect({
       ...(noteText === (drawn.record.note ?? '') ? {} : { note: noteText }),
     };
     const mine: FormBoxes = { ...boxesOf(drawn), lines: sent, note: noteText };
-    const again = (theirs: OrderDoc) =>
-      theirs.record.state === 'confirmed'
+    const again = (theirs: OrderDoc | null) =>
+      theirs?.record.state === 'confirmed'
         ? againOver(drawn, theirs, mine, (one) => one.part === 'line' || one.part === 'note')
         : null;
     void save
       .run(
         async () => {
           const first = await page.api.correctOrder(doc.record.id, request);
-          const over = first.kind === 'conflict' && first.current ? again(first.current) : null;
-          return over
+          const over = first.kind === 'conflict' ? again(first.current) : null;
+          const last = over
             ? await page.api.correctOrder(doc.record.id, { ...request, version: over.version })
             : first;
+          if (last.kind === 'conflict') onTheirs(last.current);
+          return last;
         },
+        // said by the form, line by line, in place of the refusal
         (theirs) => {
-          if (!theirs) return;
-          // said by the form, line by line, in place of the refusal
           if (!again(theirs)) save.clear();
-          onTheirs(theirs);
         },
       )
       .then((done) => {
