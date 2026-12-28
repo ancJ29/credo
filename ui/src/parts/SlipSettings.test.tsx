@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../tests/open';
 import { SLOW } from '../../tests/wait';
 import { DICTIONARIES } from '../i18n';
@@ -36,5 +36,25 @@ describe('Settings › Delivery notes, the paper slip', () => {
     await user.click(save());
     await waitFor(async () => expect((await stored())?.on).toBe(false));
     expect((await stored())?.phone).toBe(kept);
+  }, 30_000);
+
+  it('takes a change back by “Undo”, and reads the settings again where another saved first', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { api } = openApp(PATH);
+    await user.click(await tick());
+    await user.type(phone()!, PHONE);
+    await user.click(screen.getByRole('button', { name: words.settings.undo }));
+    expect((await tick()).checked).toBe(false);
+    expect(phone()).toBeNull();
+
+    const read = await api.getConfig();
+    vi.spyOn(api, 'saveConfig').mockResolvedValueOnce({ kind: 'conflict', current: read });
+    const reads = vi.spyOn(api, 'getConfig');
+    await user.click(await tick());
+    await user.click(save());
+    await user.click(await screen.findByRole('button', { name: words.setup.conflictReload }));
+    await waitFor(() => expect(screen.queryByText(words.setup.conflict)).toBeNull());
+    expect(reads).toHaveBeenCalled();
+    expect((await tick()).checked).toBe(false);
   }, 30_000);
 });
