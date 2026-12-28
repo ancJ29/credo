@@ -36,10 +36,12 @@ export async function companiesOfPhone(
 ): Promise<OwnerPhoneReply> {
   const listed = (
     await every(storage, recordKeys.clientPrefix, storedClientSchema, 'client index')
-  ).map(({ key, record }) => ({
-    ...record,
+  ).map(({ key, record: { id, name, box, madeAt } }) => ({
+    id,
+    name,
+    box,
     code: clientCodeSchema.parse(key.slice(recordKeys.clientPrefix.length)),
-    madeAt: record.madeAt ?? null,
+    madeAt: madeAt ?? null,
     link: '',
   }));
   listed.sort(newestFirst);
