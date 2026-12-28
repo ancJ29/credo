@@ -71,7 +71,7 @@ const ownField = (key: string, vi: string, en: string, onNote?: true): CustomFie
   ...(onNote ? { onNote } : {}),
 });
 const ORDER_FIELDS = [
-  ownField('orderChannel', 'Kênh đặt hàng', 'Order channel', true),
+  ownField('orderChannel', 'Ghi chú kênh đặt hàng', 'Order channel note', true),
   ownField(
     'receiverPhone',
     'Số điện thoại người nhận tại chành xe',

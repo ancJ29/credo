@@ -313,6 +313,13 @@ describe('the days of a shop, made through the product’s own back end', () => 
       const pieces = order.lines.reduce((all, line) => all + line.quantity, 0);
       expect(note.extra['parcels']).toBe(Math.max(1, Math.ceil(pieces / 60)));
     }
+    // one door, one driver a day
+    const doors = new Map<string, Set<string>>();
+    for (const note of notes.filter((one) => one.state !== 'cancelled')) {
+      const door = `${(note.customer as { code: string }).code} ${note.day}`;
+      doors.set(door, (doors.get(door) ?? new Set()).add(note.driver.id));
+    }
+    for (const [door, drivers] of doors) expect(drivers.size, door).toBe(1);
     const { remarks } = WHOLE;
     const remarked = orders.filter((one) => one.note !== undefined);
     expect(remarked.length).toBeGreaterThan(0);
