@@ -2088,6 +2088,7 @@ export const vi: Dictionary = {
     requestNumber: 'Mã phiếu giao',
     orderNumber: 'Mã đơn hàng',
     addressHeading: 'Địa chỉ giao hàng',
+    noNote: 'Chưa có ghi chú',
     noRequestsDays: 'Không có phiếu giao trong những ngày này',
     noNotes: 'Không có phiếu giao nào ngày này',
     pickOtherDay: 'Chọn ngày khác',

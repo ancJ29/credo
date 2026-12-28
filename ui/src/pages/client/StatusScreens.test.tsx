@@ -37,7 +37,11 @@ const mine = DEMO_DELIVERIES.find(
 const { order } = mine;
 
 /** The chips of the page: what each says of where its record stands. */
-const chips = () => [...document.querySelectorAll('[data-status]')].map((one) => one.textContent);
+// the record's own badges: from 768 the order's card says its live note's status too
+const chips = () =>
+  [...document.querySelectorAll('[data-status]')]
+    .filter((one) => !one.closest('[data-part="record-facts"]'))
+    .map((one) => one.textContent);
 /** The moves row, found by its label. */
 const row = () => screen.findByRole('group', { name: vi.orders.statusMoves });
 /** The driver's next step, at the foot of the phone's page. */
@@ -442,7 +446,10 @@ describe('the colour a company gives a status, on every screen of one order', ()
     return Object.entries(STATUS_COLOURS).find(([, values]) => values.tint === ground)?.[0] ?? '-';
   };
   /** The colour name of each chip a page draws. */
-  const hues = () => [...document.querySelectorAll('[data-status]')].map(hueOf);
+  const hues = () =>
+    [...document.querySelectorAll('[data-status]')]
+      .filter((one) => !one.closest('[data-part="record-facts"]'))
+      .map(hueOf);
 
   it('status-colors#S7: an order’s page shows “Chờ giao” in its stage’s blue and, once moved, “Đang giao” in its step’s hue', async () => {
     openApp(`/orders/${order.id}`, { ownStatuses: 'hand', language: 'vi' });

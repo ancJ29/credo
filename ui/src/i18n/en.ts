@@ -2104,6 +2104,7 @@ export const en = {
     requestNumber: 'Note #',
     orderNumber: 'Order #',
     addressHeading: 'Delivery address',
+    noNote: 'No note',
     noRequestsDays: 'No delivery notes on these dates',
     noNotes: 'No delivery notes on this day',
     pickOtherDay: 'Pick another day',

@@ -29,7 +29,7 @@ export function OpenToDeliver({
   const { user } = page;
   if (!opensToDeliver(user, request)) return null;
   return (
-    <ActionButton meaning="main" wide={phone} to={deliveryPath(request, true)}>
+    <ActionButton meaning="main" wide={phone} tall={!phone} to={deliveryPath(request, true)}>
       {t('myDeliveries.open')}
     </ActionButton>
   );

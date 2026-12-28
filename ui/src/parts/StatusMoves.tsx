@@ -80,6 +80,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   acts,
   busy = false,
   arranged = false,
+  inline = false,
   held,
   below,
   onDone,
@@ -99,6 +100,8 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   busy?: boolean;
   /** The order page's arrangement of the row (`MoveRow`'s). */
   arranged?: boolean;
+  /** The row joins the acts row it stands in (`MoveRow`'s). */
+  inline?: boolean;
   held?: Held | undefined;
   /** What the page's own presses left, drawn under the buttons. */
   below?: ReactNode;
@@ -125,7 +128,8 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
     </>
   );
   // where the row has no button left (a refusal took the last one, or only the way back is left), what was said stays
-  if (ahead.length === 0 && (acts?.length ?? 0) === 0) return says;
+  if (ahead.length === 0 && (acts?.length ?? 0) === 0)
+    return inline ? <div data-act="under">{says}</div> : says;
   return (
     <MoveRow
       label={t('orders.statusMoves')}
@@ -133,6 +137,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
       main={next}
       acts={acts}
       arranged={arranged}
+      inline={inline}
       busy={save.busy || held?.busy || busy}
       disabled={unsaved}
       hint={unsaved ? t('orders.saveFirst') : undefined}
@@ -228,6 +233,7 @@ export function OrderMoves({
   filled,
   acts,
   busy,
+  inline,
   below,
   onDone,
   onTheirs,
@@ -240,6 +246,7 @@ export function OrderMoves({
   /** The page's own presses, drawn in the row after the moves. */
   acts?: readonly RowAct[];
   busy?: boolean;
+  inline?: boolean;
   below?: ReactNode;
   onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
@@ -255,6 +262,7 @@ export function OrderMoves({
       acts={acts}
       busy={busy}
       arranged
+      inline={inline}
       below={below}
       onDone={onDone}
       onTheirs={onTheirs}
@@ -268,6 +276,7 @@ export function DeliveryMoves({
   doc,
   busy,
   held,
+  inline,
   below,
   onDone,
   onTheirs,
@@ -275,6 +284,7 @@ export function DeliveryMoves({
   page: PageProps;
   doc: DeliveryDoc;
   busy?: boolean;
+  inline?: boolean;
   held?: Held;
   below?: ReactNode;
   onDone: (saved: SavedDelivery) => void;
@@ -288,6 +298,7 @@ export function DeliveryMoves({
       move={(status) => page.api.moveDeliveryStatus(doc.record.id, { version: doc.v, status })}
       busy={busy}
       held={held}
+      inline={inline}
       below={below}
       onDone={onDone}
       onTheirs={onTheirs}

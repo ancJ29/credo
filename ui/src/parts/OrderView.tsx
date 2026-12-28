@@ -17,11 +17,18 @@ import {
 } from './OrderParts';
 import { ReturnedLines } from './CustomerReturn';
 import { OrderHistory } from './OrderHistory';
-import { OrderPayments } from './OrderPayments';
+import { OrderPayments, PaymentsSection, type PaymentsShown } from './OrderPayments';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { productPathFor, staffPathFor } from './personPaths';
 import { OrderCancelledBox } from './DeliveryNote';
-import { DeliveredBody, DeliveredParts, LiveNote, OrderCustomer } from './DeliveredOrder';
+import {
+  DeliveredBody,
+  DeliveredParts,
+  LiveNote,
+  OrderCustomer,
+  OrderGoesTo,
+} from './DeliveredOrder';
+import { OrderFacts } from './OrderFacts';
 import { useCopy } from '../copies';
 import { useListFields } from '../listFields';
 import { RecordOwn } from './RecordOwn';
@@ -112,7 +119,7 @@ function DraftGoodsRow({
   );
 }
 
-/** An order read, under the page's head and buttons, in tabs (the person page's part): the information first and open (the customer's card, the days, the delivery request, the payments, the note), then the products, then the history. The selected tab is the page's. */
+/** An order read, under the page's head and buttons. On a phone it is in tabs (the person page's part): the information first and open (the customer's card, the days, the delivery request, the payments, the note), then the products, then the history. From 768 the facts stand in one card (`OrderFacts`) over the tabs. The selected tab is the page's. */
 export function OrderView({
   doc,
   page,
@@ -125,7 +132,7 @@ export function OrderView({
   onMend,
   underBox,
 }: {
-  /** Drawn under a cancelled order's box: the one act its menu would hold. */
+  /** Drawn under a cancelled order's box on a phone: the one act its menu would hold. */
   underBox?: ReactNode;
   doc: OrderDoc;
   /** The request is a link only for whoever may open delivery requests; others read its number as words. */
@@ -258,7 +265,8 @@ export function OrderView({
       : undefined;
   // A block that would hold its one sentence alone is that sentence under its name, no fold.
   const sentAlone = noteBlock && outside === undefined && request === null && !parted;
-  const info = (
+  // drawn inside the payments' render, so that its windows are held whatever the width draws
+  const phoneInfo = (payments: PaymentsShown | null) => (
     <RecordSections editing={false}>
       <Stack gap={phone ? 0 : 'md'}>
         <Box maw={phone ? undefined : WIDTHS.column} mb={phone ? 'md' : undefined}>
@@ -347,7 +355,7 @@ export function OrderView({
             <ReturnedLines page={viewer} order={order} />
           </SectionCard>
         )}
-        <OrderPayments page={viewer} doc={doc} />
+        {payments && <PaymentsSection {...payments} />}
         <RecordOwn sources={[{ fields: ownFields, extra: order.extra }]} folded act={own} />
         {order.note !== undefined && (
           <SectionCard fold plain title={t('orders.note')} line={order.note}>
@@ -357,24 +365,56 @@ export function OrderView({
       </Stack>
     </RecordSections>
   );
-  const tabs = (
-    <PageTabs
-      value={['info', 'lines', 'history'].includes(tab) ? tab : 'info'}
-      onChange={onTab}
-      tabs={[
-        { value: 'info', label: t('orders.tabInfo'), panel: info },
-        { value: 'lines', label: t('orders.lines'), panel: goods },
-        { value: 'history', label: t('history.title'), panel: history },
-      ]}
-    />
+  const onPhone = (payments: PaymentsShown | null) => {
+    const tabs = (
+      <PageTabs
+        value={['info', 'lines', 'history'].includes(tab) ? tab : 'info'}
+        onChange={onTab}
+        tabs={[
+          { value: 'info', label: t('orders.tabInfo'), panel: phoneInfo(payments) },
+          { value: 'lines', label: t('orders.lines'), panel: goods },
+          { value: 'history', label: t('history.title'), panel: history },
+        ]}
+      />
+    );
+    return cancelled ? (
+      <Stack gap="lg">
+        <OrderCancelledBox page={viewer} doc={doc} />
+        {underBox}
+        {tabs}
+      </Stack>
+    ) : (
+      tabs
+    );
+  };
+  const wider = (payments: PaymentsShown | null) => (
+    <OrderGoesTo page={viewer} order={order} sees={mayOpenRequest}>
+      {(customer, note) => (
+        <OrderFacts
+          doc={doc}
+          viewer={viewer}
+          customer={customer}
+          note={note}
+          mayOpenRequest={mayOpenRequest}
+          own={[{ fields: ownFields, extra: order.extra }]}
+          ownAct={own}
+          payments={payments}
+          planned={planned}
+          dayAsked={dayAsked}
+          noteBlock={noteBlock}
+          onMoveDay={onMoveDay}
+          onMend={onMend}
+          goods={goods}
+          history={history}
+          tab={tab}
+          onTab={onTab}
+        />
+      )}
+    </OrderGoesTo>
   );
-  return cancelled ? (
-    <Stack gap="lg">
-      <OrderCancelledBox page={viewer} doc={doc} />
-      {underBox}
-      {tabs}
-    </Stack>
-  ) : (
-    tabs
+  return (
+    <OrderPayments page={viewer} doc={doc}>
+      {phone ? onPhone : wider}
+    </OrderPayments>
   );
 }

@@ -39,7 +39,7 @@ export function DetailField({
     <Stack gap={2} miw={0}>
       <FieldLabel>{label}</FieldLabel>
       {/* a pencil never leaves its value's line: a long value wraps inside the room left of it */}
-      <Group gap="xs" wrap={pencil && 'nowrap'}>
+      <Group gap="xs" wrap={pencil && 'nowrap'} align={pencil && !phone ? 'flex-start' : undefined}>
         {children ??
           (badge && value ? (
             <ValueBadge value={value as string} />
@@ -54,7 +54,12 @@ export function DetailField({
         {mark && <Tag meaning={mark.meaning}>{mark.text}</Tag>}
         {pencil && (
           // The press stands over and under its line, never making it taller than the value's own.
-          <Box style={{ display: 'flex', alignItems: 'center', height: '1lh' }}>
+          // From 768 that line is the value's first, of the value's own height.
+          <Box
+            fz={phone ? undefined : 'sm'}
+            lh={phone ? undefined : 'sm'}
+            style={{ display: 'flex', alignItems: 'center', height: '1lh' }}
+          >
             <IconAction
               label={pencil.words}
               icon={<IconPencil size={ICON_SIZES.field} />}
