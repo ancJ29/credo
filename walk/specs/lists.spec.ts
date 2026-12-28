@@ -3,7 +3,7 @@ import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { type DemoFile, demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openRecord, required, shot, versionButton, WIDTHS } from '../support';
+import { holdStill, openRecord, required, shot, versionButton, WIDTHS } from '../support';
 
 /**
  * The customers and products from Excel, one walk of twenty-three screens, each in Vietnamese and in
@@ -407,10 +407,17 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     addWindow().getByText(words.lists.customers.codeTaken, { exact: true }),
   ).toBeVisible();
-  // The refused box takes the focus, which scrolls the window only where the box was out of sight, so where the window stands hangs on where the typing left it: the box is put in its middle, its line under it, before the picture.
-  await page
-    .getByRole('textbox', { name: exactly(words.lists.columns.code) })
-    .evaluate((box) => box.scrollIntoView({ block: 'center' }));
+  // The refused box takes the focus, which scrolls the window only where the box was out of sight, so where the window stands hangs on where the typing left it: the box is put in its middle, its line under it, before the picture. Its fold may still be opening, and a scroll made then stops at the end the window has so far: it is made again at every frame until the box and the fold's height hold still.
+  await holdStill(
+    page.getByRole('textbox', { name: exactly(words.lists.columns.code) }),
+    (box) => {
+      box.scrollIntoView({ block: 'center' });
+      const fold = box.closest('[data-fold-item]');
+      return `${box.getBoundingClientRect().top} ${fold?.getBoundingClientRect().height}`;
+    },
+    15,
+    600,
+  );
   await at('lists-19-code-taken');
 
   // 20. Adding a product: a window over the list, the name, price and unit to type in, the code, the stock switch (on, as an

@@ -453,6 +453,8 @@ async function walk(page: Page, language: Language, width: number) {
     link: line(words.operator.messageLink),
     password: line(words.operator.messagePassword),
   };
+  // The form stays behind the window, its boxes' free disk with it: painted over there, under the window.
+  await boxFigures(boxes(), true);
   await at('op-3-made', [field(words.invite.message)]);
 
   // 4. A code already taken: the data set holds hoa-sen.
