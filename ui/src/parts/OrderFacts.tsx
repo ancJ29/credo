@@ -121,9 +121,6 @@ export function OrderFacts({
                     stepIcon={words.iconOf('request', note)}
                   />
                 )}
-                {!dayAsked && (
-                  <Caption>{t('orders.forDay', { day: shownDay(request.day, language) })}</Caption>
-                )}
                 {delivered && <Caption>{deliveredWords(t, note!, language, viewer.user)}</Caption>}
               </Stack>
             ),
