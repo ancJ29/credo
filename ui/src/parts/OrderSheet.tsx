@@ -15,7 +15,7 @@ import type { PageProps } from '../page';
 import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
 import { customerFields } from './customerFields';
-import { hasParts, LinesTable, NoRequest, noRequestOf, useDeliveredNotes } from './OrderParts';
+import { hasParts, LinesTable, NoRequest, useDeliveredNotes } from './OrderParts';
 import { lineParts } from '../lineParts';
 import classes from './OrderSheet.module.css';
 import { PaymentTag } from './OrderPayments';
@@ -54,7 +54,7 @@ export function OrderSheet({
   /** Who reads: the goods, the delivery note and its driver are links for whoever may open them; left out, words. */
   user?: PageProps['user'] | undefined;
   /** Where given, a lost delivery note's number in its sentence is its link (`NoRequest`). */
-  page?: PageProps | undefined;
+  page: PageProps;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
   /** Draw prices, amounts and the total: off for a person who does not see prices. */
@@ -97,7 +97,7 @@ export function OrderSheet({
           t('orders.forDay', { day: shownDay(request.day, language) }),
         ]
       : [
-          page ? <NoRequest page={page} order={order} onClick={onClose} /> : noRequestOf(t, order),
+          <NoRequest page={page} order={order} onClick={onClose} />,
           lastDay !== undefined &&
             !hasParts(order) &&
             order.state !== 'fulfilled' &&

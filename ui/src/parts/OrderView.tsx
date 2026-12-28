@@ -40,7 +40,7 @@ import { RecordSections, SectionCard } from '../components/organisms/SectionCard
 import { DetailField } from '../components/molecules/DetailField';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { usePhone } from '../usePhone';
-import { WIDE_QUERY, WIDTHS } from '../design-system/tokens';
+import { WIDE_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { seesPrices } from '../sees';
 import { type CodesNow, useCodesNow } from '../codeNow';
@@ -268,8 +268,8 @@ export function OrderView({
   // drawn inside the payments' render, so that its windows are held whatever the width draws
   const phoneInfo = (payments: PaymentsShown | null) => (
     <RecordSections editing={false}>
-      <Stack gap={phone ? 0 : 'md'}>
-        <Box maw={phone ? undefined : WIDTHS.column} mb={phone ? 'md' : undefined}>
+      <Stack gap={0}>
+        <Box mb="md">
           <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />
         </Box>
         {/* The day it was placed is the head's; it is said again only beside the day it is to be delivered. */}

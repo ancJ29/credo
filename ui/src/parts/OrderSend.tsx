@@ -281,6 +281,7 @@ export function useSendBoxes(
                 key: '',
                 label: ownAddress,
                 mapUrl: ownMap,
+                point: undefined,
                 href: ownMapOf({ ...customer.extra, ...pinnedSince }),
               },
             ]),
@@ -322,7 +323,7 @@ export function useSendBoxes(
         ? {
             address: chosen.label,
             ...(chosen.mapUrl ? { mapUrl: chosen.mapUrl } : {}),
-            ...('point' in chosen ? chosen.point : {}),
+            ...chosen.point,
           }
         : key === '' && pinnedSince
           ? { address: ownAddress, ...(ownMap ? { mapUrl: ownMap } : {}), ...pinnedSince }

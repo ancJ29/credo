@@ -97,10 +97,9 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   // person's hand. A step's message goes when the order does (a new version with no window open); what a
   // person chose and typed goes only when its window closes or its give goes through, never by a version.
   const steps = useSteps(presses.page, onDoc);
-  // The give opens on the planned day; where the company counts what it owes, on the last day said, and on today once
-  // that day has passed, so that a note is not late as it is made.
-  const said = doc && (page.owedLate ? owedDayOf(doc.record) : doc.record.deliverOn);
-  const planned = page.owedLate && said && said < page.today() ? page.today() : (said ?? undefined);
+  // The give opens on the planned day; where the company counts what it owes, on the last day said. One passed is
+  // refused by the give's own choice, which then opens on today.
+  const planned = doc ? (page.owedLate ? owedDayOf(doc.record) : doc.record.deliverOn) : undefined;
   const choice = useSendChoice(page, doc ? orderDayOf(doc.record) : '', planned);
   const stepsOf = doc && asking === null ? `${doc.record.id}:${doc.v}` : '';
   const [stepsFor, setStepsFor] = useState(stepsOf);
