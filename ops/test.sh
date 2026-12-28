@@ -582,8 +582,9 @@ template_size_guard() { # <template...>: dies naming the first one over the limi
   done
 }
 passes "each template stack.sh sends is at most 51,200 bytes" template_size_guard "$OPS_DIR/env.yml" "$OPS_DIR/network.yml" "$OPS_DIR/github.yml"
-{ cat "$OPS_DIR/env.yml"; head -c 600 /dev/zero | tr '\0' 'x' | sed 's/^/# /'; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do head -c 600 /dev/zero | tr '\0' 'x' | sed 's/^/# /'; done; } >"$WORK/env-over.yml"
-refuses "  a template over the limit is refused, naming its size" "env-over.yml is 5" template_size_guard "$WORK/env-over.yml"
+# padded to one byte over, whatever env.yml's own size is
+{ cat "$OPS_DIR/env.yml"; head -c $((51201 - $(wc -c <"$OPS_DIR/env.yml"))) /dev/zero | tr '\0' '#'; } >"$WORK/env-over.yml"
+refuses "  a template over the limit is refused, naming its size" "env-over.yml is 51201 bytes" template_size_guard "$WORK/env-over.yml"
 passes "the deploy role holds exactly its actions (row 29)" deploy_role_guard "$WORK/env.json"
 refuses "  one more action (cloudformation:UpdateStack) is refused" "actions are not the wanted ones" \
   deploy_role_guard "$(mut '.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[0].Action = ["cloudformation:DescribeStacks","cloudformation:UpdateStack"]')"
