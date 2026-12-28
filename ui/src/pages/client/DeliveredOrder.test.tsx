@@ -78,6 +78,27 @@ describe('for you to deliver, first in the orders', () => {
     ).toBeNull();
   });
 
+  it('says where the days cannot all be read, with a press that reads them again', async () => {
+    let down = true;
+    openApp('/orders', {
+      as: TUNG,
+      language: 'vi',
+      override: (spied, original) =>
+        spied.deliveriesCopy.mockImplementation((day, version) =>
+          down && day !== DEMO_TODAY
+            ? Promise.reject(new Error('down'))
+            : original.deliveriesCopy(day, version),
+        ),
+    });
+    const retry = await screen.findByRole('button', { name: words.common.retry }, { timeout: 5000 });
+    down = false;
+    await user.click(retry);
+
+    await waitFor(() => expect(screen.queryByText(words.common.loadFailed)).toBeNull(), {
+      timeout: 5000,
+    });
+  });
+
   it('says no money to collect on a note of products with no price: the customer and the number alone', async () => {
     openApp('/orders', {
       as: TUNG,

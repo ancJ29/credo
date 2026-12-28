@@ -307,3 +307,48 @@ describe('a note given to another driver', () => {
     expect(screen.queryByText(waiting.customer.name)).toBeNull();
   });
 });
+
+describe('a photo met by what happened meanwhile', () => {
+  it('keeps one taken before the phone’s kept ones are read beside them', async () => {
+    const heldStore = memory();
+    const first = openApp(at(waiting), { as: 'EMP-0005', heldStore });
+    await take();
+    await waitFor(() => expect(heldStore.held.size).toBe(1));
+    left(first);
+
+    // the phone's store answers only when let go
+    let letGo = () => {};
+    const gate = new Promise<void>((done) => {
+      letGo = done;
+    });
+    const get: KeyValue['get'] = (key) => gate.then(() => heldStore.get(key));
+    openApp(at(waiting), { as: 'EMP-0005', heldStore: { ...heldStore, get } });
+    await take();
+    await held();
+    // one photo alone has no thumbnail beside it
+    const other = () => screen.queryByRole('button', { name: /^Photo \d/ });
+    expect(other()).toBeNull();
+    letGo();
+
+    await waitFor(() => expect(other()).toBeTruthy());
+  });
+
+  it('shows the note as it stands now where a photo added after it met one that takes none', async () => {
+    const drawn = openApp(at(delivered), {
+      as: 'EMP-0005',
+      override: (spied) =>
+        spied.askPhotoAddress.mockResolvedValue({
+          kind: 'conflict',
+          current: {
+            v: 'theirs',
+            record: { ...delivered, state: 'cancelled', cancelReason: 'Returned' },
+          },
+        }),
+    });
+    await screen.findByRole('button', { name: words.myDeliveries.addPhoto });
+    await take();
+
+    expect(await screen.findByText(words.orders.state.cancelled)).toBeTruthy();
+    expect(drawn.api.putPhoto).not.toHaveBeenCalled();
+  });
+});
