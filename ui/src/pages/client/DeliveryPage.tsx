@@ -216,7 +216,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       !phone &&
       printing.length === 0 &&
       !mayCancel &&
-      !opensToDeliver(page.user, one) &&
+      !opensToDeliver(page.user, one, wide) &&
       offered.length === backMovesFor(flow, 'request', one, offered).length &&
       menu.length <= 2;
     const worded = bare ? menu : printing;
@@ -508,7 +508,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               {worded.map((act) => (
                 <div key={act.label} data-act="press">
                   <ActionButton
-                    meaning={act.danger ? 'quietDanger' : 'plain'}
+                    meaning="plain"
                     icon={act.icon}
                     disabled={act.disabled}
                     onClick={act.onClick}

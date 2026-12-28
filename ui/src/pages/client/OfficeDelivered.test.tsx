@@ -154,6 +154,27 @@ describe('a note the office marked delivered', () => {
     expect(link.parentElement!.textContent).toBe(said);
   });
 
+  it('names a marker who holds no person’s record in words, with no link', async () => {
+    atWidth('phone');
+    openApp(`/orders/${delivered.order.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id
+            ? { ...marked(request), markedBy: { id: null, name: MARKED.name } }
+            : request,
+        ),
+    });
+
+    // on a phone the delivery's words are in the fold of who it was sent with
+    await user.click(await screen.findByRole('button', { name: words.orders.sentTitle }));
+    await waitFor(() =>
+      expect(document.querySelector(`a[href="/deliveries/${delivered.id}"]`)).toBeTruthy(),
+    );
+    expect(screen.getAllByText(new RegExp(MARKED.name)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: MARKED.name })).toBeNull();
+  });
+
   it('reads who marked it once on the note’s office page, which has no proof tab', async () => {
     atWidth('wide');
     openApp(`/deliveries/${delivered.id}`, {
@@ -178,14 +199,18 @@ describe('a note the office marked delivered', () => {
     openApp(`/my-deliveries/${delivered.id}`, {
       as: TUNG,
       language: 'vi',
-      override: (spied, original) =>
+      override: (spied, original) => {
+        spied.getDeliveryPhoto.mockResolvedValue({ photos: [] });
         changeRequests(spied, original, (request) =>
           request.id === delivered.id ? marked(request) : request,
-        ),
+        );
+      },
     });
 
     expect(await screen.findByText(said)).toBeTruthy();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
+    // the first photo of it, so the press takes one rather than another
+    expect(await screen.findByRole('button', { name: words.myDeliveries.takePhoto })).toBeTruthy();
   });
 
   it('a note its driver delivered reads as before, with its photo', async () => {

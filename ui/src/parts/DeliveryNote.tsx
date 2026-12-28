@@ -23,7 +23,6 @@ import { useTranslation } from 'react-i18next';
 import classes from './DeliveryNote.module.css';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu, type MenuAct } from '../components/atoms/ActionMenu';
-import { BackLink } from '../components/atoms/BackLink';
 import { IconAction } from '../components/atoms/IconAction';
 import { DetailField } from '../components/molecules/DetailField';
 import { NoteMark } from '../components/atoms/NoteMark';
@@ -57,11 +56,10 @@ const BOX_OF = {
 /** A number written inside a sentence with its hyphens non-breaking, so it never breaks across two lines. */
 const whole = (text: string) => text.replaceAll('-', '\u2011');
 
-/** The head of a delivery note's page: the way back (from 768), the number with its "⋯" menu, the badge with its marks, then the order's line. */
+/** The head of a delivery note's page: the number with its "⋯" menu, the badge with its marks, then the order's line. */
 export function NoteHead({
   request,
   today,
-  back,
   badge,
   menu,
   loneAct,
@@ -71,8 +69,6 @@ export function NoteHead({
 }: {
   request: DeliveryRequest;
   today: string;
-  /** The way back as a link above the title, drawn from 768 only: a phone has the floating back button. */
-  back?: { href: string; words: string };
   badge: ReactNode;
   menu: MenuAct[];
   /** A menu of one act alone is drawn as that act's own button, not "⋯". */
@@ -87,7 +83,6 @@ export function NoteHead({
   const { t } = useTranslation();
   return (
     <Stack gap="xs">
-      {back && <BackLink href={back.href}>{back.words}</BackLink>}
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
         <div className={classes.grow}>
           <TitleRow

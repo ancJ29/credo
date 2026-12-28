@@ -194,9 +194,9 @@ export function useDeliveryPhotos({
       ? undefined
       : {
           picture: shot.held?.picture ?? null,
+          // the press is busy until the picture is made
           onUse: () => {
-            if (shot.held === null) return;
-            keep(shot.held);
+            keep(shot.held!);
             closeCamera();
           },
           onRetake: () => {

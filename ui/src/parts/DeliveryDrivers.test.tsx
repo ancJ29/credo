@@ -456,6 +456,41 @@ describe('Settings › Delivery requests, who may arrange', () => {
     expect(layer('Văn phòng')).toEqual({ ...was('Văn phòng'), [RIGHT]: true });
   });
 
+  it(
+    'says of a department that may not view delivery notes what arranging needs',
+    SLOW,
+    async () => {
+      openApp(PATH, {
+        ...company,
+        override: (spied, original) => {
+          spied.getConfig.mockImplementation(async () => {
+            const doc = await original.getConfig();
+            return { ...doc, config: { ...doc.config, shopPlace: shop } };
+          });
+          spied.getStaffSetup.mockImplementation(async () => {
+            const read = await original.getStaffSetup();
+            const departments = read.setup.departments.map((one) =>
+              one.name === 'Kho'
+                ? { ...one, permissions: { ...one.permissions, 'deliveries.canView': false } }
+                : one,
+            );
+            return { ...read, setup: { ...read.setup, departments } };
+          });
+        },
+      });
+
+      const title = await screen.findByRole('heading', {
+        level: 3,
+        name: words.drivers.arrangeTitle,
+      });
+      expect(screen.queryByText(words.drivers.arrangeNeedsView)).toBeNull();
+      const section = within(title.closest('section')!);
+      await user.click(section.getByRole('checkbox', { name: 'Kho' }));
+
+      expect(screen.getByText(words.drivers.arrangeNeedsView)).toBeTruthy();
+    },
+  );
+
   it('takes the ticks back by “Hoàn tác”, saving nothing', SLOW, async () => {
     const { api } = openApp(PATH, company);
     const saved = vi.spyOn(api, 'saveStaffSetup');

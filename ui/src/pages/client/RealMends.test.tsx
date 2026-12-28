@@ -105,6 +105,37 @@ describe('a paper slip after its print', () => {
   });
 });
 
+describe('a paper slip whose page is left before it is ready', () => {
+  it('opens no print window', async () => {
+    atWidth('wide');
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    HTMLImageElement.prototype.decode = () => Promise.resolve();
+    let load = () => {};
+    const loaded = new Promise<never[]>((done) => {
+      load = () => done([]);
+    });
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { ready: Promise.resolve(), load: () => loaded },
+    });
+    const drawn = openApp(`/deliveries/${waiting.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: changing,
+    });
+    await user.click(await screen.findByRole('button', { name: words.slip.print }));
+    drawn.unmount();
+    await act(async () => {
+      load();
+      await Promise.resolve();
+    });
+
+    expect(print).not.toHaveBeenCalled();
+    expect(document.body.hasAttribute('data-slips')).toBe(false);
+    print.mockRestore();
+  });
+});
+
 describe('two order rules ticked together, the answer to the save lost', () => {
   it('saves them in one write, and the next press blames nobody', async () => {
     atWidth('wide');

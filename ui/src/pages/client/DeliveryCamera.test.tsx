@@ -1,6 +1,6 @@
 import { photoAddressRequestOf } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
@@ -156,6 +156,28 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       waiting.id,
       expect.objectContaining({ takenAt: 4_321 }),
     );
+  });
+
+  it('says nothing of a shot that fails after the camera was closed on it', async () => {
+    atWidth('phone');
+    const { camera } = stillCamera();
+    let fail = () => {};
+    const shrink = () =>
+      new Promise<string>((_done, refuse) => {
+        fail = () => refuse(new Error('no'));
+      });
+    openApp(at, { as: 'EMP-0005', language: 'vi', camera, shrink });
+
+    await userEvent.click(await deliverPress());
+    await userEvent.click(await shutter());
+    await userEvent.click(screen.getByRole('button', { name: vi_.camera.close }));
+    await act(async () => {
+      fail();
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText(vi_.myDeliveries.unusable)).toBeNull();
+    expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();
   });
 
   it('closes on Close with nothing taken, stops the stream and leaves the press to try again', async () => {

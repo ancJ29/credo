@@ -154,6 +154,8 @@ describe('one filled button a page: the order’s notices and day move', () => {
     });
 
     it('has "Mở để giao hàng" filled, and not drawn while the form is open', async () => {
+      // a tablet: a PC is offered no way to the driver's page
+      atWidth('rows');
       openApp(`/orders/${order.id}`, { as: TUNG, language: 'vi' });
       await heading(order.number);
       const open = await screen.findByRole('link', { name: words.myDeliveries.open });

@@ -40,12 +40,10 @@ type Hand<Row> = {
 
 type Drawn<Row> = { id: string; rows: readonly Row[]; shifts: Record<string, number> };
 
-/** What covers the screen's ends: the app bar above and the page's foot below. */
+/** What covers the screen's ends: the app bar above and the page's foot below. Both stand wherever a list is dragged. */
 const ends = () => ({
-  top: document.querySelector('.mantine-AppShell-header')?.getBoundingClientRect().bottom ?? 0,
-  bottom:
-    document.querySelector('[data-testid="page-foot"]')?.getBoundingClientRect().top ??
-    window.innerHeight,
+  top: document.querySelector('.mantine-AppShell-header')!.getBoundingClientRect().bottom,
+  bottom: document.querySelector('[data-testid="page-foot"]')!.getBoundingClientRect().top,
 });
 
 /** How far the page scrolls this frame with the pointer at `y`: none away from the ends. */

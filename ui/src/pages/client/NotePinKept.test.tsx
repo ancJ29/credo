@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
-import type { Api } from '../../api';
+import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { newId } from '../../ids';
 
@@ -189,6 +189,23 @@ describe('the note’s pin kept for the customer', () => {
       spied.saveCustomer.mockRejectedValue(new Error('lost'));
     });
     expect(await screen.findByText(notKept)).toBeTruthy();
+  });
+
+  it('says it could not where their list cannot be read, so whether they hold the address is unknown', async () => {
+    await open({ address: ADDRESS }, (spied) => {
+      spied.customersCopy.mockRejectedValue(new Error('down'));
+    });
+    expect(await screen.findByText(notKept)).toBeTruthy();
+  });
+
+  it('says nothing of a customer deleted since', async () => {
+    const { api } = await open({ address: ADDRESS }, (spied) => {
+      spied.saveCustomer.mockRejectedValue(new ApiError(404, true));
+    });
+    await waitFor(() => expect(api.saveCustomer).toHaveBeenCalled());
+    await screen.findByRole('button', { name: words.orders.requestActs });
+    expect(screen.queryByText(notKept)).toBeNull();
+    expect(screen.queryByText(kept)).toBeNull();
   });
 
   it('shows the newer note where the pin itself was refused over it', async () => {

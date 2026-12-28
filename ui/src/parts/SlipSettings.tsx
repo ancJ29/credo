@@ -111,11 +111,10 @@ export function SlipSettings({
   const doc = loaded.data;
   const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
 
-  async function send(slip: DeliverySlip) {
-    if (!doc) return;
+  async function send({ config }: ConfigDoc, slip: DeliverySlip) {
     setSaved(false);
     const result = await write.run(() =>
-      saveSetting({ read, save }, 'deliverySlip', doc.config.deliverySlip, slip),
+      saveSetting({ read, save }, 'deliverySlip', config.deliverySlip, slip),
     );
     if (result) {
       loaded.put(result.doc);
@@ -132,7 +131,7 @@ export function SlipSettings({
           saved={doc.config.deliverySlip}
           saving={write.busy}
           outcome={outcome}
-          onSave={send}
+          onSave={(slip) => send(doc, slip)}
           onReload={() => {
             write.clear();
             setSaved(false);

@@ -1,10 +1,14 @@
+import { DAY_CLOSED } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp } from '../../tests/open';
+import { changeRequests } from '../../tests/deliveries';
+import { openApp, type Spied } from '../../tests/open';
 import { SLOW } from '../../tests/wait';
 import { atWidth } from '../../tests/width';
+import { type Api, ApiError } from '../api';
+import { shownDay } from '../day';
 import { DICTIONARIES } from '../i18n';
 import { waitingOf } from './DriverChange';
 
@@ -111,5 +115,153 @@ describe('one note given to another driver from its page', () => {
     expect(
       await screen.findByText(words.driverChange.done.replace('{{name}}', other.name)),
     ).toBeTruthy();
+  }, 30_000);
+});
+
+/** A company that changes drivers and has a shop's place. */
+const changing = (spied: Spied, original: Api) => {
+  spied.getConfig.mockImplementation(async () => {
+    const read = await original.getConfig();
+    const shopPlace = { address: 'Shop', lat: 10, lng: 106 };
+    return { ...read, config: { ...read.config, changeDriver: true, shopPlace } };
+  });
+};
+
+describe('what a change of a driver’s day says it came to', () => {
+  const user = userEvent.setup({ delay: null });
+  const waiting = waitingOf(today, driver.id);
+  const open = async (
+    count: number,
+    override: (spied: Spied, original: Api) => void = () => undefined,
+  ) => {
+    atWidth('wide');
+    openApp('/deliveries', {
+      override: (spied, original) => {
+        changing(spied, original);
+        // the driver's one waiting note of the day, as many times over as asked
+        const read = original.deliveriesCopy.bind(original);
+        spied.deliveriesCopy.mockImplementation(async (day, version) => {
+          const reply = await read(day, version);
+          if (!reply.changed) return reply;
+          const records = reply.data.records.flatMap((doc) =>
+            doc.record.driver.id === driver.id && doc.record.state === 'waiting'
+              ? Array.from({ length: count }, (_, at) => ({
+                  ...doc,
+                  record: { ...doc.record, id: at ? `${doc.record.id}-${at}` : doc.record.id },
+                }))
+              : [doc],
+          );
+          return { ...reply, data: { ...reply.data, records } };
+        });
+        override(spied, original);
+      },
+    });
+    const card = await screen.findByRole('region', { name: driver.name }, SLOW);
+    await user.click(
+      await within(card).findByRole('button', {
+        name: (name) =>
+          name === words.driverChange.day ||
+          name === words.parts.rowActs.replace('{{name}}', driver.name),
+      }),
+    );
+    const item = screen.queryByRole('menuitem', { name: words.driverChange.day });
+    if (item) await user.click(item);
+    return within(await screen.findByRole('dialog'));
+  };
+  const give = async (dialog: Awaited<ReturnType<typeof open>>) => {
+    await user.click(await dialog.findByRole('radio', { name: other.name }));
+    await user.click(dialog.getByRole('button', { name: words.parts.save }));
+  };
+  const line = (one: string, many: string, count: number) =>
+    (count === 1 ? one : many).replace('{{count}}', String(count)).replace('{{name}}', other.name);
+
+  it.each([0, 1, 2])(
+    'counts the %i notes moved and those left out, with the sort press only where some moved',
+    async (moved) => {
+      const dialog = await open(3, (spied) =>
+        spied.changeDayDriver.mockResolvedValue({
+          moved: Array.from({ length: moved }, (_, at) => `${waiting[0]}-${at}`),
+        }),
+      );
+      await give(dialog);
+
+      const { movedOne, moved: many, leftOutOne, leftOut } = words.driverChange;
+      const said = [moved > 0 && line(movedOne, many, moved), line(leftOutOne, leftOut, 3 - moved)]
+        .filter(Boolean)
+        .join(' ');
+      expect(await screen.findByText(said, {}, SLOW)).toBeTruthy();
+      // the list's own press leads to the sort page too: the line's is the second
+      expect(screen.getAllByRole('link', { name: words.stops.sort })).toHaveLength(moved ? 2 : 1);
+    },
+    30_000,
+  );
+
+  it('names the one note of a driver who has one', async () => {
+    await open(1);
+
+    const said = words.driverChange.lineOne
+      .replace('{{name}}', driver.name)
+      .replace('{{day}}', shownDay(DEMO_TODAY, 'en'))
+      .replace('{{count}}', '1');
+    expect(screen.getByRole('dialog').textContent).toContain(said);
+  }, 30_000);
+
+  it('says so where there is no other driver to give them to', async () => {
+    const dialog = await open(1, (spied, original) => {
+      spied.staffCopy.mockImplementation(async (version) => {
+        const read = await original.staffCopy(version);
+        if (!read.changed) return read;
+        const people = read.data.people.filter(({ employee }) => employee.id === driver.id);
+        return { ...read, data: { ...read.data, people } };
+      });
+    });
+
+    expect(await dialog.findByText(words.driverChange.nobody, {}, SLOW)).toBeTruthy();
+    await user.click(dialog.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }, 30_000);
+});
+
+describe('a note’s own page', () => {
+  const user = userEvent.setup({ delay: null });
+  const note = today.find((one) => one.state === 'waiting')!;
+
+  it('says a late note is late, leaves its day where the window is closed, and says a closed day refuses another driver', async () => {
+    atWidth('wide');
+    const { api } = openApp(`/deliveries/${note.id}`, {
+      override: (spied, original) => {
+        changing(spied, original);
+        changeRequests(spied, original, (one) =>
+          one.id === note.id ? { ...one, day: '2026-01-01' } : one,
+        );
+        spied.changeDriver.mockRejectedValue(new ApiError(409, true, null, DAY_CLOSED));
+      },
+    });
+
+    await screen.findByRole('button', { name: words.orders.moveDay }, SLOW);
+    expect(document.querySelector('[data-mark="late"]')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.orders.moveDay }));
+    await user.click(await screen.findByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.moveDelivery).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: words.driverChange.change }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(await dialog.findByRole('radio', { name: other.name }));
+    await user.click(dialog.getByRole('button', { name: words.parts.save }));
+    expect(await dialog.findByText(words.driverChange.closed)).toBeTruthy();
+  }, 30_000);
+});
+
+describe('a note’s own page on a phone', () => {
+  it('offers the change of driver beside them', async () => {
+    atWidth('phone');
+    const note = today.find((one) => one.state === 'waiting')!;
+    openApp(`/deliveries/${note.id}`, { override: changing });
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.driverChange.change }, SLOW),
+    );
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   }, 30_000);
 });

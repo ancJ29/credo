@@ -104,9 +104,8 @@ function DriverWindow({
             acts: {
               main: {
                 label: t('parts.save'),
-                onClick: () => {
-                  if (to) onSave(to);
-                },
+                // disabled until one is picked
+                onClick: () => onSave(to!),
                 busy,
                 disabled: !to,
               },

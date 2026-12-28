@@ -7,7 +7,7 @@ import { atWidth } from '../../tests/width';
 import { shownDay } from '../day';
 import { DICTIONARIES } from '../i18n';
 import { CallAndMap } from './CallAndMap';
-import { NoteHead, NoteInfo } from './DeliveryNote';
+import { NoteHead, NoteInfo, NoteLines, StatusBox } from './DeliveryNote';
 
 const words = DICTIONARIES.en.orders;
 const waiting = DEMO_DELIVERIES.find((one) => one.state === 'waiting')!;
@@ -113,5 +113,32 @@ describe('the call and the map', () => {
 
     expect(screen.getByRole('link', { name: DICTIONARIES.en.myDeliveries.call })).toBeTruthy();
     expect(screen.getByRole('link', { name: DICTIONARIES.en.myDeliveries.mapButton })).toBeTruthy();
+  });
+});
+
+describe('a delivery note’s box and goods with nothing to add', () => {
+  it('draws the state’s own look where the company named neither a colour nor an icon', () => {
+    draw(<StatusBox state="cancelled" colour={undefined} icon={undefined} title="Gone" />);
+    expect(screen.getByText('Gone')).toBeTruthy();
+  });
+
+  it('counts the goods with no price and no sum, the colours chosen under them', () => {
+    const [line] = waiting.lines;
+    const { price: _price, amount: _amount, ...bare } = line;
+    const colour = { key: 'colour', label: { vi: 'Màu', en: 'Colour' } };
+    const cells = [{ of: { colour: 'Đỏ' }, quantity: line.quantity }];
+    const picked = { ...bare, picks: { fields: [colour], cells } };
+    draw(
+      <NoteLines
+        request={{ ...waiting, lines: [picked] }}
+        codes={(_list, one) => one.code}
+        prices
+        totalShown={false}
+      />,
+    );
+
+    expect(screen.getByText(`${line.quantity} ${line.unit}`)).toBeTruthy();
+    expect(screen.getByText(/Đỏ/)).toBeTruthy();
+    expect(screen.queryByText(words.total)).toBeNull();
   });
 });
