@@ -103,6 +103,7 @@ describe('the grid on a phone, with no ready numbers', () => {
           code="SP-1"
           unit="cái"
           adding
+          picks={undefined}
           texts={texts}
           onTexts={setTexts}
           onDone={() => undefined}
