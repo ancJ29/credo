@@ -144,6 +144,7 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
     routes: ['POST /deliveries/:id/photo-address'],
     right: 'deliveries.canDeliver',
   },
+  photoSent: { routes: ['POST /deliveries/:id/photo-sent'], right: 'deliveries.canDeliver' },
   cancelDelivery: {
     routes: ['POST /deliveries/:id/cancel'],
     right: 'deliveries.canDelete',
