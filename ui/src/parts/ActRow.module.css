@@ -1,0 +1,49 @@
+/* One row of acts from the left, wrapping where it must: the take-away at its end, what the presses say under it. */
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--credo-px-8);
+}
+
+.acts:empty {
+  display: none;
+}
+
+.acts [data-act='through'] {
+  display: contents;
+}
+
+.acts [data-act='turn'] {
+  order: -1;
+  flex-basis: 100%;
+}
+
+.acts [data-act='menu'] {
+  order: 1;
+}
+
+/* The "⋯" as high as the presses beside it, at a computer's width too. */
+.acts [data-act='menu'] > button {
+  min-width: var(--credo-press);
+  min-height: var(--credo-press);
+}
+
+.acts [data-act='window'] {
+  position: absolute;
+}
+
+.acts [data-act='take'] {
+  order: 2;
+  margin-inline-start: auto;
+}
+
+.acts [data-act='under'] {
+  order: 3;
+  flex-basis: 100%;
+}
+
+.acts [data-act='press']:empty,
+.acts [data-act='under']:empty {
+  display: none;
+}

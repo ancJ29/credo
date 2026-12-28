@@ -14,8 +14,11 @@ import type { ListKind } from '../../listSheet';
 import { textIn } from '../../listSheet';
 import { sameValue } from '../../settingsGroups';
 import type { PageProps } from '../../page';
+import { seesPrices } from '../../sees';
 import type { PinOn } from '../../pin';
+import { CustomerFacts } from '../../parts/CustomerFacts';
 import { CustomerForm } from '../../parts/CustomerForm';
+import { ProductFacts } from '../../parts/ProductFacts';
 import { ProductForm } from '../../parts/ProductForm';
 import { ProductStockOf } from '../../parts/ProductStock';
 
@@ -40,6 +43,8 @@ export type Spec<D, V> = {
   refusedWords: 'lists.products.saveRefused' | 'lists.customers.saveFailed';
   /** What the record's page draws besides its form's own facts (a product's figures): none for a kind with none. */
   stock: (page: PageProps, doc: D) => ReactNode;
+  /** The record read from 768: its card of facts, in place of the form. */
+  facts: (page: PageProps, doc: D, fields: readonly CustomField[]) => ReactNode;
   form: (props: {
     formKey: number | string;
     doc: D;
@@ -115,6 +120,9 @@ export const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
   refusedOn400: false,
   refusedWords: 'lists.customers.saveFailed', // never shown: a customer has no refused outcome
   stock: () => null,
+  facts: (page, { record }, fields) => (
+    <CustomerFacts customer={record} fields={fields} usualPlaces={page.usualPlaces === true} />
+  ),
   form: ({
     formKey,
     doc,
@@ -168,6 +176,16 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
   refusedOn400: true,
   refusedWords: 'lists.products.saveRefused',
   stock: (page, doc) => <ProductStockOf page={page} id={doc.record.id} unit={doc.record.unit} />,
+  facts: (page, doc, fields) => (
+    <ProductFacts
+      product={doc.record}
+      fields={fields}
+      prices={seesPrices(page.user)}
+      pricesRequired={page.pricesRequired !== false}
+      stock={<ProductStockOf page={page} id={doc.record.id} unit={doc.record.unit} />}
+      stockKept={page.stockKept !== false}
+    />
+  ),
   form: ({
     formKey,
     doc,
