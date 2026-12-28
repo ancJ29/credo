@@ -1,4 +1,5 @@
 import {
+  CStorageError,
   type RootPasswordReply,
   rootPasswordRoute,
   setRootPasswordRequestSchema,
@@ -44,8 +45,13 @@ export function registerRootPasswordRoutes(
       const entry = declare(request, operatorOf(operator), id, id);
       const body = parse(setRootPasswordRequestSchema, request.body);
       await confirmed(operator, 'root-password', body.confirm, request.params.code);
-      // Read before anything is written: the page tells the owner what to sign in with.
-      const ownerPhone = await readOwnerPhone(held);
+      // Read before anything is written: the page tells the owner what to sign in with. It is for that message
+      // alone, so a record that does not parse is taken as none; a store that cannot answer still fails the call.
+      const ownerPhone = await readOwnerPhone(held).catch((error: unknown) => {
+        if (error instanceof CStorageError) throw error;
+        request.log.warn({ client: id }, 'the owner’s phone record does not parse');
+        return null;
+      });
       const password = body.password ?? madePassword();
       const set = await setRootPassword(held, await hashPassword(password), now);
       // A client without its root's record is a fault of the store, not a caller's to settle.
