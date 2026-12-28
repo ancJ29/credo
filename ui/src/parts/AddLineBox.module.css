@@ -3,6 +3,19 @@
   background: var(--credo-surface-sunken);
 }
 
+/* The product's box takes the free width of its line, a whole line where the quantity does not stand beside it; what
+   the chosen product still lacks stands right under it (`QuantityBox` places the two where they share a column). */
+.product,
+.unpicked {
+  flex: 1 1 100%;
+}
+
+.unpicked {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+}
+
 /* The product's box keeps its name for a screen reader; the box's title says it to the eye. */
 .product label {
   position: absolute;

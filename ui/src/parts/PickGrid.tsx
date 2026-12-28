@@ -18,7 +18,8 @@ const LETTERS_MAX = 20;
 
 /**
  * The window a picked line's figures are typed in: a block a value of the last field, in it a small box a value of the
- * other. The minus, plus and ready numbers stand once, for the box last touched in its block. "Enter" goes to the next
+ * other. The minus, plus and ready numbers stand once in the window, for the box last touched; a block left keeps the
+ * numbers' empty place where the window cannot scroll to make up for it. "Enter" goes to the next
  * box, from the last to the main press. The texts are the caller's, which keeps them; its main press says the sum and
  * waits while no box holds a figure or one is wrong.
  */
@@ -57,8 +58,9 @@ export function PickGrid({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const phone = useMatches(null, PHONE_QUERY);
-  /** The box last touched in each block. */
+  /** The box last touched in each block, and the block of the one box in hand. */
   const [hand, setHand] = useState<Record<string, string>>({});
+  const [current, setCurrent] = useState<string>();
   const inHand = useShownInHand();
   const read = readGrid(grid, texts, language, most);
   const letters = Math.min(
@@ -108,9 +110,11 @@ export function PickGrid({
           most={most}
           picks={picks}
           hand={hand[block.id]}
-          shown={inHand.shown.includes(block.id)}
+          inHand={current === block.id}
+          kept={current !== block.id && inHand.shown.includes(block.id)}
           onHand={(box, from) => {
             setHand((was) => ({ ...was, [block.id]: box }));
+            setCurrent(block.id);
             inHand.use(block.id, from);
           }}
           onKey={next}
@@ -132,7 +136,8 @@ function Block({
   most,
   picks,
   hand,
-  shown,
+  inHand,
+  kept,
   onHand,
   onKey,
 }: {
@@ -145,8 +150,12 @@ function Block({
   over: readonly string[];
   most: Record<string, number> | undefined;
   picks: readonly number[] | undefined;
+  /** The box last touched in this block. */
   hand: string | undefined;
-  shown: boolean;
+  /** The box in hand is this block's. */
+  inHand: boolean;
+  /** The block was left and the window could not scroll: the place of its numbers stays, empty. */
+  kept: boolean;
   onHand: (box: string, from: Element) => void;
   onKey: (event: KeyboardEvent<HTMLInputElement>) => void;
 }) {
@@ -162,7 +171,12 @@ function Block({
     const typed = quantityOf(texts[box.id] ?? '', i18n.language);
     return typed.kind === 'quantity' ? addQuantities(total, typed.value) : total;
   }, 0);
-  const held = shown ? block.boxes.find((box) => box.id === hand) : undefined;
+  const last = block.boxes.find((box) => box.id === hand);
+  const held = inHand ? last : undefined;
+  // a give offers no ready number above what is left of the box
+  const offered = (picks ?? []).filter(
+    (pick) => !most || (last !== undefined && pick <= (most[last.id] ?? 0)),
+  );
   const typed = cellOf((held && texts[held.id]) ?? '', i18n.language);
   const write = (id: string, value: number | '') =>
     onTexts({ ...texts, [id]: value === '' ? '' : plainNumberOf(value, i18n.language) });
@@ -221,10 +235,15 @@ function Block({
           {t('orders.pickOnly', { n: numberOf(most![passed.id] ?? 0, i18n.language) })}
         </Input.Error>
       ) : (
-        held &&
-        picks &&
-        picks.length > 0 && (
-          <ReadyNumbers picks={picks} typed={typed} onPick={(value) => write(held.id, value)} />
+        (held || kept) &&
+        offered.length > 0 && (
+          <div className={kept ? classes.kept : undefined}>
+            <ReadyNumbers
+              picks={offered}
+              typed={typed}
+              onPick={(value) => write(last!.id, value)}
+            />
+          </div>
         )
       )}
     </Stack>
