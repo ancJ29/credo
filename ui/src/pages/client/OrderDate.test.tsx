@@ -147,13 +147,17 @@ describe('the order’s date and its planned delivery day on the form', () => {
 
     // the date moved past the planned day
     typeDay(orderedBox(), addDays(DEMO_TODAY, 1));
-    expect(await screen.findByText(plannedRefused(addDays(DEMO_TODAY, 1), DEMO_TODAY))).toBeTruthy();
+    expect(
+      await screen.findByText(plannedRefused(addDays(DEMO_TODAY, 1), DEMO_TODAY)),
+    ).toBeTruthy();
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: words.orders.saveDraft }).disabled,
     ).toBe(true);
     // the planned day is cleared with its cross: nothing is planned, and the save is open
     typeDay(plannedBox(), '');
-    await waitFor(() => expect(screen.queryByText(plannedRefused(addDays(DEMO_TODAY, 1), DEMO_TODAY))).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText(plannedRefused(addDays(DEMO_TODAY, 1), DEMO_TODAY))).toBeNull(),
+    );
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: words.orders.saveDraft }).disabled,
     ).toBe(false);

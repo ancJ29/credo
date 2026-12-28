@@ -50,7 +50,8 @@ const nothingFocused = () => {
 
 /** The driver's box of a phone, pressed and never typed: its sheet is its list. */
 const press = () => pressBox(words.orders.driver);
-const sheetShut = () => expect(screen.queryByRole('dialog', { name: words.orders.driver })).toBeNull();
+const sheetShut = () =>
+  expect(screen.queryByRole('dialog', { name: words.orders.driver })).toBeNull();
 
 const turnTo = (width: 'wide' | 'phone') => {
   act(() => {

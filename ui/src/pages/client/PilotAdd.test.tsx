@@ -22,7 +22,6 @@ const productBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.product });
 const optionNamed = async (name: string | RegExp) =>
   await within(await screen.findByRole('listbox')).findByRole('option', { name });
-const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 /** A customer chosen first, as an order is written. These tests are drawn from 768, where a box is typed in and
  * its words start the window that adds; a phone's box is pressed, not typed. */
 const toProducts = async () => {

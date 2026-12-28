@@ -427,7 +427,9 @@ describe('an order on a phone, its steps', () => {
     await user.click(await cancelYes(sentToday.number));
     expect(drawn.api.cancelOrder).toHaveBeenCalledOnce();
     expect(
-      await screen.findByText(vi.orders.cancelledWhy.replace('{{reason}}', vi.orders.reasonChangedMind)),
+      await screen.findByText(
+        vi.orders.cancelledWhy.replace('{{reason}}', vi.orders.reasonChangedMind),
+      ),
     ).toBeTruthy();
     expect(screen.getByText(vi.orders.state.cancelled).closest('[data-status]')).toBeTruthy();
   });
@@ -493,11 +495,7 @@ describe('a draft on a phone', () => {
     expect(moves()).toEqual(['Chốt đơn']);
     expect(cancelIsLast('Hủy')).toBe(true);
     // the phone's menu holds the urgent mark too (the page's other presses have none for it)
-    expect(await menu()).toEqual([
-      vi.orders.correct,
-      vi.orders.urgentOn,
-      vi.orders.copy,
-    ]);
+    expect(await menu()).toEqual([vi.orders.correct, vi.orders.urgentOn, vi.orders.copy]);
     expect(screen.getAllByRole('tab')).toHaveLength(3);
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('button', { name: vi.orders.saveDraft })).toBeNull();

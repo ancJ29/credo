@@ -410,7 +410,8 @@ describe('the order page’s "Giao ngoài"', () => {
     // the window stays with what was typed, the refusal gone
     await waitFor(() => expect(second.window.queryByRole('alert')).toBeNull());
     expect(
-      second.window.getByRole<HTMLInputElement>('textbox', { name: words.orders.outsideCode }).value,
+      second.window.getByRole<HTMLInputElement>('textbox', { name: words.orders.outsideCode })
+        .value,
     ).toBe('VN-2');
   });
 
@@ -448,7 +449,9 @@ describe('the order page’s "Giao ngoài"', () => {
     await press(words.orders.outsideDone);
 
     // the way back, not the menu's link of the same word
-    await user.click(within(screen.getByRole('main')).getByRole('link', { name: words.orders.back }));
+    await user.click(
+      within(screen.getByRole('main')).getByRole('link', { name: words.orders.back }),
+    );
     const row = (await screen.findByText(free.number)).closest('tr')!;
     expect(
       within(row).getByText(words.orders.outsideWith.replace('{{carrier}}', 'Giao Hàng Nhanh')),
