@@ -1,8 +1,9 @@
 import { addDays } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageProps } from '../../page';
 import { useSendChoice } from '../../parts/OrderSend';
@@ -32,14 +33,27 @@ const OWNER = 'Nguyễn Thị Hoa';
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const adds = (text: string) => words.lists.addTyped.replace('{{name}}', text);
 
-const customerBox = () =>
-  screen.findByRole<HTMLInputElement>('combobox', { name: starting(words.orders.customer) });
-const productBox = () =>
-  screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.product });
-const driverBox = () =>
-  screen.findByRole<HTMLInputElement>('combobox', { name: words.orders.driver });
+/** A box of a list by its label: typed into from 768; on a phone a press, which opens a sheet. */
+const boxOf = (label: string) =>
+  waitFor(() => {
+    const typed = screen.queryByRole<HTMLInputElement>('combobox', { name: starting(label) });
+    return typed ?? screen.getByRole<HTMLButtonElement>('button', { name: starting(label) });
+  });
+/** What a box holds: a typed box's text, a pressed box's value. */
+const held = (box: HTMLElement) =>
+  box instanceof HTMLInputElement
+    ? box.value
+    : (box.querySelector('[id$="-value"]')?.textContent ?? '');
+const driverBox = () => boxOf(words.orders.driver);
+const driver = async () => held(await driverBox());
+/** A row of the list that is open: the drop-down's option, or the sheet's radio. */
 const optionNamed = async (name: string | RegExp) =>
-  await within(await screen.findByRole('listbox')).findByRole('option', { name });
+  await waitFor(() => {
+    const listed = screen.queryByRole('listbox');
+    return listed
+      ? within(listed).getByRole('option', { name })
+      : screen.getByRole('radio', { name });
+  });
 const dialogOf = async (title: string) =>
   within(await screen.findByRole('dialog', { name: starting(title) }));
 const give = () => giveSubmitLater();
@@ -66,31 +80,43 @@ async function draft(width: Width, { override }: Options = {}) {
   await screen.findByRole('button', {
     name: width === 'phone' ? words.orders.stepNext : words.orders.saveDraft,
   });
-  await user.type(await customerBox(), 'Hưng Thịnh');
-  await user.click(await optionNamed(adds('Hưng Thịnh')));
-  await user.click(
-    (await dialogOf(words.lists.customers.newTitle)).getByRole('button', {
-      name: words.lists.customers.create,
-    }),
-  );
-  await waitFor(async () => expect((await customerBox()).value).toBe('Hưng Thịnh'));
+  /** Picks the row that adds: with the typed words from 768, the bare one at the sheet's foot on a phone. */
+  const addFrom = async (label: string, typed: string, bare: string) => {
+    const box = await boxOf(label);
+    if (width === 'phone') {
+      await user.click(box);
+      await user.click(await screen.findByRole('button', { name: bare }));
+    } else {
+      await user.type(box, typed);
+      await user.click(await optionNamed(adds(typed)));
+    }
+  };
+  const nameOnPhone = async (window: ReturnType<typeof within>, typed: string) => {
+    if (width !== 'phone') return;
+    await user.type(window.getAllByRole('textbox', { name: /^Tên/ })[0], typed);
+  };
+  await addFrom(words.orders.customer, 'Hưng Thịnh', words.lists.customers.newButton);
+  const customer = await dialogOf(words.lists.customers.newTitle);
+  await nameOnPhone(customer, 'Hưng Thịnh');
+  await user.click(customer.getByRole('button', { name: words.lists.customers.create }));
+  await waitFor(async () => expect(held(await boxOf(words.orders.customer))).toBe('Hưng Thịnh'));
   if (width === 'phone') {
     await next();
     await next();
   }
-  await user.type(await productBox(), 'Xi măng');
-  await user.click(await optionNamed(adds('Xi măng')));
+  await addFrom(words.orders.product, 'Xi măng', words.lists.products.newButton);
   const product = await dialogOf(words.lists.products.newTitle);
+  await nameOnPhone(product, 'Xi măng');
   await user.type(
     product.getByRole('textbox', { name: starting(words.lists.columns.price) }),
     '95000',
   );
   await user.click(product.getByRole('button', { name: words.lists.products.create }));
-  await waitFor(() =>
-    expect(screen.getByLabelText<HTMLInputElement>(words.orders.quantity)).toBe(
-      document.activeElement,
-    ),
-  );
+  // from 768 the new product's quantity takes the focus; on a phone the focus goes back to the pressed box, so the
+  // quantity is pressed (the order's own tests hold where its focus goes)
+  const quantity = () => screen.getByLabelText<HTMLInputElement>(words.orders.quantity);
+  if (width === 'phone') await user.click(await waitFor(quantity));
+  else await waitFor(() => expect(quantity()).toBe(document.activeElement));
   await user.keyboard('40');
   if (width === 'phone') await next();
   await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
@@ -103,20 +129,24 @@ async function draft(width: Width, { override }: Options = {}) {
   return drawn;
 }
 
-/** The row that adds, pressed with nothing typed or with `typed`, and the window it opens. */
+/** The row that adds, pressed with nothing typed or with `typed`, and the window it opens. A phone's sheet of a
+ * few people has no search, so there the words are typed in the window. */
 async function openAdd(typed?: string) {
   const box = await driverBox();
   await user.click(box);
-  if (typed !== undefined) {
+  const typedHere = typed !== undefined && box instanceof HTMLInputElement;
+  if (typedHere) {
     await user.clear(box);
     await user.type(box, typed);
   }
   await user.click(
-    await screen.findByRole('option', {
-      name: typed === undefined ? words.staff.add : adds(typed),
-    }),
+    box instanceof HTMLInputElement
+      ? await optionNamed(typedHere ? adds(typed) : words.staff.add)
+      : await screen.findByRole('button', { name: words.staff.add }),
   );
-  return await dialogOf(words.addPerson.title);
+  const window = await dialogOf(words.addPerson.title);
+  if (typed !== undefined && !typedHere) await user.type(nameIn(window), typed);
+  return window;
 }
 const addButton = (window: Awaited<ReturnType<typeof dialogOf>>) =>
   window.getByRole('button', { name: words.addPerson.submit });
@@ -128,7 +158,7 @@ describe.each(['phone', 'wide'] as const)(
   (width) => {
     it('adds Hùng from the row, sends the message, goes back with Hùng chosen and the day kept, the focus on "Giao", and the order names Hùng', async () => {
       const drawn = await draft(width);
-      expect((await driverBox()).value).toBe(OWNER);
+      expect(await driver()).toBe(OWNER);
 
       // the row with nothing typed: an empty name box; the day picked is kept through it all
       const adding = await openAdd();
@@ -136,12 +166,12 @@ describe.each(['phone', 'wide'] as const)(
       await user.type(nameIn(adding), 'Hùng');
       await user.click(addButton(adding));
       expect(await screen.findByRole('dialog', { name: starting('Đã thêm Hùng') })).toBeTruthy();
-      await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
+      await waitFor(async () => expect(await driver()).toBe('Hùng'));
 
       await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: /Đã thêm/ })).toBeNull());
       await waitFor(async () => expect(document.activeElement).toBe(await give()));
-      expect((await driverBox()).value).toBe('Hùng');
+      expect(await driver()).toBe('Hùng');
       await user.click(await give());
       await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
       const request = drawn.api.sendOrder.mock.calls[0][1];
@@ -154,14 +184,6 @@ describe.each(['phone', 'wide'] as const)(
       );
     });
 
-    it('starts the name box with what was typed', async () => {
-      await draft(width);
-
-      const adding = await openAdd('Hùng');
-
-      expect(nameIn(adding).value).toBe('Hùng');
-    });
-
     it('"Hủy" goes back with her own name still in the box and "Giao" ready', async () => {
       await draft(width);
 
@@ -171,13 +193,22 @@ describe.each(['phone', 'wide'] as const)(
       await waitFor(() =>
         expect(screen.queryByRole('dialog', { name: /Thêm nhân viên/ })).toBeNull(),
       );
-      await waitFor(async () => expect((await driverBox()).value).toBe(OWNER));
+      await waitFor(async () => expect(await driver()).toBe(OWNER));
       expect((await give()).hasAttribute('disabled')).toBe(false);
       await waitFor(async () => expect(document.activeElement).toBe(await give()));
     });
 
     it('chooses the person added however the message is closed: the cross, or Escape', async () => {
-      await draft(width);
+      // with no password shown once, which would hold the message until its own press
+      await draft(width, {
+        override: (spied, original) =>
+          spied.addEmployee.mockImplementation(async (request) => {
+            const added = await original.addEmployee(request);
+            return added.kind === 'added'
+              ? { ...added, reply: { ...added.reply, password: null } }
+              : added;
+          }),
+      });
       for (const [index, close] of ['cross', 'escape'].entries()) {
         const adding = await openAdd();
         await user.type(nameIn(adding), `Hùng ${index}`);
@@ -188,7 +219,7 @@ describe.each(['phone', 'wide'] as const)(
         else await user.keyboard('{Escape}');
 
         await waitFor(() => expect(screen.queryByRole('dialog', { name: /Đã thêm/ })).toBeNull());
-        await waitFor(async () => expect((await driverBox()).value).toBe(`Hùng ${index}`));
+        await waitFor(async () => expect(await driver()).toBe(`Hùng ${index}`));
         await waitFor(async () => expect(document.activeElement).toBe(await give()));
       }
     });
@@ -209,7 +240,7 @@ describe.each(['phone', 'wide'] as const)(
       expect(nameIn(adding).value).toBe('Hùng');
       await user.click(adding.getByRole('button', { name: words.parts.cancel }));
 
-      await waitFor(async () => expect((await driverBox()).value).toBe(OWNER));
+      await waitFor(async () => expect(await driver()).toBe(OWNER));
     });
 
     it('puts a person who may not deliver in the list but chooses nobody, nor the owner in her place: a line and a way to her page, "Giao" waiting', async () => {
@@ -229,13 +260,14 @@ describe.each(['phone', 'wide'] as const)(
       expect(
         await screen.findByText(words.orders.mayNotDeliver.replace('{{name}}', 'Hùng')),
       ).toBeTruthy();
-      expect((await driverBox()).value).toBe('');
+      expect(await driver()).toBe('');
       expect((await give()).hasAttribute('disabled')).toBe(true);
       const open = screen.getByRole('link', { name: words.addPerson.open });
       expect(open.getAttribute('href')).toMatch(/^\/staff\//);
       // the focus goes to the way to her page, beside the line that says why; no list opens over them
       await waitFor(() => expect(document.activeElement).toBe(open));
       expect(screen.queryByRole('listbox')).toBeNull();
+      expect(screen.queryByRole('radiogroup')).toBeNull();
       // the line goes at the next choice
       await user.click(await driverBox());
       await user.click(await optionNamed(starting(OWNER)));
@@ -244,7 +276,7 @@ describe.each(['phone', 'wide'] as const)(
           screen.queryByText(words.orders.mayNotDeliver.replace('{{name}}', 'Hùng')),
         ).toBeNull(),
       );
-      expect((await driverBox()).value).toBe(OWNER);
+      expect(await driver()).toBe(OWNER);
     });
 
     it('chooses nobody by an answer that lands after its window was closed, and the person is in the list', async () => {
@@ -270,7 +302,7 @@ describe.each(['phone', 'wide'] as const)(
 
       await waitFor(() => expect(drawn.api.addEmployee).toHaveBeenCalledOnce());
       // two people may deliver now, so nobody is held any more (the box was untouched), and nobody is chosen by the answer
-      await waitFor(async () => expect((await driverBox()).value).toBe(''));
+      await waitFor(async () => expect(await driver()).toBe(''));
       expect((await give()).hasAttribute('disabled')).toBe(true);
       expect(screen.queryByRole('dialog', { name: /Đã thêm/ })).toBeNull();
       await user.click(await driverBox());
@@ -278,6 +310,16 @@ describe.each(['phone', 'wide'] as const)(
     });
   },
 );
+
+describe('the name typed in the driver’s box', () => {
+  it('starts the add window’s name box, from 768', async () => {
+    await draft('wide');
+
+    const adding = await openAdd('Hùng');
+
+    expect(nameIn(adding).value).toBe('Hùng');
+  });
+});
 
 const demoDraft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 const turnTo = (width: Width) => {
@@ -350,7 +392,7 @@ describe('a company whose layers do not give the right to deliver', () => {
     await user.click(addButton(adding));
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
 
-    await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
+    await waitFor(async () => expect(await driver()).toBe('Hùng'));
     expect(screen.queryByText(words.orders.mayNotDeliver.replace('{{name}}', 'Hùng'))).toBeNull();
     expect((await give()).hasAttribute('disabled')).toBe(false);
   });
@@ -374,7 +416,7 @@ describe('a lost answer pressed again', () => {
     await user.click(addButton(adding));
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
 
-    await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
+    await waitFor(async () => expect(await driver()).toBe('Hùng'));
     expect(
       screen.getByText(words.orders.personSavedBefore.replace('{{name}}', 'Hùng')),
     ).toBeTruthy();
@@ -439,7 +481,7 @@ describe('a window over a window, on a phone', () => {
     expect(await screen.findByRole('dialog', { name: starting('Đã thêm') })).toBeTruthy();
     turnTo('wide');
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
-    await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
+    await waitFor(async () => expect(await driver()).toBe('Hùng'));
   });
 });
 
@@ -473,15 +515,20 @@ describe('a newer order lands under the window that adds a person', () => {
     expect(nameIn(await dialogOf(words.addPerson.title)).value).toBe('Hùng');
     await user.click(addButton(await dialogOf(words.addPerson.title)));
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
-    await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
+    await waitFor(async () => expect(await driver()).toBe('Hùng'));
   });
 });
+
+function Queries({ children }: { children: ReactNode }) {
+  const [client] = useState(() => new QueryClient());
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
 
 describe('the choice a page holds', () => {
   const page = { today: () => '2026-12-13' } as unknown as PageProps;
 
   it('takes the person added while her window is open, and again on a newer order', () => {
-    const { result } = renderHook(() => useSendChoice(page, ''));
+    const { result } = renderHook(() => useSendChoice(page, ''), { wrapper: Queries });
     act(() => result.current.openAdding('Hùng'));
     const window = result.current.adding!.window;
 
@@ -495,7 +542,7 @@ describe('the choice a page holds', () => {
   });
 
   it('chooses nobody by an answer of a window that has closed or been replaced, and forgets the person at the next choice or a reset with no window', () => {
-    const { result } = renderHook(() => useSendChoice(page, ''));
+    const { result } = renderHook(() => useSendChoice(page, ''), { wrapper: Queries });
     act(() => result.current.openAdding(''));
     const first = result.current.adding!.window;
     act(() => result.current.closeAdding(first));
@@ -522,12 +569,26 @@ describe('the choice a page holds', () => {
 });
 
 describe.each(['phone', 'wide'] as const)('the whole way, at %s (390 and 1280)', (width) => {
+  afterEach(() => vi.useRealTimers());
+
   it('a new company’s draft is given to somebody added on the way: "Giao đơn này", "Thêm “Hùng”", added, the message, "Về đơn hàng", Hùng in the box, another day kept, "Giao", and the order names Hùng', async () => {
+    // the sheet's quick presses count from the device's day: the data set's
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     const drawn = await draft(width);
-    const dayBox = () => screen.getByLabelText<HTMLInputElement>(words.orders.sendDay);
-    const later = addDays(DEMO_TODAY, 2);
-    typeDay(dayBox(), later);
-    expect(dayBox().value).toBe(boxDay(later));
+    // a box typed into from 768; on a phone a press that opens the sheet, where "Ngày mai" answers whole
+    const dayBox = () =>
+      screen.getByLabelText<HTMLInputElement | HTMLButtonElement>(starting(words.orders.sendDay));
+    const later = addDays(DEMO_TODAY, width === 'phone' ? 1 : 2);
+    const dayShown = () =>
+      dayBox() instanceof HTMLInputElement
+        ? (dayBox() as HTMLInputElement).value
+        : dayBox().textContent;
+    if (width === 'phone') {
+      await user.click(dayBox());
+      await user.click(await screen.findByRole('button', { name: words.fields.presetTomorrow }));
+    } else typeDay(dayBox(), later);
+    await waitFor(() => expect(dayShown()).toContain(boxDay(later)));
 
     // the row with "Hùng" typed: the window starts with the name and the add is one press
     const adding = await openAdd('Hùng');
@@ -538,8 +599,8 @@ describe.each(['phone', 'wide'] as const)('the whole way, at %s (390 and 1280)',
 
     // back in the same order: Hùng chosen, the day kept, the focus on "Giao"
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
-    await waitFor(async () => expect((await driverBox()).value).toBe('Hùng'));
-    expect(dayBox().value).toBe(boxDay(later));
+    await waitFor(async () => expect(await driver()).toBe('Hùng'));
+    expect(dayShown()).toContain(boxDay(later));
     await waitFor(async () => expect(document.activeElement).toBe(await give()));
     expect(screen.queryByText(words.orders.mayNotDeliver.replace('{{name}}', 'Hùng'))).toBeNull();
 
