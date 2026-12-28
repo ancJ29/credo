@@ -241,6 +241,26 @@ describe('a stop dragged by its number', () => {
     still();
   });
 
+  it('holds the row where the page has nowhere to scroll, and away from the ends; no other key drops it', async () => {
+    const { open } = await arranged();
+    open();
+    await downs();
+    laidOut();
+    const frames = () =>
+      new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
+    fireEvent.pointerDown(numberOfRow(0), finger(40));
+    fireEvent.pointerMove(numberOfRow(0), finger(10));
+    await frames();
+    fireEvent.pointerMove(numberOfRow(0), finger(300));
+    await frames();
+    fireEvent.keyDown(window, { key: 'a' });
+    expect(window.scrollY).toBe(0);
+    expect(transforms()[0]).not.toBe('');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(transforms()[0]).toBe('');
+  });
+
   it('scrolls the page near an end of the screen, the row following', async () => {
     const { open } = await arranged();
     open();
@@ -546,6 +566,39 @@ describe('the sort page at its edges', () => {
       expect(screen.getByText(new RegExp(words.stops.arrangedAt.split('{{')[0]))).toBeTruthy();
     },
   );
+
+  it('leaves a day’s only stop where it is when it is dragged', async () => {
+    const { api, ids, open } = await arranged();
+    reading(api, (note) => (ids.slice(1).includes(note.id) ? undefined : note));
+    open();
+    await downs();
+
+    fireEvent.pointerDown(numberOfRow(0), finger(40));
+    fireEvent.pointerMove(numberOfRow(0), finger(150));
+    fireEvent.pointerUp(numberOfRow(0), finger(150));
+    expect(drawnIds()).toEqual(ids.slice(0, 1));
+    expect(save().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('tells two stops of one customer apart, says one has no number yet, and moves nothing past an end or to its own place', async () => {
+    const { api, ids, open } = await arranged({ save: false });
+    await api.orderRound(DAY, { driver: DRIVER, stops: ids.slice(0, 1), seen: null });
+    reading(api, (note) => {
+      const one = pinned(note);
+      return { ...one, customer: { ...one.customer, name: 'Lan' } };
+    });
+    open();
+
+    expect(await screen.findByText(words.stops.notYet, {}, SLOW)).toBeTruthy();
+    const up = screen.getByRole('button', {
+      name: words.stops.up.replace('{{name}}', `Lan · ${STOPS[0].number}`),
+    });
+    await userEvent.click(up);
+    await userEvent.click(numberOfRow(0));
+    await userEvent.click(within(await screen.findByRole('radiogroup')).getAllByRole('radio')[0]);
+    expect(drawnIds()).toEqual(ids);
+    expect(save().hasAttribute('disabled')).toBe(true);
+  });
 
   it('takes the one driver there is, asks which of their days, and leaves the driver where their sheet is closed', async () => {
     atWidth('phone');
