@@ -147,9 +147,14 @@ const NO_VALUE = '–';
 /**
  * A line's picks as everybody reads them, one text a block: the last field makes the blocks ("Đen: M 10, L 20"), one
  * field alone is one block headed by its name. Where the whole line has one value of the first of two fields, it is
- * written the other way round ("FreeSize: Trắng 10, Đen 20"). A value and its figure never part.
+ * written the other way round ("FreeSize: Trắng 10, Đen 20"). A value and its figure never part. The blocks stand in
+ * the order `line` first names them: what is left of a line is given the line's own cells, so it reads as the line does.
  */
-export function picksShown(picks: Picks, language: Language): string[] {
+export function picksShown(
+  picks: Picks,
+  language: Language,
+  line: readonly PickCell[] = picks.cells,
+): string[] {
   const figure = new Intl.NumberFormat(language);
   const [box, block] = picks.fields;
   const name = (field: Picks['fields'][number], value: string) =>
@@ -168,19 +173,25 @@ export function picksShown(picks: Picks, language: Language): string[] {
       ),
     ];
   }
-  const one = picks.cells[0].of[box.key];
+  const order = line.map((cell) => cell.of[block.key]);
+  const cells = picks.cells.toSorted(
+    (a, b) => order.indexOf(a.of[block.key]) - order.indexOf(b.of[block.key]),
+  );
+  const one = cells[0].of[box.key];
+  // turned round only where the one value of the first field stands in two blocks or more: one box alone reads as ever
   if (
     one !== undefined &&
-    picks.cells.every((cell) => cell.of[box.key] === one && cell.of[block.key] !== undefined)
+    cells.length > 1 &&
+    cells.every((cell) => cell.of[box.key] === one && cell.of[block.key] !== undefined)
   ) {
     return [
       text(
         name(box, one),
-        picks.cells.map((cell) => item(block, cell)),
+        cells.map((cell) => item(block, cell)),
       ),
     ];
   }
-  const blocks = Map.groupBy(picks.cells, (cell) => cell.of[block.key]);
+  const blocks = Map.groupBy(cells, (cell) => cell.of[block.key]);
   return [...blocks].map(([value, cells]) =>
     text(
       value === undefined ? NO_VALUE : name(block, value),

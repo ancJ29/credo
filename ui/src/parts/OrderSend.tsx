@@ -25,7 +25,7 @@ import {
 import { QuantitySays } from './QuantityBox';
 import { PickGrid } from './PickGrid';
 import { figuresOf, pickGrid, textsOf } from '../pickGrid';
-import { Box, Group, Input, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Box, Group, Input, Portal, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconCalendar, IconMapPin, IconPencil, IconUser } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,12 +36,14 @@ import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { useCopy } from '../copies';
 import { ICON_SIZES, SEND_WINDOW, TYPE } from '../design-system/tokens';
+import pickClasses from '../components/atoms/pickLines.module.css';
 import { type Give, giveOf } from '../givePart';
 import { textIn } from '../listSheet';
-import { numberOf } from '../number';
+import { numberOf, quantityOf } from '../number';
 import type { PageProps } from '../page';
 import { useDrivers } from '../sees';
 import { codeOrNotNamed } from '../staffNames';
+import { useCodesNow } from '../codeNow';
 import { DayBox } from './DayBox';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { ownMapOf } from './OrderParts';
@@ -212,7 +214,16 @@ export function useSendBoxes(
   });
   const { i18n } = useTranslation();
   const language = i18n.language as Language;
-  const give = rest && giveOf(rest, choice.typed, language, choice.given);
+  const codes = useCodesNow(page, ['products']);
+  const read = rest && giveOf(rest, choice.typed, language, choice.given);
+  // each line is named by its product's code as it is today, as its order names it
+  const give = read && {
+    ...read,
+    boxes: read.boxes.map((box) => ({
+      ...box,
+      code: codes('products', { id: box.productId, code: box.code }),
+    })),
+  };
   const productFields = useListFields('products', page).fields;
   /** The grid of a picked line's give: what is left of it, and nothing the product has beyond that. */
   const gridOf = (productId: string, opened?: Picks) => {
@@ -675,92 +686,112 @@ export function SendForm({
       {give !== undefined && give.boxes.length > 0 && (
         <Stack gap="sm" w="100%" pt="md" className={classes.give}>
           <Text {...SEND_WINDOW.fieldTitle}>{t('orders.giveQuantity')}</Text>
-          {give.boxes.map((line) => (
-            <Stack key={line.productId} gap={4}>
-              <Group wrap="nowrap" gap="sm" align={line.picked ? 'flex-start' : 'center'}>
-                <Stack gap={0} className={classes.name}>
-                  <Text {...SEND_WINDOW.partName} className={classes.wrap}>
-                    {line.name}
-                  </Text>
-                  <Text {...TYPE.caption}>
-                    {t('orders.giveLeft', {
-                      quantity: numberOf(line.rest, language),
-                      unit: line.unit,
+          {give.boxes.map((line) => {
+            const taken = line.picked
+              ? line.picked.cells.reduce((all, cell) => addQuantities(all, cell.quantity), 0)
+              : quantityOf(line.text, language);
+            // what is left is said only where this give takes less than it, or the box is wrong
+            const all =
+              !line.bad &&
+              (typeof taken === 'number'
+                ? taken === line.rest
+                : taken.kind === 'quantity' && taken.value === line.rest);
+            return (
+              <Stack key={line.productId} gap={4}>
+                <Group wrap="nowrap" gap="sm">
+                  <Stack gap={0} className={classes.name}>
+                    <Text {...SEND_WINDOW.partName} className={classes.wrap}>
+                      {`${line.code} · ${line.name}`}
+                    </Text>
+                    {!all && (
+                      <Text {...TYPE.caption}>
+                        {t('orders.giveLeft', {
+                          quantity: numberOf(line.rest, language),
+                          unit: line.unit,
+                        })}
+                      </Text>
+                    )}
+                  </Stack>
+                  {typeof taken === 'number' ? (
+                    // the figure and its press on one line
+                    <Group wrap="nowrap" gap="sm" className={classes.fixed}>
+                      <Text {...SEND_WINDOW.unit}>
+                        {numberOf(taken, language)} {line.unit}
+                      </Text>
+                      <ActionButton
+                        meaning="quiet"
+                        label={t('orders.pickEditLabel', {
+                          names: namesOf(line.picked!.of, language as Language),
+                          product: line.name,
+                        })}
+                        onClick={() => onPick?.(line.productId)}
+                      >
+                        {t('orders.pickEdit')}
+                      </ActionButton>
+                    </Group>
+                  ) : (
+                    <>
+                      <TextInput
+                        aria-label={`${t('orders.giveQuantity')} · ${line.name}`}
+                        inputMode="decimal"
+                        autoComplete="off"
+                        w={SEND_WINDOW.quantityW}
+                        value={line.text}
+                        styles={{
+                          input: {
+                            height: 48,
+                            textAlign: 'right',
+                            fontSize: 'var(--mantine-font-size-md)',
+                          },
+                        }}
+                        error={line.bad}
+                        onChange={(event) =>
+                          onQuantity?.(line.productId, event.currentTarget.value)
+                        }
+                      />
+                      <Text {...SEND_WINDOW.unit} w={SEND_WINDOW.unitW} className={classes.fixed}>
+                        {line.unit}
+                      </Text>
+                    </>
+                  )}
+                </Group>
+                {line.picked &&
+                  line.picked.cells.length > 0 &&
+                  picksShown(
+                    { ...line.picked.of, cells: line.picked.cells },
+                    language as Language,
+                    line.picked.of.cells,
+                  ).map((text) => (
+                    <Text key={text} className={pickClasses.line}>
+                      {text}
+                    </Text>
+                  ))}
+                {line.short?.map(({ of, left }) => (
+                  <Input.Error key={JSON.stringify(of)}>
+                    {t('orders.giveShort', {
+                      name: cellName(line.picked!.of, of, language as Language),
+                      n: numberOf(left, language),
                     })}
-                  </Text>
-                </Stack>
-                {line.picked ? (
-                  <>
-                    <Text {...SEND_WINDOW.unit} className={classes.fixed}>
-                      {numberOf(
-                        line.picked.cells.reduce(
-                          (all, cell) => addQuantities(all, cell.quantity),
-                          0,
-                        ),
-                        language,
-                      )}{' '}
-                      {line.unit}
-                    </Text>
-                    <ActionButton
-                      meaning="quiet"
-                      label={t('orders.pickEditLabel', {
-                        names: namesOf(line.picked.of, language as Language),
-                        product: line.name,
-                      })}
-                      onClick={() => onPick?.(line.productId)}
-                    >
-                      {t('orders.pickEdit')}
-                    </ActionButton>
-                  </>
-                ) : (
-                  <>
-                    <TextInput
-                      aria-label={`${t('orders.giveQuantity')} · ${line.name}`}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      w={SEND_WINDOW.quantityW}
-                      value={line.text}
-                      styles={{
-                        input: {
-                          height: 48,
-                          textAlign: 'right',
-                          fontSize: 'var(--mantine-font-size-md)',
-                        },
-                      }}
-                      error={line.bad}
-                      onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
-                    />
-                    <Text {...SEND_WINDOW.unit} w={SEND_WINDOW.unitW} className={classes.fixed}>
-                      {line.unit}
-                    </Text>
-                  </>
+                  </Input.Error>
+                ))}
+                {line.bad && !line.picked && <QuantitySays />}
+                {line.bad && line.picked && !line.short && (
+                  <Input.Error>
+                    {t('orders.pickNone', { names: namesOf(line.picked.of, language as Language) })}
+                  </Input.Error>
                 )}
-              </Group>
-              {line.picked &&
-                line.picked.cells.length > 0 &&
-                picksShown(
-                  { ...line.picked.of, cells: line.picked.cells },
-                  language as Language,
-                ).map((text) => <Text key={text}>{text}</Text>)}
-              {line.short?.map(({ of, left }) => (
-                <Input.Error key={JSON.stringify(of)}>
-                  {t('orders.giveShort', {
-                    name: cellName(line.picked!.of, of, language as Language),
-                    n: numberOf(left, language),
-                  })}
-                </Input.Error>
-              ))}
-              {line.bad && !line.picked && <QuantitySays />}
-              {line.bad && line.picked && !line.short && (
-                <Input.Error>
-                  {t('orders.pickNone', { names: namesOf(line.picked.of, language as Language) })}
-                </Input.Error>
-              )}
-            </Stack>
-          ))}
+              </Stack>
+            );
+          })}
         </Stack>
       )}
-      {picker && <PickGrid key={picker.productId} {...picker} adding={false} />}
+      {picker && (
+        // beside the give's window, not in it: inside, its width and its dark ground would be that window's. A node of
+        // its own, made as the grid opens, so that it stands after the window on the page
+        <Portal reuseTargetNode={false}>
+          <PickGrid key={picker.productId} {...picker} adding={false} />
+        </Portal>
+      )}
       {onDriverNote && (
         <Textarea
           label={t('orders.driverNote')}

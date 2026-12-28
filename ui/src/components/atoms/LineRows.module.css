@@ -37,3 +37,8 @@
   flex-basis: 100%;
   overflow-wrap: anywhere;
 }
+
+/* A line of a line's picks: the one look every screen gives it. */
+.pickLine {
+  composes: line from './pickLines.module.css';
+}

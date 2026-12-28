@@ -34,7 +34,9 @@ export function LineRows({ rows, underLine }: { rows: LineRow[]; underLine?: boo
             // the row's whole width, under the name and the figure
             <div className={classes.picks}>
               {picks.map((text) => (
-                <Text key={text}>{text}</Text>
+                <Text key={text} className={classes.pickLine}>
+                  {text}
+                </Text>
               ))}
             </div>
           )}

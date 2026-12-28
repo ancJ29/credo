@@ -15,7 +15,7 @@ import type { PageProps } from '../page';
 import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
 import { customerFields } from './customerFields';
-import { hasParts, LinesTable, NoRequest, noRequestOf } from './OrderParts';
+import { hasParts, LinesTable, NoRequest, noRequestOf, useDeliveredNotes } from './OrderParts';
 import { lineParts } from '../lineParts';
 import classes from './OrderSheet.module.css';
 import { PaymentTag } from './OrderPayments';
@@ -68,6 +68,7 @@ export function OrderSheet({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
+  const notes = useDeliveredNotes(order);
   const { customer, request } = order;
   // Where the company counts what it owes, the day said is that of a note since lost, and the order says it is late.
   const lastDay = owedToday === undefined ? order.deliverOn : owedDayOf(order);
@@ -166,6 +167,7 @@ export function OrderSheet({
               lines={order.lines}
               total={order.total}
               rows
+              notes={notes}
               codes={codes}
               prices={prices}
               productTo={user && ((id) => productPathFor(user, id))}

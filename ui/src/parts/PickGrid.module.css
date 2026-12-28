@@ -38,3 +38,8 @@
   outline: var(--credo-px-2) solid var(--credo-brand-text);
   outline-offset: var(--credo-px-1);
 }
+
+/* A block left where the window cannot scroll: its ready numbers' height stays, nothing is seen, read or pressed. */
+.kept {
+  visibility: hidden;
+}
