@@ -290,7 +290,13 @@ export function OrderStatusRow({
           icon: confirming ? iconOf('order', 'confirm') : undefined,
           uiIcon: !confirming,
           main: giveMain,
-          onPress: confirming ? confirmAlone(doc) : () => onAsk('give'),
+          onPress: confirming
+            ? confirmAlone(doc)
+            : () => {
+                // an earlier refusal is not said over the window asked for anew
+                clearSend();
+                onAsk('give');
+              },
         },
       ]
     : [];
@@ -352,9 +358,12 @@ export function OrderStatusRow({
         }
       : undefined;
   const closeAsk = () => onAsk(null);
-  // a question whose act the order no longer offers goes, never to come back by itself
+  // a question whose act the order no longer offers goes, never to come back by itself; so does a give the server
+  // refused this person, which the page says (`steps.refusal`): the window would call the order locked over it
   const withdrawn =
-    (asking === 'cancel' && take === undefined) || (asking === 'reopen' && !reopens);
+    (asking === 'cancel' && take === undefined) ||
+    (asking === 'reopen' && !reopens) ||
+    (asking === 'give' && steps.refusal === 'orders.sendForbidden');
   useEffect(() => {
     if (withdrawn) onAsk(null);
   }, [withdrawn, onAsk]);
