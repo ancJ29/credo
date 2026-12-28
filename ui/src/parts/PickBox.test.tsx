@@ -5,7 +5,7 @@ import { openApp } from '../../tests/open';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
-import { PickBox, PicksBox } from './PickBox';
+import { DrawerPick, PickBox, PicksBox } from './PickBox';
 import { type Pickable, RecordPicker } from './RecordPicker';
 
 const user = userEvent.setup({ delay: null });
@@ -65,11 +65,35 @@ describe('a pick box on a phone', () => {
     await user.click(screen.getByRole('button', { name: 'Đóng' }));
     expect(onChange).not.toHaveBeenCalled();
     await press(/^Nơi/);
+    // a tick taken off and put back is the tick it was
+    await user.click(screen.getByRole('checkbox', { name: 'Huế' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Huế' }));
     await user.click(screen.getByRole('checkbox', { name: 'Đà Lạt' }));
     expect(onChange).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Xong' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith(['Huế', 'Đà Lạt']);
     expect(submitted).not.toHaveBeenCalled();
+  });
+});
+
+describe('a filter drawer’s long list on a phone', () => {
+  it('takes the row pressed as its value, and its sheet stands above the keyboard', async () => {
+    const onChange = vi.fn();
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', viewport);
+    inForm(
+      <>
+        <span id="place">Nơi</span>
+        <DrawerPick labelledBy="place" title="Nơi" choices={PLACES} value="" onChange={onChange} />
+      </>,
+    );
+    await press(/^Nơi/);
+    const sheet = await screen.findByRole('dialog', { name: 'Nơi' });
+    const under = window.innerHeight - 400;
+    await waitFor(() => expect(sheet.style.bottom).toBe(`${under}px`));
+    await user.click(within(sheet).getByRole('radio', { name: 'Vinh' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('Vinh');
+    vi.unstubAllGlobals();
   });
 });
 
