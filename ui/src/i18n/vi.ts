@@ -350,6 +350,7 @@ export const vi: Dictionary = {
     codeShort: 'Mã cần ít nhất 3 ký tự.',
     codeLetterFirst: 'Mã phải bắt đầu bằng chữ cái.',
     codeHeld: 'Mã {{code}} đã được dùng.',
+    codeMaybeMade: 'Mã {{code}} đã được dùng, có thể là công ty vừa tạo.',
     codeUse: 'Dùng {{code}}',
     codeMoved: 'Mã {{code}} đã được dùng. Đường dẫn đã đổi, bấm Tạo công ty lần nữa.',
     phoneHas: 'Số này đã có công ty: {{names}}.',

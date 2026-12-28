@@ -34,6 +34,21 @@ describe('a delivery note’s head', () => {
   });
 });
 
+describe('the one act of a delivery note’s head', () => {
+  it('waits while its menu row would', () => {
+    draw(
+      <NoteHead
+        request={waiting}
+        today={DEMO_TODAY}
+        badge={<span>badge</span>}
+        menu={[{ label: 'Act', icon: <span />, onClick: () => undefined, disabled: true }]}
+        loneAct
+      />,
+    );
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Act' }).disabled).toBe(true);
+  });
+});
+
 describe('the notes in a delivery note’s information', () => {
   it('are the page’s memo and then the order’s note under its own name, the order’s only where there is one', () => {
     const info = (_note: string | undefined) =>

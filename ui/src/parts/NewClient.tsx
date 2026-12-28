@@ -40,6 +40,8 @@ type Props = {
   held?: string[];
   /** The codes the server refused since the form was opened, the last one last. */
   refused?: string[];
+  /** A code found taken that an unanswered press sent: the company may be the one just made. */
+  maybeMade?: string | null;
   /** The companies the typed phone already opens, `failed` where it could not be asked, none while
    * no answer of this number has come. */
   found?: OwnerPhoneReply | 'failed' | null;
@@ -84,6 +86,7 @@ export function NewClient({
   boxes = [],
   held = [],
   refused = [],
+  maybeMade = null,
   found = null,
   onPhone,
   onSubmit,
@@ -185,6 +188,11 @@ export function NewClient({
     >
       <Stack gap="lg" maw={WIDTHS.column}>
         {status === 'failed' && <FormMessage kind="error">{t('operator.failed')}</FormMessage>}
+        {maybeMade !== null && (
+          <FormMessage reveal kind="warning">
+            {t('operator.codeMaybeMade', { code: maybeMade })}
+          </FormMessage>
+        )}
         {movedFrom !== null && (
           <FormMessage reveal kind="warning">
             {t('operator.codeMoved', { code: movedFrom })}

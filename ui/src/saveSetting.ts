@@ -4,8 +4,9 @@ import type { SettingsCalls } from './parts/SavedSettings';
 /**
  * One key of a company's settings saved by a section of a page that has other sections saving the same record, one
  * after another under one bar: the settings are read again, and it is a conflict only where this key moved from what
- * the section was drawn from (`from`); else the value is laid on the settings as they stand and saved over their
- * version, so what another section has just saved stays. No value takes the key off.
+ * the section was drawn from (`from`) to something else than what is wanted, so that a press again after a lost
+ * answer goes through; else the value is laid on the settings as they stand and saved over their version, so what
+ * another section has just saved stays. No value takes the key off.
  */
 export async function saveSetting<Key extends keyof TenantConfig>(
   calls: { read: () => Promise<ConfigDoc>; save: SettingsCalls['save'] },
@@ -13,16 +14,11 @@ export async function saveSetting<Key extends keyof TenantConfig>(
   from: TenantConfig[Key],
   value: TenantConfig[Key] | undefined,
 ) {
-  const doc = await calls.read();
-  if (!sameValue(doc.config[key], from)) return { kind: 'conflict' as const };
-  const config = { ...doc.config, [key]: value };
-  if (value === undefined) delete config[key];
-  return calls.save(config, doc.version);
+  return saveSettings(calls, [{ key, from, value }]);
 }
 
 /**
- * Several keys of one section in one write, so that none is saved without the others: as `saveSetting`, but a key that
- * holds the wanted value already is no conflict, so that a press again after a lost answer goes through.
+ * Several keys of one section in one write, so that none is saved without the others, by `saveSetting`'s rule for each.
  */
 export async function saveSettings(
   calls: { read: () => Promise<ConfigDoc>; save: SettingsCalls['save'] },
@@ -38,5 +34,6 @@ export async function saveSettings(
     ...doc.config,
     ...Object.fromEntries(changes.map(({ key, value }) => [key, value])),
   };
+  for (const { key, value } of changes) if (value === undefined) delete config[key];
   return calls.save(config, doc.version);
 }

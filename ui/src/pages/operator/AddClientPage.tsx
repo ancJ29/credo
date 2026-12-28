@@ -15,6 +15,10 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
   const [taken, setTaken] = useState(false);
   /** The codes the server refused: they count as held from then on. */
   const [refused, setRefused] = useState<string[]>([]);
+  /** The codes sent with no answer to say what came of them: the company may have been made. */
+  const [unanswered, setUnanswered] = useState<string[]>([]);
+  /** Such a code, found taken at a press after. */
+  const [maybeMade, setMaybeMade] = useState<string | null>(null);
   const status = busy ? 'busy' : taken ? 'taken' : outcome ? 'failed' : 'idle';
   const [made, setMade] = useState<OwnerMessage | null>(null);
   /** Counted up as a company is made, so the form under the message starts empty. */
@@ -47,10 +51,13 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
     ownerPhone: string,
   ) {
     setTaken(false);
+    setMaybeMade(null);
     clear();
     const result = await run(() => api.makeClient(code, name, ownerName, box, file, ownerPhone));
-    if (result === null) return;
+    if (result === null) return setUnanswered((was) => [...was, code]);
     if (result.kind === 'taken') {
+      // not passed over for the next one: a second company would be made of the same press
+      if (unanswered.includes(code)) return setMaybeMade(code);
       setRefused((was) => [...was, code]);
       return setTaken(true);
     }
@@ -65,6 +72,7 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
       password: result.client.password,
     });
     setRefused([]);
+    setUnanswered([]);
     setPhone('');
     setRound((was) => was + 1);
     // This page stays open, so it reads the codes again for the next company.
@@ -79,6 +87,7 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
         boxes={boxes}
         held={[...(clients.data ?? []), ...waiting].map((one) => one.code)}
         refused={refused}
+        maybeMade={maybeMade}
         found={asked.status === 'failed' ? 'failed' : asked.data}
         onPhone={setPhone}
         onSubmit={(...typed) => void submit(...typed)}

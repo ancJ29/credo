@@ -158,6 +158,29 @@ describe('AddClientPage', () => {
     ).toBe('Minh Phát');
   });
 
+  it('a code found taken after a lost answer may be the company just made: said, and no other code is taken up', async () => {
+    const makeClient = vi
+      .fn<Api['makeClient']>()
+      .mockRejectedValueOnce(new ApiError(500))
+      .mockResolvedValue({ kind: 'taken' });
+    page(makeClient);
+    await user.type(screen.getByLabelText(labelled(words.operator.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.operator.ownerPhone)), '0903123456');
+    await user.type(screen.getByLabelText(labelled(words.operator.ownerName)), 'Nguyễn Thị Hoa');
+    const make = () => user.click(screen.getByRole('button', { name: words.operator.make }));
+    await make();
+    await screen.findByText(words.operator.failed);
+    await make();
+    const said = words.operator.codeMaybeMade.replace('{{code}}', 'minh-phat');
+    expect(await screen.findByText(said)).toBeTruthy();
+    await make();
+    expect(makeClient.mock.calls.map(([code]) => code)).toEqual([
+      'minh-phat',
+      'minh-phat',
+      'minh-phat',
+    ]);
+  });
+
   it('A make that fails says nothing was made, and what was typed stays', async () => {
     const { onSignedOut } = page(() => Promise.reject(new ApiError(503)));
     await fillAndMake();
