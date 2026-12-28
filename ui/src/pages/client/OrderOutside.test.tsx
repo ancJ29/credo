@@ -417,6 +417,10 @@ describe('the order page’s "Giao ngoài"', () => {
     box = await otherName();
     await user.type(box, 'Xe nhà');
     await user.click((await sheetOf(label)).getByRole('button', { name: words.parts.done }));
+    // a name typed and not yet used is there to be put right
+    box = await otherName();
+    expect(box.value).toBe('Xe nhà');
+    await user.click((await sheetOf(label)).getByRole('button', { name: words.parts.done }));
     // chosen from the sheet, the name used before is taken whole
     await pickRow(user, label, 'Chành xe');
     expect((await pressBox(label)).textContent).toContain('Chành xe');
@@ -472,6 +476,45 @@ describe('the order page’s "Giao ngoài"', () => {
       second.window.getByRole<HTMLInputElement>('textbox', { name: words.orders.outsideCode })
         .value,
     ).toBe('VN-2');
+  });
+
+  it('sends nothing on Enter in the window that mends with nothing changed, nor on a question closed by Escape, and mends over an order no longer with the carrier', async () => {
+    atWidth('wide');
+    const drawn = openApp(at(free), {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) =>
+        spied.mendCarrier.mockImplementationOnce(async (id, request) => {
+          // a colleague takes it back to a draft, and the hand-over with it
+          await original.reopenOrder(id, { version: request.version });
+          return original.mendCarrier(id, request);
+        }),
+    });
+    await pageTitled(free);
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    await user.type(await carrierName(), 'Bưu điện');
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
+
+    await user.click(await press(words.orders.outsideDone));
+    await question();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(drawn.api.outsideDelivered).not.toHaveBeenCalled();
+
+    await user.click(await press(words.orders.changeCode));
+    const window = within(await screen.findByRole('dialog', { name: words.orders.changeCode }));
+    const code = window.getByRole('textbox', { name: words.orders.outsideCode });
+    await user.type(code, '{Enter}');
+    expect(drawn.api.mendCarrier).not.toHaveBeenCalled();
+    await user.type(code, 'VN-9{Enter}');
+    await user.click(await window.findByRole('button', { name: words.orders.showTheirs }));
+    // theirs is shown: an order not yet handed over, with nothing to mend
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: words.orders.changeCode })).toBeNull(),
+    );
+    expect(screen.queryByRole('button', { name: words.orders.changeCode })).toBeNull();
   });
 
   it('draws a conflict that carries no newer order with nothing to read, in the window as under the row', async () => {
