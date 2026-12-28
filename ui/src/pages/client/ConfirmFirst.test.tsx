@@ -67,9 +67,10 @@ describe('a company that confirms first, on a phone', () => {
     await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // a first give says the note was made, never "again"
-    expect(
-      screen.getByText(words.orders.done.given.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)),
-    ).toBeTruthy();
+    // one sentence, the note's number in it a link
+    expect(screen.getAllByRole('status').map((one) => one.textContent)).toContain(
+      words.orders.done.given.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER),
+    );
     expect(screen.getAllByText('Đã soạn hàng').length).toBeGreaterThan(0);
     expect(await figures(drawn.api)).toEqual([10, quantity]);
 
