@@ -38,7 +38,7 @@ if (typeof window !== 'undefined')
     true,
   );
 
-/** What a wheel says of itself to the sheet: the value it stands on while still turning, else none. */
+/** What a wheel says of itself to the sheet: the value it stands on while the person still turns it, else none. */
 type Turning = { pending: () => number | null };
 
 /** One wheel: the browser's scroll, snapping a row to the middle. `copies` of its values stand one after another so that
@@ -71,6 +71,8 @@ function Wheel({
   const placed = useRef(false);
   const shown = useRef(value);
   const marked = useRef<Element | null>(null);
+  // The row we are taking the wheel to, until it lies there or the person takes it: a scroll of ours chooses nothing.
+  const glide = useRef<number | null>(null);
   // Counted at every rest, so that a wheel resting on a value not kept goes back to the one that is.
   const [rests, setRests] = useState(0);
   const length = values.length;
@@ -89,10 +91,14 @@ function Wheel({
 
   const rest = () => {
     if (touching.current) return;
-    moving.current = false;
     const at = rowAt();
+    // Still on our way: a pause in the glide is no rest.
+    if (glide.current !== null && at !== glide.current) return;
+    glide.current = null;
+    moving.current = false;
     const index = mod(at, length);
     if (copies > 1 && at !== middle + index) {
+      glide.current = middle + index;
       box.current!.scrollTop = (middle + index) * rowHeight();
       mark(middle + index);
     }
@@ -106,7 +112,7 @@ function Wheel({
   });
 
   useImperativeHandle(handle, () => ({
-    pending: () => (moving.current ? values[mod(rowAt(), length)] : null),
+    pending: () => (moving.current && glide.current === null ? values[mod(rowAt(), length)] : null),
   }));
 
   useLayoutEffect(() => {
@@ -126,7 +132,8 @@ function Wheel({
     const top = at * rowHeight();
     mark(at);
     const first = !placed.current;
-    if (Math.abs(el.scrollTop - top) > 1) {
+    if (Math.abs(el.scrollTop - top) > 1 || (glide.current !== null && glide.current !== at)) {
+      glide.current = at;
       if (placed.current && !still && typeof el.scrollTo === 'function')
         el.scrollTo({ top, behavior: 'smooth' });
       else el.scrollTop = top;
@@ -135,7 +142,9 @@ function Wheel({
     // As the sheet opens, a browser that had not laid the wheel out yet is told again, with no glide.
     if (first && typeof requestAnimationFrame === 'function')
       requestAnimationFrame(() => {
-        if (!moving.current && Math.abs(el.scrollTop - top) > 1) el.scrollTop = top;
+        if (moving.current || Math.abs(el.scrollTop - top) <= 1) return;
+        glide.current = at;
+        el.scrollTop = top;
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- moved by the value and by a rest, never by a new list alike
   }, [value, length, rests]);
@@ -155,7 +164,12 @@ function Wheel({
       if (!ends) later();
     };
     const end = () => latest.current.rest();
+    // A finger or a mouse's wheel: the wheel is the person's again, its inertia too.
+    const hand = () => {
+      glide.current = null;
+    };
     const down = () => {
+      hand();
       touching.current = true;
       clearTimeout(timer);
     };
@@ -168,6 +182,8 @@ function Wheel({
       ['scroll', scroll],
       ['scrollend', end],
       ['touchstart', down],
+      ['touchmove', hand],
+      ['wheel', hand],
       ['touchend', up],
       ['touchcancel', up],
     ] as const;
