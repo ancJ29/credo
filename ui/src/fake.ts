@@ -518,7 +518,7 @@ const OWNER_NAME = 'Nguyễn Thị Hoa';
 /** The root as the owner sees herself: a person's name, every right, and her id in the staff's list. */
 const OWNER_ROOT: UserView = { name: OWNER_NAME, root: true, permissions: {}, person: OWNER_ID };
 /** The password every fake sign-in hands out, since none is ever checked. */
-const MADE_PASSWORD = 'Fake-password-1!';
+const MADE_PASSWORD = 'Tbnkhmvrqc!4827';
 /** A staff member's handle is this and their id; the root's is the bare prefix. */
 const STAFF_HANDLE = 'fake.session.';
 
@@ -2628,9 +2628,9 @@ export function createFakeApi({
 
   /** Each sign-in name's wrong tries in a row and when its wait ends, as the back end will keep. */
   const waits = new Map<string, { wrong: number; until: number }>();
-  /** The phones of the companies that signed themselves up and were approved, as digits: each is its
-   * owner's sign-in name. */
-  const ownerPhones = new Set<string>();
+  /** The owner's phone of each company made or approved with one, as digits, by its code: her
+   * sign-in name. */
+  const ownerPhones = new Map<string, string>();
 
   const fake: Api = {
     getConfig: () =>
@@ -2666,9 +2666,9 @@ export function createFakeApi({
         keepShown(code);
         keepStarting(code, waiting.name);
         // The owner signs in by the phone she gave, as the back end keeps it; the fake serves one
-        // company, so any approved company's phone is the demo door's owner.
+        // company, so any made company's phone is the demo door's owner.
         const owner = phoneOfName(waiting.contactPhone);
-        if (owner !== null) ownerPhones.add(owner);
+        if (owner !== null) ownerPhones.set(code, owner);
         waitingSignUps.delete(code);
         return { kind: 'approved' as const, link: clientLinkPath(code), password: MADE_PASSWORD };
       }),
@@ -2719,7 +2719,9 @@ export function createFakeApi({
         // Her phone number is the owner's name: it reads before any code and counts as "root".
         const phone = phoneOfName(typed);
         const entered =
-          (phone !== null && ownerPhones.has(phone) && methodsOf(DEMO_CODE).methods.code) ||
+          (phone !== null &&
+            [...ownerPhones.values()].includes(phone) &&
+            methodsOf(DEMO_CODE).methods.code) ||
           (ownerOn && typed === normaliseSignInName(ownerPerson().code))
             ? DEMO_ROOT_NAME
             : typed;
@@ -5484,6 +5486,7 @@ export function createFakeApi({
         if (!clients.has(code)) throw notFound();
         if (!deleteClientRequestSchema.safeParse(request).success) throw new ApiError(400, true);
         clients.delete(code);
+        ownerPhones.delete(code);
         return { left: 0 };
       }),
 
@@ -5531,7 +5534,21 @@ export function createFakeApi({
         if (!clients.has(code)) throw notFound();
         const parsed = setRootPasswordRequestSchema.safeParse(request);
         if (!parsed.success) throw new ApiError(400, true);
-        return { made: parsed.data.password === null ? MADE_PASSWORD : null };
+        const ownerPhone = ownerPhones.get(code);
+        return {
+          made: parsed.data.password === null ? MADE_PASSWORD : null,
+          ...(ownerPhone === undefined ? {} : { ownerPhone }),
+        };
+      }),
+
+    companiesOfPhone: (phone) =>
+      call('companiesOfPhone', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        const digits = normalisePhone(phone);
+        const companies = [...clients.values()]
+          .filter((client) => ownerPhones.get(client.code) === digits)
+          .map(({ code, name }) => ({ code, name }));
+        return { companies, whole: true };
       }),
 
     operatorBoxes: () =>
@@ -5548,7 +5565,7 @@ export function createFakeApi({
         }));
       }),
 
-    makeClient: (code, name, _ownerName, box, file) =>
+    makeClient: (code, name, _ownerName, box, file, ownerPhone) =>
       call(
         'makeClient',
         () => {
@@ -5556,6 +5573,7 @@ export function createFakeApi({
           const read = file === undefined ? null : readCompanyFile(file);
           if (read?.kind === 'refused') throw new ApiError(400, true);
           if (box !== undefined && box !== HOME_BOX) boxOf.set(code, box);
+          if (ownerPhone !== undefined) ownerPhones.set(code, normalisePhone(ownerPhone));
           clients.set(code, { code, name, madeAt: stamp(), link: clientLinkPath(code) });
           keepMethods(code, STARTING_SIGN_IN_METHODS);
           keepShown(code);

@@ -20,7 +20,7 @@ const PATH = '/operator/clients/hoa-sen/root-password';
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp(PATH, { operator: true, ...options });
 const GOOD = 'Abcdef1!';
-const MADE = 'Fake-password-1!';
+const MADE = 'Tbnkhmvrqc!4827';
 
 const codeBox = () => screen.findByLabelText(labelled(words.operator.rootCodeLabel));
 const setButton = () => screen.getByRole('button', { name: words.operator.rootSet });

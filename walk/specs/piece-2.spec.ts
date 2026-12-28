@@ -455,8 +455,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
     // 3. Added: the sign-in name and a first password, shown once; the password is masked, since the
     // full run's is minted (QA rule 7). Held by bff/src/routes/employees.route.test.ts: "answers 201 with the
-    // first password, and lists the person once, …", and bff/src/calling/password.test.ts: "holds a capital, a
-    // small letter, a digit and one of @$!%*?& in 12 characters, and differs each time".
+    // first password, and lists the person once, …", and bff/src/calling/password.test.ts: "is a capital, nine
+    // small letters, “!” and four digits, no vowel, w or d, and differs each time".
     await press(words.addPerson.submit);
     await expect(title(words.addPerson.madeTitle)).toBeVisible();
     await at('staff-3-added', [page.getByLabel(words.addPerson.firstPassword)]);
@@ -756,11 +756,11 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await page.getByRole('banner').getByRole('button', { name: 'root', exact: true }).click();
     await userMenuRow(page, words.user.signOut).click();
     await typed(words.auth.username, 'hung@minh-phat.example');
-    // The stack types the 12 characters `madePassword` makes (bff/src/calling/password.ts); the fake
+    // The stack types the 15 characters `madePassword` makes (bff/src/calling/password.ts); the fake
     // types 12 as well, so the masked box draws the same dots in both.
     await page
       .getByLabel(exactly(words.auth.password))
-      .fill(company?.people['EMP-0002'] ?? 'Fake-pass-1!');
+      .fill(company?.people['EMP-0002'] ?? 'Tbnkhmvrqc!4827');
     await at('staff-24-email-sign-in');
     await press(words.auth.submit);
     // On a phone he signed out from the staff list, so he lands there, not on his page: his name in the banner proves it.

@@ -187,6 +187,8 @@ import {
   moveClientRoute,
   deleteClientReplySchema,
   rootPasswordRoute,
+  ownerPhoneReplySchema,
+  type OwnerPhoneReply,
   type SetRootPasswordRequest,
   clientFlowReplySchema,
   type PressesDoc,
@@ -1010,6 +1012,13 @@ export function createApi({
       return { ...reply, bffMs: ended - began, checkedAt: ended };
     },
 
+    /** Which companies a phone is the owner's sign-in name of; the number goes in the body. */
+    async companiesOfPhone(phone: string): Promise<OwnerPhoneReply> {
+      const response = await send('POST', ROUTES.operatorOwnerPhone, { phone }, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, ownerPhoneReplySchema);
+    },
+
     /** Every box a company may be put on, with its companies and its free disk. */
     async operatorBoxes(): Promise<BoxItem[]> {
       const response = await send('GET', ROUTES.operatorBoxes, undefined, 'operator');
@@ -1079,14 +1088,16 @@ export function createApi({
       ownerName: string,
       box?: string,
       file?: string,
+      ownerPhone?: string,
     ): Promise<MakeResult> {
-      // a box or a file not chosen is no key of the body
+      // a box, a file or a phone not given is no key of the body
       const body = {
         code,
         name,
         ownerName,
         ...(box === undefined ? {} : { box }),
         ...(file === undefined ? {} : { file }),
+        ...(ownerPhone === undefined ? {} : { ownerPhone }),
       };
       const response = await send('POST', ROUTES.operatorClients, body, 'operator');
       if (response.status === 409) return { kind: 'taken' };

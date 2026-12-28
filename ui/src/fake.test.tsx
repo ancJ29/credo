@@ -80,6 +80,7 @@ import {
   rootPasswordReplySchema,
   addOperatorReplySchema,
   operatorLinkReplySchema,
+  ownerPhoneReplySchema,
   operatorListReplySchema,
   setPasswordReplySchema,
   newestOrdersFirst,
@@ -698,6 +699,7 @@ describe('the fake Api', () => {
     );
     await api.deleteOperator(DEMO_COLLEAGUE_ID, { confirm: CONFIRM });
     checked['deleteOperator'] = true;
+    parses('companiesOfPhone', ownerPhoneReplySchema, await api.companiesOfPhone('0901234567'));
     parses(
       'setRootPassword',
       rootPasswordReplySchema,
@@ -902,6 +904,7 @@ describe('the fake Api', () => {
         'operatorPasskeyRename',
         'operatorServices',
         'operatorBoxes',
+        'companiesOfPhone',
         'operatorMe',
         'getStaffSetup',
         'saveStaffSetup',
@@ -1021,12 +1024,35 @@ describe('the fake Api', () => {
     );
   });
 
+  it('keeps the phone a company is made with: the lookup names the company, a new password answers the number, and a delete forgets it', async () => {
+    const api = fake('', { operator: 'fake.operator' });
+    await api.makeClient('phu-quy', 'Phú Quý', 'An', undefined, undefined, '0901 234 567');
+    await api.makeClient('van-loc', 'Vạn Lộc', 'An', undefined, undefined, '0901234567');
+    await api.makeClient('khong-so', 'Không Số', 'An');
+
+    const both = { companies: expect.any(Array) as unknown, whole: true };
+    expect(await api.companiesOfPhone('0901234567')).toEqual(both);
+    expect((await api.companiesOfPhone('0901234567')).companies).toEqual([
+      { code: 'phu-quy', name: 'Phú Quý' },
+      { code: 'van-loc', name: 'Vạn Lộc' },
+    ]);
+    expect(await api.setRootPassword('phu-quy', { password: null, confirm: CONFIRM })).toEqual({
+      made: 'Tbnkhmvrqc!4827',
+      ownerPhone: '0901234567',
+    });
+    await api.deleteClient('phu-quy', { confirm: CONFIRM });
+    expect((await api.companiesOfPhone('0901234567')).companies).toEqual([
+      { code: 'van-loc', name: 'Vạn Lộc' },
+    ]);
+    expect(await status(fake().companiesOfPhone('0901234567'))).toBe(401);
+  });
+
   it('D: The fake makes the data set’s invented password when none is typed, answers a typed one with none, and refuses as the BFF does', async () => {
     const api = fake('', { operator: 'fake.operator' });
     const typed = 'Abcdef1!';
 
     expect(await api.setRootPassword('hoa-sen', { password: null, confirm: CONFIRM })).toEqual({
-      made: 'Fake-password-1!',
+      made: 'Tbnkhmvrqc!4827',
     });
     expect(await api.setRootPassword('hoa-sen', { password: typed, confirm: CONFIRM })).toEqual({
       made: null,
@@ -1048,7 +1074,7 @@ describe('the fake Api', () => {
       ).toBe(expected);
       expect(
         (await cued.setRootPassword('hoa-sen', { password: null, confirm: CONFIRM })).made,
-      ).toBe('Fake-password-1!');
+      ).toBe('Tbnkhmvrqc!4827');
     }
   });
 
@@ -2432,7 +2458,7 @@ describe('the fake Api’s staff', () => {
     expect(rooted.kind === 'added' && rooted.reply.employee.employee.department?.name).toBe(
       'Văn phòng',
     );
-    expect(rooted.kind === 'added' && rooted.reply.password).toMatch(/^Fake-password/);
+    expect(rooted.kind === 'added' && rooted.reply.password).toMatch(/^Tbnkhmvrqc/);
   });
 
   it('A person who left is switched back on: the flag goes, the version moves, a stale version is a conflict and the record is as it was', async () => {
