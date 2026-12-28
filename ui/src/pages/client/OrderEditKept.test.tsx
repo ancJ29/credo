@@ -66,6 +66,12 @@ describe('a draft’s edit typed at a computer’s width, the page loaded again'
     // "Hủy" keeps it
     await user.click(within(asked).getByRole('button', { name: words.parts.cancel }));
     expect(kv.held.size).toBe(1);
+    // and so does Escape
+    await user.click(screen.getByRole('button', { name: words.orders.letGo }));
+    await screen.findByRole('dialog', {}, SLOW);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), SLOW);
+    expect(kv.held.size).toBe(1);
     await user.click(screen.getByRole('button', { name: words.orders.letGo }));
     const again = await screen.findByRole('dialog', {}, SLOW);
     await user.click(within(again).getByRole('button', { name: words.orders.letGo }));

@@ -354,3 +354,35 @@ describe('the orders’ quick view, codes of today', () => {
     expect(read.api.staffCopy).not.toHaveBeenCalled();
   });
 });
+
+describe('the quick view of an order whose day said has passed, or that was cancelled', () => {
+  it('marks it late where the company counts what it owes, and says a cancelled one’s reason first, with no delivery it never had', async () => {
+    const owed = { ...draft, state: 'confirmed' as const, request: null, deliverOn: '2026-01-05' };
+    const late = openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        listing(owed)(spied);
+        spied.getConfig.mockImplementation(async () => {
+          const doc = await original.getConfig();
+          return { ...doc, config: { ...doc.config, owedLate: true } };
+        });
+      },
+    });
+    await user.click(await numberOf(owed));
+    expect((await sheetOf(owed)).getByText(words.orders.late)).toBeTruthy();
+    late.unmount();
+
+    const stopped = {
+      ...draft,
+      state: 'cancelled' as const,
+      request: null,
+      cancelReason: 'Khách đổi ý',
+    };
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(stopped) });
+    await user.click(await numberOf(stopped));
+    const sheet = await sheetOf(stopped);
+    expect(sheet.getByText('Khách đổi ý')).toBeTruthy();
+    expect(sheet.queryByRole('heading', { name: words.orders.sentTitle })).toBeNull();
+  });
+});
