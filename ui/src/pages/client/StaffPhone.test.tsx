@@ -562,7 +562,7 @@ describe('the staff list on a phone', () => {
     expect(filterButton().textContent).toBe(`${words.staff.filterButton}1`);
   });
 
-  it('draws the people as one list with no group heads, in the list’s order, each row’s line its department then its position, a missing one a placeholder in italic; no code, no phone', async () => {
+  it('draws the people as one list with no group heads, in the list’s order, each row’s line its department then its position, a missing one a placeholder in italic; the code first, no phone', async () => {
     await phone('/staff');
 
     expect(
@@ -580,7 +580,8 @@ describe('the staff list on a phone', () => {
     expect(rows[4]).toContain('Quản lý');
     // the avatar's one letter: the given name's
     expect(rows[4].startsWith('L')).toBe(true);
-    expect(screen.queryByText(/EMP-0001|0903 111 001/)).toBeNull();
+    expect(rows[4].replace(/\s/g, ' ')).toContain('EMP-0001 · Văn phòng');
+    expect(screen.queryByText(/0903 111 001|0903-111-001/)).toBeNull();
     // a person with no department reads the app's words plain (never italic); a missing position draws nothing
     const none = screen.getByText(words.staff.noDepartment);
     expect(none.style.fontStyle).toBe('');

@@ -91,7 +91,7 @@ async function draft(width: Width, { override }: Options = {}) {
       await user.click(await optionNamed(adds(typed)));
     }
   };
-  const nameOnPhone = async (window: ReturnType<typeof within>, typed: string) => {
+  const nameOnPhone = async (window: Awaited<ReturnType<typeof dialogOf>>, typed: string) => {
     if (width !== 'phone') return;
     await user.type(window.getAllByRole('textbox', { name: /^Tên/ })[0], typed);
   };

@@ -62,7 +62,6 @@ const productsOnce = (spied: Spied, original: Api, change: (docs: ProductDoc[]) 
     return read.changed ? { ...read, data: { records: change(read.data.records) } } : read;
   });
 
-/** A customer's page is read first: "Sửa" turns its details into boxes. */
 /** The one card of a record read from 768, waited for. */
 const facts = () =>
   waitFor(() => {
@@ -70,6 +69,7 @@ const facts = () =>
     expect(card).not.toBeNull();
     return within(card!);
   });
+/** A customer's page is read first: "Sửa" turns its details into boxes. */
 const edit = () => userEvent.click(screen.getByRole('button', { name: words.person.edit }));
 /** The customers' add window: its title, with the subject under it, names the dialog. */
 const addWindow = () =>

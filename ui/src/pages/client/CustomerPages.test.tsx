@@ -68,8 +68,6 @@ const byName = (down: boolean) =>
   [...DEMO_CUSTOMERS].sort((a, b) => (down ? inOrder(b.name, a.name) : inOrder(a.name, b.name)));
 
 const sortButton = (name: string) => screen.getByRole('button', { name });
-const section = (title: string) =>
-  within(screen.getByRole('heading', { level: 3, name: title }).closest('section')!);
 /** The one card of a record read from 768. */
 const card = () => within(document.querySelector<HTMLElement>('[data-part="record-facts"]')!);
 /** The customer's delete, on the head's row from 768. */

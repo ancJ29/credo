@@ -401,8 +401,6 @@ describe('the company’s own fields', () => {
   });
 
   describe('The staff setup editor refuses fields it cannot take', () => {
-    const refusedAs = words.setup.ownInvalid;
-
     /** The setup page, opened once; its Save button is looked up once, since a role query walks
      * the whole page's accessibility tree. */
     const openSetup = async () => {
@@ -418,14 +416,8 @@ describe('the company’s own fields', () => {
     const set = (field: HTMLElement, value: string) =>
       fireEvent.change(field, { target: { value } });
 
-    // the alert is read off the DOM: a role query walks the whole page's accessibility tree, and
-    // does it again at every poll
-    const alertText = () =>
-      waitFor(() => {
-        const alert = document.querySelector('[role="alert"]');
-        expect(alert).not.toBeNull();
-        return alert?.textContent ?? '';
-      });
+    // a refusal the boxes can say is said under its box; the words are read, not the page's roles
+    const said = async (word: string) => expect(await screen.findByText(word)).toBeTruthy();
 
     /** A new field with its key and both names filled in. */
     const addNamedField = async (key: string) => {
@@ -440,7 +432,7 @@ describe('the company’s own fields', () => {
       // both names are given, so the missing key is the one thing wrong
       await addNamedField('');
       await save();
-      expect(await alertText()).toContain(refusedAs);
+      await said(words.setup.ownKeyMissing);
       expect(api.saveStaffSetup).not.toHaveBeenCalled();
     });
 
@@ -448,7 +440,7 @@ describe('the company’s own fields', () => {
       const { api, save } = await openSetup();
       await addNamedField('plate');
       await save();
-      expect(await alertText()).toContain(refusedAs);
+      await said(words.setup.ownKeyTwice);
       expect(api.saveStaffSetup).not.toHaveBeenCalled();
     });
 
@@ -457,7 +449,7 @@ describe('the company’s own fields', () => {
       await addNamedField('colour');
       await choose(user, lastBox(words.setup.ownKind), words.setup.ownKindChoice);
       await save();
-      expect(await alertText()).toContain(refusedAs);
+      await said(words.setup.ownOptionNone);
       await user.click(screen.getAllByText(words.setup.ownOptionAdd).at(-1) as HTMLElement);
       expect(screen.queryByLabelText(/option code/i)).toBeNull();
       set(lastOf(words.setup.ownOptionVi), 'Đỏ');
@@ -504,7 +496,7 @@ describe('the company’s own fields', () => {
       await user.click(screen.getByRole('button', { name: edit(name) }));
       await user.click(screen.getByRole('button', { name: `${words.setup.remove} ${key}` }));
     }
-    expect(screen.getAllByText(words.setup.none).length).toBeGreaterThan(0);
+    expect(screen.getByText(words.setup.emptyFields)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.settings.savedMark);
     expect((await api.getStaffSetup()).setup.customFields).toEqual([]);
@@ -560,7 +552,7 @@ describe('the numbering', () => {
       screen.queryByText(words.setup.numberingExample.replace('{{code}}', 'EMP-0001')),
     ).toBeNull();
     await user.click(screen.getByRole('button', { name: words.settings.save }));
-    expect((await screen.findByRole('alert')).textContent).toContain(words.setup.numberingInvalid);
+    expect(await screen.findByText(words.setup.digitsBad)).toBeTruthy();
     expect(api.saveStaffSetup).not.toHaveBeenCalled();
 
     await user.clear(screen.getByLabelText(words.setup.numberingDigits));
@@ -829,7 +821,7 @@ describe('a photo', () => {
     await camera();
     const photo = await dialog();
 
-    expect(photo.getByText(words.person.photoSmall)).toBeTruthy();
+    expect(photo.getByRole('group', { name: words.person.photoSmall })).toBeTruthy();
     expect(document.querySelectorAll('[role=dialog] svg.tabler-icon-user')).toHaveLength(2);
   });
 
@@ -850,8 +842,8 @@ describe('a photo', () => {
     await waitFor(() =>
       expect(photo.getAllByRole('img', { name: 'Trần Văn Hùng' })).toHaveLength(2),
     );
-    expect(photo.getByText(words.person.photoLarge)).toBeTruthy();
-    expect(photo.getByText(words.person.photoSmall)).toBeTruthy();
+    expect(photo.getByRole('group', { name: words.person.photoLarge })).toBeTruthy();
+    expect(photo.getByRole('group', { name: words.person.photoSmall })).toBeTruthy();
     expect(api.savePhoto).not.toHaveBeenCalled();
     await user.click(photo.getByRole('button', { name: words.person.photoSave }));
 
@@ -1012,7 +1004,9 @@ describe('search and filters', () => {
     // nothing matches: the list says so, and a field not shown in the list is not searched
     await user.clear(search);
     await enter(search, '51C-123.45');
-    expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
+    expect(
+      await screen.findByText(words.staff.noMatchSearch.replace('{{q}}', '51C-123.45')),
+    ).toBeTruthy();
   });
 
   it('Search reads the language shown: a choice’s Vietnamese name finds it, and đ is d', async () => {
@@ -1708,11 +1702,8 @@ describe('the list and its address', () => {
     appAt(`/staff?f=${encodeState({ q: 'lan' })}`);
     await openFromList('Nguyễn Thị Lan');
     await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
-    const zone = (
-      await screen.findByRole('heading', { level: 3, name: words.parts.dangerZone })
-    ).closest('section')!;
-
-    await user.click(within(zone).getByRole('button', { name: words.person.delete }));
+    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
+    await user.click(await screen.findByRole('menuitem', { name: words.person.delete }));
     const dialog = within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText(words.person.deleteCodeLabel), 'EMP-0001');
     await user.click(dialog.getByRole('button', { name: words.person.delete }));
@@ -1798,7 +1789,7 @@ describe('a person’s short name and personal information', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await user.type(screen.getByRole('textbox', { name: words.staff.search }), TUNG);
-    expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
+    expect(await screen.findByText(words.staff.noMatchSearch.replace('{{q}}', TUNG))).toBeTruthy();
     // nothing has replaced the copy the page was given
     expect(api.checkCopies).not.toHaveBeenCalled();
   });
