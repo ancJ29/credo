@@ -10,6 +10,7 @@ import type { Api } from '../../api';
 import { dayOf, minuteOf } from '../../day';
 import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -149,7 +150,8 @@ describe('a note the office marked delivered', () => {
         ),
     });
 
-    const link = await screen.findByRole('link', { name: MARKED.name });
+    // late under a run that measures coverage
+    const link = await screen.findByRole('link', { name: MARKED.name }, SLOW);
     expect(link.getAttribute('href')).toBe(`/staff/${delivered.driver.id}`);
     expect(link.parentElement!.textContent).toBe(said);
   });

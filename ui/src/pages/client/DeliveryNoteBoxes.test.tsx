@@ -28,8 +28,6 @@ const statusBox = () => document.querySelector<HTMLElement>('[data-part="status-
 const REASON = 'Customer away';
 /** A number written with its hyphens non-breaking, as the box writes it. */
 const whole = (text: string) => text.replaceAll('-', '\u2011');
-const money = (amount: number) =>
-  words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(amount));
 
 beforeEach(hideByWidthNow);
 
@@ -304,11 +302,7 @@ describe('a waiting delivery note’s parts', () => {
       .slice(1)
       .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
     expect(cells).toEqual(
-      waiting.lines.map((line) => [
-        `${line.code} · ${line.name}`,
-        line.unit,
-        count(line.quantity),
-      ]),
+      waiting.lines.map((line) => [`${line.code} · ${line.name}`, line.unit, count(line.quantity)]),
     );
   });
 });

@@ -52,14 +52,14 @@ describe('the one act of a delivery note’s head', () => {
 describe('the notes in a delivery note’s information', () => {
   it('are the customer’s card and then the page’s memo, and no note of the order', () => {
     draw(
-        <NoteInfo
-          day={waiting.day}
-          driver={{ name: waiting.driver.name }}
-          customer={<span>card</span>}
-          driverNote={<span>memo</span>}
-          total={undefined}
-          collects
-        />,
+      <NoteInfo
+        day={waiting.day}
+        driver={{ name: waiting.driver.name }}
+        customer={<span>card</span>}
+        driverNote={<span>memo</span>}
+        total={undefined}
+        collects
+      />,
     );
 
     expect(screen.getByText('card').nextElementSibling).toBe(screen.getByText('memo'));

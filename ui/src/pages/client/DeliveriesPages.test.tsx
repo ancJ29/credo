@@ -312,9 +312,7 @@ describe('a delivery request opened', () => {
       as: LAN,
     });
     expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
-    expect(wayBack()!.getAttribute('href')).toBe(
-      '/deliveries',
-    );
+    expect(wayBack()!.getAttribute('href')).toBe('/deliveries');
     // an id that says no day names no list: it is not there, and no day's list was read for it
     document.body.innerHTML = '';
     const none = openApp(`/deliveries/${demoId(999)}`, { as: LAN });
@@ -424,9 +422,7 @@ describe('a delivery request opened on a PC', () => {
     expect(
       await heading(words.orders.requestTitle.replace('{{number}}', waiting.number)),
     ).toBeTruthy();
-    expect(wayBack()!.getAttribute('href')).toBe(
-      deliveriesAddress(waiting.day),
-    );
+    expect(wayBack()!.getAttribute('href')).toBe(deliveriesAddress(waiting.day));
     expect(screen.queryByRole('button', { name: words.orders.customer })).toBeNull();
   });
 });
@@ -597,9 +593,7 @@ describe('cancelling a request', () => {
       await screen.findByRole('combobox', { name: words.orders.driver }),
       named('Võ Thanh Tùng'),
     );
-    await userEvent.click(
-      within(give).getByRole('button', { name: words.orders.sendAgainSubmit }),
-    );
+    await userEvent.click(within(give).getByRole('button', { name: words.orders.sendAgainSubmit }));
     const number = DEMO_NEXT_REQUEST_NUMBER;
     expect((await screen.findByRole('status')).textContent).toBe(
       words.orders.done.sent.replace('{{number}}', number),
@@ -906,9 +900,7 @@ describe('a waiting delivery’s day changed on its own page', () => {
     await openWindow();
     // a phone's box is pressed, never typed: its sheet holds the quick days
     await userEvent.click(await moveBox());
-    await userEvent.click(
-      await screen.findByRole('button', { name: words.fields.presetTomorrow }),
-    );
+    await userEvent.click(await screen.findByRole('button', { name: words.fields.presetTomorrow }));
     expect((await saveButton()).hasAttribute('disabled')).toBe(false);
   });
 
@@ -1203,9 +1195,7 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     await heading(requestTitle(waiting.number));
     await userEvent.click(await screen.findByRole('button', { name: 'Drop the request' }));
     const dialog = within(await screen.findByRole('dialog'));
-    expect(
-      dialog.getByRole('button', { name: 'Drop the request' }),
-    ).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Drop the request' })).toBeTruthy();
     expect(dialog.getByText(`${waiting.number} · ${waiting.customer.name}`)).toBeTruthy();
   });
 });
