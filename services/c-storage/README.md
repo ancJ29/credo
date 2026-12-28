@@ -6,7 +6,7 @@ so is in [the memo](docs/memo/c-storage.md).
 
 ## Try it in 10 minutes
 
-You need Go 1.26 (the `toolchain` line in `go.mod` fetches it) and Bruno CLI 4.2.0 (`npm install -g @usebruno/cli@4.2.0`, then `bru --version`).
+You need Go 1.26 (the `toolchain` line in `go.mod` fetches it) and Bruno CLI 4.2.0 (`npm install -g --ignore-scripts @usebruno/cli@4.2.0`, then `bru --version`).
 
 **The whole check, one command**, from this directory. It builds the server, starts it on a fresh
 database, runs the [Bruno collection](bruno) against it, checks the process's exits (a bad

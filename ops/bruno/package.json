@@ -1,0 +1,8 @@
+{
+  "name": "credo-bruno-cli",
+  "private": true,
+  "description": "The Bruno CLI the GitHub jobs install, its whole tree pinned by package-lock.json (ops/bruno-install.sh).",
+  "dependencies": {
+    "@usebruno/cli": "4.2.0"
+  }
+}
