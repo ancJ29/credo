@@ -9,6 +9,11 @@
 #   bash walk/run.sh --gh-shard <folder> <k>            the build once and the shards' plan, one shard's passes, and the
 #   bash walk/run.sh --gh-join <folder> [--write]       verdict (below, "THE DAY'S WALK ON GITHUB")
 #
+# THE PICTURES ARE NOT IN GIT: git holds one list of them, walk/pictures.sha256 (a line a base picture: its sum, two spaces, its
+# path), and each is one object of a private bucket, named by its sum (scripts/src/pictures.ts). On GitHub the shards compare sums
+# and read the list alone; the last job fetches the pictures to their paths before the count, which refuses to start unless every
+# line of the list has its file. A checkout on this Mac holds none.
+#
 # THE BASES ARE GITHUB'S, NOT THIS MAC'S: a base picture is named <screen>-<language>-<width><the table's seventh column>-linux.png
 # (BASES_OS, below), taken on GitHub's runners and written only by a green run there (--gh-join --write). On a machine that is not
 # that platform the verdict (no mode), --write and --steady refuse at once, exit 2: "== refused: the bases are linux's (GitHub's
@@ -28,9 +33,10 @@
 #             numbers as one JSON list (also <folder>/shards.json) for the workflow's matrix. <folder>/walks.txt names the walks.
 #   --gh-shard <folder> <k>  shard k's jobs in order, one at a time, each as the Mac's pass_of runs one (the stack or the fake from
 #             <folder>/build, then --inside); writes results-<k>.txt and pictures-<k>.tsv (each picture with its SHA-256 and whether it
-#             is kept or removed), removes each picture whose bytes equal its base's (the Mac's rule: byte-equal pictures are not
+#             is kept or removed), removes each picture whose SHA-256 is its base's in the list (byte-equal pictures are not
 #             sent), prints the runner's processor and image, and exits 1 when a pass is red.
-#   --gh-join <folder> [--write]  joins every shard's results, puts back each removed picture from the checkout's base of the same
+#   --gh-join <folder> [--write]  refuses unless every line of walk/pictures.sha256 has its file in the checkout (the workflow
+#             fetches them first), joins every shard's results, puts back each removed picture from that base of the same
 #             name and SHA-256, and runs steps 4 to 6 for every walk as the Mac does (each pass's tests; fake to full-1; full-1 to
 #             full-2; full-1 to the bases with --moved all; the raw count; the verdict as printed below). The moved pictures of each red
 #             comparison, both sides, at most 12 a comparison, go into <folder>/moved. With --write each green walk's bases are written
@@ -98,7 +104,7 @@
 #             no walk or more than one, with --write, --bytes or --steady, and when the pattern matches no test of the walk
 #             (--checks lists the titles). It writes no base and no record. The log's name ends in -only.
 #   --bytes   no browser, no stack: each walk's full-1 pictures in a finished run's folder (the line "pictures and
-#             results in" of run 1) against the committed bases, byte for byte; any byte off, or a name on one
+#             results in" of run 1) against the sums of the committed list; any byte off, or a name on one
 #             side only, is red. Alone: not with --write, --moved or --checks.
 #
 # BUILT ONCE: after the strays, `pnpm walk-build` builds the stack (c-storage, the audit service, the UI), the same stack with
@@ -320,6 +326,47 @@ gh_on_runner() { # <mode>
 }
 sha256_of() { # <file>
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+# The committed list of the walks' base pictures (the header's "THE PICTURES ARE NOT IN GIT").
+pictures_list="$tree/walk/pictures.sha256"
+base_sum() { # <base's path from the root>: its sum in the list, empty when the list does not name it
+  awk -v p="$1" 'substr($0, 67) == p { print substr($0, 1, 64); exit }' "$pictures_list"
+}
+# --bytes: a walk's pictures in a run's folder against the sums of its bases in the list, by name; the text of a comparison
+# (its first line, a line a picture that differs, "result: …"), exit 1 when anything differs
+bytes_against_list() { # <walk> <folder of pictures> <label>
+  local here f
+  here="$(for f in "$2"/*.png; do
+    [ -e "$f" ] || continue
+    printf '%s\t%s\n' "$(basename "$f")" "$(sha256_of "$f")"
+  done)"
+  printf '%s\n' "$here" | awk -F'\t' -v dir="$(walk_field "$1" 6)/" -v end="$(walk_suffix "$1").png" -v label="$3" '
+    FILENAME != "-" {
+      path = substr($0, 67)
+      if (index(path, dir) == 1 && substr(path, length(path) - length(end) + 1) == end) {
+        name = substr(path, length(dir) + 1)
+        want[substr(name, 1, length(name) - length(end)) ".png"] = substr($0, 1, 64)
+      }
+      next
+    }
+    $1 == "" { next }
+    $1 in want {
+      pairs++
+      if (want[$1] != $2) { moved++; lines = lines "  moved " $1 ": bytes differ\n" }
+      delete want[$1]
+      next
+    }
+    { new++; lines = lines "  only in the left: " $1 "\n" }
+    END {
+      for (name in want) { lacking++; lines = lines "  only in the right: " name "\n" }
+      if (pairs + new + lacking == 0) lines = "  no pictures to compare\n"
+      printf "compare %s: %d pictures, %d moved, %d new, %d without a counterpart, 0 unreadable\n", label, pairs, moved, new, lacking
+      printf "%s", lines
+      red = moved + new + lacking > 0 || pairs == 0
+      print red ? "result: red: the bytes differ from the list" : "result: green"
+      exit red
+    }
+  ' "$pictures_list" -
 }
 # gh_toolchain <node|pw|browser>: node and pnpm (Node from .node-version, which setup-node installs, not the Mac's nvm pin); pw adds
 # Playwright's version; browser adds its Chromium and headless shell.
@@ -562,6 +609,7 @@ gh_shard() {
   folder="$(cd "$folder" && pwd)"
   case "$k" in *[!0-9]* | "") gh_refuse "the shard number is '$k'" ;; esac
   [ -f "$folder/shards/$k.txt" ] || gh_refuse "no shard $k in $folder/shards"
+  [ -s "$pictures_list" ] || gh_refuse "no walk/pictures.sha256: a shard compares each picture with its base's sum there"
   gh_toolchain browser
   local rd="$folder/shard-$k" jobs_n n=0 phase walk pat built stamp red="" demo_build
   mkdir -p "$rd/out" "$rd/pw" || gh_refuse "cannot make $rd"
@@ -593,16 +641,17 @@ gh_shard() {
   done <"$folder/shards/$k.txt"
   cp "$rd/results.txt" "$folder/results-$k.txt"
   # every picture with its SHA-256; the pictures equal to their bases leave the folder, the moved and new ones stay
-  local tsv="$folder/pictures-$k.tsv" picture name base state kept=0 gone=0
+  local tsv="$folder/pictures-$k.tsv" picture name base sum state kept=0 gone=0
   : >"$tsv"
   while IFS=$'\t' read -r phase walk; do
     for picture in "$folder/$phase/$walk"/*.png; do
       [ -e "$picture" ] || continue
       name="$(basename "$picture")"
-      base="$tree/$(walk_field "$walk" 6)/${name%.png}$(walk_suffix "$walk").png"
+      base="$(walk_field "$walk" 6)/${name%.png}$(walk_suffix "$walk").png"
+      sum="$(sha256_of "$picture")"
       state=kept
-      if [ -f "$base" ] && [ "$(sha256_of "$base")" = "$(sha256_of "$picture")" ]; then state=removed; fi
-      printf '%s\t%s\t%s\t%s\t%s\n' "$phase" "$walk" "$name" "$(sha256_of "$picture")" "$state" >>"$tsv"
+      if [ "$(base_sum "$base")" = "$sum" ]; then state=removed; fi
+      printf '%s\t%s\t%s\t%s\t%s\n' "$phase" "$walk" "$name" "$sum" "$state" >>"$tsv"
       if [ "$state" = removed ]; then
         rm -f "$picture"
         gone=$((gone + 1))
@@ -653,6 +702,16 @@ gh_join() {
     walk_names | grep -qx "$w" || gh_refuse "walks.txt names an unknown walk '$w'"
     walks+=("$w")
   done <"$folder/walks.txt"
+  # Before the count: every base the list names must be here, or its picture would read as new and pass.
+  [ -s "$pictures_list" ] || gh_refuse "no walk/pictures.sha256: the count has no list of its bases"
+  local line lacking=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -f "$tree/${line:66}" ] && [ -r "$tree/${line:66}" ] || lacking+="${line:66}"$'\n'
+  done <"$pictures_list"
+  if [ -n "$lacking" ]; then
+    printf '%s' "$lacking" | sed 's/^/== missing: /'
+    gh_refuse "$(printf '%s' "$lacking" | wc -l | tr -d ' ') of walk/pictures.sha256's pictures are not here: they are fetched first (pictures fetch)"
+  fi
   echo "== 3/6 the passes joined (elapsed $(elapsed))"
   : >"$results"
   : >"$folder/raw.txt"
@@ -1064,6 +1123,7 @@ main() {
     dirty_b="$(git -C "$tree" status --porcelain 2>&1)" || refuse "git status failed: $dirty_b"
     [ -z "$dirty_b" ] || refuse "the worktree is not clean: $(printf '%s\n' "$dirty_b" | head -5 | tr '\n' ';')"
     [ -d "$bytes_from" ] || refuse "$bytes_from is not a folder"
+    [ -s "$pictures_list" ] || refuse "no walk/pictures.sha256: --bytes reads the bases' sums there"
     for tool_name in node git; do
       command -v "$tool_name" >/dev/null 2>&1 || refuse "$tool_name is not installed"
     done
@@ -1073,19 +1133,11 @@ main() {
     done
     echo "  $(git -C "$tree" rev-parse --abbrev-ref HEAD) at $sha, clean; reading $bytes_from"
     mkdir -p "$run" || finish "red: cannot make $run" 1
-    echo "  views of the bases in $run"
-    echo "== 2/2 the bytes of run 1's pictures against the bases (elapsed $(elapsed))"
-    local bw bsuffix bview bbase bout brc
+    echo "== 2/2 the bytes of run 1's pictures against the list's sums (elapsed $(elapsed))"
+    local bw bout brc
     for bw in "${walks[@]}"; do
-      bsuffix="$(walk_suffix "$bw")"
-      bview="$run/bytes/$bw"
-      mkdir -p "$bview"
-      for bbase in "$tree/$(walk_field "$bw" 6)"/*.png; do
-        [ -e "$bbase" ] || continue
-        cp "$bbase" "$bview/$(basename "$bbase" "$bsuffix.png").png"
-      done
       compare_stamp "run 1 to the bases: $bw"
-      bout="$(tool compare "run 1 to the bases: $bw" "$bytes_from/full-1/$bw" "$bview" --bytes)"
+      bout="$(bytes_against_list "$bw" "$bytes_from/full-1/$bw" "run 1 to the bases: $bw")"
       brc=$?
       echo "$bout"
       verdicts+=("$(printf '%s\n' "$bout" | sed -n 1p | sed 's/^compare //'): $(printf '%s\n' "$bout" | tail -1)")

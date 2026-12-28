@@ -1,5 +1,6 @@
 // What the walk-run.*.test.ts files share: walk/run.sh in a made-up repository, the stand-ins it reads, and how a case runs it.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
@@ -64,6 +65,25 @@ function picture(moved: boolean) {
     chunk('IDAT', deflateSync(Buffer.concat(rows))),
     chunk('IEND', new Uint8Array()),
   ]);
+}
+/** The tree's list of its base pictures, as GitHub's run writes it: walk/pictures.sha256, committed. */
+export function listPictures(tree: string) {
+  const lines = execFileSync('find', ['walk/specs', '-name', '*.png'], {
+    cwd: tree,
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter(Boolean)
+    .sort()
+    .map(
+      (path) =>
+        `${createHash('sha256')
+          .update(readFileSync(join(tree, path)))
+          .digest('hex')}  ${path}\n`,
+    );
+  writeFileSync(join(tree, 'walk/pictures.sha256'), lines.join(''));
+  git(tree, 'add', 'walk/pictures.sha256');
+  git(tree, 'commit', '-q', '--allow-empty', '-m', 'the list');
 }
 /** Registers the stand-ins before the file's cases and removes them after: call once at the top of each walk-run test file. */
 export function useStandIns() {
