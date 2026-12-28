@@ -228,7 +228,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
       >
         {closed || (held && detail === DAY_CLOSED)
           ? t('myDeliveries.photoClosed')
-          : (failedWhy ?? '')}
+          : (failedWhy ?? t('myDeliveries.unsentAgain'))}
       </FormMessage>
     ) : null;
 

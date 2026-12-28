@@ -1039,8 +1039,11 @@ describe('Delivered, when it goes wrong', () => {
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
     expect(await screen.findByText(words.orders.state.cancelled)).toBeTruthy();
-    // the photo never went: it is still held, said so, with its own press to send it
-    expect(screen.getByText(words.myDeliveries.notSent.replace('{{count}}', '1'))).toBeTruthy();
+    // the photo never went: it is still held, said so, with its own press to send it, named under the title
+    expect(
+      screen.getByText(words.myDeliveries.notSent.replace('{{count}}', '1')).closest('[role=alert]')!
+        .textContent,
+    ).toBe(words.myDeliveries.notSent.replace('{{count}}', '1') + words.myDeliveries.unsentAgain);
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAltAny })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.myDeliveries.resend })).toBeTruthy();
     expect(drawn.api.putPhoto).not.toHaveBeenCalled();
@@ -1048,6 +1051,8 @@ describe('Delivered, when it goes wrong', () => {
   });
 
   it('A request sent, the page left and opened again with the read held back, shows it delivered', async () => {
+    // a tablet: the list's panel there leads to the page
+    atWidth('rows');
     const drawn = openApp('/my-deliveries', { as: TUNG });
     const openFromTheList = async () => {
       await cardsOn();

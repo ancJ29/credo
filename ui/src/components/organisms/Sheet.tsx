@@ -64,7 +64,8 @@ export function Sheet({
   line?: ReactNode;
   acts: SheetAct[];
   sections: SheetSection[];
-  foot: SheetFoot;
+  /** Left out where there is no page to go to and no act: no foot is drawn. */
+  foot?: SheetFoot;
 }) {
   const { t } = useTranslation();
   const [node, watch] = useState<HTMLSpanElement | null>(null);
@@ -180,26 +181,28 @@ export function Sheet({
               ))}
             </Stack>
           </Drawer.Body>
-          <div className={classes.foot}>
-            <Group justify="space-between" wrap="nowrap">
-              {foot.start ? (
-                <Button
-                  variant="subtle"
-                  size="sm"
-                  color={foot.start.danger ? TONES.danger : undefined}
-                  fw={WEIGHTS.emphasis}
-                  onClick={foot.start.onClick}
-                >
-                  {foot.start.label}
-                </Button>
-              ) : (
-                <span />
-              )}
-              <ActionButton meaning="main" onClick={foot.main.onClick}>
-                {foot.main.label}
-              </ActionButton>
-            </Group>
-          </div>
+          {foot && (
+            <div className={classes.foot}>
+              <Group justify="space-between" wrap="nowrap">
+                {foot.start ? (
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    color={foot.start.danger ? TONES.danger : undefined}
+                    fw={WEIGHTS.emphasis}
+                    onClick={foot.start.onClick}
+                  >
+                    {foot.start.label}
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <ActionButton meaning="main" onClick={foot.main.onClick}>
+                  {foot.main.label}
+                </ActionButton>
+              </Group>
+            </div>
+          )}
         </Drawer.Content>
       </Drawer.Root>
     </>

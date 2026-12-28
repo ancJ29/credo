@@ -15,8 +15,9 @@ import { type NoteFields, noteSources } from './NoteOwn';
 import { ownHeld } from './RecordOwn';
 import { customerPathFor, orderPathFor, productPathFor, staffPathFor } from './personPaths';
 import { toCollectShown } from '../number';
+import { useWide } from '../useWide';
 
-/** A delivery's quick view over a list of deliveries, drawn from the request the list already holds, with no call of its own: its number, its state's badge, the customer and the day, no act, the driver, the order it was made from and for a delivered one the time, the customer's code as it is today, phone and address as the delivery itself kept them, the map under the address (a phone the page fills from the customer's record is the page's), the goods as rows with the money to collect last, and at its foot the full page. For the driver's own list (`own`) a waiting delivery's foot is "Open to deliver", which leads to the page where the photo and the press are. Its photo and its way to the order stay on the page. */
+/** A delivery's quick view over a list of deliveries, drawn from the request the list already holds, with no call of its own: its number, its state's badge, the customer and the day, no act, the driver, the order it was made from and for a delivered one the time, the customer's code as it is today, phone and address as the delivery itself kept them, the map under the address (a phone the page fills from the customer's record is the page's), the goods as rows with the money to collect last, and at its foot the full page (on a PC the driver's own has no foot: that page is not for a PC). For the driver's own list (`own`) a waiting delivery's foot is "Open to deliver", which leads to the page where the photo and the press are. Its photo and its way to the order stay on the page. */
 export function DeliverySheet({
   request,
   word,
@@ -50,6 +51,8 @@ export function DeliverySheet({
   onOpen: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  // The driver's page is a phone's and a tablet's (its route's `phoneOnly`, the same `lg` break): a PC is offered no way to it.
+  const refused = useWide() && own === true;
   const language = i18n.language as Language;
   const { customer, deliveredAt } = request;
   /** A field's value: the words, or with a page to go to their link, which closes the view. */
@@ -135,12 +138,17 @@ export function DeliverySheet({
           ),
         },
       ]}
-      foot={{
-        main: {
-          label: own && request.state === 'waiting' ? t('myDeliveries.open') : t('parts.openPage'),
-          onClick: onOpen,
-        },
-      }}
+      {...(refused
+        ? {}
+        : {
+            foot: {
+              main: {
+                label:
+                  own && request.state === 'waiting' ? t('myDeliveries.open') : t('parts.openPage'),
+                onClick: onOpen,
+              },
+            },
+          })}
     />
   );
 }
