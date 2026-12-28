@@ -355,7 +355,15 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('main').getByText(words.orders.state.cancelled, { exact: true }),
   ).toBeVisible();
-  await at('driver-6-cancelled');
+  // The photo reached the note before the send was refused: the note draws it with its line, and the press takes another. Waited for, so the picture is never of the note still reading its photos; both masked as on screen 4.
+  const sent = page.getByRole('img', { name: words.orders.proofAltAny });
+  await expect(sent).toHaveJSProperty('complete', true);
+  await expect(caption()).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: words.myDeliveries.addPhoto, exact: true }),
+  ).toBeVisible();
+  await steadyLine(caption(), [words.orders.proofTaken, words.orders.proofTakenFile]);
+  await at('driver-6-cancelled', [caption(), sent]);
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {

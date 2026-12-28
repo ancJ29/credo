@@ -1,10 +1,24 @@
-import { within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { drawInFrame } from '../../../tests/frame';
+import { draw } from '../../../tests/render';
 import { BottomBar } from './BottomBar';
 
 /** The bar's own variable that holds its presses to the page's content column. */
 const COLUMN = '--bar-column';
+
+/** A bar whose note comes at a press, as a send that failed brings one. */
+function Noted() {
+  const [failed, setFailed] = useState(false);
+  return (
+    <BottomBar note={failed ? <p>Not sent</p> : undefined}>
+      <button type="button" onClick={() => setFailed(true)}>
+        Send
+      </button>
+    </BottomBar>
+  );
+}
 
 describe('BottomBar', () => {
   it('holds its presses to the content column at a PC when it is given one', () => {
@@ -44,5 +58,44 @@ describe('BottomBar', () => {
     expect(bar.style.getPropertyValue(COLUMN)).toBe('');
     expect(bar.className).not.toContain('held');
     leave();
+  });
+
+  it('has the room for its note as soon as the note is drawn, and follows a height that changes by itself', () => {
+    let noteHeight = 100;
+    let tell = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(measure: () => void) {
+          tell = measure;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    // jsdom lays nothing out: the bar is 90 tall, its note as tall as said
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const height =
+          this.dataset.testid === 'bottom-bar'
+            ? 90
+            : this.textContent === 'Not sent'
+              ? noteHeight
+              : 0;
+        return { height } as DOMRect;
+      });
+    draw(<Noted />);
+    const room = () =>
+      (screen.getByTestId('bottom-bar').previousElementSibling as HTMLElement).style.height;
+    expect(room()).toBe('90px');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(room()).toBe('190px');
+    noteHeight = 120;
+    act(() => tell());
+    expect(room()).toBe('210px');
+    rect.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

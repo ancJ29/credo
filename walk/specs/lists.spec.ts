@@ -407,6 +407,10 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     addWindow().getByText(words.lists.customers.codeTaken, { exact: true }),
   ).toBeVisible();
+  // The refused box takes the focus, which scrolls the window only where the box was out of sight, so where the window stands hangs on where the typing left it: the box is put in its middle, its line under it, before the picture.
+  await page
+    .getByRole('textbox', { name: exactly(words.lists.columns.code) })
+    .evaluate((box) => box.scrollIntoView({ block: 'center' }));
   await at('lists-19-code-taken');
 
   // 20. Adding a product: a window over the list, the name, price and unit to type in, the code, the stock switch (on, as an
