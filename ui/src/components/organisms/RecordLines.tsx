@@ -27,9 +27,10 @@ export function RecordLines({
   prices?: boolean;
   totalShown?: boolean;
   unitUnder?: boolean;
-  /** The phone's list stands under a line already (a tab's), so it draws none of its own above its first row. */
+  /** The phone's list stands under a tab's line and is read as a delivery note's goods are (`LineRows`): inside the page's
+   * edges, a line between rows alone, the amounts bold. */
   underLine?: boolean;
-  /** The names bold: a list of an order being edited. */
+  /** The names bold: an order's goods, read on a phone or being edited. */
   strong?: boolean;
   /** The press that draws the next lines of a long record, under the rows and over the total. */
   more?: ReactNode;
@@ -174,7 +175,11 @@ export function RecordLines({
             )}
           </div>
           <div className={classes.end}>
-            {prices && <Text className={classes.sum}>{sum}</Text>}
+            {prices && (
+              <Text {...(underLine ? TYPE.bodyStrong : {})} className={classes.sum}>
+                {sum}
+              </Text>
+            )}
             {atEnd(open) && <Act act={atEnd(open)!} />}
             {act && <Act act={act} />}
           </div>

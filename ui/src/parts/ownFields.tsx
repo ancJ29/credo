@@ -1,5 +1,5 @@
 import { type CustomField, type Language, WORDS_MAX, wordsOf } from '@credo/shared';
-import { MultiSelect, Select, TagsInput, TextInput } from '@mantine/core';
+import { TagsInput, TextInput } from '@mantine/core';
 import { IconBuilding } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { DetailField } from '../components/molecules/DetailField';
@@ -11,6 +11,7 @@ import { ownValueShown } from '../ownValue';
 import { DayBox } from './DayBox';
 import { FieldPair } from './DetailCards';
 import { NothingYet } from './NothingYet';
+import { PickBox, PicksBox } from './PickBox';
 
 /** The company's own columns share what the fixed ones leave of the narrowest PC's table (1200 px, the side menu open: about 920), and never go under this. */
 const OWN_ROOM = 200;
@@ -38,7 +39,7 @@ export function OwnFieldInput({ field, value: given, refused, readOnly, newer, o
   const error = refused ? t(INVALID[field.kind]) : undefined;
   if (field.kind === 'choice') {
     return (
-      <Select
+      <PickBox
         label={label}
         searchable
         value={value}
@@ -67,7 +68,7 @@ export function OwnFieldInput({ field, value: given, refused, readOnly, newer, o
     );
     const chosen = wordsOf(value);
     return (
-      <MultiSelect
+      <PicksBox
         label={label}
         searchable
         placeholder={t('fields.pickMany')}

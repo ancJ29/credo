@@ -14,6 +14,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { Dialog } from '../components/organisms/Dialog';
 import { REDUCED_MOTION_QUERY, SHORT_QUERY, TYPE } from '../design-system/tokens';
 import { holds, type Part, partOf, type Span, turned, yearsOf } from '../dayWheel';
+import { useEscapeAlone } from '../useEscapeAlone';
 import { useMatches } from '../useMatches';
 import classes from './DayWheels.module.css';
 
@@ -23,20 +24,6 @@ const ROW_PX = 44;
 const QUIET_MS = 120;
 
 const mod = (n: number, by: number) => ((n % by) + by) % by;
-
-/** The sheet Escape closes. Its listener is added as the app loads, so it runs before the listener of every window
- * opened later: the sheet closes alone, never the window under it. */
-let escape: (() => void) | null = null;
-if (typeof window !== 'undefined')
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key !== 'Escape' || escape === null) return;
-      event.stopImmediatePropagation();
-      escape();
-    },
-    true,
-  );
 
 /** What a wheel says of itself to the sheet: the value it stands on while the person still turns it, else none. */
 type Turning = { pending: () => number | null };
@@ -287,12 +274,7 @@ export function DaySheet({
     month: useRef<Turning>(null),
     year: useRef<Turning>(null),
   };
-  useEffect(() => {
-    escape = onClose;
-    return () => {
-      escape = null;
-    };
-  }, [onClose]);
+  useEscapeAlone(onClose);
   // A wheel still turning as the main act is pressed is taken where it stands.
   const keep = () => {
     let kept = day;

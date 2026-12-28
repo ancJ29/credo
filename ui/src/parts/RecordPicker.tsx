@@ -1,9 +1,14 @@
 import { type ComboboxItem, Group, Select, Stack, Text } from '@mantine/core';
+import { useMergedRef } from '@mantine/hooks';
 import { IconPlus } from '@tabler/icons-react';
 import { type ReactNode, type Ref, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, PRESS, ROLES, TYPE } from '../design-system/tokens';
 import { holdsTyped } from '../listSearch';
+import { usePhone } from '../usePhone';
+import { BoxPress } from './BoxPress';
+import { useSheetBox } from './PickBox';
+import { PickSheet, SheetPress } from './PickSheet';
 
 /** What the picker knows of one record: its name (what the box holds once chosen), the grey line drawn under it in the list, the words it is looked for by and its phone (found in any typed form). */
 export type Pickable = { id: string; name: string; line: string; words: string[]; phone: string };
@@ -20,25 +25,7 @@ const LIST_PLACE = {
 /** The most records drawn at once: a person who does not see theirs types one more letter. */
 const DRAWN_MAX = 50;
 
-/**
- * The box an order's customer and product are chosen in: what is typed is looked for first (`holdsTyped`: no case, no accents, a phone in any form), the first found records (`DRAWN_MAX` at most) each drawn as its name with one grey line under it, and, whatever was found, one last row that adds: the typed words ("Thêm “Hưng Thịnh”") or, with nothing typed, the bare act ("Thêm khách hàng"). The row is there only for whoever may add (`add`); anyone else reads `noMatch` when nothing is found. Pressing it hands the typed words to `add.onAdd` and chooses nothing. The box holds the name alone and never differs from the choice: once its text is no longer the chosen record's name (a letter typed, the box emptied by hand), the choice is let go (`onChange('')`) and the text kept, and a name typed chooses nothing by itself, only a row pressed does, and it stays in the box as the box is left (the box says `lists.pickFromList` under it once it is left so, and `onText` lets the page close its acts); the cross (`clearable`) lets it go too.
- */
-export function RecordPicker({
-  label,
-  placeholder,
-  records,
-  value,
-  onChange,
-  add,
-  noMatch,
-  clearable,
-  required,
-  inputRef,
-  onText,
-  text,
-  icon,
-  inWindow,
-}: {
+type Props = {
   label: string;
   placeholder: string;
   records: Pickable[];
@@ -59,7 +46,25 @@ export function RecordPicker({
   icon?: ReactNode;
   /** In a window, which focuses its first box by itself: the list then opens at a press or a letter alone. */
   inWindow?: boolean;
-}) {
+};
+
+/** The box from 768: typed in, its list under it. */
+function TypedPicker({
+  label,
+  placeholder,
+  records,
+  value,
+  onChange,
+  add,
+  noMatch,
+  clearable,
+  required,
+  inputRef,
+  onText,
+  text,
+  icon,
+  inWindow,
+}: Props) {
   const { t } = useTranslation();
   const [search, setSearch] = useState(text ?? '');
   /** The box was left since the last key, press or choice. */
@@ -169,4 +174,106 @@ export function RecordPicker({
       }}
     />
   );
+}
+
+/** The box on a phone: pressed, it opens the sheet; nothing is typed into it, so it never holds a name that is not chosen. */
+function PressedPicker({
+  label,
+  placeholder,
+  records,
+  value,
+  onChange,
+  add,
+  noMatch,
+  clearable,
+  required,
+  inputRef,
+  onText,
+  text,
+  icon,
+}: Props) {
+  const { t } = useTranslation();
+  const sheet = useSheetBox();
+  const chosen = records.find((one) => one.id === value);
+  const box = useMergedRef(sheet.box, inputRef as Ref<HTMLButtonElement> | undefined);
+  // A text the page still holds (a kept draft, a window made narrow) is what the sheet's search opens on.
+  const [held, setHeld] = useState('');
+  if (value === '' && text && text !== held) setHeld(text);
+  // The page holds no text for a box that cannot be typed in, so no act stays closed for it.
+  useEffect(() => {
+    if (value === '' && text) onText?.('');
+  }, [value, text, onText]);
+  const letGo = () => {
+    setHeld('');
+    onText?.('');
+  };
+  return (
+    <>
+      <BoxPress
+        label={label}
+        leftSection={icon}
+        withAsterisk={required}
+        picks
+        boxRef={box}
+        shown={chosen?.name ?? ''}
+        placeholder={placeholder}
+        clearLabel={t('parts.unpick')}
+        onOpen={sheet.show}
+        onClear={
+          clearable && chosen
+            ? () => {
+                letGo();
+                onChange('');
+              }
+            : undefined
+        }
+      />
+      {sheet.open && (
+        <PickSheet
+          title={label}
+          rows={records.map((one) => ({
+            value: one.id,
+            label: one.name,
+            line: one.line,
+            words: one.words,
+            phone: one.phone,
+          }))}
+          chosen={value}
+          seed={chosen ? '' : held}
+          none={noMatch}
+          onClose={sheet.close}
+          onPick={(id) => {
+            sheet.close();
+            if (id === value) return;
+            letGo();
+            onChange(id);
+          }}
+          foot={
+            add &&
+            ((typed) => (
+              <SheetPress
+                icon={<IconPlus size={ICON_SIZES.field} aria-hidden />}
+                onPress={() => {
+                  sheet.close();
+                  letGo();
+                  add.onAdd(typed);
+                }}
+              >
+                {typed === '' ? add.bare : t('lists.addTyped', { name: typed })}
+              </SheetPress>
+            ))
+          }
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * The box an order's customer and product are chosen in: what is typed is looked for first (`holdsTyped`: no case, no accents, a phone in any form), the first found records (`DRAWN_MAX` at most) each drawn as its name with one grey line under it, and, whatever was found, one last row that adds: the typed words ("Thêm “Hưng Thịnh”") or, with nothing typed, the bare act ("Thêm khách hàng"). The row is there only for whoever may add (`add`); anyone else reads `noMatch` when nothing is found. Pressing it hands the typed words to `add.onAdd` and chooses nothing. The box holds the name alone and never differs from the choice: once its text is no longer the chosen record's name (a letter typed, the box emptied by hand), the choice is let go (`onChange('')`) and the text kept, and a name typed chooses nothing by itself, only a row pressed does, and it stays in the box as the box is left (the box says `lists.pickFromList` under it once it is left so, and `onText` lets the page close its acts); the cross (`clearable`) lets it go too.
+ *
+ * On a phone it is pressed, never typed (`PickSheet`): a row is the whole answer, the row that adds stands at the sheet's foot, and `lists.pickFromList` never shows.
+ */
+export function RecordPicker(props: Props) {
+  return usePhone() ? <PressedPicker {...props} /> : <TypedPicker {...props} />;
 }

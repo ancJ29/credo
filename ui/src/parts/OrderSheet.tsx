@@ -1,5 +1,5 @@
 import type { CustomField, FlowColour, FlowIcon, Language, Order } from '@credo/shared';
-import { isWalkIn, orderDayOf, orderOpen, owedDayOf } from '@credo/shared';
+import { can, isWalkIn, orderDayOf, orderOpen, owedDayOf } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -21,11 +21,12 @@ import classes from './OrderSheet.module.css';
 import { PaymentTag } from './OrderPayments';
 import { ownSection } from './ownFields';
 import { ownHeld } from './RecordOwn';
+import { LiveNote } from './DeliveredOrder';
 
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
 
-/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own but a lost note's (`NoRequest`): its number, its state's badge with "Gấp" and the payment state, the customer, the day and the total (for whoever sees prices), "Sửa đơn" for a draft that whoever opens it may edit (every other state has no act), the customer's phone, the address as the order kept them with the way to the map under it and the customer's code as it is today, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, after it the order's note, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
+/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own but a lost note's (`NoRequest`) and, for whoever may see deliveries, the live note's: its number, its state's badge with "Gấp" and the payment state, the customer, the day and the total (for whoever sees prices), "Sửa đơn" for a draft that whoever opens it may edit (every other state has no act), the phone and the address the goods go to with the way to the map under it (the live delivery's, else as the order kept them) and the customer's code as it is today, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, after it the order's note, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
 export function OrderSheet({
   order,
   word,
@@ -105,7 +106,7 @@ export function OrderSheet({
         ],
     classes.part,
   );
-  return (
+  const sheet = (goesTo: Order['customer']) => (
     <Sheet
       opened
       onClose={onClose}
@@ -152,7 +153,7 @@ export function OrderSheet({
           : []),
         {
           title: t('orders.customer'),
-          fields: customerFields(t, customerCodeNow(codes, customer), customer),
+          fields: customerFields(t, customerCodeNow(codes, customer), goesTo),
         },
         ...ownSection(
           t('own.title'),
@@ -186,5 +187,14 @@ export function OrderSheet({
       ]}
       foot={{ main: { label: t('parts.openPage'), onClick: () => onAct('open') } }}
     />
+  );
+  return (
+    <LiveNote
+      page={page}
+      order={order}
+      sees={user !== undefined && can(user, 'deliveries.canView')}
+    >
+      {(note) => sheet(note?.customer ?? customer)}
+    </LiveNote>
   );
 }

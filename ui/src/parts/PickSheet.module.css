@@ -1,0 +1,53 @@
+/* The box of a phone that opens a list: its value starts at the left and wraps, never cut. */
+.value {
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.search {
+  padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-xs);
+}
+
+/* The rows alone scroll; `position` so that a row's place is read from here. */
+.body {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 0 var(--mantine-spacing-md);
+}
+
+.none {
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  color: var(--credo-text-muted);
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--mantine-spacing-xs);
+}
+
+.foot {
+  flex: none;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md)
+    calc(var(--mantine-spacing-xs) + env(safe-area-inset-bottom));
+  border-top: var(--credo-px-1) solid var(--credo-border);
+}
+
+/* The row that adds, or turns to typing: a row of the list's height, at the foot. */
+.add {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--credo-brand-text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}

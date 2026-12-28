@@ -52,18 +52,29 @@ export function ActList({ acts }: { acts: ActLine[] }) {
         const Icon = ICONS[act.kind];
         const heading = act.day !== undefined && act.day !== acts[at - 1]?.day;
         const target = phone ? act.to : undefined;
-        const words = (
-          <Group gap="xs" align="center" style={{ minWidth: 0 }}>
-            <Text {...TYPE.bodyStrong} role="heading" aria-level={grouped ? level + 1 : level}>
-              {act.title}
-            </Text>
-            {act.object}
-          </Group>
+        const title = (
+          <Text {...TYPE.bodyStrong} role="heading" aria-level={grouped ? level + 1 : level}>
+            {act.title}
+          </Text>
         );
         const when = (
           <Text {...TYPE.caption} style={{ flex: 'none' }}>
             {act.at}
           </Text>
+        );
+        // A phone's second line: who (or what) and when, wrapping only where a name is long.
+        const whoWhen = act.object ? (
+          <Group gap="xs" align="center">
+            <Group gap="xs" wrap="nowrap">
+              {act.object}
+              <Text {...TYPE.caption} aria-hidden>
+                ·
+              </Text>
+            </Group>
+            {when}
+          </Group>
+        ) : (
+          when
         );
         const row = (
           <Group gap="sm" wrap="nowrap" align="flex-start" w="100%">
@@ -86,12 +97,15 @@ export function ActList({ acts }: { acts: ActLine[] }) {
             <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
               {phone ? (
                 <>
-                  {words}
-                  {when}
+                  {title}
+                  {whoWhen}
                 </>
               ) : (
                 <Group justify="space-between" wrap="nowrap" align="flex-start" w="100%">
-                  {words}
+                  <Group gap="xs" align="center" style={{ minWidth: 0 }}>
+                    {title}
+                    {act.object}
+                  </Group>
                   {when}
                 </Group>
               )}
