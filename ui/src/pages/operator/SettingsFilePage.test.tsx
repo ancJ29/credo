@@ -28,6 +28,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newId } from '../../ids';
 import { openApp } from '../../../tests/open';
+import { wayBack } from '../../../tests/wayBack';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { paletteOfColour } from '../../design-system/palettes';
@@ -153,14 +154,18 @@ describe('a client’s settings as a file, for the operator', () => {
     expect(api.setFlow).not.toHaveBeenCalled();
   });
 
-  it('on a phone folds the copy and the import, the file’s name and the box’s words as their lines', async () => {
+  it('on a phone folds the copy, the file’s name as its line, and says the import is a PC’s', async () => {
     atWidth('phone');
     open();
 
     const copy = await screen.findByRole('button', { name: words.settings.file.copyTitle });
-    const imports = screen.getByRole('button', { name: words.settings.file.importTitle });
     expect(copy.textContent).toContain(`${DEMO_CODE}-settings.json`);
-    expect(imports.textContent).toContain(words.settings.file.field);
+    // the import is a PC's: no fold on a phone, its note standing in the open
+    expect(
+      screen.getByRole('heading', { level: 3, name: words.settings.file.importTitle }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.settings.file.importTitle })).toBeNull();
+    expect(screen.getByText(words.settings.file.pcOnly)).toBeTruthy();
     expect(copy.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -187,9 +192,7 @@ describe('a client’s settings as a file, for the operator', () => {
     openApp('/operator/clients/nobody/settings-file', { operator: true });
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
-      '/operator/clients',
-    );
+    expect(wayBack(words.operator.back).getAttribute('href')).toBe('/operator/clients');
   });
 
   it('A 401 on the read opens the prompt over the page', async () => {

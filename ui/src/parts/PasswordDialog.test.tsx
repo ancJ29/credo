@@ -30,6 +30,8 @@ const setup = (setPassword = vi.fn().mockResolvedValue({ password: 'Made-1234!' 
   );
   return { page, setPassword, onClose, onGiven, unmount };
 };
+/** A required box's label carries a star: it is found by the word it starts with. */
+const starred = (word: string) => new RegExp(`^${word}`);
 const press = (name: string) => user.click(screen.getByRole('button', { name }));
 
 describe('PasswordDialog', () => {
@@ -78,11 +80,11 @@ describe('PasswordDialog', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
     expect(met()).toBe('false,false,false,false,false');
 
-    await user.type(screen.getByLabelText(words.passwordNew), 'a');
+    await user.type(screen.getByLabelText(starred(words.passwordNew)), 'a');
     expect(met()).toBe('false,false,true,false,false');
-    await user.type(screen.getByLabelText(words.passwordNew), 'B1');
+    await user.type(screen.getByLabelText(starred(words.passwordNew)), 'B1');
     expect(met()).toBe('false,true,true,true,false');
-    await user.type(screen.getByLabelText(words.passwordNew), '!cdef');
+    await user.type(screen.getByLabelText(starred(words.passwordNew)), '!cdef');
     expect(met()).toBe('true,true,true,true,true');
     for (const rule of Object.values(words.passwordRules))
       expect(screen.getByText(rule), rule).toBeDefined();
@@ -94,16 +96,16 @@ describe('PasswordDialog', () => {
     const give = () => screen.getByRole<HTMLButtonElement>('button', { name: words.passwordSet });
     expect(give().disabled).toBe(true);
 
-    await user.type(screen.getByLabelText(words.passwordNew), 'weak');
+    await user.type(screen.getByLabelText(starred(words.passwordNew)), 'weak');
     expect(give().disabled).toBe(true);
-    await user.clear(screen.getByLabelText(words.passwordNew));
-    await user.type(screen.getByLabelText(words.passwordNew), 'Abcdef1!');
+    await user.clear(screen.getByLabelText(starred(words.passwordNew)));
+    await user.type(screen.getByLabelText(starred(words.passwordNew)), 'Abcdef1!');
     expect(give().disabled).toBe(true);
-    await user.type(screen.getByLabelText(words.passwordAgain), 'Abcdef1?');
+    await user.type(screen.getByLabelText(starred(words.passwordAgain)), 'Abcdef1?');
     expect(screen.getByText(words.passwordMismatch)).toBeDefined();
     expect(give().disabled).toBe(true);
-    await user.clear(screen.getByLabelText(words.passwordAgain));
-    await user.type(screen.getByLabelText(words.passwordAgain), 'Abcdef1!');
+    await user.clear(screen.getByLabelText(starred(words.passwordAgain)));
+    await user.type(screen.getByLabelText(starred(words.passwordAgain)), 'Abcdef1!');
     expect(screen.queryByText(words.passwordMismatch)).toBeNull();
     expect(give().disabled).toBe(false);
 
@@ -133,13 +135,15 @@ describe('PasswordDialog', () => {
   it('says a failure in the dialog and keeps what was typed, and a refusal is the app’s to answer', async () => {
     const { page, setPassword } = setup(vi.fn().mockRejectedValue(new ApiError(503)));
     await user.click(screen.getByText(words.passwordTyped));
-    await user.type(screen.getByLabelText(words.passwordNew), 'Abcdef1!');
-    await user.type(screen.getByLabelText(words.passwordAgain), 'Abcdef1!');
+    await user.type(screen.getByLabelText(starred(words.passwordNew)), 'Abcdef1!');
+    await user.type(screen.getByLabelText(starred(words.passwordAgain)), 'Abcdef1!');
 
     await press(words.passwordSet);
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passwordFailed);
-    expect(screen.getByLabelText<HTMLInputElement>(words.passwordNew).value).toBe('Abcdef1!');
+    expect(screen.getByLabelText<HTMLInputElement>(starred(words.passwordNew)).value).toBe(
+      'Abcdef1!',
+    );
     expect(page.onSignedOut).not.toHaveBeenCalled();
     setPassword.mockRejectedValue(new ApiError(401));
     await press(words.passwordSet);

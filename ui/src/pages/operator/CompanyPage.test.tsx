@@ -3,6 +3,7 @@ import { DEMO_CODE, DEMO_CONFIG, DEMO_MADE_TAG } from '@credo/shared/demo';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { wayBack } from '../../../tests/wayBack';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../../i18n';
@@ -278,9 +279,7 @@ describe('one company’s settings, for the operator', () => {
     openApp('/operator/clients/nobody', { operator: true });
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
-      '/operator/clients',
-    );
+    expect(wayBack(words.operator.back).getAttribute('href')).toBe('/operator/clients');
   });
 
   it('A 401 on a record opens the prompt over the page', async () => {

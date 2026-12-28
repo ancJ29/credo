@@ -20,9 +20,13 @@ const made = {
   password: 'q7Hn4VdM2xKp9sRw',
 };
 
+const noCompany = () => Promise.resolve({ companies: [], whole: true });
 const page = (makeClient: Api['makeClient'], onSignedOut = vi.fn()) => {
   const rendered = draw(
-    <AddClientPage api={{ makeClient } as unknown as Api} onSignedOut={onSignedOut} />,
+    <AddClientPage
+      api={{ makeClient, companiesOfPhone: noCompany } as unknown as Api}
+      onSignedOut={onSignedOut}
+    />,
   );
   return { onSignedOut, ...rendered };
 };

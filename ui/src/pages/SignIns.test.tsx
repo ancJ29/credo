@@ -63,8 +63,29 @@ const openEmail = async () => {
   return within(await screen.findByRole('dialog'));
 };
 
+/** The head's own button of that name: the Sign-in tab, open from 768, may hold the same act. */
+const headButton = async (name: string) => {
+  const panel = await screen.findByRole('tabpanel');
+  return (await screen.findAllByRole('button', { name })).find((one) => !panel.contains(one))!;
+};
+/** From 768 a person's dangerous acts stand, several together, in the head's "⋯". */
+const inMenu = async (name: string) => {
+  await userEvent.click(await screen.findByRole('button', { name: words.person.moreActs }));
+  return screen.findByRole('menuitem', { name });
+};
+
+/** A fault of one box is said under that box, as the box's own description. */
+const saidAt = async (label: string, word: string) => {
+  const line = await screen.findByText(word);
+  const box = screen.getByLabelText(starred(label));
+  expect(box.getAttribute('aria-describedby')?.split(' ')).toContain(line.id);
+};
+
 // These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
 beforeEach(hideByWidthNow);
+
+/** A required box's label carries a star: it is found by the word it starts with. */
+const starred = (word: string) => new RegExp(`^${word}`);
 
 describe('an email on a person', () => {
   it('C: The root gives a person an email in a dialog and takes it back; the page says it signs in beside the code and that no mail was sent, and the box holds the email held', async () => {
@@ -113,9 +134,8 @@ describe('an email on a person', () => {
 
   it('C: The page’s own button and the list’s row menu each open the same dialog, for the root where the company keeps the email', async () => {
     const page = openApp(at('EMP-0002'));
-    // the only act beyond the head's buttons is a button of its own, never a menu of one
-    await userEvent.click(await screen.findByRole('button', { name: words.person.emailAdd }));
-    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+    // the only act beyond the head's buttons is a button of its own, never a menu's item
+    await userEvent.click(await headButton(words.person.emailAdd));
     expect(
       within(await screen.findByRole('dialog')).getByLabelText(words.person.emailNew),
     ).toBeTruthy();
@@ -155,8 +175,10 @@ describe('an email on a person', () => {
   it('C: A company without the email sign-in, and anyone but the root, is offered the email in neither menu', async () => {
     const off = openApp(at('EMP-0002'), { override: emailOff });
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
-    // the head held the email alone beyond its buttons: with none to offer no menu is drawn
-    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+    // the head's "⋯" holds the dangerous acts, and no email
+    await inMenu(words.person.delete);
+    expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.emailAdd })).toBeNull();
     off.unmount();
 
     openApp('/staff', { as: 'EMP-0001' });
@@ -201,7 +223,8 @@ describe('an email on a person', () => {
     await toSignIn();
     const pencil = await tabEmail();
     expect(pencil.textContent).toBe('');
-    expect(pencil.parentElement!.textContent).toBe('hung@minh-phat.example');
+    // the pencil's line holds it and the value
+    expect(pencil.parentElement!.parentElement!.textContent).toBe('hung@minh-phat.example');
   });
 
   it.each(['wide', 'rows'] as const)(
@@ -211,11 +234,10 @@ describe('an email on a person', () => {
       const none = openApp(at('EMP-0002'));
       await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
       if (width === 'rows') {
-        // the invitation and the add are two: the menu holds them
-        await userEvent.click(screen.getByRole('button', { name: words.person.moreActs }));
-        expect(screen.getByRole('menuitem', { name: words.person.emailAdd })).toBeTruthy();
+        // a tablet's head is narrower: the add stands in the "⋯"
+        await inMenu(words.person.emailAdd);
       } else {
-        expect(screen.getByRole('button', { name: words.person.emailAdd })).toBeTruthy();
+        expect(await headButton(words.person.emailAdd)).toBeTruthy();
       }
       none.unmount();
 
@@ -223,10 +245,12 @@ describe('an email on a person', () => {
         override: (spied, original) => changeCopy(spied, original, withEmail),
       });
       await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
-      // the profile tab is open, so whatever is found is the head's
-      expect(screen.queryByRole('button', { name: words.person.emailChange })).toBeNull();
-      expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+      // the change is the Sign-in tab's pencil alone: the head holds none, as a button or in its "⋯"
+      expect(await headButton(words.person.emailChange)).toBeUndefined();
       expect(screen.queryByRole('button', { name: words.person.emailAdd })).toBeNull();
+      await inMenu(words.person.delete);
+      expect(screen.queryByRole('menuitem', { name: words.person.emailChange })).toBeNull();
+      expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
       // a tablet's lone invitation is a button of its own; a PC's head draws it too
       expect(screen.getByRole('button', { name: words.invite.act })).toBeTruthy();
     },
@@ -456,8 +480,7 @@ describe('the walk spec’s own-passkey and person-passkey scenes, replayed on t
       (await screen.findByText(words.person.passkeysCount)).parentElement?.textContent,
     ).toContain('2');
     const name = spokenName(person('EMP-0001'));
-    await toProfile();
-    await userEvent.click(screen.getByRole('button', { name: words.person.passkeysRemoveAll }));
+    await userEvent.click(await inMenu(words.person.passkeysRemoveAll));
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: words.person.passkeysConfirm,
@@ -481,7 +504,7 @@ describe('the passkeys panel on a person’s page', () => {
   const lanSpoken = spokenName(lan);
   const heldWords = words.person.passkeysCount;
 
-  it('shows the root how many passkeys a person holds and why to remove them all, and the removal is the danger zone’s, which asks first', async () => {
+  it('shows the root how many passkeys a person holds and why to remove them all, and the removal is one of the head’s dangerous acts, which asks first', async () => {
     const { api } = openApp(at('EMP-0001'));
     await toSignIn();
 
@@ -493,11 +516,8 @@ describe('the passkeys panel on a person’s page', () => {
     // the sign-in tab keeps the count and its caption; the press is not there
     expect(screen.queryByRole('button', { name: words.person.passkeysRemoveAll })).toBeNull();
 
-    await toProfile();
     expect(screen.queryByRole('dialog')).toBeNull();
-    await userEvent.click(
-      await screen.findByRole('button', { name: words.person.passkeysRemoveAll }),
-    );
+    await userEvent.click(await inMenu(words.person.passkeysRemoveAll));
     expect(
       screen.getByRole('dialog', {
         name: new RegExp(words.person.passkeysAsk),
@@ -512,17 +532,14 @@ describe('the passkeys panel on a person’s page', () => {
     await userEvent.click(screen.getByRole('button', { name: words.person.passkeysCancel }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: words.person.passkeysRemoveAll })).toBeTruthy();
+    expect(await inMenu(words.person.passkeysRemoveAll)).toBeTruthy();
     expect(api.removePersonPasskeys).not.toHaveBeenCalled();
-    await toSignIn();
     expect(screen.getByText(heldWords).parentElement?.textContent).toContain('2');
   });
 
   it('a confirmed removal tells the outcome by the person’s short name and leaves none to remove', async () => {
     const { api } = openApp(at('EMP-0001'));
-    await userEvent.click(
-      await screen.findByRole('button', { name: words.person.passkeysRemoveAll }),
-    );
+    await userEvent.click(await inMenu(words.person.passkeysRemoveAll));
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: words.person.passkeysConfirm,
@@ -533,16 +550,15 @@ describe('the passkeys panel on a person’s page', () => {
       filled(words.person.passkeysRemoved, { name: lanSpoken }),
     );
     expect(api.removePersonPasskeys).toHaveBeenCalledExactlyOnceWith(lan.id);
-    expect(screen.queryByRole('button', { name: words.person.passkeysRemoveAll })).toBeNull();
+    await inMenu(words.person.delete);
+    expect(screen.queryByRole('menuitem', { name: words.person.passkeysRemoveAll })).toBeNull();
     await toSignIn();
     expect(screen.queryByText(heldWords)).toBeNull();
   });
 
   it('a failed removal is told and the person’s passkeys stay to remove', async () => {
     openApp(at('EMP-0001'), { cue: 'removePersonPasskeys:503' });
-    await userEvent.click(
-      await screen.findByRole('button', { name: words.person.passkeysRemoveAll }),
-    );
+    await userEvent.click(await inMenu(words.person.passkeysRemoveAll));
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: words.person.passkeysConfirm,
@@ -551,8 +567,7 @@ describe('the passkeys panel on a person’s page', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.passkeysFailed);
     await userEvent.click(screen.getByRole('button', { name: words.person.passkeysCancel }));
-    expect(screen.getByRole('button', { name: words.person.passkeysRemoveAll })).toBeTruthy();
-    await toSignIn();
+    expect(await inMenu(words.person.passkeysRemoveAll)).toBeTruthy();
     expect(screen.getByText(heldWords).parentElement?.textContent).toContain('2');
   });
 
@@ -870,9 +885,9 @@ describe('the phone that opens a QR code', () => {
 
 describe('one’s own password', () => {
   const typeAll = async (current: string, next: string, again = next) => {
-    await user.type(await screen.findByLabelText(words.ownPassword.current), current);
-    await user.type(screen.getByLabelText(words.ownPassword.new), next);
-    await user.type(screen.getByLabelText(words.ownPassword.again), again);
+    await user.type(await screen.findByLabelText(starred(words.ownPassword.current)), current);
+    await user.type(screen.getByLabelText(starred(words.ownPassword.new)), next);
+    await user.type(screen.getByLabelText(starred(words.ownPassword.again)), again);
   };
   const submit = () =>
     userEvent.click(screen.getByRole('button', { name: words.ownPassword.submit }));
@@ -892,12 +907,14 @@ describe('one’s own password', () => {
     expect((await screen.findByRole('status')).textContent).toBe(words.ownPassword.changed);
     expect(api.changePassword).toHaveBeenCalledWith(OLD, NEW);
     expect(device.authId()).toBe(`fake.session.${person('EMP-0001').id}`);
-    expect(screen.getByLabelText<HTMLInputElement>(words.ownPassword.current).value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>(starred(words.ownPassword.current)).value).toBe(
+      '',
+    );
   });
 
   it('C: Its section keeps the 18 rem head of a sentence and a body held to no width, as before the settings’ column', async () => {
     openApp('/password');
-    const current = await screen.findByLabelText(words.ownPassword.current);
+    const current = await screen.findByLabelText(starred(words.ownPassword.current));
 
     const section = current.closest('section');
     expect(section?.dataset.split).toBe('true');
@@ -941,11 +958,11 @@ describe('one’s own password', () => {
     await typeAll('Wrong-password-1!', NEW);
     await submit();
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.ownPassword.wrong);
-    expect(screen.getByLabelText<HTMLInputElement>(words.ownPassword.current).value).toBe(
+    await saidAt(words.ownPassword.current, words.ownPassword.wrong);
+    expect(screen.getByLabelText<HTMLInputElement>(starred(words.ownPassword.current)).value).toBe(
       'Wrong-password-1!',
     );
-    expect(screen.getByLabelText<HTMLInputElement>(words.ownPassword.new).value).toBe(NEW);
+    expect(screen.getByLabelText<HTMLInputElement>(starred(words.ownPassword.new)).value).toBe(NEW);
     expect(device.authId()).toBe(`fake.session.${person('EMP-0001').id}`);
   });
 
@@ -959,7 +976,7 @@ describe('one’s own password', () => {
     await typeAll(OLD, NEW);
     await submit();
     await submit();
-    await user.type(screen.getByLabelText(words.ownPassword.again), '{Enter}');
+    await user.type(screen.getByLabelText(starred(words.ownPassword.again)), '{Enter}');
 
     expect(api.changePassword).toHaveBeenCalledOnce();
   });
@@ -977,7 +994,7 @@ describe('one’s own password', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       filled(words.wait.seconds, { count: '30' }),
     );
-    expect(screen.getByLabelText<HTMLInputElement>(words.ownPassword.current).value).toBe(
+    expect(screen.getByLabelText<HTMLInputElement>(starred(words.ownPassword.current)).value).toBe(
       'Wrong-password-1!',
     );
   });
@@ -986,18 +1003,18 @@ describe('one’s own password', () => {
     const { api } = openApp('/password', { as: 'EMP-0001' });
     await typeAll(OLD, 'weak');
     await submit();
-    expect((await screen.findByRole('alert')).textContent).toBe(words.ownPassword.invalid);
+    await saidAt(words.ownPassword.new, words.ownPassword.invalid);
 
-    await userEvent.clear(screen.getByLabelText(words.ownPassword.new));
-    await user.type(screen.getByLabelText(words.ownPassword.new), NEW);
+    await userEvent.clear(screen.getByLabelText(starred(words.ownPassword.new)));
+    await user.type(screen.getByLabelText(starred(words.ownPassword.new)), NEW);
     await submit();
-    expect((await screen.findByRole('alert')).textContent).toBe(words.ownPassword.mismatch);
+    await saidAt(words.ownPassword.again, words.ownPassword.mismatch);
 
-    await userEvent.clear(screen.getByLabelText(words.ownPassword.again));
-    await user.type(screen.getByLabelText(words.ownPassword.again), NEW);
-    await userEvent.clear(screen.getByLabelText(words.ownPassword.current));
+    await userEvent.clear(screen.getByLabelText(starred(words.ownPassword.again)));
+    await user.type(screen.getByLabelText(starred(words.ownPassword.again)), NEW);
+    await userEvent.clear(screen.getByLabelText(starred(words.ownPassword.current)));
     await submit();
-    expect((await screen.findByRole('alert')).textContent).toBe(words.ownPassword.currentEmpty);
+    await saidAt(words.ownPassword.current, words.ownPassword.currentEmpty);
     expect(api.changePassword).not.toHaveBeenCalled();
   });
 
@@ -1013,7 +1030,7 @@ describe('one’s own password', () => {
     await typeAll(OLD, NEW);
     await submit();
     expect((await screen.findByRole('alert')).textContent).toBe(words.ownPassword.failed);
-    expect(screen.getByLabelText<HTMLInputElement>(words.ownPassword.new).value).toBe(NEW);
+    expect(screen.getByLabelText<HTMLInputElement>(starred(words.ownPassword.new)).value).toBe(NEW);
 
     await submit();
     expect(await screen.findByRole('heading', { level: 2, name: words.auth.title })).toBeTruthy();
