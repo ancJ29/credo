@@ -159,8 +159,8 @@ synth step in ops, was rejected on day one
 
 **What a person judges it by is `visual/` and `walk/`.** `visual/` draws every screen of every walk
 from the app itself, with no browser, into one page a non-coder answers yes or no; `walk/`
-photographs the same screens in a real browser, on GitHub's runners, and counts every moved pixel raw against committed
-Linux bases; between two passes a picture within 1,000 pixels reads the same. Two parts, because one needs a browser and the other does not.
+photographs the same screens in a real browser, on GitHub's runners, and counts every moved pixel raw against Linux
+bases (git holds their sums); between two passes a picture within 1,000 pixels reads the same. Two parts, because one needs a browser and the other does not.
 
 Seven of the ten are one pnpm workspace ([`pnpm-workspace.yaml`](../pnpm-workspace.yaml));
 `services/c-storage/`, `services/audit-backbone/` and `ops/` stand outside it, each gated on its own terms. **No part

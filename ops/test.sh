@@ -2986,6 +2986,26 @@ sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: []#' "$C
 refuses "  a docs.yml that does not ignore candidate is refused" "does not ignore pushes of candidate" candidate_docs_guard "$WORK/docs-nocand.yml"
 sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: ["candidate"]#' "$CAND_DOCS" >"$WORK/docs-nodeploy-ignore.yml"
 refuses "  and one that forgets deploy/** is refused" "candidate and deploy/** alone" candidate_docs_guard "$WORK/docs-nodeploy-ignore.yml"
+echo "== the walks' base pictures are not in git: git holds their list alone, walk/pictures.sha256"
+# pictures_out_guard <repository>: git tracks no file of a walk's snapshot folder, and .gitignore ignores them
+pictures_out_guard() {
+  local tracked
+  tracked=$(git -C "$1" ls-files -- 'walk/specs/*-snapshots/*' | head -n 3 | tr '\n' ' ') || die "git could not list $1"
+  [ -z "$tracked" ] || die "git tracks a walk's picture, which the list alone holds: $tracked"
+  grep -qxF '/walk/specs/*-snapshots/' "$1/.gitignore" || die ".gitignore does not ignore the walks' snapshot folders"
+}
+passes "git tracks no walk's picture, and ignores their folders" pictures_out_guard "$REPO_DIR"
+git init -q "$WORK/pictures-repo"
+mkdir -p "$WORK/pictures-repo/walk/specs/a.spec.ts-snapshots"
+cp "$REPO_DIR/.gitignore" "$WORK/pictures-repo/.gitignore"
+echo picture >"$WORK/pictures-repo/walk/specs/a.spec.ts-snapshots/one-linux.png"
+git -C "$WORK/pictures-repo" add -A
+passes "  a picture left in its folder is not tracked" pictures_out_guard "$WORK/pictures-repo"
+git -C "$WORK/pictures-repo" add -f walk/specs/a.spec.ts-snapshots/one-linux.png
+refuses "  a tracked picture is refused" "git tracks a walk's picture" pictures_out_guard "$WORK/pictures-repo"
+git -C "$WORK/pictures-repo" rm -q --cached walk/specs/a.spec.ts-snapshots/one-linux.png
+: >"$WORK/pictures-repo/.gitignore"
+refuses "  and folders that are not ignored" "does not ignore the walks' snapshot folders" pictures_out_guard "$WORK/pictures-repo"
 printf '26\n' >"$WORK/node-version-loose"
 refuses "  a loose .node-version, whose cache key would never change with the release, is refused" "exact 26.x.y" node_pin_guard "$WORK/node-version-loose"
 awk '$0 == "  app-ui:" {f = 1} f && !d && /^      - name: Restore the pnpm store$/ {skip = 7; d = 1} skip > 0 {skip--; next} 1' "$WORKFLOW" >"$WORK/wf-nostore.yml"

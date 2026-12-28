@@ -366,7 +366,7 @@ third-party code builds *before* the AWS role is assumed (`deploy.yml`'s comment
 (`ops/env.yml`'s `DeployRole`). Three other workflows:
 [`walk.yml`](../.github/workflows/walk.yml) runs the day's final walk on GitHub's runners, on a push of `candidate` alone
 (made by the check queue's runner, [`ops/candidate.sh`](../ops/candidate.sh), which also presses `ci` on that branch), and deploys nothing
-(its last job alone holds a credential, the key that sends the base pictures to their private bucket, [`ops/README.md`](../ops/README.md#the-check-queue)),
+(its last job alone holds a credential, the key that fetches the base pictures from their private bucket and sends the new ones, [`ops/README.md`](../ops/README.md#the-check-queue)),
 [`walks.yml`](../.github/workflows/walks.yml) deploys the walks page to Cloudflare Pages, behind a password box the page
 itself draws, and [`docs.yml`](../.github/workflows/docs.yml) builds the docs site and, from `main`, deploys it
 to its own Pages project — the only deploy targets that are not AWS.
@@ -399,7 +399,7 @@ behind them are [QA](conventions/qa.md) and the whole list of gate commands is
    product's own client meets the real server ([`bff/tests/`](../bff/tests)).
 2. **The walks.** Twelve Playwright specs take every screen in Vietnamese and English at three widths,
    first on the fake UI, then on a real stack, then on fresh stacks again, and count **every moved
-   pixel raw against base images** committed beside each spec. The walk's own commands, flags and bases are [`walk/CLAUDE.md`](../walk/CLAUDE.md)'s. Between two passes one tolerance holds: a picture with at
+   pixel raw against base images**, listed by sum in `walk/pictures.sha256` and kept out of git. The walk's own commands, flags and bases are [`walk/CLAUDE.md`](../walk/CLAUDE.md)'s. Between two passes one tolerance holds: a picture with at
    most 1,000 pixels differing reads the same (`scripts/src/walks.ts`'s `PASS_TOLERANCE_PIXELS`); against the bases
    nothing is tolerated. The verdict runs on GitHub's runners: [`walk.yml`](../.github/workflows/walk.yml) starts on a
    push of `candidate` alone, against Linux bases (the `-linux` names) written only by a green run there
