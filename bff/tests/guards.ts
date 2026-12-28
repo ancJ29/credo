@@ -164,6 +164,7 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/operator/clients': 'operator',
   'GET /api/operator/services': 'operator',
   'GET /api/operator/boxes': 'operator',
+  'POST /api/operator/owner-phone': 'operator',
   'GET /api/operator/clients/:code/staff-switches': 'operator',
   'PUT /api/operator/clients/:code/staff-switches': 'operator',
   'GET /api/operator/clients/:code/sign-in-methods': 'operator',

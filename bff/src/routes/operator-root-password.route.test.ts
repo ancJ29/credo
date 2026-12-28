@@ -95,6 +95,20 @@ describe('An operator sets a client’s root password anew, with a fresh touch o
     expect((await signIn(t.asRoot, ROOT)).response.statusCode).toBe(401);
   });
 
+  it('answers the owner’s sign-in phone where the company holds one, typed or made, and logs none', async () => {
+    const lines: string[] = [];
+    const t = await setup({
+      logger: { stream: { write: (line: string) => void lines.push(line) } },
+    });
+    await t.client.putRecord(t.keys.ownerPhone, { phone: '0901234567' }, null);
+
+    for (const password of [null, TYPED]) {
+      const answer = await t.set(password);
+      expect(rootPasswordReplySchema.parse(answer.json()).ownerPhone).toBe('0901234567');
+    }
+    expect(lines.join('\n')).not.toContain('0901234567');
+  });
+
   it('with none typed, makes one that passes the typed rule, answers it once, and the root signs in with it', async () => {
     const t = await setup();
     const answer = await t.set(null);

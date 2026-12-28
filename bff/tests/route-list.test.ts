@@ -79,8 +79,8 @@ describe('The route list: every route names who may call it, and every route tha
     expect(declared.length + exempt.length).toBe(changing.length);
     expect({ declared: declared.length, exempt: exempt.length, total: changing.length }).toEqual({
       declared: 92,
-      exempt: 25,
-      total: 117,
+      exempt: 26,
+      total: 118,
     });
   });
 
@@ -92,7 +92,7 @@ describe('The route list: every route names who may call it, and every route tha
     }
   });
 
-  it('exempts only the routes that change no client’s data: sign-in, sign-out, the operator’s own account, the read of a device’s copies the tunnel, whose inner call declares its own entry, and a photo’s arrival, whose ask is the entry', () => {
+  it('exempts only the routes that change no client’s data: sign-in, sign-out, the operator’s own account, the read of a device’s copies the tunnel, whose inner call declares its own entry, a photo’s arrival, whose ask is the entry, and a question the operator asks', () => {
     expect(
       changing
         .filter((one) => one.exempt)
@@ -115,6 +115,7 @@ describe('The route list: every route names who may call it, and every route tha
       'POST /api/operator/join/options',
       'POST /api/operator/operators',
       'POST /api/operator/operators/:id/link',
+      'POST /api/operator/owner-phone',
       'POST /api/operator/passkey/options',
       'POST /api/operator/passkey/sign-in',
       'POST /api/operator/passkeys',

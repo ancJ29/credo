@@ -538,6 +538,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '├── /api/operator/operators (GET, HEAD, POST)',
         '│   └── /:id (DELETE)',
         '│       └── /link (POST)',
+        '├── /api/operator/owner-phone (POST)',
         '├── /api/operator/boxes (GET, HEAD)',
         '├── /api/order-setup (GET, HEAD, PUT)',
         '├── /api/orders (POST)',
