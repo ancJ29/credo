@@ -23,6 +23,7 @@ import { textIn } from '../listSheet';
 import type { PageProps } from '../page';
 import { pinOn } from '../pin';
 import { useSave } from '../useSave';
+import { useOpenedOn } from '../useOpenedOn';
 import { mayFill } from './CustomerContact';
 import { PinWindow } from './PinWindow';
 import { StepSays } from './StepSays';
@@ -93,6 +94,11 @@ export function useNotePin(
       .filter((place) => samePlace(place, { address }))
       .map(pointOf)
       .find((one) => one !== undefined);
+  // the map's one box is the pin itself: another's pin set since it opened is met as a conflict
+  const opened = useOpenedOn(
+    open && doc ? { v: doc.v, values: { pin: pointOf(doc.record.customer.extra) ?? null } } : null,
+    ['pin'],
+  );
   const keep = async (note: string, name: string, to: Point) => {
     const listed = customers.data ?? (await customers.check()).data;
     // The list could not be read: whether they hold the address is not known.
@@ -125,11 +131,13 @@ export function useNotePin(
       if (attempt === ATTEMPTS - 1) setKept({ note, name: held.name, as: 'outrun' });
     }
   };
-  const save = async ({ record: one, v }: DeliveryDoc, to: Point) => {
+  const save = async ({ record: one }: DeliveryDoc, to: Point) => {
     setOpen(false);
     setKept(undefined);
     keeping.clear();
-    const result = await saving.run(() => page.api.setPoint(one.id, { version: v, point: to }));
+    const result = await saving.run(() =>
+      page.api.setPoint(one.id, { version: opened.v, point: to }),
+    );
     if (!result) return;
     putDelivery(client, result.doc);
     if (keeps) await keep(one.id, one.customer.name, to);

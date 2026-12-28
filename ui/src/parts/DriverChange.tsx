@@ -20,6 +20,7 @@ import type { PageProps } from '../page';
 import type { usePresses } from '../presses';
 import { useDrivers } from '../sees';
 import { useSave } from '../useSave';
+import { useOpenedOn } from '../useOpenedOn';
 import { sortAddress } from './DayDeliveries';
 import { StepSays } from './StepSays';
 
@@ -155,15 +156,17 @@ export function useDriverChange(
   const [changed, setChanged] = useState<{ name: string; v: string } | null>(null);
   // said of the note as that change left it alone: any later act on it saves a new version
   const changedTo = changed && changed.v === doc?.v ? changed.name : null;
+  const read = ({ v, record }: DeliveryDoc) => ({ v, values: { driver: record.driver.id } });
+  const opened = useOpenedOn(open && doc ? read(doc) : null, picked === '' ? [] : ['driver']);
   const show = (next: boolean) => {
     setPicked('');
     changing.clear();
     setOpen(next);
   };
-  const change = async ({ record, v }: DeliveryDoc, driverId: string) => {
+  const change = async ({ record }: DeliveryDoc, driverId: string) => {
     setChanged(null);
     const result = await changing.run(() =>
-      page.api.changeDriver(record.id, { version: v, driverId }),
+      page.api.changeDriver(record.id, { version: opened.v, driverId }),
     );
     if (result) {
       putDelivery(client, result.doc);
@@ -188,7 +191,13 @@ export function useDriverChange(
         onSave={({ id }) => void change(doc, id)}
         onClose={() => show(false)}
       >
-        <Refused save={changing} onTheirs={onTheirs} />
+        <Refused
+          save={changing}
+          onTheirs={(current) => {
+            opened.shown(read(current));
+            onTheirs(current);
+          }}
+        />
       </DriverWindow>
     ),
     says: changedTo !== null && (
