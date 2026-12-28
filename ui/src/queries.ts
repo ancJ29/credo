@@ -153,6 +153,7 @@ const STALE_AFTER = {
   operatorMe: NOTHING,
   operatorServices: NOTHING,
   operatorBoxes: NOTHING,
+  companiesOfPhone: NOTHING,
   operatorPasskeys: NOTHING,
   operatorPasskeyConfirmOptions: NOTHING,
   operatorPasskeyAddOptions: NOTHING,

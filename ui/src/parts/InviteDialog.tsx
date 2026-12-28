@@ -1,7 +1,7 @@
 import { type Employee, INVITE_DAYS, notNamed } from '@credo/shared';
 import { Stack, Textarea } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Fold } from '../components/atoms/Fold';
 import { CopyCard } from '../components/molecules/CopyText';
@@ -12,6 +12,7 @@ import { PageState } from '../components/organisms/PageState';
 import { ICON_SIZES } from '../design-system/tokens';
 import { type PageProps, useLoad } from '../page';
 import { personLine, spokenName } from '../staffNames';
+import { useMessageCopy } from '../useMessageCopy';
 
 /** What a person who has just been added is also given: the sign-in name and first password, folded (none where the password was shown by an earlier press: no fold is drawn), and the act that goes on, given by the caller ("Add another" from the staff list, "Back to the order" from an order). A window that holds a password is shut by its own buttons alone; `done` adds "Done" where `next` does not leave. */
 export type InviteAdded = {
@@ -53,15 +54,9 @@ export function InviteDialog({
     ? t('staffNames.inviteUnnamed', { company: page.company ?? '' })
     : t('invite.text', { name, company: page.company ?? '' });
   const message = `${sentence}\n${link}`;
-  const [copied, setCopied] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
-  const box = useRef<HTMLTextAreaElement>(null);
+  const { box, copied, copy: copyMessage } = useMessageCopy(message);
   const shares = typeof navigator.share === 'function';
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
 
   // Both are called inside the press, with nothing awaited before them.
   const share = () => {
@@ -72,14 +67,7 @@ export function InviteDialog({
   };
   const copy = () => {
     setShareFailed(false);
-    const done = () => setCopied(true);
-    const byHand = () => {
-      // Where the browser cannot copy, the message is selected for the person to copy by hand.
-      box.current?.select();
-      if (document.execCommand?.('copy')) done();
-    };
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(message).then(done, byHand);
-    else byHand();
+    copyMessage();
   };
 
   const failed = invite.status === 'failed';

@@ -15,7 +15,8 @@ http:
       {
         "code": "bruno-sample",
         "name": "Bruno sample",
-        "ownerName": "Bruno Sample"
+        "ownerName": "Bruno Sample",
+        "ownerPhone": "0901234567"
       }
 
 settings:

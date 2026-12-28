@@ -107,8 +107,8 @@ type NewClient = {
   /** Whether the owner is asked the first setup when she signs in: the operator's create and a
    * sign-up's approval say so, the data set, the demo and the terminal's making do not. */
   firstSetup?: boolean;
-  /** The phone number of a company that signed itself up, kept as its owner's sign-in name, in a
-   * record of its own: the approval hands it, nothing else does. */
+  /** The owner's phone number as digits, kept as her sign-in name in a record of its own: the
+   * operator's create and a sign-up's approval hand it, nothing else does. */
   ownerPhone?: string;
   /** The company's owner, who becomes its first person (NV-001, no department, position or right of
    * her own) and the one the root's record links to: the operator's create and a sign-up's approval

@@ -10,13 +10,8 @@ import { TAGS_PER_CALL } from './c-storage';
 import { dayIsValid, numbersGivenSchema, staffSwitchesSchema } from './fields';
 import { idSchema, ULID } from './ids';
 import { permissionLayerSchema } from './permissions';
-import {
-  boxNameSchema,
-  clientCodeSchema,
-  KEPT_CODES,
-  nameSchema,
-  passkeyNameSchema,
-} from './records';
+import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
+import { typedNameSchema, typedPhoneSchema } from './signups';
 
 export const ROUTES = {
   config: '/api/config',
@@ -46,6 +41,7 @@ export const ROUTES = {
   operatorClients: '/api/operator/clients',
   operatorOperators: '/api/operator/operators',
   operatorServices: '/api/operator/services',
+  operatorOwnerPhone: '/api/operator/owner-phone',
   operatorBoxes: '/api/operator/boxes',
   staffSetup: '/api/staff-setup',
   customerSetup: '/api/customer-setup',
@@ -563,9 +559,12 @@ export type OperatorMeReplyBody = z.input<typeof operatorMeReplySchema>;
 export const createClientRequestSchema = z.strictObject({
   code: clientCodeSchema,
   /** The company's name as made, which is also its first settings' name. */
-  name: nameSchema,
+  name: typedNameSchema,
   /** The owner's full name: she is the company's first person, under `nameSchema`'s rule. */
-  ownerName: nameSchema,
+  ownerName: typedNameSchema,
+  /** The owner's phone, which becomes her sign-in name. Absent is a page left open from before:
+   * the company is then made with none. */
+  ownerPhone: typedPhoneSchema.optional(),
   /** The box the company's records sit on; absent is the home box. */
   box: boxNameSchema.optional(),
   /** The text of a group's settings file the company starts from, read by `readCompanyFile`, which bounds it. */
@@ -728,8 +727,25 @@ export type MoveClientReply = z.infer<typeof moveClientReplySchema>;
 
 /** What setting a root's password answers: the password the app made, shown once, or null when the
  * operator typed one, which is never sent back. */
-export const rootPasswordReplySchema = z.strictObject({ made: z.string().nullable() });
+export const rootPasswordReplySchema = z.strictObject({
+  made: z.string().nullable(),
+  /** The owner's sign-in phone, where the company holds one: absent, the account is "root". */
+  ownerPhone: z.string().optional(),
+});
 export type RootPasswordReply = z.infer<typeof rootPasswordReplySchema>;
+
+/** Which companies a phone is the owner's sign-in name of: asked by the operator before a company
+ * is added. In the body, so a phone is never in an address or a log line. */
+export const ownerPhoneRequestSchema = z.strictObject({ phone: typedPhoneSchema });
+export type OwnerPhoneRequest = z.infer<typeof ownerPhoneRequestSchema>;
+
+/** The companies that hold the phone, each by its code and name alone; `whole` is false where some
+ * company could not be read, so a none is then not known to be none. */
+export const ownerPhoneReplySchema = z.strictObject({
+  companies: z.array(z.strictObject({ code: clientCodeSchema, name: z.string() })),
+  whole: z.boolean(),
+});
+export type OwnerPhoneReply = z.infer<typeof ownerPhoneReplySchema>;
 
 /** What a read says in its query when it must not count as use, so that a page left in view does not
  * hold a sign-in open: the operator's status page's timed read each minute, and a copy read because the

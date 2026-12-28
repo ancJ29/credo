@@ -21,6 +21,21 @@ function Held({ start = '', showError }: { start?: string; showError?: boolean }
 const box = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Phone' });
 
 describe('PhoneInput', () => {
+  it('says a screen’s own sentence where it gives one, and draws as before where it gives none', () => {
+    const drawn = (container: HTMLElement) => container.innerHTML.replace(/mantine-[\w-]+/g, '');
+    const plain = draw(<PhoneInput label="Phone" value="" onChange={vi.fn()} />);
+    const without = drawn(plain.container);
+    plain.unmount();
+    const none = draw(<PhoneInput label="Phone" value="" onChange={vi.fn()} error={undefined} />);
+    expect(drawn(none.container)).toBe(without);
+    none.unmount();
+
+    draw(<PhoneInput label="Phone" value="" onChange={vi.fn()} error="A number is needed." />);
+
+    expect(screen.getByText('A number is needed.')).toBeTruthy();
+    expect(box().getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('is a telephone box that the browser may fill', () => {
     draw(<Held />);
 

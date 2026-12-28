@@ -16,7 +16,7 @@ import { required, shot, virtualAuthenticator, WIDTHS } from '../support';
  * act asks for is a real one that the BFF checks. After screens 1 and 3, no picture: the spec reads
  * by the API that a root session from before is refused, that the old password signs in no more
  * and that the new one does. The stack's made password is masked on screen 3 (held by
- * bff/src/calling/password.test.ts: "a made password is 12 characters that pass the typed rule"); the
+ * bff/src/calling/password.test.ts: "is a capital, nine small letters, “!” and four digits, …"); the
  * failure of screen 4 is stubbed at the browser.
  */
 
@@ -153,10 +153,16 @@ async function walk(page: Page, language: Language, width: number) {
   const before = FULL() ? await sessionBefore() : '';
   await press(words.operator.rootSet);
   await expect(title(words.operator.rootMadeTitle)).toBeVisible();
-  const made = page.getByRole('textbox', { name: exactly(words.operator.rootMadePassword) });
+  const made = page.getByRole('textbox', { name: exactly(words.invite.message) });
   await at('rp-3-made', [made]);
   if (FULL()) {
-    await endsOldAndOpensNew(before, current, await made.inputValue());
+    // the password is the message's last line, after its words
+    const said = await made.inputValue();
+    await endsOldAndOpensNew(
+      before,
+      current,
+      said.slice(said.lastIndexOf(words.operator.messagePassword.split('{{')[0])).split(': ')[1],
+    );
   }
 
   // 4. Not set: the service failed, the password as it was.
