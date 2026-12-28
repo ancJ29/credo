@@ -124,12 +124,12 @@ describe('how an order left with no company delivery', () => {
     expect(outsideTag(say, carrier)).toBe('Giao ngoài · GHN');
   });
 
-  it('is what the order says where its delivery would be, after a cancel’s reason', () => {
+  it('is what the order says where its delivery would be; a cancel’s reason is said by its own box, not here', () => {
     const order = { ...DEMO_ORDERS.find((one) => one.state === 'confirmed')!, request: null };
     expect(noRequestOf(say, { ...order, ...coded })).toBe('Nhà vận chuyển: GHN · Mã vận đơn: A1');
-    expect(
-      noRequestOf(say, { ...order, state: 'cancelled', cancelReason: 'Đổi ý', ...counter }),
-    ).toBe(vi.cancelledWhy.replace('{{reason}}', 'Đổi ý'));
+    const cancelled = { ...order, state: 'cancelled' as const, cancelReason: 'Đổi ý' };
+    expect(noRequestOf(say, cancelled)).toBe(vi.noRequest);
+    expect(noRequestOf(say, { ...cancelled, ...counter })).toBe(vi.outsideCounter);
   });
 });
 
