@@ -102,7 +102,7 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
     /** What was left of the line as its grid opened: a size that leaves the order meanwhile keeps its box. */
     opened: Picks;
   } | null>(null);
-  /** The address the delivery goes to: `null` while nobody has pressed one, '' the order's own, `p<n>` one of the customer's, `other` the one typed below with its map link. */
+  /** The address the delivery goes to: `null` while nobody has pressed one, '' the order's own, `p<id>` one of the customer's by its id (`p` the main one, which has none), `other` the one typed below with its map link. */
   const [placeKey, setPlaceKey] = useState<string | null>(null);
   const [placeText, setPlaceText] = useState('');
   const [placeMap, setPlaceMap] = useState('');
@@ -284,8 +284,9 @@ export function useSendBoxes(
                 href: ownMapOf({ ...customer.extra, ...pinnedSince }),
               },
             ]),
-        ...others.map((one, at) => ({
-          key: `p${at}`,
+        ...others.map((one) => ({
+          // by its id, never its place in the list, which a colleague's removal moves
+          key: `p${one.id ?? ''}`,
           id: one.id,
           label: one.address,
           mapUrl: one.mapUrl ?? '',
@@ -295,16 +296,16 @@ export function useSendBoxes(
       ].sort((a, b) => Number(isUsual(b)) - Number(isUsual(a)))
     : [];
   // With none known the boxes are there at once; else the first known is chosen until another choice is made.
-  const key =
-    options.length === 0
-      ? 'other'
-      : choice.placeKey === 'other' || options.some((one) => one.key === choice.placeKey)
-        ? choice.placeKey!
-        : options[0].key;
+  // An address chosen and gone since leaves none chosen: no other one is taken in its stead.
+  const lost =
+    choice.placeKey !== null &&
+    choice.placeKey !== 'other' &&
+    !options.some((one) => one.key === choice.placeKey);
+  const key = options.length === 0 ? 'other' : lost ? 'gone' : (choice.placeKey ?? options[0].key);
   const typedPlace = choice.placeText.trim();
   // Typed text may be empty only where no address is known (the delivery then has none).
   const typedOk =
-    (typedPlace === '' ? options.length === 0 : typedPlace.length <= ADDRESS_MAX) &&
+    (typedPlace === '' ? options.length === 0 && !lost : typedPlace.length <= ADDRESS_MAX) &&
     mapUrlTyped(choice.placeMap) &&
     !linkAlone(typedPlace, choice.placeMap);
   const chosen = options.find((one) => one.key === key && key.startsWith('p'));
@@ -402,6 +403,7 @@ export function useSendBoxes(
       !disabled &&
       (give?.ready ?? true) &&
       placeRead &&
+      key !== 'gone' &&
       (key !== 'other' || typedOk),
   };
 }
@@ -464,7 +466,8 @@ function PlaceBoxes({
         {boxes}
       </Stack>
     );
-  if (options.length === 1)
+  // the one left is not shown as chosen where the one chosen is gone: it is a card to press
+  if (options.length === 1 && places.key !== 'gone')
     return (
       <Stack gap="xs" w="100%" align="flex-start">
         <Input.Label>{t('orders.place')}</Input.Label>

@@ -351,6 +351,7 @@ export const en = {
     codeShort: 'The code needs at least 3 characters.',
     codeLetterFirst: 'The code must start with a letter.',
     codeHeld: 'The code {{code}} is already in use.',
+    codeMaybeMade: 'The code {{code}} is already in use, perhaps by the company just made.',
     codeUse: 'Use {{code}}',
     codeMoved:
       'The code {{code}} is already in use. The link has changed: press Create client again.',

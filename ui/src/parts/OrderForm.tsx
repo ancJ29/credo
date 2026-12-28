@@ -110,6 +110,7 @@ function FormFields({
   products,
   fields,
   productFields,
+  judged,
   saving,
   onSave,
   copy,
@@ -128,6 +129,8 @@ function FormFields({
   fields: readonly CustomField[];
   /** The products' own fields, of which those picked on an order make a line's grid. */
   productFields: readonly CustomField[];
+  /** `productFields` were read, and so may take cells off a line. */
+  judged: boolean;
   saving: boolean;
   /** What the boxes hold (over the version they were drawn from, for a draft) and the rows the save changes. */
   onSave: (
@@ -151,7 +154,16 @@ function FormFields({
   /** The day the order is typed in: it files, numbers and lists the order. */
   const madeDay = doc?.record.day ?? page.today();
   const found = kept?.found ?? existing?.edit?.kept;
-  const start = useFormStart({ doc, found, copy, customers, products, fields, productFields });
+  const start = useFormStart({
+    doc,
+    found,
+    copy,
+    customers,
+    products,
+    fields,
+    productFields,
+    judged,
+  });
   /** The order's own date as chosen, none while untouched (it is then the day typed in); '' while the box is cleared. */
   const [orderedPick, setOrderedOn] = useState(start.orderedPick);
   const orderedOn = orderedPick ?? madeDay;
@@ -204,7 +216,7 @@ function FormFields({
 
   const moved = movedOf(doc, products);
   // A field unticked under the open form takes its cells off the lines, whose save would be refused for ever.
-  const stillTaken = keptLines(lines, productFields, doc);
+  const stillTaken = judged ? keptLines(lines, productFields, doc) : lines;
   if (stillTaken.some((line, at) => line !== lines[at])) setLines(stillTaken);
   const priced = pricedLines(lines, products, doc, productFields);
   // a line the form dropped no longer asks to be saved at its new price
@@ -616,7 +628,8 @@ function FormFields({
   const forward = useRef(0);
   const navigate = useNavigate();
   const goTo = (next: number) => {
-    const to = new URLSearchParams(params);
+    // named in the entry left and in the one pushed, typed or not: an entry without the name starts another visit
+    const to = new URLSearchParams(kept?.name() ?? params);
     to.set('step', String(next));
     setParams(to);
   };
@@ -788,8 +801,13 @@ export function Editor(props: {
   // drawn once the fields have answered, read or failed: a box drawn late would lose what stands above it
   const own = useListFields('orders', props.page);
   const ofProducts = useListFields('products', props.page);
+  // An order that comes back from the device, or is copied, is drawn over fields that were read: with none its
+  // sizes and own values would be left out of the boxes, and the next key would keep it so.
+  const { copy, typed, existing } = props;
+  const comesBack = !!copy || !!typed?.found || existing?.edit?.came === true;
+  const unread = comesBack && own.answered && own.version === '';
   const status =
-    customers.status === 'failed' || products.status === 'failed'
+    customers.status === 'failed' || products.status === 'failed' || unread
       ? 'failed'
       : customerRecords && productRecords && own.answered && ofProducts.answered
         ? 'ready'
@@ -800,6 +818,7 @@ export function Editor(props: {
       onRetry={() => {
         customers.reload();
         products.reload();
+        if (unread) own.reload();
       }}
     >
       {customerRecords && productRecords && (
@@ -809,6 +828,7 @@ export function Editor(props: {
           products={productRecords}
           fields={own.fields}
           productFields={ofProducts.fields}
+          judged={ofProducts.version !== ''}
         />
       )}
     </Loaded>

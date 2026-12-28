@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
+import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -112,16 +113,36 @@ describe('a phone another customer holds', () => {
 
   it('is not said to whoever may not see customers', async () => {
     atWidth('wide');
-    const { api } = openApp('/customers', {
+    openApp('/orders/new', {
       as: LAN,
       language: 'vi',
       override: (spied) => {
         spied.me.mockResolvedValue({
-          user: { name: 'Xem', root: false, permissions: { 'customers.canCreate': true } },
+          user: {
+            name: 'Xem',
+            root: false,
+            permissions: {
+              'orders.canView': true,
+              'orders.canCreate': true,
+              'customers.canCreate': true,
+            },
+          },
         });
       },
     });
-    await waitFor(() => expect(api.me).toHaveBeenCalled());
-    expect(api.customersCopy).not.toHaveBeenCalled();
+    const customerBox = await screen.findByRole(
+      'combobox',
+      { name: starting(words.orders.customer) },
+      SLOW,
+    );
+    await user.click(customerBox);
+    const list = within(await screen.findByRole('listbox'));
+    // the order has read the list, the holder of the phone in it
+    await list.findByRole('option', { name: starting(held.name) });
+    await user.click(list.getByRole('option', { name: words.lists.customers.newButton }));
+    const window = await windowOf();
+    await user.type(box(window, words.lists.columns.phone), PHONE);
+    expect(said(window)).toBeNull();
+    expect(window.queryByRole('button', { name: words.contact.chooseSame })).toBeNull();
   });
 });

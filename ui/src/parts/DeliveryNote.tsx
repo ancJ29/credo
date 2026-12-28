@@ -97,7 +97,13 @@ export function NoteHead({
           />
         </div>
         {loneAct && menu.length === 1 ? (
-          <IconAction framed label={menu[0].label} icon={menu[0].icon} onClick={menu[0].onClick} />
+          <IconAction
+            framed
+            label={menu[0].label}
+            icon={menu[0].icon}
+            onClick={menu[0].onClick}
+            disabled={menu[0].disabled}
+          />
         ) : (
           <ActionMenu label={t('orders.requestActs')} acts={menu} />
         )}

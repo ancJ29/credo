@@ -35,6 +35,13 @@ describe('saveSetting', () => {
     expect(api.save).not.toHaveBeenCalled();
   });
 
+  it('takes the wanted value already there as no conflict, so a press again after a lost answer goes through', async () => {
+    const api = calls(docOf({ shopPlace: place }));
+    expect(await saveSetting(api, 'shopPlace', undefined, place)).toMatchObject({ kind: 'saved' });
+    const off = calls(docOf({}));
+    expect(await saveSetting(off, 'shopPlace', place, undefined)).toMatchObject({ kind: 'saved' });
+  });
+
   it('takes the key off where there is no value', async () => {
     const api = calls(docOf({ shopPlace: place }));
     await saveSetting(api, 'shopPlace', place, undefined);

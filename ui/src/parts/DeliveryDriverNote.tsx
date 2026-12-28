@@ -11,6 +11,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { putDelivery } from '../copies';
 import type { PageProps } from '../page';
+import { useOpenedOn } from '../useOpenedOn';
 import { useSave } from '../useSave';
 import { StepSays } from './StepSays';
 
@@ -37,16 +38,21 @@ export function useDriverNote(
   const said = saved && saved.v === doc?.v ? saved : null;
   const may = doc?.record.state === 'waiting' && can(page.user, 'orders.canEdit');
   const note = doc?.record.driverNote ?? '';
+  const read = (one: DeliveryDoc) => ({
+    v: one.v,
+    values: { note: one.record.driverNote ?? '' },
+  });
+  const opened = useOpenedOn(open && doc ? read(doc) : null, typed === null ? [] : ['note']);
   // what was typed and what the last press said go with the window, at its opening as at its closing
   const show = (next: boolean) => {
     setTyped(null);
     saving.clear();
     setOpen(next);
   };
-  const save = async ({ record, v }: DeliveryDoc, driverNote: string) => {
+  const save = async ({ record }: DeliveryDoc, driverNote: string) => {
     setSaved(null);
     const result = await saving.run(() =>
-      page.api.setDriverNote(record.id, { version: v, driverNote }),
+      page.api.setDriverNote(record.id, { version: opened.v, driverNote }),
     );
     if (result) {
       putDelivery(client, result.doc);
@@ -131,7 +137,10 @@ export function useDriverNote(
           save={saving}
           failed={t('orders.driverNoteFailed')}
           forbidden={t('orders.driverNoteForbidden')}
-          onTheirs={onTheirs}
+          onTheirs={(current) => {
+            opened.shown(read(current));
+            onTheirs(current);
+          }}
         />
       </Dialog>
     );
