@@ -294,6 +294,12 @@ grey line, an optional `Tag`, and "⋯" only where its menu holds two acts or mo
   A flag stays on its row inside its own group ("Quá hạn" under the "Quá hạn" heading). A flag of this kind is a `NoteMark` (a solid pill, a flag and never a status), the single exception to "no solid
   badge" (section 5).
 
+- **An order with no driver past its planned delivery day is late** where the company ticked it (`owedLate`).
+- **A driver's stops are sorted in one mode** (2026-12-28), by whoever holds the sorting right and sees every note: one press on the
+  delivery notes, "Xếp thứ tự giao", a driver, a day. "Xếp tự động", then each stop moves by its two arrows or a drag handle; one
+  "Lưu" writes it, and nothing is stored before. A driver only reads the numbers.
+- **A driver's card of one day holds "In {{count}} phiếu"** where the company prints slips.
+
 **Sorting** is one arrow icon on a column's heading that cycles none, A→Z, Z→A; there is no sort menu (2026-12-03). With no sort
 chosen, the staff list is in given-name order.
 
@@ -422,6 +428,7 @@ card, the driver's home's too, and stack only where a larger size needs it. **Th
 2026-12-26: "Customer address and google map URL should be display clearly, for all users, not only the driver"); a grey run of
 "phone · address" cut at the card's edge is never drawn. A quick view says the address with the way to the map under it. On an
 order the card is at most a column wide from 768.
+A customer's usual delivery address has its grey line under it.
 
 **A delivery note's page** (`ui/src/pages/client/DeliveryPage.tsx`, its parts in `ui/src/parts/DeliveryNote.tsx`; the human,
 2026-12-26) is a delivery slip: what it is and where it stands on top, where it goes in the middle, what it carries behind the
@@ -450,6 +457,8 @@ delivered it reads "Ngày giao", the day it was. Then the
 delivery note, the goods the customer returned (a closed fold), the payments and the order's note, each a fold on a phone and
 open from 768; a delivery block that would hold one sentence is that sentence under its name, no fold. A cancelled order says
 why in one box under its head, as a cancelled note does, never inside the delivery's section. The customer's code is read on the customer's page, and the call is the card's press, not an act of "⋯".
+**An order sent outside and not yet delivered** has a pencil on the carrier and on the code; a code not there yet reads "Chưa có"
+with its pencil for whoever may add it, and is left out for others and once delivered.
 
 **A company's own fields of an order and of a delivery note** (`RecordOwn` in `ui/src/parts/RecordOwn.tsx`; the human,
 2026-12-26: "allow user to add more custom field to sales orders and delivery notes"). Read, only the fields that hold a
@@ -535,6 +544,16 @@ the words the box shows.
 - **An order typed is kept on the device** (2026-12-27): three days, for that person alone, gone at sign-out. "Tạo đơn hàng"
   opens empty with the unsaved one offered; "Hủy" asks nothing and the list offers it back; an unsaved correction is offered on
   its order. What another changed meanwhile is said line by line and waits for one press.
+- **The add window warns of a phone another customer holds** ("Số này đã có: {{name}}"), never stopping the add; over an order it
+  offers "Chọn khách đã có". Where the company keeps usual addresses it takes one delivery address more. A pin put from a note is
+  kept for the customer too, and the page says so.
+- **A password made for somebody is shown once,** in a window shut by its own buttons alone: copying is the main press, and
+  leaving with it neither copied nor sent asks first.
+- **A form of lines** sets what adds on a sunken ground under its own title; the line in hand alone offers the company's ready
+  numbers. A product whose fields are picked on the order opens a grid of small boxes, a block a first choice; "Hủy" keeps the
+  product with a plain quantity, and the line says nothing was chosen. Where there is no price column a line's note stands under
+  its name, and with no unit column the unit goes with the figure.
+- **A correction that sends the order back** to its first step says so over the save, where the company ticked it.
 - **Edit** happens on the record's own page, in the same sections, on the page's own form (`ui/src/useRecordEdit.ts`). "Hủy"
   stands where "Sửa" was. Editing keeps what was typed across a change of width (rule 8).
 - **A correction of a confirmed order** is an edit: the page draws the head and the correction alone until it is saved or
@@ -546,6 +565,7 @@ the words the box shows.
   the window, which keeps what was chosen, and "Hủy" drops both. A save closes the window and the page says what changed. Parts:
   `DetailField`'s `act` as a pencil (`ui/src/components/molecules/DetailField.tsx`), the day's window
   (`ui/src/parts/DeliveryDayMove.tsx`).
+  A note's driver changes the same way, where the company ticked it; a driver's whole day moves by one press on their card.
 - **Nothing opens over a window's title** until a press: no calendar or list opens by itself as the window does.
 - **A date box on a phone is pressed and opens a sheet of three wheels, day, month, year,** in figures under "Ngày", "Tháng" and
   "Năm" (`DayBox`, `DaysBox`, `ui/src/parts/DayWheels.tsx`; 2026-12-28: "if possible, make it scrollable"). The box looks as
@@ -656,6 +676,7 @@ drawn disabled with its reason beside it. Deleting a saved thing is red; removin
 button. A company's removal is a page of its own, a red notice and a typed code. The question is asked once.
 
 A window with no box to type in opens on its main act where leaving it loses work.
+A step that cannot be undone and takes nothing away ("Xác nhận đã giao") is asked first; its last press is the act's own, not red.
 
 ### 4.8 States
 
@@ -725,6 +746,8 @@ note, a held photo's too. A row that wraps never starts its next line with the d
   exception to "a list is never bordered cards", section 4.1). **A control with nothing to narrow is not drawn:** "Lọc" only
   where the tab holds a note or a filter is set, "Chỉ gấp" only where a note is urgent or it is on (2026-12-26). A phone's filter
   is a sheet of radios. The home marks every late delivery, the rows under the big card too.
+- **A sorted day's stops wear their numbers** and "Đã xếp lúc"; a note with no location counts and is last. The driver moves
+  none.
 - **The company's own values** of the note stand under the memo for the driver, name over value with no section's name,
   only those held (4.4).
 - **A delivery** (`ui/src/pages/client/MyDeliveryPage.tsx`): the customer's card (its letters are the first letter of each of the
@@ -793,6 +816,9 @@ answered: whether they join the sets or go.
 
 ![Customers' delete asked on a phone](../../walk/specs/lists.spec.ts-snapshots/lists-23-customer-delete-asked-vi-390-lists-full-linux.png)
 
+**Paper** (the delivery slip, `SlipPaper`) is black on white in points, so "Cỡ chữ" does not move it: the total and the signatures
+never part, a number or a phone never breaks.
+
 ## 6. The words
 
 A screen holds no sentence: it writes `t('group.key')` and both dictionaries hold the key at the same path.
@@ -842,6 +868,12 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | A company's own fields on customers and products (`shared/src/extra.ts`)                                                                             | list columns, the record's section, forms, the import                                                                                                                            | `ui/src/listFields.ts`, `ui/src/listColumns.ts`                       |
 | A company's own fields of orders and of delivery notes                                                                                               | the order's form, page and quick view; the note's pages and quick views, the driver's too; the give's window                                                                     | `ui/src/parts/RecordOwn.tsx`, `ui/src/parts/NoteOwn.tsx`              |
 | Codes' format (prefix and digits per kind of record)                                                                                                 | how a code reads, in the settings and on every screen                                                                                                                            | `ui/src/parts/DocumentSetupPage.tsx`                                  |
+| The shop's place (`shopPlace`) and the sorting right                                                                                                 | "Xếp thứ tự giao" and the right's tick; with no place, no automatic order                                                                                                        | `ui/src/pages/client/DeliverySortPage.tsx`                            |
+| Order rules (`owedLate`, `repackOnCorrect`, `usualPlaces`), each off                                                                                 | late with no driver; a correction goes back to the first step; a customer's usual delivery address                                                                               | `ui/src/parts/OrderRulesSettings.tsx`                                 |
+| Ready quantities (`quantityPicks`), none saved                                                                                                       | the presses under the line in hand                                                                                                                                               | `ui/src/parts/QuantityBox.tsx`                                        |
+| A product's own field picked on the order (`pickedOnOrder`)                                                                                          | the grid of boxes and the line's picks, on the order, the note and the give                                                                                                      | `ui/src/parts/PickGrid.tsx`                                           |
+| Changing a note's driver (`changeDriver`), off                                                                                                       | the driver's pencil and the day's press on a driver's card                                                                                                                       | `ui/src/pages/client/DeliveryPage.tsx`                                |
+| Paper slips (`deliverySlip`), off                                                                                                                    | "In phiếu" on a note and a driver's card                                                                                                                                         | `ui/src/parts/SlipPaper.tsx`                                          |
 | Rights (department, position, person, in three layers)                                                                                               | which acts a screen offers; the guard is the server's, never the screen's                                                                                                        | `ui/src/sees.ts`                                                      |
 
 **A setting that removes a whole kind of figure removes it from every screen.** Stock does (`stockKept` in `ui/src/page.ts`: the

@@ -19,3 +19,17 @@ export function useMatches(node: Element | null, query: string): boolean {
     () => list.matches,
   );
 }
+
+/** A window that answers every query yes, for a gallery plate to draw what only a turned or a narrow screen draws (`TurnUpright`): a plate cannot be turned. One object, so a part asks the same list at every draw. */
+const EVERY = {
+  ownerDocument: {
+    defaultView: {
+      matchMedia: () => ({
+        matches: true,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    },
+  },
+} as unknown as HTMLElement;
+export const everyMatch = () => EVERY;

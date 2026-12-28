@@ -72,6 +72,13 @@ describe('Gallery, the samples', () => {
     expect(figure('Failed').getByRole('alert').textContent).toBe(DICTIONARIES.vi.common.loadFailed);
   });
 
+  it('TurnUpright’s sample is the line a phone held sideways reads', () => {
+    open(`${BASE}/organisms/turn-upright`);
+    expect(figure('Held sideways').getByRole('alert').textContent).toBe(
+      DICTIONARIES.vi.common.turnUpright,
+    );
+  });
+
   it('RightsBox’s samples tick a right, turn a position’s dot back to a dash, and say what a right needs', async () => {
     open(`${BASE}/organisms/rights-box`);
     const { permissions } = DICTIONARIES.vi;
@@ -83,7 +90,9 @@ describe('Gallery, the samples', () => {
     await waitFor(() => expect((tick as HTMLInputElement).checked).toBe(true));
     expect(
       figure('A right that needs another').getByText(
-        `${permissions.act.create}: ${permissions.needs.replace('{{what}}', permissions.customers_canView)}`,
+        permissions.needs
+          .replace('{{rights}}', permissions.act.create)
+          .replace('{{what}}', `“${permissions.act.view}”`),
       ),
     ).toBeTruthy();
     const position = figure('A position’s dash and dots');

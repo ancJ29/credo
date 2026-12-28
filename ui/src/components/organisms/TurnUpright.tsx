@@ -5,10 +5,7 @@ import { ICON_SIZES, SIDEWAYS_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './TurnUpright.module.css';
 
-/**
- * A phone held sideways is asked to be turned upright: a phone that turns itself and one line over the whole screen, on every page, gone the moment it is
- * turned. What is under it stays as it is, so nothing typed or taken is lost. The camera stands over it: a photo may be taken either way.
- */
+/** See its gallery entry. */
 export function TurnUpright() {
   const { t } = useTranslation();
   const sideways = useMatches(null, SIDEWAYS_QUERY);

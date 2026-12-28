@@ -18,8 +18,7 @@ export type FactGroup = {
   foot?: ReactNode;
 };
 
-/** A record's facts in one framed card, from 768: two columns, four from 1200. A cell left out leaves no hole, a group
- * with no cell and no foot no line. */
+/** See its gallery entry. */
 export function RecordFacts({ groups }: { groups: readonly FactGroup[] }) {
   return (
     <Paper withBorder p={TOKENS.cardPadding} className={classes.card} data-part="record-facts">
