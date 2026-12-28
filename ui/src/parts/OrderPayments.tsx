@@ -21,7 +21,7 @@ import {
 } from '@credo/shared';
 import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { Caption } from '../components/atoms/Caption';
@@ -134,16 +134,44 @@ const amountOf = (text: string, language: string, left: number) => {
   return read.kind === 'number' && read.value >= 1 && read.value <= left ? read.value : null;
 };
 
+/** What a page draws of an order's payments: what was taken and what is left, and the press and the rows under it. */
+export type PaymentsShown = { summary: string; body: ReactNode };
+
+/** The section a phone's information draws them in. */
+export function PaymentsSection({ summary, body }: PaymentsShown) {
+  const { t } = useTranslation();
+  const phone = usePhone();
+  return (
+    <SectionCard fold plain title={t('payments.title')} line={summary}>
+      <Stack gap="xs">
+        {!phone && <Text {...TYPE.bodyStrong}>{summary}</Text>}
+        {body}
+      </Stack>
+    </SectionCard>
+  );
+}
+
+const sectionOf = (shown: PaymentsShown | null) => shown && <PaymentsSection {...shown} />;
+
 /**
  * The payments taken against an order, a section of its information: what was taken and what is left (what is left alone while nothing is taken; or what was taken over), a
  * row for each payment, and for whoever holds `payments.canEdit` "Ghi nhận thanh toán" while something is left, and on
  * each payment not cancelled "Hủy khoản thu". Drawn only to whoever sees prices, since it is all sums; the state's words
  * show to everyone in the head (`PaymentTag`). The window's payment gets its id at the first press, so a press again is
  * the same payment.
+ * Given `children`, the page draws them its own way, and the windows stay held here whatever it draws, so that a turn of
+ * the width keeps what was typed; `null` is given where there is nothing to draw.
  */
-export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc }) {
+export function OrderPayments({
+  page,
+  doc,
+  children = sectionOf,
+}: {
+  page: PageProps;
+  doc: OrderDoc;
+  children?: (shown: PaymentsShown | null) => ReactNode;
+}) {
   const { t, i18n } = useTranslation();
-  const phone = usePhone();
   const client = useQueryClient();
   const money = useMoney();
   const save = useSave<OrderDoc>(page);
@@ -156,7 +184,7 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
   const [cancelling, setCancelling] = useState<Payment | null>(null);
   const [reason, setReason] = useState('');
   const { record: order } = doc;
-  if (!seesPrices(page.user) || !paymentShown(order)) return null;
+  if (!seesPrices(page.user) || !paymentShown(order)) return <>{children(null)}</>;
   const language = i18n.language;
   const left = leftOf(order);
   const over = overOf(order);
@@ -209,44 +237,46 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
           ? t('payments.left', { left: money(left) })
           : t('payments.summary', { paid: money(paidOf(order)), left: money(left) });
   const payments = order.payments ?? [];
+  const body = (
+    <>
+      {mayTake && (
+        <Group>
+          <ActionButton
+            meaning="other"
+            onClick={() => {
+              save.clear();
+              setAmount(plainNumberOf(left, language));
+              setDay(today);
+              setMethod('cash');
+              setNote('');
+              setOpen(newId());
+            }}
+          >
+            {t('payments.record')}
+          </ActionButton>
+        </Group>
+      )}
+      {payments.map((one) => (
+        <PaymentRow
+          key={one.id}
+          payment={one}
+          user={page.user}
+          onCancel={
+            mayRecord && !one.cancelled
+              ? () => {
+                  cancelSave.clear();
+                  setReason('');
+                  setCancelling(one);
+                }
+              : undefined
+          }
+        />
+      ))}
+    </>
+  );
   return (
-    <SectionCard fold plain title={t('payments.title')} line={summary}>
-      <Stack gap="xs">
-        {!phone && <Text {...TYPE.bodyStrong}>{summary}</Text>}
-        {mayTake && (
-          <Group>
-            <ActionButton
-              meaning="other"
-              onClick={() => {
-                save.clear();
-                setAmount(plainNumberOf(left, language));
-                setDay(today);
-                setMethod('cash');
-                setNote('');
-                setOpen(newId());
-              }}
-            >
-              {t('payments.record')}
-            </ActionButton>
-          </Group>
-        )}
-        {payments.map((one) => (
-          <PaymentRow
-            key={one.id}
-            payment={one}
-            user={page.user}
-            onCancel={
-              mayRecord && !one.cancelled
-                ? () => {
-                    cancelSave.clear();
-                    setReason('');
-                    setCancelling(one);
-                  }
-                : undefined
-            }
-          />
-        ))}
-      </Stack>
+    <>
+      {children({ summary, body })}
       {open !== null && (
         <Dialog
           opened
@@ -337,6 +367,6 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
           </Stack>
         </Dialog>
       )}
-    </SectionCard>
+    </>
   );
 }

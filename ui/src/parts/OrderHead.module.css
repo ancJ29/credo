@@ -1,21 +1,8 @@
-/* The order page's head: the number and its "⋯", the badge and the date, the buttons. Below 1200 one column; from 1200 the head and the buttons share a line. */
+/* A record's head: on a phone the number and its "⋯", the badge and the date, the buttons; from 768 one line and one row of acts. */
 .head {
   display: flex;
   flex-direction: column;
   gap: var(--credo-px-14);
-}
-
-.line {
-  display: flex;
-  flex-direction: column;
-  gap: var(--credo-px-14);
-}
-
-.wide .line {
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--credo-px-16);
 }
 
 .left {
@@ -23,12 +10,6 @@
   flex-direction: column;
   gap: var(--credo-px-8);
   min-width: 0;
-}
-
-.buttonsRow {
-  display: flex;
-  gap: var(--credo-px-8);
-  align-items: flex-start;
 }
 
 .title {
@@ -62,6 +43,65 @@
   min-width: 0;
 }
 
-.wide .buttons {
-  flex: 0 1 auto;
+.line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--credo-px-16);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--credo-px-8) var(--credo-px-10);
+  min-width: 0;
+}
+
+.day {
+  flex: none;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 2;
+  color: var(--credo-order-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One row of acts from the left, wrapping where it must: the take-away at its end, what the presses say under it. */
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--credo-px-8);
+}
+
+.acts:empty {
+  display: none;
+}
+
+.acts [data-act='through'] {
+  display: contents;
+}
+
+.acts [data-act='turn'] {
+  order: -1;
+  flex-basis: 100%;
+}
+
+.acts [data-act='menu'] {
+  order: 1;
+}
+
+.acts [data-act='take'] {
+  order: 2;
+  margin-inline-start: auto;
+}
+
+.acts [data-act='under'] {
+  order: 3;
+  flex-basis: 100%;
+}
+
+.acts [data-act='press']:empty,
+.acts [data-act='under']:empty {
+  display: none;
 }

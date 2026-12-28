@@ -8,7 +8,7 @@ import {
   type Language,
   madeOn,
 } from '@credo/shared';
-import { Box, Stack } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { IconCopy, IconPhone, IconPrinter } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +32,16 @@ import { useDayMove } from '../../parts/DeliveryDayMove';
 import { useDriverChange, useMayChangeDriver } from '../../parts/DriverChange';
 import { useDriverNote } from '../../parts/DeliveryDriverNote';
 import { useNotePin } from '../../parts/NotePin';
-import { NoteOwn } from '../../parts/NoteOwn';
+import { NoteOwn, noteSources, useNoteFields } from '../../parts/NoteOwn';
+import { OrderHead } from '../../parts/OrderHead';
+import { CustomerFact, useAddressFact, useOwnGroup } from '../../parts/RecordCells';
+import { RecordFacts } from '../../components/organisms/RecordFacts';
+import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
+import { Caption } from '../../components/atoms/Caption';
+import { NoteMark } from '../../components/atoms/NoteMark';
+import { PersonName } from '../../components/atoms/PersonName';
+import { isLate, isUrgent } from '../../deliveryMarks';
+import { shownDay } from '../../day';
 import { useListFields } from '../../listFields';
 import { useOwnWindow } from '../../parts/RecordOwn';
 import { Loaded } from '../../frame/Loaded';
@@ -46,8 +55,7 @@ import { ProofList, ProofPhotos } from '../../parts/ProofPhotos';
 import { StepSays } from '../../parts/StepSays';
 import { type PageProps, useLoad } from '../../page';
 import { useSave } from '../../useSave';
-import { ICON_SIZES, WIDE_QUERY } from '../../design-system/tokens';
-import type { MenuAct } from '../../components/atoms/ActionMenu';
+import { ICON_SIZES } from '../../design-system/tokens';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
@@ -57,14 +65,12 @@ import { usePresses } from '../../presses';
 import { callHref, phoneOf } from '../../staffNames';
 import { staffPathFor } from '../../parts/personPaths';
 import { useCodesNow } from '../../codeNow';
-import { useMatches } from '../../useMatches';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { useSlips } from '../../useSlips';
-import classes from './DeliveryPage.module.css';
-import { toCollectShown } from '../../number';
+import { toCollectShown, useCollectWords } from '../../number';
 
-/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks, the order it came from, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). The information tab holds the day, the driver, the customer's card with the address and the map for every reader, the memo for the driver and the money to collect. A waiting note changes its day by the pencil beside it, for whoever may, in a small window, and ends with the cancel, which asks for a reason. From 1200 the head, the box and the cancel stand in a column of 360 and the tabs beside it. */
+/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks, the order it came from, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). On a phone the information tab holds the day, the driver, the customer's card with the address and the map for every reader, the memo for the driver and the money to collect, and the cancel ends the page. From 768 those stand in one card (`RecordFacts`) over the tabs, the order among them, and every act in one row under the head (`OrderHead`), the cancel at its end. A waiting note changes its day by the pencil beside it, for whoever may, in a small window; the cancel asks for a reason. */
 export function DeliveryPage(page: PageProps) {
   const { id = '' } = useParams();
   const { t } = useTranslation();
@@ -87,7 +93,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const client = useQueryClient();
   const copy = useDelivery(page, { id });
   const phone = usePhone();
-  const wide = useMatches(null, WIDE_QUERY);
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const presses = usePresses(page);
@@ -119,6 +124,10 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     onTheirs: showTheirs,
   });
   const codes = useCodesNow(page, ['products']);
+  const noteFields = useNoteFields(page);
+  const addressFact = useAddressFact();
+  const ownGroup = useOwnGroup();
+  const collectWords = useCollectWords();
   const words = useStatusWords(page);
   const slips = useSlips(page, codes);
   const cancelAct = usePressActs(page)('request', 'cancel');
@@ -163,7 +172,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const mayCancel =
     request?.state === 'waiting' && presses.may({ press: 'cancelNote' }) && doc !== null;
 
-  /** The page of a note read, in one column or, from 1200, the head's column beside the tabs. */
+  /** The page of a note read: on a phone one column with its information in a tab; from 768 the head, one row of acts, one card of facts and the tabs under it. */
   function layout(note: DeliveryDoc, one: DeliveryRequest) {
     const back = deliveriesBack(page.lists, one.day);
     const menu: MenuAct[] = [
@@ -278,6 +287,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const read: [PageTab, ...PageTab[]] = [info, lines, ...photos, ...history];
     // The proof of a note its driver delivered comes first; the tuple's type says there is always a first tab. A note the
     // office marked delivered has no photo, and its badge's line says who and when.
+    // from 768 the facts are a card, always in view, and no tab
+    const shown: [PageTab, ...PageTab[]] = phone ? read : [lines, ...photos, ...history];
     const tabs: [PageTab, ...PageTab[]] =
       one.state === 'delivered' && one.markedBy === undefined
         ? [
@@ -286,42 +297,34 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               label: t('orders.proofTitle'),
               panel: <ProofPhotos page={page} id={one.id} grid />,
             },
-            ...read,
+            ...shown,
           ]
-        : read;
+        : shown;
     const value = tabs.some((tab) => tab.value === opened) ? opened! : tabs[0].value;
-    const head = (
-      <NoteHead
-        request={one}
-        today={page.today()}
-        {...(!phone ? { back: { href: back, words: t('reconcile.back') } } : {})}
-        badge={
-          <StatusBadge
-            status={one.state}
-            word={words.of('request', one)}
-            stepColour={words.colourOf('request', one)}
-            stepIcon={words.iconOf('request', one)}
-          />
-        }
-        menu={menu}
-        delivered={deliveredWords(t, one, i18n.language as Language, page.user)}
-        order={noteOrder(t, one, mayOpenOrder)}
+    const badge = (
+      <StatusBadge
+        status={one.state}
+        word={words.of('request', one)}
+        stepColour={words.colourOf('request', one)}
+        stepIcon={words.iconOf('request', one)}
       />
     );
-    const aside = (
+    const delivered = deliveredWords(t, one, i18n.language as Language, page.user);
+    // A company's own steps for a note, where it set any: nothing is drawn for one that set none.
+    const moves = (
+      <DeliveryMoves
+        key={`moves:${note.v}`}
+        page={page}
+        doc={note}
+        busy={busy || stepBack.busy}
+        inline={!phone}
+        below={stepBack.says}
+        onDone={(saved) => putDelivery(client, saved)}
+        onTheirs={showTheirs}
+      />
+    );
+    const says = (
       <>
-        <NoteStatusBox page={page} doc={note} />
-        {/* A company's own steps for a note, where it set any: nothing is drawn for one that set none. */}
-        <DeliveryMoves
-          key={`moves:${note.v}`}
-          page={page}
-          doc={note}
-          busy={busy || stepBack.busy}
-          below={stepBack.says}
-          onDone={(saved) => putDelivery(client, saved)}
-          onTheirs={showTheirs}
-        />
-        <OpenToDeliver page={page} request={one} />
         <StepSays
           save={{ outcome }}
           failed={t('orders.cancelFailed')}
@@ -335,46 +338,160 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         {ownWindow.says}
       </>
     );
-    const cancelRow = mayCancel && (
-      <>
-        <CancelPress
-          words={cancelAct ?? t('orders.cancelRequest')}
-          colour={cancelColour}
-          onPress={() => setAsking(true)}
-        />
-        <CancelAsk
-          asking={asking}
-          title={cancelAct ?? t('orders.cancelRequest')}
-          subject={`${one.number} · ${one.customer.name}`}
-          text={t('orders.cancelRequestText')}
-          confirm={cancelAct ?? t('orders.cancelNoteConfirm')}
-          keep={t('orders.keepNote')}
-          busy={busy}
-          reasons={deliveryReasons(t, page.failReasons)}
-          onCancel={(reason) => void cancel(note.v, reason)}
-          onClose={() => setAsking(false)}
-        />
-      </>
+    const cancelPress = mayCancel && (
+      <CancelPress
+        inRow={!phone}
+        words={cancelAct ?? t('orders.cancelRequest')}
+        colour={cancelColour}
+        onPress={() => setAsking(true)}
+      />
+    );
+    const cancelAsk = mayCancel && (
+      <CancelAsk
+        asking={asking}
+        title={cancelAct ?? t('orders.cancelRequest')}
+        subject={`${one.number} · ${one.customer.name}`}
+        text={t('orders.cancelRequestText')}
+        confirm={cancelAct ?? t('orders.cancelNoteConfirm')}
+        keep={t('orders.keepNote')}
+        busy={busy}
+        reasons={deliveryReasons(t, page.failReasons)}
+        onCancel={(reason) => void cancel(note.v, reason)}
+        onClose={() => setAsking(false)}
+      />
     );
     const tabbed = <PageTabs tabs={tabs} value={value} onChange={setOpened} />;
-    return wide ? (
-      <Box className={classes.wide}>
+    if (phone)
+      return (
         <Stack gap="md">
-          {head}
-          {aside}
+          <NoteHead
+            request={one}
+            today={page.today()}
+            badge={badge}
+            menu={menu}
+            delivered={delivered}
+            order={noteOrder(t, one, mayOpenOrder)}
+          />
+          <NoteStatusBox page={page} doc={note} />
+          {moves}
+          <OpenToDeliver page={page} request={one} />
+          {says}
+          {tabbed}
+          {cancelPress}
+          {cancelAsk}
         </Stack>
-        {/* The take-away is the page's last part at this width too, under the tabs. */}
-        <Stack gap="md">
-          <Box>{tabbed}</Box>
-          {cancelRow}
-        </Stack>
-      </Box>
-    ) : (
+      );
+    const facts = (filled: DeliveryRequest['customer']) => (
+      <RecordFacts
+        groups={[
+          {
+            key: 'customer',
+            facts: [
+              {
+                key: 'customer',
+                full: true,
+                label: t('orders.customer'),
+                children: <CustomerFact page={page} customer={filled} />,
+              },
+            ],
+          },
+          {
+            key: 'delivery',
+            facts: [
+              {
+                key: 'driver',
+                label: t('orders.driver'),
+                value: (
+                  <PersonName name={one.driver.name} to={staffPathFor(page.user, one.driver.id)} />
+                ),
+                ...(mayChangeDriver && {
+                  act: {
+                    words: t('driverChange.change'),
+                    onPress: driverChange.ask,
+                    pencil: true,
+                  },
+                }),
+              },
+              {
+                key: 'day',
+                label: t('orders.noteDay'),
+                value: shownDay(one.day, i18n.language as Language),
+                ...(mayMoveDay && {
+                  act: { words: t('orders.moveDay'), onPress: dayMove.ask, pencil: true },
+                }),
+              },
+              {
+                key: 'order',
+                label: t('flow.kind.order'),
+                value: (
+                  <PersonName
+                    name={one.order.number}
+                    to={mayOpenOrder ? `/orders/${one.order.id}` : undefined}
+                    whole
+                  />
+                ),
+              },
+              collects &&
+                total !== undefined && {
+                  key: 'collect',
+                  label: t('orders.collectTotal'),
+                  value: collectWords(total),
+                },
+              // under the address what the page offers of it: its pin, and keeping it for the customer
+              addressFact(
+                filled,
+                <Stack gap="xs" align="flex-start">
+                  {notePin.under}
+                  <KeepPlace page={page} customer={one.customer} />
+                </Stack>,
+              ),
+              driverNote.cell,
+            ],
+          },
+          ownGroup(noteSources(noteFields, one), ownWindow.act),
+        ]}
+      />
+    );
+    return (
       <Stack gap="md">
-        {head}
-        {aside}
+        <OrderHead
+          number={t('orders.requestTitle', { number: one.number })}
+          code={one.number}
+          status={one.state}
+          statusWord={words.of('request', one)}
+          statusColour={words.colourOf('request', one)}
+          statusIcon={words.iconOf('request', one)}
+          facts=""
+          back={{ href: back, children: t('reconcile.back'), parent: t('nav.short.deliveries') }}
+          tags={
+            <>
+              {isLate(one, page.today()) && <NoteMark kind="late" />}
+              {isUrgent(one) && <NoteMark kind="urgent" />}
+              {delivered !== undefined && <Caption component="span">{delivered}</Caption>}
+            </>
+          }
+          menu={<ActionMenu label={t('orders.requestActs')} acts={menu} />}
+          buttons={
+            <>
+              {moves}
+              <div data-act="press">
+                <OpenToDeliver page={page} request={one} />
+              </div>
+              {cancelPress && <div data-act="take">{cancelPress}</div>}
+              <div data-act="under">{says}</div>
+            </>
+          }
+        />
+        <NoteStatusBox page={page} doc={note} />
+        {one.state === 'waiting' ? (
+          <FilledCustomer page={page} customer={one.customer}>
+            {facts}
+          </FilledCustomer>
+        ) : (
+          facts(one.customer)
+        )}
         {tabbed}
-        {cancelRow}
+        {cancelAsk}
       </Stack>
     );
   }

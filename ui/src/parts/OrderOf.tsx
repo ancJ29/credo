@@ -27,7 +27,7 @@ import { putDoc, putOrder } from '../copies';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
-import { CustomerReturn, mayReturnOf } from './CustomerReturn';
+import { mayReturnOf, useCustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
@@ -203,6 +203,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   );
   const mayMoveDay = editor && !!copy.live;
   const reopen = useReopenAct(page, doc);
+  const returns = useCustomerReturn(page, doc, (saved) => putOrder(client, saved), onTheirs);
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
   // the step before is a menu act too, pressed at once
   const back = useBackAct(
@@ -287,8 +288,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // The one act the "⋯" menu would hold stands with the order's other presses: in the status row; on a delivered order
   // beside "Khách trả hàng"; on a cancelled one under its box.
   const lone = menuActs.length === 1 && !correcting ? menuActs[0] : undefined;
-  const lonePlace =
-    doc && mayReturnOf(page.user, doc.record)
+  // From 768 every act stands in the head's one row, so the lone one is there too.
+  const lonePlace = !phone
+    ? 'row'
+    : doc && mayReturnOf(page.user, doc.record)
       ? 'return'
       : doc?.record.state === 'cancelled' && !keptForm
         ? 'box'
@@ -307,6 +310,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       doc={doc}
       steps={steps}
       choice={choice}
+      inline={!phone}
       unsaved={typed && drafting}
       filled={!otherMain && !backMain}
       urgent={phone ? undefined : urgent.act}
@@ -321,11 +325,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     />
   );
 
-  // The take-away ("Hủy") is the page's last part, after the tabs and their open panel, at every width.
+  // The take-away ("Hủy"): a phone's last part, after the tabs and their open panel; from 768 at the end of the acts' row.
   const cancelRow = doc && (
     <OrderStatusRow
       key={`cancel:${rowsAt}`}
       part="cancel"
+      inline={!phone}
       page={page}
       doc={doc}
       steps={steps}
@@ -339,6 +344,21 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     />
   );
 
+  const toDriver = doc?.record.state === 'confirmed' && doc.record.request && (
+    <OpenToDeliver page={page} request={{ ...doc.record.request, state: 'waiting' }} />
+  );
+  // From 768 the head holds every act in one row: the steps', the press to the driver's page, the return, "⋯", the take-away.
+  const acts = phone ? (
+    statusRow
+  ) : (
+    <>
+      {statusRow}
+      <div data-act="press">{toDriver}</div>
+      <div data-act="press">{returns.press}</div>
+      {cancelRow}
+    </>
+  );
+
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {doc === null ? (
@@ -346,7 +366,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           {t('orders.orderNotThere')}
         </NotThere>
       ) : (
-        <Box maw={tablet ? 640 : undefined}>
+        // a tablet holds a draft's form and the correction to a column; the order read takes the page's width
+        <Box maw={tablet && (keptForm || correcting) ? 640 : undefined}>
           <PageShell
             title={t('orders.orderTitle', { number: doc.record.number })}
             back={{ href: '/orders', children: t('orders.back') }}
@@ -358,9 +379,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 statusWord={words.of('order', doc.record)}
                 statusColour={words.colourOf('order', doc.record)}
                 statusIcon={words.iconOf('order', doc.record)}
+                // from 768 the total stands in the card
                 facts={[
                   shownDay(orderDayOf(doc.record), i18n.language as Language),
-                  ...(seesPrices(page.user) && doc.record.total !== undefined
+                  ...(phone && seesPrices(page.user) && doc.record.total !== undefined
                     ? [money(doc.record.total)]
                     : []),
                 ].join(' · ')}
@@ -401,7 +423,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     <PaymentTag order={doc.record} />
                   </>
                 }
-                buttons={correcting ? undefined : statusRow}
+                buttons={correcting ? undefined : acts}
               />
             }
             card={{
@@ -457,12 +479,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             {/* A correction is an edit: the head and the correction alone, no press on the order beside it until it is saved or cancelled. */}
             {!correcting && (
               <>
-                {doc.record.state === 'confirmed' && doc.record.request && (
-                  <OpenToDeliver
-                    page={page}
-                    request={{ ...doc.record.request, state: 'waiting' }}
-                  />
-                )}
+                {phone && toDriver}
                 <GoodsBack
                   key={`back:${doc.v}`}
                   page={page}
@@ -471,13 +488,14 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   onDone={(saved) => putOrder(client, saved)}
                   onTheirs={onTheirs}
                 />
-                <CustomerReturn
-                  page={page}
-                  doc={doc}
-                  onDone={(saved) => putOrder(client, saved)}
-                  onTheirs={onTheirs}
-                  beside={lonePlace === 'return' ? lonePress : undefined}
-                />
+                {returns.says}
+                {phone && returns.press && (
+                  <Group gap="xs">
+                    {returns.press}
+                    {lonePlace === 'return' && lonePress}
+                  </Group>
+                )}
+                {returns.window}
               </>
             )}
             {(mayCorrect || correcting) && (
@@ -519,7 +537,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 underBox={lonePlace === 'box' && lonePress && <Group>{lonePress}</Group>}
               />
             )}
-            {!correcting && cancelRow}
+            {phone && !correcting && cancelRow}
             <AddingPerson page={page} choice={choice} />
           </PageShell>
         </Box>

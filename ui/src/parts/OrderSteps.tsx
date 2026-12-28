@@ -210,6 +210,7 @@ export function OrderStatusRow({
   back,
   filled,
   part = 'row',
+  inline = false,
   asking,
   onAsk,
   onDone,
@@ -235,6 +236,8 @@ export function OrderStatusRow({
   back?: { busy: boolean; says: ReactNode };
   /** `row`: the forward presses and the note (and the windows of the give and of the reopen); `cancel`: the take-away alone, with its window, drawn last on the page. Both parts are drawn from the same props. */
   part?: 'row' | 'cancel';
+  /** From 768: the part joins the head's one row of acts (`OrderHead`), the cancel at its end, and what each says goes under the row. */
+  inline?: boolean;
   /** The window open (the page's, so that a turn of the width or a new draw of the row keeps it open); the reopen's is opened by the page's "⋯" menu. */
   asking: Asking;
   onAsk: (asking: Asking) => void;
@@ -386,38 +389,58 @@ export function OrderStatusRow({
   );
   if (part === 'cancel') {
     if (take === undefined) return null;
+    const press = (
+      <ActionButton
+        meaning="other"
+        wide={phone}
+        actColour={take.colour ?? 'danger'}
+        actIcon={take.icon ?? 'circle-x'}
+        busy={steps.busy}
+        onClick={take.onPress}
+      >
+        {take.word}
+      </ActionButton>
+    );
+    const said = (
+      <StepSays
+        save={steps.cancelling}
+        failed={t('orders.stepFailed')}
+        forbidden={t('orders.cancelOrderForbidden')}
+        onTheirs={onTheirs}
+      />
+    );
+    if (inline)
+      return (
+        <div data-act="through">
+          <div data-act="take">{press}</div>
+          <div data-act="under">{said}</div>
+          {cancelling}
+        </div>
+      );
     return (
       <Stack gap={8} mt="md" align={phone ? 'stretch' : 'flex-start'}>
-        <ActionButton
-          meaning="other"
-          wide={phone}
-          actColour={take.colour ?? 'danger'}
-          actIcon={take.icon ?? 'circle-x'}
-          busy={steps.busy}
-          onClick={take.onPress}
-        >
-          {take.word}
-        </ActionButton>
-        <StepSays
-          save={steps.cancelling}
-          failed={t('orders.stepFailed')}
-          forbidden={t('orders.cancelOrderForbidden')}
-          onTheirs={onTheirs}
-        />
+        {press}
+        {said}
         {cancelling}
       </Stack>
     );
   }
-  return (
-    <Stack gap={8}>
+  const body = (
+    <>
       {/* beside the buttons, at whichever side the row puts them */}
-      {turn !== null && <Text ta={stacked ? undefined : 'end'}>{turn}</Text>}
+      {turn !== null &&
+        (inline ? (
+          <Text data-act="turn">{turn}</Text>
+        ) : (
+          <Text ta={stacked ? undefined : 'end'}>{turn}</Text>
+        ))}
       <OrderMoves
         page={page}
         doc={doc}
         unsaved={unsaved}
         filled={turn === null && filled && (!gives || !confirming)}
         acts={acts}
+        inline={inline}
         busy={steps.busy || outside?.busy === true || back?.busy === true}
         below={
           <>
@@ -486,8 +509,9 @@ export function OrderStatusRow({
           onClose={closeAsk}
         />
       )}
-    </Stack>
+    </>
   );
+  return inline ? <div data-act="through">{body}</div> : <Stack gap={8}>{body}</Stack>;
 }
 
 /** A step's boxes in a full-screen dialog: the driver and the day, the step's outcome inside it, its main at the foot. */

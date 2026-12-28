@@ -77,20 +77,37 @@ export function OrderCustomer({
   order: Order;
   seesDeliveries: boolean;
 }) {
-  const card = (customer: Order['customer']) => (
-    <OrderCustomerCard page={page} customer={customer} />
-  );
   return (
-    <LiveNote page={page} order={order} sees={seesDeliveries}>
+    <OrderGoesTo page={page} order={order} sees={seesDeliveries}>
+      {(customer) => <OrderCustomerCard page={page} customer={customer} />}
+    </OrderGoesTo>
+  );
+}
+
+/** Who the goods go to, as `OrderCustomer` says it, and the live delivery where it is read, given to `children`: the one
+ * home of which copy of the customer an order's page draws. */
+export function OrderGoesTo({
+  page,
+  order,
+  sees,
+  children,
+}: {
+  page: PageProps;
+  order: Order;
+  sees: boolean;
+  children: (customer: Order['customer'], note: DeliveryRequest | undefined) => ReactNode;
+}) {
+  return (
+    <LiveNote page={page} order={order} sees={sees}>
       {(note) => {
         const customer = note?.customer ?? order.customer;
         const filled = note ? note.state === 'waiting' : order.state === 'confirmed';
         return filled ? (
           <FilledCustomer page={page} customer={customer}>
-            {card}
+            {(one) => children(one, note)}
           </FilledCustomer>
         ) : (
-          card(customer)
+          children(customer, note)
         );
       }}
     </LiveNote>

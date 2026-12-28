@@ -1,0 +1,43 @@
+/* The cells a record's card draws of its customer and its address. */
+.letters {
+  width: var(--credo-px-32);
+  height: var(--credo-px-32);
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--credo-brand-tint);
+  color: var(--credo-on-brand-tint);
+  font-size: var(--credo-fs-0_875rem);
+  font-weight: var(--credo-fw-700);
+}
+
+.words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The map is a quiet link right after the address, on its last line where it fits. */
+.address {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.map {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--credo-px-4);
+  white-space: nowrap;
+  margin-inline-start: var(--mantine-spacing-xs);
+}
+
+@media (--not-wide) {
+  .map {
+    min-height: var(--credo-press);
+  }
+}
+
+.under {
+  margin-top: var(--mantine-spacing-xs);
+}

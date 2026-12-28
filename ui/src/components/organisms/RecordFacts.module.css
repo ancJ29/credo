@@ -1,0 +1,45 @@
+/* A record's card from 768: each group a grid of two columns, four from 1200, a dashed line between two groups. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+
+.group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+}
+
+@media (--wide) {
+  .group {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.group + .group {
+  border-top: 1px dashed var(--credo-border);
+  padding-top: var(--mantine-spacing-md);
+}
+
+.cell,
+.wide,
+.full {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wide {
+  grid-column: span 2;
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.cell:empty,
+.wide:empty,
+.full:empty {
+  display: none;
+}

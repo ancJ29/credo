@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { Caption } from '../components/atoms/Caption';
+import type { Fact } from '../components/organisms/RecordFacts';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
@@ -76,6 +78,25 @@ export function useDriverNote(
       )
     );
   };
+  // a record's card says a memo not there, to whoever may write it, in grey beside the pencil that writes it
+  const cell = (): Fact | false => {
+    if (note === '' && !may) return false;
+    return {
+      key: 'driverNote',
+      wide: true,
+      label: t('orders.driverNote'),
+      value: note === '' ? <Caption>{t('orders.noNote')}</Caption> : note,
+      ...(may
+        ? {
+            act: {
+              words: t(note === '' ? 'orders.addDriverNote' : 'orders.editDriverNote'),
+              pencil: true,
+              onPress: () => show(true),
+            },
+          }
+        : {}),
+    };
+  };
   const drawn = () => {
     if (!open || doc === null || !may) return null;
     const text = typed ?? note;
@@ -117,6 +138,7 @@ export function useDriverNote(
   };
   return {
     field: field(),
+    cell: cell(),
     window: drawn(),
     says: said !== null && (
       <FormMessage kind="success">
