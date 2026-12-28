@@ -16,11 +16,11 @@ const PATH = '/settings/staff';
  * `delay: 0` hands control back to the loop after every key and click, which a loaded machine
  * stretches; the events themselves, and what the page does with them, are the same. */
 const user = userEvent.setup({ delay: null });
-/** The line under a permission that works only with seeing the staff list. */
-// The line of a right that needs seeing, at a box's foot or under a right: its short word, then this.
-const NEEDS = new RegExp(
-  `${words.permissions.needs.replace('{{what}}', words.permissions.staff_canView).replace('.', '\\.')}$`,
-);
+/** The line under a box that says its rights require seeing the staff list, by the box's own word. */
+const NEEDS = new RegExp(`requires “${words.permissions.act.view}”\\.$`);
+/** The rights a box's lines say require it, one name each. */
+const wanting = (lines: HTMLElement[]) =>
+  lines.flatMap((line) => line.textContent!.split(':')[0].split(', '));
 
 /** The ticks of the rights alone: the tick before each box's title ticks the whole box and is not one of them. */
 const rightsIn = (row: { getAllByRole: (role: 'checkbox') => HTMLElement[] }) =>
@@ -73,6 +73,12 @@ const OFFICE_RIGHTS = {
   'deliveries.canDelete': true,
   'prices.canView': true,
   'payments.canEdit': true,
+};
+
+/** A fault of one box is said under that box, as the box's own description. */
+const saidAt = async (box: () => HTMLElement, word: string) => {
+  const line = await screen.findByText(word);
+  expect(box().getAttribute('aria-describedby')?.split(' ')).toContain(line.id);
 };
 
 describe('Settings › Staff', () => {
@@ -312,16 +318,16 @@ describe('Settings › Staff', () => {
     expect(screen.queryByRole('checkbox', { name: words.setup.fieldStartDate })).toBeNull();
   });
 
-  it('on a phone is a closed fold, its line the names that are on, the sentence inside with no box', async () => {
+  it('on a phone stands in the open, no fold for one sentence, the sentence with no box', async () => {
     atWidth('phone');
     openApp(PATH);
-    const head = await screen.findByRole('button', { name: words.setup.extraTitle });
-    expect(head.getAttribute('aria-expanded')).toBe('false');
-    expect(head.textContent).toContain(`${words.setup.fieldShortName} · ${words.setup.fieldPhoto}`);
-    await user.click(head);
     const sentence = await screen.findByText(
       new RegExp(words.setup.switchesOn.split('{{items}}')[0]),
     );
+    expect(sentence.textContent).toContain(
+      `${words.setup.fieldShortName}, ${words.setup.fieldPhoto}`,
+    );
+    expect(screen.queryByRole('button', { name: words.setup.extraTitle })).toBeNull();
     expect(sentence.closest('[role="note"], [role="alert"], [role="status"]')).toBeNull();
   });
 
@@ -364,7 +370,8 @@ describe('Settings › Staff', () => {
     await user.type(screen.getByRole('textbox', { name: words.setup.numberingPrefix }), 'X');
 
     const bar = within(screen.getByTestId('save-bar'));
-    expect(bar.getByText(words.settings.dirtyMany.replace('{{count}}', '2'))).toBeTruthy();
+    // the bar counts no sections: it says there are changes
+    expect(bar.getByText(words.settings.dirtyAny)).toBeTruthy();
 
     await user.click(bar.getByRole('button', { name: words.settings.undo }));
     expect(screen.queryByTestId('save-bar')).toBeNull();
@@ -491,7 +498,7 @@ describe('Settings › Staff', () => {
     await title();
     const officeRow = await opened('Văn phòng');
     const needs = (row: { queryAllByText: (text: RegExp) => HTMLElement[] }) =>
-      row.queryAllByText(NEEDS);
+      wanting(row.queryAllByText(NEEDS));
     expect(needs(officeRow)).toHaveLength(0);
 
     // the office stops seeing: the three it still allows say so, the one it never allowed does not
@@ -551,7 +558,7 @@ describe('Settings › Staff', () => {
 
     await user.click(boxes[3]);
 
-    expect(fresh.queryAllByText(NEEDS)).toHaveLength(1);
+    expect(wanting(fresh.queryAllByText(NEEDS))).toHaveLength(1);
   });
 
   it('The root’s save over newer ones is refused and what was typed is kept, and a failed save says so and keeps it too', async () => {
@@ -890,7 +897,8 @@ describe('Settings › Staff', () => {
     });
     await title();
 
-    expect(screen.getAllByText(words.setup.none)).toHaveLength(2);
+    expect(screen.getByText(words.setup.emptyPositions)).toBeTruthy();
+    expect(screen.getByText(words.setup.emptyFields)).toBeTruthy();
   });
 
   it('A new own field given the key of a personal item is refused on the page, and saves under another', async () => {
@@ -902,8 +910,9 @@ describe('Settings › Staff', () => {
     await user.type(fresh.getByRole('textbox', { name: /^Vietnamese label/ }), 'Sinh');
     await user.type(fresh.getByRole('textbox', { name: /^English label/ }), 'Born');
     await user.click(save());
-    await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toContain(words.setup.ownKeyTaken),
+    await saidAt(
+      () => fresh.getByRole('textbox', { name: /^Field code/ }),
+      words.setup.ownKeyTaken,
     );
     expect(api.saveStaffSetup).not.toHaveBeenCalled();
 
@@ -922,15 +931,15 @@ describe('Settings › Staff', () => {
     await user.clear(digits);
     await user.type(digits, '99');
     await user.click(save());
-    expect((await screen.findByRole('alert')).textContent).toContain(words.setup.numberingInvalid);
+    await saidAt(() => digits, words.setup.digitsBad);
 
     await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
     await user.clear(digits);
     await user.type(digits, '4');
     await user.click(save());
-    await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toContain(words.setup.ownInvalid),
-    );
+    // a new field left empty says what it lacks under its own boxes
+    expect(await screen.findByText(words.setup.ownKeyMissing)).toBeTruthy();
+    expect(screen.getAllByText(words.setup.ownNameMissing)).toHaveLength(2);
     expect(api.saveStaffSetup).not.toHaveBeenCalled();
   });
 });
@@ -946,7 +955,7 @@ describe('Settings › Staff on a phone folds its sections', () => {
     const lines: [string, string][] = [
       [words.setup.departments, `${DEMO_STAFF_SETUP.departments.length} departments`],
       [words.setup.positions, `${DEMO_STAFF_SETUP.positions.length} positions`],
-      [words.setup.numberingTitle, 'First code: '],
+      [words.setup.numberingTitle, words.setup.numberingExample.split('{{code}}')[0]],
     ];
     for (const [name, line] of lines) {
       expect(fold(name).getAttribute('aria-expanded')).toBe('false');
@@ -989,10 +998,10 @@ describe('Settings › Staff on a phone folds its sections', () => {
     await user.type(digits, '99');
     await user.click(fold(words.setup.numberingTitle));
     expect(fold(words.setup.numberingTitle).getAttribute('aria-expanded')).toBe('false');
-    // closed, its line says the refusal; an open fold draws no line
-    expect(fold(words.setup.numberingTitle).textContent).toContain(words.setup.numberingInvalid);
+    // closed, its line shows no example of a code that cannot be made
+    expect(fold(words.setup.numberingTitle).textContent).toBe(words.setup.numberingTitle);
     await user.click(save());
-    expect((await screen.findByRole('alert')).textContent).toContain(words.setup.numberingInvalid);
+    await saidAt(() => digits, words.setup.digitsBad);
     expect(fold(words.setup.numberingTitle).getAttribute('aria-expanded')).toBe('true');
     expect(api.saveStaffSetup).not.toHaveBeenCalled();
   });
