@@ -271,6 +271,47 @@ refuses "an update on a stack holding another prefix is refused, and appends not
   add_subject_param repo:bob@333/demo@444
 STACK_JSON=''
 
+# trust_guard <template>: dies unless the deploy role's trust reads SubjectPrefix, not the repository
+# shellcheck disable=SC2016 # the template's literal text
+trust_guard() {
+  grep -qxF -- '                token.actions.githubusercontent.com:sub: !Sub ${SubjectPrefix}:environment:${Env}' "$1" ||
+    die "the trust's sub is not \${SubjectPrefix}:environment:\${Env}"
+  # every role's trust document (the lines under each AssumeRolePolicyDocument: key), whatever the resources are
+  # named: a role's own policy may use StringLike (BoxRole's list is held to its box's path), a trust may not
+  # shellcheck disable=SC2016 # awk's program, in single quotes
+  [ "$(awk '/^ *AssumeRolePolicyDocument:/ {match($0, /^ */); ind = RLENGTH; f = 1; next} f {match($0, /^ */); if (length($0) > 0 && RLENGTH <= ind) f = 0; else print}' "$1" | grep -cF 'StringLike' || true)" = 0 ] ||
+    die "the trust uses StringLike, which takes wildcards"
+  ! grep -qF 'repo:${Repository}' "$1" || die "the trust still builds the subject from Repository"
+  grep -qxF -- '                token.actions.githubusercontent.com:aud: sts.amazonaws.com' "$1" || die "the trust lost its audience condition"
+}
+# modifies_role_in_place <change set>: dies unless the one change is a Modify of DeployRole with no replacement
+modifies_role_in_place() {
+  local seen
+  seen=$(jq -r '[.Changes[].ResourceChange | "\(.Action) \(.LogicalResourceId) \(.Replacement // "none")"] | join(",")' "$1")
+  [ "$seen" = "Modify DeployRole False" ] || die "the change set is not a Modify of DeployRole in place: $seen"
+  [ -z "$(jq -r --argjson take '[]' -f "$OPS_DIR/unsafe-changes.jq" "$1")" ] || die "the guard names a change in it"
+}
+passes "the template's trust uses the prefix, and keeps its audience" trust_guard "$OPS_DIR/env.yml"
+# shellcheck disable=SC2016 # the template's literal text
+sed 's/!Sub ${SubjectPrefix}:environment/!Sub repo:${Repository}:environment/' "$OPS_DIR/env.yml" >"$WORK/env-old-trust.yml"
+refuses "a trust built from Repository again is refused" "sub is not" trust_guard "$WORK/env-old-trust.yml"
+# the first StringEquals under an AssumeRolePolicyDocument: a trust (the file's first StringEquals is a bucket policy's)
+awk '/^ *AssumeRolePolicyDocument:/ {match($0, /^ */); ind = RLENGTH; f = 1; print; next} f {match($0, /^ */); if (length($0) > 0 && RLENGTH <= ind) f = 0} f && !done && /^ *StringEquals:$/ {sub(/StringEquals/, "StringLike"); done = 1} {print}' "$OPS_DIR/env.yml" >"$WORK/env-like.yml"
+refuses "a trust that matches with StringLike is refused" "StringLike" trust_guard "$WORK/env-like.yml"
+# the box's profile renamed leaves the role's cut with no end in the old guard: a StringLike in the deploy role's trust must still be seen
+sed 's/BoxProfile/BoxProfileRenamed/g' "$OPS_DIR/env.yml" | awk '/^  DeployRole:/ {d = 1} d && !done && /^ *StringEquals:$/ {sub(/StringEquals/, "StringLike"); done = 1} {print}' >"$WORK/env-like-renamed.yml"
+refuses "  and so is one in the deploy role's trust with the box's profile renamed" "StringLike" trust_guard "$WORK/env-like-renamed.yml"
+# shellcheck disable=SC2016 # the template's literal text
+sed 's/^\( *\)\(token.actions.githubusercontent.com:sub: !Sub \${SubjectPrefix}:environment:\${Env}\)$/\1\2\
+\1token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:environment:${Env}/' "$OPS_DIR/env.yml" >"$WORK/env-both.yml"
+refuses "a trust that keeps the prefix and adds the repository's name is refused" "still builds the subject from Repository" trust_guard "$WORK/env-both.yml"
+sed 's/aud: sts.amazonaws.com/aud: other/' "$OPS_DIR/env.yml" >"$WORK/env-aud.yml"
+refuses "a trust that lost its audience is refused" "audience" trust_guard "$WORK/env-aud.yml"
+passes "ridge's update, hand-written as CloudFormation shows it, is a Modify of DeployRole in place and the guard passes" \
+  modifies_role_in_place "$OPS_DIR/testdata/changeset-trust.json"
+refuses "a replacement of DeployRole is not that update" "not a Modify of DeployRole in place" \
+  modifies_role_in_place "$OPS_DIR/testdata/changeset-replaces.json"
+
 echo "== layer four's template (env.yml read as JSON: rows 22, 25, 26, 29, 30, 32 of docs/plans/2026-10-28-ridge-app.md)"
 # tojson <template> → CloudFormation's long form as JSON ("!Ref x" is {"Ref": "x"}), read with Ruby
 # (on the runner and the Mac): jq has no YAML, and a plain loader drops the tags.
