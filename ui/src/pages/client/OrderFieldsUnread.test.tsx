@@ -1,7 +1,7 @@
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
@@ -106,7 +106,13 @@ const noteBox = () =>
 const po = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Số PO' }, SLOW);
 
 describe('the company’s fields could not be read', () => {
-  afterEach(() => online(true));
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    online(true);
+  });
 
   it('draws no form over an unsaved order until they are, which then comes back whole', async () => {
     const kv = memory();
@@ -199,8 +205,8 @@ describe('the company’s fields could not be read', () => {
     expect(noteBox()).toBeNull();
   });
 
-  /** Long enough for a read that asks itself again to have done so many times. */
-  const settled = () => new Promise((done) => window.setTimeout(done, 300));
+  /** The clock moved on, far enough for a read that asks itself again to have done so many times. */
+  const settled = () => act(() => vi.advanceTimersByTimeAsync(1000));
 
   it.each(['wide', 'phone'] as const)(
     'asks for them once and draws a new, empty order without them, %s; opened again it asks again',
