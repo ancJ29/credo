@@ -99,7 +99,7 @@ describe('the order page’s tabs', () => {
     // from 768 the facts' card names the customer and says the address in its own cell
     atWidth('wide');
     open(false);
-    await screen.findByText(words.lists.columns.address);
+    await screen.findByText(words.orders.addressHeading);
     expect(screen.queryByRole('button', { name: words.orders.customer })).toBeNull();
     expect(screen.getAllByText(words.orders.customer).length).toBeGreaterThan(0);
   });
