@@ -15,7 +15,8 @@ export type HomeRow = {
   name: string;
   line?: ReactNode;
   side?: ReactNode;
-  to: string;
+  /** The page the row opens; none (a PC's row whose page is a phone's) draws its words with no link. */
+  to?: string;
 };
 
 /**
@@ -46,8 +47,8 @@ export function HomeBlock({
                   {line !== undefined && <span className={classes.line}>{line}</span>}
                 </span>
               );
-              return (
-                <Link key={key} to={to} className={classes.row}>
+              const words = (
+                <>
                   {lead === undefined ? (
                     who
                   ) : (
@@ -57,6 +58,15 @@ export function HomeBlock({
                     </span>
                   )}
                   <span className={classes.side}>{side}</span>
+                </>
+              );
+              return to === undefined ? (
+                <div key={key} className={classes.row}>
+                  {words}
+                </div>
+              ) : (
+                <Link key={key} to={to} className={classes.row}>
+                  {words}
                 </Link>
               );
             })}
@@ -83,7 +93,8 @@ export function HomeBlock({
                 name,
                 line,
                 tag: side,
-                onOpen: () => void navigate(to),
+                // only a PC's row has no page, and a PC draws no phone's row
+                onOpen: () => void navigate(to!),
               })),
             },
           ]}

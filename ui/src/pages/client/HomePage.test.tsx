@@ -246,6 +246,19 @@ describe('the driver’s home', () => {
     ).toBeTruthy();
   });
 
+  it('a PC offers no way to the driver’s page: no press on the next note, and the rows’ words with no link', async () => {
+    openApp('/home', {
+      as: TUNG,
+      override: notesOf((note) => ({ ...note, state: 'waiting' })),
+    });
+    await home();
+    expect(await screen.findByText(words.myDeliveries.call)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: words.home.openNote })).toBeNull();
+    expect((await screen.findAllByText(/^GH-\d+/)).length).toBeGreaterThan(0);
+    const hrefs = screen.queryAllByRole('link').map((link) => link.getAttribute('href') ?? '');
+    expect(hrefs.filter((href) => href.startsWith('/my-deliveries/'))).toEqual([]);
+  });
+
   it('home-pages#10: with several waiting the late one is next, the urgent after it; the rest are rows that open their note', async () => {
     atWidth('phone');
     openApp('/home', {

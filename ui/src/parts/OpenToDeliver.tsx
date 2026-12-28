@@ -5,13 +5,15 @@ import { mayDrive } from '../nav';
 import type { PageProps } from '../page';
 import { carries } from '../sees';
 import { usePhone } from '../usePhone';
+import { useWide } from '../useWide';
 import { deliveryPath } from './DayDeliveries';
 
-/** Whether the one press to the driver's own page is drawn to this person for this delivery: a waiting one they carry, who may drive. */
+/** Whether the one press to the driver's own page is drawn to this person for this delivery: a waiting one they carry, who may drive, and never on a PC (`wide`), where that page is refused (its route's `phoneOnly`). */
 export const opensToDeliver = (
   user: PageProps['user'],
   request: Pick<DeliveryRequest, 'driver' | 'state'>,
-) => request.state === 'waiting' && mayDrive(user) && carries(user, request);
+  wide: boolean,
+) => !wide && request.state === 'waiting' && mayDrive(user) && carries(user, request);
 
 /**
  * The one press from the page of a waiting delivery, or of the confirmed order that names it, to the driver's own page, so that the link
@@ -26,8 +28,9 @@ export function OpenToDeliver({
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
+  const wide = useWide();
   const { user } = page;
-  if (!opensToDeliver(user, request)) return null;
+  if (!opensToDeliver(user, request, wide)) return null;
   return (
     <ActionButton meaning="main" wide={phone} tall={!phone} to={deliveryPath(request, true)}>
       {t('myDeliveries.open')}

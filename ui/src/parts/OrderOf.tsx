@@ -35,6 +35,7 @@ import { UnsavedEdit } from './UnsavedOrders';
 import { linesAndNoteAlone } from './useTypedOrder';
 import { PaymentTag } from './OrderPayments';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
+import { useWide } from '../useWide';
 import { NotThere } from './NotThere';
 import { SaveMessage, type RecordOutcome } from '../components/organisms/SaveMessage';
 import { type EditAct } from '../components/molecules/RecordActs';
@@ -101,6 +102,7 @@ function AddingPerson({ page, choice }: { page: PageProps; choice: SendChoice })
 /** The page of an order whose id is one, its day read from it. */
 export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }) {
   const { t } = useTranslation();
+  const wide = useWide();
   const {
     client,
     copy,
@@ -279,7 +281,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     doc !== null &&
     ((doc.record.state === 'confirmed' &&
       doc.record.request !== null &&
-      opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
+      opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' }, wide)) ||
       (doc.record.state === 'draft' && presses.may({ press: 'confirm' }, doc.record)));
 
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.

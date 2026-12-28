@@ -19,6 +19,7 @@ import { carriedToday } from '../home';
 import { useCollectWords, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { carries, useCarried } from '../sees';
+import { useWide } from '../useWide';
 import { type Stops, useStops } from '../stops';
 import { CallAndMap } from './CallAndMap';
 import { CopyFailed } from './CopyAge';
@@ -97,7 +98,7 @@ export function HomeNoNotes({ mine }: { mine: HomeMineRead }) {
 /**
  * A person's own deliveries on the home (only for whoever may be named a driver, who is shown every sum a delivery collects): from two notes left how many and the cash on them, the next one as a card (the late first,
  * then the urgent, then by number: the office's order of a driver's day) with the customer, the address, the money to collect
- * and "Gọi", "Bản đồ" and "Mở phiếu giao"; the others as rows, and one row for what was delivered today. With nothing left and
+ * and "Gọi", "Bản đồ" and "Mở phiếu giao" (on a PC no press and no row's link to a note: the driver's page is not for a PC); the others as rows, and one row for what was delivered today. With nothing left and
  * something delivered, "Đã giao hết" and the cash to hand in, or the close's box once the office closed the day. Drawn only
  * where there is something (`mine.nothing` false); the driver's own home says the rest (`HomeNoNotes`).
  */
@@ -109,6 +110,8 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
   const { made } = carried;
   const language = i18n.language as Language;
   const { next, rest, left, delivered } = figures;
+  // The driver's page is a phone's and a tablet's: a PC is offered no way to it.
+  const wide = useWide();
   // The next one's missing phone and address are added from here, by the delivery page's own window.
   const fix = useContactFix(page, next?.customer, true);
   const failure = <CopyFailed failed={carried.checkFailed} />;
@@ -138,7 +141,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
           number
         ),
         side: collectWords(toCollectOf(one)),
-        to: deliveryPath(one, true),
+        ...(wide ? {} : { to: deliveryPath(one, true) }),
       };
     }),
     ...(delivered > 0 && left > 0
@@ -190,9 +193,11 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
                 <span>{collectWords(toCollectOf(next))}</span>
               </div>
             )}
-            <ActionButton meaning="main" wide to={deliveryPath(next, true)}>
-              {t('home.openNote')}
-            </ActionButton>
+            {!wide && (
+              <ActionButton meaning="main" wide to={deliveryPath(next, true)}>
+                {t('home.openNote')}
+              </ActionButton>
+            )}
           </SectionCard>
         </>
       )}
