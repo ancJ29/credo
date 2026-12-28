@@ -6079,7 +6079,7 @@ ln -s "$FAKE_CS" "$BOX/opt/c-storage"
 echo 'COPY_URL=s3://stand-in/copy' >"$BOX/etc/copy.env"
 printf 'INTERNAL_ACCESS_KEY=%s\nX_SUPER_ADMIN_KEY=%s\n' "$FAKE_IKEY" "$FAKE_AKEY" >"$BOX/etc/keys.env"
 # shellcheck disable=SC2016 # the stand-ins' literal text
-printf '#!/bin/bash\nout=\nwhile [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; -timestamp) shift 2 ;; *) shift ;; esac; done\nexec sqlite3 "%s/db/c-storage.db" ".backup $out"\n' "$S" >"$BOX/opt/litestream"
+printf '#!/bin/bash\nout=\nwhile [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; -timestamp) shift 2 ;; *) shift ;; esac; done\nexec sqlite3 -cmd ".timeout 10000" "%s/db/c-storage.db" ".backup $out"\n' "$S" >"$BOX/opt/litestream"
 printf '#!/bin/sh\nexit 0\n' >"$BOX/bin/mountpoint"
 printf '#!/bin/sh\nexit 0\n' >"$BOX/bin/chown"
 printf '#!/bin/sh\nexec "$@"\n' >"$BOX/bin/setsid"
@@ -6188,7 +6188,7 @@ for _ in $(seq 1 50); do if [ "$(cr_second)" = gone ]; then break; fi; sleep 0.2
 rm -f "$BOX"/records/restored-* "$BOX/run/c-storage-restored.pid"
 
 # that run left the company held: the command its WARN line prints is taken out and run as printed
-cr_line_of() { sqlite3 "$S/db/c-storage.db" "select data from records where key = 'client.$1'"; }
+cr_line_of() { sqlite3 -cmd '.timeout 10000' "$S/db/c-storage.db" "select data from records where key = 'client.$1'"; }
 crr_again=$(cr_log | sed -n 's/^WARN .* is still held .*, run: \(ops\/company-restore[.]sh .*\)$/\1/p')
 check "  the company is still held, and the WARN line holds the whole command with its moment" "1 1" \
   "$(cr_line_of "$c1" | grep -c '"move"' || true) $(grep -cE "^ops/company-restore[.]sh ridge $c1 --at [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" <<<"$crr_again" || true)"
