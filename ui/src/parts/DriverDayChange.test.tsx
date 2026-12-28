@@ -62,3 +62,46 @@ describe('a driver’s whole day given to another', () => {
     ).toBeTruthy();
   }, 30_000);
 });
+
+describe('one note given to another driver from its page', () => {
+  it('stores the driver picked over the note as it stands, and the page names them; a window left stores nothing', async () => {
+    atWidth('wide');
+    const user = userEvent.setup({ delay: null });
+    const note = today.find((one) => one.state === 'waiting')!;
+    const { api } = openApp(`/deliveries/${note.id}`, {
+      override: (spied, original) => {
+        spied.getConfig.mockImplementation(async () => {
+          const read = await original.getConfig();
+          return { ...read, config: { ...read.config, changeDriver: true } };
+        });
+        spied.changeDriver.mockImplementation(async (id, request) => {
+          const { config, version } = await original.getConfig();
+          await original.saveConfig({ ...config, changeDriver: true }, version);
+          return original.changeDriver(id, request);
+        });
+      },
+    });
+    const ask = () =>
+      screen.findByRole('button', { name: words.driverChange.change }, SLOW).then(user.click);
+    await ask();
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: words.parts.cancel }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.changeDriver).not.toHaveBeenCalled();
+
+    await ask();
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(await dialog.findByRole('radio', { name: other.name }));
+    await user.click(dialog.getByRole('button', { name: words.parts.save }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.changeDriver).toHaveBeenCalledExactlyOnceWith(note.id, {
+      version: expect.any(String) as string,
+      driverId: other.id,
+    });
+    expect(
+      await screen.findByText(words.driverChange.done.replace('{{name}}', other.name)),
+    ).toBeTruthy();
+  }, 30_000);
+});

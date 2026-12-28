@@ -12,10 +12,21 @@ import { newId } from '../../ids';
 const POINT = { lat: 10.5, lng: 106.5 };
 // the map's own window is another test's matter: a press answers it
 vi.mock('../../parts/PinWindow', () => ({
-  PinWindow: ({ onDone }: { onDone: (point: { lat: number; lng: number }) => void }) => (
-    <button type="button" onClick={() => onDone({ lat: 10.5, lng: 106.5 })}>
-      pin-done
-    </button>
+  PinWindow: ({
+    onDone,
+    onClose,
+  }: {
+    onDone: (point: { lat: number; lng: number }) => void;
+    onClose: () => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => onDone({ lat: 10.5, lng: 106.5 })}>
+        pin-done
+      </button>
+      <button type="button" onClick={onClose}>
+        pin-close
+      </button>
+    </>
   ),
 }));
 
@@ -174,5 +185,20 @@ describe('the note’s pin kept for the customer', () => {
     expect(screen.queryByText(theirs)).toBeNull();
     await user.click(screen.getByRole('button', { name: words.orders.showTheirs }));
     expect(await screen.findByText(theirs)).toBeTruthy();
+  });
+
+  it('is moved later from the note’s menu, and a map left moves nothing', async () => {
+    const { api } = await open({ address: ADDRESS });
+    const change = async () => {
+      await user.click(await screen.findByRole('button', { name: words.orders.requestActs }));
+      await user.click(await screen.findByRole('menuitem', { name: words.pin.change }));
+    };
+    await change();
+    await user.click(screen.getByRole('button', { name: 'pin-close' }));
+    expect(screen.queryByRole('button', { name: 'pin-done' })).toBeNull();
+    expect(api.setPoint).toHaveBeenCalledTimes(1);
+    await change();
+    await user.click(screen.getByRole('button', { name: 'pin-done' }));
+    await waitFor(() => expect(api.setPoint).toHaveBeenCalledTimes(2));
   });
 });

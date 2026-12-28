@@ -272,6 +272,19 @@ describe('an order changed and not saved', () => {
     expect(drawnIds()).toEqual(ids);
   });
 
+  it('is said on the day’s list, whose line leads back to it', async () => {
+    const { ids, open } = await arranged();
+    open();
+    await userEvent.click((await downs())[0]);
+    await userEvent.click(
+      within(screen.getByRole('main')).getByRole('link', { name: words.nav.deliveries }),
+    );
+
+    await userEvent.click(await screen.findByText(words.stops.unsavedList, {}, SLOW));
+    await downs();
+    expect(drawnIds()).toEqual(turned(ids));
+  });
+
   it('is dropped by a move back, which "Hoàn tác" brings again', async () => {
     const { ids, open } = await arranged();
     open();
@@ -301,9 +314,7 @@ describe('an order changed and not saved', () => {
     await another();
     const theirs = (await stored()).stops;
     await userEvent.click(save());
-    await userEvent.click(
-      await screen.findByRole('button', { name: words.person.conflictReload }),
-    );
+    await userEvent.click(await screen.findByRole('button', { name: words.person.conflictReload }));
     await waitFor(() => expect(screen.queryByText(words.stops.changed)).toBeNull());
     expect(drawnIds()[0]).toBe(theirs[0]);
     expect(save().hasAttribute('disabled')).toBe(true);
