@@ -13,7 +13,7 @@ import {
   type StaffUnit,
   UNIT_HELD,
 } from '@credo/shared';
-import { Group, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { type ComponentProps, type ReactNode, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteButton } from './DeleteButton';
@@ -44,6 +44,7 @@ import { useSectionBack } from './sectionBack';
 import classes from './settings.module.css';
 import { draftOf as fieldsDraftOf, type FieldsDraft, savedFrom } from './StaffFieldsEditor';
 import { OwnFieldsEditor, ownSaidByBoxes } from './OwnFieldsEditor';
+import { PickBox } from './PickBox';
 
 /** A unit being edited: `id` is absent until the BFF mints it, `key` tells the rows apart. */
 type Draft = {
@@ -184,7 +185,7 @@ function UnitList({
           </Text>
           {stepsSet && <Text {...TYPE.caption}>{t('flow.who.byStep')}</Text>}
           {draft.id === undefined && sources.length > 0 && (
-            <Select
+            <PickBox
               label={t('setup.copyFrom')}
               placeholder={t(
                 kind === 'departments' ? 'setup.copyPickDepartment' : 'setup.copyPickPosition',

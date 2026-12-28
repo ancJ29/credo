@@ -617,7 +617,8 @@ export function SendForm({
         ?.querySelector<HTMLElement>('[type=submit]:not([disabled])');
       if (main) main.focus();
       else if (stands.current.lacks) line.current?.querySelector<HTMLElement>('a')?.focus();
-      else if (!stands.current.chosen) box.current?.querySelector<HTMLElement>('input')?.focus();
+      else if (!stands.current.chosen)
+        box.current?.querySelector<HTMLElement>('input, [data-box-press]')?.focus();
     }, 60);
     return () => window.clearTimeout(timer);
   }, [open]);

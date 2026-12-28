@@ -30,6 +30,7 @@ import { usePhone } from '../usePhone';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { CardFrame } from '../components/atoms/CardFrame';
 import { IconAction } from '../components/atoms/IconAction';
+import { useInSight } from '../useInSight';
 import classes from './SpokenInput.module.css';
 
 /** Below this height of what is in sight the keyboard is open, and the page's own microphone steps aside. */
@@ -55,24 +56,6 @@ const NO_RETRY: readonly Why[] = [
   'audio-capture',
   'language-not-supported',
 ];
-
-/** The part of the screen in sight, which an iPhone's keyboard shrinks without resizing the page; none where the browser does not say. */
-function useInSight(view: Window) {
-  const [box, setBox] = useState<{ height: number; top: number } | null>(null);
-  useEffect(() => {
-    const viewport = view.visualViewport;
-    if (!viewport) return undefined;
-    const read = () => setBox({ height: viewport.height, top: viewport.offsetTop });
-    read();
-    viewport.addEventListener('resize', read);
-    viewport.addEventListener('scroll', read);
-    return () => {
-      viewport.removeEventListener('resize', read);
-      viewport.removeEventListener('scroll', read);
-    };
-  }, [view]);
-  return box;
-}
 
 /** The full screen in which the words are said or typed, read back and confirmed. */
 function SpokenWindow({

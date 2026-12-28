@@ -8,7 +8,7 @@ import { localToday, readDay, weekdayDay } from '../day';
 import { PRESET_WORDS } from '../dayPresets';
 import { opensOn, quickDays, spanOf } from '../dayWheel';
 import { usePhone } from '../usePhone';
-import { DayPress } from './DayPress';
+import { BoxPress } from './BoxPress';
 import { DaySheet } from './DayWheels';
 
 /** The day in the box's own order: day/month/year. */
@@ -108,7 +108,7 @@ function WheelDayBox({
   const input = rest as unknown as InputBaseProps & { 'aria-label'?: string };
   return (
     <>
-      <DayPress
+      <BoxPress
         {...input}
         boxRef={box}
         disabled={disabled}
@@ -117,6 +117,7 @@ function WheelDayBox({
         placeholder={t('fields.dayOrder')}
         error={error ?? (day ? undefined : needed)}
         onOpen={() => setTurning(opensOn(day, today, span, opensYearsBack))}
+        clearLabel={t('fields.dayClear')}
         onClear={clearable && day && !readOnly && !disabled ? () => setDay(null) : undefined}
       />
       {turning !== null && (

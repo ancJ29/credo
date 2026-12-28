@@ -9,9 +9,10 @@ import {
   type SavedOrder,
 } from '@credo/shared';
 import { Autocomplete, Radio, Stack, Text, TextInput } from '@mantine/core';
-import { IconCircleCheck } from '@tabler/icons-react';
+import { IconCircleCheck, IconPencil } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -21,7 +22,12 @@ import { ICON_SIZES } from '../design-system/tokens';
 import { usePressActs, usePressColours } from '../flow';
 import type { PageProps } from '../page';
 import { usePresses } from '../presses';
+import { usePhone } from '../usePhone';
 import { type Outcome, useSave } from '../useSave';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { BoxPress } from './BoxPress';
+import { useSheetBox } from './PickBox';
+import { PickSheet, SheetPress } from './PickSheet';
 import { StepSays } from './StepSays';
 
 /** The most carriers offered under the box at once. */
@@ -29,23 +35,111 @@ const OFFERED = 5;
 
 /** The carrier's name as it is typed, offered from the names on the orders the page has read, the latest first. */
 function CarrierBox({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const phone = usePhone();
   const { t } = useTranslation();
   const client = useQueryClient();
   const carriers = ordersHeld(client).flatMap(({ record: { outside } }) =>
     outside?.how === 'carrier' ? [outside.carrier] : [],
   );
+  const names = [...new Set(carriers)];
+  // With none used before there is nothing to choose: the box is typed on a phone too.
+  if (phone && names.length > 0)
+    return <PressedCarrier names={names.slice(0, OFFERED)} value={value} onChange={onChange} />;
   return (
     <Autocomplete
       label={t('orders.outsideCarrierName')}
       required
       maxLength={CARRIER_MAX}
-      data={[...new Set(carriers)]}
+      data={names}
       // drawn in a window alone, which focuses its box by itself: the list opens at a press or a letter
       openOnFocus={false}
       limit={OFFERED}
       value={value}
       onChange={onChange}
     />
+  );
+}
+
+/** The carrier on a phone: the names used before in a sheet, and "Tên khác", which turns the sheet into one box, the keyboard opened by that press. */
+function PressedCarrier({
+  names,
+  value,
+  onChange,
+}: {
+  names: string[];
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const { t } = useTranslation();
+  const sheet = useSheetBox();
+  /** The name being typed, none while the list is shown. */
+  const [typing, setTyping] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const label = t('orders.outsideCarrierName');
+  const offered = value === '' || names.includes(value) ? names : [value, ...names];
+  const close = () => {
+    setTyping(null);
+    sheet.close();
+  };
+  const keep = (next: string) => {
+    close();
+    onChange(next);
+  };
+  return (
+    <>
+      <BoxPress
+        label={label}
+        withAsterisk
+        picks
+        boxRef={sheet.box}
+        shown={value}
+        clearLabel={t('parts.unpick')}
+        onOpen={sheet.show}
+      />
+      {sheet.open && (
+        <PickSheet
+          title={label}
+          rows={offered.map((name) => ({ value: name, label: name }))}
+          chosen={value}
+          none={t('common.nothingFound')}
+          onClose={close}
+          onPick={keep}
+          foot={() => (
+            <SheetPress
+              icon={<IconPencil size={ICON_SIZES.field} aria-hidden />}
+              onPress={() => {
+                // drawn and focused inside the press itself, or the phone opens no keyboard
+                flushSync(() => setTyping(names.includes(value) ? '' : value));
+                input.current?.focus();
+              }}
+            >
+              {t('orders.carrierOther')}
+            </SheetPress>
+          )}
+          instead={
+            typing === null ? undefined : (
+              <Stack gap="sm" px="md" pb="md">
+                <TextInput
+                  ref={input}
+                  aria-label={label}
+                  maxLength={CARRIER_MAX}
+                  value={typing}
+                  onChange={(event) => setTyping(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return;
+                    event.preventDefault();
+                    keep(typing.trim());
+                  }}
+                />
+                <ActionButton meaning="main" wide onClick={() => keep(typing.trim())}>
+                  {t('parts.done')}
+                </ActionButton>
+              </Stack>
+            )
+          }
+        />
+      )}
+    </>
   );
 }
 
@@ -148,6 +242,7 @@ function OutsideDialog({
   const [how, setHow] = useState('');
   const [carrier, setCarrier] = useState('');
   const [code, setCode] = useState('');
+  const phone = usePhone();
   const ready = how === 'counter' || (how === 'carrier' && carrier.trim() !== '');
   const send = () => {
     // the main waits (disabled) for a choice and a carrier's name, and so does Enter in a box
@@ -171,6 +266,8 @@ function OutsideDialog({
         name: doc.record.customer.name,
       })}
       sheet
+      // no box is focused by itself on a phone: the carrier's, drawn at a choice, would open the keyboard
+      quiet={phone}
       acts={{
         main: {
           label: t(how === 'counter' ? 'orders.outsideCounterMain' : 'orders.outsideCarrierMain'),

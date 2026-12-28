@@ -23,6 +23,7 @@ import {
 } from '../listChoices';
 import type { PlainPatch } from '../useListState';
 import { RangeBox } from './RangeFilter';
+import { DrawerPick } from './PickBox';
 
 /** The choices of the delivery notes' filters, each from the company's own records: its flow's statuses of the `request` kind in path order, and the drivers and customers the notes read name, by name order, the walk-in buyers as one choice. */
 export type NoteChoices = {
@@ -259,6 +260,7 @@ export function NoteFilterDrawer({
   return (
     <div id={FILTER_ID}>
       <FilterDrawer
+        selectBox={DrawerPick}
         words={{
           button: t('staff.filterButton'),
           title: t('notesBar.filterTitle'),
