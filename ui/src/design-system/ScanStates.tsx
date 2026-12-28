@@ -70,6 +70,7 @@ export function ScanCard({ state }: { state: ScanState }) {
           <>
             <DoorHeading title={t('qrScan.title')} />
             <CameraFrame />
+            <PictureChoice />
           </>
         )}
         {state === 'picture' && (

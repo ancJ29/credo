@@ -40,7 +40,7 @@ const noted = (
 beforeEach(hideByWidthNow);
 
 describe('the note of an order is read where the order and its delivery are', () => {
-  it('on the driver’s page, phone and wide, and not in the list’s rows', async () => {
+  it('the driver’s page and list say the memo and never the order’s note, phone and wide', async () => {
     for (const width of ['phone', 'wide'] as const) {
       atWidth(width);
       const { unmount } = openApp('/my-deliveries', { as: TUNG, language: 'vi', override: noted });
@@ -52,37 +52,32 @@ describe('the note of an order is read where the order and its delivery are', ()
         language: 'vi',
         override: noted,
       });
-      // the memo for the driver stands before the goods, the order's note after them, each under its own name
-      const goods = await screen.findByRole('heading', { name: words.myDeliveries.goods });
+      // the memo for the driver stands before the goods; the order's note is not the driver's to read
+      const goods = await screen.findByText(words.myDeliveries.goods);
       const before = Node.DOCUMENT_POSITION_PRECEDING;
-      const after = Node.DOCUMENT_POSITION_FOLLOWING;
       expect(
         goods.compareDocumentPosition(screen.getByText(words.orders.driverNote)) & before,
       ).toBe(before);
       expect(goods.compareDocumentPosition(screen.getByText(MEMO)) & before).toBe(before);
-      expect(goods.compareDocumentPosition(screen.getByText(words.orders.note)) & after).toBe(
-        after,
-      );
-      expect(goods.compareDocumentPosition(screen.getByText(NOTE)) & after).toBe(after);
+      expect(screen.queryByText(NOTE, { exact: false })).toBeNull();
+      expect(screen.queryByText(words.orders.note)).toBeNull();
       expect(screen.queryByRole('button', { name: words.orders.editDriverNote })).toBeNull();
       page.unmount();
     }
   });
 
-  it('on the office’s delivery page and its quick view, and on the order’s page and its quick view', async () => {
+  it('on the order’s page, and not on the delivery’s own page', async () => {
     atWidth('wide');
     const request = openApp(`/deliveries/${waiting.id}`, {
       as: LAN,
       language: 'vi',
       override: noted,
     });
-    // the delivery's own page holds both in its information tab: the memo, then the order's note under its own name
-    const memo = await screen.findByText(MEMO);
+    // the delivery's own page holds the memo; the order's note is read on the order
+    expect(await screen.findByText(MEMO)).toBeTruthy();
     expect(screen.getByText(words.orders.driverNote)).toBeTruthy();
-    expect(screen.getByText(words.orders.note)).toBeTruthy();
-    expect(
-      memo.compareDocumentPosition(screen.getByText(NOTE)) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.queryByText(words.orders.note)).toBeNull();
+    expect(screen.queryByText(NOTE)).toBeNull();
     expect(screen.getByRole('button', { name: words.orders.editDriverNote })).toBeTruthy();
     request.unmount();
 

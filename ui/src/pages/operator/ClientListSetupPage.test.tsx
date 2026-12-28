@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { wayBack } from '../../../tests/wayBack';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { SLOW } from '../../../tests/wait';
@@ -27,6 +28,12 @@ async function typed(code: string, vi: string, en: string) {
   await user.type(fresh.getByRole('textbox', { name: /^English label/ }), en);
   return fresh;
 }
+
+/** A fault of one box is said under that box, as the box's own description. */
+const saidAt = async (box: () => HTMLElement, word: string) => {
+  const line = await screen.findByText(word);
+  expect(box().getAttribute('aria-describedby')?.split(' ')).toContain(line.id);
+};
 
 describe('a client’s customers’ own fields, set by the operator in its root’s place', () => {
   it('names the group, says it is saved in the root’s place, leads back to the company and draws the fields the root saved', async () => {
@@ -76,12 +83,13 @@ describe('a client’s customers’ own fields, set by the operator in its root�
   it('sends nothing for a field the BFF would refuse, and says so', SLOW, async () => {
     const { api } = open();
     await loaded();
-    await typed('note', 'Ghi chú', 'Note');
+    const fresh = await typed('note', 'Ghi chú', 'Note');
 
     await user.click(save());
 
-    await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toContain(words.setup.ownKeyTaken),
+    await saidAt(
+      () => fresh.getByRole('textbox', { name: /^Field code/ }),
+      words.setup.ownKeyTaken,
     );
     expect(api.setClientCustomerSetup).not.toHaveBeenCalled();
   });
@@ -135,9 +143,7 @@ describe('a client’s customers’ own fields, set by the operator in its root�
     open('/operator/clients/nobody/customer-setup');
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
-      '/operator/clients',
-    );
+    expect(wayBack(words.operator.back).getAttribute('href')).toBe('/operator/clients');
   });
 });
 

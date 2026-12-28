@@ -24,6 +24,12 @@ async function ready(name: string) {
   await screen.findByRole('textbox', { name: words.setup.numberingPrefix });
 }
 
+/** A fault of one box is said under that box, as the box's own description. */
+const saidAt = async (box: () => HTMLElement, word: string) => {
+  const line = await screen.findByText(word);
+  expect(box().getAttribute('aria-describedby')?.split(' ')).toContain(line.id);
+};
+
 describe('Settings › Orders and Settings › Delivery requests', () => {
   it(
     'draws the boxes with the first code of today under them, the example moving as they are typed, and saves the prefix and the digits for the next codes',
@@ -44,7 +50,10 @@ describe('Settings › Orders and Settings › Delivery requests', () => {
       await user.clear(digits());
       await user.type(digits(), '4');
       expect(example(/^First code today: SO-\d{6}-0001$/)).toBeTruthy();
-      expect(within(screen.getByTestId('save-bar')).getByText(/1/)).toBeTruthy();
+      // the bar counts no sections: it says there are changes
+      expect(
+        within(screen.getByTestId('save-bar')).getByText(words.settings.dirtyAny),
+      ).toBeTruthy();
       await user.click(save());
 
       expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
@@ -107,9 +116,7 @@ describe('Settings › Orders and Settings › Delivery requests', () => {
       await user.type(digits(), '0');
       expect(screen.queryByText(/^First code today/)).toBeNull();
       await user.click(save());
-      expect((await screen.findByRole('alert')).textContent).toContain(
-        words.setup.numberingInvalid,
-      );
+      await saidAt(digits, words.setup.digitsBad);
       expect(api.saveDocumentSetup).not.toHaveBeenCalled();
 
       await user.click(screen.getByRole('button', { name: words.settings.undo }));

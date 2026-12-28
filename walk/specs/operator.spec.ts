@@ -119,9 +119,23 @@ async function walk(page: Page, language: Language, width: number) {
   const boxes = () => page.getByRole('radiogroup', { name: words.operator.box });
   /** The mask over the figures alone of the list's lines (`boxFigures`). */
   const figures = async () => boxFigures(boxes());
-  const fillClient = async () => {
-    await typed(words.operator.code, 'minh-phat');
-    await typed(words.operator.companyName, 'Minh Phát');
+  /** The sign-in address the add form makes from the name. Its port differs on every run, so each picture of the form
+   * masks it. Held by ui/src/parts/NewClient.test.tsx ("asks for a code, the company’s name and its owner’s full name,
+   * and says what a code may be"). */
+  const address = () => page.getByText(/\/login\?client-code=[a-z0-9-]*$/);
+  /** The add form filled; each use has a phone of its own, since a stack keeps the companies the walk makes and the
+   * form warns of a number that already opens one. The code is made from the name. */
+  const fillClient = async (name = 'Minh Phát', phone = '0909 123 456') => {
+    await typed(words.operator.companyName, name);
+    await typed(words.operator.ownerPhone, phone);
+    await typed(words.operator.ownerName, 'Nguyễn Thị Hoa');
+  };
+  /** The same form with the code typed by hand: its box opens by the press beside the address. */
+  const fillCoded = async (name: string, code: string, phone: string) => {
+    await typed(words.operator.companyName, name);
+    await press(words.operator.codeEdit);
+    await typed(words.operator.code, code);
+    await typed(words.operator.ownerPhone, phone);
     await typed(words.operator.ownerName, 'Nguyễn Thị Hoa');
   };
 
@@ -410,23 +424,23 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('alert')).toHaveText(words.operator.methodsFailed);
   await at('op-20-methods-failed');
 
-  // 2. A new client: its code and the company's name, in the frame.
+  // 2. A new company: its name, the owner's phone and full name, the sign-in address made from the name.
   await open(page, language, { path: '/operator/clients/new', operator: true });
   await expect(title(words.operator.newTitle)).toBeVisible();
   await fillClient();
   await expect(boxes()).toBeVisible();
   await unfocus();
-  await at('op-2-new-client', await figures());
+  await at('op-2-new-client', [...(await figures()), address()]);
 
-  // 3. Made: the link, the root's name and its first password, once. The link's address and the
-  // password differ between the fake and the stack, so both are masked (QA rule 7). Held by
+  // 3. Made: one message for the owner with the link, the phone and the first password, once. The link's address and
+  // the password differ between the fake and the stack, so the message is masked (QA rule 7). Held by
   // bff/src/routes/operator.route.test.ts: "answers the link’s path, the root’s name and a first password
   // that signs the root in", and bff/src/calling/password.test.ts: "is a capital, nine small letters, “!”
   // and four digits, no vowel, w or d, and differs each time".
   await open(page, language, { path: '/operator/clients/new', operator: true });
   await fillClient();
   await press(words.operator.make);
-  await expect(title(words.operator.madeTitle)).toBeVisible();
+  await expect(title(words.operator.madeTitle.replace('{{name}}', 'Minh Phát'))).toBeVisible();
   // What screens 30 to 33 open the company by: read from the message, never printed or kept past this walk.
   const said = await field(words.invite.message).inputValue();
   const line = (template: string) =>
@@ -442,25 +456,24 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 4. A code already taken: the data set holds hoa-sen.
   await open(page, language, { path: '/operator/clients/new', operator: true });
-  await typed(words.operator.code, 'hoa-sen');
-  await typed(words.operator.companyName, 'Hoa Sen');
-  await typed(words.operator.ownerName, 'Nguyễn Thị Hoa');
+  await fillCoded('Hoa Sen', 'hoa-sen', '0909 123 457');
   await press(words.operator.make);
-  await expect(page.getByRole('alert')).toHaveText(words.operator.taken);
+  // said under the code's box, with a free code offered
+  await expect(
+    page.getByText(words.operator.codeHeld.replace('{{code}}', 'hoa-sen'), { exact: true }),
+  ).toBeVisible();
   await expect(boxes()).toBeVisible();
   await unfocus();
-  await at('op-4-code-taken', await figures());
+  await at('op-4-code-taken', [...(await figures()), address()]);
 
   // 8. A code not in the form, said on its field before anything is sent.
   await open(page, language, { path: '/operator/clients/new', operator: true });
-  await typed(words.operator.code, 'minh phat');
-  await typed(words.operator.companyName, 'Minh Phát');
-  await typed(words.operator.ownerName, 'Nguyễn Thị Hoa');
+  await fillCoded('Minh Phát', 'mp', '0909 123 458');
   await press(words.operator.make);
   await expect(page.getByText(words.operator.codeShort, { exact: true })).toBeVisible();
   await expect(boxes()).toBeVisible();
   await unfocus();
-  await at('op-8-code-invalid', await figures());
+  await at('op-8-code-invalid', [...(await figures()), address()]);
 
   // 9. A client not made: the fake answers the make with a 503 once; on the stack it is stubbed.
   await open(page, language, {
@@ -468,26 +481,26 @@ async function walk(page: Page, language: Language, width: number) {
     operator: true,
     cue: 'makeClient:503',
   });
-  await fillClient();
+  // A name of its own: a stack holds the code screen 3 made, so the fake and the stack would make two addresses.
+  await fillClient('Minh Phát Mới', '0909 123 459');
   await press(words.operator.make);
   await expect(page.getByRole('alert')).toHaveText(words.operator.failed);
-  await expect(field(words.operator.code)).toHaveValue('minh-phat');
+  await expect(field(words.operator.companyName)).toHaveValue('Minh Phát Mới');
+  await expect(address()).toContainText('client-code=minh-phat-moi');
   await expect(boxes()).toBeVisible();
   await unfocus();
-  await at('op-9-make-failed', await figures());
+  await at('op-9-make-failed', [...(await figures()), address()]);
 
   // 10. The second box chosen, which the stack runs as `b2`: its line is picked by its name, since
   // its free disk is the machine's own, and the client is made on it.
-  // A stack keeps what screen 3 made, so this client's code and name differ from `fillClient`'s.
+  // A stack keeps what screen 3 made, so this client's name, and so its code, differ from screen 3's.
   await open(page, language, { path: '/operator/clients/new', operator: true });
-  await typed(words.operator.code, 'minh-phat-b2');
-  await typed(words.operator.companyName, 'Minh Phát B2');
-  await typed(words.operator.ownerName, 'Nguyễn Thị Hoa');
+  await fillClient('Minh Phát B2', '0909 123 460');
   await boxes().getByRole('radio', { name: /^b2:/ }).check();
   await unfocus();
-  await at('op-10-box-chosen', await figures());
+  await at('op-10-box-chosen', [...(await figures()), address()]);
   await press(words.operator.make);
-  await expect(title(words.operator.madeTitle)).toBeVisible();
+  await expect(title(words.operator.madeTitle.replace('{{name}}', 'Minh Phát B2'))).toBeVisible();
 
   // A company made now starts with Branding alone ticked for its root, so before its owner meets the first setup (the
   // Staff section's) the operator ticks Staff on the company's page and saves. The fake keeps no company past a page, and

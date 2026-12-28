@@ -28,6 +28,12 @@ async function typed(code: string, vi: string, en: string) {
   return fresh;
 }
 
+/** A fault of one box is said under that box, as the box's own description. */
+const saidAt = async (box: () => HTMLElement, word: string) => {
+  const line = await screen.findByText(word);
+  expect(box().getAttribute('aria-describedby')?.split(' ')).toContain(line.id);
+};
+
 describe('Settings › Customers', () => {
   it(
     'Starts with the company’s fields as its root saved them (the demo’s two), takes one added with its code and names, saves it, and serves it to every page as the copy of the lists’ fields',
@@ -47,7 +53,10 @@ describe('Settings › Customers', () => {
       const before = await api.listFieldsCopy('');
 
       await typed('region', 'Khu vực', 'Region');
-      expect(within(screen.getByTestId('save-bar')).getByText(/1/)).toBeTruthy();
+      // the bar counts no sections: it says there are changes
+      expect(
+        within(screen.getByTestId('save-bar')).getByText(words.settings.dirtyAny),
+      ).toBeTruthy();
       await user.click(save());
 
       expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
@@ -174,8 +183,9 @@ describe('Settings › Customers', () => {
       const fresh = await typed('note', 'Ghi chú', 'Note');
 
       await user.click(save());
-      await waitFor(() =>
-        expect(screen.getByRole('alert').textContent).toContain(words.setup.ownKeyTaken),
+      await saidAt(
+        () => fresh.getByRole('textbox', { name: /^Field code/ }),
+        words.setup.ownKeyTaken,
       );
       expect(api.saveCustomerSetup).not.toHaveBeenCalled();
 

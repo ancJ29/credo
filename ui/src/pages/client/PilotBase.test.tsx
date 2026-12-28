@@ -3,6 +3,8 @@ import { driversIn } from '../../../tests/staff';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { named } from '../../../tests/choose';
+import { pressBox } from '../../../tests/pickSheet';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
@@ -177,8 +179,8 @@ describe('the first department brings the words back and keeps the invitation', 
     });
 
     await nameBox();
-    expect(screen.getByRole('combobox', { name: words.addPerson.department })).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: words.addPerson.position })).toBeNull();
+    expect(screen.getByRole('button', { name: named(words.addPerson.department) })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: named(words.addPerson.position) })).toBeNull();
     await user.type(await nameBox(), 'Tuấn');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
 
@@ -209,8 +211,8 @@ describe('a company with a position and no department draws the position alone',
     });
 
     await nameBox();
-    expect(await screen.findByRole('combobox', { name: words.addPerson.position })).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: words.addPerson.department })).toBeNull();
+    expect(await pressBox(words.addPerson.position)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: named(words.addPerson.department) })).toBeNull();
   });
 });
 
@@ -221,7 +223,7 @@ describe('a company with departments draws the window as before', () => {
 
     await nameBox();
     expect(screen.getByLabelText(starting(words.addPerson.code))).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: words.addPerson.department })).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: words.addPerson.position })).toBeTruthy();
+    expect(screen.getByRole('button', { name: named(words.addPerson.department) })).toBeTruthy();
+    expect(screen.getByRole('button', { name: named(words.addPerson.position) })).toBeTruthy();
   });
 });

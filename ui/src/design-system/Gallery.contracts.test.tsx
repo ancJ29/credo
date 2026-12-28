@@ -599,7 +599,7 @@ describe('Gallery', () => {
     );
     // 3. Empty: said by the page state, with its add.
     const empty = barIn('Empty');
-    expect(empty.getByRole('status').textContent).toContain('No customers found');
+    expect(empty.getByRole('status').textContent).toContain('No customers yet');
     expect(empty.getAllByRole('link', { name: 'Add customer' })).toHaveLength(1);
     expect(empty.queryByRole('table')).toBeNull();
     // 4. Loading, 5. failed: the body is the state.
@@ -678,7 +678,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 1. A new record: the way back above the title, three titled blocks, one main at the foot.
     const fresh = figure('A new record');
-    const back = fresh.getByRole('link', { name: 'Back to staff directory' });
+    const back = fresh.getByRole('link', { name: 'Staff' });
     const title = fresh.getByRole('heading', { name: 'Add staff member' });
     expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
@@ -713,7 +713,7 @@ describe('Gallery', () => {
     expect(one.getAllByRole('button').filter((button) => button !== press)).toHaveLength(3);
     // 4. Made: what was made, read-only, with the way on.
     const made = figure('Made');
-    expect(made.getByRole('status').textContent).toContain('only displayed once');
+    expect(made.getByRole('status').textContent).toContain('shown only once');
     expect(made.getByRole('textbox', { name: 'Login username' }).hasAttribute('readonly')).toBe(
       true,
     );
@@ -786,9 +786,9 @@ describe('Gallery', () => {
     expect(preview.queryByLabelText('Excel file')).toBeNull();
     // 3. Done: what was added and skipped, one main back to the list.
     const done = figure('Done');
-    expect(done.getByText('Successfully imported 2 people.')).toBeDefined();
+    expect(done.getByText('Imported 2 people.')).toBeDefined();
     expect(done.getByText('1 rows skipped: codes were assigned concurrently.')).toBeDefined();
-    expect(mains('Done')).toEqual(['Back to staff directory']);
+    expect(mains('Done')).toEqual(['Staff']);
     expect(done.queryByRole('table')).toBeNull();
   });
 
@@ -878,13 +878,16 @@ describe('Gallery', () => {
     expect(update.getAttribute('style') ?? '').not.toContain(`--mantine-color-${TONES.danger}-`);
     expect(reds('A change')).toEqual(['Set password']);
     // 3. Made: the value read-only in its field, the copy button at its right, no code to type.
-    const made = figure('Made');
-    const field = made.getByRole<HTMLInputElement>('textbox', { name: 'New password' });
+    // read inside the window: the page it was pressed on stays behind it
+    const made = within(figure('Made').getByRole('dialog'));
+    const field = made.getByRole<HTMLTextAreaElement>('textbox', {
+      name: DICTIONARIES.en.invite.message,
+    });
     expect(field.hasAttribute('readonly')).toBe(true);
-    expect(field.value).toBe('k7Tq-92xv-Lm4d');
-    expect(made.getByRole('button', { name: 'Copy: New password' })).toBeDefined();
+    expect(field.value).toContain('Tbnkhmvrqc!4827');
+    expect(made.getByRole('button', { name: DICTIONARIES.en.invite.copy })).toBeDefined();
     expect(made.queryByRole('textbox', { name: /Type client code/ })).toBeNull();
-    expect(made.getByRole('status').textContent).toContain('Share this password');
+    expect(made.getByText(DICTIONARIES.en.operator.rootMadeIntro)).toBeDefined();
   });
 
   it('the ticks page draws the way back, the ticks and the save bar; a tick changes, the mark and a failed save are said', () => {
@@ -1525,7 +1528,9 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['A photo', 'Letters']);
     expect(plate('A photo').getAllByRole('img', { hidden: true })).toHaveLength(2);
     expect(plate('Letters').getAllByText('A')).toHaveLength(2);
-    expect(plate('Letters').getByText(DICTIONARIES.vi.person.photoLarge)).toBeDefined();
+    expect(
+      plate('Letters').getByRole('group', { name: DICTIONARIES.vi.person.photoLarge }),
+    ).toBeDefined();
     cleanup();
 
     open(`${BASE}/atoms/fold`);
@@ -1966,8 +1971,11 @@ describe('the draft on a phone and the goods being edited', () => {
   it('draws a draft being edited: Hủy in the pencil’s place, every row open with its boxes, a moved price said, each line with its removal, the save full width, no quick act', () => {
     const onPhone = stateOf('A draft being edited on a phone');
     expect(onPhone.getByRole('button', { name: words.person.stopEdit })).toBeDefined();
-    expect(onPhone.getByRole('combobox', { name: words.orders.customer })).toBeDefined();
-    expect(onPhone.getByRole('combobox', { name: words.orders.product })).toBeDefined();
+    // the customer and the product are presses that open their sheets to pick in
+    expect(
+      onPhone.getByRole('button', { name: `${words.orders.customer} ${SAMPLES.vi.person}` }),
+    ).toBeDefined();
+    expect(onPhone.getByRole('button', { name: words.orders.product })).toBeDefined();
     expect(onPhone.getAllByText(priceMoved)).toHaveLength(1);
     const removals = onPhone.getAllByRole('button', { name: /^Xóa / });
     expect(removals).toHaveLength(SAMPLES.vi.lines.length);
@@ -1985,6 +1993,7 @@ describe('the draft on a phone and the goods being edited', () => {
       'Being edited, on a phone',
       'In a narrow panel',
       'Being edited, in a narrow card',
+      'Under a tab’s line, on a phone',
     ]);
     const framed = (state: string) => {
       const frame = part().getByTitle<HTMLIFrameElement>(`${state}, at the PC’s width`);

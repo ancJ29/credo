@@ -74,7 +74,6 @@
     "ui/src/pages/client/OrderBoxes.test.tsx": 1,
     "ui/src/pages/client/OrderPhone.test.tsx": 1,
     "ui/src/pages/client/OrderPicture.test.tsx": 2,
-    "ui/src/pages/client/OrderTabs.test.tsx": 1,
     "ui/src/pages/client/OrderTyped.test.tsx": 2,
     "ui/src/pages/client/PersonCopy.test.tsx": 1,
     "ui/src/pages/client/PersonPhone.test.tsx": 2,

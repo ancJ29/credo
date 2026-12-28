@@ -50,10 +50,12 @@ function RecordLinesSample({
   editing,
   rows,
   unitUnder,
+  underLine,
 }: {
   editing?: boolean;
   rows?: boolean;
   unitUnder?: boolean;
+  underLine?: boolean;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -73,6 +75,8 @@ function RecordLinesSample({
         lines={lines}
         rows={rows}
         unitUnder={unitUnder}
+        underLine={underLine}
+        strong={underLine}
         total={{ label: t('orders.total'), amount: money(total) }}
       />
     </div>
@@ -87,6 +91,7 @@ export const LinesStates = contractOf('RecordLines')!.states.map(({ name }) => (
       editing={name.startsWith('Being edited')}
       rows={name === 'In a narrow panel'}
       unitUnder={name.endsWith('in a narrow card')}
+      underLine={name.startsWith('Under a tab’s line')}
     />
   ),
   ...(name.endsWith('on a phone') || name === 'On a phone'

@@ -30,6 +30,8 @@ describe('the gallery’s states of a company’s line', () => {
         await press(sheet.down);
         await press(sheet.remove);
         await press(sheet.remove);
+        // the removal's question has the window alone, and the sample holds it: “Cancel” is the way back to the boxes
+        await press(words.parts.cancel);
       }
       if (screen.queryByRole('button', { name: words.flow.reset.confirm })) {
         await press(words.flow.reset.confirm);
