@@ -17,13 +17,18 @@ const inBox = (day: string) => day.split('-').reverse().join('/');
 /** `YYYY-MM-DD`, as the app keeps a day. */
 type Day = string;
 
-type Props = Omit<DateInputProps, 'minDate' | 'maxDate' | 'onBlur' | 'onInput' | 'placeholder'> & {
-  minDate?: Day;
-  /** The last day the box takes: a typed day after it is refused with words, as one before `minDate` is. */
-  maxDate?: Day;
-  /** What an empty box says, for a day that must be given: as it opens empty, is cleared or is left; not while typed in. */
-  needed?: string;
-};
+type Props = Omit<
+  DateInputProps,
+  'minDate' | 'maxDate' | 'onBlur' | 'onInput' | 'placeholder' | 'label' | 'aria-label'
+> &
+  // A box is always named: the phone's sheet takes its title from the name.
+  ({ label: string; 'aria-label'?: never } | { label?: never; 'aria-label': string }) & {
+    minDate?: Day;
+    /** The last day the box takes: a typed day after it is refused with words, as one before `minDate` is. */
+    maxDate?: Day;
+    /** What an empty box says, for a day that must be given: as it opens empty, is cleared or is left; not while typed in. */
+    needed?: string;
+  };
 
 /** The box from 768: typed, or picked on the calendar. */
 function TypedDayBox({ error, minDate, maxDate, onChange, needed, ...rest }: Props) {
@@ -122,7 +127,7 @@ function WheelDayBox({
       />
       {turning !== null && (
         <DaySheet
-          title={typeof rest.label === 'string' ? rest.label : (input['aria-label'] ?? '')}
+          title={rest.label ?? rest['aria-label']}
           subject={weekdayDay(turning, i18n.language as Language)}
           presses={quickDays(bounds, today).map((quick) => ({
             label: t(PRESET_WORDS[quick.key]),

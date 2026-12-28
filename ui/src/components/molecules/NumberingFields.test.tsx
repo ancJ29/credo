@@ -57,4 +57,45 @@ describe('NumberingFields', () => {
     draw(<Typing error="Tiền tố này đã dùng" />);
     expect(screen.getByText('Tiền tố này đã dùng')).toBeTruthy();
   });
+
+  it('says each box’s own rule under that box', () => {
+    const fields = (prefix: string, digits: string) => (
+      <NumberingFields value={{ prefix, digits }} onChange={() => {}} example={() => ''} />
+    );
+    const view = draw(fields('S O', '3'));
+    const invalid = (name: string) =>
+      screen.getByRole('textbox', { name }).getAttribute('aria-invalid') === 'true';
+    expect([invalid('Prefix'), invalid('Number of digits')]).toEqual([true, false]);
+    view.rerender(fields('SO-', '0'));
+    expect([invalid('Prefix'), invalid('Number of digits')]).toEqual([false, true]);
+    // a code too short for both is said under the digits
+    view.rerender(fields('', '1'));
+    expect([invalid('Prefix'), invalid('Number of digits')]).toEqual([false, true]);
+  });
+
+  it('brings the wrong box into view once a save was refused for it, and not before', () => {
+    vi.useFakeTimers();
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this);
+    };
+    const fields = (refused: boolean) => (
+      <NumberingFields
+        value={{ prefix: 'DH-', digits: '0' }}
+        refused={refused}
+        onChange={() => {}}
+        example={() => ''}
+      />
+    );
+    const view = draw(fields(false));
+    vi.advanceTimersByTime(1000);
+    expect(scrolled).not.toHaveBeenCalled();
+    view.rerender(fields(true));
+    vi.advanceTimersByTime(1000);
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith(
+      screen.getByRole('textbox', { name: 'Number of digits' }),
+    );
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    vi.useRealTimers();
+  });
 });

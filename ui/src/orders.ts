@@ -120,7 +120,7 @@ export function useOrders(
   const drawnWeeks = reached === -1 ? answered.length : reached;
   const beyond = named !== undefined && named < addDays(today, 1 - drawnWeeks * ORDER_LIST_DAYS);
   const far = useCopies(beyond ? [dayCopy('orders', named)] : [], page);
-  const { docs, checkFailed, lives } = useShown(
+  const { docs, checkFailed } = useShown(
     page,
     drawn ? [...held, ...(far.held[0]?.records ?? [])] : [],
   );
@@ -133,8 +133,6 @@ export function useOrders(
     reading: drawnWeeks < weeks,
     /** The day a typed code names is being read. */
     seeking: drawn && far.status === 'loading' && !far.paused,
-    /** The delivery an order waits on, where it is read. */
-    liveOf: (orderId: string) => lives.get(orderId),
     settled: days.status === 'ready',
     checkFailed: days.heldFailed || far.heldFailed || checkFailed,
     /** A day that was never read and could not be now is left out of the list; said only above a list that is drawn. */

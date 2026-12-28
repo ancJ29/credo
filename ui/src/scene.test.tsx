@@ -55,6 +55,14 @@ describe('a scene’s parts', () => {
     expect(sceneParts({ language: 'en' }).now()).toBe(Date.parse(`${DEMO_TODAY}T10:00:00Z`));
   });
 
+  it('put a company that says who presses some steps, where the scene asks for one', async () => {
+    const said = await sceneParts({ language: 'vi', presses: true }).api.getPresses();
+    const none = await sceneParts({ language: 'vi' }).api.getPresses();
+
+    expect(Object.keys(said.presses)).not.toEqual([]);
+    expect(none.presses).toEqual({});
+  });
+
   it('sign the operator in, with a handle kept apart from the root’s, when asked', async () => {
     const operator = sceneParts({ operator: true, language: 'en' });
     expect(operator.device.operatorAuthId()).toBe('fake.operator');

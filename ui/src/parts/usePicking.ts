@@ -47,7 +47,20 @@ export function usePicking({
   return {
     /** What is kept with the unsaved order: the grid while it is open. */
     kept: state ?? undefined,
-    open: grid && product && state ? { grid, product, texts: state.texts } : null,
+    open:
+      grid && product && state
+        ? {
+            grid,
+            product,
+            texts: state.texts,
+            /** "Xong": the boxes' figures are the line's. */
+            done: ({ cells, sum }: { cells: PickCell[]; sum: number }) => {
+              setLines(joined(lines, state.productId, sum, cells));
+              if (addRow.productId === state.productId) addRow.clear();
+              setState(null);
+            },
+          }
+        : null,
     adding: state !== null && lineOf(state.productId) === undefined,
     gridOf,
     /** Opens a product's grid with its line's figures; false where nothing is to choose. */
@@ -58,13 +71,6 @@ export function usePicking({
       return true;
     },
     type: (texts: Record<string, string>) => setState((was) => was && { ...was, texts }),
-    /** "Xong": the boxes' figures are the line's. */
-    done: ({ cells, sum }: { cells: PickCell[]; sum: number }) => {
-      if (!state) return;
-      setLines(joined(lines, state.productId, sum, cells));
-      if (addRow.productId === state.productId) addRow.clear();
-      setState(null);
-    },
     /** "Hủy": what was typed in the grid is dropped; a picked product leaves the box that adds. */
     cancel: () => {
       if (state && addRow.productId === state.productId && lineOf(state.productId)?.cells) {

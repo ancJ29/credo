@@ -39,8 +39,8 @@ afterEach(() => {
     else Reflect.deleteProperty(HTMLElement.prototype, name);
 });
 
-function Sheet({ onKeep }: { onKeep: (day: string) => void }) {
-  const [day, setDay] = useState('2026-12-28');
+function Sheet({ onKeep, from = '2026-12-28' }: { onKeep: (day: string) => void; from?: string }) {
+  const [day, setDay] = useState(from);
   return (
     <DaySheet
       title="Ngày"
@@ -134,6 +134,42 @@ describe('a day wheel turned by a key, a press or its own rest', () => {
     fireEvent.keyDown(year, { key: 'ArrowDown' });
     fireEvent.keyDown(year, { key: 'a' });
     expect(kept(onKeep)).toBe('2026-12-28');
+  });
+
+  it('steps over the days a short month has not, to its first', async () => {
+    const onKeep = vi.fn();
+    draw(<Sheet onKeep={onKeep} from="2027-02-28" />, 'vi');
+    fireEvent.keyDown(await day(), { key: 'ArrowUp' });
+    expect(kept(onKeep)).toBe('2027-02-01');
+  });
+
+  it('is left alone where a new turn begins as it came to rest', async () => {
+    draw(<Sheet onKeep={vi.fn()} />, 'vi');
+    const month = await wheel(words.fields.wheelMonth);
+    fireEvent.scroll(month);
+    let turned = 0;
+    // the rest and the next turn's first scroll, before the page is drawn again
+    act(() => {
+      fireEvent(month, new Event('scrollend'));
+      turned = month.scrollTop + 20;
+      month.scrollTop = turned;
+      fireEvent.scroll(month);
+    });
+    expect(month.scrollTop).toBe(turned);
+  });
+
+  it('waits for no rest where a finger is laid down and lifted with no turn', () => {
+    vi.useFakeTimers();
+    draw(<Sheet onKeep={vi.fn()} />, 'vi');
+    const box = screen.getByRole('spinbutton', { name: words.fields.wheelMonth });
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    const waiting = vi.getTimerCount();
+    fireEvent.touchStart(box, { changedTouches: [{ clientX: 0, clientY: 0 }] });
+    fireEvent.touchEnd(box, { changedTouches: [{ clientX: 0, clientY: 0 }] });
+    expect(vi.getTimerCount()).toBe(waiting);
+    vi.useRealTimers();
   });
 
   it('chooses where the wheel lies: at once at the browser’s scrollend, never under a finger', async () => {
