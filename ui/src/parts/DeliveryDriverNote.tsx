@@ -85,7 +85,7 @@ export function useDriverNote(
       key: 'driverNote',
       wide: true,
       label: t('orders.driverNote'),
-      value: note === '' ? <Caption>{t('orders.noNote')}</Caption> : note,
+      value: note === '' ? <Caption component="span">{t('orders.noNote')}</Caption> : note,
       ...(may
         ? {
             act: {

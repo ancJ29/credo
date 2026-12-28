@@ -38,6 +38,8 @@
   }
 }
 
-.under {
+/* A stack of what the page offers under the address: each that says something stands apart from what is over it, and
+ * one that draws nothing takes no room. */
+.under > * > :not(:empty) {
   margin-top: var(--mantine-spacing-xs);
 }

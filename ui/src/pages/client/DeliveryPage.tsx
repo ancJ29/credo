@@ -440,7 +440,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               // under the address what the page offers of it: its pin, and keeping it for the customer
               addressFact(
                 filled,
-                <Stack gap="xs" align="flex-start">
+                <Stack gap={0} align="flex-start">
                   {notePin.under}
                   <KeepPlace page={page} customer={one.customer} />
                 </Stack>,
