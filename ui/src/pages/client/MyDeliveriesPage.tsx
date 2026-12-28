@@ -161,12 +161,7 @@ export function MyDeliveriesPage(page: PageProps) {
             {request.number}
             {(dated || mark !== undefined) && ' ·'}
           </span>
-          {dated && (
-            <span>
-              {t('myDeliveries.sinceShort', { date: shortDay(request.day) })}
-              {mark !== undefined && ' ·'}
-            </span>
-          )}
+          {dated && <span>{t('myDeliveries.sinceShort', { date: shortDay(request.day) })}</span>}
           {mark !== undefined && <span>{mark}</span>}
         </span>
         {request.state === 'cancelled' && request.cancelReason !== undefined && (

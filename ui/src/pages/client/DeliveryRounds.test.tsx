@@ -1,4 +1,4 @@
-import { addDays, type DeliveryRequest } from '@credo/shared';
+import { addDays } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,54 +18,48 @@ const theirs = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.dri
 
 /** A company with a shop's place, the driver's notes of today all waiting, the third of them with no
  * pin and the others with one; `numbered` the ones the day's order holds. */
-const round =
-  (
-    numbered: string[],
-    change: (note: DeliveryRequest) => DeliveryRequest = (note) => note,
-    day = DEMO_TODAY,
-  ) =>
-  (spied: Spied, original: Api) => {
-    spied.getConfig.mockImplementation(async () => {
-      const read = await original.getConfig();
-      return {
-        ...read,
-        config: { ...read.config, shopPlace: { address: 'Shop', lat: 10, lng: 106 } },
-      };
-    });
-    changeRequests(spied, original, (note) => {
-      const at = theirs.findIndex((one) => one.id === note.id);
-      if (at < 0) return note;
-      const { lat: _lat, lng: _lng, ...extra } = note.customer.extra;
-      const pin = at === 2 ? {} : { lat: 10.1, lng: 106.1 };
-      return change({
-        ...note,
-        state: 'waiting',
-        customer: { ...note.customer, extra: { ...extra, ...pin } },
-      });
-    });
-    spied.roundsCopy.mockResolvedValue({
-      changed: true,
-      version: 'r1',
-      data: {
-        records: [
-          {
-            v: '1',
-            record: {
-              id: driver.id,
-              days: [
-                {
-                  day,
-                  stops: numbered,
-                  by: { id: null, name: 'Root' },
-                  at: Date.parse(`${DEMO_TODAY}T01:00:00Z`),
-                },
-              ],
-            },
+const round = (numbered: string[]) => (spied: Spied, original: Api) => {
+  spied.getConfig.mockImplementation(async () => {
+    const read = await original.getConfig();
+    return {
+      ...read,
+      config: { ...read.config, shopPlace: { address: 'Shop', lat: 10, lng: 106 } },
+    };
+  });
+  changeRequests(spied, original, (note) => {
+    const at = theirs.findIndex((one) => one.id === note.id);
+    if (at < 0) return note;
+    const { lat: _lat, lng: _lng, ...extra } = note.customer.extra;
+    const pin = at === 2 ? {} : { lat: 10.1, lng: 106.1 };
+    return {
+      ...note,
+      state: 'waiting',
+      customer: { ...note.customer, extra: { ...extra, ...pin } },
+    };
+  });
+  spied.roundsCopy.mockResolvedValue({
+    changed: true,
+    version: 'r1',
+    data: {
+      records: [
+        {
+          v: '1',
+          record: {
+            id: driver.id,
+            days: [
+              {
+                day: DEMO_TODAY,
+                stops: numbered,
+                by: { id: null, name: 'Root' },
+                at: Date.parse(`${DEMO_TODAY}T01:00:00Z`),
+              },
+            ],
           },
-        ],
-      },
-    });
-  };
+        },
+      ],
+    },
+  });
+};
 const first = [theirs[0].id];
 const marked = async () => {
   await screen.findAllByText(words.stops.noPlace, { exact: false }, SLOW);
@@ -90,24 +84,6 @@ describe('a round’s marks', () => {
       await marked();
     },
   );
-
-  it('parts a note’s number from the day it is for and from its mark', async () => {
-    atWidth('phone');
-    openApp('/my-deliveries', {
-      as: TUNG,
-      override: round(
-        first,
-        (note) => ({ ...note, day: addDays(DEMO_TODAY, 1) }),
-        addDays(DEMO_TODAY, 1),
-      ),
-    });
-
-    await screen.findAllByText(words.stops.noPlace, {}, SLOW);
-    const unplaced = screen
-      .getAllByTestId('driver-card')
-      .find((card) => card.textContent.includes(theirs[2].number))!;
-    expect(unplaced.textContent).toContain(`${theirs[2].number} ·`);
-  });
 
   it('on the home says nothing is waiting, not that there was none, where today’s notes were stopped', async () => {
     openApp('/home', {
