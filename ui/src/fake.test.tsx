@@ -180,7 +180,7 @@ import { DICTIONARIES } from './i18n';
 import { createFakeApi, createFakePasskeys, fakeParts, parseCue } from './fake';
 import { CALL_RIGHTS } from './fakeRights';
 import { PasskeyNotGiven } from './passkeys';
-import { DEMO_OWN_LINE, DEMO_PREPARED_LINE } from '@credo/shared/demo';
+import { DEMO_OWN_LINE, DEMO_PREPARED_LINE, DEMO_TURNS } from '@credo/shared/demo';
 
 const user = userEvent.setup({ delay: null });
 
@@ -9749,6 +9749,222 @@ describe('the fake’s orders with fields of the company’s own', () => {
       doc: {
         request: { record: { order: { extra: { channel: 'Zalo' } }, extra: { crates: '4' } } },
       },
+    });
+  });
+});
+
+describe('the fake keeps what the BFF does at the edges of an act', () => {
+  const tung = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
+  const officeHandle = `fake.session.${DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0001')!.id}`;
+  const driverHandle = `fake.session.${tung.id}`;
+  const OLD = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+  const point = { lat: 10.86, lng: 106.63 };
+  const waitingOfTung = async (api: ReturnType<typeof fake>) =>
+    (await requestsOn(api, DEMO_TODAY)).filter(
+      (one) => one.state === 'waiting' && one.driver.id === tung.id,
+    );
+
+  it('keeps a photo asked for and never arrived: listed on a cancelled note as an address that leads nowhere', async () => {
+    const held = { client: driverHandle };
+    const api = fake('', held);
+    const [first] = await waitingOfTung(api);
+    const ask = photoAddressRequestOf(DEMO_WALK_PROOF);
+    const cancel = async (on: typeof api) => {
+      const version = await versionAt(on, DEMO_TODAY, first.id);
+      await on.cancelDelivery(first.id, { version });
+    };
+
+    // a photo never asked for cannot be said to have arrived
+    expect(await status(api.photoSent(first.id, { id: newId() }))).toBe(400);
+    const id = newId();
+    await api.askPhotoAddress(first.id, { ...ask, id });
+    held.client = officeHandle;
+    await cancel(api);
+    expect((await api.getDeliveryPhoto(first.id)).photos.map(({ url }) => url)).toEqual([
+      `https://photos.invalid/never-arrived/${first.id}/${id}`,
+    ]);
+
+    // a note cancelled before any photo was asked for takes its driver's first
+    const other = { client: officeHandle };
+    const second = fake('', other);
+    await cancel(second);
+    other.client = driverHandle;
+    expect(await second.askPhotoAddress(first.id, { ...ask, id: newId() })).toMatchObject({
+      kind: 'address',
+    });
+  });
+
+  it('shows no photo of a note the office marked delivered until its driver sends one, and says where the day is closed', async () => {
+    const marked = async () => {
+      const held = { client: 'fake.session' };
+      const api = fake('', held);
+      const lists = await api.getPresses();
+      await api.savePresses({
+        presses: { 'request/delivered': { departments: [], people: [], without: [] } },
+        version: lists.version,
+      });
+      const [note] = await waitingOfTung(api);
+      const { v } = await orderAt(api, note.order.day, note.order.id);
+      await api.markDelivered(note.order.id, { version: v });
+      return { api, held, note };
+    };
+
+    const open = await marked();
+    open.held.client = driverHandle;
+    expect((await open.api.getDeliveryPhoto(open.note.id)).photos).toEqual([]);
+    const id = newId();
+    const ask = photoAddressRequestOf(DEMO_WALK_PROOF);
+    await open.api.askPhotoAddress(open.note.id, { ...ask, id, confirm: true });
+    await open.api.photoSent(open.note.id, { id });
+    expect((await open.api.getDeliveryPhoto(open.note.id)).photos).toHaveLength(1);
+
+    const closed = await marked();
+    const day = driverDay(await requestsOn(closed.api, DEMO_TODAY), tung.id);
+    const closing = closeRequestFor(day, day.collects ? 0 : undefined);
+    expect((await closed.api.closeDay(DEMO_TODAY, tung.id, closing)).kind).toBe('closed');
+    closed.held.client = driverHandle;
+    expect(await closed.api.getDeliveryPhoto(closed.note.id)).toEqual({
+      photos: [],
+      closed: true,
+    });
+  });
+
+  it('refuses the driver’s act to a root who is no person, and a carrier that says nothing', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const [first] = await waitingOfTung(api);
+    const [order] = DEMO_ORDERS;
+
+    expect(await status(api.photoSent(first.id, { id: newId() }))).toBe(403);
+    expect(
+      await status(api.mendCarrier(order.id, { version: OLD, outside: { how: 'x' } } as never)),
+    ).toBe(400);
+  });
+
+  it('meets a pin over a version that moved as a conflict, and keeps an order urgent as it is made', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const [first] = await waitingOfTung(api);
+
+    expect(await api.setPoint(first.id, { version: OLD, point })).toMatchObject({
+      kind: 'conflict',
+    });
+    const made = await firstMade(
+      api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: DEMO_CUSTOMERS[0].id,
+        lines: [{ productId: DEMO_PRODUCTS[0].id, quantity: 1 }],
+        urgent: true,
+        extra: {},
+      }),
+    );
+    expect(made.record.urgent).toBe(true);
+  });
+
+  it('counts the number a changed code frees as given', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const [customer, other] = await docsIn(api, 'customers');
+    const save = async (version: string, code: string) =>
+      await api.saveCustomer(customer.record.id, {
+        version,
+        name: customer.record.name,
+        code,
+        extra: customer.record.extra,
+      });
+
+    const first = await save(customer.v, 'KH-090');
+    if (first.kind !== 'saved') throw new Error('not saved');
+    expect((await save(first.doc.v, 'KH-091')).kind).toBe('saved');
+    expect(
+      await status(save((await docIn(api, 'customers', customer.record.id)).v, other.record.code)),
+    ).toBe(409);
+  });
+
+  it('names the person who arranged a day’s stops, and writes nothing for the order already stored', async () => {
+    const held = { client: 'fake.session' };
+    const api = fake('', held);
+    const config = await api.getConfig();
+    await api.saveConfig(
+      { ...config.config, shopPlace: { address: 'Shop', lat: 10, lng: 106 } },
+      config.version,
+    );
+    const { version, employee } = await personOf(api, tung.id);
+    await api.saveEmployee(tung.id, {
+      version,
+      name: employee.name,
+      extra: {},
+      permissions: {
+        ...employee.permissions,
+        'deliveries.canArrange': true,
+        'deliveries.canView': true,
+      },
+    });
+    held.client = driverHandle;
+    const stops = (await waitingOfTung(api)).map(({ id }) => id);
+    const stored = async () => {
+      const copy = await api.roundsCopy('');
+      if (!copy.changed) throw new Error('no version was sent');
+      return copy.data.records[0].record.days[0];
+    };
+
+    await api.orderRound(DEMO_TODAY, { driver: tung.id, stops, seen: null });
+    const day = await stored();
+    expect(day.by.id).toBe(tung.id);
+    await api.orderRound(DEMO_TODAY, { driver: tung.id, stops, seen: day.at });
+    expect((await stored()).at).toBe(day.at);
+  });
+
+  it('serves the own fields a delivery note is given, and takes the turning company’s presses from the address', async () => {
+    const api = fake('', BOTH);
+    await api.saveDocumentFields(
+      'deliveries',
+      {
+        customFields: [
+          {
+            key: 'gate',
+            label: { vi: 'Cổng', en: 'Gate' },
+            kind: 'words',
+            options: [],
+            inList: false,
+          },
+        ],
+      },
+      '',
+    );
+    const copy = await api.listFieldsCopy('');
+    expect(copy.changed && copy.data.deliveries).toHaveLength(1);
+
+    const turns = fakeParts('?fake&own-statuses=turns', memory())!;
+    expect((await turns.api.getPresses()).presses).toEqual(DEMO_TURNS.presses);
+  });
+
+  it('answers no order for a note that leaves where the company’s line moves no order with it', async () => {
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+      line: { ...DEMO_OWN_LINE, left: { note: DEMO_OWN_LINE.left!.note } },
+    });
+    const [note] = await waitingOfTung(api);
+    const version = await versionAt(api, DEMO_TODAY, note.id);
+
+    expect(await api.moveDeliveryStatus(note.id, { version, status: 'left' })).toMatchObject({
+      kind: 'done',
+      doc: { order: null },
+    });
+  });
+
+  it('lets the owner act as a driver, and answers a cued conflict on a note’s numbering', async () => {
+    const owner = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+      empty: true,
+      noStaff: true,
+    });
+    // past the driver's check: the note asked for is simply not there
+    expect(await status(owner.photoSent(deliveryId(), { id: newId() }))).toBe(404);
+
+    const cued = fake('saveDocumentSetup:409', BOTH);
+    const { setup, version } = await cued.getDocumentSetup('deliveries');
+    expect(await cued.saveDocumentSetup('deliveries', setup, version)).toEqual({
+      kind: 'conflict',
     });
   });
 });
