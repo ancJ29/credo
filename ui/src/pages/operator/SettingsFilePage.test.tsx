@@ -42,6 +42,12 @@ vi.mock('../../saveAs', () => ({ saveAs: vi.fn() }));
 const words = DICTIONARIES.en;
 const file = words.settings.file;
 const NAME = 'Minh Phát';
+/** The settings part's name: every group a setting is on. */
+const settingsName = (
+  ['branding', 'languages', 'prices', 'stock', 'reconcile', 'deliveries', 'orders'] as const
+)
+  .map((group) => words.settings.group[group].name)
+  .join(', ');
 const PATH = `/operator/clients/${DEMO_CODE}/settings-file`;
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp(PATH, { operator: true, ...options });
@@ -334,12 +340,7 @@ describe('a client’s settings as a file, for the operator', () => {
       ).toEqual([
         file.colour.replace('{{setting}}', words.settings.colourBrand),
         file.languages.replace('{{setting}}', words.settings.languages),
-        file.unknownIn
-          .replace(
-            '{{part}}',
-            `${words.settings.group.branding.name}, ${words.settings.group.languages.name}`,
-          )
-          .replace('{{key}}', 'logo'),
+        file.unknownIn.replace('{{part}}', settingsName).replace('{{key}}', 'logo'),
         file.methodsNone,
         file.twice.replace('{{part}}', words.setup.departments).replace('{{name}}', 'Kho'),
         file.picture.replace('{{picture}}', words.settings.logo),
@@ -485,6 +486,27 @@ describe('a client’s settings as a file, for the operator', () => {
       ]);
       expect(screen.getAllByText(file.blank)[0].tagName).toBe('SPAN');
       expect(screen.getAllByText(file.blank)[0].style.fontStyle).toBe('italic');
+    });
+
+    it('A changed setting is filed under the group of Settings that saves it', async () => {
+      open();
+
+      await choose(
+        demoFile({
+          prices: !DEMO_CONFIG.prices,
+          stock: !DEMO_CONFIG.stock,
+          reconcile: !DEMO_CONFIG.reconcile,
+        }),
+      );
+
+      const rows = within(await screen.findByRole('table'))
+        .getAllByRole('row')
+        .slice(1);
+      expect(rows.map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
+        words.settings.group.prices.name,
+        words.settings.group.stock.name,
+        words.settings.group.reconcile.name,
+      ]);
     });
 
     it('A switch is Yes or No, the languages are named, a formatted name is shown as its text and a colour that is no palette’s is its code', async () => {
@@ -851,7 +873,6 @@ describe('a client’s settings as a file, for the operator', () => {
         ),
       );
     const names = (...parts: string[]) => parts.join(', ');
-    const settingsName = `${words.settings.group.branding.name}, ${words.settings.group.languages.name}`;
 
     it('Save sends each changed part over the version read, in order: the settings, the sign-in methods, the groups shown; a part already as the file is not sent; saved, the parts are the ones now and the file is cleared', async () => {
       const { api } = open();

@@ -28,6 +28,8 @@ import {
   type FlowConfig,
   flowOfLine,
   phoneShown,
+  SETTING_GROUP,
+  SETTINGS,
 } from '@credo/shared';
 import { Box, FileInput, Image, Stack, Text } from '@mantine/core';
 import { IconDeviceDesktop } from '@tabler/icons-react';
@@ -155,35 +157,17 @@ const ITEM_WORDS: Record<TickPart, Record<string, ItemWord>> = {
 const isReasons = (item: string): item is 'failReasons' | 'cancelReasons' =>
   item === 'failReasons' || item === 'cancelReasons';
 
-/** The group of the company's Settings a setting is on: the languages' two, the orders' reasons, ready numbers and rules, the delivery notes' reasons, the shop's place, the change of driver, speaking in place of typing and the paper slip, else Branding. */
-const settingsGroupWord = (
-  setting: string,
-):
-  | 'settings.group.languages.name'
-  | 'settings.group.deliveries.name'
-  | 'settings.group.orders.name'
-  | 'settings.group.branding.name' =>
-  setting === 'languages' || setting === 'defaultLanguage'
-    ? 'settings.group.languages.name'
-    : setting === 'failReasons' ||
-        setting === 'shopPlace' ||
-        setting === 'speakToType' ||
-        setting === 'changeDriver' ||
-        setting === 'deliverySlip'
-      ? 'settings.group.deliveries.name'
-      : setting === 'cancelReasons' ||
-          setting === 'quantityPicks' ||
-          setting === 'owedLate' ||
-          setting === 'repackOnCorrect' ||
-          setting === 'usualPlaces'
-        ? 'settings.group.orders.name'
-        : 'settings.group.branding.name';
+/** The names of the groups of the company's Settings these settings are on, each once
+ * (`SETTING_GROUP`); a setting on no group adds none. */
+const groupNames = (t: TFunction, settings: readonly (keyof TenantConfig)[]): string =>
+  [...new Set(settings.map((setting) => SETTING_GROUP[setting]))]
+    .filter((group) => group !== null)
+    .map((group) => t(`settings.group.${group}.name`))
+    .join(', ');
 
-/** A part's name: the settings are the two groups they are on. */
+/** A part's name: the settings are the groups they are on. */
 export const partName = (t: TFunction, part: FilePart): string => {
-  if (part === 'settings') {
-    return `${t('settings.group.branding.name')}, ${t('settings.group.languages.name')}`;
-  }
+  if (part === 'settings') return groupNames(t, SETTINGS);
   if (isListFields(part)) return LIST_PART_WORDS[part].map((word) => t(word)).join(' › ');
   return t(PART_WORDS[part]);
 };
@@ -537,7 +521,8 @@ function changeRows(
   step: StepName,
   language: Language,
 ): Row[] {
-  const partCell = part === 'settings' ? t(settingsGroupWord(item)) : partName(t, part);
+  const partCell =
+    part === 'settings' ? groupNames(t, [item as keyof TenantConfig]) : partName(t, part);
   const whole = (): Row => ({
     key: `${part}.${item}`,
     cells: [

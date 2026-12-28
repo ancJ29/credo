@@ -19,9 +19,9 @@ import {
   isSaved,
   openGroups,
   SECTIONS,
-  settingsAddress,
   withGroup,
 } from '../settingsGroups';
+import { settingsAddress } from '../settingsAddress';
 import type { PageProps } from '../page';
 import { PALETTES } from '../design-system/palettes';
 import { Settings } from './Settings';

@@ -8,14 +8,8 @@ import { Tag } from '../components/atoms/Tag';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { useMoreWay } from '../frame/moreWay';
 import { TYPE, WIDTHS } from '../design-system/tokens';
-import {
-  type GroupId,
-  isSaved,
-  openGroups,
-  SECTIONS,
-  type SettingsGroup,
-  settingsAddress,
-} from '../settingsGroups';
+import { type GroupId, isSaved, openGroups, SECTIONS, type SettingsGroup } from '../settingsGroups';
+import { settingsAddress } from '../settingsAddress';
 
 /** Up to this many open sections are one plain group; more are the four groups. */
 const FEW_OPEN = 4;

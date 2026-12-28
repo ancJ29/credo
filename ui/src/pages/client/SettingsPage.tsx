@@ -4,7 +4,8 @@ import { type Api } from '../../api';
 import { refusal, type PageProps } from '../../page';
 import { companyCalls, SavedSettings } from '../../parts/SavedSettings';
 import { OnlySection } from '../../parts/sectionBack';
-import { groupAt, openGroups, settingsAddress } from '../../settingsGroups';
+import { settingsAddress } from '../../settingsAddress';
+import { groupAt, openGroups } from '../../settingsGroups';
 
 type Props = {
   api: Api;

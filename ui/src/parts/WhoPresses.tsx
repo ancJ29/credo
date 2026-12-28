@@ -12,7 +12,7 @@ import { useStateWord } from '../flow';
 import type { FlowStep } from '../flowView';
 import { type PageProps, useLoad } from '../page';
 import { useStaff } from '../sees';
-import { settingsAddress } from '../settingsGroups';
+import { settingsAddress } from '../settingsAddress';
 import { useSave } from '../useSave';
 import {
   blocked,
