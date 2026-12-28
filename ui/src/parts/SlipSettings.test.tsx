@@ -47,8 +47,7 @@ describe('Settings › Delivery notes, the paper slip', () => {
     expect((await tick()).checked).toBe(false);
     expect(phone()).toBeNull();
 
-    const read = await api.getConfig();
-    vi.spyOn(api, 'saveConfig').mockResolvedValueOnce({ kind: 'conflict', current: read });
+    vi.spyOn(api, 'saveConfig').mockResolvedValueOnce({ kind: 'conflict' });
     const reads = vi.spyOn(api, 'getConfig');
     await user.click(await tick());
     await user.click(save());

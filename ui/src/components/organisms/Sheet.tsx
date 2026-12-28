@@ -64,7 +64,6 @@ export function Sheet({
   line?: ReactNode;
   acts: SheetAct[];
   sections: SheetSection[];
-  /** Left out where there is no page to go to and no act: no foot is drawn. */
   foot?: SheetFoot;
 }) {
   const { t } = useTranslation();

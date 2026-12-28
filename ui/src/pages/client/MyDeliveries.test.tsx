@@ -1041,8 +1041,9 @@ describe('Delivered, when it goes wrong', () => {
     expect(await screen.findByText(words.orders.state.cancelled)).toBeTruthy();
     // the photo never went: it is still held, said so, with its own press to send it, named under the title
     expect(
-      screen.getByText(words.myDeliveries.notSent.replace('{{count}}', '1')).closest('[role=alert]')!
-        .textContent,
+      screen
+        .getByText(words.myDeliveries.notSent.replace('{{count}}', '1'))
+        .closest('[role=alert]')!.textContent,
     ).toBe(words.myDeliveries.notSent.replace('{{count}}', '1') + words.myDeliveries.unsentAgain);
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAltAny })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.myDeliveries.resend })).toBeTruthy();
