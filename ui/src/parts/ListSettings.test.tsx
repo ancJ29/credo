@@ -2,6 +2,7 @@ import { listFieldsCopySchema } from '@credo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { DICTIONARIES } from '../i18n';
 import { SLOW } from '../../tests/wait';
@@ -319,4 +320,61 @@ describe('Settings › Products', () => {
       expect((await screen.findByRole('alert')).textContent).toContain(words.setup.saveFailed);
     },
   );
+});
+
+describe('Settings › Products, the fields picked on orders', () => {
+  const products = async () => {
+    const app = openApp('/settings/products');
+    await screen.findByRole('button', { name: words.setup.ownAdd });
+    return app;
+  };
+  /** A new field of many values, typed in and left open. */
+  const many = async (code: string, label: string) => {
+    const fresh = await typed(code, label, label);
+    await choose(user, fresh.getAllByLabelText(words.setup.ownKind)[0]!, words.setup.ownKindWords);
+    return fresh;
+  };
+  const tick = (row: ReturnType<typeof within>) =>
+    row.getByRole<HTMLInputElement>('checkbox', { name: new RegExp(words.setup.ownPicked) });
+
+  it('stores the tick on two fields of many values, and a third cannot take it', SLOW, async () => {
+    const { api } = await products();
+    await user.click(tick(await many('size', 'Size')));
+    await user.click(tick(await many('shade', 'Shade')));
+
+    const third = await many('fit', 'Fit');
+
+    expect(tick(third).disabled).toBe(true);
+    expect(third.getByText(words.setup.ownPickedMost)).toBeTruthy();
+    await user.click(save());
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    const fields = (await api.getProductSetup()).setup.customFields;
+    expect(fields.filter((field) => field.pickedOnOrder).map((field) => field.key)).toEqual([
+      'size',
+      'shade',
+    ]);
+  });
+
+  it(
+    'holds a code that is none and a choice with no option, and says both; an option not saved yet goes with no trace',
+    SLOW,
+    async () => {
+      const { api } = await products();
+      const fresh = await typed('1x', 'Màu', 'Colour');
+      await choose(user, fresh.getAllByLabelText(words.setup.ownKind)[0]!, words.setup.ownKindChoice);
+
+      await user.click(save());
+
+      expect(await screen.findByText(words.setup.ownKeyBad)).toBeTruthy();
+      expect(screen.getByText(words.setup.ownOptionNone)).toBeTruthy();
+      expect(api.saveProductSetup).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: words.setup.ownOptionAdd }));
+      await user.click(
+        screen.getByRole('button', { name: new RegExp(`^${words.setup.ownOptionRemove}`) }),
+      );
+      expect(screen.queryByRole('textbox', { name: words.setup.ownOptionVi })).toBeNull();
+    },
+  );
+
 });
