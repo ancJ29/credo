@@ -496,7 +496,7 @@ every change goes to the activity log's entry, which each declaring route names 
   declares an entry the back end sends to the audit service before it replies, with the actor and the
   record before and after ([the activity log](../activity-log.md)); a failed entry is logged (`bff/src/audit.ts`'s `LOST_ENTRY_MESSAGES`, "audit
   entry lost", also when no answer comes within `shared/src/activity.ts`'s `AUDIT_TIMEOUT_MS`) and never
-  refuses the change. The back end does not retry or queue it, so a lost entry is a gap in the log, and the operator's watch says so the same day (`ops/env.yml`'s `AlarmLostEntry`).
+  refuses the change. The back end does not retry or queue it, so a lost entry is a gap in the log, and the back end's own log is the one place that says so.
   Whether they are written on ridge is in [`products.md`](../products.md).
 - *Price of the choice:* a record restored from a backup cannot be told from one a person saved, and
   a wrong value in a record has no history to read it out of.

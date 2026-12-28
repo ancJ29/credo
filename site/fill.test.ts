@@ -83,8 +83,6 @@ const GOOD: Record<string, string> = {
   Region: 'ap-southeast-1',
   Domain: 'harbour.example.com',
   Certificate: `arn:aws:acm:us-east-1:${ACCOUNT}:certificate/00000000-0000-0000-0000-000000000000`,
-  'Slack workspace': 'T0000000',
-  'Slack channel': 'C0000000',
 };
 /** The page's blocks with every word replaced, worked out apart from the module. */
 const filled = () =>
@@ -149,9 +147,6 @@ describe('the guide’s table', () => {
       expect(stack).toContain(source(label));
     });
     expect(env).toContain(SHAPES.Environment.pattern.source);
-    ['Slack workspace', 'Slack channel'].forEach((label) => {
-      expect(env).toContain(`(none|${source(label).slice(1, -1)})`);
-    });
   });
 });
 
@@ -172,7 +167,7 @@ describe('the boxes', () => {
     start(document);
     Object.entries(GOOD).forEach(([label, value]) => type(label, value));
     expect(shown()).toEqual(filled());
-    expect(inlineCodes().join('\n')).toContain('credo-harbour-alarms');
+    expect(inlineCodes().join('\n')).toContain('deploy/harbour');
     expect(inlineCodes().join('\n')).not.toContain('fjord');
     // a marked value is a span the module adds inside a highlighter's own
     const marks = Array.from(
@@ -223,8 +218,6 @@ describe('the boxes', () => {
     ['Region', 'Singapore'],
     ['Domain', 'https://example.com'],
     ['Certificate', 'arn:aws:acm:ap-southeast-1:000000000000:certificate/x'],
-    ['Slack workspace', 'my-workspace'],
-    ['Slack channel', 'alarms'],
   ])('fills nothing from a bad %s, and says why', (label, value) => {
     start(document);
     type(label, value);

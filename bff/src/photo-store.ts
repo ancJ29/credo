@@ -18,11 +18,11 @@ export type SignInput = {
   headers?: { 'content-type': string; 'content-length': string };
 };
 
-export const hmac = (key: string | Buffer, data: string) =>
+const hmac = (key: string | Buffer, data: string) =>
   createHmac('sha256', key).update(data).digest();
-export const hex = (data: string) => createHash('sha256').update(data).digest('hex');
+const hex = (data: string) => createHash('sha256').update(data).digest('hex');
 // RFC 3986: encodeURIComponent leaves ! ' ( ) * bare.
-export const encode = (s: string) =>
+const encode = (s: string) =>
   encodeURIComponent(s).replace(
     /[!'()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,

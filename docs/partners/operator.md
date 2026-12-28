@@ -8,6 +8,6 @@ This page is for the person who keeps credo running. Today that is us, the owner
 
 **Whom to ask:** us, for anything the console page does not answer. Your question and our answer go on [the questions page](questions.md), so the next person finds it.
 
-**When an alarm reaches the channel:** on ridge, our shared test copy, alarms go to one private Slack channel: the app's calls failing, the back end's errors or refusals, the box failing its check and, the day it happens, an entry of the activity log that could not be saved. For that last one, the change stands and only its line in the history is missing; the alarm returns to normal by itself about 16 minutes after the last such entry. Each alarm and its return are written in [the watch](../../ops/README.md#the-watch), which also says what to do. A real client's machines have no alarms yet.
+**When something is wrong:** nothing sends a message today, on any copy. The alarms were taken out on 2026-12-28 and another health check comes later; until then, tell us what you see ([what is left to read](../../ops/README.md#the-watch)).
 
 **Putting records back:** [the runbook's restores](../../ops/README.md#restoring-the-records) bring the records, and the activity log, back from their copies. Ask us before you do it on anything but ridge.
