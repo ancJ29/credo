@@ -300,12 +300,15 @@ describe('the boxes of a form’s own values', () => {
     expect(value(TAKER.label.vi)).toBe('');
   });
 
-  it('stand in one fold from the fourth field, which says how many hold a value', () => {
-    draw(<Kept fields={FOUR} texts={{ channel: 'Zalo' }} />, 'vi');
-    expect(screen.getByRole('button', { name: words.own.title }).textContent).toContain(
-      words.own.title,
-    );
-    expect(screen.getByText(words.person.heldCountOne.replace('{{count}}', '1'))).toBeTruthy();
+  it.each([
+    [{}, ''],
+    [{ channel: 'Zalo' }, words.person.heldCountOne],
+    [{ channel: 'Zalo', taker: 'Lan' }, words.person.heldCount],
+  ])('stand in one fold from the fourth field, which says how many hold a value', (texts, said) => {
+    draw(<Kept fields={FOUR} texts={texts} />, 'vi');
+    const fold = screen.getByRole('button', { name: words.own.title });
+    const line = said.replace('{{count}}', String(Object.keys(texts).length));
+    expect(fold.parentElement!.textContent).toContain(`${words.own.title}${line}`);
   });
 
   it('keep only the press on a page of folds where no value is held', () => {
