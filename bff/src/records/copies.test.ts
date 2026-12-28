@@ -155,7 +155,10 @@ describe('the copies that moved', () => {
     const { moved, left } = await movedOf(storage, { ...held, 'orders/2026-12-13': null }, 'b1');
     expect(Object.keys(moved)).toEqual(['customers', 'staff', 'orders/2026-12-13']);
     expect(left).toEqual([]);
-    expect(moved.customers).toEqual({ version: (kept as { tag: string }).tag, data: customersOf(now) });
+    expect(moved.customers).toEqual({
+      version: (kept as { tag: string }).tag,
+      data: customersOf(now),
+    });
     // none held of a day nobody wrote: it is sent, empty, and the store is not asked for it
     expect(moved['orders/2026-12-13']).toEqual({ version: '', data: { records: [] } });
     expect(asked.filter((call) => call.startsWith('tags'))).toEqual(['tags 7']);
