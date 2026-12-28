@@ -43,8 +43,8 @@
 #              The values are --id --check --worktree --commit [--by] and the keys the item uses (--pkg, --service, or --walk --pass --title).
 #   --lands    reads files only (git's too), seconds: may `main` move to the worktree's commit? Exit 0 when the verdict <id> is a
 #              green, whole `candidate`, the tree is clean, holds main and has the verdict's code tree (every file but the
-#              walks' base pictures), and the base pictures are exactly GitHub's (every sum in bases.sha256, none over). Else
-#              exit 1 and why.
+#              walks' list of base pictures), git holds no picture, and the committed walk/pictures.sha256 is byte for byte
+#              GitHub's list (bases.sha256). Else exit 1 and why.
 #   --wait     reads files only: prints how long it may wait and until what clock time, then the verdict whole (exit 0), or
 #              exit 3 when the runner has not beaten for 90 seconds, exit 4 at its bound (60 minutes), exit 2 for an unknown id.
 #   --status   the runner's beat and commit, the check in hand, the queue, the last five verdicts.
@@ -514,7 +514,7 @@ lands_no() {
   exit 1
 }
 mode_lands() {
-  local id=$1 v saved sums tree_now want_tree dirty head have want odd
+  local id=$1 v saved sums tree_now want_tree dirty head have want tracked
   shift
   R_WORKTREE=''
   while [ $# -gt 0 ]; do
@@ -545,39 +545,27 @@ mode_lands() {
   head=$(git_safe -C "$R_WORKTREE" rev-parse --verify --quiet 'HEAD^{commit}') || lands_no "the commit of $R_WORKTREE could not be read"
   git_safe -C "$R_WORKTREE" merge-base --is-ancestor refs/heads/main "$head" 2>/dev/null || lands_no "main is not in $R_WORKTREE's commit"
   tree_now=$(code_tree_id "$R_WORKTREE" "$head") || lands_no "the code tree of $R_WORKTREE could not be read"
-  [ -n "$tree_now" ] && [ "$tree_now" = "$want_tree" ] || lands_no "the code is not what GitHub ran: more than base pictures differs from $id's commit"
+  [ -n "$tree_now" ] && [ "$tree_now" = "$want_tree" ] || lands_no "the code is not what GitHub ran: more than the pictures' list differs from $id's commit"
   sums="$saved/walk-bases/bases.sha256"
   [ -s "$sums" ] || lands_no "the sums of GitHub's base pictures are not there ($sums)"
   mkwork
   trap 'rm -rf "$WORK"' EXIT
-  git_safe -C "$R_WORKTREE" -c core.quotePath=false ls-tree -r "$head" -- walk/specs >"$WORK/entries" 2>/dev/null ||
-    lands_no "the pictures of $R_WORKTREE could not be listed"
-  { grep -- '-snapshots/' "$WORK/entries" || true; } >"$WORK/pictures"
-  # a picture is a plain file: a link or an executable is another thing than what GitHub's run wrote
-  odd=$({ grep -v '^100644 blob ' "$WORK/pictures" || true; } | head -n 3 | cut -f2 | tr '\n' ' ')
-  [ -z "$odd" ] || lands_no "not a plain file in the snapshot folders: $odd"
-  # the committed bytes, never the worktree's: one cat-file for them all, each blob summed as it comes, in the list's order
-  awk '{ print $3 }' "$WORK/pictures" >"$WORK/ids"
-  cut -f2 "$WORK/pictures" >"$WORK/names"
-  git_safe -C "$R_WORKTREE" cat-file --batch <"$WORK/ids" 2>/dev/null | perl -MDigest::SHA=sha256_hex -e '
-    open(my $names, "<", $ARGV[0]) or die;
-    binmode STDIN;
-    while (defined(my $head = <STDIN>)) {
-      my ($size) = $head =~ /^[0-9a-f]+ blob ([0-9]+)$/ or die "not a blob";
-      my $data = "";
-      (read(STDIN, $data, $size) // -1) == $size or die "cut short";
-      read(STDIN, my $end, 1) == 1 or die "cut short";
-      defined(my $name = <$names>) or die "no name";
-      print sha256_hex($data), "  ", $name;
-    }
-    die "names left over" if defined <$names>;
-  ' "$WORK/names" >"$WORK/have" 2>/dev/null || lands_no "a picture of $R_WORKTREE could not be read"
-  LC_ALL=C sort "$WORK/have" >"$WORK/have.sorted"
-  LC_ALL=C sort "$sums" >"$WORK/want.sorted"
-  if ! cmp -s "$WORK/have.sorted" "$WORK/want.sorted"; then
+  git_safe -C "$R_WORKTREE" -c core.quotePath=false ls-tree -r "$head" -- walk/pictures.sha256 walk/specs >"$WORK/entries" 2>/dev/null ||
+    lands_no "the pictures' list of $R_WORKTREE could not be read"
+  # the code tree leaves the snapshot folders out, so a picture committed there is refused here
+  tracked=$({ grep -- '-snapshots/' "$WORK/entries" || true; } | head -n 3 | cut -f2 | tr '\n' ' ')
+  [ -z "$tracked" ] || lands_no "git holds pictures, which are kept out of it: $tracked"
+  [ "$(grep -c '^100644 blob [0-9a-f]*'$'\t''walk/pictures\.sha256$' "$WORK/entries")" = 1 ] ||
+    lands_no "walk/pictures.sha256 is not a plain file of $R_WORKTREE's commit"
+  # the committed bytes, never the worktree's
+  git_safe -C "$R_WORKTREE" cat-file blob "$head:walk/pictures.sha256" >"$WORK/list" 2>/dev/null ||
+    lands_no "the pictures' list of $R_WORKTREE could not be read"
+  if ! cmp -s "$WORK/list" "$sums"; then
+    LC_ALL=C sort "$WORK/list" >"$WORK/have.sorted"
+    LC_ALL=C sort "$sums" >"$WORK/want.sorted"
     have=$(comm -23 "$WORK/have.sorted" "$WORK/want.sorted" | wc -l | tr -d ' ')
     want=$(comm -13 "$WORK/have.sorted" "$WORK/want.sorted" | wc -l | tr -d ' ')
-    lands_no "the base pictures are not GitHub's: $have of this commit not as GitHub's, $want of GitHub's not here ($(comm -3 "$WORK/have.sorted" "$WORK/want.sorted" | head -n 3 | awk '{ print $2 }' | tr '\n' ' '))"
+    lands_no "walk/pictures.sha256 is not GitHub's list: $have of its lines not GitHub's, $want of GitHub's not in it ($(comm -3 "$WORK/have.sorted" "$WORK/want.sorted" | head -n 3 | awk '{ print $2 }' | tr '\n' ' '))"
   fi
   echo "== lands: yes: main may move to $head ($(wc -l <"$sums" | tr -d ' ') base pictures as GitHub's)"
   exit 0
