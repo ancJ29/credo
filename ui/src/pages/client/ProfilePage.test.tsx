@@ -366,6 +366,7 @@ describe('the recent activity: the last acts the person did, each a link only wh
   });
 
   it('leads a driver, who opens no office page, to their own delivery', async () => {
+    atWidth('rows');
     openApp('/me', {
       as: tung.code,
       override: (spied) => {
@@ -377,6 +378,18 @@ describe('the recent activity: the last acts the person did, each a link only wh
     expect(await screen.findByText('GH-1')).toBeTruthy();
     expect(hrefOf('GH-1')).toBe('/my-deliveries/d1');
     expect(main().getByText('TX-1').closest('a')).toBeNull();
+  });
+
+  it('offers a driver on a PC no way to the page made for a phone: the delivery’s code, no link', async () => {
+    openApp('/me', {
+      as: tung.code,
+      override: (spied) => {
+        spied.ownActs.mockResolvedValue({ lines: [kinds[2]] });
+        holding(tung, { 'deliveries.canDeliver': true })(spied);
+      },
+    });
+
+    expect((await screen.findByText('GH-1')).closest('a')).toBeNull();
   });
 
   it('says there is nothing yet, while reading says it is loading, and a failed read says so with a press to read again', async () => {

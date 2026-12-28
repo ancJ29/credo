@@ -40,6 +40,7 @@ import { ownValueShown } from '../../ownValue';
 import { useRows } from '../../parts/PersonHistory';
 import { recordAddress } from '../../parts/recordPages';
 import { type PageProps, useLoad } from '../../page';
+import { useWide } from '../../useWide';
 import { DetailColumns, FieldPair } from '../../parts/DetailCards';
 import { PageShell } from '../../parts/PageShell';
 import {
@@ -71,6 +72,7 @@ export function ProfilePage({
   const { t, i18n } = useTranslation();
   const { user, api } = page;
   const phone = usePhone();
+  const wide = useWide();
   const navigate = useNavigate();
   // The copy is asked for everyone: the acts name the people they were done to from it.
   const copy = useStaff(page);
@@ -238,7 +240,7 @@ export function ProfilePage({
 
   // A record's page is a link only where this person may open that kind of record (the server names a
   // record's code wherever they made the act); a delivery they cannot open as the office leads to their own.
-  const refTo = (ref: Ref) => recordAddress(ref, (right) => mayOpen(user, right));
+  const refTo = (ref: Ref) => recordAddress(ref, (right) => mayOpen(user, right), wide);
   const lines = recent.data?.lines ?? [];
   let recentBody: ReactNode;
   if (recent.status === 'failed') {

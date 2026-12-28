@@ -24,6 +24,12 @@ describe('where a history line leads', () => {
     expect(recordAddress(ref('order'), () => false)).toBeUndefined();
   });
 
+  it('is no address on a PC for the page made for a phone, and the office’s as before', () => {
+    const own = (right: string) => right === 'my-deliveries';
+    expect(recordAddress(ref('delivery'), own, true)).toBeUndefined();
+    expect(recordAddress(ref('delivery'), () => true, true)).toBe('/deliveries/x1');
+  });
+
   it('is nothing for a kind a newer release added', () => {
     expect(recordAddress(ref('invoice' as Ref['kind']))).toBeUndefined();
   });
