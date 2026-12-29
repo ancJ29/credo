@@ -2915,7 +2915,34 @@ passes "  and in the walks workflow" cache_guards "$REPO_DIR/.github/workflows/w
 passes "  and in the docs workflow" cache_guards "$REPO_DIR/.github/workflows/docs.yml"
 passes "  and in the walk workflow" cache_guards "$REPO_DIR/.github/workflows/walk.yml"
 passes "  and in the deploy workflow" cache_guards "$DEPLOY_WF"
+passes "  and in the screens workflow" cache_guards "$REPO_DIR/.github/workflows/screens.yml"
 passes ".node-version is one exact Node 26 release" node_pin_guard "$REPO_DIR/.node-version"
+echo "== the screens published by themselves: screens.yml starts on screens/review alone, and its token reaches the publishing step alone"
+# screens_guards <screens.yml>: its one branch; the channel's environment on the job `publish` alone; its one secret in
+# that job's publishing step alone; never --prod; every step off under act
+screens_guards() {
+  tojson "$1" >"$WORK/screens.json"
+  must "$WORK/screens.json" "screens.yml does not start on a push of screens/review alone" '.on == {"push":{"branches":["screens/review"]}}'
+  must "$WORK/screens.json" "an environment other than screens-review on publish alone" \
+    '[.jobs | to_entries[] | select(.value.environment) | [.key, .value.environment]] == [["publish","screens-review"]]'
+  # shellcheck disable=SC2016 # jq's own variable
+  must "$WORK/screens.json" "a secret read outside the publishing step's env" \
+    '[paths(type == "string" and contains("secrets"))] as $at | ($at | length) == 1 and ($at[0] | .[1] == "publish" and .[-2:] == ["env","NETLIFY_AUTH_TOKEN"]) and (getpath($at[0][0:-2]).name == "Publish")'
+  must "$WORK/screens.json" "a publish to production" '[.. | strings | select(contains("--prod"))] == []'
+  must "$WORK/screens.json" "a step that runs under act" '[.jobs[].steps[] | select((.if // "") | contains("!env.ACT") | not)] == []'
+}
+SCREENS_WF=$REPO_DIR/.github/workflows/screens.yml
+passes "screens.yml starts on screens/review, hands its token to the publishing step alone, never publishes to production and stays off under act" screens_guards "$SCREENS_WF"
+sed 's/^    branches: \["screens\/review"\]$/    branches: ["screens\/**"]/' "$SCREENS_WF" >"$WORK/sc-any.yml"
+refuses "  one that starts on any screens branch is refused" "a push of screens/review alone" screens_guards "$WORK/sc-any.yml"
+awk '$0 == "  build:" {print; print "    environment: screens-review"; next} 1' "$SCREENS_WF" >"$WORK/sc-env.yml"
+refuses "  and the environment on the build too" "on publish alone" screens_guards "$WORK/sc-env.yml"
+awk '$0 == "      - name: The Netlify CLI" {print; print "        env:"; print "          KEY: ${{ secrets.NETLIFY_AUTH_TOKEN }}"; next} 1' "$SCREENS_WF" >"$WORK/sc-secret.yml"
+refuses "  and the token given to the install" "outside the publishing step's env" screens_guards "$WORK/sc-secret.yml"
+sed 's/netlify deploy --no-build/netlify deploy --prod --no-build/' "$SCREENS_WF" >"$WORK/sc-prod.yml"
+refuses "  and a publish to production" "a publish to production" screens_guards "$WORK/sc-prod.yml"
+awk '$0 == "      - name: Publish" {print; getline; next} 1' "$SCREENS_WF" >"$WORK/sc-act.yml"
+refuses "  and a step that runs under act" "runs under act" screens_guards "$WORK/sc-act.yml"
 echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there) and deploy/**'s"
 # candidate_walk_guard <walk.yml>: its pushes and permissions; one environment, `pictures`, on the last job (verdict) alone;
 # the pictures' three secrets, in the env of that job's fetch and send steps alone, comment lines aside; and the fetch before
@@ -7777,9 +7804,9 @@ guard_after_ancestor() { # <script>: exactly one real_release_guard "$sha", afte
   awk '/merge-base --is-ancestor "\$sha" origin\/main/ { m = NR } /^real_release_guard "\$sha"$/ { c++; g = NR } END { if (c == 1 && m && g > m) print "ok"; else print "calls " c + 0 ", ancestor line " m + 0 ", guard " g + 0 }' "$1"
 }
 check "release.sh and app.sh call real_release_guard once, after the commit is known to be main's" "ok ok" "$(guard_after_ancestor "$OPS_DIR/release.sh") $(guard_after_ancestor "$OPS_DIR/app.sh")"
-# deploy-ruleset.json is the text GitHub's ruleset is made from (the guide's step): the four moves of deploy/*, the admin alone past it
-check "the ruleset's text covers refs/heads/deploy/* with its four rules, active, the repository's admin role alone past it" \
-  "deploy: only the owner moves it|branch|active|refs/heads/deploy/*||creation,deletion,non_fast_forward,update|5 RepositoryRole always" \
+# deploy-ruleset.json is the text GitHub's ruleset is made from (the guide's step): the four moves of deploy/* and screens/*, the admin alone past it
+check "the ruleset's text covers refs/heads/deploy/* and screens/* with its four rules, active, the repository's admin role alone past it" \
+  "deploy: only the owner moves it|branch|active|refs/heads/deploy/*,refs/heads/screens/*||creation,deletion,non_fast_forward,update|5 RepositoryRole always" \
   "$(jq -r '[.name, .target, .enforcement, (.conditions.ref_name.include | join(",")), (.conditions.ref_name.exclude | join(",")), ([.rules[].type] | sort | join(",")), ([.bypass_actors[] | "\(.actor_id) \(.actor_type) \(.bypass_mode)"] | join(","))] | join("|")' "$OPS_DIR/deploy-ruleset.json")"
 # shellcheck disable=SC2016 # the line written is a script's text
 check "  and a script without the call is read as missing" "calls 0, ancestor line 2, guard 0" "$(printf '%s\n' x 'git merge-base --is-ancestor "$sha" origin/main || die y' >"$WORK/no-guard.sh"; guard_after_ancestor "$WORK/no-guard.sh")"
@@ -7825,6 +7852,7 @@ check "  both keys, the service's and the internal one, go in curl's config on s
 echo "== workflows_of names the workflows that reach an environment (the destroy and the remake switch those, never walks.yml)"
 check "15: workflows_of ridge names deploy.yml alone" "deploy.yml" "$(workflows_of ridge | tr '\n' ' ' | sed 's/ $//')"
 check "  and an environment no workflow names gets nothing" "" "$(workflows_of nowhere)"
+check "  and screens-review, the screens' publishing, names screens.yml alone" "screens.yml" "$(workflows_of screens-review)"
 wf_odd_shape() { # <file body> [<the file's name>]: workflows_of ridge over a folder holding that one workflow file, "<exit> <the error names the file and the line>"
   local d=$WORK/wfodd rc=0 out f=${2:-odd.yml}
   rm -rf "$d"
@@ -8054,7 +8082,7 @@ check "8: the destroy on a whole ridge: exit 0, its verdict, the log ending on i
   "$RC $(grep -c '^== verdict: ridge is destroyed, deploy.yml and second.yml are off$' "$OPS_LOG_DIR"/*.log || true) $(tail -n 1 "$OPS_LOG_DIR"/*.log)"
 check "  it deleted in the one-off's order: the box, its disk, the bucket's files, the stack" "wait instance-terminated,ec2 delete-volume,s3 rm,cloudformation delete-stack," \
   "$(grep -oE -e 'wait instance-terminated|ec2 delete-volume|s3 rm|cloudformation delete-stack' "$S/aws.calls" | tr '\n' ',')"
-check "  deploy.yml and second.yml are off, walks.yml stays on (so does walk.yml, whose one environment is not ridge's), no workflow file is deleted (the six: ci, deploy, docs, second, walk, walks)" "disabled_manually disabled_manually active 6" \
+check "  deploy.yml and second.yml are off, walks.yml stays on (so do walk.yml and screens.yml, whose environments are not ridge's), no workflow file is deleted (the seven: ci, deploy, docs, screens, second, walk, walks)" "disabled_manually disabled_manually active 7" \
   "$(cat "$S/wf.deploy.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml") $(find "$CYC/repo/.github/workflows" -type f | wc -l | tr -d ' ')"
 check "  ci.yml stays active: the checks go on while ridge is down" "active 0" "$(cat "$S/wf.ci.yml") $(grep -c 'workflow disable ci.yml' "$S/gh.calls" || true)"
 check "  the account id is in neither the log nor the terminal" 0 "$(cat "$OPS_LOG_DIR"/*.log "$S/out" | grep -cF "$ACCT" || true)"

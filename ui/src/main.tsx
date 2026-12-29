@@ -14,7 +14,8 @@ import { type KeyValue, scrambledStore } from './copies';
 import { createDeviceStore } from './device';
 import { withLocalPasskey } from './localPasskeys';
 import { siteServesAnother } from './newVersion';
-import { encodingOf, keptPlainKey, tunnelFetch } from './tunnel';
+import { outsideAddresses } from './outsideLinks';
+import { encodingOf, keptPlainKey, serverOf, tunnelFetch } from './tunnel';
 import { startTextSize } from './textScale';
 
 /** On a production page every call to the BFF is one sealed `POST`, and the copies kept in the
@@ -33,11 +34,12 @@ const fake =
     : null;
 const { api, device, passkeys, build, today } = fake ?? realParts();
 
-/** The walks page and the docs site, from the build's environment: the console links to the ones given. */
-const outside = {
+/** The walks page and the docs site, from the served page's metas, else from the build's environment:
+ * the console links to the ones given. */
+const outside = outsideAddresses(document, {
   walks: import.meta.env.VITE_CREDO_WALKS_URL as string,
   docs: import.meta.env.VITE_CREDO_DOCS_URL as string,
-};
+});
 
 function realParts() {
   const device = createDeviceStore(localStorage, sessionStorage);
@@ -46,7 +48,13 @@ function realParts() {
     clientCode: device.clientCode,
     authId: device.authId,
     operatorAuthId: device.operatorAuthId,
-    fetch: tunnelFetch(fetch, encoded ? 'on' : 'off', location.origin, keptPlainKey(localStorage)),
+    fetch: tunnelFetch(
+      fetch,
+      encoded ? 'on' : 'off',
+      location.origin,
+      keptPlainKey(localStorage),
+      serverOf(document),
+    ),
   });
   return {
     api,

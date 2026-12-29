@@ -1,0 +1,3 @@
+# The screens channels, a line each: name, Netlify site (its name), the server it calls (an https:// origin), its check.
+# A - is not known yet: the workflow then publishes nothing and says "not set up". A push of screens/<name> publishes it.
+review - - look

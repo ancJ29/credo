@@ -12,8 +12,8 @@ import {
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
-import { encodingOf, keptPlainKey, tunnelFetch } from './tunnel';
+import { describe, expect, it, vi } from 'vitest';
+import { encodingOf, keptPlainKey, serverOf, tunnelFetch } from './tunnel';
 
 type Seen = { url: string; init: RequestInit };
 const nonce = new Uint8Array(16).fill(3);
@@ -416,5 +416,77 @@ describe('the page’s calls to the BFF', () => {
         /\bROUTES\b|\/api\//.test(readFileSync(join(root, file), 'utf8')),
     );
     expect(naming).toEqual([]);
+  });
+});
+
+describe('a page served apart from its server', () => {
+  const SERVER = 'https://server.test';
+  const page = (content: string | null) =>
+    new DOMParser().parseFromString(
+      `<head>${content === null ? '' : `<meta name="credo-server" content="${content}">`}</head>`,
+      'text/html',
+    );
+  /** The network: every sealed call is answered; what crossed is kept. */
+  function network() {
+    const crossed: { url: string; headers: Headers }[] = [];
+    const inner: typeof fetch = async (input, init = {}) => {
+      crossed.push({ url: urlOf(input), headers: new Headers(init.headers) });
+      if (!urlOf(input).endsWith('/api/request')) return new Response('plain');
+      return new Response(Buffer.from(await scrambleJson(json(200, {}), nonce)), { status: 200 });
+    };
+    return { crossed, inner };
+  }
+
+  it('reads the server from the page’s meta, and none where there is no meta', () => {
+    expect(serverOf(page(SERVER))).toBe(SERVER);
+    expect(serverOf(page(null))).toBeNull();
+  });
+
+  it('refuses aloud a value that is no https:// origin', () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const value of [
+      'http://server.test',
+      'https://server.test/',
+      'https://server.test/api',
+      'https://a@server.test',
+      'https://Server.test',
+      'server.test',
+      '',
+    ]) {
+      expect(serverOf(page(value)), value).toBe(false);
+    }
+    expect(said).toHaveBeenCalledTimes(7);
+    said.mockRestore();
+  });
+
+  it('seals every /api/ call to that server from the first, whatever the mode and a kept key', async () => {
+    const net = network();
+    const fetching = tunnelFetch(net.inner, 'off', ORIGIN, 'a1'.repeat(32), SERVER);
+    await fetching('/api/config');
+    await fetching(`${ORIGIN}/api/employees`, { method: 'POST', body: '{}' });
+    await fetching('https://store.test/photo', { method: 'PUT' });
+
+    expect(net.crossed.map((one) => one.url)).toEqual([
+      `${SERVER}/api/request`,
+      `${SERVER}/api/request`,
+      'https://store.test/photo',
+    ]);
+    expect(net.crossed.every((one) => !one.headers.has(PLAIN_KEY_HEADER))).toBe(true);
+  });
+
+  it('sends no /api/ call at all where the named server was refused', async () => {
+    const net = network();
+    const fetching = tunnelFetch(net.inner, 'off', ORIGIN, null, false);
+    await expect(fetching('/api/config')).rejects.toThrow(
+      '/api/config: the page names no server it can call',
+    );
+    expect(net.crossed).toEqual([]);
+  });
+
+  it('with no server named calls its own address, plain or sealed as before', async () => {
+    const net = network();
+    await tunnelFetch(net.inner, 'off', ORIGIN, null, null)('/api/config');
+    await tunnelFetch(net.inner, 'on', ORIGIN, null, null)('/api/config');
+    expect(net.crossed.map((one) => one.url)).toEqual(['/api/config', '/api/request']);
   });
 });

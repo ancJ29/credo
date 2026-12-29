@@ -584,12 +584,23 @@ export type CreateClientReply = z.infer<typeof createClientReplySchema>;
  * for the create's answer and the list's alike. */
 export const clientLinkPath = (code: string) => `/login?client-code=${code}`;
 
+/** A host's own endings, under which many sites stand, so a name's first part is a site's and never a
+ * company's. */
+const SHARED_HOSTS = ['.cloudfront.net', '.netlify.app'];
+
+const onSharedHost = (hostname: string) => SHARED_HOSTS.some((end) => hostname.endsWith(end));
+
+/** Whether no passkey can work at this name: a preview's own address on a shared host, which is not
+ * the name the server holds passkeys for. */
+export const noPasskeysAt = (hostname: string) => hostname.toLowerCase().endsWith('.netlify.app');
+
 /** The company a web address names: the first part of a name of three parts or more, when that part
- * is a company code and not one kept back, and the name is not CloudFront's own. Anything else names
- * none (`localhost`, an IP address, the operator's name), and no domain is written here. */
+ * is a company code and not one kept back, and the name is not under a shared host's ending
+ * (`SHARED_HOSTS`). Anything else names none (`localhost`, an IP address, the operator's name), and
+ * no domain of ours is written here. */
 export const companyOfAddress = (hostname: string): string | null => {
   const name = hostname.toLowerCase();
-  if (name.split('.').length < 3 || name.endsWith('.cloudfront.net')) return null;
+  if (name.split('.').length < 3 || onSharedHost(name)) return null;
   const first = name.slice(0, name.indexOf('.'));
   return clientCodeSchema.safeParse(first).success && !KEPT_CODES.includes(first) ? first : null;
 };
@@ -616,11 +627,11 @@ export const signUpAddress = (origin: string): string => {
 
 /** The address a company asked for is opened at, told from any origin that reaches the sign-up page:
  * the company's code under the rest of the host, where the host has three parts or more and is no
- * IP address nor CloudFront's own (whatever its first part, a visitor may have mistyped it);
+ * IP address nor under a shared host's ending (whatever its first part, a visitor may have mistyped it);
  * anywhere else today's link, the code in the query. */
 export const companyOwnAddress = (origin: string, code: string): string => {
   const { protocol, host, hostname } = new URL(origin);
-  const named = hostname.split('.').length >= 3 && !hostname.endsWith('.cloudfront.net');
+  const named = hostname.split('.').length >= 3 && !onSharedHost(hostname);
   return named && !/^[0-9.]+$/.test(hostname)
     ? `${protocol}//${code}.${host.slice(host.indexOf('.') + 1)}/login`
     : `${origin}${clientLinkPath(code)}`;
