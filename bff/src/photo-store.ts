@@ -19,9 +19,9 @@ export type SignInput = {
   headers?: { 'content-type': string; 'content-length': string; 'content-md5'?: string };
 };
 
-const hmac = (key: string | Buffer, data: string) =>
+export const hmac = (key: string | Buffer, data: string) =>
   createHmac('sha256', key).update(data).digest();
-const hex = (data: string) => createHash('sha256').update(data).digest('hex');
+export const hex = (data: string) => createHash('sha256').update(data).digest('hex');
 // RFC 3986: encodeURIComponent leaves ! ' ( ) * bare.
 const encode = (s: string) =>
   encodeURIComponent(s).replace(

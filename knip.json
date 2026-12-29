@@ -10,6 +10,6 @@
     "site": { "entry": ["gate-client.ts", "fill-client.ts"] },
     "ui": { "ignore": ["frame-mock/**", "signin-mock/**", "breakNames.d.mts"] },
     "visual": { "entry": ["src/capture.ts", "site/entry.ts", "site/styles.ts"] },
-    "walk": { "entry": ["legacy-capture.ts"] }
+    "walk": { "entry": ["legacy-capture.ts", "screens-look.ts"] }
   }
 }

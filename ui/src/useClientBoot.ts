@@ -1,6 +1,7 @@
 import {
   clientCodeSchema,
   companyOfAddress,
+  noPasskeysAt,
   type ConfigDoc,
   type Language,
   normaliseClientCode,
@@ -265,9 +266,14 @@ export function useClientBoot({
   useEffect(() => {
     if (!doc) return;
     // The methods are read signed in too: the frame lists the own passkey page only where the company has it on.
-    void api.signInMethods().then(setMethods, () => setMethods(null));
-    if (!user) void askOptions(api).then(setAsked);
-  }, [api, doc, user]);
+    // At a name where no passkey can work the company's passkeys read as off, and no options are asked.
+    const none = address !== undefined && noPasskeysAt(address);
+    void api.signInMethods().then(
+      (read) => setMethods(none ? { ...read, passkey: false } : read),
+      () => setMethods(null),
+    );
+    if (!user && !none) void askOptions(api).then(setAsked);
+  }, [api, doc, user, address]);
 
   const retry = () => {
     // A sign-in that failed on the service left its status busy: the form it returns to is idle.
