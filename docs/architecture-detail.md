@@ -310,7 +310,7 @@ points here for this and does not word it again.
   `CLIENT_HEADER` still carries it to the back end. The operator keeps one name of its own,
   `operator.<credo-domain>`, because every operator's passkey is checked against it (`bff/src/env.ts`'s
   `originShape`), and `operator` and `www` are kept back from tenants (`shared/src/records.ts`'s
-  `KEPT_CODES`). The domain is the stack's `Domain` setting, never in git.
+  `KEPT_CODES`). The domain is the stack's `Domain` setting, never read from git; where the review screens call an environment, its address stands in `ops/screens-channels`, which is public.
 - **A tenant whose contract needs its keys or its code apart** takes a stack of its own from
   `ops/env.yml` as it is, and the rest stay pooled.
 - **The audit store is one log for every box.** `bff/src/env.ts`'s `auditShape` takes one `AUDIT_URL`, and the release
