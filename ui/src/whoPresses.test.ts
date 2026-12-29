@@ -10,6 +10,7 @@ import {
   pressPeople,
   pressWords,
   stepAsk,
+  stepSaid,
   stepsOfPerson,
   sameAsDelivered,
   whoCounted,
@@ -90,6 +91,38 @@ describe('which list a step shows', () => {
     );
     expect(say(DEFAULT_FLOW, { press: 'outsideDone' })).toBe(DICTIONARIES.en.orders.outsideDone);
     expect(say(DEFAULT_FLOW, { press: 'move', kind: 'order', to: 'x' })).toContain('Packed');
+  });
+});
+
+describe('what a step’s line and its sheet say of the press', () => {
+  it('gives its list, button, title and record, and none where the step shows no list', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'en', resources: { en: { translation: DICTIONARIES.en } } });
+    const context = { t: i18n.t, language: 'en' as const, stateWord: (key: string) => key };
+    const list = { departments: [], people: [], without: [] };
+    const title = (button: string) => DICTIONARIES.en.flow.who.title.replace('{{button}}', button);
+
+    expect(
+      stepSaid(
+        DEFAULT_FLOW,
+        'request',
+        step({ key: 'cancelled' }),
+        { 'request/cancelled': list },
+        context,
+      ),
+    ).toMatchObject({
+      ask: { key: 'request/cancelled' },
+      list,
+      button: DICTIONARIES.en.flow.button.request.cancel,
+      twin: false,
+      title: title(DICTIONARIES.en.flow.button.request.cancel),
+      record: 'request',
+    });
+    expect(stepSaid(DEFAULT_FLOW, 'order', step({ key: 'draft' }), {}, context)).toMatchObject({
+      list: undefined,
+      record: 'order',
+    });
+    expect(stepSaid(DEFAULT_FLOW, 'order', step({ key: 'left' }), {}, context)).toBeNull();
   });
 });
 

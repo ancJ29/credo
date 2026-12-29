@@ -177,14 +177,16 @@ export function DeliveriesPage(page: PageProps) {
     const person = staff.data?.people.find(({ employee }) => employee.id === id)?.employee;
     return person && (departmentOf(person.department, staff.data!.setup.departments)?.slot ?? null);
   };
-  // What the phone's drawer offers while its draft names other days.
-  const every = everyChoices({
-    customers: customers.data,
-    staff: staff.data,
-    drivers: rows.map(({ driver }) => driver),
-    chosen: criteria.driver,
-    walkIn: t('orders.walkIn'),
-  });
+  // What the phone's drawer offers while its draft names other days; no other width draws the drawer.
+  const every = phone
+    ? everyChoices({
+        customers: customers.data,
+        staff: staff.data,
+        drivers: rows.map(({ driver }) => driver),
+        chosen: criteria.driver,
+        walkIn: t('orders.walkIn'),
+      })
+    : {};
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
   // A day known to hold no note has nothing to search or filter, unless something narrows it already (a link's): then the bar stays to clear it. Until every day is read it is drawn, so it never comes and goes.
@@ -225,10 +227,11 @@ export function DeliveriesPage(page: PageProps) {
   const kept = typed.filter((note) => keepsNote(note, criteria, words.flow));
   const countWith = (patch: Partial<typeof criteria>) =>
     typed.filter((note) => keepsNote(note, { ...criteria, ...patch }, words.flow)).length;
+  const inKept = new Set(kept);
   const keptDayRows = dayRows
     .map(({ day: one, rows: mine }) => ({
       day: one,
-      rows: mine.filter((row) => kept.includes(row)),
+      rows: mine.filter((row) => inKept.has(row)),
     }))
     .filter(({ rows: mine }) => mine.length > 0);
   const drivers = [...new Map(kept.map((row) => [row.driver.id, row.driver])).values()];

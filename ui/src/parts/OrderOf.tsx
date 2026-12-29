@@ -1,8 +1,6 @@
 import {
   can,
   correctable,
-  dayCopy,
-  madeOn,
   orderDayOf,
   type EmployeeDoc,
   type Language,
@@ -23,7 +21,7 @@ import { Editor } from './OrderForm';
 import { OrderStatusRow, useReopenAct } from './OrderSteps';
 import { useBackAct } from './StatusMoves';
 import { deliveryPathFor } from './personPaths';
-import { putDoc, putOrder } from '../copies';
+import { putOrder, showDelivery } from '../copies';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
@@ -142,9 +140,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     save,
   } = useOrderOf(page, id, day);
   // The delivery's day is changed beside the day, in the information tab: the window and its message are the page's.
-  const dayMove = useDayMove(page, copy.live ?? null, (current) =>
-    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
-  );
+  const dayMove = useDayMove(page, copy.live ?? null, (current) => showDelivery(client, current));
 
   // The order's own values are changed in a window of the page's, on any order not cancelled; a draft's are boxes of its form.
   const ownFields = useListFields('orders', page).fields;
@@ -203,7 +199,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       }}
     />
   );
-  const mayMoveDay = editor && !!copy.live;
   const reopen = useReopenAct(page, doc);
   const returns = useCustomerReturn(page, doc, (saved) => putOrder(client, saved), onTheirs);
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
@@ -520,7 +515,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 pressed={askedCorrect}
               />
             )}
-            {mayMoveDay && dayMove.window}
+            {dayMove.window}
             {ownWindow.window}
             {keptForm && !kept.ready ? null : keptForm ? (
               <RecordSections editing foldEditing={phone} nothing={t('person.nothingYet')}>
@@ -536,11 +531,11 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               <OrderView
                 doc={doc}
                 mayOpenRequest={can(page.user, 'deliveries.canView')}
-                page={phone && drafting ? page : undefined}
+                sayMoved={phone && drafting}
                 viewer={page}
                 tab={tab}
                 onTab={onTab}
-                onMoveDay={mayMoveDay ? dayMove.ask : undefined}
+                onMoveDay={dayMove.ask}
                 own={ownWindow.act}
                 onMend={outside.mend}
                 underBox={lonePlace === 'box' && lonePress && <Group>{lonePress}</Group>}
