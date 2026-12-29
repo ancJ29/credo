@@ -190,11 +190,6 @@ function FormFields({
   const [boxLeft, setBoxLeft] = useState(start.quantityText !== '');
   /** What the product's box holds as text while no product is chosen: a name typed and never chosen is refused, not dropped at the save; its error shows once the box is left. */
   const [productText, setProductText] = useState(start.productText);
-  const { inHand, badProduct, badQuantity, quantity } = rowInHand(
-    productId,
-    productText,
-    typedQuantity,
-  );
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The customer or product just chosen was saved by an earlier press of its window, with other content than the last press sent: said above the form. */
   const [savedBefore, setSavedBefore] = useState<string | null>(null);
@@ -242,6 +237,14 @@ function FormFields({
     },
     initial: start.grid,
   });
+  /** A phone draws the quantity row only for a chosen product with nothing to pick; while it is not drawn, what the box
+   * holds is kept and counts for nothing. */
+  const quantityHidden = phone && (productId === '' || picking.gridOf(productId) !== null);
+  const { inHand, badProduct, badQuantity, quantity } = rowInHand(
+    productId,
+    productText,
+    quantityHidden ? quantityOf('', language) : typedQuantity,
+  );
   const { pickableCustomers, pickableProducts } = usePickables(customers, products, prices);
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
   const lastLine = lines.at(-1);
@@ -461,6 +464,7 @@ function FormFields({
       }}
       onProductText={setProductText}
       onNewProduct={(typed) => open('product', typed)}
+      quantityHidden={quantityHidden}
       quantityBox={quantityBox}
       quantityText={quantityText}
       onQuantityText={setQuantityText}
