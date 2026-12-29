@@ -38,7 +38,7 @@ const draw = (drivers: Driver[]) => {
   return renderHook(
     () => {
       const choice = useSendChoice(page, DEMO_TODAY);
-      return { choice, boxes: useSendBoxes(page, DEMO_TODAY, false, choice) };
+      return { choice, boxes: useSendBoxes(page, DEMO_TODAY, choice) };
     },
     { wrapper },
   );
@@ -51,10 +51,10 @@ const now = (drivers: Driver[], view: ReturnType<typeof draw>) => {
 
 describe('who delivers, held where only one person can', () => {
   it('holds the one person who can, for the box and for the press', () => {
-    const boxes = draw([ann]).result.current.boxes;
+    const { boxes, choice } = draw([ann]).result.current;
 
     expect(boxes.driverId).toBe('a');
-    expect(boxes.held).toBe(true);
+    expect(choice.driverId).toBeNull();
     expect(boxes.ready).toBe(true);
   });
 
@@ -65,7 +65,7 @@ describe('who delivers, held where only one person can', () => {
       renderHook(
         () => {
           const choice = useSendChoice(page, orderDay);
-          return useSendBoxes(page, orderDay, false, { ...choice, day });
+          return useSendBoxes(page, orderDay, { ...choice, day });
         },
         { wrapper },
       ).result.current.ready;
@@ -84,8 +84,8 @@ describe('who delivers, held where only one person can', () => {
     const two = draw([ann, binh]).result.current.boxes;
     const none = draw([]).result.current.boxes;
 
-    expect([two.driverId, two.held, two.ready]).toEqual(['', false, false]);
-    expect([none.driverId, none.held, none.ready]).toEqual(['', false, false]);
+    expect([two.driverId, two.ready]).toEqual(['', false]);
+    expect([none.driverId, none.ready]).toEqual(['', false]);
   });
 
   it('lets the held name go for good once it is typed over or emptied by hand, and does not put it back', () => {
@@ -94,7 +94,7 @@ describe('who delivers, held where only one person can', () => {
     act(() => view.result.current.choice.onDriver(''));
     const boxes = now([ann], view);
 
-    expect([boxes.driverId, boxes.held, boxes.ready]).toEqual(['', false, false]);
+    expect([boxes.driverId, boxes.ready]).toEqual(['', false]);
     expect(now([ann], view).driverId).toBe('');
   });
 
@@ -104,29 +104,28 @@ describe('who delivers, held where only one person can', () => {
 
     const boxes = now([ann, binh], view);
 
-    expect([boxes.driverId, boxes.held, boxes.ready]).toEqual(['', false, false]);
+    expect([boxes.driverId, boxes.ready]).toEqual(['', false]);
   });
 
   it('empties the box where the person chosen can no longer deliver, and does not hold the one left in her place', () => {
     const view = draw([ann, binh]);
     act(() => view.result.current.choice.onDriver('b'));
     expect(view.result.current.boxes.driverId).toBe('b');
-    expect(view.result.current.boxes.held).toBe(false);
 
     const boxes = now([ann], view);
 
-    expect([boxes.driverId, boxes.held, boxes.ready]).toEqual(['', false, false]);
+    expect([boxes.driverId, boxes.ready]).toEqual(['', false]);
   });
 
   it('keeps a choice made among the people who can, and holds the one again after a reset', () => {
     const view = draw([ann]);
     act(() => view.result.current.choice.onDriver('a'));
-    expect(view.result.current.boxes.held).toBe(false);
+    expect(view.result.current.choice.driverId).toBe('a');
     expect(view.result.current.boxes.driverId).toBe('a');
 
     act(() => view.result.current.choice.reset());
 
-    expect(view.result.current.boxes.held).toBe(true);
+    expect(view.result.current.choice.driverId).toBeNull();
     expect(view.result.current.boxes.driverId).toBe('a');
   });
 });
@@ -134,7 +133,7 @@ describe('who delivers, held where only one person can', () => {
 describe('the driver box, typed in', () => {
   function Card() {
     const choice = useSendChoice(page, DEMO_TODAY);
-    const boxes = useSendBoxes(page, DEMO_TODAY, false, choice);
+    const boxes = useSendBoxes(page, DEMO_TODAY, choice);
     return <SendForm {...boxes} />;
   }
 

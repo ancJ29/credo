@@ -9,6 +9,7 @@ import {
   type OrderLine,
   restOf,
   type SavedOrder,
+  type SendOrderRequest,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -37,18 +38,15 @@ import { type Outcome, useSave } from '../useSave';
 import { usePresses } from '../presses';
 import { OrderMoves } from './StatusMoves';
 import { CancelAsk, hasParts, neverGiven, orderReasons } from './OrderParts';
-import {
-  type SendChoice,
-  SendForm,
-  type SendLines,
-  type SendPlace,
-  useSendBoxes,
-} from './OrderSend';
+import { type SendChoice, SendForm, useSendBoxes } from './OrderSend';
 import { StepSays } from './StepSays';
 import { FormMessage } from '../components/molecules/FormMessage';
 
 /** What the page tells after a step that went through. */
 export type Done = 'given' | 'confirmedAlone' | 'sent' | 'cancelled' | 'reopened';
+
+/** What a give says of the delivery it makes: the request's own shape, less the id and the version the press adds. */
+type SendAsk = Omit<SendOrderRequest, 'id' | 'version'>;
 
 /** The steps an order's page takes, one at a time: what a step that sends or cancels asks of the api, and what the page says when it goes through. Held by the page, since the page draws the steps' card or dialog by its width and a failed step's message and its busy must outlive that. */
 export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done) => void) {
@@ -67,47 +65,28 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
    * found on its first day. Dropped when the server refused it or the order moved (a delivery made and then cancelled
    * keeps its id for good, so a send again makes a new one), so the next press makes it anew from the date as it stands. */
   const made = useRef<{ id: string; over: string } | null>(null);
-  const send =
-    (doc: OrderDoc) =>
-    (
-      driverId: string,
-      day: string,
-      lines?: SendLines,
-      place?: SendPlace,
-      driverNote?: string,
-      extra?: Record<string, unknown>,
-    ) => {
-      // "again" only where the order had a note before this press (a live one is not sent over): a dropped one or a
-      // delivered part. Read on the order as it stands now, never on the answer.
-      const again = doc.record.dropped !== undefined || hasParts(doc.record);
-      void run(
-        sending.run,
-        async () => {
-          if (made.current?.over !== doc.v) {
-            made.current = { id: newFiledId('deliveries', page.today(), newId()), over: doc.v };
-          }
-          const request = {
-            id: made.current.id,
-            version: doc.v,
-            driverId,
-            day,
-            ...(lines === undefined ? {} : { lines }),
-            ...(place === undefined ? {} : { place }),
-            ...(driverNote === undefined ? {} : { driverNote }),
-            ...(extra === undefined ? {} : { extra }),
-          };
-          const result = await page.api
-            .sendOrder(doc.record.id, request)
-            .catch((error: unknown) => {
-              if (error instanceof ApiError && error.status === 400) made.current = null;
-              throw error;
-            });
-          if (result.kind === 'conflict') made.current = null;
-          return result;
-        },
-        again ? 'sent' : 'given',
-      );
-    };
+  const send = (doc: OrderDoc) => (ask: SendAsk) => {
+    // "again" only where the order had a note before this press (a live one is not sent over): a dropped one or a
+    // delivered part. Read on the order as it stands now, never on the answer.
+    const again = doc.record.dropped !== undefined || hasParts(doc.record);
+    void run(
+      sending.run,
+      async () => {
+        if (made.current?.over !== doc.v) {
+          made.current = { id: newFiledId('deliveries', page.today(), newId()), over: doc.v };
+        }
+        const result = await page.api
+          .sendOrder(doc.record.id, { id: made.current.id, version: doc.v, ...ask })
+          .catch((error: unknown) => {
+            if (error instanceof ApiError && error.status === 400) made.current = null;
+            throw error;
+          });
+        if (result.kind === 'conflict') made.current = null;
+        return result;
+      },
+      again ? 'sent' : 'given',
+    );
+  };
   /** A draft confirmed. */
   const confirmAlone = (doc: OrderDoc) => () =>
     void run(
@@ -555,19 +534,12 @@ function SendDialog({
   outcome: Outcome<OrderDoc>;
   /** The order's customer or buyer, whose addresses the delivery's address is chosen from. */
   customer?: OrderCustomer;
-  onSend: (
-    driverId: string,
-    day: string,
-    lines?: SendLines,
-    place?: SendPlace,
-    driverNote?: string,
-    extra?: Record<string, unknown>,
-  ) => void;
+  onSend: (ask: SendAsk) => void;
   onTheirs: (current: OrderDoc) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const boxes = useSendBoxes(page, minDay, false, choice, rest, customer);
+  const boxes = useSendBoxes(page, minDay, choice, rest, customer);
   // On a phone and a tablet (below the `lg` break, the app's `PRESS_QUERY`) the window opens with nothing focused: the driver's list would open over the day and the address, and its search raise the keyboard.
   const touch = useMatches(null, PRESS_QUERY);
   const { loaded, drivers, driverId, day, ready, give, place, memo } = boxes;
@@ -592,8 +564,15 @@ function SendDialog({
                   // a refused box of the note's own values holds the give and is said at the box
                   const extra = ready ? boxes.own.take() : null;
                   if (extra === null) return;
-                  const held = Object.keys(extra).length > 0 ? extra : undefined;
-                  onSend(driverId, day, give?.lines, place, memo, held);
+                  // what is not said is left out of the request, never sent empty
+                  onSend({
+                    driverId,
+                    day,
+                    ...(give?.lines && { lines: give.lines }),
+                    ...(place && { place }),
+                    ...(memo !== undefined && { driverNote: memo }),
+                    ...(Object.keys(extra).length > 0 && { extra }),
+                  });
                 },
                 disabled: !ready || stopped !== undefined,
                 busy,

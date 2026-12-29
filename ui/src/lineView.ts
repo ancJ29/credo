@@ -6,6 +6,7 @@ import {
   type Look,
   sameValue,
 } from '@credo/shared';
+import type { TFunction } from 'i18next';
 import { DICTIONARIES } from './i18n';
 
 /** A step as the company's page draws it: the kind whose path holds it and its key there, and for a delivery's step the order's status that goes with it, where the order takes one. */
@@ -74,6 +75,18 @@ export function actOfRow(line: Line, { kind, key }: StepRow): Words | undefined 
   if (key === 'cancelled') return line.cancelled?.order?.act;
   if (key === 'waiting') return line.given?.order?.act ?? line.given?.note?.act;
   return line[PART[key as NoteKey]]?.note?.act;
+}
+
+/** Credo's own words for the button of a step, said where the company named none. `name`: the step's, which a move to a step of the shop's own says. */
+export function credoButton({ kind, key }: StepRow, t: TFunction, name: string): string {
+  if (kind === 'request') {
+    if (key === 'waiting') return t('orders.confirm');
+    if (key === 'delivered') return t('flow.button.request.deliver');
+    if (key === 'cancelled') return t('flow.button.order.cancel');
+  }
+  if (key === 'draft') return t('flow.button.order.reopen');
+  if (key === 'confirmed') return t('orders.confirmAlone');
+  return t('orders.nextTo', { status: name });
 }
 
 /** What a sheet changed of a step: only what was typed or picked. `act: null` takes the company's words off the

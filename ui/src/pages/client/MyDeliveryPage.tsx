@@ -1,7 +1,6 @@
 import {
   addDays,
   DAY_CLOSED,
-  dayCopy,
   type DeliveryDoc,
   filedKindOf,
   type Language,
@@ -13,7 +12,7 @@ import {
   type DeliveryRequest,
   picksShown,
 } from '@credo/shared';
-import { Group, Stack } from '@mantine/core';
+import { Group, Stack, Text } from '@mantine/core';
 import {
   IconAlertTriangle,
   IconArrowLeft,
@@ -28,8 +27,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
-import { Text } from '@mantine/core';
-import { putDelivery, putDoc } from '../../copies';
+import { putDelivery, showDelivery } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct, useNextAct } from '../../parts/StatusMoves';
 import { dayOf, minuteOf, shortDay, shownDay } from '../../day';
@@ -279,8 +277,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const fix = useContactFix(page, request?.customer, request?.state === 'waiting');
   /** What a move of the delivery saved, and the newer record one met, both put on the page. */
   const moved = (saved: SavedDelivery) => putDelivery(client, saved);
-  const theirs = (current: DeliveryDoc) =>
-    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
+  const theirs = (current: DeliveryDoc) => showDelivery(client, current);
   const stepBack = useBackAct(
     acting,
     'request',
@@ -379,84 +376,82 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 )}
               </Loaded>
             )}
-            <>
-              {/* The camera, opened by the bar's press; the picture it gives is chosen here. */}
-              <input
-                ref={camera}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                aria-label={t(
+            {/* The camera, opened by the bar's press; the picture it gives is chosen here. */}
+            <input
+              ref={camera}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              aria-label={t(
+                request.state === 'cancelled'
+                  ? 'myDeliveries.photoFieldAny'
+                  : 'myDeliveries.photoField',
+              )}
+              tabIndex={-1}
+              className={classes.file}
+              onChange={(event) => void choose(event.currentTarget.files?.[0])}
+            />
+            {problem === 'unusable' && (
+              <FormMessage kind="error">{t('myDeliveries.unusable')}</FormMessage>
+            )}
+            {photo !== null && (
+              <HeldPhotos
+                photos={photos}
+                shown={photo}
+                onShow={setChosen}
+                onRemove={remove}
+                alt={t(
                   request.state === 'cancelled'
-                    ? 'myDeliveries.photoFieldAny'
-                    : 'myDeliveries.photoField',
+                    ? 'myDeliveries.photoAltAny'
+                    : 'myDeliveries.photoAlt',
                 )}
-                tabIndex={-1}
-                className={classes.file}
-                onChange={(event) => void choose(event.currentTarget.files?.[0])}
+                thumb={(n) => t('myDeliveries.photoThumb', { n })}
+                remove={t('myDeliveries.removePhoto')}
+                caption={t('myDeliveries.photoCount', {
+                  count: keptCount + photos.length,
+                  max: PROOF_MAX,
+                })}
               />
-              {problem === 'unusable' && (
-                <FormMessage kind="error">{t('myDeliveries.unusable')}</FormMessage>
+            )}
+            {/* one more photo while the note waits: the foot holds the way back and the report */}
+            {request.state === 'waiting' &&
+              !reasonsOpen &&
+              photos.length > 0 &&
+              keptCount + photos.length < PROOF_MAX && (
+                <Group>
+                  <ActionButton
+                    meaning="other"
+                    icon={<IconCamera size={ICON_SIZES.button} />}
+                    onClick={takePicture}
+                  >
+                    {t('myDeliveries.addPhoto')}
+                  </ActionButton>
+                </Group>
               )}
-              {photo !== null && (
-                <HeldPhotos
-                  photos={photos}
-                  shown={photo}
-                  onShow={setChosen}
-                  onRemove={remove}
-                  alt={t(
-                    request.state === 'cancelled'
-                      ? 'myDeliveries.photoAltAny'
-                      : 'myDeliveries.photoAlt',
-                  )}
-                  thumb={(n) => t('myDeliveries.photoThumb', { n })}
-                  remove={t('myDeliveries.removePhoto')}
-                  caption={t('myDeliveries.photoCount', {
-                    count: keptCount + photos.length,
-                    max: PROOF_MAX,
-                  })}
+            {movedTo !== null && (
+              <FormMessage kind="warning">
+                {t('myDeliveries.dayMoved', {
+                  day: dayWords(movedTo),
+                  button: deliverAct,
+                })}
+              </FormMessage>
+            )}
+            {/* with photos held, the foot says it */}
+            {photos.length === 0 &&
+              failedWhy !== undefined &&
+              (detail === DAY_CLOSED || detail === PHOTOS_FULL ? (
+                <FormMessage kind="error">{failedWhy}</FormMessage>
+              ) : (
+                <StatusBox
+                  state="cancelled"
+                  colour={undefined}
+                  icon={undefined}
+                  glyph={<IconAlertTriangle size={ICON_SIZES.button} aria-hidden />}
+                  title={t('myDeliveries.unsent')}
+                  line={failedWhy}
+                  role="alert"
                 />
-              )}
-              {/* one more photo while the note waits: the foot holds the way back and the report */}
-              {request.state === 'waiting' &&
-                !reasonsOpen &&
-                photos.length > 0 &&
-                keptCount + photos.length < PROOF_MAX && (
-                  <Group>
-                    <ActionButton
-                      meaning="other"
-                      icon={<IconCamera size={ICON_SIZES.button} />}
-                      onClick={takePicture}
-                    >
-                      {t('myDeliveries.addPhoto')}
-                    </ActionButton>
-                  </Group>
-                )}
-              {movedTo !== null && (
-                <FormMessage kind="warning">
-                  {t('myDeliveries.dayMoved', {
-                    day: dayWords(movedTo),
-                    button: deliverAct,
-                  })}
-                </FormMessage>
-              )}
-              {/* with photos held, the foot says it */}
-              {photos.length === 0 &&
-                failedWhy !== undefined &&
-                (detail === DAY_CLOSED || detail === PHOTOS_FULL ? (
-                  <FormMessage kind="error">{failedWhy}</FormMessage>
-                ) : (
-                  <StatusBox
-                    state="cancelled"
-                    colour={undefined}
-                    icon={undefined}
-                    glyph={<IconAlertTriangle size={ICON_SIZES.button} aria-hidden />}
-                    title={t('myDeliveries.unsent')}
-                    line={failedWhy}
-                    role="alert"
-                  />
-                ))}
-            </>
+              ))}
             <FilledCustomer page={page} customer={request.customer}>
               {(customer) => (
                 <CustomerCard
@@ -541,11 +536,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   onReload={() =>
                     failing.outcome?.kind === 'conflict' &&
                     failing.outcome.current &&
-                    putDoc(
-                      client,
-                      dayCopy('deliveries', madeOn(failing.outcome.current.record.id) as string),
-                      failing.outcome.current,
-                    )
+                    showDelivery(client, failing.outcome.current)
                   }
                 />
               </>

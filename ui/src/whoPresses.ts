@@ -207,6 +207,43 @@ export function whoCounted(
   };
 }
 
+/** What a step's line and its sheet say of the press it lists, for the root's page and the console's alike:
+ * the step's list among `presses`, its button's words, whether the order's end bears the report's button name
+ * (`twin`), the sheet's title and the kind of record the press is made on. None for a step that shows no list. */
+export function stepSaid<List>(
+  flow: FlowConfig,
+  kind: Kind,
+  step: FlowStep,
+  presses: Readonly<Record<string, List>>,
+  {
+    t,
+    language,
+    stateWord,
+    giveAct,
+  }: {
+    t: TFunction;
+    language: Language;
+    stateWord: (key: string) => string;
+    giveAct?: string | undefined;
+  },
+) {
+  const ask = stepAsk(flow, kind, step);
+  if (!ask) return null;
+  const { key, press } = ask;
+  const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
+  const button = pressWords(flow, kind, step, press, { t, language, name, giveAct });
+  const twin = press.press === 'outsideDone' && sameAsDelivered(flow, button, { t, language });
+  const record: Kind = pressRight(press).sees === 'deliveries.canView' ? 'request' : 'order';
+  return {
+    ask,
+    list: presses[key],
+    button,
+    twin,
+    title: t(twin ? 'flow.who.titleOutside' : 'flow.who.title', { button }),
+    record,
+  };
+}
+
 /** Whether a person may make a press as far as their rights go: they see its records, or the note's driver
  * presses it (`driver`) and they may deliver, so that it is theirs on their own notes. */
 const reaches = (who: Parameters<typeof can>[0], sees: PermissionId, driver?: boolean) =>

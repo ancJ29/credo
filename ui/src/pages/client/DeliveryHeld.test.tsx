@@ -426,8 +426,13 @@ describe('a report whose photo meets a delivery that takes none', () => {
     await report();
 
     await waitFor(() => expect(drawn.api.askPhotoAddress).toHaveBeenCalled());
-    expect(await screen.findByRole('button', { name: words.orders.showTheirs })).toBeTruthy();
+    const shows = await screen.findByRole('button', { name: words.orders.showTheirs });
     expect(drawn.api.failDelivery).not.toHaveBeenCalled();
+
+    await userEvent.click(shows);
+
+    const why = words.orders.cancelledWhy.replace('{{reason}}', 'Returned');
+    expect(await screen.findByText(why)).toBeTruthy();
   });
 });
 

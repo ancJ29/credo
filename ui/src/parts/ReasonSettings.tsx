@@ -12,12 +12,11 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
 import { SettingsSection } from '../components/molecules/SettingsSection';
-import { type RecordOutcome, SaveMessage } from '../components/organisms/SaveMessage';
+import type { RecordOutcome } from '../components/organisms/SaveMessage';
 import { useSavePart } from './OneSaveBar';
+import { SetupSays, useSettingPart } from './settingPart';
 import { ICON_SIZES } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
-import { useLoad } from '../page';
-import { useSave } from '../useSave';
 import { deliveryReasons, orderReasons } from './OrderParts';
 import type { SettingsCalls } from './SavedSettings';
 import { saveSetting } from '../saveSetting';
@@ -85,18 +84,7 @@ function ReasonsForm({ kind, saved, saving, outcome, onSave, onReload }: FormPro
         }}
       >
         <Stack gap="sm">
-          <SaveMessage
-            outcome={outcome}
-            words={{
-              saved: t('settings.savedMark'),
-              failed: t('setup.saveFailed'),
-              forbidden: t('setup.saveFailed'),
-              refused: t('setup.saveRefused'),
-              conflict: t('setup.conflict'),
-              reload: t('setup.conflictReload'),
-            }}
-            onReload={onReload}
-          />
+          <SetupSays outcome={outcome} onReload={onReload} />
           {rows.map((row, at) => (
             <Group key={row.key} gap="xs" wrap="nowrap" align="flex-start">
               <TextInput
@@ -157,41 +145,24 @@ export function ReasonSettings({
   onSignedOut: () => void;
   onForbidden?: () => void;
 }) {
-  const refusal = { onSignedOut, ...(onForbidden ? { onForbidden } : {}) };
-  // Not kept once left: another section's save moves the settings' version.
-  const loaded = useLoad(readKey, read, refusal, { fresh: true });
-  const write = useSave<ConfigDoc>(refusal, { refusedOn400: true });
-  const [saved, setSaved] = useState(false);
-  const doc = loaded.data;
-  const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
+  const part = useSettingPart({ readKey, read, onSaved, onSignedOut, onForbidden });
+  const { doc } = part;
 
-  async function send(doc: ConfigDoc, reasons: string[]) {
-    setSaved(false);
-    const result = await write.run(() =>
-      saveSetting({ read, save }, kind, doc.config[kind], reasons),
-    );
-    if (result) {
-      loaded.put(result.doc);
-      setSaved(true);
-      await onSaved?.();
-    }
+  function send(doc: ConfigDoc, reasons: string[]) {
+    return part.run(() => saveSetting({ read, save }, kind, doc.config[kind], reasons));
   }
 
   return (
-    <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
+    <Loaded status={part.status} onRetry={part.retry}>
       {doc && (
         <ReasonsForm
           key={doc.version}
           kind={kind}
           saved={doc.config[kind]}
-          saving={write.busy}
-          outcome={outcome}
+          saving={part.busy}
+          outcome={part.outcome}
           onSave={(reasons) => send(doc, reasons)}
-          onReload={() => {
-            write.clear();
-            setSaved(false);
-            loaded.reload();
-          }}
+          onReload={part.reload}
         />
       )}
     </Loaded>

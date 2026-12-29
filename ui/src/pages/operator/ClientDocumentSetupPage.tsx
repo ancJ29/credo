@@ -114,6 +114,8 @@ function ClientDocumentSetupForm({
   const tag = useRootTag(api, client.code, kind, onSignedOut);
   const taken = save.detail === PREFIX_TAKEN;
   const readSettings = () => api.getClientSettings(client.code);
+  /** What every section saved with the client's settings is wired to. */
+  const settings = { read: readSettings, save: clientCalls(api, client.code).save, onSignedOut };
 
   async function send(setup: SaveDocumentSetupRequest['setup']) {
     setSaid(null);
@@ -177,59 +179,36 @@ function ClientDocumentSetupForm({
         <ReasonSettings
           kind={kind === 'deliveries' ? 'failReasons' : 'cancelReasons'}
           readKey={['client-reasons', client.code]}
-          read={readSettings}
-          save={clientCalls(api, client.code).save}
-          onSignedOut={onSignedOut}
+          {...settings}
         />
         {kind === 'orders' && (
-          <QuantityPicksSettings
-            readKey={['client-picks', client.code]}
-            read={readSettings}
-            save={clientCalls(api, client.code).save}
-            onSignedOut={onSignedOut}
-          />
+          <QuantityPicksSettings readKey={['client-picks', client.code]} {...settings} />
         )}
         {kind === 'orders' && (
           <OrderRulesSettings
             {...ORDER_RULES}
             readKey={['client-order-rules', client.code]}
-            read={readSettings}
-            save={clientCalls(api, client.code).save}
-            onSignedOut={onSignedOut}
+            {...settings}
           />
         )}
         {kind === 'deliveries' && maps && (
           <ShopPlaceSettings
             maps={maps}
             readKey={['client-shop-place', client.code]}
-            read={readSettings}
-            save={clientCalls(api, client.code).save}
-            onSignedOut={onSignedOut}
+            {...settings}
           />
         )}
         {kind === 'deliveries' && (
-          <SlipSettings
-            readKey={['client-slip', client.code]}
-            read={readSettings}
-            save={clientCalls(api, client.code).save}
-            onSignedOut={onSignedOut}
-          />
+          <SlipSettings readKey={['client-slip', client.code]} {...settings} />
         )}
         {kind === 'deliveries' && (
-          <SpeakSettings
-            readKey={['client-speak', client.code]}
-            read={readSettings}
-            save={clientCalls(api, client.code).save}
-            onSignedOut={onSignedOut}
-          />
+          <SpeakSettings readKey={['client-speak', client.code]} {...settings} />
         )}
         {kind === 'deliveries' && (
           <OrderRulesSettings
             {...DRIVER_RULES}
             readKey={['client-change-driver', client.code]}
-            read={readSettings}
-            save={clientCalls(api, client.code).save}
-            onSignedOut={onSignedOut}
+            {...settings}
           />
         )}
         {kind === 'deliveries' && (
