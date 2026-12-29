@@ -6598,8 +6598,11 @@ stack_run stack-host-none --plan
 check "without --screens-host a stack made before the parameter is passed none" '[]' "$(host_param)"
 FAKE_STACK_EXTRA=',{"ParameterKey":"ScreensHost","ParameterValue":"site.example.test"}' stack_run stack-host-keeps --plan
 check "  and a stack that holds a host keeps it" '[{"ParameterKey":"ScreensHost","UsePreviousValue":true}]' "$(host_param)"
-stack_run stack-host-set --plan --screens-host site.example.test
-check "  --screens-host passes the host" '[{"ParameterKey":"ScreensHost","ParameterValue":"site.example.test"}]' "$(host_param)"
+for host in site.example.test nonesuch.example.com; do
+  stack_run stack-host-set --plan --screens-host "$host"
+  check "  --screens-host $host is refused for now, saying so, before any aws call" "1 gone 1" \
+    "$RC $(file_state "$S/aws.calls") $(grep -c '^error: --screens-host takes none alone for now' "$S/out" || true)"
+done
 FAKE_STACK_EXTRA=',{"ParameterKey":"ScreensHost","ParameterValue":"site.example.test"}' stack_run stack-host-off --plan --screens-host none
 check "  --screens-host none empties it" '[{"ParameterKey":"ScreensHost","ParameterValue":""}]' "$(host_param)"
 for bad in '' 'https://site.example.test' 'site' 'SITE.example.test'; do
@@ -6613,17 +6616,36 @@ cat >"$E2E/originsbin/aws" <<'STANDIN'
 #!/bin/bash
 echo "aws $*" >>"${FAKE_STATE:?}/aws.calls"
 case "$*" in
-  *"describe-stacks"*) echo '{"Stacks":[{"StackName":"ridge","StackStatus":"UPDATE_COMPLETE","Outputs":[{"OutputKey":"OriginsBucketName","OutputValue":"ridge-originsbucket-abc"}]}]}' ;;
+  *"describe-stacks"*) echo '{"Stacks":[{"StackName":"ridge","StackStatus":"UPDATE_COMPLETE","Outputs":[{"OutputKey":"OriginsBucketName","OutputValue":"ridge-originsbucket-abc"},{"OutputKey":"AppAddress","OutputValue":"https://operator.shops.example.test/"}]}]}' ;;
   *"s3api list-objects-v2"*) [ -z "${FAKE_LIST_FAIL:-}" ] || exit 254; if [ -f "$FAKE_STATE/origins" ]; then echo origins; else echo None; fi ;;
   *"s3 cp s3://ridge-originsbucket-abc/origins "*) cp "$FAKE_STATE/origins" "$4" ;;
   *"s3 cp "*" s3://ridge-originsbucket-abc/origins "*) cp "$3" "$FAKE_STATE/origins" ;;
   *) echo "stand-in aws: unknown: $*" >&2; exit 1 ;;
 esac
 STANDIN
-chmod +x "$E2E/originsbin/aws"
+# curl: the environment's answer to the browser's question, from the list in the bucket; FAKE_EDGE fixes it instead
+cat >"$E2E/originsbin/curl" <<'STANDIN'
+#!/bin/bash
+echo "curl $*" >>"${FAKE_STATE:?}/curl.calls"
+head='' origin='' prev=''
+for a in "$@"; do
+  [ "$prev" != -D ] || head=$a
+  case $a in "Origin: "*) origin=${a#Origin: } ;; esac
+  prev=$a
+done
+code=${FAKE_EDGE:-}
+if [ -z "$code" ]; then
+  code=403
+  ! grep -qxF -- "$origin" "$FAKE_STATE/origins" 2>/dev/null || code=204
+fi
+printf 'HTTP/2 %s\r\n' "$code" >"$head"
+[ "$code" != 204 ] || printf 'access-control-allow-origin: %s\r\n' "$origin" >>"$head"
+printf '%s' "$code"
+STANDIN
+chmod +x "$E2E/originsbin/aws" "$E2E/originsbin/curl"
 origins_run() { # <args...>: in the state folder and logs of the case in hand
   RC=0
-  (cd "$E2E/stackrepo" && PATH="$E2E/originsbin:$PATH" bash ops/origins.sh "$@") >"$S/out" 2>&1 </dev/null || RC=$?
+  (cd "$E2E/stackrepo" && PATH="$E2E/originsbin:$PATH" ORIGINS_PROVE_S=2 ORIGINS_PROVE_TICK=1 bash ops/origins.sh "$@") >"$S/out" 2>&1 </dev/null || RC=$?
 }
 e2e_fresh origins
 origins_run ridge
@@ -6631,12 +6653,18 @@ check "origins.sh shows an empty bucket as the own names alone" "0 1" "$RC $(gre
 origins_run ridge --add https://review--site.netlify.app
 check "  --add writes the address and prints the list before and after" "0 https://review--site.netlify.app 1 1" \
   "$RC $(cat "$S/origins") $(grep -c '^the list before:$' "$S/out" || true) $(grep -c '^the list after:$' "$S/out" || true)"
+check "  and proves itself: how long it may ask, then that the address is allowed" "1 1" \
+  "$(grep -c '^asking until https://review--site.netlify.app is allowed: at most 2 seconds, until [0-9][0-9]:[0-9][0-9]$' "$S/out" || true) $(grep -cx 'ok   https://review--site.netlify.app is allowed' "$S/out" || true)"
+check "  by the browser's question to the environment's own address" "1" \
+  "$(grep -c -- '-X OPTIONS -H Origin: https://review--site.netlify.app .* https://operator.shops.example.test/api/request$' "$S/curl.calls" || true)"
 origins_run ridge --add https://review--site.netlify.app
-check "  an address already there is not written again" "0 1" "$RC $(grep -c 'already in the list' "$S/out" || true)"
+check "  an address already there is not written again, and is proved again" "0 1 1" \
+  "$RC $(grep -c 'already in the list' "$S/out" || true) $(grep -cx 'ok   https://review--site.netlify.app is allowed' "$S/out" || true)"
 origins_run ridge --add https://second.example.test:8443
 check "  a second address is a second line" "0 https://review--site.netlify.app,https://second.example.test:8443," "$RC $(tr '\n' ',' <"$S/origins")"
 origins_run ridge --remove https://review--site.netlify.app
 check "  --remove takes one line out" "0 https://second.example.test:8443," "$RC $(tr '\n' ',' <"$S/origins")"
+check "  and proves the 403" 1 "$(grep -cx 'ok   https://review--site.netlify.app is refused (403)' "$S/out" || true)"
 origins_run ridge --remove https://review--site.netlify.app
 check "  an address not in the list is refused" "1 https://second.example.test:8443," "$RC $(tr '\n' ',' <"$S/origins")"
 origins_run ridge --remove https://second.example.test:8443
@@ -6649,6 +6677,17 @@ done
 e2e_fresh origins-listfail
 FAKE_LIST_FAIL=1 origins_run ridge --add https://a.example.test
 check "  a listing that fails writes nothing" "1 gone" "$RC $(file_state "$S/origins")"
+e2e_fresh origins-stuck
+FAKE_EDGE=403 origins_run ridge --add https://a.example.test
+check "  an address never allowed ends red with what came back, the list written" "1 1 https://a.example.test" \
+  "$RC $(grep -c '^RED  https://a.example.test is not allowed after 2 seconds: HTTP 403, allows no address$' "$S/out" || true) $(cat "$S/origins")"
+FAKE_EDGE=204 origins_run ridge --remove https://a.example.test
+check "  an address still allowed after --remove ends red with what came back" "1 1" \
+  "$RC $(grep -c '^RED  https://a.example.test is not refused after 2 seconds: HTTP 204, allows https://a.example.test ' "$S/out" || true)"
+e2e_fresh origins-untold
+FAKE_EDGE=404 origins_run ridge --add https://a.example.test
+check "  a function not told of the list: deploy it first, asked once" "1 1 1" \
+  "$RC $(grep -c '^RED  ridge judges no address yet (HTTP 404, allows no address): .*deploy it first' "$S/out" || true) $(wc -l <"$S/curl.calls" | tr -d ' ')"
 e2e_fresh origins-usage
 origins_run ridge --add
 check "  --add with no address is a usage error" 2 "$RC"

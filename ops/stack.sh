@@ -15,6 +15,8 @@
 # (a stack made before the parameter has none, so the template's off stands), as --more-boxes does.
 # --screens-host <host>|none (env only) is the stack's ScreensHost parameter: the host CloudFront takes the screens'
 # files from in place of the UI's bucket; none is the bucket again. Without the flag the stack keeps the value it has.
+# For now none is the only value taken: the page Netlify serves names no commit, so ops/check.sh and every later deploy
+# of an environment pointed at it would be red.
 # Switching off removes those three, and the guard refuses each unless it is named: --night off --take NightGroup --take NightStartRole
 # --take BoxStart, and --take MoreBoxStart<name> for each box added (the template's own ids, the ones HasNight holds).
 # A box taken out while the night is on is six: its start schedule, MoreBoxStart<name>, with the five of its own.
@@ -94,6 +96,9 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+if [ -n "$SCREENS_HOST" ] && [ "$SCREENS_HOST" != none ]; then
+  die "--screens-host takes none alone for now: the page Netlify serves names no commit, so ops/check.sh and every later deploy would be red; nothing was changed"
+fi
 # A list is never blank: AWS reads a blank CommaDelimitedList as one empty name, so no box is the word none (env.yml's HasMoreBoxes).
 if [ "$MORE_BOXES_GIVEN" = 1 ]; then
   boxes_list_refusal "$MORE_BOXES" || exit 1
@@ -280,7 +285,9 @@ case "$KIND" in
     fi
     # Where the screens' files come from: the host given (none is the bucket), else the stack's own kept
     if [ -n "$SCREENS_HOST" ]; then
-      add_param ScreensHost "${SCREENS_HOST/#none/}"
+      host=$SCREENS_HOST
+      [ "$host" != none ] || host='' # the whole word alone: a host that begins with it is a host
+      add_param ScreensHost "$host"
     elif [ "$CS_TYPE" = UPDATE ] && stack_has_param ScreensHost; then
       add_param ScreensHost
     fi

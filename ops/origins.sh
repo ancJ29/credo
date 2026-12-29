@@ -3,6 +3,10 @@
 # Who may call <env>'s back end from a page of another address: the list the function reads, one exact https://
 # address a line, beside the environment's own names, which need no line (bff/src/origins.ts). With no flag it
 # shows the list. --add and --remove take one address, print the list before and after, and hold within a minute.
+# Then each proves itself: it asks the environment's own address the question a browser asks before a call from that
+# page (OPTIONS /api/request with that Origin) until the answer is the one wanted, at most 90 seconds: allowed after
+# --add, 403 after --remove. An environment whose function was not told of the list yet answers 404: deploy it first.
+# For the tests only: ORIGINS_PROVE_S (90) and ORIGINS_PROVE_TICK (5).
 # The owner's alone: GitHub's deploy role has no right to the file.
 set -euo pipefail
 
@@ -26,7 +30,10 @@ if [ "$ACT" != show ]; then
     die "'$ADDRESS' is not one exact https:// address (lower case; no path, no trailing slash, no *)"
 fi
 
-STEPS=2
+STEPS=1
+[ "$ACT" = show ] || STEPS=3
+PROVE_S=${ORIGINS_PROVE_S:-90}
+PROVE_TICK=${ORIGINS_PROVE_TICK:-5}
 log_start origins "$ENVNAME"
 mkwork
 real_ok "$ENVNAME" "it shows or writes one small file of addresses whose pages may call, and holds no company's data"
@@ -37,6 +44,15 @@ stack_load "$ENVNAME"
 [ -n "$STACK_JSON" ] || die "stack $ENVNAME does not exist"
 bucket=$(out OriginsBucketName)
 [ -n "$bucket" ] || die "$ENVNAME's stack holds no origins list yet: ops/stack.sh env $ENVNAME makes it"
+app=''
+if [ "$ACT" != show ]; then
+  app=$(out AppAddress)
+  app=${app%/}
+  [ -n "$app" ] || die "$ENVNAME's stack names no app address, so the change could not be proved: nothing was changed"
+  # the address holds the domain: it is asked, never printed, and the end-of-run search reads the log for it
+  mask "$app"
+  mask "${app#https://}"
+fi
 
 # list_read <file>: the list's lines into <file>, empty where the bucket holds none yet. A listing or a read
 # that fails ends the run: a list taken for empty would be written back over the real one.
@@ -54,6 +70,66 @@ list_show() { # <heading> <file>
   if grep -q . "$2"; then sed -n 's/^./  &/p' "$2"; else echo "  (no address: the environment's own names alone)"; fi
 }
 
+# ask <seconds>: the browser's question to the environment; CODE is the status (000 for no answer), ALLOWED the address
+# the answer allows, CAME what came back in words. curl's own message is not printed: it names the app's host.
+ask() {
+  local rc=0
+  : >"$WORK/answer"
+  CODE=$(curl -sS -m "$1" -o /dev/null -D "$WORK/answer" -w '%{http_code}' -X OPTIONS -H "Origin: $ADDRESS" \
+    -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' \
+    "$app/api/request" 2>/dev/null) || rc=$?
+  [ "$rc" = 0 ] || CODE=000
+  ALLOWED=$(tr -d '\r' <"$WORK/answer" | tr '[:upper:]' '[:lower:]' | sed -n 's/^access-control-allow-origin: *//p' | tail -n 1)
+  if [ "$rc" = 0 ]; then
+    CAME="HTTP $CODE, allows ${ALLOWED:-no address}"
+  else
+    CAME="no answer (curl exit $rc)"
+  fi
+}
+# prove: the question asked until the answer is the one the act wants, within PROVE_S
+prove() {
+  local start until now said left want
+  step "the environment's own answer"
+  want=refused
+  [ "$ACT" != --add ] || want=allowed
+  start=$(date +%s)
+  until=$((start + PROVE_S))
+  said=$start
+  echo "asking until $ADDRESS is $want: at most $PROVE_S seconds, until $(clock "$until")"
+  while :; do
+    now=$(date +%s)
+    left=$((until - now))
+    [ "$left" -le 10 ] || left=10
+    [ "$left" -ge 1 ] || left=1
+    ask "$left"
+    if [ "$want" = allowed ] && [[ "$CODE" == 2?? ]] && [ "$ALLOWED" = "$ADDRESS" ]; then
+      ok "$ADDRESS is allowed"
+      return 0
+    fi
+    if [ "$want" = refused ] && [ "$CODE" = 403 ]; then
+      ok "$ADDRESS is refused (403)"
+      return 0
+    fi
+    # only a function that judges no address has no answer to the question
+    if [ "$CODE" = 404 ]; then
+      red "$ENVNAME judges no address yet ($CAME): its function was not told of the list, deploy it first; the list itself is written"
+      return 0
+    fi
+    now=$(date +%s)
+    [ "$now" -lt "$until" ] || break
+    if [ $((now - said)) -ge 30 ]; then
+      echo "not yet, $((now - start)) s: $CAME"
+      said=$now
+    fi
+    sleep "$PROVE_TICK"
+  done
+  if [ "$want" = allowed ]; then
+    red "$ADDRESS is not allowed after $PROVE_S seconds: $CAME"
+  else
+    red "$ADDRESS is not refused after $PROVE_S seconds: $CAME (one of the environment's own names needs no line and stays allowed)"
+  fi
+}
+
 list_read "$WORK/before"
 list_show "the list before" "$WORK/before"
 
@@ -64,6 +140,7 @@ if [ "$ACT" != show ]; then
   if [ "$ACT" = --add ]; then
     if grep -qxF -- "$ADDRESS" "$WORK/lines"; then
       ok "already in the list: nothing was written"
+      prove
       verdict
       exit
     fi
@@ -78,5 +155,6 @@ if [ "$ACT" != show ]; then
   list_show "the list after" "$WORK/read-back"
   expect "the list reads back as written" "$(cat "$WORK/after")" "$(cat "$WORK/read-back")"
   echo "the back end reads it again within a minute"
+  prove
 fi
 verdict
