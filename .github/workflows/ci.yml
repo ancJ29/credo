@@ -6,7 +6,7 @@ name: ci
 
 on:
   push:
-    branches-ignore: ["candidate", "deploy/**"]
+    branches-ignore: ["candidate", "deploy/**", "screens/**"]
     paths:
       - "services/c-storage/**"
       - "services/audit-backbone/**"

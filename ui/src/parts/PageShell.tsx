@@ -1,5 +1,4 @@
 import { Stack } from '@mantine/core';
-import type { FlowColour, FlowIcon } from '@credo/shared';
 import { useCallback, useState, type ReactNode } from 'react';
 import { BottomBarContext } from '../footing';
 import type { Status } from '../components/atoms/StatusBadge';
@@ -32,9 +31,6 @@ export function PageShell({
   onRetry,
   back,
   recordStatus,
-  recordWord,
-  recordColour,
-  recordIcon,
   subtitle,
   lead,
   head,
@@ -48,9 +44,6 @@ export function PageShell({
   onRetry?: () => void;
   back?: { href: string; children: string };
   recordStatus?: Status;
-  recordWord?: string | undefined;
-  recordColour?: FlowColour | undefined;
-  recordIcon?: FlowIcon | undefined;
   subtitle?: ReactNode;
   lead?: ReactNode;
   head?: ReactNode;
@@ -85,9 +78,6 @@ export function PageShell({
             back={back && { ...back, parent }}
             actions={actions}
             status={recordStatus}
-            statusWord={recordWord}
-            statusColour={recordColour}
-            statusIcon={recordIcon}
             subtitle={subtitle}
             lead={lead}
             card={card}

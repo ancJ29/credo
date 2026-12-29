@@ -7,7 +7,7 @@ name: docs
 
 on:
   push:
-    branches-ignore: ["candidate", "deploy/**"]
+    branches-ignore: ["candidate", "deploy/**", "screens/**"]
     paths:
       - "README.md"
       - "docs/**"

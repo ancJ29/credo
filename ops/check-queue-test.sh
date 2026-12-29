@@ -8,9 +8,10 @@
 # /tmp/claude-<uid>/test-run.lock and logs/ are never read or written. The ticks are one second (QUEUE_TICK, QUEUE_POLL).
 # Every process it starts ends inside it: each runner is stopped or ends by itself, the stand-in gates' sleeps end with
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
-# Expected length: about 180 seconds, 274 checks (measured 2026-12-23 in the sandbox; about 100 before the candidate cases).
-# CQ_TEST_ONLY=demo runs the demo watcher cases alone, about 20 seconds; CQ_TEST_ONLY=candidate the candidate cases, about 130.
-# shellcheck disable=SC2012,SC2030,SC2031,SC2059 # file names the test itself made; the subshells set their own queue folder; put's format is the test's own
+# Expected length: about 240 seconds, 308 checks (180 and 274 measured 2026-12-23 in the sandbox, plus the screens part's 60 and 34).
+# CQ_TEST_ONLY=demo runs the demo watcher cases alone, about 20 seconds; CQ_TEST_ONLY=candidate the candidate cases, about 130;
+# CQ_TEST_ONLY=screens the screens-review cases and the list of refs, about 60.
+# shellcheck disable=SC2012,SC2016,SC2030,SC2031,SC2059 # file names the test itself made; the text read from the scripts is quoted as written; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 fail=0
@@ -285,9 +286,18 @@ sha=\${last%%:*}
   echo "object \$("$REAL_GIT" --git-dir="\$gd" cat-file -t "\$sha" 2>/dev/null)"
 } >>"$T/push.calls"
 [ ! -f "$T/push-fail" ] || { echo "fatal: refused by the stand-in"; exit 128; }
-echo "\$sha" >"$T/remote-candidate"
-mkdir -p "$T/walk-of"
-: >"$T/walk-of/\$sha"
+if [ "\${last#*:}" = refs/heads/screens/review ]; then
+  # a push that moves the branch starts one run of the workflow screens
+  echo "\$sha" >"$T/remote-screens"
+  n=\$(cat "$T/screens-runs" 2>/dev/null | wc -l | tr -d ' ')
+  echo "\$((301 + n)) \$sha" >>"$T/screens-runs"
+  [ "\$(cat "$T/gh-mode" 2>/dev/null)" != late ] || : >"$T/hide-new"
+else
+  echo "\$sha" >"$T/remote-candidate"
+  mkdir -p "$T/walk-of"
+  echo >>"$T/walk-of/\$sha"
+  [ "\$(cat "$T/gh-mode" 2>/dev/null)" != late ] || : >"$T/hide-new"
+fi
 echo "pushed"
 GIT
 cat >"$T/bin/gh" <<'GH'
@@ -299,6 +309,15 @@ echo "gh $*" >>"$T/gh.calls"
 there=$(cat "$T/remote-candidate" 2>/dev/null)
 arg_after() { local f=$1 p='' a; shift; for a in "$@"; do [ "$p" != "$f" ] || { echo "$a"; return; }; p=$a; done; }
 sum() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 | cut -d' ' -f1; else sha256sum | cut -d' ' -f1; fi; }
+# runs <file, a line a run> <first id> <workflow> <branch> <hide file>: the list, newest first, each later run 1000 on;
+# while the hide file is there (`late`), one list lacks the newest
+runs() {
+  local n
+  n=$(wc -l <"$1" | tr -d ' ')
+  if [ -e "$5" ]; then n=$((n - 1)); rm -f "$5"; fi
+  jq -nc --argjson n "$n" --argjson first "$2" --arg w "$3" --arg b "$4" \
+    '[range($n - 1; -1; -1) | {databaseId: ($first + 1000 * .), workflowName: $w, headBranch: $b}]'
+}
 job() { # <name> <conclusion> <steps>
   printf '{"name":"%s","status":"completed","conclusion":"%s","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:12:00Z","steps":%s}' "$1" "$2" "$3"
 }
@@ -308,12 +327,14 @@ case "$1 $2" in
     case $2 in
       repos/o/r/git/ref/heads/main) [ -s "$T/gh-main" ] && cat "$T/gh-main" || exit 1 ;;
       repos/o/r/git/ref/heads/candidate) [ -n "$there" ] && echo "$there" || exit 1 ;;
+      repos/o/r/git/ref/heads/screens/review) cat "$T/remote-screens" 2>/dev/null || exit 1 ;;
       *) exit 1 ;;
     esac
     ;;
   "workflow run")
     mkdir -p "$T/ci-of"
-    : >"$T/ci-of/$there"
+    echo >>"$T/ci-of/$there"
+    [ "$mode" != late ] || : >"$T/hide-ci"
     ;;
   "run list")
     sha=$(arg_after --commit "$@")
@@ -322,25 +343,64 @@ case "$1 $2" in
       push)
         branch=candidate
         [ "$mode" != otherbranch ] || branch=main
-        [ ! -e "$T/walk-of/$sha" ] || out='[{"databaseId":111,"workflowName":"walk","headBranch":"'$branch'"}]'
+        [ ! -e "$T/walk-of/$sha" ] || out=$(runs "$T/walk-of/$sha" 111 walk "$branch" "$T/hide-new")
+        # the screens runs of this commit, newest first; `late`: the first list after a push lacks the new one
+        ids=$(awk -v s="$sha" '$2 == s { print $1 }' "$T/screens-runs" 2>/dev/null | sort -rn)
+        if [ -e "$T/hide-new" ]; then ids=$(printf '%s\n' "$ids" | tail -n +2); rm -f "$T/hide-new"; fi
+        if [ -n "$ids" ]; then
+          out=$(printf '%s\n' $ids | jq -s 'map({databaseId: ., workflowName: "screens", headBranch: "screens/review"})')
+        fi
         ;;
-      workflow_dispatch) [ "$mode" = noci ] || [ ! -e "$T/ci-of/$sha" ] || out='[{"databaseId":222,"workflowName":"ci","headBranch":"candidate"}]' ;;
+      workflow_dispatch) [ "$mode" = noci ] || [ ! -e "$T/ci-of/$sha" ] || out=$(runs "$T/ci-of/$sha" 222 ci candidate "$T/hide-ci") ;;
     esac
     printf '%s' "$out" | jq -r "$(arg_after --jq "$@")"
     ;;
   "run view")
     id=$5
+    if [ "$id" -ge 300 ] && [ "$id" -lt 1000 ]; then
+      sha=$(awk -v i="$id" '$1 == i { print $2 }' "$T/screens-runs")
+      why="not set up: the channel review has no Netlify site or no server in ops/screens-channels; nothing will be published"
+      case " $* " in
+        *" --log-failed "*) echo "the failed step of $id"; exit 0 ;;
+        *" --log "*)
+          [ "$mode" != nolog ] || exit 1
+          printf 'build\tPrepare the site\t2026-01-01T00:00:00Z channel review: a line of run %s\n' "$id"
+          case $mode in
+            notsetup) printf 'build\tPrepare the site\t2026-01-01T00:00:00Z %s\n' "$why" ;;
+            otherjob) printf 'publish\tPublish\t2026-01-01T00:00:00Z %s\n' "$why" ;;
+          esac
+          exit 0
+          ;;
+      esac
+      status=completed conc=success build=success pub=success steps='[{}]'
+      case $mode in
+        notsetup | nolog | otherjob) pub=skipped ;;
+        buildred) conc=failure build=failure pub=skipped ;;
+        pubred) conc=failure pub=failure ;;
+        replaced) conc=cancelled pub=cancelled; echo 0123456789012345678901234567890123456789 >"$T/remote-screens" ;;
+        scancel) conc=cancelled pub=cancelled ;;
+        nostep) conc=failure pub=failure steps='[]' ;;
+        otherhead) sha=0123456789012345678901234567890123456789 ;;
+        slow) status=in_progress conc='' ;;
+      esac
+      pubsteps=$steps
+      [ "$pub" != skipped ] || pubsteps='[]'
+      printf '{"databaseId":%s,"headSha":"%s","headBranch":"screens/review","status":"%s","conclusion":"%s","url":"https://github.com/o/r/actions/runs/%s","jobs":[%s,%s]}\n' \
+        "$id" "$sha" "$status" "$conc" "$id" "$(job build "$build" "$steps")" "$(job publish "$pub" "$pubsteps")"
+      exit 0
+    fi
     case " $* " in *" --log-failed "*) echo "the failed step of $id"; exit 0 ;; esac
+    kind=$((id % 1000))
     conc=success steps='[{}]'
-    case $id:$mode in
+    case $kind:$mode in
       111:walkred) conc=failure ;;
       111:cancelled) conc=cancelled ;;
       222:cired) conc=failure ;;
       222:nostep) conc=failure steps='[]' ;;
     esac
-    if [ "$id" = 111 ]; then jobs="$(job build success "$steps"),$(job verdict "$conc" "$steps")"
+    if [ "$kind" = 111 ]; then jobs="$(job build success "$steps"),$(job verdict "$conc" "$steps")"
     else jobs="$(job check success "$steps"),$(job app-ui "$conc" "$steps")"; fi
-    case $id:$mode in
+    case $kind:$mode in
       222:redjob) jobs="$(job check success "$steps"),$(job app-ui failure "$steps")" ;;
       222:skipjob) jobs="$(job check success "$steps"),$(job app-ui skipped '[]')" ;;
     esac
@@ -565,20 +625,13 @@ gate_mode green
 
 }
 # candidate_cases: the candidate item on the stand-ins for gh and git push; CQ_TEST_ONLY=candidate runs it alone
-candidate_cases() {
-local WZ=$R/wip-z c out rc T0 B BASE KEY LOGF CPID n
-echo "== candidate: a branch, address or ref given as a value is refused by the writer; nothing is queued or pushed"
+# lane_setup: the worktree wip-z and the helpers both GitHub items' cases use; sets WZ and BASE
+lane_setup() {
 rm -rf "$Q"
-git -C "$R" worktree add -q -b z wip-z pre-merge
+WZ=$R/wip-z
+[ -d "$WZ" ] || git -C "$R" worktree add -q -b z wip-z pre-merge
 BASE=$(git -C "$WZ" rev-parse HEAD)
 pushes() { local p; p=$(count '^push-call' "$T/push.calls"); echo "${p:-0}"; }
-refused "candidate with a branch" "unknown parameter: --branch" --id cmd-a00001 --check candidate --branch main --worktree "$WZ" --commit "$BASE"
-refused "candidate with an address" "unknown parameter: --address" --id cmd-a00001 --check candidate --address git@github.com:x/y.git --worktree "$WZ" --commit "$BASE"
-refused "candidate with a ref" "unknown parameter: --ref" --id cmd-a00001 --check candidate --ref main --worktree "$WZ" --commit "$BASE"
-refused "a ref as the commit" "is not 7 to 40 lowercase hex" --id cmd-a00001 --check candidate --worktree "$WZ" --commit refs/heads/main
-refused "a key of another item" "a key the candidate check does not use (pkg)" --id cmd-a00001 --check candidate --pkg ui --worktree "$WZ" --commit "$BASE"
-check "  no push was called" 0 "$(pushes)"
-
 cstart() { start_runner QUEUE_CAND_TICK=1 QUEUE_CAND_TRIES=2; }
 gh_mode() { echo "$1" >"$T/gh-mode"; }
 cask() { # <worktree> [<commit>]: a candidate request; ID
@@ -601,13 +654,30 @@ refusal() { # <name> <text of the why> <worktree> [<commit>]: refused by the run
   crun "$@"
   check "$name: refused, no push was called" "refused 1 $before" "$(field "$ID" verdict) $(field "$ID" why | grep -c -- "$text") $(pushes)"
 }
+# plant <line>: a commit on wip-z adding a file that holds the line
+plant() {
+  printf '%s\n' "$1" >"$WZ/planted.txt"
+  git -C "$WZ" add planted.txt
+  git -C "$WZ" commit -q -m planted
+}
+}
+candidate_cases() {
+local c out rc T0 B KEY LOGF CPID n A
+echo "== candidate: a branch, address or ref given as a value is refused by the writer; nothing is queued or pushed"
+lane_setup
+refused "candidate with a branch" "unknown parameter: --branch" --id cmd-a00001 --check candidate --branch main --worktree "$WZ" --commit "$BASE"
+refused "candidate with an address" "unknown parameter: --address" --id cmd-a00001 --check candidate --address git@github.com:x/y.git --worktree "$WZ" --commit "$BASE"
+refused "candidate with a ref" "unknown parameter: --ref" --id cmd-a00001 --check candidate --ref main --worktree "$WZ" --commit "$BASE"
+refused "a ref as the commit" "is not 7 to 40 lowercase hex" --id cmd-a00001 --check candidate --worktree "$WZ" --commit refs/heads/main
+refused "a key of another item" "a key the candidate check does not use (pkg)" --id cmd-a00001 --check candidate --pkg ui --worktree "$WZ" --commit "$BASE"
+check "  no push was called" 0 "$(pushes)"
 
 echo "== candidate: the runner's start says where it may push; the commit's rules, each refusal with no push called"
 rm -f "$T/push.calls" "$T/gh.calls" "$T/remote-candidate"
 gh_mode green
 cstart
 check "the start prints the address, the branch, the ssh command and the workflow files" "1 1" \
-  "$(grep -c '^== candidate: may push to git@github.com:o/r.git, the branch candidate and no other; ssh: ssh -i held-key$' "$ROUT") $(grep -c "^== candidate: the workflow files are main's\$" "$ROUT")"
+  "$(grep -c '^== candidate: may push to git@github.com:o/r.git, the branches candidate and screens/review and no other; ssh: ssh -i held-key$' "$ROUT") $(grep -c "^== candidate: the workflow files are main's\$" "$ROUT")"
 fresh
 refusal "a commit that is not the tip" "is neither the tip of .* nor an empty commit on it" "$WZ" "$BASE"
 printf 'format=1\nid=cmd-c10001\ncheck=candidate\nworktree=%s\ncommit=zzzzzzz\nby=t\nasked=2026-11-30 12:00:00\n' "$WZ" >"$Q/requests/20261130-140000-cmd-c10001.req"
@@ -643,12 +713,6 @@ back
 fresh "a message with $KEY"
 refusal "a key in a commit message" "a key shape in a commit message" "$WZ"
 back
-# plant <line>: a commit on wip-z adding a file that holds the line
-plant() {
-  printf '%s\n' "$1" >"$WZ/planted.txt"
-  git -C "$WZ" add planted.txt
-  git -C "$WZ" commit -q -m planted
-}
 echo "== candidate: GitHub's own main is where the search starts, whatever the local main says"
 plant "key = $KEY"
 git -C "$R/main" reset -q --hard "$(git -C "$WZ" rev-parse HEAD)"
@@ -708,7 +772,7 @@ echo "== candidate: what the start refuses for its runner: a rewriting setting, 
 start_refusal() { # <name> <text> <git config args to set> ; the caller unsets
   cstart
   refusal "$1" "$2" "$WZ"
-  check "  and the start says so" 1 "$(grep -c "^== candidate: refused for this runner: .*$2" "$ROUT")"
+  check "  and the start says so" 1 "$(grep -c "^== candidate and screens-review: refused for this runner: .*$2" "$ROUT")"
   stop_runner
 }
 git -C "$R" config url.git@evil.example:.insteadOf git@github.com:
@@ -775,6 +839,20 @@ n=$(pushes)
 crun "$WZ" "$c"
 check "green, no further push, no further press" "green $n 1 1" \
   "$(field "$ID" verdict) $(pushes) $(grep -c '^gh workflow run' "$T/gh.calls") $(grep -c 'nothing is pushed, its runs are read' "$(clog "$ID")")"
+
+echo "== candidate: the branch moved back to an older commit: its new runs are read, never the old ones the list shows first"
+fresh older
+A=$(git -C "$WZ" rev-parse HEAD)
+crun "$WZ"
+fresh newer
+crun "$WZ"
+git -C "$WZ" reset -q --hard "$A"
+gh_mode late
+n=$(count '^gh workflow run' "$T/gh.calls")
+crun "$WZ"
+check "green on the second runs of walk and ci, ci pressed again" "green|run 1111, success, 12 min|run 1222, success, 12 min|$((n + 1))" \
+  "$(field "$ID" verdict)|$(field "$ID" walk)|$(field "$ID" ci)|$(count '^gh workflow run' "$T/gh.calls")"
+gh_mode green
 
 echo "== candidate: a Mac copy that cannot be made leaves the verdict as it is"
 rm -rf "$R/pictures"
@@ -856,7 +934,7 @@ n=$ID
 await 20 waiting "$n" || true
 bash "$CQ" --stop >/dev/null
 sleep 1.5
-check "--stop waits for the candidate in hand" "alive 1" "$(kill -0 "$RPID" 2>/dev/null && echo alive || echo gone) $(grep -c '^== waiting for the candidate in hand' "$ROUT")"
+check "--stop waits for the candidate in hand" "alive 1" "$(kill -0 "$RPID" 2>/dev/null && echo alive || echo gone) $(grep -c "^== waiting for the lane's item in hand" "$ROUT")"
 gh_mode green
 reap "$RPID" 30 "the runner's end after the candidate"
 check "  it ends green, then the runner, exit 0" "green 0" "$(field "$n" verdict) $RRC"
@@ -967,6 +1045,141 @@ back
 gh_mode green
 }
 
+# screens_cases: the screens-review item on the same stand-ins; CQ_TEST_ONLY=screens runs it alone
+screens_cases() {
+local c n out rc s1 A CALLS
+lane_setup
+echo "== the whole list of refs the runner's scripts can push, and of what they write to GitHub, read from their text"
+# code_lines: the lines of the four scripts the runner runs, comments left out
+code_lines() { cat "$OPS_DIR/check-queue.sh" "$OPS_DIR/lib.sh" "$OPS_DIR/logged.sh" "$OPS_DIR/candidate.sh" | grep -v '^[[:space:]]*#'; }
+check "one push command, its refspec the commit and the item's ref" '1 "$CAND_ADDRESS" "$SHA:$REF"' \
+  "$(code_lines | grep -cE '(^|[;&|( ])(git|git_safe|iso|g)( +-[^ ]+| +"[^"]*"| +[A-Za-z0-9_.]+=[^ ]+)* +push( |$)') $(code_lines | grep -E ' push --' | grep -o '"\$CAND_ADDRESS" "[^"]*"')"
+check "  the ref is set to these two literals and nothing else" "refs/heads/candidate refs/heads/screens/review" \
+  "$(code_lines | grep -oE "(^|[^A-Za-z_])REF=[^ ;]+" | sed 's/^.*REF=//' | grep -v "^''$" | sort -u | tr '\n' ' ' | sed 's/ $//')"
+check "  gh: reads, and one workflow run, ci on candidate" "api auth_status run_download run_list run_view workflow_run|1|0" \
+  "$(code_lines | grep -oE '(^ *|\$\(|bounded [0-9]+ |[;|&] *|if |! )gh (api|[a-z]+ [a-z]+) ' | sed 's/^.*gh //;s/ $//;s/ /_/' | sort -u | tr '\n' ' ' | sed 's/ $//')|$(code_lines | grep -cF 'gh workflow run ci.yml --ref candidate -R "$SLUG"')|$(code_lines | grep -E 'gh api' | grep -cE -- ' (-X|-f|-F|--method|--field|--raw-field|--input)([ =]|$)')"
+
+echo "== screens-review: a request names no branch and no address; the commit is the worktree's tip alone"
+refused "screens-review with a branch" "unknown parameter: --branch" --id cmd-a00002 --check screens-review --branch screens/live --worktree "$WZ" --commit "$BASE"
+refused "screens-review with an address" "unknown parameter: --address" --id cmd-a00002 --check screens-review --address git@github.com:x/y.git --worktree "$WZ" --commit "$BASE"
+refused "a ref as its commit" "is not 7 to 40 lowercase hex" --id cmd-a00002 --check screens-review --worktree "$WZ" --commit refs/heads/main
+refused "a key of another item" "a key the screens-review check does not use (walk)" --id cmd-a00002 --check screens-review --walk x --worktree "$WZ" --commit "$BASE"
+rm -f "$T/push.calls" "$T/gh.calls" "$T/remote-screens" "$T/screens-runs"
+gh_mode notsetup
+mkdir -p "$Q/requests"
+printf 'format=1\nid=cmd-c20001\ncheck=screens-review\nbranch=screens/live\nworktree=%s\ncommit=%s\nby=t\nasked=2026-11-30 12:00:00\n' "$WZ" "$BASE" >"$Q/requests/20261130-150000-cmd-c20001.req"
+cstart
+await_verdict cmd-c20001 20 || true
+check "a hand-written request with a branch: refused, no push" "refused 1 0" "$(field cmd-c20001 verdict) $(field cmd-c20001 why | grep -c "unknown key 'branch'") $(pushes)"
+sask() { # <worktree> [<commit>]: a screens-review request, waited for; ID
+  askx_at screens-review "$@"
+  await_verdict "$ID" 40 || true
+}
+askx_at() { # <item> <worktree> [<commit>]
+  local o
+  N_ID=$((N_ID + 1))
+  ID=$(printf 'cmd-%06x' $((0xaa0000 + N_ID)))
+  o=$(bash "$CQ" --request --id "$ID" --check "$1" --worktree "$2" --commit "${3:-$(git -C "$2" rev-parse HEAD)}" --by test 2>&1) ||
+    { echo "  FAIL askx_at: the writer refused: $o"; fail=1; }
+}
+slog() { ls "$R"/logs/*-"$1-screens-review"-logged.log 2>/dev/null | head -n 1; }
+swaiting() { grep -q '^== waiting for the runs' "$(slog "$1")" 2>/dev/null; }
+fresh one
+c=$(git -C "$WZ" commit-tree "$(git -C "$WZ" rev-parse 'HEAD^{tree}')" -p "$(git -C "$WZ" rev-parse HEAD)" -m "empty, off the tip")
+sask "$WZ" "$c"
+check "an empty commit on the tip: refused, no push" "refused 1 0" "$(field "$ID" verdict) $(field "$ID" why | grep -c 'is not the tip of') $(pushes)"
+echo x >"$WZ/stray.txt"
+sask "$WZ"
+check "a dirty tree: refused, no push" "refused 1 0" "$(field "$ID" verdict) $(field "$ID" why | grep -c 'is not clean') $(pushes)"
+rm -f "$WZ/stray.txt"
+plant "key = AKIA$(printf 'Q%.0s' $(seq 1 16))"
+sask "$WZ"
+check "a planted key: refused, no push" "refused 1 0" "$(field "$ID" verdict) $(field "$ID" why | grep -c 'a key shape in the lines added since main') $(pushes)"
+back
+
+echo "== screens-review: the push to screens/review, the run waited for, its log saved; not set up is green and says why"
+fresh notsetup
+s1=$(git -C "$WZ" rev-parse HEAD)
+rm -f "$T/gh.calls"
+sask "$WZ"
+A=$ID
+check "green, exit 0" "green 0" "$(field "$A" verdict) $(field "$A" exit)"
+check "  the check is named, the run's address, published: no with the workflow's reason" "screens-review|https://github.com/o/r/actions/runs/301|1" \
+  "$(field "$A" check)|$(field "$A" run)|$(field "$A" published | grep -c '^no: not set up: the channel review has no Netlify site or no server in ops/screens-channels; nothing will be published$')"
+check "  one push, to screens/review alone" "1 1 $s1:refs/heads/screens/review" "$(pushes) $(grep -c '^arg git@github.com:o/r.git$' "$T/push.calls") $(sed -n 's/^arg //p' "$T/push.calls" | tail -n 1)"
+check "  no ci: no workflow run started, no lands line" "0 0" "$(grep -c '^gh workflow run' "$T/gh.calls") $(grep -c '^lands:' "$(vf "$A")")"
+check "  saved: the run's log and its jobs" "1 1" \
+  "$(grep -c 'a line of run 301' "$(field "$A" saved)/screens-run.log") $([ -s "$(field "$A" saved)/screens-jobs.json" ] && echo 1 || echo 0)"
+rc=0
+out=$(bash "$CQ" --lands "$A" --worktree "$WZ" 2>&1) || rc=$?
+check "  --lands of it: no, it is not a candidate" "1 1" "$rc $(grep -c "^== lands: no: $A is not a candidate\$" <<<"$out")"
+
+echo "== screens-review: asked again for the commit the branch is at: nothing pushed, its run read"
+gh_mode green
+n=$(pushes)
+sask "$WZ"
+check "no further push, the same run, published: yes" "green $n https://github.com/o/r/actions/runs/301 yes 1" \
+  "$(field "$ID" verdict) $(pushes) $(field "$ID" run) $(field "$ID" published) $(grep -c 'is .* already: nothing is pushed, its run is read' "$(slog "$ID")")"
+gh_mode late
+fresh two
+sask "$WZ"
+git -C "$WZ" reset -q --hard "$s1"
+sask "$WZ"
+check "the branch moved back to an older commit whose run the list shows first: the new run is read, not the old one" \
+  "green https://github.com/o/r/actions/runs/303 1" "$(field "$ID" verdict) $(field "$ID" run) $(grep -c 'is not listed for this commit yet' "$(slog "$ID")")"
+back
+
+echo "== screens-review: red is red, replaced is not red"
+screens_case() { # <mode> <verdict> <name> <published's text> <why's text>
+  gh_mode "$1"
+  fresh "s-$1"
+  sask "$WZ"
+  check "$3" "$2 1 1" "$(field "$ID" verdict) $(field "$ID" published | grep -c -- "$4") $(field "$ID" why | grep -c -- "$5")"
+}
+screens_case buildred red "the build red: published no" '^no: screens: run [0-9]*, failure' 'jobs not green: build, publish'
+check "  its failed steps' log is saved" 1 "$([ -s "$(field "$ID" saved)/screens-failed-steps.log" ] && echo 1 || echo 0)"
+screens_case pubred red "the publish red: published no" '^no: screens: run [0-9]*, failure' 'jobs not green: publish'
+screens_case scancel red "cancelled with the branch still at the commit: red" '^no: ' 'screens: run [0-9]*, cancelled'
+screens_case nostep red "GitHub ran no step" '^no: ' 'GitHub ran no step'
+screens_case otherhead red "a run of another commit" '^no: ' 'is not of this commit'
+screens_case nolog red "skipped and the reason unread: red" '^no: ' 'could not be read from its log'
+screens_case otherjob red "the reason printed by another job than build is not read" '^no: ' 'could not be read from its log'
+screens_case replaced replaced "a run cancelled by a newer push: replaced" '^no: replaced by a newer push$' '^a newer push moved screens/review to 0123456789012345678901234567890123456789'
+gh_mode green
+: >"$T/push-fail"
+fresh pushfail
+sask "$WZ"
+check "a push that fails: red, naming the branch" "red 1" "$(field "$ID" verdict) $(field "$ID" why | grep -c 'the push to screens/review failed')"
+rm -f "$T/push-fail"
+stop_runner
+
+echo "== screens-review takes its turn in the lane behind a candidate; a local gate runs beside; cancel and --stop as candidate's"
+cstart
+gh_mode slow
+gate_mode green
+fresh lane
+cask "$WZ"
+n=$ID
+await 20 waiting "$n" || true
+askx_at screens-review "$WZ"
+A=$ID
+ask "$WX" ui
+await_verdict "$ID" 20 || true
+check "the gate ran to green; the candidate still running, the screens request still queued" "green 1 1" \
+  "$(field "$ID" verdict) $([ -f "$Q/running/$n.req" ] && echo 1 || echo 0) $(ls "$Q"/requests/*-"$A".req 2>/dev/null | wc -l | tr -d ' ')"
+bash "$CQ" --cancel "$n" >/dev/null
+await_verdict "$n" 30 || true
+await 20 swaiting "$A" || true
+bash "$CQ" --cancel "$A" >/dev/null
+await_verdict "$A" 30 || true
+check "then it is taken, and its cancel stops it" "stopped stopped 1" \
+  "$(field "$n" verdict) $(field "$A" verdict) $(field "$A" published | grep -c '^not read$')"
+stop_runner
+check "both locks free" free "$(locks_free)"
+gh_mode green
+back
+}
+
 finish_up() {
 echo "== nothing of the test reached the real thing, and no process is left"
 LEFT=0
@@ -995,6 +1208,11 @@ WX=$R/wip-x
 SHA=$(git -C "$WX" rev-parse HEAD)
 if [ "${CQ_TEST_ONLY:-}" = candidate ]; then
   candidate_cases
+  finish_up
+  exit 0
+fi
+if [ "${CQ_TEST_ONLY:-}" = screens ]; then
+  screens_cases
   finish_up
   exit 0
 fi
@@ -1597,4 +1815,5 @@ check "the runner ends on its stop, both locks free" "0 free" "$RRC $(locks_free
 
 demo_cases
 candidate_cases
+screens_cases
 finish_up
