@@ -357,7 +357,7 @@ case "$1 $2" in
     ;;
   "run view")
     id=$5
-    if [ "$id" -ge 300 ]; then
+    if [ "$id" -ge 300 ] && [ "$id" -lt 1000 ]; then
       sha=$(awk -v i="$id" '$1 == i { print $2 }' "$T/screens-runs")
       why="not set up: the channel review has no Netlify site or no server in ops/screens-channels; nothing will be published"
       case " $* " in
