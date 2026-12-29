@@ -94,7 +94,8 @@ jobs:
           ref: refs/heads/deploy/${{ steps.plan.outputs.env }}
           path: older
           persist-credentials: false
-      # Side by side, each's exit read: the screens, and for the quick check the older commit's stack.
+      # Side by side, each's exit read: the screens, and for the quick check the older commit's stack. setup-go
+      # holds Go to the one it set up; the older commit may ask for another, which `auto` then fetches.
       - name: Types and build
         if: ${{ !env.ACT }}
         env:
@@ -105,7 +106,7 @@ jobs:
           screens=$!
           older=
           if [ "$CHECK" = quick ]; then
-            (cd older && pnpm install --frozen-lockfile && env -u CREDO_BUILD pnpm walk-build -- stack "$RUNNER_TEMP/older-stack") &
+            (cd older && pnpm install --frozen-lockfile && env -u CREDO_BUILD GOTOOLCHAIN=auto pnpm walk-build -- stack "$RUNNER_TEMP/older-stack") &
             older=$!
           fi
           failed=0
@@ -125,25 +126,28 @@ jobs:
         id: prepare
         if: ${{ !env.ACT }}
         run: pnpm --filter @credo/scripts screens "${GITHUB_REF_NAME#screens/}" ../ops/screens-channels ../ui/dist/app "$RUNNER_TEMP/site"
+      # The runner's own Chrome, here and in the quick check: nothing is downloaded. Through scripts'
+      # tsx, which reads the app's words.
       - name: Open the page once in a browser
         if: ${{ !env.ACT && steps.plan.outputs.check == 'look' }}
         timeout-minutes: 3
-        run: pnpm --filter @credo/walk exec node screens-look.ts "$RUNNER_TEMP/site"
-      # The runner's own Chrome: nothing is downloaded.
+        env:
+          CREDO_BROWSER_CHANNEL: chrome
+        run: pnpm --filter @credo/scripts exec node --import tsx ../walk/screens-look.ts "$RUNNER_TEMP/site" "$RUNNER_TEMP/red"
       - name: Sign in, read the orders and save one
         if: ${{ !env.ACT && steps.plan.outputs.check == 'quick' }}
         timeout-minutes: 4
         env:
           CREDO_BROWSER_CHANNEL: chrome
-        run: bash walk/screens-quick.sh ui/dist/app older "$RUNNER_TEMP/older-stack" "$RUNNER_TEMP/quick"
+        run: bash walk/screens-quick.sh ui/dist/app older "$RUNNER_TEMP/older-stack" "$RUNNER_TEMP/red"
       - name: Keep what a red showed
-        if: ${{ !env.ACT && failure() && steps.plan.outputs.check == 'quick' }}
+        if: ${{ !env.ACT && failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-red
           path: |
-            ${{ runner.temp }}/quick/screen.png
-            ${{ runner.temp }}/quick/console.txt
+            ${{ runner.temp }}/red/screen.png
+            ${{ runner.temp }}/red/console.txt
           if-no-files-found: warn
           retention-days: 7
       - name: Hand the site to the publishing job

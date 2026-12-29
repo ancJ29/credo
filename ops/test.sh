@@ -2989,7 +2989,10 @@ screens_quick_guards() {
   must "$WORK/screens-quick.json" "the older server is not the tip of deploy/<env>" \
     '[.jobs.build.steps[] | select(.with.path == "older") | .with.ref] == ["refs/heads/deploy/${{ steps.plan.outputs.env }}"]'
   must "$WORK/screens-quick.json" "a red keeps no picture" \
-    '[.jobs.build.steps[] | select((.if // "") | contains("failure()")) | .with.path | contains("screen.png")] == [true]'
+    '[.jobs.build.steps[] | select((.if // "") | contains("failure()")) | (.if | contains("outputs.check") | not) and (.with.path | contains("/red/screen.png"))] == [true]'
+  # shellcheck disable=SC2016 # the workflow's literal text
+  must "$WORK/screens-quick.json" "a check writes its red elsewhere than the kept folder" \
+    '[.jobs.build.steps[].run // "" | select(test("screens-look[.]ts|screens-quick[.]sh")) | contains("\"$RUNNER_TEMP/red\"")] == [true,true]'
   must "$WORK/screens-quick.json" "the jobs' minutes are not held" \
     '.jobs.build["timeout-minutes"] <= 10 and .jobs.publish["timeout-minutes"] <= 5'
 }
@@ -2998,8 +3001,13 @@ sed 's/^    needs: \[build\]$/    needs: []/' "$SCREENS_WF" >"$WORK/sc-needs.yml
 refuses "  a publish that does not wait is refused" "does not wait" screens_quick_guards "$WORK/sc-needs.yml"
 sed 's|ref: refs/heads/deploy/|ref: refs/heads/|' "$SCREENS_WF" >"$WORK/sc-ref.yml"
 refuses "  and a server from another branch" "not the tip of deploy" screens_quick_guards "$WORK/sc-ref.yml"
-sed 's/ failure() \&\&//' "$SCREENS_WF" >"$WORK/sc-red.yml"
+sed 's/ \&\& failure()//' "$SCREENS_WF" >"$WORK/sc-red.yml"
 refuses "  and a red with no picture" "keeps no picture" screens_quick_guards "$WORK/sc-red.yml"
+sed "s/ \&\& failure()/ \&\& failure() \&\& steps.plan.outputs.check == 'quick'/" "$SCREENS_WF" >"$WORK/sc-quick-only.yml"
+refuses "  and a look's red with no picture" "keeps no picture" screens_quick_guards "$WORK/sc-quick-only.yml"
+# shellcheck disable=SC2016 # the workflow's literal text
+sed 's|\(screens-look\.ts "$RUNNER_TEMP/site"\) "$RUNNER_TEMP/red"|\1 "$RUNNER_TEMP/other"|' "$SCREENS_WF" >"$WORK/sc-elsewhere.yml"
+refuses "  and a red written elsewhere" "elsewhere than the kept folder" screens_quick_guards "$WORK/sc-elsewhere.yml"
 sed 's/^    timeout-minutes: 10$/    timeout-minutes: 30/' "$SCREENS_WF" >"$WORK/sc-long.yml"
 refuses "  and a job with no hold on its minutes" "minutes are not held" screens_quick_guards "$WORK/sc-long.yml"
 echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there), deploy/**'s and screens/**'s"
