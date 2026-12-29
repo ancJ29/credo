@@ -2629,8 +2629,9 @@ const SPORTSWEAR_FLOW: DemoFlow = {
         word: ON_ITS_WAY,
         act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
         colour: 'hue-3',
+        icon: 'truck-delivery',
       },
-      order: { word: ON_ITS_WAY, colour: 'hue-3' },
+      order: { word: ON_ITS_WAY, colour: 'hue-3', icon: 'truck-delivery' },
     },
     delivered: {
       note: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
