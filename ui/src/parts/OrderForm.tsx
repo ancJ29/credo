@@ -17,6 +17,7 @@ import {
   SEND_AHEAD_DAYS,
   plannableOn,
   totalOf,
+  addQuantities,
 } from '@credo/shared';
 import {
   buyerOf,
@@ -34,8 +35,9 @@ import {
   STAGES,
   stepOf,
 } from './orderFormState';
-import { SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Group, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
+import { NoteMark } from '../components/atoms/NoteMark';
 import { useNavigate, useSearchParams } from 'react-router';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -50,7 +52,7 @@ import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { seesPrices } from '../sees';
-import { plainNumberOf, quantityOf, useMoney } from '../number';
+import { numberOf, plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
@@ -647,6 +649,24 @@ function FormFields({
     t('orders.stage3'),
     t('orders.stage4'),
   ];
+  /** The products as the save sends them, the row in hand with them: how many, their pieces where all are of one unit,
+   * and the total. */
+  const sentLine = () => {
+    const sent = inHand
+      ? pricedLines(joined(lines, productId, quantity), products, doc, productFields)
+      : priced;
+    const amount = totalOf(sent);
+    const [first] = sent;
+    const pieces =
+      first && sent.every(({ unit }) => unit === first.unit)
+        ? `${numberOf(
+            sent.reduce((sum, line) => addQuantities(sum, line.quantity), 0),
+            language,
+          )} ${first.unit}`
+        : null;
+    const said = [pieces, prices && amount !== undefined ? money(amount) : null].filter(Boolean);
+    return linesLine(t, sent.length, said.join(', ') || null);
+  };
   const stageBody = [
     customerPart,
     <Fragment key="day">{dayBoxes}</Fragment>,
@@ -664,10 +684,15 @@ function FormFields({
           }
         />
         <DetailField label={t('orders.day')} value={orderedReady ? shownDay(day, language) : ''} />
-        <DetailField
-          label={t('orders.lines')}
-          value={linesLine(t, priced.length, prices && total !== undefined ? money(total) : null)}
-        />
+        {deliverOn !== '' && (
+          <DetailField label={t('orders.deliverOn')} value={shownDay(deliverOn, language)} />
+        )}
+        {urgent && (
+          <Group>
+            <NoteMark kind="urgent" />
+          </Group>
+        )}
+        <DetailField label={t('orders.lines')} value={sentLine()} />
       </Stack>
     </>,
   ];
