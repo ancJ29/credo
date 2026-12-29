@@ -137,7 +137,7 @@ export function OrderSample({ confirming, draft }: { confirming?: boolean; draft
             doc={doc}
             mayOpenRequest
             viewer={PAGE}
-            page={draft === true ? PAGE : undefined}
+            sayMoved={draft === true}
             tab={tab}
             onTab={setTab}
           />

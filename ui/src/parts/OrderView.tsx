@@ -122,7 +122,7 @@ function DraftGoodsRow({
 /** An order read, under the page's head and buttons. On a phone it is in tabs (the person page's part): the information first and open (the customer's card, the days, the delivery request, the payments, the note), then the products, then the history. From 768 the facts stand in one card (`OrderFacts`) over the tabs. The selected tab is the page's. */
 export function OrderView({
   doc,
-  page,
+  sayMoved,
   viewer,
   tab,
   onTab,
@@ -137,8 +137,8 @@ export function OrderView({
   doc: OrderDoc;
   /** The request is a link only for whoever may open delivery requests; others read its number as words. */
   mayOpenRequest: boolean;
-  /** Given for a draft read by whoever may edit it: its goods row then says a price that moved. */
-  page?: PageProps;
+  /** A draft read by whoever may edit it: its goods row then says a price that moved. */
+  sayMoved: boolean;
   /** The page's own props: what the customer's block and a delivered order's row read. */
   viewer: PageProps;
   /** The open tab (`lines`, `info` or `history`) and what a press on another does. */
@@ -234,8 +234,8 @@ export function OrderView({
       rest
     );
   const goods = phone ? (
-    page ? (
-      <DraftGoodsRow page={page} doc={doc} codes={codes} prices={prices} productTo={productTo} />
+    sayMoved ? (
+      <DraftGoodsRow page={viewer} doc={doc} codes={codes} prices={prices} productTo={productTo} />
     ) : (
       <GoodsRow doc={doc} products={null} codes={codes} prices={prices} productTo={productTo} />
     )

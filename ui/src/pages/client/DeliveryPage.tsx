@@ -1,6 +1,5 @@
 import {
   can,
-  dayCopy,
   type DeliveryDoc,
   type DeliveryRequest,
   type SavedDelivery,
@@ -25,7 +24,7 @@ import {
   NoteLines,
   NoteStatusBox,
 } from '../../parts/DeliveryNote';
-import { putDelivery, putDoc } from '../../copies';
+import { putDelivery, showDelivery } from '../../copies';
 import { backMovesFor, useFlow, usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { useDayMove } from '../../parts/DeliveryDayMove';
@@ -159,7 +158,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     driverNote.clear();
     notePin.clear();
     ownWindow.clear();
-    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
+    showDelivery(client, current);
   }
 
   const stepBack = useBackAct(
