@@ -145,8 +145,8 @@ told it is not supported; no design is made for it.
 A page made only for a computer (the import) shows a short note and the way back on the other two, and a page made only for a phone (the driver's delivery; a route marked as a phone's alone in `ui/src/nav.ts`) says on a computer that its address is a phone's, with the way back; a tablet draws it (`ui/src/frame/ViewOnly.tsx`; 2026-12-26). A computer is offered no way to the driver's page: a press that only leads there is not drawn, and a row's words stay, no link (2026-12-28).
 **A day is never typed on a phone** (the human, 2026-12-28: "plz help me fix the date selector on mobile, don't display
 keyboard, just datetime selector"; "for date-range selector, select 2 times"; "switch between mobile and PC inside the
-component so that we consumer can use only one component for both UI"). `DayBox` and `DaysBox` are the app's only date
-boxes: a screen uses them and never asks the width for a date (section 4.5).
+component so that we consumer can use only one component for both UI"). `DayBox`, `DayPick` and `DaysBox` are the app's only
+date parts: a screen uses them and never asks the width for a date (section 4.5).
 
 **A choice is never typed on a phone, and no keyboard opens by itself** (the human, 2026-12-28: "for select box on mobile
 can we have a wrapper too"; "on mobile, I think it's more user-friendly to use drawer as selector"; "in case we allow to
@@ -554,7 +554,7 @@ the words the box shows.
   leaving with it neither copied nor sent asks first.
 - **A form of lines** sets what adds on a sunken ground under its own title; the line in hand alone offers the company's ready
   numbers. A product whose fields are picked on the order opens a grid of small boxes, a block a first choice; "Hủy" keeps the
-  product with a plain quantity, and the line says nothing was chosen. Where there is no price column a line's note stands under
+  product with a plain quantity (on a phone's new order and draft, one), and the line says nothing was chosen. Where there is no price column a line's note stands under
   its name, and with no unit column the unit goes with the figure.
 - **A correction that sends the order back** to its first step says so over the save, where the company ticked it.
 - **Edit** happens on the record's own page, in the same sections, on the page's own form (`ui/src/useRecordEdit.ts`). "Hủy"
@@ -578,6 +578,18 @@ the words the box shows.
   day: a value no allowed day holds is paler, and the other wheels move to hold the one chosen. An empty birth date opens
   thirty years back. A range is two steps, "Từ ngày" with "Tiếp" (the given presets above the wheels), then "Đến ngày" with
   "Xong" and "Quay lại". From 768 the boxes are typed and picked on the calendar.
+- **A day of an order and of its delivery is pills on a phone** (`DayPick`, `ui/src/parts/DayPick.tsx`; 2026-12-30: "for
+  order date, delivery date, plz refactor it like this sample"): the label with the day and its weekday at the line's end,
+  under it "Hôm nay", "Hôm qua", "Ngày khác" for the order's day and "Ngày mai", "Hôm nay", "Ngày khác" for a delivery's,
+  the chosen one filled; a day the bounds refuse has no pill. "Ngày khác" opens the wheels; a day that may be empty is
+  emptied by the filled pill again, or by "Xóa ngày" in the wheels. It stands on a new order, a draft, the give's window
+  and the window that moves a note's day. The box above stays for every other day (a payment's, a person's, a company's own
+  field), for a list's range, and from 768.
+- **On a phone an order's quantity, its ready numbers and "Thêm" are drawn only for a chosen product with nothing to
+  pick** (2026-12-30).
+- **A new order's last step says what was typed and the step does not show** (2026-12-30): the customer, the order's day,
+  the planned day where given, the urgent mark where on, and the products as the save sends them, with their pieces where
+  all are of one unit.
 - **The pin's window says how sure the lookup is** (2026-12-28), and what it found stands in grey under the address, in the
   map's own words. The house number found: "Kéo bản đồ để ghim đúng cửa.", "Xong" open. The street alone, or several doors
   far apart: "Chỉ tìm thấy đường, chưa thấy số nhà. Kéo bản đồ đến đúng cửa.". Nothing: the map opens near the area written.
