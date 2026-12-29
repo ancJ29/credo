@@ -61,11 +61,6 @@ const openEmail = async () => {
   return within(await screen.findByRole('dialog'));
 };
 
-/** The head's own button of that name: the Sign-in tab, open from 768, may hold the same act. */
-const headButton = async (name: string) => {
-  const panel = await screen.findByRole('tabpanel');
-  return (await screen.findAllByRole('button', { name })).find((one) => !panel.contains(one))!;
-};
 /** From 768 a person's dangerous acts stand, several together, in the head's "⋯". */
 const inMenu = async (name: string) => {
   await userEvent.click(await screen.findByRole('button', { name: words.person.moreActs }));
@@ -132,11 +127,8 @@ describe('an email on a person', () => {
 
   it('C: The page’s own button and the list’s row menu each open the same dialog, for the root where the company keeps the email', async () => {
     const page = openApp(at('EMP-0002'));
-    // the only act beyond the head's buttons is a button of its own, never a menu's item
-    await userEvent.click(await headButton(words.person.emailAdd));
-    expect(
-      within(await screen.findByRole('dialog')).getByLabelText(words.person.emailNew),
-    ).toBeTruthy();
+    await toSignIn();
+    expect((await openEmail()).getByLabelText(words.person.emailNew)).toBeTruthy();
     page.unmount();
 
     openApp('/staff');
@@ -226,31 +218,27 @@ describe('an email on a person', () => {
   });
 
   it.each(['wide', 'rows'] as const)(
-    'C: The head adds an email where none is held and holds no change of one held (%s)',
+    'C: The email is added and changed in the Sign-in tab alone: the head holds no act of it, as a button or in its "⋯" (%s)',
     async (width) => {
       atWidth(width);
       const none = openApp(at('EMP-0002'));
-      await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
-      if (width === 'rows') {
-        // a tablet's head is narrower: the add stands in the "⋯"
-        await inMenu(words.person.emailAdd);
-      } else {
-        expect(await headButton(words.person.emailAdd)).toBeTruthy();
-      }
+      const add = await tabEmail();
+      expect(screen.getAllByRole('button', { name: words.person.emailAdd })).toEqual([add]);
+      // a tablet's lone invitation is a button of its own; a PC's head draws it too
+      expect(screen.getByRole('button', { name: words.invite.act })).toBeTruthy();
+      await inMenu(words.person.delete);
+      expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
       none.unmount();
 
       openApp(at('EMP-0002'), {
         override: (spied, original) => changeCopy(spied, original, withEmail),
       });
-      await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
-      // the change is the Sign-in tab's pencil alone: the head holds none, as a button or in its "⋯"
-      expect(await headButton(words.person.emailChange)).toBeUndefined();
+      const pencil = await tabEmail();
+      expect(screen.getAllByRole('button', { name: words.person.emailChange })).toEqual([pencil]);
       expect(screen.queryByRole('button', { name: words.person.emailAdd })).toBeNull();
       await inMenu(words.person.delete);
       expect(screen.queryByRole('menuitem', { name: words.person.emailChange })).toBeNull();
       expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
-      // a tablet's lone invitation is a button of its own; a PC's head draws it too
-      expect(screen.getByRole('button', { name: words.invite.act })).toBeTruthy();
     },
   );
 

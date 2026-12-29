@@ -323,33 +323,32 @@ describe('a person’s page on a phone', () => {
     expect(dialog.closest('.mantine-Drawer-content')).not.toBeNull();
   });
 
-  it('at 768 and up the header keeps its acts and the email’s button, and no basic card is drawn', async () => {
+  it('at 768 and up the header keeps its acts, the email’s add stands in the Sign-in tab alone, and no basic card is drawn', async () => {
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
-    const row = screen
-      .getByRole('button', { name: words.person.edit })
-      .closest('[data-act]')!.parentElement!;
-    expect(within(row).getByRole('button', { name: words.person.emailAdd })).toBeTruthy();
+    const add = within(screen.getByRole('tabpanel')).getByRole('button', {
+      name: words.person.emailAdd,
+    });
+    expect(screen.getAllByRole('button', { name: words.person.emailAdd })).toEqual([add]);
     expect(basic()).toBeNull();
   });
 
-  it('at a tablet the invitation is in the “⋯” menu beside the email, its dialog opening from there; while edited "Cancel" stands alone where "Edit" stood', async () => {
+  it('at a tablet the invitation is a button of its own, its dialog opening from it; while edited "Cancel" stands alone where "Edit" stood', async () => {
     atWidth('rows');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
-    expect(screen.queryByRole('button', { name: words.invite.act })).toBeNull();
     expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      words.invite.act,
-      words.person.emailAdd,
       words.person.switchOff,
       words.person.delete,
     ]);
-    await user.click(screen.getByRole('menuitem', { name: words.invite.act }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull());
+    await user.click(screen.getByRole('button', { name: words.invite.act }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

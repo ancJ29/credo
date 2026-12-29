@@ -510,7 +510,8 @@ holds; **the grey line is drawn only while the row is folded**, so an open row s
 **While a record is edited its sections stay folded on a phone** (decided 2026-12-23), a press opening the one to change; a section
 whose box is refused opens and stays open. From 768 every section stands open. After a save the sections it changed stay open and the rest fold. A value's own
 change is a pencil right beside the value, at every width (section 4.5); the add of a value not there yet ("Thêm email"), and an
-act that is no edit, keeps its words, at the end of its value's row on a phone and under the value from 768.
+act that is no edit, keeps its words, at the end of its value's row on a phone and under the value from 768. The add of a value
+not there yet stands at the value alone, never in the head or its "⋯" too.
 
 **Empty values.** **A field with no value is left out at every width, reading** (2026-12-20); editing shows every box.
 **A section with nothing at all draws its card with "Chưa có thông tin" on every record** (decided 2026-12-22; on a phone, the
