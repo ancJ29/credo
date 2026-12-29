@@ -7,6 +7,7 @@ import { BUILD } from './build';
 import { constantTimeEqual } from './calling/constant-time';
 import { createDeadline, type DeadlineOptions } from './deadline';
 import { type BffEnv, readEnv } from './env';
+import { judgeOrigins, listedOrigins } from './origins';
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
@@ -86,6 +87,21 @@ export function buildBff(
     if (!matches.includes(true)) return reply.code(403).send({ error: 'Forbidden' });
     return undefined;
   });
+  // After the door, so that a call the door refuses makes no read of the list.
+  if (config.ORIGINS_BUCKET) {
+    const listed = listedOrigins({
+      bucket: config.ORIGINS_BUCKET,
+      keys: {
+        accessKeyId: config.AWS_ACCESS_KEY_ID,
+        secretAccessKey: config.AWS_SECRET_ACCESS_KEY,
+        sessionToken: config.AWS_SESSION_TOKEN,
+        region: config.AWS_REGION,
+      },
+      fetch: deadline.fetch,
+      now,
+    });
+    judgeOrigins(app, { appOrigin: config.APP_ORIGIN, listed });
+  }
   return app;
 }
 
