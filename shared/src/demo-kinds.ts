@@ -2618,6 +2618,7 @@ const SPORTSWEAR_FLOW: DemoFlow = {
         word: { vi: 'Có hàng', en: 'Ready' },
         act: { vi: 'Soạn', en: 'Prepare' },
         colour: 'hue-6',
+        icon: 'package',
       },
     ],
     given: {
