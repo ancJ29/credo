@@ -402,7 +402,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           <OpenToDeliver page={page} request={one} />
           {says}
           {tabbed}
-          {cancelPress}
+          {/* the page's last red press: its shell keeps it off the dock */}
+          {cancelPress && <div data-last-press>{cancelPress}</div>}
           {cancelAsk}
         </Stack>
       );
