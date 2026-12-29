@@ -1026,21 +1026,6 @@ export const GUIDELINE: {
           line: 'The status of the record the page shows (an order’s, a request’s or a person’s); none draws none.',
         },
         {
-          prop: 'recordWord',
-          is: 'content',
-          line: 'The company’s own word for where the record stands, said in the chip in the status’s colour; none says the status’s own word.',
-        },
-        {
-          prop: 'recordColour',
-          is: 'meaning',
-          line: 'The company’s own colour for where the record stands, one of its thirteen by name: the chip is drawn in it; none draws the status’s own.',
-        },
-        {
-          prop: 'recordIcon',
-          is: 'meaning',
-          line: 'The company’s own icon for where the record stands, one of its six by name: the chip draws it before the word; none draws no icon.',
-        },
-        {
           prop: 'subtitle',
           is: 'content',
           line: 'The line under the title (a code, a day, an intro); none draws none.',
@@ -5567,7 +5552,7 @@ export const GUIDELINE: {
         {
           prop: 'disabled',
           is: 'meaning',
-          line: 'Whether the record cannot be moved yet (typed changes not saved): every button but the take-away waits and takes no press.',
+          line: 'Whether the record cannot be moved yet (typed changes not saved): every button waits and takes no press, but one that saves nothing of the record.',
         },
         {
           prop: 'hint',
@@ -5585,14 +5570,9 @@ export const GUIDELINE: {
           line: 'The arranged row’s alone: the page’s own presses beside the moves (the confirm, the give), each its key, its words, the company’s colour for it and what it does; the one marked main is the filled button.',
         },
         {
-          prop: 'take',
-          is: 'content',
-          line: 'The row’s last button, the take-away (a cancel): its words, the company’s colour where it gave one and what it does; outlined in red with a circle-X, so a colour is never its only sign.',
-        },
-        {
           prop: 'arranged',
           is: 'meaning',
-          line: 'The order page’s row: the main step, the plain press, then the outlined ones and the take-away, in two rows below 1200 and in one line from it; none keeps the row as it was.',
+          line: 'The order page’s row: the main step, the plain press, then the outlined ones, in two rows below 1200 and in one line from it; none keeps the row as it was.',
         },
         { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
         {
@@ -5616,7 +5596,6 @@ export const GUIDELINE: {
         'One button for each move, in the order the company’s map lists them, each an ActionButton of another meaning than the main.',
         'A press moves at once: no question is asked.',
         'With no move there is no row, not an empty one.',
-        'The take-away is the row’s last button, outlined in red with its circle-X.',
       ],
       states: [
         { name: 'No move', line: 'Nothing is drawn.' },
@@ -5638,11 +5617,7 @@ export const GUIDELINE: {
         },
         {
           name: 'A draft order, held while unsaved',
-          line: 'The give filled and waiting, the cancel last in red, and under them the line that says to save first.',
-        },
-        {
-          name: 'A confirmed order, a move and the cancel',
-          line: 'One move and, last, the cancel outlined in red with its circle-X.',
+          line: 'The give filled and waiting, and under it the line that says to save first.',
         },
       ],
       serves: 'A screen picks parts, never a style',
