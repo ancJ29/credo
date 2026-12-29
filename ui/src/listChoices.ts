@@ -7,6 +7,7 @@ import {
   type StaffSetup,
 } from '@credo/shared';
 import type { FilterChoice } from './components/organisms/FilterDrawer';
+import { byLetters } from './order';
 
 /** The customer choice that names the walk-in buyers ("Khách lẻ"): a value no customer's id can be, as ids are letters, digits and dashes. */
 export const WALK_IN = '*walk-in';
@@ -19,7 +20,7 @@ export const customerKeyOf = (customer: OrderCustomer): string =>
 const byName = (named: Map<string, string>): FilterChoice[] =>
   [...named]
     .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+    .sort((a, b) => byLetters(a.label, b.label));
 
 /** The drivers a list's records name, by name; a chosen one none names takes its name from the staff's copy (`nameOf`) where it is held, else its key. */
 export function driverChoices(

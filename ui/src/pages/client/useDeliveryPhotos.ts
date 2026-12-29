@@ -1,9 +1,7 @@
 import {
-  dayCopy,
   type DeliveryDoc,
   type DeliveryRequest,
   type Language,
-  madeOn,
   photoAddressRequestOf,
   type PhotoSource,
   PROOF_MAX,
@@ -12,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api';
-import { putDelivery, putDoc } from '../../copies';
+import { putDelivery, showDelivery } from '../../copies';
 import type { Held } from '../../heldPhotos';
 import type { PageProps } from '../../page';
 import type { useSave } from '../../useSave';
@@ -245,8 +243,7 @@ export function useDeliveryPhotos({
     };
 
   /** The newer record a call met, put on the page. */
-  const showTheirs = (current: DeliveryDoc) =>
-    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
+  const showTheirs = (current: DeliveryDoc) => showDelivery(client, current);
 
   /** The photos sent to a delivery that no longer waits, each let go as it arrives; the rest of a send that failed stay held, to be sent again. */
   async function attach(held: readonly Held[] = now.current) {

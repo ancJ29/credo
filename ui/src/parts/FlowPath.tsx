@@ -20,9 +20,9 @@ import { IconAction } from '../components/atoms/IconAction';
 import { STATUS_COLOUR, StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { Swatch } from '../components/atoms/Swatch';
 import { flowTone, ICON_SIZES, TOKENS, TYPE } from '../design-system/tokens';
-import { giveActOf, useStateWord } from '../flow';
+import { useStateWord } from '../flow';
 import { flowPath, type FlowStep, stageOf } from '../flowView';
-import { actOfRow, goodsMark, lineRows, type StepRow } from '../lineView';
+import { actOfRow, credoButton, goodsMark, lineRows, type StepRow } from '../lineView';
 import classes from './FlowPath.module.css';
 
 /** The colour a step is drawn in: the company's, else its stage's. */
@@ -75,19 +75,7 @@ export function FlowPath({
   const buttonWords = (row: StepRow) => {
     const own = actOfRow(line, row);
     const said = [own?.[language], own?.vi, own?.en].find((one) => one?.trim())?.trim();
-    if (row.kind === 'request' && row.key === 'waiting') {
-      return giveActOf(line, language) ?? t('orders.confirm');
-    }
-    if (said !== undefined) return said;
-    if (row.kind === 'order') {
-      if (row.key === 'draft') return t('flow.button.order.reopen');
-      return row.key === 'confirmed'
-        ? t('orders.confirmAlone')
-        : t('orders.nextTo', { status: nameOf('order', row.key) });
-    }
-    if (row.key === 'delivered') return t('flow.button.request.deliver');
-    if (row.key === 'cancelled') return t('flow.button.order.cancel');
-    return t('orders.nextTo', { status: nameOf('request', row.key) });
+    return said ?? credoButton(row, t, nameOf(row.kind, row.key));
   };
 
   // every row of the line is a step of its kind's path

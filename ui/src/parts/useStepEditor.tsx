@@ -16,6 +16,7 @@ import type { SaveFlowResult } from '../api';
 import { newId } from '../ids';
 import {
   actOfRow,
+  credoButton,
   lineRows,
   movedStep,
   newStepKey,
@@ -92,17 +93,8 @@ export function useStepEditor({
     return { vi: in_('vi'), en: in_('en') };
   };
   /** What the step's button says where the company named nothing. */
-  const hintOf = ({ kind, key }: StepRow, language: Language) => {
-    const say = i18n.getFixedT(language);
-    if (kind === 'request') {
-      if (key === 'waiting') return say('orders.confirm');
-      if (key === 'delivered') return say('flow.button.request.deliver');
-      if (key === 'cancelled') return say('flow.button.order.cancel');
-    }
-    if (key === 'draft') return say('flow.button.order.reopen');
-    if (key === 'confirmed') return say('orders.confirmAlone');
-    return say('orders.nextTo', { status: wordOf(kind, key)[language] });
-  };
+  const hintOf = (row: StepRow, language: Language) =>
+    credoButton(row, i18n.getFixedT(language), wordOf(row.kind, row.key)[language]);
 
   /** The order's own name at a delivery step, and what it reads where it has none. */
   const orderNameOf = (row: StepRow) => {

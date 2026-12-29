@@ -52,6 +52,8 @@ export const searchSetup = (
 
 /** Whether every word typed is among the `words` shown (folded: no case, no accents) or, for a word that reads as a phone, among the digits of `phone` in any typed form: "0912 345", "0912-345" and "+84912" all match. */
 export function holdsTyped(typed: string, words: readonly string[], phone: string): boolean {
+  // Nothing typed keeps every row, with no row's words folded.
+  if (typed.trim() === '') return true;
   const text = folded(words.join(' '));
   const own = normalisePhone(phone);
   const typedWords = folded(typed).split(/\s+/).filter(Boolean);

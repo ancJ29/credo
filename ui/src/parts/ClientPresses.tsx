@@ -1,12 +1,10 @@
 import {
   type FlowConfig,
   type Language,
-  pressRight,
   type ClientPressesDoc,
   type Press,
   type PressList,
   type StaffSetup,
-  statusWord,
 } from '@credo/shared';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,15 +12,7 @@ import type { Api } from '../api';
 import { useStateWord } from '../flow';
 import type { FlowStep } from '../flowView';
 import { useSave } from '../useSave';
-import {
-  namedPress,
-  pressWords,
-  sameAsDelivered,
-  stepAsk,
-  stepNotes,
-  unlistedWords,
-  whoCounted,
-} from '../whoPresses';
+import { namedPress, stepNotes, stepSaid, unlistedWords, whoCounted } from '../whoPresses';
 import { StepLine, StepPeople } from './StepPeople';
 
 type Kind = 'order' | 'request';
@@ -62,25 +52,15 @@ export function useClientPresses({
 
   const under = (kind: string, step: FlowStep, named = false): ReactNode => {
     const of = kind as Kind;
-    const ask = stepAsk(flow, of, step);
-    if (!ask) return null;
-    const driver = stepNotes(ask, doc.presses, t);
+    const said = stepSaid(flow, of, step, doc.presses, { t, language, stateWord, giveAct });
+    if (!said) return null;
+    const { ask, list, button, twin, title, record } = said;
     const { key, press } = ask;
-    const list = doc.presses[key];
+    const driver = stepNotes(ask, doc.presses, t);
     const { who, nobodyLeft } = whoCounted(list, departments, t, unlistedWords(press, t));
-    const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
-    const button = pressWords(flow, of, step, press, { t, language, name, giveAct });
-    // said in the line itself where the step's two buttons are named alike, else under it
-    const outside = press.press === 'outsideDone';
-    const twin = outside && sameAsDelivered(flow, button, { t, language });
     const open = () => {
       write.clear();
-      setAsked({
-        key,
-        press,
-        record: pressRight(press).sees === 'deliveries.canView' ? 'request' : 'order',
-        title: t(twin ? 'flow.who.titleOutside' : 'flow.who.title', { button }),
-      });
+      setAsked({ key, press, record, title });
     };
     return (
       <StepLine
@@ -89,7 +69,8 @@ export function useClientPresses({
         outside={twin}
         notes={[
           ...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []),
-          ...(outside && !twin ? [t('flow.who.outside')] : []),
+          // said in the line itself where the step's two buttons are named alike, else under it
+          ...(press.press === 'outsideDone' && !twin ? [t('flow.who.outside')] : []),
           ...driver,
         ]}
         // a company with no department has nothing to choose, unless a list is there to take off

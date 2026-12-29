@@ -1,11 +1,4 @@
-import {
-  type FlowConfig,
-  type Language,
-  pressRight,
-  type PressList,
-  type PressesDoc,
-  statusWord,
-} from '@credo/shared';
+import { type FlowConfig, type Language, type PressList, type PressesDoc } from '@credo/shared';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStateWord } from '../flow';
@@ -18,10 +11,8 @@ import {
   blocked,
   namedPress,
   pressPeople,
-  pressWords,
-  sameAsDelivered,
-  stepAsk,
   stepNotes,
+  stepSaid,
   type StepAsk,
   unlistedWords,
   whoSaid,
@@ -50,19 +41,17 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined, giv
 
   const under = (kind: string, step: FlowStep, named = false): ReactNode => {
     const of = kind as Kind;
-    const ask = flow && doc && staff && stepAsk(flow, of, step);
-    if (!ask) return null;
+    const said =
+      flow &&
+      doc &&
+      staff &&
+      stepSaid(flow, of, step, doc.presses, { t, language, stateWord, giveAct });
+    if (!said) return null;
+    const { ask, list, button, twin, title, record } = said;
+    const { press } = ask;
     const driver = stepNotes(ask, doc.presses, t);
-    const { key, press } = ask;
-    const list = doc.presses[key];
     const { who, nobodyLeft } = whoSaid(list, staff, t, unlistedWords(press, t));
     const barred = list ? blocked(list, staff, press, ask.driver) : [];
-    const record = pressRight(press).sees === 'deliveries.canView' ? 'request' : 'order';
-    const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
-    const button = pressWords(flow, of, step, press, { t, language, name, giveAct });
-    // said in the line itself where the step's two buttons are named alike, else under it
-    const outside = press.press === 'outsideDone';
-    const twin = outside && sameAsDelivered(flow, button, { t, language });
     const notes = [
       ...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []),
       ...(barred.length > 0
@@ -72,7 +61,8 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined, giv
             }),
           ]
         : []),
-      ...(outside && !twin ? [t('flow.who.outside')] : []),
+      // said in the line itself where the step's two buttons are named alike, else under it
+      ...(press.press === 'outsideDone' && !twin ? [t('flow.who.outside')] : []),
       ...driver,
     ];
     return (
@@ -97,12 +87,7 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined, giv
         }
         onOpen={() => {
           write.clear();
-          setAsked({
-            ...ask,
-            kind: of,
-            record,
-            title: t(twin ? 'flow.who.titleOutside' : 'flow.who.title', { button }),
-          });
+          setAsked({ ...ask, kind: of, record, title });
         }}
       />
     );
