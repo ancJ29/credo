@@ -25,6 +25,9 @@
 # success and `publish` success, or skipped with the workflow's own "not set up" line in its log. `replaced`: the run was
 # cancelled and `screens/review` is another commit now. The results are `run` (its address) and `published` (yes, or no: why).
 # A commit GitHub's `candidate` already is: nothing is pushed, the runs that are there are read.
+# A BRANCH'S TIP UNREAD reads as not at the commit, so the push is made. Where git then answers that everything was up to
+# date, it moved nothing and starts no run, so the runs that are there are read, either item. Read so, and not refused: git's
+# answer is certain, while a failed read of gh's cannot be told from a branch that is not there yet without reading its words.
 # `Walk-only:` lines in the commit's message make it a part: the walk alone, `ci` not started, never a verdict to land.
 # THE PICTURES: after the verdict is written, a green whole walk's changed and new base pictures (the artifact walk-pictures)
 # are downloaded into <CAND_OUT>/walk-bases beside the sums: 15 minutes at most, a line every CAND_TICK seconds, never judged
@@ -266,6 +269,11 @@ push_new() {
   OLD_WALK=$old_walk OLD_CI=$old_ci OLD_SCREENS=$old_screens
   push_branch
   say "== pushed at $(date '+%H:%M:%S')"
+  # git's own words (LC_ALL=C above): the branch was at the commit already, so the runs held just before are the ones to read
+  if grep -qx 'Everything up-to-date' "$TMPD/push.log"; then
+    OLD_WALK='' OLD_CI='' OLD_SCREENS=''
+    say "== the push moved nothing: $BRANCH was at the commit already (its tip unread just before), so the runs that are there are read"
+  fi
 }
 
 press_ci() {
