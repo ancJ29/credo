@@ -286,6 +286,10 @@ sha=\${last%%:*}
   echo "object \$("$REAL_GIT" --git-dir="\$gd" cat-file -t "\$sha" 2>/dev/null)"
 } >>"$T/push.calls"
 [ ! -f "$T/push-fail" ] || { echo "fatal: refused by the stand-in"; exit 128; }
+# as git: a branch already at the commit is not moved, and no run starts
+there=remote-candidate
+[ "\${last#*:}" != refs/heads/screens/review ] || there=remote-screens
+[ "\$(cat "$T/\$there" 2>/dev/null)" != "\$sha" ] || { echo "Everything up-to-date"; exit 0; }
 if [ "\${last#*:}" = refs/heads/screens/review ]; then
   # a push that moves the branch starts one run of the workflow screens
   echo "\$sha" >"$T/remote-screens"
@@ -326,8 +330,8 @@ case "$1 $2" in
   api\ *)
     case $2 in
       repos/o/r/git/ref/heads/main) [ -s "$T/gh-main" ] && cat "$T/gh-main" || exit 1 ;;
-      repos/o/r/git/ref/heads/candidate) [ -n "$there" ] && echo "$there" || exit 1 ;;
-      repos/o/r/git/ref/heads/screens/review) cat "$T/remote-screens" 2>/dev/null || exit 1 ;;
+      repos/o/r/git/ref/heads/candidate) [ ! -e "$T/tip-unread" ] && [ -n "$there" ] && echo "$there" || exit 1 ;;
+      repos/o/r/git/ref/heads/screens/review) [ ! -e "$T/tip-unread" ] && cat "$T/remote-screens" 2>/dev/null || exit 1 ;;
       *) exit 1 ;;
     esac
     ;;
@@ -840,6 +844,14 @@ crun "$WZ" "$c"
 check "green, no further push, no further press" "green $n 1 1" \
   "$(field "$ID" verdict) $(pushes) $(grep -c '^gh workflow run' "$T/gh.calls") $(grep -c 'nothing is pushed, its runs are read' "$(clog "$ID")")"
 
+echo "== candidate: the branch's tip unread: the push moves nothing, and the runs that are there are read"
+: >"$T/tip-unread"
+n=$(pushes)
+crun "$WZ" "$c"
+rm -f "$T/tip-unread"
+check "green on the first runs, one push that moved nothing, ci not pressed again" "green|run 111, success, 12 min|run 222, success, 12 min|$((n + 1)) 1 1" \
+  "$(field "$ID" verdict)|$(field "$ID" walk)|$(field "$ID" ci)|$(pushes) $(grep -c '^gh workflow run' "$T/gh.calls") $(grep -c '^== the push moved nothing' "$(clog "$ID")")"
+
 echo "== candidate: the branch moved back to an older commit: its new runs are read, never the old ones the list shows first"
 fresh older
 A=$(git -C "$WZ" rev-parse HEAD)
@@ -1120,6 +1132,12 @@ n=$(pushes)
 sask "$WZ"
 check "no further push, the same run, published: yes" "green $n https://github.com/o/r/actions/runs/301 yes 1" \
   "$(field "$ID" verdict) $(pushes) $(field "$ID" run) $(field "$ID" published) $(grep -c 'is .* already: nothing is pushed, its run is read' "$(slog "$ID")")"
+: >"$T/tip-unread"
+n=$(pushes)
+sask "$WZ"
+rm -f "$T/tip-unread"
+check "its tip unread: a push that moves nothing, the same run read, published: yes" "green $((n + 1)) https://github.com/o/r/actions/runs/301 yes 1" \
+  "$(field "$ID" verdict) $(pushes) $(field "$ID" run) $(field "$ID" published) $(grep -c '^== the push moved nothing' "$(slog "$ID")")"
 gh_mode late
 fresh two
 sask "$WZ"
