@@ -6,7 +6,8 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DICTIONARIES } from '@credo/ui/words';
-import { chromium, expect, type Locator, type Page } from '@playwright/test';
+import { chromium, expect, type Page } from '@playwright/test';
+import { addOrderLine, choose, customerChoice, exactly, productChoice } from './support';
 
 const given = (name: string) => {
   const value = process.env[name];
@@ -19,10 +20,6 @@ const rules = [site, given('QUICK_SERVER')].map((host) => `MAP ${host} ${front}`
 const out = given('QUICK_OUT');
 const words = DICTIONARIES.vi;
 const slow = { timeout: 30_000 };
-
-/** A field's whole label, the star of a required one allowed. */
-const exactly = (label: string) =>
-  new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\*?$`);
 
 const errors: string[] = [];
 const browser = await chromium.launch({
@@ -58,14 +55,6 @@ console.log('signed in, the orders read, one saved, with no error in the console
 
 async function quick(page: Page) {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  /** A choice of a phone's sheet, found by the code it shows. */
-  const choose = async (label: string, code: string, within: Page | Locator = page) => {
-    await within.getByRole('button', { name: exactly(label) }).click();
-    const choice = page.getByRole('radio', { name: new RegExp(code) });
-    await choice.click();
-    await expect(choice).toHaveCount(0);
-  };
-
   await page.goto(`https://${site}/login?client-code=${given('QUICK_CODE')}`);
   await page.getByLabel(exactly(words.auth.username)).fill(given('QUICK_NAME'));
   await page.getByLabel(exactly(words.auth.password)).fill(given('QUICK_PASSWORD'));
@@ -75,15 +64,11 @@ async function quick(page: Page) {
   await page.goto(`https://${site}/orders`);
   await page.getByRole('link', { name: words.orders.new }).first().click();
 
-  await choose(words.orders.customer, 'KH-001');
+  // the office's walk's own steps of a new order on a phone, a stage at a time
+  await choose(page, words.orders.customer, customerChoice('KH-001'));
   await button(words.orders.stepNext).click();
   await button(words.orders.stepNext).click();
-  await choose(
-    words.orders.product,
-    'VT-001',
-    page.getByRole('region', { name: words.lists.products.newButton, exact: true }),
-  );
-  await page.getByLabel(words.orders.quantity, { exact: true }).fill('2');
+  await addOrderLine(page, words, productChoice('VT-001'), '2');
   await button(words.orders.stepNext).click();
   await button(words.orders.saveDraft).click();
   await page.waitForURL((url) => /^\/orders\/(?!new)[^/]+$/.test(url.pathname), slow);

@@ -62,11 +62,16 @@ async function check(built: string, older: string, out: string) {
   const list = join(work, 'channels');
   await writeFile(list, `quick - ${APP_ORIGIN} - quick\n`);
   const site = join(work, 'site');
+  // Its words are the publishing's ("not set up"): said only where it fails.
+  const said: string[] = [];
   const prepared = await screensCommand(['quick', list, built, site], {
-    out: console.log,
+    out: (line) => void said.push(line),
     outputs: async () => {},
   });
-  if (prepared !== 0) return prepared;
+  if (prepared !== 0) {
+    for (const line of said) console.log(line);
+    return prepared;
+  }
 
   const [keyFile, certFile] = [join(work, 'key.pem'), join(work, 'cert.pem')];
   await run('openssl', [

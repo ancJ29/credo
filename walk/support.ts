@@ -12,6 +12,7 @@ import {
   type StoredOrders,
   WIDTHS,
 } from '@credo/shared';
+import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { comparePngs, type Difference } from '@credo/scripts/pixels';
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -124,6 +125,45 @@ export async function pickFrom(
   await choice.click();
   // the sheet is a second dialog until it has gone, which a lookup of the window under it would meet
   if (phone) await expect(choice).toHaveCount(0);
+}
+
+/** A field's whole label, the star Mantine adds to a required one allowed. */
+export const exactly = (label: string) =>
+  new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\*?$`);
+
+/** An option by its whole name: the name alone or the name and the grey line after it (never a longer name that begins with it, as `visual/src/steps.ts`' `option`). */
+const optionNamed = (name: string) =>
+  new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`);
+
+/** A customer or a product of the data set as the order form lists it in its choice. */
+export const customerChoice = (code: string) =>
+  DEMO_CUSTOMERS.find((candidate) => candidate.code === code)!.name;
+export const productChoice = (code: string) =>
+  DEMO_PRODUCTS.find((candidate) => candidate.code === code)!.name;
+
+/** A choice by its box's whole label and the option's whole name (`pickFrom`). */
+export const choose = (page: Page, label: string, option: string, within: Page | Locator = page) =>
+  pickFrom(page, exactly(label), optionNamed(option), within);
+
+/** The order form's product line: the product chosen, its quantity typed, and the line added. */
+export async function addOrderLine(
+  page: Page,
+  words: {
+    orders: { product: string; quantity: string; addLine: string };
+    lists: { products: { newButton: string } };
+  },
+  option: string,
+  quantity: string,
+): Promise<void> {
+  // the adding box's own: on a phone a draft's fold of the lines is a press of the same name
+  await choose(
+    page,
+    words.orders.product,
+    option,
+    page.getByRole('region', { name: words.lists.products.newButton, exact: true }),
+  );
+  await page.getByLabel(words.orders.quantity, { exact: true }).fill(quantity);
+  await page.getByRole('button', { name: words.orders.addLine, exact: true }).click();
 }
 
 /** A day set in a date box, `day` as the box writes it (dd/mm/yyyy): from 768 typed; on a phone the box is a press that
