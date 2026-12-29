@@ -285,8 +285,8 @@ else
     [ -d "$REPO_DIR/scripts/node_modules" ] || [ -n "${RIDGE_SCRIPTS_DIR:-}" ] || die "needs pnpm install done, for the client the check makes"
   fi
   bff_sg=$(aws ec2 describe-security-groups --group-ids "$BFF_GROUP" --output json)
-  expect "the BFF's group sends to c-storage's port and the log's port on the box's group, and admits nothing" yes \
-    "$(bff_rules_verdict "$(jq -c '.SecurityGroups[0].IpPermissionsEgress' <<<"$bff_sg")" "$(jq -c '.SecurityGroups[0].IpPermissions' <<<"$bff_sg")" "$group_id" "$BOX_PORT" "$AUDIT_PORT")"
+  expect "the BFF's group sends to c-storage's port and the log's port on the box's group${ORIGINS_BUCKET:+, https out for the origins list}, and admits nothing" yes \
+    "$(bff_rules_verdict "$(jq -c '.SecurityGroups[0].IpPermissionsEgress' <<<"$bff_sg")" "$(jq -c '.SecurityGroups[0].IpPermissions' <<<"$bff_sg")" "$group_id" "$BOX_PORT" "$AUDIT_PORT" "$ORIGINS_BUCKET")"
   # The function's configuration holds its two access keys, so only the fields BFF_FN_QUERY names are
   # read: no key value reaches this shell, on any environment (open item 50).
   fn=$(aws lambda get-function-configuration --function-name "$BFF_NAME" --query "$BFF_FN_QUERY" --output json)
@@ -297,7 +297,7 @@ else
   expect "the function holds the photo store's three settings (without them no driver can deliver: the box's /etc/c-storage/photo-store.env is missing, so write it with ops/photo-store.sh $ENVNAME, then deploy)" yes \
     "$(printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_URL,' && printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_KEY_ID,' && printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_KEY_SECRET,' && echo yes || echo no)"
   # STORAGE_BOXES is among them exactly when the stack holds a box beyond the home one (app.sh writes it then and only then)
-  expect "the function's variables (names only; never the super-admin key)" "$(function_env_wanted "$(stack_boxes)")" "$got_names"
+  expect "the function's variables (names only; never the super-admin key)" "$(function_env_wanted "$(stack_boxes)" "$ORIGINS_BUCKET")" "$got_names"
   # Every deployed environment is on (lib.sh's body_encoding_of); a deploy that named BODY_ENCODING for itself is read
   # here under the same name, so a one-off run in the other mode is red until it is put back. The reads below are made
   # in the mode the function holds, as a page would: sealed when it is on.

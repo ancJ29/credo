@@ -14,8 +14,8 @@
 # the command takes one more snapshot of the records disk first (a few cents a month each).
 #
 # WHAT IT REMOVES: the box and its root disk, the records disk (by the stack delete, leaving its
-#   snapshot), the copy bucket and its files, the UI bucket and its files, the function, the API, the
-#   distribution, both roles, the security groups, the environment's subnet and both log groups.
+#   snapshot), the copy bucket and its files, the UI bucket and its files, the origins list's bucket and
+#   its file, the function, the API, the distribution, both roles, the security groups, the environment's subnet and both log groups.
 # WHAT IT KEEPS: the network stack and GitHub's provider stack (shared by every environment),
 #   GitHub's environment of that name and its secret, and every workflow file.
 # WHAT IT DOES, in this order (the order is not a preference):
@@ -169,6 +169,8 @@ BOX=''
 VOL=''
 BUCKET=''
 NOBJ=''
+ORIGB=''
+NORIG=''
 RECVOL=''
 NRSNAP=''
 COPYB=''
@@ -226,7 +228,7 @@ else
   # here, before the prompt, since the closing would say everything is gone.
   for id in $DESTROY_BY_HAND; do
     case "$id" in
-      Box | UiBucket | CopyBucket | RecordsVolume) ;; # 6c and 6d the box and its root disk, 6e the UI bucket's files, 6e2 the copy bucket, 6f2 the records disk's snapshot
+      Box | UiBucket | CopyBucket | OriginsBucket | RecordsVolume) ;; # 6c and 6d the box and its root disk, 6e the UI bucket's files and the origins list, 6e2 the copy bucket, 6f2 the records disk's snapshot
       *) fail "DESTROY_BY_HAND (ops/lib.sh) lists $id, and no step of this script deletes it. Nothing was destroyed. Tell the session." ;;
     esac
   done
@@ -313,6 +315,28 @@ else
     fi
   fi
 
+  # the origins list's bucket: its one file, emptied here; the bucket goes with the stack. A stack made before it has none.
+  ORIGB=$(phys OriginsBucket)
+  if [ -n "$ORIGB" ]; then
+    case "$ORIGB" in
+      "$ENVNAME"-originsbucket-*) ;;
+      *) fail "the origins list's bucket is named '$ORIGB', not $ENVNAME-originsbucket-<random> (CloudFormation's name for stack $ENVNAME). Not clearly $ENVNAME's." ;;
+    esac
+    if aws s3api head-bucket --bucket "$ORIGB" >/dev/null 2>&1; then
+      OTAG=$(aws s3api get-bucket-tagging --bucket "$ORIGB" --output json 2>/dev/null | jq -r '[.TagSet[]? | select(.Key == "Env") | .Value] | first // ""' || true)
+      [ "$OTAG" = "$ENVNAME" ] || fail "bucket $ORIGB is tagged Env='$OTAG', not $ENVNAME."
+      OVERS=$(aws s3api get-bucket-versioning --bucket "$ORIGB" --query Status --output text 2>/dev/null || true)
+      case "$OVERS" in "" | None) ;; *) fail "bucket $ORIGB has versioning '$OVERS'; the template has none. Emptying it would leave old versions behind. Tell the session." ;; esac
+      NORIG=$(aws s3api list-objects-v2 --bucket "$ORIGB" --query 'length(Contents || `[]`)' --output text 2>"$WORK/count.err") ||
+        fail "could not count the files in bucket $ORIGB; AWS said: $(cat "$WORK/count.err"). Nothing was destroyed."
+      case "$NORIG" in None | "") NORIG=0 ;; esac
+      say "-- the origins list's bucket: $ORIGB, tagged Env=$OTAG, versioning off, $NORIG file(s) now"
+    else
+      say "-- the origins list's bucket $ORIGB is already gone"
+      ORIGB=''
+    fi
+  fi
+
   # the records disk: the stack's RecordsVolume, snapshotted by the stack delete itself (DeletionPolicy Snapshot)
   RECVOL=$(phys RecordsVolume)
   if [ -n "$RECVOL" ]; then
@@ -389,7 +413,8 @@ say "   b. THE OPERATOR AND THE COPIES. After the remake $ENVNAME holds no opera
 say "   c. THE ADDRESS. The app's address is a CloudFront domain CloudFront chooses, so a re-created $ENVNAME has a NEW address unless a custom domain is set; a DNS record that points at the old distribution is repointed by hand. Anything that holds the old address (links given to people, Bruno environment files, bookmarks, docs) must be updated."
 say "   d. THE KEYS ON THE BOX. ops/app.sh reads the BFF's keys from the box and copies them to the function; they live on the box's disk and are gone with it. A new box makes new ones."
 say "   e. THE LOG LINES. The two log groups keep 14 days of lines. They are deleted here; the lines cannot be re-created."
-say "   f. UNKNOWN: whether anything else in the account depends on $ENVNAME or was created by hand outside the stack. This script reads instances tagged Env=$ENVNAME, the network interfaces in $ENVNAME's subnet, log groups starting with credo-$ENVNAME and the stack list; it cannot see anything else."
+say "   f. THE ALLOWED ADDRESSES. The origins list's file is deleted: each address added with ops/origins.sh is added again."
+say "   g. UNKNOWN: whether anything else in the account depends on $ENVNAME or was created by hand outside the stack. This script reads instances tagged Env=$ENVNAME, the network interfaces in $ENVNAME's subnet, log groups starting with credo-$ENVNAME and the stack list; it cannot see anything else."
 say "-- GitHub's environment $ENVNAME and its secret are left as they are; no workflow file is deleted."
 say "== END RE-UP"
 say ""
@@ -407,6 +432,7 @@ else
   say "   This will, with no way back (except the disk snapshot if you set it, snapshot requested: $KEEP_SNAPSHOT):"
   [ -z "$BOX" ] || say "     terminate box $BOX and delete its root disk $VOL"
   [ -z "$BUCKET" ] || say "     delete every file in bucket $BUCKET"
+  [ -z "$ORIGB" ] || say "     delete the origins list's file in bucket $ORIGB"
   [ -z "$COPYB" ] || say "     delete every file in the copy bucket $COPYB, then the bucket"
   [ -z "$RECVOL" ] || say "     delete the records disk $RECVOL with the stack, after the stack's own snapshot of it (which stays)"
   say "     delete stack $STACK and every resource listed above, and the two log groups"
@@ -513,20 +539,23 @@ else
     fi
   fi
 
-  # 6e. the bucket's files: a stack delete fails on a bucket that holds files
-  if [ -n "$BUCKET" ]; then
-    case "$BUCKET" in "$ENVNAME"-uibucket-*) ;; *) fail "bucket name '$BUCKET' lost its $ENVNAME prefix; not emptied." ;; esac
-    say "-- 6e. empty bucket $BUCKET (the bucket itself goes with the stack)"
-    RMOUT=$(aws s3 rm "s3://$BUCKET" --recursive 2>&1) || fail "emptying bucket $BUCKET failed; AWS said: $RMOUT"
-    DELETED=$(printf '%s\n' "$RMOUT" | grep -c '^delete: ' || true)
-    say "   AWS reported $DELETED delete(s); $NOBJ file(s) were counted before"
-    [ "$DELETED" = "$NOBJ" ] || fail "bucket $BUCKET: $DELETED delete(s) reported against $NOBJ file(s) counted before. The stack delete was not started."
-    LEFT=$(aws s3api list-objects-v2 --bucket "$BUCKET" --query 'length(Contents || `[]`)' --output text 2>"$WORK/left.err") ||
-      fail "could not read bucket $BUCKET after emptying it, so I cannot say it is empty; AWS said: $(cat "$WORK/left.err"). The stack delete was not started."
-    case "$LEFT" in None | "") LEFT=0 ;; esac
-    [ "$LEFT" = 0 ] || fail "bucket $BUCKET still holds $LEFT file(s) after the delete."
-    say "   read back: bucket $BUCKET holds 0 files"
-  fi
+  # 6e. the files of the two buckets a stack delete takes only once empty
+  empty_bucket() { # <bucket> <its logical id in lower case> <the files counted before>
+    local bucket=$1 kind=$2 counted=$3 out deleted left
+    case "$bucket" in "$ENVNAME-$kind"-*) ;; *) fail "bucket name '$bucket' lost its $ENVNAME prefix; not emptied." ;; esac
+    say "-- 6e. empty bucket $bucket (the bucket itself goes with the stack)"
+    out=$(aws s3 rm "s3://$bucket" --recursive 2>&1) || fail "emptying bucket $bucket failed; AWS said: $out"
+    deleted=$(printf '%s\n' "$out" | grep -c '^delete: ' || true)
+    say "   AWS reported $deleted delete(s); $counted file(s) were counted before"
+    [ "$deleted" = "$counted" ] || fail "bucket $bucket: $deleted delete(s) reported against $counted file(s) counted before. The stack delete was not started."
+    left=$(aws s3api list-objects-v2 --bucket "$bucket" --query 'length(Contents || `[]`)' --output text 2>"$WORK/left.err") ||
+      fail "could not read bucket $bucket after emptying it, so I cannot say it is empty; AWS said: $(cat "$WORK/left.err"). The stack delete was not started."
+    case "$left" in None | "") left=0 ;; esac
+    [ "$left" = 0 ] || fail "bucket $bucket still holds $left file(s) after the delete."
+    say "   read back: bucket $bucket holds 0 files"
+  }
+  [ -z "$BUCKET" ] || empty_bucket "$BUCKET" uibucket "$NOBJ"
+  [ -z "$ORIGB" ] || empty_bucket "$ORIGB" originsbucket "$NORIG"
 
   # 6e2. the copy bucket: kept by a stack delete (Retain), so its files and then the bucket go here
   if [ -n "$COPYB" ]; then
@@ -593,6 +622,7 @@ else
   fi
   [ -z "$VOL" ] || gone "disk $VOL" aws ec2 describe-volumes --volume-ids "$VOL"
   [ -z "$BUCKET" ] || gone "bucket $BUCKET" aws s3api head-bucket --bucket "$BUCKET"
+  [ -z "$ORIGB" ] || gone "bucket $ORIGB" aws s3api head-bucket --bucket "$ORIGB"
   [ -z "$COPYB" ] || gone "bucket $COPYB" aws s3api head-bucket --bucket "$COPYB"
   [ -z "$RECVOL" ] || gone "disk $RECVOL" aws ec2 describe-volumes --volume-ids "$RECVOL"
   for logical in Distribution Bff Api UiAccess UiRewrite BffRole DeployRole BoxGroup BffGroup Subnet; do
@@ -629,7 +659,7 @@ else
   esac
   say "== verdict: $ENVNAME is destroyed${OFF_LIST:+, $OFF_LIST $OFF_VERB off}${STAYS:+, $STAYS}"
   say "== CLOSING, in plain words:"
-  say "   Gone: the box and its root disk, the copy bucket and its files, the records disk (its snapshot stays: ${RSNAPS:-none, the stack had no records disk}), the UI bucket and its files, the function, the API, the CloudFront distribution, the deploy role and the function's role, the security groups, $ENVNAME's subnet, and the two log groups. Each was read back as gone above."
+  say "   Gone: the box and its root disk, the copy bucket and its files, the records disk (its snapshot stays: ${RSNAPS:-none, the stack had no records disk}), the UI bucket and its files, the origins list's bucket where there was one, the function, the API, the CloudFront distribution, the deploy role and the function's role, the security groups, $ENVNAME's subnet, and the two log groups. Each was read back as gone above."
 fi
 say "   What remains in the account: the network stack $NETWORK_STACK and GitHub's provider stack $GITHUB_STACK (shared, not $ENVNAME's), and any other stack in the list near the top. If you set RIDGE_KEEP_DISK_SNAPSHOT=1, one snapshot of the old disk remains and costs a few cents a month${SNAP:+ (it is $SNAP)}. On GitHub: the environment $ENVNAME and its secret remain, and no workflow file was deleted."
 if [ -n "${RSNAPS:-}" ]; then

@@ -8,7 +8,7 @@ export const ORIGINS_KEY = 'origins';
 /** How long the list read is used before it is read again, a read that failed too. */
 export const ORIGINS_FRESH_MS = 60_000;
 /** The read's own bound, inside the call's budget. */
-export const ORIGINS_READ_MS = 1_500;
+const ORIGINS_READ_MS = 1_500;
 /** How long a browser may keep the answer to its question before a call. */
 const PREFLIGHT_SECONDS = 7_200;
 /** One exact `https://` address as a browser writes its origin: no path, no pattern, lower case. */

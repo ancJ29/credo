@@ -50,7 +50,7 @@ async function setUp(extra: Record<string, string> = { ORIGINS_BUCKET: 'list', .
     logger: { level: 'warn', stream: { write: (line) => void lines.push(line) } },
     deadline: {
       fetch: async (input, init) => {
-        const url = String(input);
+        const url = input as string;
         if (!url.includes('.amazonaws.com')) return fetch(input, init);
         reads.push({ url, headers: init?.headers as Record<string, string> });
         return bucket.file();

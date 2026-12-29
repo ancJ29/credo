@@ -346,7 +346,10 @@ tojson "$OPS_DIR/env.yml" >"$WORK/env-full.json"
 # env.json is the home box's template: the loop that adds boxes (Fn::ForEach, a key of Resources and one of Outputs whose
 # value is a list, not a resource) is taken out, so every guard below reads what it read before; the loop has its own
 # section (cases 12 and 13 of docs/plans/2026-11-11-pooled-shape.md), which reads env-full.json.
-jq 'del(.Resources["Fn::ForEach::Boxes"], .Outputs["Fn::ForEach::BoxOutputs"])' "$WORK/env-full.json" >"$WORK/env.json"
+# An origin that a condition of the stack picks (the screens' host, ScreensHost) reads as its empty value picks it, the
+# bucket: env.json is the template as a stack that names no host has it; the condition itself has its own guard below.
+jq 'del(.Resources["Fn::ForEach::Boxes"], .Outputs["Fn::ForEach::BoxOutputs"])
+  | .Resources.Distribution.Properties.DistributionConfig.Origins |= map(if has("Fn::If") then .["Fn::If"][2] else . end)' "$WORK/env-full.json" >"$WORK/env.json"
 check "the template reads as JSON, its tags in long form" '{"Ref":"Subnet"} {"Fn::GetAtt":["Box","PrivateIp"]}' \
   "$(jq -c '.Resources.Box.Properties.NetworkInterfaces[0].SubnetId, .Outputs.BoxAddress.Value' "$WORK/env.json" | tr '\n' ' ' | sed 's/ $//')"
 # the API stage's access log (plan 2026-11-08-access-log, step 1): the stage sends one JSON line a call to this
@@ -372,9 +375,9 @@ must() { jq -e "$3" "$1" >/dev/null || die "$2"; }
 # two ports, one rule each, and nothing but ssh from the endpoint's group besides.
 bff_network_guard() {
   must "$1" "BffGroup does not send to c-storage's port and the activity log's writing port on the box's group alone" \
-    '.Resources.BffGroup.Properties.SecurityGroupEgress == [{"IpProtocol":"tcp","FromPort":{"Ref":"BoxPort"},"ToPort":{"Ref":"BoxPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}},{"IpProtocol":"tcp","FromPort":{"Ref":"AuditPort"},"ToPort":{"Ref":"AuditPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}}]'
-  must "$1" "the back end's role holds an S3 right" \
-    '[.Resources.BffRole.Properties.Policies[].PolicyDocument.Statement[] | .Action | tostring | select(test("s3:"))] == []'
+    '.Resources.BffGroup.Properties.SecurityGroupEgress == [{"IpProtocol":"tcp","FromPort":{"Ref":"BoxPort"},"ToPort":{"Ref":"BoxPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}},{"IpProtocol":"tcp","FromPort":{"Ref":"AuditPort"},"ToPort":{"Ref":"AuditPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}},{"IpProtocol":"tcp","FromPort":443,"ToPort":443,"CidrIp":"0.0.0.0/0","Description":"https to S3, the only route out"}]'
+  must "$1" "the back end's role holds an S3 right beside reading the origins list" \
+    "[.Resources.BffRole.Properties.Policies[].PolicyDocument.Statement[] | select(.Action | tostring | test(\"s3:\"))] == [{\"Sid\":\"ReadOriginsList\",\"Effect\":\"Allow\",\"Action\":\"s3:GetObject\",\"Resource\":{\"Fn::Sub\":\"\${OriginsBucket.Arn}/$ORIGINS_KEY\"}}]"
   must "$1" "BffGroup admits traffic in" '.Resources.BffGroup.Properties.SecurityGroupIngress == null'
   must "$1" "the function is not in ridge's subnet under BffGroup alone" \
     '.Resources.Bff.Properties.VpcConfig == {"SubnetIds":[{"Ref":"Subnet"}],"SecurityGroupIds":[{"Fn::GetAtt":["BffGroup","GroupId"]}]}'
@@ -803,6 +806,39 @@ refuses "  a certificate parameter that takes any Region is refused" "us-east-1"
   domain_guard "$(mut '.Parameters.CertificateArn.AllowedPattern = "^.*$"')"
 refuses "  the rule that sets the two together, removed, is refused" "by a rule" \
   domain_guard "$(mut 'del(.Rules)')"
+
+echo "== the origins list and the screens' host in the template (docs/partners: who may call the back end; ops/origins.sh)"
+# The list's bucket is private, encrypted, unversioned (destroy.sh empties it), with no policy of its own, and goes with
+# the stack; the object the role reads, the one origins.sh writes and the one the back end asks for have one name.
+# shellcheck disable=SC2016 # jq programs, in single quotes
+origins_guard() {
+  must "$1" "OriginsBucket does not block all public access" \
+    '.Resources.OriginsBucket.Properties.PublicAccessBlockConfiguration == {"BlockPublicAcls":true,"BlockPublicPolicy":true,"IgnorePublicAcls":true,"RestrictPublicBuckets":true}'
+  must "$1" "OriginsBucket is versioned, a website, kept on a stack delete, or not encrypted" \
+    '.Resources.OriginsBucket | (.Properties | (has("VersioningConfiguration") or has("WebsiteConfiguration")) | not) and (has("DeletionPolicy") | not) and (.Properties.BucketEncryption.ServerSideEncryptionConfiguration | length == 1)'
+  must "$1" "OriginsBucket has a policy" \
+    '[.Resources[] | select(.Type == "AWS::S3::BucketPolicy") | .Properties.Bucket | tostring | select(contains("OriginsBucket"))] == []'
+  must "$1" "the deploy role names the origins list's bucket" '.Resources.DeployRole | tostring | contains("OriginsBucket") | not'
+  must "$1" "the stack does not name the bucket in its outputs" '.Outputs.OriginsBucketName.Value == {"Ref":"OriginsBucket"}'
+}
+# shellcheck disable=SC2016 # jq programs, in single quotes
+screens_host_guard() { # <env-full.json, or a copy of it>
+  must "$1" "ScreensHost is not a string parameter, empty by default" '.Parameters.ScreensHost | .Type == "String" and .Default == ""'
+  must "$1" "the screens' origin is not the host where one is named and the bucket, as before, where none is" \
+    '.Conditions.HasScreensHost == {"Fn::Not":[{"Fn::Equals":[{"Ref":"ScreensHost"},""]}]} and (.Resources.Distribution.Properties.DistributionConfig.Origins[0]["Fn::If"] | .[0] == "HasScreensHost" and .[1] == {"Id":"ui","DomainName":{"Ref":"ScreensHost"},"CustomOriginConfig":{"OriginProtocolPolicy":"https-only","OriginSSLProtocols":["TLSv1.2"]}} and .[2] == {"Id":"ui","DomainName":{"Fn::GetAtt":["UiBucket","RegionalDomainName"]},"OriginAccessControlId":{"Fn::GetAtt":["UiAccess","Id"]},"S3OriginConfig":{"OriginAccessIdentity":""}})'
+}
+passes "the origins list's bucket is private, unversioned and the back end's to read alone" origins_guard "$WORK/env.json"
+refuses "  a versioned bucket is refused" "is versioned" origins_guard "$(mut '.Resources.OriginsBucket.Properties.VersioningConfiguration = {"Status":"Enabled"}')"
+refuses "  a public bucket is refused" "block all public access" \
+  origins_guard "$(mut '.Resources.OriginsBucket.Properties.PublicAccessBlockConfiguration.BlockPublicPolicy = false')"
+# shellcheck disable=SC2016 # the template's ${OriginsBucket.Arn}, in single quotes
+refuses "  a deploy role that writes the list is refused" "names the origins list" \
+  origins_guard "$(mut '.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement += [{"Effect":"Allow","Action":"s3:PutObject","Resource":{"Fn::Sub":"${OriginsBucket.Arn}/origins"}}]')"
+passes "the screens' host changes the distribution only where one is named" screens_host_guard "$WORK/env-full.json"
+jq -c '.Parameters.ScreensHost.Default = "site.example.test"' "$WORK/env-full.json" >"$WORK/env-host.json"
+refuses "  a host by default is refused" "empty by default" screens_host_guard "$WORK/env-host.json"
+check "the back end asks for the object lib.sh writes" 1 \
+  "$(grep -cxF "export const ORIGINS_KEY = '$ORIGINS_KEY';" "$REPO_DIR/bff/src/origins.ts" || true)"
 
 echo "== the update on ridge adds layer four and modifies the deploy role in place (a change set as describe-change-set shows it)"
 # adds_and_one_modify <change set> <template json>: dies unless the recorded change set adds exactly layer
@@ -3618,6 +3654,7 @@ case "$*" in
       layer4=',{"OutputKey":"BffName","OutputValue":"ridge-bff"},{"OutputKey":"BffGroupId","OutputValue":"sg-0bff"},{"OutputKey":"SubnetId","OutputValue":"subnet-test"},{"OutputKey":"UiBucketName","OutputValue":"ui-test-bucket"},{"OutputKey":"AppAddress","OutputValue":"'"$FAKE_APP"'"},{"OutputKey":"ApiAddress","OutputValue":"'"$FAKE_API"'"}'
       [ -n "${FAKE_DISTID_NONE:-}" ] || layer4="$layer4"',{"OutputKey":"DistributionId","OutputValue":"E1TESTDIST"}'
     fi
+    [ -z "${FAKE_ORIGINS:-}" ] || layer4="$layer4"',{"OutputKey":"OriginsBucketName","OutputValue":"ridge-originsbucket-abc"}'
     # a domain (FAKE_DOMAIN): the stack's output the company's own address is made from
     [ -z "${FAKE_DOMAIN:-}" ] || layer4="$layer4"',{"OutputKey":"Domain","OutputValue":"ridge.example.test"}'
     # a box added to the home box (FAKE_BOX2): its id, address and records disk, as the loop's outputs name them
@@ -4070,6 +4107,18 @@ check "  two rules when no log port is asked for are refused" no \
   "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" '[]' sg-box "$BOX_PORT")"
 check "  an ingress rule beside the two is refused" no \
   "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" "$(rules "$(tcp 443 "$none" sg-bff)")" sg-box "$BOX_PORT" "$AUDIT_PORT")"
+
+# with the origins list's bucket the group also sends https out, and only that
+list_https=$(tcp 443 '[{"CidrIp":"0.0.0.0/0","Description":"https to S3, the only route out"}]')
+check "with the list's bucket the group sends to the two ports and https out" yes \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$list_https")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT" a-bucket)"
+check "  without the https rule it reads red" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT" a-bucket)"
+check "  and https to a group or a narrower range is not that rule" "no no" \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 443 "$none" sg-box)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT" a-bucket) $(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 443 '[{"CidrIp":"10.0.0.0/8"}]')")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT" a-bucket)"
+check "the function is told of the list's bucket only where the stack holds one, its names sorted" \
+  "$BFF_ENV_NAMES_PHOTOS|APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,ENV_NAME,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,ORIGINS_BUCKET,PHOTO_STORE_KEY_ID,PHOTO_STORE_KEY_SECRET,PHOTO_STORE_URL,SERVICE_ACCESS_KEY,SERVICE_CODE,STORAGE_BOXES" \
+  "$(function_env_wanted '' '')|$(function_env_wanted b2 a-bucket)"
 
 # The function as BFF_FN_QUERY reads it: the names of its variables, and the two non-secret values; never a key's value.
 fn='{"VpcConfig":{"SubnetIds":["subnet-test"],"SecurityGroupIds":["sg-bff"]},"Description":"abc","Names":["C_STORAGE_URL","INTERNAL_ACCESS_KEY","SERVICE_CODE","SERVICE_ACCESS_KEY","APP_ORIGIN","FRONT_DOOR_KEYS","AUDIT_URL","AUDIT_KEY","BODY_ENCODING","ENV_NAME"],"AppOrigin":"https://app.example.test","Url":"u","BodyEncoding":"off"}'
@@ -4995,6 +5044,11 @@ check "a production page with no head, which cannot carry the meta, is refused b
   "$RC $(grep -c 'index.html could not be written for body encoding on' "$S/out" || true) $(aws_calls 'lambda update-function') $(file_state "$S/code.zip")"
 
 # case 15 of docs/plans/2026-11-11-pooled-shape.md: a stack that holds a box beside the home box
+e2e_fresh app-origins
+GITHUB_ACTIONS=true FAKE_ORIGINS=1 e2e_run app.sh ridge
+check "app.sh tells the function of the origins list's bucket where the stack holds one" "0 ridge-originsbucket-abc" \
+  "$RC $(jq -r .Variables.ORIGINS_BUCKET "$S/envfile.seen")"
+
 echo "== ops/app.sh with a box added: the back end is handed every box, and a box that does not answer stops the run before any setting (case 15)"
 export FAKE_BOX2=1
 e2e_fresh app-box2
@@ -6476,6 +6530,67 @@ check "  and two of them are too" 2 "$RC"
 rc=0
 (cd "$E2E/stackrepo" && PATH="$E2E/stackbin:$PATH" bash ops/stack.sh network --night on) >/dev/null 2>&1 </dev/null || rc=$?
 check "  --night on a network stack is a usage error too" 2 "$rc"
+# --screens-host <host>|none: the stack's ScreensHost; without the flag the stack keeps its own
+host_param() { jq -c '[.[] | select(.ParameterKey == "ScreensHost")]' "$S/params.json"; }
+stack_run stack-host-none --plan
+check "without --screens-host a stack made before the parameter is passed none" '[]' "$(host_param)"
+FAKE_STACK_EXTRA=',{"ParameterKey":"ScreensHost","ParameterValue":"site.example.test"}' stack_run stack-host-keeps --plan
+check "  and a stack that holds a host keeps it" '[{"ParameterKey":"ScreensHost","UsePreviousValue":true}]' "$(host_param)"
+stack_run stack-host-set --plan --screens-host site.example.test
+check "  --screens-host passes the host" '[{"ParameterKey":"ScreensHost","ParameterValue":"site.example.test"}]' "$(host_param)"
+FAKE_STACK_EXTRA=',{"ParameterKey":"ScreensHost","ParameterValue":"site.example.test"}' stack_run stack-host-off --plan --screens-host none
+check "  --screens-host none empties it" '[{"ParameterKey":"ScreensHost","ParameterValue":""}]' "$(host_param)"
+for bad in '' 'https://site.example.test' 'site' 'SITE.example.test'; do
+  stack_run stack-host-bad --plan --screens-host "$bad"
+  check "  --screens-host '$bad' is a usage error before any aws call" "2 gone" "$RC $(file_state "$S/aws.calls")"
+done
+
+echo "== ops/origins.sh run whole, on a stand-in bucket (who may call the back end: one exact https:// address a line)"
+mkdir -p "$E2E/originsbin"
+cat >"$E2E/originsbin/aws" <<'STANDIN'
+#!/bin/bash
+echo "aws $*" >>"${FAKE_STATE:?}/aws.calls"
+case "$*" in
+  *"describe-stacks"*) echo '{"Stacks":[{"StackName":"ridge","StackStatus":"UPDATE_COMPLETE","Outputs":[{"OutputKey":"OriginsBucketName","OutputValue":"ridge-originsbucket-abc"}]}]}' ;;
+  *"s3api list-objects-v2"*) [ -z "${FAKE_LIST_FAIL:-}" ] || exit 254; if [ -f "$FAKE_STATE/origins" ]; then echo origins; else echo None; fi ;;
+  *"s3 cp s3://ridge-originsbucket-abc/origins "*) cp "$FAKE_STATE/origins" "$4" ;;
+  *"s3 cp "*" s3://ridge-originsbucket-abc/origins "*) cp "$3" "$FAKE_STATE/origins" ;;
+  *) echo "stand-in aws: unknown: $*" >&2; exit 1 ;;
+esac
+STANDIN
+chmod +x "$E2E/originsbin/aws"
+origins_run() { # <args...>: in the state folder and logs of the case in hand
+  RC=0
+  (cd "$E2E/stackrepo" && PATH="$E2E/originsbin:$PATH" bash ops/origins.sh "$@") >"$S/out" 2>&1 </dev/null || RC=$?
+}
+e2e_fresh origins
+origins_run ridge
+check "origins.sh shows an empty bucket as the own names alone" "0 1" "$RC $(grep -c "own names alone" "$S/out" || true)"
+origins_run ridge --add https://review--site.netlify.app
+check "  --add writes the address and prints the list before and after" "0 https://review--site.netlify.app 1 1" \
+  "$RC $(cat "$S/origins") $(grep -c '^the list before:$' "$S/out" || true) $(grep -c '^the list after:$' "$S/out" || true)"
+origins_run ridge --add https://review--site.netlify.app
+check "  an address already there is not written again" "0 1" "$RC $(grep -c 'already in the list' "$S/out" || true)"
+origins_run ridge --add https://second.example.test:8443
+check "  a second address is a second line" "0 https://review--site.netlify.app,https://second.example.test:8443," "$RC $(tr '\n' ',' <"$S/origins")"
+origins_run ridge --remove https://review--site.netlify.app
+check "  --remove takes one line out" "0 https://second.example.test:8443," "$RC $(tr '\n' ',' <"$S/origins")"
+origins_run ridge --remove https://review--site.netlify.app
+check "  an address not in the list is refused" "1 https://second.example.test:8443," "$RC $(tr '\n' ',' <"$S/origins")"
+origins_run ridge --remove https://second.example.test:8443
+check "  the last address out leaves an empty list" "0 0" "$RC $(wc -c <"$S/origins" | tr -d ' ')"
+for bad in http://a.example.test https://a.example.test/ https://a.example.test/x 'https://*.example.test' https://A.example.test https://a.example.test:443 'https://a.example.test https://b.example.test' a.example.test ''; do
+  e2e_fresh origins-bad
+  origins_run ridge --add "$bad"
+  check "  --add '$bad' is refused before any aws call" "1 gone" "$RC $(file_state "$S/aws.calls")"
+done
+e2e_fresh origins-listfail
+FAKE_LIST_FAIL=1 origins_run ridge --add https://a.example.test
+check "  a listing that fails writes nothing" "1 gone" "$RC $(file_state "$S/origins")"
+e2e_fresh origins-usage
+origins_run ridge --add
+check "  --add with no address is a usage error" 2 "$RC"
+
 # a template body over CloudFormation's 51,200 bytes is refused by name before any change set (the stand-in's origin/main holds one padded past it)
 OVER_REMOTE=$E2E/github.com/test-owner/test-repo.git
 OVER_BASE=$(git -C "$OVER_REMOTE" rev-parse main)
@@ -7906,7 +8021,7 @@ git -C "$CYC/repo" push -q origin HEAD:refs/heads/main
 git init -q --bare "$E2E/github.com/test-owner/cycle-repo2.git"
 cp -R "$CYC/repo" "$CYC/repo2"
 rm -rf "$CYC/repo2/.git"
-sed -i.bak 's/^DESTROY_BY_HAND="Box CopyBucket RecordsVolume UiBucket"$/DESTROY_BY_HAND="Box UiBucket CopyBucket RecordsVolume Archive"/' "$CYC/repo2/ops/lib.sh"
+sed -i.bak 's/^DESTROY_BY_HAND="Box CopyBucket OriginsBucket RecordsVolume UiBucket"$/DESTROY_BY_HAND="Box UiBucket CopyBucket OriginsBucket RecordsVolume Archive"/' "$CYC/repo2/ops/lib.sh"
 rm -f "$CYC/repo2/ops/lib.sh.bak"
 git -C "$CYC/repo2" init -q
 git -C "$CYC/repo2" remote add origin "$E2E/github.com/test-owner/cycle-repo2.git"
@@ -7962,6 +8077,8 @@ case "$*" in
   *"describe-snapshots"*"volume-id,Values=vol-0rec"*) echo 0 ;;
   *"ec2 describe-volumes --volume-ids vol-0rec"*) if [ -e "$FAKE_STATE/stack.gone" ]; then echo "An error occurred (InvalidVolume.NotFound)" >&2; exit 254; fi; cat "$FX/recvol.json" ;;
   *"s3api head-bucket"*"ridge-copybucket-xyz"*) [ ! -e "$FAKE_STATE/copy.gone" ] || gone ;;
+  *"s3api list-objects-v2"*"ridge-originsbucket-abc"*) if [ -e "$FAKE_STATE/origins.rm.done" ]; then echo 0; else echo 1; fi ;;
+  *"s3 rm"*"ridge-originsbucket-abc"*) touch "$FAKE_STATE/origins.rm.done"; echo 'delete: s3://ridge-originsbucket-abc/origins' ;;
   *"s3api list-objects-v2"*"ridge-copybucket-xyz"*) if [ -e "$FAKE_STATE/copy.rm.done" ]; then echo 0; else echo 2; fi ;;
   *"s3 rm"*"ridge-copybucket-xyz"*) touch "$FAKE_STATE/copy.rm.done"; printf 'delete: s3://ridge-copybucket-xyz/Box/records/%s\n' 1 2 ;;
   *"s3api delete-bucket"*"ridge-copybucket-xyz"*) touch "$FAKE_STATE/copy.gone" ;;
@@ -8203,7 +8320,7 @@ unlisted_keepers() {
     | .key | select(. as $k | ($list | split(" ") | index($k)) == null)' "$1" | tr '\n' ' ' | sed 's/ $//'
 }
 BY_HAND_LIST=$DESTROY_BY_HAND
-check "14: the template's keepers read as JSON are the box, the copy bucket, the records disk and the UI bucket (so the list below is read from something)" "Box CopyBucket RecordsVolume UiBucket" "$(unlisted_keepers "$WORK/env.json" "")"
+check "14: the template's keepers read as JSON are the box, the copy bucket, the records disk, the origins list's bucket and the UI bucket (so the list below is read from something)" "Box CopyBucket RecordsVolume OriginsBucket UiBucket" "$(unlisted_keepers "$WORK/env.json" "")"
 check "  every env.yml resource a stack delete keeps, and every bucket, is in the destroy's list" "" "$(unlisted_keepers "$WORK/env.json" "$BY_HAND_LIST")"
 jq '.Resources.ArchiveBucket = {Type: "AWS::S3::Bucket", DeletionPolicy: "Retain"} | .Resources.ArchiveVolume = {Type: "AWS::EC2::Volume", DeletionPolicy: "Snapshot"}' "$WORK/env.json" >"$WORK/env-more.json"
 check "  and a template with one more retained bucket and one more snapshotted volume added names both" "ArchiveBucket ArchiveVolume" "$(unlisted_keepers "$WORK/env-more.json" "$BY_HAND_LIST")"
@@ -8223,6 +8340,12 @@ check "  the copy bucket's two deletes were counted against its two files, and i
   "$(grep -c '^   AWS reported 2 delete(s); 2 file(s) were counted before$' "$S/out" || true) $(grep -c '^   read back: bucket ridge-copybucket-xyz is gone$' "$S/out" || true)"
 check "  and the words no longer say the records are one file on the root disk with no copy" "0 0" \
   "$(grep -c 'one SQLite file on the box.s root disk' "$S/out" || true) $(grep -c 'holds no backup and no copy job' "$S/out" || true)"
+FXO=$CYC/fx-origins
+cp -R "$FX" "$FXO"
+jq -c '.StackResourceSummaries += [{ResourceType: "AWS::S3::Bucket", LogicalResourceId: "OriginsBucket", PhysicalResourceId: "ridge-originsbucket-abc", ResourceStatus: "CREATE_COMPLETE"}]' "$FX/res.json" >"$FXO/res.json"
+CASE_FX=$FXO cycle_case destroy-origins active ridge destroy.sh ridge
+check "8c: a ridge that holds the origins list: its file is deleted before the stack, and the bucket read back as gone" "0 s3 rm,s3 rm,cloudformation delete-stack, 1" \
+  "$RC $(grep -oE -e 's3 rm|cloudformation delete-stack' "$S/aws.calls" | tr '\n' ',') $(grep -c '^   read back: bucket ridge-originsbucket-abc is gone$' "$S/out" | sed 's/^2$/1/' || true)"
 FXD=$CYC/fx-disks
 cp -R "$FXC" "$FXD"
 jq -c '.Reservations[0].Instances[0].BlockDeviceMappings += [{DeviceName: "/dev/sdg", Ebs: {VolumeId: "vol-0stray", DeleteOnTermination: false}}]' "$FXC/box.json" >"$FXD/box.json"

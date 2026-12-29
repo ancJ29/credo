@@ -243,7 +243,7 @@ DEPLOY_ENVS="ridge fjord"
 # cannot empty (a bucket), this list's one home. ops/destroy.sh deletes each by hand, and stops before its
 # prompt on an id none of its steps deletes; ops/test.sh row 14 compares the list with env.yml.
 # shellcheck disable=SC2034 # read by destroy.sh and test.sh
-DESTROY_BY_HAND="Box CopyBucket RecordsVolume UiBucket"
+DESTROY_BY_HAND="Box CopyBucket OriginsBucket RecordsVolume UiBucket"
 # WANT_BRUNO: the Bruno CLI version ops/check.sh runs and ops/remake.sh refuses to start without, one home; the
 # GitHub jobs' lock (ops/bruno) names it too, held by test.sh.
 # shellcheck disable=SC2034 # read by check.sh, remake.sh and test.sh
@@ -462,7 +462,7 @@ stack_load() {
 
 # OUTPUTS_PRINTED: the outputs that carry no secret and are read in the human's log. Any other
 # output (a new one included) prints "(not printed)" until it is named here.
-OUTPUTS_PRINTED='["Env","Repository","BoxId","BoxGroupId","SubnetId","SubnetCidr","Zone","VpcId","VpcCidr","RoutesId","EndpointId","EndpointGroupId","ProviderArn","BffName","BffGroupId","UiBucketName","AppAddress","Domain","DistributionName"]'
+OUTPUTS_PRINTED='["Env","Repository","BoxId","BoxGroupId","SubnetId","SubnetCidr","Zone","VpcId","VpcCidr","RoutesId","EndpointId","EndpointGroupId","ProviderArn","BffName","BffGroupId","UiBucketName","OriginsBucketName","AppAddress","Domain","DistributionName"]'
 
 # outputs_print: the stack's outputs from STACK_JSON, one line each. An output prints its value only
 # when it is named in OUTPUTS_PRINTED and holds no masked line (SECRETS); the secrets go to jq in its
@@ -1763,6 +1763,11 @@ BFF_NAME=''
 BFF_GROUP=''
 SUBNET_ID=''
 UI_BUCKET=''
+# The bucket of the origins list, empty on a stack made before it: the function is then told of none.
+ORIGINS_BUCKET=''
+# The list's one object in it (bff/src/origins.ts reads it, env.yml lets the function read it).
+# shellcheck disable=SC2034 # read by origins.sh and test.sh
+ORIGINS_KEY=origins
 APP_ADDRESS=''
 API_ADDRESS=''
 DISTRIBUTION_ID=''
@@ -1775,6 +1780,7 @@ app_load() {
   BFF_GROUP=$(out BffGroupId)
   SUBNET_ID=$(out SubnetId)
   UI_BUCKET=$(out UiBucketName)
+  ORIGINS_BUCKET=$(out OriginsBucketName)
   APP_ADDRESS=$(out AppAddress)
   API_ADDRESS=$(out ApiAddress)
   # The domain (an output only where the stack names one) and CloudFront's own name: neither is printed
@@ -1948,11 +1954,12 @@ bff_settings_set() {
   [[ $ENVNAME =~ ^[a-z][a-z0-9-]{0,30}$ ]] || die "ENV_NAME must be a lowercase word of at most 31 letters, digits and hyphens, not '$ENVNAME'"
   (
     umask 077
-    # STORAGE_BOXES goes in only when the stack holds boxes beyond the home box (other_boxes_read made it); without
-    # them the environment is the ten variables it always was.
-    STORAGE_BOXES=${STORAGE_BOXES_JSON:-} INTERNAL_ACCESS_KEY=$INTERNAL_KEY SERVICE_CODE=$SERVICE_CODE SERVICE_ACCESS_KEY=$SERVICE_ACCESS_KEY C_STORAGE_URL=http://$BOX_LISTEN_ADDR:$BOX_PORT APP_ORIGIN=${APP_ADDRESS%/} FRONT_DOOR_KEYS=$1 AUDIT_URL=$AUDIT_URL AUDIT_KEY=$AUDIT_KEY BODY_ENCODING=$encoding ENV_NAME=$ENVNAME \
+    # STORAGE_BOXES goes in only when the stack holds boxes beyond the home box (other_boxes_read made it), and
+    # ORIGINS_BUCKET only when the stack holds the list's bucket (app_load); without them the environment is the ten
+    # variables it always was.
+    ORIGINS_BUCKET=${ORIGINS_BUCKET:-} STORAGE_BOXES=${STORAGE_BOXES_JSON:-} INTERNAL_ACCESS_KEY=$INTERNAL_KEY SERVICE_CODE=$SERVICE_CODE SERVICE_ACCESS_KEY=$SERVICE_ACCESS_KEY C_STORAGE_URL=http://$BOX_LISTEN_ADDR:$BOX_PORT APP_ORIGIN=${APP_ADDRESS%/} FRONT_DOOR_KEYS=$1 AUDIT_URL=$AUDIT_URL AUDIT_KEY=$AUDIT_KEY BODY_ENCODING=$encoding ENV_NAME=$ENVNAME \
       PHOTO_STORE_URL=${PHOTO_STORE_URL:-} PHOTO_STORE_KEY_ID=${PHOTO_STORE_KEY_ID:-} PHOTO_STORE_KEY_SECRET=${PHOTO_STORE_KEY_SECRET:-} \
-      jq -n '{Variables: ({C_STORAGE_URL: env.C_STORAGE_URL, INTERNAL_ACCESS_KEY: env.INTERNAL_ACCESS_KEY, SERVICE_CODE: env.SERVICE_CODE, SERVICE_ACCESS_KEY: env.SERVICE_ACCESS_KEY, APP_ORIGIN: env.APP_ORIGIN, FRONT_DOOR_KEYS: env.FRONT_DOOR_KEYS, AUDIT_URL: env.AUDIT_URL, AUDIT_KEY: env.AUDIT_KEY, BODY_ENCODING: env.BODY_ENCODING, ENV_NAME: env.ENV_NAME} + (if env.STORAGE_BOXES != "" then {STORAGE_BOXES: env.STORAGE_BOXES} else {} end) + (if env.PHOTO_STORE_URL != "" then {PHOTO_STORE_URL: env.PHOTO_STORE_URL, PHOTO_STORE_KEY_ID: env.PHOTO_STORE_KEY_ID, PHOTO_STORE_KEY_SECRET: env.PHOTO_STORE_KEY_SECRET} else {} end))}' \
+      jq -n '{Variables: ({C_STORAGE_URL: env.C_STORAGE_URL, INTERNAL_ACCESS_KEY: env.INTERNAL_ACCESS_KEY, SERVICE_CODE: env.SERVICE_CODE, SERVICE_ACCESS_KEY: env.SERVICE_ACCESS_KEY, APP_ORIGIN: env.APP_ORIGIN, FRONT_DOOR_KEYS: env.FRONT_DOOR_KEYS, AUDIT_URL: env.AUDIT_URL, AUDIT_KEY: env.AUDIT_KEY, BODY_ENCODING: env.BODY_ENCODING, ENV_NAME: env.ENV_NAME} + (if env.ORIGINS_BUCKET != "" then {ORIGINS_BUCKET: env.ORIGINS_BUCKET} else {} end) + (if env.STORAGE_BOXES != "" then {STORAGE_BOXES: env.STORAGE_BOXES} else {} end) + (if env.PHOTO_STORE_URL != "" then {PHOTO_STORE_URL: env.PHOTO_STORE_URL, PHOTO_STORE_KEY_ID: env.PHOTO_STORE_KEY_ID, PHOTO_STORE_KEY_SECRET: env.PHOTO_STORE_KEY_SECRET} else {} end))}' \
       >"$WORK/bff-env.json"
   )
   aws lambda update-function-configuration --function-name "$BFF_NAME" \
@@ -2018,16 +2025,21 @@ box_rules_verdict() {
 }
 
 # bff_rules_verdict <BffGroup's IpPermissionsEgress> <its IpPermissions> <the box group's id> <port> <the activity
-# log's writing port> → yes, or no: it sends to c-storage's port and to the activity log's port on the box's
-# group, each a single rule to the box's group alone, nothing else, and admits nothing. A group with the store's
-# rule alone reads red, and so does a call that names no log port.
+# log's writing port> [<the list's bucket>] → yes, or no: it sends to c-storage's port and to the activity log's
+# port on the box's group, each a single rule to the box's group alone, and, only where the stack holds the list's
+# bucket, https out (tcp 443 to 0.0.0.0/0, the way to S3); nothing else, and admits nothing. A group with the
+# store's rule alone reads red, and so does a call that names no log port.
 bff_rules_verdict() {
-  jq -r --argjson ingress "$2" --arg box "$3" --argjson port "$4" --argjson audit "${5:-null}" '
+  jq -r --argjson ingress "$2" --arg box "$3" --argjson port "$4" --argjson audit "${5:-null}" --arg list "${6:-}" '
     def one($p): .IpProtocol == "tcp" and .FromPort == $p and .ToPort == $p
        and (.IpRanges | length) == 0 and (.Ipv6Ranges | length) == 0 and (.PrefixListIds | length) == 0
        and (.UserIdGroupPairs | length) == 1 and .UserIdGroupPairs[0].GroupId == $box;
-    sort_by(.FromPort) as $r
-    | if $ingress == [] and $audit != null
+    def https: .IpProtocol == "tcp" and .FromPort == 443 and .ToPort == 443
+       and [.IpRanges[].CidrIp] == ["0.0.0.0/0"] and (.Ipv6Ranges | length) == 0 and (.PrefixListIds | length) == 0
+       and (.UserIdGroupPairs | length) == 0;
+    map(select(https)) as $out
+    | (map(select(https | not)) | sort_by(.FromPort)) as $r
+    | if $ingress == [] and $audit != null and ($out | length) == (if $list == "" then 0 else 1 end)
          and ($r | length) == 2 and ($r[0] | one([$port, $audit] | min)) and ($r[1] | one([$port, $audit] | max))
       then "yes" else "no" end' <<<"$1"
 }
@@ -2101,11 +2113,14 @@ BFF_ENV_NAMES=APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,ENV_NAM
 # no driver can deliver), so the ten alone are red
 # shellcheck disable=SC2034 # check.sh reads it
 BFF_ENV_NAMES_PHOTOS=APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,ENV_NAME,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,PHOTO_STORE_KEY_ID,PHOTO_STORE_KEY_SECRET,PHOTO_STORE_URL,SERVICE_ACCESS_KEY,SERVICE_CODE
-# function_env_wanted <the boxes added, as stack_boxes names them, one a line or none> → the names the function should hold:
-# BFF_ENV_NAMES_PHOTOS, and STORAGE_BOXES after them exactly when the stack names a box beyond the home one (app.sh writes it
+# function_env_wanted <the boxes added, as stack_boxes names them, one a line or none> [<the origins list's bucket>] → the
+# names the function should hold: BFF_ENV_NAMES_PHOTOS, ORIGINS_BUCKET where the stack holds the bucket, and STORAGE_BOXES exactly when the stack names a box beyond the home one (app.sh writes it
 # then, and only then), so a STORAGE_BOXES left behind after a box's removal is not what is wanted. Sorted, as function_env_names is.
 function_env_wanted() {
-  if [ -n "$1" ]; then printf '%s,STORAGE_BOXES\n' "$BFF_ENV_NAMES_PHOTOS"; else printf '%s\n' "$BFF_ENV_NAMES_PHOTOS"; fi
+  local names=$BFF_ENV_NAMES_PHOTOS
+  [ -z "${2:-}" ] || names=$names,ORIGINS_BUCKET
+  [ -z "$1" ] || names=$names,STORAGE_BOXES
+  tr ',' '\n' <<<"$names" | LC_ALL=C sort | paste -sd, -
 }
 # function_env_names <the function, read by BFF_FN_QUERY> → the names of its variables, sorted and
 # comma-joined; no value is in what it reads
