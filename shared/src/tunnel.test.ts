@@ -10,6 +10,7 @@ import {
   PLAIN_ROUTES,
   scramble,
   scrambleJson,
+  serverOriginSchema,
   toBase64,
   TUNNEL_TYPE,
   tunnelAnswerSchema,
@@ -240,5 +241,15 @@ describe('the tunnel’s envelopes', () => {
       expect(plain.has(patternOf(address) as never)).toBe(true);
     }
     expect(manifestAddress('an-phat')).toBe('/api/manifest/an-phat');
+  });
+});
+
+describe('a server’s address', () => {
+  it('is an https:// origin and nothing more', () => {
+    expect(serverOriginSchema.safeParse('https://app.example.test').success).toBe(true);
+    expect(serverOriginSchema.safeParse('https://app.example.test:8443').success).toBe(true);
+    for (const value of ['https://app.example.test/', 'http://app.example.test', 'nothing']) {
+      expect(serverOriginSchema.safeParse(value).success, value).toBe(false);
+    }
   });
 });
