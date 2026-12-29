@@ -4,6 +4,7 @@ import {
   customerChoices,
   customerKeyOf,
   driverChoices,
+  everyChoices,
   peopleChoices,
   WALK_IN,
 } from './listChoices';
@@ -30,6 +31,17 @@ describe('the choices a list draws from its records', () => {
       driverChoices(drivers, 'd-9', () => 'Chín').find(({ value }) => value === 'd-9'),
     ).toEqual({ value: 'd-9', label: 'Chín' });
     expect(driverChoices([], '')).toEqual([]);
+    const vietnamese = ['Em', 'Đào', 'Dung', 'Ân', 'An'].map((name) => ({ id: name, name }));
+    expect(driverChoices(vietnamese, '').map(({ label }) => label)).toEqual([
+      'An',
+      'Ân',
+      'Dung',
+      'Đào',
+      'Em',
+    ]);
+    // Digits are read one by one, not by their value.
+    const numbered = ['Xe 9', 'Xe 10'].map((name) => ({ id: name, name }));
+    expect(driverChoices(numbered, '').map(({ label }) => label)).toEqual(['Xe 10', 'Xe 9']);
   });
 
   it('name the customers the records name by name with “Khách lẻ” last where any is a walk-in buyer or it is chosen, and a chosen one none names as the drivers are', () => {
@@ -50,6 +62,22 @@ describe('the choices a list draws from its records', () => {
       { value: 'c-9', label: 'Chín' },
     ]);
     expect(customerChoices([named], one.id, 'Khách lẻ')).toHaveLength(1);
+  });
+});
+
+describe('everyone a drawer may offer', () => {
+  it('names a chosen driver who drives no more by the staff’s copy, and offers no one of a copy not held', () => {
+    const employee = { id: 'p-1', name: 'Chín', permissions: {} };
+    const staff = {
+      setup: { base: { permissions: {} }, departments: [], positions: [] },
+      people: [{ employee }],
+    } as unknown as Parameters<typeof everyChoices>[0]['staff'];
+    const asked = { customers: null, drivers: [], chosen: 'p-1', walkIn: 'Khách lẻ' };
+    expect(everyChoices({ ...asked, staff }).driver).toEqual([{ value: 'p-1', label: 'Chín' }]);
+    expect(everyChoices({ ...asked, staff: null })).toEqual({
+      driver: undefined,
+      customer: undefined,
+    });
   });
 });
 

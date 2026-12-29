@@ -171,7 +171,7 @@ describe('MoveRow, the page’s own presses', () => {
 
   const give = vi.fn();
   const confirm = vi.fn();
-  const cancel = vi.fn();
+  const spare = vi.fn();
   const onMove = vi.fn();
   const row = (props: Partial<React.ComponentProps<typeof MoveRow>> = {}) => (
     <MoveRow
@@ -189,31 +189,38 @@ describe('MoveRow, the page’s own presses', () => {
         { key: 'give', word: 'Giao đơn này', uiIcon: true, onPress: give },
         { key: 'again', word: 'Giao lại', colour: 'hue-3', onPress: vi.fn() },
       ]}
-      take={{ word: 'Hủy đơn', onPress: cancel }}
       busy={false}
       onMove={onMove}
       {...props}
     />
   );
 
-  it('draws in the plain row the moves and the take-away alone, never a main or a page’s press, on a phone as on a PC', async () => {
+  it('draws in the plain row the moves alone, never a main or a page’s press, on a phone as on a PC', async () => {
     atWidth('phone');
     draw(row({ main: { key: 'a', word: 'Chốt đơn' }, hint: 'A hint', says: <p>Said</p> }));
 
     const buttons = screen.getAllByRole('button');
-    expect(buttons.map((one) => one.textContent)).toEqual(['Bắt đầu giao', 'Hủy đơn']);
+    expect(buttons.map((one) => one.textContent)).toEqual(['Bắt đầu giao']);
     expect(buttons[0].getAttribute('data-look')).toBe('outline');
-    expect(buttons[1].getAttribute('data-colour')).toBe('danger');
-    expect(buttons[1].querySelector('svg')).not.toBeNull();
     expect(screen.getByText('A hint')).toBeTruthy();
     expect(screen.getByText('Said')).toBeTruthy();
     await userEvent.click(buttons[0]);
-    await userEvent.click(buttons[1]);
     expect(onMove).toHaveBeenCalledWith('b');
-    expect(cancel).toHaveBeenCalledOnce();
   });
 
-  it('arranged, on a PC: one line in the fixed order, the main step, the plain press, the moves, the coloured presses, the take-away', async () => {
+  it('plain and inline, joins the acts row it stands in with the moves alone', () => {
+    draw(row({ inline: true }));
+
+    const group = screen.getByRole('group', { name: 'Presses' });
+    expect(group.getAttribute('data-act')).toBe('through');
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((one) => one.textContent),
+    ).toEqual(['Bắt đầu giao']);
+  });
+
+  it('arranged, on a PC: one line in the fixed order, the main step, the plain press, the moves, the coloured presses', async () => {
     draw(row({ arranged: true, hint: 'A hint', says: <p>Said</p> }));
 
     const group = screen.getByRole('group', { name: 'Presses' });
@@ -221,7 +228,7 @@ describe('MoveRow, the page’s own presses', () => {
       within(group)
         .getAllByRole('button')
         .map((one) => one.textContent),
-    ).toEqual(['Xác nhận', 'Giao đơn này', 'Bắt đầu giao', 'Giao lại', 'Hủy đơn']);
+    ).toEqual(['Xác nhận', 'Giao đơn này', 'Bắt đầu giao', 'Giao lại']);
     expect(screen.getByRole('button', { name: 'Xác nhận' }).getAttribute('data-look')).toBe(
       'filled',
     );
@@ -236,10 +243,8 @@ describe('MoveRow, the page’s own presses', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Giao đơn này' }));
     await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu giao' }));
     await userEvent.click(screen.getByRole('button', { name: 'Giao lại' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Hủy đơn' }));
     expect(give).toHaveBeenCalledOnce();
     expect(onMove).toHaveBeenCalledWith('b');
-    expect(cancel).toHaveBeenCalledOnce();
   });
 
   it('arranged, with a main move given: it leads, and the marked act is drawn among the others', async () => {
@@ -251,7 +256,6 @@ describe('MoveRow, the page’s own presses', () => {
       'Bắt đầu giao',
       'Xác nhận',
       'Giao lại',
-      'Hủy đơn',
     ]);
     await userEvent.click(screen.getByRole('button', { name: 'Chốt đơn' }));
     expect(onMove).toHaveBeenCalledWith('a');
@@ -259,15 +263,19 @@ describe('MoveRow, the page’s own presses', () => {
 
   it('arranged, below 1200: the main beside the plain press, each as wide as its words, the rest in rows of two and a lone one the whole width', () => {
     atWidth('rows');
-    const { container } = draw(row({ arranged: true }));
+    const moves = [
+      { key: 'b', word: 'Bắt đầu giao' },
+      { key: 'c', word: 'Đã đến nơi' },
+    ];
+    const { container } = draw(row({ arranged: true, moves }));
 
     const lines = [...(container.querySelector('[role="group"]')?.children ?? [])];
     const wordsOf = (line: Element) =>
       [...line.querySelectorAll('button')].map((one) => one.textContent);
     expect(lines.map(wordsOf)).toEqual([
       ['Xác nhận', 'Giao đơn này'],
-      ['Bắt đầu giao', 'Giao lại'],
-      ['Hủy đơn'],
+      ['Bắt đầu giao', 'Đã đến nơi'],
+      ['Giao lại'],
     ]);
     const first = [...lines[0].children] as HTMLElement[];
     // each as wide as its words, the two on one line when they fit and one a line when they do not
@@ -286,7 +294,7 @@ describe('MoveRow, the page’s own presses', () => {
 
   it('arranged, below 1200 with no main and no plain press: the rows hold the rest only', () => {
     atWidth('rows');
-    const { container } = draw(row({ arranged: true, acts: [], take: undefined }));
+    const { container } = draw(row({ arranged: true, acts: [] }));
 
     const lines = [...(container.querySelector('[role="group"]')?.children ?? [])];
     expect(lines).toHaveLength(1);
@@ -306,17 +314,17 @@ describe('MoveRow, the page’s own presses', () => {
     }
   });
 
-  it('draws nothing where there is no move, no act and no take-away, and takes no press of a move while busy or held', async () => {
+  it('draws nothing where there is no move and no act, takes no press of a move while busy or held, and keeps an open press', async () => {
     const { container, rerender } = draw(
       <MoveRow label="Presses" moves={[]} busy={false} onMove={onMove} />,
     );
     expect(container.querySelector('[role="group"]')).toBeNull();
 
     onMove.mockClear();
-    cancel.mockClear();
-    rerender(row({ disabled: true, arranged: true }));
-    await userEvent.click(screen.getByRole('button', { name: 'Hủy đơn' }));
-    expect(cancel).toHaveBeenCalledOnce();
+    const acts = [{ key: 'spare', word: 'Chép đơn', open: true, onPress: spare }];
+    rerender(row({ disabled: true, arranged: true, acts }));
+    await userEvent.click(screen.getByRole('button', { name: 'Chép đơn' }));
+    expect(spare).toHaveBeenCalledOnce();
     rerender(row({ busy: true, disabled: true, arranged: true }));
     await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu giao' }));
     expect(onMove).not.toHaveBeenCalled();
