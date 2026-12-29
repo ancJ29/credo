@@ -217,6 +217,7 @@ describe('seed: the settings area', () => {
     ['owedLate', 'late orders with no driver'],
     ['repackOnCorrect', 'the first step again after a change of products'],
     ['usualPlaces', 'usual delivery addresses'],
+    ['deliverTomorrow', 'new orders set to deliver tomorrow'],
   ] as const)(
     'turns on %s where a kind names it and the company never chose, leaves its choice, and says where its root may not',
     async (field, words) => {

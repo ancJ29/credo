@@ -797,6 +797,7 @@ export const vi: Dictionary = {
     owedLate: 'Đơn qua ngày giao dự kiến mà chưa có tài xế là quá hạn',
     repackOnCorrect: 'Sửa sản phẩm thì đơn về bước đầu sau khi xác nhận',
     usualPlaces: 'Khách có thể có một địa chỉ giao thường dùng',
+    deliverTomorrow: 'Đơn mới chọn sẵn ngày giao là ngày mai',
   },
   driverChange: {
     setting: 'Đổi tài xế',
@@ -1512,6 +1513,7 @@ export const vi: Dictionary = {
     rangeNext: 'Tiếp',
     rangeBack: 'Quay lại',
     dayClear: 'Xóa ngày',
+    dayOther: 'Ngày khác',
     wheelDay: 'Ngày',
     wheelMonth: 'Tháng',
     wheelYear: 'Năm',

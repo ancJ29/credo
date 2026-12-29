@@ -17,6 +17,7 @@ import {
   SEND_AHEAD_DAYS,
   plannableOn,
   totalOf,
+  addQuantities,
 } from '@credo/shared';
 import {
   buyerOf,
@@ -34,8 +35,9 @@ import {
   STAGES,
   stepOf,
 } from './orderFormState';
-import { SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Group, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
+import { NoteMark } from '../components/atoms/NoteMark';
 import { useNavigate, useSearchParams } from 'react-router';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -44,13 +46,13 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { DetailField } from '../components/molecules/DetailField';
-import { DayBox } from './DayBox';
+import { DayPick } from './DayPick';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { seesPrices } from '../sees';
-import { plainNumberOf, quantityOf, useMoney } from '../number';
+import { numberOf, plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
@@ -163,6 +165,7 @@ function FormFields({
     fields,
     productFields,
     judged,
+    tomorrow: page.deliverTomorrow ? addDays(madeDay, 1) : '',
   });
   /** The order's own date as chosen, none while untouched (it is then the day typed in); '' while the box is cleared. */
   const [orderedPick, setOrderedOn] = useState(start.orderedPick);
@@ -188,11 +191,6 @@ function FormFields({
   const [boxLeft, setBoxLeft] = useState(start.quantityText !== '');
   /** What the product's box holds as text while no product is chosen: a name typed and never chosen is refused, not dropped at the save; its error shows once the box is left. */
   const [productText, setProductText] = useState(start.productText);
-  const { inHand, badProduct, badQuantity, quantity } = rowInHand(
-    productId,
-    productText,
-    typedQuantity,
-  );
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The customer or product just chosen was saved by an earlier press of its window, with other content than the last press sent: said above the form. */
   const [savedBefore, setSavedBefore] = useState<string | null>(null);
@@ -240,6 +238,14 @@ function FormFields({
     },
     initial: start.grid,
   });
+  /** A phone draws the quantity row only once a product is chosen; while it is not drawn, what the box holds is kept and
+   * counts for nothing. */
+  const quantityHidden = phone && productId === '';
+  const { inHand, badProduct, badQuantity, quantity } = rowInHand(
+    productId,
+    productText,
+    quantityHidden ? quantityOf('', language) : typedQuantity,
+  );
   const { pickableCustomers, pickableProducts } = usePickables(customers, products, prices);
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
   const lastLine = lines.at(-1);
@@ -261,6 +267,7 @@ function FormFields({
   const addRowTyped = { productId, productText, quantityText };
   const notInBoxes = {
     orderedPick,
+    filledDay: start.filledDay,
     own: own.typedChanges,
     urgent,
     copy: start.from,
@@ -363,6 +370,7 @@ function FormFields({
     <>
       <SettingSwitch
         label={t('orders.walkIn')}
+        start={phone}
         checked={walkInOn}
         onChange={(on) => {
           setWalkInOn(on);
@@ -458,6 +466,7 @@ function FormFields({
       }}
       onProductText={setProductText}
       onNewProduct={(typed) => open('product', typed)}
+      quantityHidden={quantityHidden}
       quantityBox={quantityBox}
       quantityText={quantityText}
       onQuantityText={setQuantityText}
@@ -475,7 +484,8 @@ function FormFields({
   const range = (key: 'orders.orderDateRange' | 'orders.deliverDateRange') =>
     t(key, dayRange(key, madeDay, orderedOn, language));
   const orderedBox = (
-    <DayBox
+    <DayPick
+      offer="ordered"
       label={t('orders.day')}
       w="100%"
       maw={WIDTHS.field}
@@ -488,7 +498,8 @@ function FormFields({
     />
   );
   const deliverBox = (
-    <DayBox
+    <DayPick
+      offer="delivery"
       label={t('orders.deliverOn')}
       w="100%"
       maw={WIDTHS.field}
@@ -501,7 +512,12 @@ function FormFields({
     />
   );
   const urgentSwitch = !existing && (
-    <SettingSwitch label={t('orders.urgentSwitch')} checked={urgent} onChange={setUrgent} />
+    <SettingSwitch
+      label={t('orders.urgentSwitch')}
+      start={phone}
+      checked={urgent}
+      onChange={setUrgent}
+    />
   );
   /** The two day boxes: stacked on a phone, side by side from 768; a new order's "Đơn gấp" switch beside them. */
   const dayBoxes = phone ? (
@@ -639,6 +655,24 @@ function FormFields({
     t('orders.stage3'),
     t('orders.stage4'),
   ];
+  /** The products as the save sends them, the row in hand with them: how many, their pieces where all are of one unit,
+   * and the total. */
+  const sentLine = () => {
+    const sent = inHand
+      ? pricedLines(joined(lines, productId, quantity), products, doc, productFields)
+      : priced;
+    const amount = totalOf(sent);
+    const [first] = sent;
+    const pieces =
+      first && sent.every(({ unit }) => unit === first.unit)
+        ? `${numberOf(
+            sent.reduce((sum, line) => addQuantities(sum, line.quantity), 0),
+            language,
+          )} ${first.unit}`
+        : null;
+    const said = [pieces, prices && amount !== undefined ? money(amount) : null].filter(Boolean);
+    return linesLine(t, sent.length, said.join(', ') || null);
+  };
   const stageBody = [
     customerPart,
     <Fragment key="day">{dayBoxes}</Fragment>,
@@ -656,10 +690,15 @@ function FormFields({
           }
         />
         <DetailField label={t('orders.day')} value={orderedReady ? shownDay(day, language) : ''} />
-        <DetailField
-          label={t('orders.lines')}
-          value={linesLine(t, priced.length, prices && total !== undefined ? money(total) : null)}
-        />
+        {deliverOn !== '' && (
+          <DetailField label={t('orders.deliverOn')} value={shownDay(deliverOn, language)} />
+        )}
+        {urgent && (
+          <Group>
+            <NoteMark kind="urgent" />
+          </Group>
+        )}
+        <DetailField label={t('orders.lines')} value={sentLine()} />
       </Stack>
     </>,
   ];

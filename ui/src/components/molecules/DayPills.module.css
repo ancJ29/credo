@@ -1,0 +1,27 @@
+/* The label at the line's start, the day at its end; where the two do not fit, the day goes whole to a line of its own. */
+.label {
+  display: block;
+  width: 100%;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--mantine-spacing-sm);
+}
+
+.name,
+.day {
+  white-space: nowrap;
+}
+
+.day {
+  margin-inline-start: auto;
+  color: var(--credo-text-muted);
+  font-weight: normal;
+}
+
+.pills {
+  margin-block-start: var(--credo-px-4);
+}

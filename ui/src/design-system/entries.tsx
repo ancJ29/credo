@@ -172,6 +172,8 @@ import {
   RightsBoxStates,
   CheckListStates,
   SettingSwitchStates,
+  ChoicePillsStates,
+  DayPillsStates,
   TickListStates,
   ActionMenuStates,
   PageTabsStates,
@@ -2256,6 +2258,22 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Molecules',
+    name: 'DayPills',
+    kind: 'Forms',
+    description:
+      'A day on a phone as presses: the label with the chosen day in words at the end of its line, and under it the near days and “another day” as ChoicePills, the chosen one filled; a refusal under them. It holds no day: the screen says what is chosen and what a press does.',
+    props:
+      "label: string · /** The chosen day in words; '' for none. */ · day: string · pills: Pill[] · /** The filled pill's key; none while no day is chosen. */ · chosen: string | null · onPress: (value: string, pill: HTMLButtonElement) => void · error?: ReactNode",
+    useWhen: ['A phone’s form asks for a day that is mostly today or next to it.'],
+    dontUseWhen: [
+      'Any day, none of them near: that is the date box.',
+      'A tablet’s or a PC’s form: the day is typed in its box there.',
+    ],
+    instead: 'ChoicePills',
+    states: DayPillsStates,
+  },
+  {
+    group: 'Molecules',
     name: 'SettingsSection',
     kind: 'Headings',
     description:
@@ -2488,6 +2506,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'StatusBadge',
     states: StatusSwitchStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'ChoicePills',
+    kind: 'Forms',
+    description:
+      'Choices as pills that wrap, each a press: the filled ones are on, in the company’s colour. It holds no state: the screen says which are on and what a press does. A pill of a department begins with a dot of its colour.',
+    props:
+      'mode: keyof typeof MODES · /** The id of what names the group. */ · labelledBy: string · describedBy?: string | undefined · pills: Pill[] · isOn: (value: string) => boolean · onPress: (value: string, pill: HTMLButtonElement) => void',
+    useWhen: [
+      'A few choices that are all shown at once: a filter’s choices in its drawer, a day’s near days.',
+    ],
+    dontUseWhen: [
+      'A long list of choices: that is a box with a search.',
+      'A day with its label and its near days: that is DayPills.',
+    ],
+    instead: 'DayPills',
+    states: ChoicePillsStates,
   },
   {
     group: 'Atoms',

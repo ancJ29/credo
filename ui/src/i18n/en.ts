@@ -800,6 +800,7 @@ export const en = {
     repackOnCorrect:
       'Changing an order’s products takes it back to the first step after confirming',
     usualPlaces: 'A customer may have a usual delivery address',
+    deliverTomorrow: 'A new order starts with delivery set to tomorrow',
   },
   driverChange: {
     setting: 'Change driver',
@@ -1521,6 +1522,7 @@ export const en = {
     rangeNext: 'Next',
     rangeBack: 'Back',
     dayClear: 'Clear the day',
+    dayOther: 'Other day',
     wheelDay: 'Day',
     wheelMonth: 'Month',
     wheelYear: 'Year',

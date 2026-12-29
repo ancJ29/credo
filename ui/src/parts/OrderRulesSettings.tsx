@@ -1,6 +1,7 @@
 import {
   changesDriver,
   type ConfigDoc,
+  deliversTomorrow,
   keepsUsualPlaces,
   owesLate,
   repacksOnCorrect,
@@ -24,6 +25,7 @@ const READ = {
   owedLate: owesLate,
   repackOnCorrect: repacksOnCorrect,
   usualPlaces: keepsUsualPlaces,
+  deliverTomorrow: deliversTomorrow,
   changeDriver: changesDriver,
 } satisfies Record<string, (config: TenantConfig) => boolean>;
 type Rule = keyof typeof READ;
@@ -39,6 +41,7 @@ export const ORDER_RULES: Section = {
     { key: 'owedLate', label: 'orderRules.owedLate' },
     { key: 'repackOnCorrect', label: 'orderRules.repackOnCorrect' },
     { key: 'usualPlaces', label: 'orderRules.usualPlaces' },
+    { key: 'deliverTomorrow', label: 'orderRules.deliverTomorrow' },
   ],
 };
 

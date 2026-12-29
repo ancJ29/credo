@@ -15,6 +15,7 @@ export function AddLineBox({
   disabled,
   onAdd,
   unpicked,
+  quantityHidden,
   ...quantity
 }: Pick<
   ComponentProps<typeof QuantityBox>,
@@ -25,10 +26,22 @@ export function AddLineBox({
   onAdd: () => void;
   /** The chosen product has something to choose and nothing picked: said with its press, under the product's box. */
   unpicked?: ReactNode;
+  /** The box holds the product alone (and what it lacks): no quantity, no ready numbers, no press that adds. */
+  quantityHidden?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
   const title = useId();
+  const before = (
+    <>
+      <Box className={classes.product}>{product}</Box>
+      {unpicked && (
+        <Box className={classes.unpicked} data-under-says={quantity.bad || undefined}>
+          {unpicked}
+        </Box>
+      )}
+    </>
+  );
   return (
     <Paper
       component="section"
@@ -44,29 +57,24 @@ export function AddLineBox({
             {t('lists.products.newButton')}
           </Title>
         </Group>
-        <QuantityBox
-          {...quantity}
-          before={
-            <>
-              <Box className={classes.product}>{product}</Box>
-              {unpicked && (
-                <Box className={classes.unpicked} data-under-says={quantity.bad || undefined}>
-                  {unpicked}
-                </Box>
-              )}
-            </>
-          }
-          act={
-            <ActionButton
-              meaning="other"
-              label={phone ? t('orders.addLine') : undefined}
-              disabled={disabled}
-              onClick={onAdd}
-            >
-              {phone ? t('orders.addShort') : t('orders.addLine')}
-            </ActionButton>
-          }
-        />
+        {quantityHidden ? (
+          before
+        ) : (
+          <QuantityBox
+            {...quantity}
+            before={before}
+            act={
+              <ActionButton
+                meaning="other"
+                label={phone ? t('orders.addLine') : undefined}
+                disabled={disabled}
+                onClick={onAdd}
+              >
+                {phone ? t('orders.addShort') : t('orders.addLine')}
+              </ActionButton>
+            }
+          />
+        )}
       </Stack>
     </Paper>
   );

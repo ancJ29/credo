@@ -298,6 +298,7 @@ export function useFormStart({
   fields,
   productFields,
   judged,
+  tomorrow,
 }: {
   doc: OrderDoc | null;
   found: TypedForm | undefined;
@@ -309,6 +310,8 @@ export function useFormStart({
   productFields: readonly CustomField[];
   /** The products' fields were read: ones that could not be say nothing against a cell. */
   judged: boolean;
+  /** The planned day a new order or a copy opens with, where the company's setting asks for it; '' for none. */
+  tomorrow: string;
 }) {
   const { i18n } = useTranslation();
   // Read once: the form is the person's from then on.
@@ -359,7 +362,10 @@ export function useFormStart({
       note: boxes?.note ?? noteOf(doc),
       /** The order's own day as chosen; none while nobody chose one. */
       orderedPick: boxes ? boxes.orderedOn : doc ? orderDayOf(doc.record) : null,
-      deliverOn: boxes?.deliverOn ?? doc?.record.deliverOn ?? '',
+      // what was kept or saved stands, an emptied day too
+      deliverOn: boxes?.deliverOn ?? (doc ? (doc.record.deliverOn ?? '') : tomorrow),
+      /** The day the app filled by itself: not typed work. */
+      filledDay: tomorrow,
       urgent: found?.urgent ?? false,
       own: found && { texts: found.boxes.own, language: found.language },
       grid,
@@ -387,8 +393,8 @@ export function useFormStart({
   return start;
 }
 
-/** Whether nothing is typed. */
-const isBlank = ({ boxes, addRow, urgent }: Omit<TypedDraft, 'language'>) =>
+/** Whether nothing is typed; a planned day left as the app filled it (`filledDay`) is not typed. */
+const isBlank = ({ boxes, addRow, urgent }: Omit<TypedDraft, 'language'>, filledDay: string) =>
   boxes.customerId === '' &&
   !boxes.walkInOn &&
   [boxes.buyer.name, boxes.buyer.phone, boxes.buyer.address, boxes.buyer.mapUrl].every(
@@ -397,7 +403,7 @@ const isBlank = ({ boxes, addRow, urgent }: Omit<TypedDraft, 'language'>) =>
   boxes.lines.length === 0 &&
   boxes.note === '' &&
   boxes.orderedOn === null &&
-  boxes.deliverOn === '' &&
+  (boxes.deliverOn === '' || boxes.deliverOn === filledDay) &&
   Object.keys(boxes.own).length === 0 &&
   Object.values(addRow).every((text) => text === '') &&
   !urgent;
@@ -410,6 +416,8 @@ export function useKeepTyped(
   more: {
     /** The order's day as chosen, none while untouched. */
     orderedPick: string | null;
+    /** The planned day the form filled by itself, '' for none. */
+    filledDay: string;
     own: OwnTexts;
     urgent: boolean;
     copy: CopyStart['from'] | undefined;
@@ -418,7 +426,7 @@ export function useKeepTyped(
 ): boolean {
   const { i18n } = useTranslation();
   const { customerId, walkInOn, buyer, lines, note, deliverOn } = boxes;
-  const { orderedPick: orderedOn, own, urgent, copy, grid } = more;
+  const { orderedPick: orderedOn, filledDay, own, urgent, copy, grid } = more;
   const draft: TypedDraft = {
     boxes: { customerId, walkInOn, buyer, lines, note, orderedOn, deliverOn, own },
     addRow,
@@ -430,7 +438,7 @@ export function useKeepTyped(
   const text = JSON.stringify({ boxes: draft.boxes, addRow, urgent, grid });
   const [first] = useState(text);
   const last = useRef(first);
-  const differs = typed?.found ? copy !== undefined || !isBlank(draft) : text !== first;
+  const differs = typed?.found ? copy !== undefined || !isBlank(draft, filledDay) : text !== first;
   useEffect(() => {
     const changed = text !== last.current;
     last.current = text;

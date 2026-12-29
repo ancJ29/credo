@@ -9,7 +9,9 @@ import {
 import { ActionIcon, Anchor, Box, Group, Stack, Table, Text, TextInput } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { type ReactNode, useState } from 'react';
+import { weekdayDay } from '../day';
+import { DAY } from './noteSample';
+import { type ReactNode, useId, useState } from 'react';
 import { GUIDELINE, type Contract, type PartState } from './guideline';
 import { followedWords, heldWords } from './Charter';
 import classes from './Gallery.module.css';
@@ -34,6 +36,8 @@ import { everyMatch, WindowRoot } from '../useMatches';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { CheckList } from '../components/atoms/CheckList';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
+import { ChoicePills } from '../components/atoms/ChoicePills';
+import { DayPills } from '../components/molecules/DayPills';
 import { TickList } from '../components/atoms/TickList';
 import { GroupColumns } from '../components/atoms/GroupColumns';
 import { MenuGroup } from '../components/atoms/MenuGroup';
@@ -140,6 +144,10 @@ const PHONE_STATES = new Set([
   'Folded, on a phone',
   'Folded on a phone',
   'Open, on a phone',
+  'A near day, on a phone',
+  'Another day, on a phone',
+  'No day, on a phone',
+  'Refused, on a phone',
 ]);
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
@@ -1272,6 +1280,71 @@ function SettingSwitchSample({ name }: { name: string }) {
 export const SettingSwitchStates = platesOf('SettingSwitch', ({ name }) => (
   <SettingSwitchSample name={name} />
 ));
+
+/** Pills as a filter's radios, its ticks and a day's presses, pressed as a screen would. */
+function ChoicePillsSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const several = name === 'Several at once';
+  const [on, setOn] = useState<string[]>(several ? ['today', 'tomorrow'] : ['today']);
+  return (
+    <Stack w={394} maw="100%" gap="xs">
+      <span id={id}>{t('orders.deliverOn')}</span>
+      <ChoicePills
+        mode={several ? 'several' : name === 'Presses' ? 'press' : 'one'}
+        labelledBy={id}
+        pills={[
+          { value: 'today', label: t('fields.presetToday') },
+          { value: 'tomorrow', label: t('fields.presetTomorrow') },
+          { value: 'other', label: t('fields.dayOther') },
+        ]}
+        isOn={(value) => on.includes(value)}
+        onPress={(value) =>
+          setOn(
+            several
+              ? on.includes(value)
+                ? on.filter((one) => one !== value)
+                : [...on, value]
+              : [value],
+          )
+        }
+      />
+    </Stack>
+  );
+}
+
+/** Radios, ticks and presses. */
+export const ChoicePillsStates = platesOf('ChoicePills', ({ name }) => (
+  <ChoicePillsSample name={name} />
+));
+
+/** A delivery day's pills at each of their looks, pressed as a screen would. */
+function DayPillsSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const [chosen, setChosen] = useState<string | null>(
+    name.startsWith('No day') ? null : name.startsWith('Another') ? 'other' : 'tomorrow',
+  );
+  return (
+    <Stack w={358} maw="100%">
+      <DayPills
+        label={t('orders.deliverOn')}
+        day={chosen === null ? '' : weekdayDay(DAY, language)}
+        pills={[
+          { value: 'tomorrow', label: t('fields.presetTomorrow') },
+          { value: 'today', label: t('fields.presetToday') },
+          { value: 'other', label: t('fields.dayOther') },
+        ]}
+        chosen={chosen}
+        onPress={setChosen}
+        error={name.startsWith('Refused') ? t('orders.orderDateNeeded') : undefined}
+      />
+    </Stack>
+  );
+}
+
+/** A near day, another, none, and a refused one. */
+export const DayPillsStates = platesOf('DayPills', ({ name }) => <DayPillsSample name={name} />);
 
 /** A column of ticks drawn at each of its looks, pressed as a screen would. */
 function TickListSample({ name }: { name: string }) {
