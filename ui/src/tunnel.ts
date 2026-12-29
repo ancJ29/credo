@@ -11,6 +11,8 @@ import {
   plainKeySchema,
   ROUTES,
   scrambleJson,
+  SERVER_META,
+  serverOriginSchema,
   TUNNEL_TYPE,
   type TunnelRequest,
 } from '@credo/shared';
@@ -20,6 +22,18 @@ import {
 export function encodingOf(page: Pick<Document, 'querySelector'>): BodyEncoding {
   const meta = page.querySelector(`meta[name="${BODY_ENCODING_META}"]`);
   return meta?.getAttribute('content') === 'on' ? 'on' : 'off';
+}
+
+/** The server the page was told to call (`SERVER_META`): its origin; null where the page names none,
+ * which is the page's own address; false where it names a value of any other shape, which is said
+ * aloud and never used, and no call to `/api/` then leaves at all. */
+export function serverOf(page: Pick<Document, 'querySelector'>): string | null | false {
+  const meta = page.querySelector(`meta[name="${SERVER_META}"]`);
+  if (!meta) return null;
+  const named = serverOriginSchema.safeParse(meta.getAttribute('content'));
+  if (named.success) return named.data;
+  console.error(`${SERVER_META}: the page names a server that is no https:// origin`);
+  return false;
 }
 
 /** The plain key a person put in the page's local storage under `name`, or null: none, a value of no
@@ -81,18 +95,23 @@ function apiPathOf(input: Parameters<typeof fetch>[0], origin: string) {
  * starts plain whatever the mode, carrying the key as a header that no sealed call and no call to anywhere
  * else ever holds; a 406 (a key that no longer holds) seals that call again and every later one, without the
  * key, as a plain page does.
+ *
+ * `server` is what `serverOf` read: with one, each call to `/api/` goes sealed to that server from the
+ * first, whatever the mode and the plain key, and never plain; false refuses each such call.
  */
 export function tunnelFetch(
   inner: typeof fetch,
   mode: BodyEncoding,
   origin: string,
   plainKey: string | null = null,
+  server: string | null | false = null,
 ): typeof fetch {
-  let sealing = mode === 'on' && plainKey === null;
-  let key = plainKey;
+  let key = server === null ? plainKey : null;
+  let sealing = server !== null || (mode === 'on' && key === null);
   return async (input, init = {}) => {
     const path = apiPathOf(input, origin);
     if (path === null) return inner(input, init);
+    if (server === false) throw new TypeError(`${path}: the page names no server it can call`);
     const body = init.body ?? undefined;
     if (input instanceof Request) throw new TypeError(`${path}: a Request cannot be sealed`);
     let json: unknown;
@@ -124,7 +143,7 @@ export function tunnelFetch(
       ...(json === undefined ? {} : { body: json }),
     };
     const sealed = await scrambleJson(call, crypto.getRandomValues(new Uint8Array(16)));
-    const outer = await inner(ROUTES.request, {
+    const outer = await inner(`${server ?? ''}${ROUTES.request}`, {
       method: 'POST',
       headers: { 'content-type': TUNNEL_TYPE },
       body: sealed,

@@ -1219,6 +1219,17 @@ describe('the app', () => {
       expect(screen.queryByRole('button', { name: words.auth.passkey })).toBeNull();
     });
 
+    it('at a preview’s own address no passkey can work: no options asked, no button, the password form as it is', async () => {
+      const methods = () => Promise.resolve({ code: true, email: true, qr: true, passkey: true });
+      const api = { passkeyOptions: vi.fn(() => Promise.resolve(offered)), signInMethods: methods };
+      const drawn = setup(api, {}, '/', 'review--shop.netlify.app');
+
+      expect(await screen.findByRole('button', { name: words.qrScan.button })).toBeTruthy();
+      expect(screen.getByLabelText(labelled(words.auth.username))).toBeTruthy();
+      expect(screen.queryByRole('button', { name: words.auth.passkey })).toBeNull();
+      expect(drawn.api.passkeyOptions).not.toHaveBeenCalled();
+    });
+
     it('a company’s door signs in with the device’s own door, never the local front’s answer for the operator', async () => {
       const own = { register: vi.fn(), authenticate: vi.fn(() => Promise.resolve(answer)) };
       const front = {
