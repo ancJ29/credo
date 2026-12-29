@@ -117,8 +117,12 @@ describe('a step changed', () => {
     );
     expect(next.left!.note.word).toEqual(both('Trên đường'));
     expect(next.left!.note.act).toEqual(both('Đi'));
-    // the order's own colour stays with it
-    expect(next.left!.order).toEqual({ word: both('Trên đường'), colour: 'hue-3' });
+    // the order's own colour and icon stay with it
+    expect(next.left!.order).toEqual({
+      word: both('Trên đường'),
+      colour: 'hue-3',
+      icon: 'truck-delivery',
+    });
   });
 
   it('leaves the order’s own name where it reads another', () => {

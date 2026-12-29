@@ -1,4 +1,4 @@
-/* A switch at the end of a row: its word at the start, the switch at the end, the whole width, a press high. */
+/* A switch at the end of a row: its word (at a box's label's weight, the part's own style) at the start, the switch at the end, the whole width, a press high. */
 .row {
   width: 100%;
   justify-content: space-between;

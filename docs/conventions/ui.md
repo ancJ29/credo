@@ -420,6 +420,8 @@ From the top:
 6. **The danger zone** (`DangerZone`), last: its title is "Khu vực nguy hiểm"; from 768 a card with each act in red with its
    words (today a pink box with icon-only acts, held for the partners; the drift list); on a phone the register's last row in red, folding. A cancel on a phone is that red row at the page's end, asked once in
    a sheet (2026-12-07). A step with boxes to fill is a full-screen dialog from a quick act.
+   **A phone's last red press is never half under the dock:** what stands above it fills at least the first view, so the page opens
+   with nothing covered and the press stands whole above the dock at the end (`data-last-press`, held by `PageShell`, 2026-12-30).
 
 **The customer's card** (`CustomerCard` in `ui/src/parts/DeliveryNote.tsx`) is the one look of the customer a record goes to: on
 an order, on a delivery note and on the driver's delivery (question 3 of 1.1). It holds the circle of letters, the name (bold, a
@@ -605,7 +607,7 @@ the words the box shows.
   of one's own (a field of kind words) are typed. From 768 the boxes are Mantine's.
 - **The label sits above its box,** dark and semibold; a hint sits under the box only where it is a must (rule 4). An error stands
   under its box with an icon, in red, and replaces nothing; it goes as soon as the box is typed in. A box on a computer's settings page is the width of what it holds, never page wide; a phone's forms are full width. A switch has its
-  sentence beside it. An input's text is large enough that a phone does not zoom the page on focus.
+  sentence beside it; one at its row's end, its words before it, wears a box's label's weight (2026-12-30). An input's text is large enough that a phone does not zoom the page on focus.
 - **The save bar** (`ui/src/components/organisms/SaveBar.tsx`) appears at the first change and stays at the foot, above a phone's
   bar: "N thay đổi chưa lưu", "Hoàn tác", "Lưu thay đổi". No page explains it in advance. A computer's bar starts at the side
   menu's edge, its buttons at the end. A settings page gives a number only where each change is one box or one tick (a

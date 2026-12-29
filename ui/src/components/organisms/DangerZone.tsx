@@ -58,7 +58,8 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
     // On a phone the zone is the page's last row in red words, folded like the other sections; opened, each act is a
     // whole-row press drawn as the list's ⋯ sheet draws a red act: its icon and title in red, its reason line in grey.
     return (
-      <section>
+      // a record page's last red press: its shell keeps it off the dock (`PageShell.module.css`)
+      <section data-last-press>
         <Fold title={t('parts.dangerZone')} titleProps={TYPE.rowTitle} danger ruled>
           <Stack gap={0}>
             {rows.map((row, at) => (
