@@ -1,4 +1,4 @@
-import { ROUTES } from '@credo/shared';
+import { ROUTES, serverOriginSchema } from '@credo/shared';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { canonicalRequest, hex, hmac } from './photo-store';
 
@@ -11,12 +11,15 @@ export const ORIGINS_FRESH_MS = 60_000;
 const ORIGINS_READ_MS = 1_500;
 /** How long a browser may keep the answer to its question before a call. */
 const PREFLIGHT_SECONDS = 7_200;
-/** One exact `https://` address as a browser writes its origin: no path, no pattern, lower case. */
-const ADDRESS = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]{1,5})?$/;
 /** One word of a host name. */
 const WORD = /^[a-z0-9-]+$/;
 /** The first word of the app's address under a domain (`ops/env.yml`'s `AppAddress`). */
 const OPERATOR_PART = 'operator.';
+
+/** One exact address: the shared rule of an `https://` origin, and no pattern, which the rule lets by
+ * and no browser ever writes. */
+const isAddress = (text: string) =>
+  serverOriginSchema.safeParse(text).success && !text.includes('*');
 
 /** The function's role keys, as Lambda puts them in the environment; one absent, nothing is signed. */
 export type RoleKeys = {
@@ -91,9 +94,9 @@ export function listedOrigins({ bucket, keys, fetch: send, now }: ListDeps) {
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean);
-      const ignored = lines.filter((line) => !ADDRESS.test(line));
+      const ignored = lines.filter((line) => !isAddress(line));
       if (ignored.length > 0) log.warn({ ignored }, 'a line of the origins list is no address');
-      return new Set(lines.filter((line) => ADDRESS.test(line)));
+      return new Set(lines.filter(isAddress));
     } catch (error) {
       log.warn({ err: error }, 'the origins list was not read: the own names alone are allowed');
       return new Set();
@@ -113,12 +116,13 @@ export function ownOrigin(appOrigin: string) {
   const end = hostname.startsWith(OPERATOR_PART)
     ? `.${hostname.slice(OPERATOR_PART.length)}`
     : null;
-  return (origin: string) =>
-    origin === appOrigin ||
-    (end !== null &&
-      origin.startsWith('https://') &&
-      origin.endsWith(end) &&
-      WORD.test(origin.slice('https://'.length, -end.length)));
+  return (origin: string) => {
+    if (origin === appOrigin) return true;
+    if (end === null || !isAddress(origin)) return false;
+    // The host with its port, so that an address on another port is not one of them.
+    const { host } = new URL(origin);
+    return host.endsWith(end) && WORD.test(host.slice(0, -end.length));
+  };
 }
 
 /**
