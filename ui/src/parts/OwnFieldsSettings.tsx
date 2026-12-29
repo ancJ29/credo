@@ -5,12 +5,11 @@ import { useTranslation } from 'react-i18next';
 import type { SaveListSetupResult } from '../api';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SettingsSection } from '../components/molecules/SettingsSection';
-import { type RecordOutcome, SaveMessage } from '../components/organisms/SaveMessage';
+import type { RecordOutcome } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
-import { useLoad } from '../page';
 import { sameWhateverTheKeyOrder } from '../rightsParent';
-import { useSave } from '../useSave';
 import { useSavePart } from './OneSaveBar';
+import { SetupSays, useSettingPart } from './settingPart';
 import { OwnFieldsEditor, ownDraftsOf, ownFieldsFrom, ownSaidByBoxes } from './OwnFieldsEditor';
 
 type FormProps = {
@@ -66,18 +65,7 @@ function FieldsForm({ tick, setup, saving, outcome, onSave, onReload }: FormProp
         }}
       >
         <Stack gap="sm">
-          <SaveMessage
-            outcome={outcome}
-            words={{
-              saved: t('settings.savedMark'),
-              failed: t('setup.saveFailed'),
-              forbidden: t('setup.saveFailed'),
-              refused: t('setup.saveRefused'),
-              conflict: t('setup.conflict'),
-              reload: t('setup.conflictReload'),
-            }}
-            onReload={onReload}
-          />
+          <SetupSays outcome={outcome} onReload={onReload} />
           {refused && !ownSaidByBoxes(own) && (
             <FormMessage reveal kind="error">
               {t('setup.ownInvalid')}
@@ -114,37 +102,24 @@ export function OwnFieldsSettings({
   onSignedOut: () => void;
   onForbidden?: (() => void) | undefined;
 }) {
-  const refusal = { onSignedOut, ...(onForbidden ? { onForbidden } : {}) };
-  const loaded = useLoad(readKey, read, refusal, { fresh: true });
-  const write = useSave<ListSetupDoc>(refusal, { refusedOn400: true });
-  const [saved, setSaved] = useState(false);
-  const doc = loaded.data;
-  const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
+  const part = useSettingPart({ readKey, read, onSignedOut, onForbidden });
+  const { doc } = part;
 
-  async function send(setup: SaveListSetupRequest['setup'], version: string) {
-    setSaved(false);
-    const result = await write.run(() => save(setup, version));
-    if (result) {
-      loaded.put(result.doc);
-      setSaved(true);
-    }
+  function send(setup: SaveListSetupRequest['setup'], version: string) {
+    return part.run(() => save(setup, version));
   }
 
   return (
-    <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
+    <Loaded status={part.status} onRetry={part.retry}>
       {doc && (
         <FieldsForm
           key={doc.version}
           tick={tick}
           setup={doc.setup}
-          saving={write.busy}
-          outcome={outcome}
+          saving={part.busy}
+          outcome={part.outcome}
           onSave={(setup) => send(setup, doc.version)}
-          onReload={() => {
-            write.clear();
-            setSaved(false);
-            loaded.reload();
-          }}
+          onReload={part.reload}
         />
       )}
     </Loaded>

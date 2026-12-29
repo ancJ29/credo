@@ -12,12 +12,11 @@ import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { TickList } from '../components/atoms/TickList';
 import { SettingsSection } from '../components/molecules/SettingsSection';
-import { type RecordOutcome, SaveMessage } from '../components/organisms/SaveMessage';
+import type { RecordOutcome } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
-import { useLoad } from '../page';
 import { saveSettings } from '../saveSetting';
-import { useSave } from '../useSave';
 import { useSavePart } from './OneSaveBar';
+import { SetupSays, useSettingPart } from './settingPart';
 import type { SettingsCalls } from './SavedSettings';
 
 /** Each rule a section of ticks may hold, read from the company's settings. */
@@ -80,18 +79,7 @@ function RulesForm({ title, rules, saved, saving, outcome, onSave, onReload }: F
         fold={{ line: ticked.join(' · ') || undefined, opens: outcome !== null }}
       >
         <Stack gap="sm">
-          <SaveMessage
-            outcome={outcome}
-            words={{
-              saved: t('settings.savedMark'),
-              failed: t('setup.saveFailed'),
-              forbidden: t('setup.saveFailed'),
-              refused: t('setup.saveRefused'),
-              conflict: t('setup.conflict'),
-              reload: t('setup.conflictReload'),
-            }}
-            onReload={onReload}
-          />
+          <SetupSays outcome={outcome} onReload={onReload} />
           <TickList
             items={rules.map(({ key, label }) => ({
               key,
@@ -125,43 +113,29 @@ export function OrderRulesSettings({
   onSignedOut: () => void;
   onForbidden?: () => void;
 }) {
-  const refusal = { onSignedOut, ...(onForbidden ? { onForbidden } : {}) };
-  const loaded = useLoad(readKey, read, refusal, { fresh: true });
-  const write = useSave<ConfigDoc>(refusal, { refusedOn400: true });
-  const [saved, setSaved] = useState(false);
-  const doc = loaded.data;
-  const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
+  const part = useSettingPart({ readKey, read, onSaved, onSignedOut, onForbidden });
+  const { doc } = part;
 
-  async function send(doc: ConfigDoc, ticks: Ticks) {
-    setSaved(false);
+  function send(doc: ConfigDoc, ticks: Ticks) {
     const was = ticksOf(doc.config, rules);
     const changes = rules
       .filter((each) => ticks[each.key] !== was[each.key])
       .map(({ key }) => ({ key, from: doc.config[key], value: ticks[key] }));
-    const result = await write.run(() => saveSettings({ read, save }, changes));
-    if (result) {
-      loaded.put(result.doc);
-      setSaved(true);
-      await onSaved?.();
-    }
+    return part.run(() => saveSettings({ read, save }, changes));
   }
 
   return (
-    <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
+    <Loaded status={part.status} onRetry={part.retry}>
       {doc && (
         <RulesForm
           key={doc.version}
           title={title}
           rules={rules}
           saved={ticksOf(doc.config, rules)}
-          saving={write.busy}
-          outcome={outcome}
+          saving={part.busy}
+          outcome={part.outcome}
           onSave={(ticks) => send(doc, ticks)}
-          onReload={() => {
-            write.clear();
-            setSaved(false);
-            loaded.reload();
-          }}
+          onReload={part.reload}
         />
       )}
     </Loaded>
