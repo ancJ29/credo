@@ -5,6 +5,23 @@ import { AUTH_HEADER, CLIENT_HEADER, DEVICE_HEADER, PAGE_FORMS_HEADER, ROUTES } 
  * `index.html`, written by whoever serves the page, so one build serves every environment. */
 export const BODY_ENCODING_META = 'credo-body-encoding';
 
+/** Where a page served apart from its server learns that server's address: `<meta name=…
+ * content="https://…">`, written like `BODY_ENCODING_META`. None is the page's own address. */
+export const SERVER_META = 'credo-server';
+
+/** The console's two links out, each written as a meta by whoever serves the page. */
+export const WALKS_META = 'credo-walks';
+export const DOCS_META = 'credo-docs';
+
+/** A server's address: an `https://` origin and nothing more (no path, no slash at the end, no
+ * name or password, lower case). */
+export const serverOriginSchema = z
+  .string()
+  .refine(
+    (text) => URL.canParse(text) && new URL(text).origin === text && text.startsWith('https://'),
+    'an https:// origin',
+  );
+
 /** The browser's local-storage name a person puts the plain key under (read by the page and named by
  * the command that shows the key). */
 export const PLAIN_KEY_NAME = 'credo.plainKey';

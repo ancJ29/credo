@@ -23,6 +23,7 @@ import {
   clientLinkPath,
   clientListReplySchema,
   companyOfAddress,
+  noPasskeysAt,
   conflictReplySchema,
   deliveryRoutes,
   configDocSchema,
@@ -364,6 +365,8 @@ describe('a company’s own address', () => {
     expect(companyOfAddress('ab.ridge.example.test')).toBeNull();
     expect(companyOfAddress('d111111abcdef8.cloudfront.net')).toBeNull();
     expect(companyOfAddress('acme.cloudfront.net')).toBeNull();
+    expect(companyOfAddress('review--shop.netlify.app')).toBeNull();
+    expect(companyOfAddress('Acme.Netlify.app')).toBeNull();
   });
 
   it('From the operator’s address a company’s address is its own name under the rest; from any other origin it is today’s link', () => {
@@ -410,6 +413,13 @@ describe('the address a company is opened at, from any host that reaches the sig
     expect(companyOwnAddress('https://d111111abcdef8.cloudfront.net', 'phu-quy')).toBe(
       'https://d111111abcdef8.cloudfront.net/login?client-code=phu-quy',
     );
+    expect(companyOwnAddress('https://review--shop.netlify.app', 'phu-quy')).toBe(
+      'https://review--shop.netlify.app/login?client-code=phu-quy',
+    );
+    expect(noPasskeysAt('Review--shop.Netlify.app')).toBe(true);
+    for (const name of ['acme.ridge.example.test', 'd111111abcdef8.cloudfront.net', 'localhost']) {
+      expect(noPasskeysAt(name), name).toBe(false);
+    }
     expect(companyOwnAddress('https://www.example', 'phu-quy')).toBe(
       'https://www.example/login?client-code=phu-quy',
     );

@@ -21,7 +21,7 @@ import {
 } from '@credo/shared';
 import { OPERATOR_NAME } from '@credo/shared/demo';
 import { SEAL_CLAUSE, sealedCall } from './ridge-seal';
-import { pageWithEncoding } from './running/page';
+import { pageWithEncoding, pageWithLinks } from './running/page';
 import { ensureService, rekeyService } from './register';
 import { checkRootPassword, passwordFrom, Refused, setRootPasswords } from './root-password';
 
@@ -161,7 +161,7 @@ async function homeCompany(store: CStorageClient, code: string) {
 }
 
 const USAGE =
-  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | root-password [--check] <code>… | company-hash [--neighbour] <code> | hold-company <code> <on|off> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out>' +
+  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | root-password [--check] <code>… | company-hash [--neighbour] <code> | hold-company <code> <on|off> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out> [<walks address> <docs address>]' +
   ` | ${SEAL_CLAUSE}`;
 
 /**
@@ -210,10 +210,11 @@ export async function runRidge(
       return 0;
     }
     if (command === 'page') {
-      const [mode, from, to, ...extra] = rest;
+      const [mode, from, to, walks, docs, ...extra] = rest;
       const encoding = bodyEncodingSchema.safeParse(mode);
       if (!encoding.success || !from || !to || extra.length > 0) throw new Refused(USAGE);
-      await writeFile(to, pageWithEncoding(await readFile(from, 'utf8'), encoding.data));
+      const page = pageWithEncoding(await readFile(from, 'utf8'), encoding.data);
+      await writeFile(to, pageWithLinks(page, { walks, docs }));
       io.out(`page: body encoding ${encoding.data}`);
       return 0;
     }
