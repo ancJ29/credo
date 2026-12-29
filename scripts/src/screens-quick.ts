@@ -152,15 +152,18 @@ export function frontHandler({
     response.end(Buffer.from(await answer.arrayBuffer()));
   }
   async function file(path: string, response: ServerResponse) {
-    // A path with no extension is the page's own route, as `_redirects` serves it.
+    // A path with no extension is the page's own route.
     const wanted = resolve(root, `.${extname(path) ? path : '/index.html'}`);
-    const bytes = wanted.startsWith(root + sep) ? await readFile(wanted).catch(() => null) : null;
-    if (!bytes) {
+    if (!wanted.startsWith(root + sep)) {
       response.writeHead(404);
       return response.end();
     }
-    response.writeHead(200, { 'content-type': TYPES[extname(wanted)] ?? 'text/plain' });
-    return response.end(bytes);
+    // A missing file is the page too, as `_redirects` answers it (Chrome asks for `/favicon.ico` by
+    // itself). A missing script stays red: Chrome refuses to run the page as a module.
+    const found = await readFile(wanted).catch(() => null);
+    const served = found ? wanted : resolve(root, 'index.html');
+    response.writeHead(200, { 'content-type': TYPES[extname(served)] ?? 'text/plain' });
+    return response.end(found ?? (await readFile(served)));
   }
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = (request.url as string).split('?')[0];

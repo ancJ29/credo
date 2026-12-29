@@ -150,7 +150,12 @@ describe('the front', () => {
   });
 
   const call = (host: string, path: string, method = 'GET', body = '', at = () => port) =>
-    new Promise<{ status: number; body: string; allow: string | undefined }>((resolve, reject) => {
+    new Promise<{
+      status: number;
+      body: string;
+      allow: string | undefined;
+      type: string | undefined;
+    }>((resolve, reject) => {
       const sent = request(
         { port: at(), host: '127.0.0.1', path, method, headers: { host, origin: 'o' } },
         (answer) => {
@@ -161,6 +166,7 @@ describe('the front', () => {
               status: answer.statusCode as number,
               body: text,
               allow: answer.headers['access-control-allow-origin'],
+              type: answer.headers['content-type'],
             }),
           );
         },
@@ -188,11 +194,15 @@ describe('the front', () => {
     );
   });
 
-  it('serves the screens’ files and, for a path with no extension, the page', async () => {
+  it('serves the screens’ files and, for a path with no file, the page as `_redirects` does', async () => {
     expect((await call(SITE_HOST, '/assets/app.js')).body).toBe('code');
     expect((await call(SITE_HOST, '/assets/x.bin')).body).toBe('bytes');
     expect((await call(SITE_HOST, '/login?client-code=demo')).body).toBe('the page');
-    expect((await call(SITE_HOST, '/none.js')).status).toBe(404);
+    expect(await call(SITE_HOST, '/favicon.ico')).toMatchObject({
+      status: 200,
+      body: 'the page',
+      type: 'text/html; charset=utf-8',
+    });
     expect((await call(SITE_HOST, '/../../x.js')).status).toBe(404);
   });
 
