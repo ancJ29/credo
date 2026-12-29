@@ -58,8 +58,6 @@ const facts = () =>
     return card!;
   });
 /** The head's row of acts, from 768. */
-const actsRow = () =>
-  screen.getByRole('button', { name: words.person.edit }).closest('[data-act]')!.parentElement!;
 const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
 /** The add dialog's fold of the rest, opened by a press, as a person does before typing in it. */
 const openMore = () =>
@@ -1607,7 +1605,7 @@ describe('a person’s page', () => {
     expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.passwordFailed);
   });
 
-  it('The root’s header offers the QR code, the password and the email’s own button, no menu of one, under the working status, and the lock with the delete in “⋯”', async () => {
+  it('The root’s header offers the QR code and the password, the email’s add standing in the Sign-in tab alone, under the working status, and the lock with the delete in “⋯”', async () => {
     open('EMP-0006');
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
@@ -1615,7 +1613,10 @@ describe('a person’s page', () => {
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
     // a working person shows no tag: only a locked one does
     expect(screen.queryByText(words.staff.chipActive)).toBeNull();
-    expect(within(actsRow()).getByRole('button', { name: words.person.emailAdd })).toBeTruthy();
+    const add = within(screen.getByRole('tabpanel')).getByRole('button', {
+      name: words.person.emailAdd,
+    });
+    expect(screen.getAllByRole('button', { name: words.person.emailAdd })).toEqual([add]);
     // two acts that take away: neither on the row, both under "⋯"
     expect(screen.queryByRole('button', { name: words.person.switchOff })).toBeNull();
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));

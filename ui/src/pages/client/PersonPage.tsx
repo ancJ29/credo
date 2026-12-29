@@ -42,8 +42,7 @@ import { RecordSections } from '../../components/organisms/SectionCard';
 import { SaveBar } from '../../components/organisms/SaveBar';
 import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
-import { ICON_SIZES, TABLET_QUERY } from '../../design-system/tokens';
-import { useMatches } from '../../useMatches';
+import { ICON_SIZES } from '../../design-system/tokens';
 import { shownDay } from '../../day';
 import { type PageProps, useLoad } from '../../page';
 import { dropDoc, putDoc, putPerson, useSought } from '../../copies';
@@ -303,10 +302,9 @@ function PersonForm({
   // The bars of both tabs name the same changes, since either one saves them all.
   const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 
-  const tablet = useMatches(null, TABLET_QUERY);
   // The acts a place of the page picks, in its order, each shown to whom the server lets do it, as the person stands.
   const acts = <Key extends ActKey>(...keys: Key[]) => personActs(user, employee, fields, keys);
-  /** The email's change as an act beside its value. */
+  /** The email's add or change as an act beside its value, its one place on the page. */
   const fieldAct = (key: 'email'): FieldAct | undefined =>
     acts(key).map(({ label }) => ({ words: t(label), onPress: () => setDialog(key) }))[0];
   // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes:
@@ -335,46 +333,19 @@ function PersonForm({
     onClick: () => setDialog(key),
     tight: key !== 'switch',
   }));
-  // Beyond the head's buttons: the add of an email where none is held, and at a tablet, whose head is narrower, the invitation. A lone one is its own button, two are the "⋯" menu. A phone has no menu: its acts are the row's, and the email's add is in the sign-in tab. An email held is changed by its pencil in that tab alone, at every width.
-  const beyond = phone
-    ? []
-    : acts(
-        ...(tablet ? (['invite'] as const) : []),
-        ...(employee.email ? [] : (['email'] as const)),
-      );
-  const more =
-    beyond.length > 1
-      ? beyond.map(({ key, label, icon: Icon }) => ({
-          label: t(label),
-          icon: <Icon size={ICON_SIZES.field} />,
-          onClick: () => setDialog(key),
-        }))
-      : [];
-  const lone: QuickAct[] =
-    beyond.length === 1
-      ? beyond.map(({ key, label, icon: Icon }) => ({
-          key,
-          label: t(label),
-          icon: <Icon size={ICON_SIZES.button} />,
-          onClick: () => setDialog(key),
-        }))
-      : [];
-  const head = [...signing.filter(({ key }) => !(tablet && key === 'invite')), ...lone];
   // From 768, while read, the page is drawn as an order's: a head with one row of acts, one card, the tabs under it.
   const reading = !phone && !editing;
   // One dangerous act stands red at the row's end; of several, all stand last in "⋯".
   const [takeAway, ...others] = dangerRows;
-  const menuActs: MenuAct[] = [
-    ...more,
-    ...(others.length > 0
+  const menuActs: MenuAct[] =
+    others.length > 0
       ? dangerRows.map(({ title, icon, onAct }) => ({
           label: title,
           icon,
           onClick: onAct,
           danger: true,
         }))
-      : []),
-  ];
+      : [];
   // The rights are chosen in their own tab; from any other, "Sửa" opens the profile's boxes.
   const startEdit = () => {
     if (!phone && !(tab === 'permissions' && user.root && working && !isOwner)) onTab('profile');
@@ -648,7 +619,7 @@ function PersonForm({
               </ActionButton>
             </div>
           )}
-          {head.map(({ key, label, icon, onClick }) => (
+          {signing.map(({ key, label, icon, onClick }) => (
             <div key={key} data-act="press">
               <ActionButton meaning="plain" icon={icon} onClick={onClick}>
                 {label}
@@ -688,14 +659,7 @@ function PersonForm({
   return (
     <PageShell
       title={employee.name}
-      actions={
-        <RecordActs
-          acts={head}
-          edit={edit}
-          menu={{ label: t('person.moreActs'), acts: more }}
-          keepPlace={editing}
-        />
-      }
+      actions={<RecordActs acts={signing} edit={edit} keepPlace={editing} />}
       back={{ href: backTo, children: t('staff.title') }}
       card={card}
       recordStatus={employee.archived ? 'inactive' : undefined}
