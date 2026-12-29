@@ -137,19 +137,21 @@ function DriverWindow({
 }
 
 /**
- * The change of a waiting delivery's driver, on its own page: `ask` opens the window, `window` is the window while it
- * is open and `says` what the page says once the driver changed. `acting` is the page as a press takes it, so that a
- * refusal reads the company's lists again. `onTheirs` shows their newer delivery.
+ * The change of a waiting delivery's driver, on its own page, for whoever may (`useMayChangeDriver`): `ask` opens the
+ * window (none where it may not be pressed), `window` is the window while it is open and `says` what the page says once
+ * the driver changed. `presses` gives the page as a press takes it, so that a refusal reads the company's lists again.
+ * `onTheirs` shows their newer delivery.
  */
 export function useDriverChange(
   page: PageProps,
-  acting: PageProps,
+  presses: ReturnType<typeof usePresses>,
   doc: DeliveryDoc | null,
   onTheirs: (current: DeliveryDoc) => void,
 ) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const changing = useSave<DeliveryDoc>(acting);
+  const changing = useSave<DeliveryDoc>(presses.page);
+  const may = useMayChangeDriver(page, presses) && doc?.record.state === 'waiting';
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState('');
   const [changed, setChanged] = useState<{ name: string; v: string } | null>(null);
@@ -174,8 +176,8 @@ export function useDriverChange(
     }
   };
   return {
-    ask: () => show(true),
-    window: open && doc !== null && (
+    ask: may ? () => show(true) : undefined,
+    window: open && may && doc !== null && (
       <DriverWindow
         page={page}
         title={t('driverChange.change')}

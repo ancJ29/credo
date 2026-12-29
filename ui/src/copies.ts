@@ -791,6 +791,10 @@ export function putDelivery(client: QueryClient, { copy, order, ...doc }: SavedD
   if (order) putOrder(client, { ...order, request: null });
 }
 
+/** Their newer delivery, as a refusal or a call carried it, put into its day's copy. */
+export const showDelivery = (client: QueryClient, doc: DeliveryDoc) =>
+  putDoc(client, dayCopy('deliveries', madeOn(doc.record.id) as string), doc);
+
 /** A record the page deleted, taken out of the copy, so no page draws itself with it. */
 export function dropDoc(
   client: QueryClient,

@@ -1,6 +1,5 @@
 import {
   can,
-  dayCopy,
   type DeliveryDoc,
   type DeliveryRequest,
   type SavedDelivery,
@@ -25,11 +24,11 @@ import {
   NoteLines,
   NoteStatusBox,
 } from '../../parts/DeliveryNote';
-import { putDelivery, putDoc } from '../../copies';
+import { putDelivery, showDelivery } from '../../copies';
 import { backMovesFor, useFlow, usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { useDayMove } from '../../parts/DeliveryDayMove';
-import { useDriverChange, useMayChangeDriver } from '../../parts/DriverChange';
+import { useDriverChange } from '../../parts/DriverChange';
 import { useDriverNote } from '../../parts/DeliveryDriverNote';
 import { useNotePin } from '../../parts/NotePin';
 import { NoteOwn, noteSources, useNoteFields } from '../../parts/NoteOwn';
@@ -114,7 +113,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       (request?.state === 'delivered' && request.markedBy !== undefined),
   });
   const dayMove = useDayMove(page, doc, showTheirs);
-  const driverChange = useDriverChange(page, presses.page, doc, showTheirs);
+  const driverChange = useDriverChange(page, presses, doc, showTheirs);
   const driverNote = useDriverNote(page, doc, showTheirs);
   const notePin = useNotePin(page, doc, showTheirs);
   // The note's own values are changed by the office, in a window of the page's, while the note is not cancelled.
@@ -159,7 +158,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     driverNote.clear();
     notePin.clear();
     ownWindow.clear();
-    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
+    showDelivery(client, current);
   }
 
   const stepBack = useBackAct(
@@ -171,8 +170,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     showTheirs,
   );
 
-  const mayMoveDay = request?.state === 'waiting' && can(page.user, 'orders.canEdit');
-  const mayChangeDriver = useMayChangeDriver(page, presses) && request?.state === 'waiting';
   const mayCancel =
     request?.state === 'waiting' && presses.may({ press: 'cancelNote' }) && doc !== null;
 
@@ -234,9 +231,9 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       panel: (
         <NoteInfo
           day={one.day}
-          onMoveDay={mayMoveDay ? dayMove.ask : undefined}
+          onMoveDay={dayMove.ask}
           driver={{ name: one.driver.name, to: staffPathFor(page.user, one.driver.id) }}
-          onChangeDriver={mayChangeDriver ? driverChange.ask : undefined}
+          onChangeDriver={driverChange.ask}
           customer={
             <Stack gap="sm">
               {one.state === 'waiting' ? (
@@ -432,7 +429,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 value: (
                   <PersonName name={one.driver.name} to={staffPathFor(page.user, one.driver.id)} />
                 ),
-                ...(mayChangeDriver && {
+                ...(driverChange.ask && {
                   act: {
                     words: t('driverChange.change'),
                     onPress: driverChange.ask,
@@ -444,7 +441,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 key: 'day',
                 label: t('orders.noteDay'),
                 value: shownDay(one.day, i18n.language as Language),
-                ...(mayMoveDay && {
+                ...(dayMove.ask && {
                   act: { words: t('orders.moveDay'), onPress: dayMove.ask, pencil: true },
                 }),
               },
@@ -555,8 +552,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           {pulling}
           <CopyFailed failed={copy.checkFailed} />
           {layout(doc, request)}
-          {mayMoveDay && dayMove.window}
-          {mayChangeDriver && driverChange.window}
+          {dayMove.window}
+          {driverChange.window}
           {driverNote.window}
           {notePin.window}
           {ownWindow.window}

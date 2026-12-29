@@ -6,12 +6,11 @@ import { Caption } from '../components/atoms/Caption';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { TickList } from '../components/atoms/TickList';
 import { SettingsSection } from '../components/molecules/SettingsSection';
-import { type RecordOutcome, SaveMessage } from '../components/organisms/SaveMessage';
+import type { RecordOutcome } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
-import { useLoad } from '../page';
 import { saveSetting } from '../saveSetting';
-import { useSave } from '../useSave';
 import { useSavePart } from './OneSaveBar';
+import { SetupSays, useSettingPart } from './settingPart';
 import type { SettingsCalls } from './SavedSettings';
 
 type FormProps = {
@@ -54,18 +53,7 @@ function SlipForm({ saved, saving, outcome, onSave, onReload }: FormProps) {
         fold={{ line: saved?.on ? t('slip.tick') : undefined, opens: outcome !== null || refused }}
       >
         <Stack gap="sm">
-          <SaveMessage
-            outcome={outcome}
-            words={{
-              saved: t('settings.savedMark'),
-              failed: t('setup.saveFailed'),
-              forbidden: t('setup.saveFailed'),
-              refused: t('setup.saveRefused'),
-              conflict: t('setup.conflict'),
-              reload: t('setup.conflictReload'),
-            }}
-            onReload={onReload}
-          />
+          <SetupSays outcome={outcome} onReload={onReload} />
           <TickList
             items={[{ key: 'on', label: t('slip.tick'), ticked: on }]}
             onChange={(_key, ticked) => setOn(ticked)}
@@ -104,39 +92,23 @@ export function SlipSettings({
   onSignedOut: () => void;
   onForbidden?: () => void;
 }) {
-  const refusal = { onSignedOut, ...(onForbidden ? { onForbidden } : {}) };
-  const loaded = useLoad(readKey, read, refusal, { fresh: true });
-  const write = useSave<ConfigDoc>(refusal, { refusedOn400: true });
-  const [saved, setSaved] = useState(false);
-  const doc = loaded.data;
-  const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
+  const part = useSettingPart({ readKey, read, onSaved, onSignedOut, onForbidden });
+  const { doc } = part;
 
-  async function send({ config }: ConfigDoc, slip: DeliverySlip) {
-    setSaved(false);
-    const result = await write.run(() =>
-      saveSetting({ read, save }, 'deliverySlip', config.deliverySlip, slip),
-    );
-    if (result) {
-      loaded.put(result.doc);
-      setSaved(true);
-      await onSaved?.();
-    }
+  function send({ config }: ConfigDoc, slip: DeliverySlip) {
+    return part.run(() => saveSetting({ read, save }, 'deliverySlip', config.deliverySlip, slip));
   }
 
   return (
-    <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
+    <Loaded status={part.status} onRetry={part.retry}>
       {doc && (
         <SlipForm
           key={doc.version}
           saved={doc.config.deliverySlip}
-          saving={write.busy}
-          outcome={outcome}
+          saving={part.busy}
+          outcome={part.outcome}
           onSave={(slip) => send(doc, slip)}
-          onReload={() => {
-            write.clear();
-            setSaved(false);
-            loaded.reload();
-          }}
+          onReload={part.reload}
         />
       )}
     </Loaded>
