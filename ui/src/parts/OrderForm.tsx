@@ -237,9 +237,9 @@ function FormFields({
     },
     initial: start.grid,
   });
-  /** A phone draws the quantity row only for a chosen product with nothing to pick; while it is not drawn, what the box
-   * holds is kept and counts for nothing. */
-  const quantityHidden = phone && (productId === '' || picking.gridOf(productId) !== null);
+  /** A phone draws the quantity row only once a product is chosen; while it is not drawn, what the box holds is kept and
+   * counts for nothing. */
+  const quantityHidden = phone && productId === '';
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(
     productId,
     productText,

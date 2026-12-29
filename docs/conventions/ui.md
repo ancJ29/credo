@@ -554,7 +554,7 @@ the words the box shows.
   leaving with it neither copied nor sent asks first.
 - **A form of lines** sets what adds on a sunken ground under its own title; the line in hand alone offers the company's ready
   numbers. A product whose fields are picked on the order opens a grid of small boxes, a block a first choice; "Hủy" keeps the
-  product with a plain quantity (on a phone's new order and draft, one), and the line says nothing was chosen. Where there is no price column a line's note stands under
+  product with a plain quantity, and the line says nothing was chosen. Where there is no price column a line's note stands under
   its name, and with no unit column the unit goes with the figure.
 - **A correction that sends the order back** to its first step says so over the save, where the company ticked it.
 - **Edit** happens on the record's own page, in the same sections, on the page's own form (`ui/src/useRecordEdit.ts`). "Hủy"
@@ -585,8 +585,8 @@ the words the box shows.
   emptied by the filled pill again, or by "Xóa ngày" in the wheels. It stands on a new order, a draft, the give's window
   and the window that moves a note's day. The box above stays for every other day (a payment's, a person's, a company's own
   field), for a list's range, and from 768.
-- **On a phone an order's quantity, its ready numbers and "Thêm" are drawn only for a chosen product with nothing to
-  pick** (2026-12-30).
+- **On a phone an order's quantity, its ready numbers and "Thêm" are drawn only once a product is chosen**
+  (2026-12-30).
 - **A new order's last step says what was typed and the step does not show** (2026-12-30): the customer, the order's day,
   the planned day where given, the urgent mark where on, and the products as the save sends them, with their pieces where
   all are of one unit.
