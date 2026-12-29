@@ -82,17 +82,18 @@ function DocumentSetupPage({ kind, ...page }: PageProps & { kind: DocumentSetupK
   );
 }
 
+/** What every section saved with the company's settings is wired to. */
+const ownSettings = (page: PageProps) => ({
+  read: () => page.api.getConfig(),
+  save: companyCalls(page.api).save,
+  onSaved: page.readSettings,
+  onSignedOut: page.onSignedOut,
+  onForbidden: page.onForbidden,
+});
+
 /** The company's list of reasons of the kind, saved with its settings. */
 const ownReasons = (kind: 'failReasons' | 'cancelReasons', page: PageProps) => (
-  <ReasonSettings
-    kind={kind}
-    readKey={['config-doc']}
-    read={() => page.api.getConfig()}
-    save={companyCalls(page.api).save}
-    onSaved={page.readSettings}
-    onSignedOut={page.onSignedOut}
-    onForbidden={page.onForbidden}
-  />
+  <ReasonSettings kind={kind} readKey={['config-doc']} {...ownSettings(page)} />
 );
 
 /** The own fields of a kind of transaction, saved over their own version. */
@@ -114,23 +115,8 @@ export const OrderSettings = (page: PageProps) => (
       <DocumentSetupPage kind="orders" {...page} />
       {ownFields('orders', 'onNote', page)}
       {ownReasons('cancelReasons', page)}
-      <QuantityPicksSettings
-        readKey={['picks-doc']}
-        read={() => page.api.getConfig()}
-        save={companyCalls(page.api).save}
-        onSaved={page.readSettings}
-        onSignedOut={page.onSignedOut}
-        onForbidden={page.onForbidden}
-      />
-      <OrderRulesSettings
-        {...ORDER_RULES}
-        readKey={['order-rules-doc']}
-        read={() => page.api.getConfig()}
-        save={companyCalls(page.api).save}
-        onSaved={page.readSettings}
-        onSignedOut={page.onSignedOut}
-        onForbidden={page.onForbidden}
-      />
+      <QuantityPicksSettings readKey={['picks-doc']} {...ownSettings(page)} />
+      <OrderRulesSettings {...ORDER_RULES} readKey={['order-rules-doc']} {...ownSettings(page)} />
     </Stack>
   </OneSaveBar>
 );
@@ -146,37 +132,15 @@ export const DeliverySettings = (page: PageProps) => (
           maps={page.maps}
           // a key of its own: a save of another section must not draw this form anew
           readKey={['shop-place-doc']}
-          read={() => page.api.getConfig()}
-          save={companyCalls(page.api).save}
-          onSaved={page.readSettings}
-          onSignedOut={page.onSignedOut}
-          onForbidden={page.onForbidden}
+          {...ownSettings(page)}
         />
       )}
-      <SlipSettings
-        readKey={['slip-doc']}
-        read={() => page.api.getConfig()}
-        save={companyCalls(page.api).save}
-        onSaved={page.readSettings}
-        onSignedOut={page.onSignedOut}
-        onForbidden={page.onForbidden}
-      />
-      <SpeakSettings
-        readKey={['speak-doc']}
-        read={() => page.api.getConfig()}
-        save={companyCalls(page.api).save}
-        onSaved={page.readSettings}
-        onSignedOut={page.onSignedOut}
-        onForbidden={page.onForbidden}
-      />
+      <SlipSettings readKey={['slip-doc']} {...ownSettings(page)} />
+      <SpeakSettings readKey={['speak-doc']} {...ownSettings(page)} />
       <OrderRulesSettings
         {...DRIVER_RULES}
         readKey={['change-driver-doc']}
-        read={() => page.api.getConfig()}
-        save={companyCalls(page.api).save}
-        onSaved={page.readSettings}
-        onSignedOut={page.onSignedOut}
-        onForbidden={page.onForbidden}
+        {...ownSettings(page)}
       />
       {/* The drivers' departments are saved with the staff setup, which is Staff's section: drawn only where it is open too. */}
       {page.staffSetupShown !== false && <DeliveryDrivers {...page} />}

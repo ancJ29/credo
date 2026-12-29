@@ -3,7 +3,8 @@ Stack: Fastify on Node, one app built for a listener and for Lambda · Gate: `pn
 
 The one back end of the UI: it resolves the company, who is calling and what they may do, then
 reads or writes records in c-storage. It holds no state of its own but the whole lists it read last
-(`bff/src/records/whole.ts`), each used only while c-storage still gives its tag.
+(`bff/src/records/whole.ts`), each used only while c-storage still gives its tag, and for a minute the addresses
+that may call it (`bff/src/origins.ts`).
 How it behaves, which a caller can be surprised by: [the memo](../docs/memo/bff.md), one
 section per claim.
 

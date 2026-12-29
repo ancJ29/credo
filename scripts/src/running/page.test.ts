@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageWithEncoding, pageWithLocalPasskey } from './page';
+import { pageWithEncoding, pageWithLinks, pageWithLocalPasskey, pageWithServer } from './page';
 
 const META = '<meta name="credo-body-encoding" content="on">';
 
@@ -45,5 +45,38 @@ describe('the page as it is served for the local passkey', () => {
     for (const mode of ['on', 'off'] as const) {
       expect(pageWithEncoding('<html><head></head></html>', mode)).not.toContain('credo-local');
     }
+  });
+});
+
+describe('the page told of its server and its links', () => {
+  const page = '<head></head>';
+
+  it('is the page byte for byte where none is given', () => {
+    expect(pageWithServer(page, null)).toBe(page);
+    expect(pageWithLinks(page, {})).toBe(page);
+    expect(pageWithLinks(page, { walks: '', docs: '' })).toBe(page);
+  });
+
+  it('carries each as a meta first in the head', () => {
+    expect(pageWithServer(page, 'https://app.example.test')).toBe(
+      '<head><meta name="credo-server" content="https://app.example.test"></head>',
+    );
+    expect(pageWithLinks(page, { docs: 'https://docs.example.test/a?b=1&c="d"' })).toBe(
+      '<head><meta name="credo-docs" content="https://docs.example.test/a?b=1&amp;c=%22d%22"></head>',
+    );
+    expect(pageWithLinks(page, { walks: 'https://walks.example.test' })).toBe(
+      '<head><meta name="credo-walks" content="https://walks.example.test/"></head>',
+    );
+  });
+
+  it('refuses a server that is no origin and a link that is not https, and a page with no head', () => {
+    expect(() => pageWithServer(page, 'https://app.example.test/')).toThrowError('no https://');
+    expect(() => pageWithLinks(page, { walks: 'http://walks.example.test' })).toThrowError(
+      'credo-walks: not an https:// address',
+    );
+    expect(() => pageWithLinks(page, { docs: 'https://' })).toThrowError('credo-docs');
+    expect(() => pageWithServer('<div></div>', 'https://app.example.test')).toThrowError(
+      'no <head>',
+    );
   });
 });

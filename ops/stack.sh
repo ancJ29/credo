@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ops/stack.sh network | github | env <name> [--plan] [--take <LogicalId>]... [--more-boxes <list>] [--night on|off]
+# ops/stack.sh network | github | env <name> [--plan] [--take <LogicalId>]... [--more-boxes <list>] [--night on|off] [--screens-host <host>|none]
 # Makes or changes one stack through a change set built from the template in origin/main, so only a
 # reviewed template reaches AWS. A change set that removes or replaces anything is deleted and
 # named, unless the plan's step names that logical id with --take. --plan builds and reads the
@@ -13,6 +13,8 @@
 # takes, and the box's own timer, switched on by the next release (ops/release.sh), stops it at 22:00; off takes
 # them away, and the next release switches the timer off, so run it a day before 22:00. Without the flag the stack keeps the value it has
 # (a stack made before the parameter has none, so the template's off stands), as --more-boxes does.
+# --screens-host <host>|none (env only) is the stack's ScreensHost parameter: the host CloudFront takes the screens'
+# files from in place of the UI's bucket; none is the bucket again. Without the flag the stack keeps the value it has.
 # Switching off removes those three, and the guard refuses each unless it is named: --night off --take NightGroup --take NightStartRole
 # --take BoxStart, and --take MoreBoxStart<name> for each box added (the template's own ids, the ones HasNight holds).
 # A box taken out while the night is on is six: its start schedule, MoreBoxStart<name>, with the five of its own.
@@ -33,7 +35,7 @@ GITHUB_STACK=credo-github
 GITHUB_ISSUER=token.actions.githubusercontent.com
 
 usage() {
-  echo "usage: ops/stack.sh network | github | env <name> [--plan] [--take <LogicalId>]... [--more-boxes <list>] [--night on|off]" >&2
+  echo "usage: ops/stack.sh network | github | env <name> [--plan] [--take <LogicalId>]... [--more-boxes <list>] [--night on|off] [--screens-host <host>|none]" >&2
   exit 2
 }
 
@@ -55,6 +57,7 @@ TAKE='[]'
 MORE_BOXES=''
 MORE_BOXES_GIVEN=0
 NIGHT=''
+SCREENS_HOST=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --plan) PLAN_ONLY=1 ;;
@@ -77,6 +80,14 @@ while [ $# -gt 0 ]; do
       [ "$KIND" = env ] || usage
       [ -z "$NIGHT" ] || usage
       case "$2" in on | off) NIGHT=$2 ;; *) usage ;; esac
+      shift
+      ;;
+    --screens-host)
+      [ $# -ge 2 ] || usage
+      [ "$KIND" = env ] || usage
+      [ -z "$SCREENS_HOST" ] || usage
+      [[ "$2" =~ ^(none|[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+)$ ]] || usage
+      SCREENS_HOST=$2
       shift
       ;;
     *) usage ;;
@@ -266,6 +277,12 @@ case "$KIND" in
       add_param NightStop "$NIGHT"
     elif [ "$CS_TYPE" = UPDATE ] && stack_has_param NightStop; then
       add_param NightStop
+    fi
+    # Where the screens' files come from: the host given (none is the bucket), else the stack's own kept
+    if [ -n "$SCREENS_HOST" ]; then
+      add_param ScreensHost "${SCREENS_HOST/#none/}"
+    elif [ "$CS_TYPE" = UPDATE ] && stack_has_param ScreensHost; then
+      add_param ScreensHost
     fi
     if [ "$CS_TYPE" = CREATE ]; then
       repo=$(repository)
