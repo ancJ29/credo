@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# ops/lock-test.sh: lib.sh's one-off lock (one_off_lock, one_off_unlock, lock_orphan, lock_clear), each case run whole
+# ops/lock-test.sh: lib.sh's one-off locks (one_off_lock, one_off_test_lock, one_off_unlock, lock_orphan, lock_clear,
+# the --now that skips them, and the one-off template's QUICK), each case run whole
 # through a small one-off of the test's own, under /bin/bash (3.2 on macOS) and under a newer bash when one is installed.
-# The lock is a folder of the test's own (the helper's parameter) and the full run's lock another (GATE_RUN_LOCK):
-# the real .gate-lock and .full-run-lock are never read. A "dead" pid is one a process the test started and ended;
+# The lock is a folder of the test's own (the helper's parameter), the full run's lock another (GATE_RUN_LOCK) and the
+# shared test lock a third (ONE_OFF_TEST_LOCK): the real .gate-lock, .full-run-lock and test-run.lock are never read. A "dead" pid is one a process the test started and ended;
 # a "reused" pid is a live sleep, whose command line does not name the owner's script. Every process it starts is
 # ended by itself or at the end. ops/test.sh runs it as one section; it also runs alone.
 # Expected length: about 40 seconds.
@@ -46,7 +47,9 @@ cat >"$T/drv.sh" <<'DRV'
 set -uo pipefail
 . "$OPS_DIR/lib.sh"
 ONE_OFF_ID=${DRV_ID-0a1b2c3d}
+if [ -n "${DRV_NOW:-}" ]; then ONE_OFF_NOW=yes; fi
 one_off_lock "$LOCKP" || exit $?
+if [ -n "${DRV_TEST:-}" ]; then one_off_test_lock || exit $?; fi
 echo "holding GATE_HOLDER=${GATE_HOLDER:-unset}"
 if [ -n "${DRV_UNTIL:-}" ]; then
   n=0
@@ -57,6 +60,10 @@ if [ -n "${DRV_UNTIL:-}" ]; then
 elif [ -n "${DRV_HOLD:-}" ]; then
   sleep "$DRV_HOLD" &
   wait $!
+fi
+if [ -n "${DRV_SWAP:-}" ]; then # the test lock removed and made again by another run while this one holds it
+  mv "$ONE_OFF_TEST_LOCK" "$ONE_OFF_TEST_LOCK.old"
+  mkdir "$ONE_OFF_TEST_LOCK"
 fi
 if [ -n "${DRV_STEAL:-}" ]; then
   printf 'pid=1 id=ffffffff started=T epoch=1 script=x log=none\n' >"$LOCKP/owner"
@@ -86,6 +93,7 @@ run_drv() {
   OUTF=$T/out-$N
   RC=0
   env -u GATE_HOLDER OPS_DIR="$OPS_DIR" LOCKP="$T/lock" GATE_RUN_LOCK="$T/runlock" ONE_OFF_LOCK_POLL=1 ONE_OFF_LOCK_WAIT=2 \
+    ONE_OFF_TEST_LOCK="$T/shared/test-run.lock" \
     "$@" "$BASHX" "$T/drv.sh" >"$OUTF" 2>&1 || RC=$?
 }
 # run_bg [VAR=value ...]: the same in the background; BGPID, OUTF
@@ -93,6 +101,7 @@ run_bg() {
   N=$((N + 1))
   OUTF=$T/out-$N
   env -u GATE_HOLDER OPS_DIR="$OPS_DIR" LOCKP="$T/lock" GATE_RUN_LOCK="$T/runlock" ONE_OFF_LOCK_POLL=1 ONE_OFF_LOCK_WAIT=2 \
+    ONE_OFF_TEST_LOCK="$T/shared/test-run.lock" \
     "$@" "$BASHX" "$T/drv.sh" >"$OUTF" 2>&1 &
   BGPID=$!
   HOLD_PIDS="$HOLD_PIDS $BGPID"
@@ -125,7 +134,36 @@ reset() {
   rmdir "$T/lock" 2>/dev/null || true
   rm -f "$T/runlock/owner"
   rmdir "$T/runlock" 2>/dev/null || true
+  rmdir "$T/shared/test-run.lock" "$T/shared/test-run.lock.old" 2>/dev/null || true
 }
+test_lock_there() { if [ -d "$T/shared/test-run.lock" ]; then echo there; else echo gone; fi; }
+
+# the template filled in as a one-off, in a stand-in credo root of its own: a repository holding this tree's lib.sh, the
+# script in its one-off/, its logs/ beside them
+mkdir -p "$T/repo/ops" "$T/one-off" "$T/tpllogs"
+cp "$OPS_DIR/lib.sh" "$T/repo/ops/lib.sh"
+git -C "$T/repo" init -q
+git -C "$T/repo" add ops/lib.sh
+git -C "$T/repo" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm lib
+TPL_BRANCH=$(git -C "$T/repo" rev-parse --abbrev-ref HEAD)
+fill_template() { # <QUICK> <file>
+  sed -e "s/^export ONE_OFF_ID=REPLACE_ME/export ONE_OFF_ID=0a1b2c3d/" -e "s/^STEM=REPLACE_ME/STEM=quick-case/" \
+    -e "s|^TREE=REPLACE_ME|TREE=$T/repo|" -e "s/^BRANCH=REPLACE_ME/BRANCH=$TPL_BRANCH/" -e "s/^QUICK=no /QUICK=$1 /" \
+    "$OPS_DIR/one-off-template.sh" >"$2"
+}
+fill_template no "$T/one-off/slow.sh"
+fill_template yes "$T/one-off/quick.sh"
+run_tpl() { # <script> [args...]: RC and OUTF
+  N=$((N + 1))
+  OUTF=$T/out-$N
+  RC=0
+  env -u GATE_HOLDER GATE_LOCK="$T/lock" GATE_RUN_LOCK="$T/runlock" ONE_OFF_TEST_LOCK="$T/shared/test-run.lock" \
+    OPS_LOG_DIR="$T/tpllogs" ONE_OFF_LOCK_POLL=1 ONE_OFF_LOCK_WAIT=2 "$BASHX" "$@" >"$OUTF" 2>&1 || RC=$?
+}
+
+# the runs that must never skip a lock name neither the switch nor its option
+check "the gate, the full run, the walk and the check queue never set ONE_OFF_NOW" "" \
+  "$(grep -lE 'ONE_OFF_NOW' "$OPS_DIR/check-queue.sh" "$OPS_DIR/gate.sh" "$OPS_DIR/full-run.sh" "$OPS_DIR/../walk/run.sh" || true)"
 
 sleep 600 &
 LIVE=$!
@@ -278,6 +316,76 @@ for BASHX in $BASHES; do
   check "an id that is not eight hex characters: refused, exit 2, no lock" "2 gone" "$RC $(lock_there)"
   run_drv DRV_ID=
   check "no id at all: refused, exit 2" 2 "$RC"
+
+  # --now, nothing held: one line, no lock taken, none released, no GATE_HOLDER
+  run_drv DRV_NOW=1
+  check "--now, nothing held: exit 0, says so and that another run may be beside it" "0 1" \
+    "$RC $(has "^== not waiting (--now): nothing holds $T/lock or $T/runlock; another run may be going on beside this one\$")"
+  check "  no lock taken or released, no GATE_HOLDER" "gone 0 1" "$(lock_there) $(has 'taken by\|released') $(has '^holding GATE_HOLDER=unset$')"
+  # --now past a live holder and a full run: both named, both left
+  mkdir "$T/lock" "$T/runlock"
+  echo "pid=$LIVE id=8888bbbb started=T epoch=$(date +%s) script= log=none" >"$T/lock/owner"
+  echo "pid 4242 started T for walks a,b in /tree" >"$T/runlock/owner"
+  run_drv DRV_NOW=1
+  check "--now past a holder and a full run: exit 0, one line naming both" "0 1" \
+    "$RC $(has "^== not waiting (--now): lock $T/lock is held by: pid=$LIVE id=8888bbbb .*; a full run holds $T/runlock: pid 4242 started T.*; another run may be going on beside this one\$")"
+  check "  and both locks are there after its exit, their owners as they were" "1 1" \
+    "$(grep -c "^pid=$LIVE id=8888bbbb " "$T/lock/owner" || true) $(grep -c '^pid 4242 ' "$T/runlock/owner" || true)"
+  # --now clears no orphan
+  rm -f "$T/runlock/owner" && rmdir "$T/runlock"
+  echo "pid=$DEAD id=9999cccc started=T epoch=$(date +%s) script= log=none" >"$T/lock/owner"
+  run_drv DRV_NOW=1
+  check "  an orphan is left too" "0 1 0" "$RC $(grep -c "^pid=$DEAD id=9999cccc " "$T/lock/owner" || true) $(has 'old lock cleared')"
+  # a variable left in the environment skips nothing: what the check queue, which calls one_off_lock, is given
+  echo "pid=$LIVE id=8888bbbb started=T epoch=$(date +%s) script= log=none" >"$T/lock/owner"
+  run_drv ONE_OFF_NOW=yes
+  check "ONE_OFF_NOW=yes from the environment is not heard: waited for, refused, exit 2" "2 0" "$RC $(has 'not waiting')"
+  reset
+
+  # the shared test lock: taken, then released
+  run_drv DRV_TEST=1
+  check "a free test lock: taken and released at the end, exit 0" "0 1 1 gone" \
+    "$RC $(has "^== test lock $T/shared/test-run.lock taken (pid ") $(has '^== test lock .* released .*: lock free at the end: yes$') $(test_lock_there)"
+  mkdir "$T/shared/test-run.lock"
+  run_drv DRV_TEST=1
+  check "a held test lock past the wait: exit 2, the holder's folder left" "2 there" "$RC $(test_lock_there)"
+  check "  before waiting: the bound, the clock time it ends and the poll" 1 \
+    "$(has '^== waiting: the test lock .* is held (made [0-9]*m[0-9]*s ago); it may wait up to 2s, until [0-2][0-9]:[0-5][0-9], a line every 1s$')"
+  check "  a line while it waits" 1 "$([ "$(has '^== waiting [0-9]*s so far: the test lock ')" -ge 1 ] && echo 1 || echo 0)"
+  check "  the refusal names the folder and its age" 1 "$(has "^== refused: gave up after [0-9]*s waiting for the test lock $T/shared/test-run.lock, made [0-9]*m[0-9]*s ago")"
+  check "  and the one-off lock it had taken is given back" gone "$(lock_there)"
+  run_drv DRV_TEST=1 DRV_NOW=1
+  check "--now past a held test lock: exit 0, one line, the folder left" "0 1 there" \
+    "$RC $(has '^== not waiting (--now): the test lock .* is held (made .* ago); another run may be going on beside this one$') $(test_lock_there)"
+  reset
+  run_drv DRV_TEST=1 DRV_NOW=1
+  check "--now, a free test lock: not taken" "0 1 gone" "$RC $(has '^== not waiting (--now): nothing holds the test lock ') $(test_lock_there)"
+  run_drv DRV_TEST=1 DRV_SWAP=1
+  check "a test lock made again by another run is left alone" "0 there 1" "$RC $(test_lock_there) $(has 'is no longer the folder this one-off made: left alone$')"
+  reset
+
+  # the template: --now is open to a quick script only
+  run_tpl "$T/one-off/slow.sh" --now
+  check "the template, QUICK=no: --now is refused with the reason, exit 2" "2 1" "$RC $(has '^== refused: --now is not open for this script: its QUICK is not yes (')"
+  run_tpl "$T/one-off/slow.sh" --check
+  check "  --check says --now is not open" "0 1" "$RC $(has '^== --now: not open (QUICK=no)$')"
+  run_tpl "$T/one-off/quick.sh" --check
+  check "the template, QUICK=yes: --check says --now is open" "0 1" "$RC $(has '^== --now: open (QUICK=yes)$')"
+  mkdir "$T/lock"
+  echo "pid=$LIVE id=8888bbbb started=T epoch=$(date +%s) script= log=none" >"$T/lock/owner"
+  run_tpl "$T/one-off/quick.sh" --now
+  check "  --now runs whole past a live holder, exit 0, its lock left" "0 1 there" "$RC $(has '^== not waiting (--now): lock ') $(lock_there)"
+  run_tpl "$T/one-off/quick.sh"
+  check "  without --now it waits for that holder and refuses, exit 2" "2 there" "$RC $(lock_there)"
+  reset
+
+  # a signal while the test lock is held releases both
+  run_bg DRV_TEST=1 DRV_UNTIL="$T/never" DRV_HOLD=60
+  await_out '^holding ' "the one-off holding both locks" || true
+  kill -TERM "$BGPID"
+  RC=0
+  wait "$BGPID" || RC=$?
+  check "SIGTERM while holding both: exit 143, both released" "143 gone gone" "$RC $(lock_there) $(test_lock_there)"
 
   # a signal ends the one-off and the exit trap still releases the lock
   run_bg DRV_UNTIL="$T/never" DRV_HOLD=60

@@ -916,6 +916,10 @@ gate_recorded() {
 # (ops/gate.sh, id gate-<pid>) and every one-off the human runs (id ONE_OFF_ID) take it through the functions below.
 # A one-off sources this file, calls one_off_lock before anything that tests or writes, and never `exec`s while it
 # holds the lock (the EXIT trap that releases it would be lost). Written for bash 3.2.
+# ONE_OFF_NOW=yes, set by a quick one-off AFTER it sources this file (its --now), makes one_off_lock and one_off_test_lock
+# take nothing and wait for nothing. Sourcing drops the variable, so one left in a shell's environment never skips a
+# lock, and the gate, the full run, the walk and the check queue never set it.
+unset ONE_OFF_NOW
 
 # lock_owner_pid <owner text>: the pid in a lock's owner file ("pid=123 ..." the gate's and a one-off's, "pid 123 started ..." the full run's)
 lock_owner_pid() { printf '%s' "$1" | sed -n 's/^pid[= ]\([0-9][0-9]*\).*/\1/p'; }
@@ -1020,8 +1024,22 @@ lock_clear() {
 # and the clock time it ends, then a line every ONE_OFF_LOCK_POLL seconds (30); after ONE_OFF_LOCK_WAIT seconds
 # (1800) it returns 2, taking nothing. On success it exports GATE_HOLDER=<pid> and sets the EXIT trap (and the
 # signal traps that reach it) to one_off_unlock, unless log_start's on_exit is already the EXIT trap (then the script's
-# cleanup_extra calls one_off_unlock). Use: one_off_lock || exit $?
+# cleanup_extra calls one_off_unlock). With ONE_OFF_NOW=yes it says in one line what is held, takes, waits for and
+# clears nothing, exports no GATE_HOLDER and returns 0. Use: one_off_lock || exit $?
 ONE_OFF_HELD=no ONE_OFF_LOCK_PATH=''
+ONE_OFF_TEST_HELD=no ONE_OFF_TEST_PATH='' ONE_OFF_TEST_INODE=''
+
+# one_off_traps: the EXIT trap (and the signals that reach it) for a one-off; a script that called log_start has lib.sh's
+# on_exit as its EXIT trap, which calls cleanup_extra: it defines cleanup_extra() { one_off_unlock; } and the traps stay
+one_off_traps() {
+  if [ -z "$(trap -p EXIT)" ]; then
+    trap one_off_unlock EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    trap 'exit 129' HUP
+  fi
+}
+
 one_off_lock() {
   local root lock runlock owner start now waited limit poll say='' held announced=no
   root=$(dirname "$(git -C "$REPO_DIR" rev-parse --path-format=absolute --git-common-dir)")
@@ -1043,20 +1061,26 @@ one_off_lock() {
     echo "== lock $lock: not taken, held by the calling run (pid $GATE_HOLDER)"
     return 0
   fi
+  if [ "${ONE_OFF_NOW:-}" = yes ]; then
+    if [ -e "$lock" ]; then
+      owner=$(cat "$lock/owner" 2>/dev/null || true)
+      say="lock $lock is held by: ${owner:-owner unknown}"
+    fi
+    if [ -e "$runlock" ]; then
+      owner=$(cat "$runlock/owner" 2>/dev/null || true)
+      say="${say:+$say; }a full run holds $runlock: ${owner:-owner unknown}"
+    fi
+    echo "== not waiting (--now): ${say:-nothing holds $lock or $runlock}; another run may be going on beside this one"
+    one_off_traps
+    return 0
+  fi
   start=$(date +%s)
   while :; do
     if [ ! -e "$runlock" ] && mkdir "$lock" 2>/dev/null; then
       lock_owner_line "$ONE_OFF_ID" "$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" "${ONE_OFF_LOG:-none}" >"$lock/owner"
       ONE_OFF_HELD=yes ONE_OFF_LOCK_PATH=$lock
       export GATE_HOLDER=$$
-      # a script that called log_start has lib.sh's on_exit as its EXIT trap, which calls cleanup_extra: it defines
-      # cleanup_extra() { one_off_unlock; } and the traps stay; one that did not gets the release and the signals here
-      if [ -z "$(trap -p EXIT)" ]; then
-        trap one_off_unlock EXIT
-        trap 'exit 130' INT
-        trap 'exit 143' TERM
-        trap 'exit 129' HUP
-      fi
+      one_off_traps
       echo "== lock $lock taken by $ONE_OFF_ID (pid $$) at $(date '+%H:%M:%S')"
       return 0
     fi
@@ -1091,10 +1115,88 @@ one_off_lock() {
   done
 }
 
-# one_off_unlock: the EXIT trap. Removes the lock only while its owner is this one-off's id; another's is left alone
-# and said. A script's own last cleanup goes in a function one_off_cleanup, which this calls first.
+# lock_age <folder>: how long ago it was made, in words
+lock_age() {
+  local made s
+  made=$(file_mtime "$1") || made=''
+  if [ -z "$made" ]; then
+    echo "an unknown time"
+    return 0
+  fi
+  s=$(($(date +%s) - made))
+  printf '%dm%02ds\n' $((s / 60)) $((s % 60))
+}
+
+# file_inode <path>: GNU stat, then BSD's, as file_mtime
+file_inode() { stat -c %i "$1" 2>/dev/null || stat -f %i "$1" 2>/dev/null; }
+
+# one_off_test_lock [lock folder]: the lock of long test runs that every project on this Mac shares, a bare folder made
+# with mkdir (the parameter, else ONE_OFF_TEST_LOCK, else /tmp/claude-<uid>/test-run.lock), held until the one-off's EXIT
+# (one_off_unlock). Other projects' runs write no owner in it, so none is read or written and no orphan is cleared: a
+# held folder is waited for, the bound and the clock time it ends said first, then a line every ONE_OFF_LOCK_POLL seconds
+# (30); after ONE_OFF_LOCK_WAIT seconds (1800) it returns 2, naming the folder and its age. Only the folder it made is
+# removed. ONE_OFF_NOW=yes: one line, nothing taken. A script that takes both locks takes one_off_lock first.
+# Use: one_off_test_lock || exit $?
+one_off_test_lock() {
+  local lock start now waited limit poll announced=no
+  lock=${1:-${ONE_OFF_TEST_LOCK:-/tmp/claude-$(id -u)/test-run.lock}}
+  limit=${ONE_OFF_LOCK_WAIT:-1800}
+  poll=${ONE_OFF_LOCK_POLL:-30}
+  [ "$ONE_OFF_TEST_HELD" = no ] || return 0
+  one_off_traps
+  if [ "${ONE_OFF_NOW:-}" = yes ]; then
+    if [ -e "$lock" ]; then
+      echo "== not waiting (--now): the test lock $lock is held (made $(lock_age "$lock") ago); another run may be going on beside this one"
+    else
+      echo "== not waiting (--now): nothing holds the test lock $lock; another run may be going on beside this one"
+    fi
+    return 0
+  fi
+  if ! mkdir -p "$(dirname "$lock")"; then
+    echo "== refused: cannot make $(dirname "$lock"). Nothing was run"
+    return 2
+  fi
+  start=$(date +%s)
+  while :; do
+    if mkdir "$lock" 2>/dev/null; then
+      ONE_OFF_TEST_HELD=yes ONE_OFF_TEST_PATH=$lock ONE_OFF_TEST_INODE=$(file_inode "$lock")
+      echo "== test lock $lock taken (pid $$) at $(date '+%H:%M:%S')"
+      return 0
+    fi
+    now=$(date +%s)
+    waited=$((now - start))
+    if [ "$waited" -ge "$limit" ]; then
+      echo "== refused: gave up after ${waited}s waiting for the test lock $lock, made $(lock_age "$lock") ago. Nothing was run. It names no owner and is never cleared here: wait for its run, or if none is going, remove it: rmdir $lock"
+      return 2
+    fi
+    if [ "$announced" = no ]; then
+      announced=yes
+      echo "== waiting: the test lock $lock is held (made $(lock_age "$lock") ago); it may wait up to ${limit}s, until $(clock $((start + limit))), a line every ${poll}s"
+    else
+      echo "== waiting ${waited}s so far: the test lock $lock is held ($(date '+%H:%M:%S'))"
+    fi
+    sleep "$poll"
+  done
+}
+
+# one_off_test_unlock: removes the test lock only while it is the folder this one-off made
+one_off_test_unlock() {
+  [ "$ONE_OFF_TEST_HELD" = yes ] || return 0
+  ONE_OFF_TEST_HELD=no
+  if [ "$(file_inode "$ONE_OFF_TEST_PATH")" != "$ONE_OFF_TEST_INODE" ]; then
+    echo "== the test lock $ONE_OFF_TEST_PATH is no longer the folder this one-off made: left alone"
+  elif rmdir "$ONE_OFF_TEST_PATH" 2>/dev/null; then
+    echo "== test lock $ONE_OFF_TEST_PATH released $(date '+%H:%M:%S'): lock free at the end: yes"
+  else
+    echo "== test lock $ONE_OFF_TEST_PATH could not be removed: lock free at the end: NO"
+  fi
+}
+
+# one_off_unlock: the EXIT trap, for both locks. Removes the one-off lock only while its owner is this one-off's id;
+# another's is left alone and said. A script's own last cleanup goes in a function one_off_cleanup, which this calls first.
 one_off_unlock() {
   if declare -F one_off_cleanup >/dev/null; then one_off_cleanup || true; fi
+  one_off_test_unlock
   [ "$ONE_OFF_HELD" = yes ] || return 0
   ONE_OFF_HELD=no
   if lock_release_mine "$ONE_OFF_LOCK_PATH" "$ONE_OFF_ID"; then
