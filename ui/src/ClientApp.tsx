@@ -14,6 +14,7 @@ import {
   owesLate,
   repacksOnCorrect,
   keepsUsualPlaces,
+  deliversTomorrow,
   stockOn,
   settingsShownOf,
   slipOn,
@@ -503,6 +504,7 @@ function ClientAppBody({
     owedLate: owesLate(config),
     repackOnCorrect: repacksOnCorrect(config),
     usualPlaces: keepsUsualPlaces(config),
+    deliverTomorrow: deliversTomorrow(config),
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.
     ...(config.prices === undefined && pricesShown && can(who, 'settings.canEdit')
       ? { choosePrices: (on: boolean) => choosePrices(who, on) }

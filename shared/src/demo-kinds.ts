@@ -106,6 +106,7 @@ export type DemoKind = {
       | 'owedLate'
       | 'repackOnCorrect'
       | 'usualPlaces'
+      | 'deliverTomorrow'
       | 'deliverySlip'
     >;
   staff: {
@@ -2678,6 +2679,8 @@ const SPORTSWEAR: DemoKind = {
     owedLate: true,
     repackOnCorrect: true,
     usualPlaces: true,
+    // most orders are typed for the next day
+    deliverTomorrow: true,
     deliverySlip: { on: true, phone: '0907500001' },
     shopPlace: {
       address: '411/70 Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',

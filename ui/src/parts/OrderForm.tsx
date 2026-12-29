@@ -163,6 +163,7 @@ function FormFields({
     fields,
     productFields,
     judged,
+    tomorrow: page.deliverTomorrow ? addDays(madeDay, 1) : '',
   });
   /** The order's own date as chosen, none while untouched (it is then the day typed in); '' while the box is cleared. */
   const [orderedPick, setOrderedOn] = useState(start.orderedPick);
@@ -261,6 +262,7 @@ function FormFields({
   const addRowTyped = { productId, productText, quantityText };
   const notInBoxes = {
     orderedPick,
+    filledDay: start.filledDay,
     own: own.typedChanges,
     urgent,
     copy: start.from,

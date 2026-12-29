@@ -29,6 +29,7 @@ import {
   owesLate,
   repacksOnCorrect,
   keepsUsualPlaces,
+  deliversTomorrow,
   STARTING_SETTINGS,
   STARTING_SHOWN,
   startingConfig,
@@ -261,13 +262,14 @@ describe('the shop’s place', () => {
   });
 });
 
-describe('the three rules of an order', () => {
+describe('the rules of an order', () => {
   const base = startingConfig('Hoa Sen');
 
   it.each([
     ['owedLate', owesLate],
     ['repackOnCorrect', repacksOnCorrect],
     ['usualPlaces', keepsUsualPlaces],
+    ['deliverTomorrow', deliversTomorrow],
   ] as const)('%s is off until the company ticks it, and an older record is read', (key, reads) => {
     expect(reads(tenantConfigSchema.parse({ ...base, [key]: true }))).toBe(true);
     expect(reads(tenantConfigSchema.parse({ ...base, [key]: false }))).toBe(false);
@@ -347,6 +349,7 @@ describe('A save that changes a group the company is not shown', () => {
       'owedLate',
       'repackOnCorrect',
       'usualPlaces',
+      'deliverTomorrow',
     ]);
     expect(GROUP_FIELDS.deliveries).toEqual([
       'failReasons',
@@ -387,6 +390,7 @@ describe('A save that changes a group the company is not shown', () => {
       'owedLate',
       'repackOnCorrect',
       'usualPlaces',
+      'deliverTomorrow',
       'deliverySlip',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
