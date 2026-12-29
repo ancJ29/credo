@@ -322,8 +322,9 @@ case "$KIND" in
       front_door_key_param
     fi
     # The domain and its certificate (CREDO_DOMAIN, CREDO_CERTIFICATE_ARN): both on the run that sets them,
-    # kept as the stack holds them on every other run, never one without the other. They are never in git
-    # and the parameters' print hides them (the certificate's ARN holds the account's id); both default to empty in the template, which is today's distribution.
+    # kept as the stack holds them on every other run, never one without the other. They are never read from git
+    # and the parameters' print hides them (the certificate's ARN holds the account's id, so it is never in git; a domain may
+    # be: a channel of ops/screens-channels names its server); both default to empty in the template, which is today's distribution.
     domain=${CREDO_DOMAIN:-}
     cert=${CREDO_CERTIFICATE_ARN:-}
     if [ -n "$domain" ] || [ -n "$cert" ]; then
