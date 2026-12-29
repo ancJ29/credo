@@ -22,7 +22,8 @@
     "words": "node --import tsx src/words-main.ts",
     "pictures": "node --import tsx src/pictures-main.ts",
     "seed": "node --import tsx src/seed-main.ts",
-    "screens": "node --import tsx src/screens-main.ts"
+    "screens": "node --import tsx src/screens-main.ts",
+    "screens-quick": "node --import tsx src/screens-quick-main.ts"
   },
   "dependencies": {
     "@credo/bff": "workspace:*",

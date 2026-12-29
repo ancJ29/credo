@@ -18,7 +18,6 @@ import {
   STACK_ENV,
 } from '@credo/shared';
 import {
-  DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_EMPLOYEES,
   DEMO_NEXT_REQUEST_NUMBER,
@@ -30,11 +29,15 @@ import {
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, type Response, test } from '@playwright/test';
 import {
+  addOrderLine,
   allDaysRead,
+  choose,
+  customerChoice,
   deliveriesOf,
+  exactly,
   openRecord,
   ordersOf,
-  pickFrom,
+  productChoice,
   required,
   shot,
   steadyLine,
@@ -58,11 +61,6 @@ const WAREHOUSE = 'EMP-0004';
 /** The driver of the waiting request the photo walk's driver delivers without sending its picture. */
 const LOST_DRIVER = 'EMP-0006';
 const DRIVER = 'Võ Thanh Tùng';
-/** A customer or a product as the order form lists it in its choice. */
-const customerChoice = (code: string) =>
-  DEMO_CUSTOMERS.find((candidate) => candidate.code === code)!.name;
-const productChoice = (code: string) =>
-  DEMO_PRODUCTS.find((candidate) => candidate.code === code)!.name;
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 /** The draft taken yesterday, one of whose lines was priced before its product's price moved. */
 const yesterdays = DEMO_ORDERS.find(
@@ -86,14 +84,6 @@ const readProduct = DEMO_PRODUCTS.find(
 /** The data set's today at ten in the morning, in this Mac's time zone. */
 const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
 const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
-
-/** A field's whole label, the star Mantine adds to a required one allowed. */
-const exactly = (label: string) =>
-  new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\*?$`);
-
-/** An option by its whole name: the name alone or the name and the grey line after it (never a longer name that begins with it, as `visual/src/steps.ts`' `option`). */
-const optionNamed = (name: string) =>
-  new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`);
 
 /** What the stack's seed door answers: a client made from the data set, with its first passwords. */
 type Seeded = { code: string; rootPassword: string; people: Record<string, string> };
@@ -293,19 +283,8 @@ async function walk(page: Page, language: Language, width: number) {
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   // By role: the phone bar's link to Customers carries the same label, in the page at every width.
   // An option is its name, and a grey line after it (a record's phone and code, a product's price, unit and code).
-  const choose = (label: string, option: string, within: Page | Locator = page) =>
-    pickFrom(page, exactly(label), optionNamed(option), within);
-  /** The order form's product line: the product chosen, its quantity typed, and the line added. */
-  const line = async (option: string, quantity: string) => {
-    // the adding box's own: on a phone a draft's fold of the lines is a press of the same name
-    await choose(
-      words.orders.product,
-      option,
-      page.getByRole('region', { name: words.lists.products.newButton, exact: true }),
-    );
-    await page.getByLabel(words.orders.quantity, { exact: true }).fill(quantity);
-    await press(words.orders.addLine);
-  };
+  const pick = (label: string, option: string) => choose(page, label, option);
+  const line = (option: string, quantity: string) => addOrderLine(page, words, option, quantity);
   /** An order opened from the list of orders: below 1200 the press on its row (a link) goes to the page; from 1200 the number opens the quick view, whose foot leads on to the page (its title reads as the page's, so a step then waits for what only the page has). */
   // On a phone the order's delivery section is a closed fold (Thông tin): a press on its title opens it before what it holds is read.
   const openDelivery = async () => {
@@ -378,7 +357,7 @@ async function walk(page: Page, language: Language, width: number) {
       name: exactly(words.orders.customer),
     }),
   ).toBeVisible();
-  await choose(words.orders.customer, customerChoice('KH-001'));
+  await pick(words.orders.customer, customerChoice('KH-001'));
   // A new order on a phone is filled one stage at a time (customer, day, products, note): the two presses of "Tiếp" reach the products.
   if (width < WIDTHS.tablet) {
     await press(words.orders.stepNext);
@@ -395,7 +374,7 @@ async function walk(page: Page, language: Language, width: number) {
   await openDraft();
   await confirmAlone();
   await press(words.orders.confirm);
-  await choose(words.orders.driver, DRIVER);
+  await pick(words.orders.driver, DRIVER);
   // The list is closed and the focus dropped for the picture: the stack's pass kept the select's ring, the fake's did not.
   await expect(page.getByRole('option')).toHaveCount(0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

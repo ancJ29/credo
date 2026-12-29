@@ -1,7 +1,11 @@
 # The screens published by themselves, apart from the server (docs: ops/screens-channels). A push of
-# screens/<channel>, at any commit, builds the screens, opens them once in a browser, keeps the built
+# screens/<channel>, at any commit, builds the screens, checks them in a browser, keeps the built
 # files 90 days, and publishes them to the channel's Netlify site under the channel's name, never to
-# production. A channel whose line holds no site or server ends green, "not set up". The token is the
+# production. The check is the line's: `look` opens the page once; `quick` also builds the server the
+# channel's environment runs (the tip of deploy/<env>) and, from another address than its own, signs in,
+# reads the list of orders and saves one (walk/screens-quick.sh). A red keeps a picture and publishes
+# nothing. An environment not known, or with no branch, checks by `look`. A channel whose line holds no
+# site or server ends green, "not set up". The token is the
 # secret NETLIFY_AUTH_TOKEN of the channel's GitHub environment, read by the publishing step alone; no
 # third-party code but the pinned Netlify CLI runs in the job that holds it. Off under act by every step.
 name: screens
@@ -20,7 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -35,15 +39,28 @@ jobs:
       - name: The pinned versions
         id: pins
         if: ${{ !env.ACT }}
-        run: echo "node=$(cat .node-version)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "node=$(cat .node-version)" >> "$GITHUB_OUTPUT"
+          go=$(awk '$1 == "toolchain" {t = substr($2, 3)} $1 == "go" {g = $2} END {print t ? t : g}' services/c-storage/go.mod)
+          [ -n "$go" ] || { echo "no Go version in services/c-storage/go.mod" >&2; exit 1; }
+          echo "go=$go" >> "$GITHUB_OUTPUT"
       - name: Restore the toolchains
         if: ${{ !env.ACT }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ runner.tool_cache }}/node/${{ steps.pins.outputs.node }}
+            ${{ runner.tool_cache }}/go/${{ steps.pins.outputs.go }}
             ~/.npm
-          key: tools-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.pins.outputs.node }}-pnpm-12.10.1
+          key: tools-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.pins.outputs.node }}-go-${{ steps.pins.outputs.go }}-pnpm-12.10.1
+      # Go builds c-storage and the audit service of the quick check's older server.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: ${{ !env.ACT }}
+        with:
+          go-version-file: services/c-storage/go.mod
+          cache-dependency-path: |
+            services/c-storage/go.sum
+            services/audit-backbone/go.sum
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: ${{ !env.ACT }}
         with:
@@ -66,13 +83,35 @@ jobs:
       - name: Install
         if: ${{ !env.ACT }}
         run: pnpm install --frozen-lockfile
+      - name: Which check the channel takes
+        id: plan
+        if: ${{ !env.ACT }}
+        run: pnpm --filter @credo/scripts screens-quick plan "${GITHUB_REF_NAME#screens/}" ../ops/screens-channels
+      - name: The server as deployed
+        if: ${{ !env.ACT && steps.plan.outputs.check == 'quick' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/deploy/${{ steps.plan.outputs.env }}
+          path: older
+          persist-credentials: false
+      # Side by side, each's exit read: the screens, and for the quick check the older commit's stack.
       - name: Types and build
         if: ${{ !env.ACT }}
         env:
           CREDO_BUILD: ${{ github.sha }}
+          CHECK: ${{ steps.plan.outputs.check }}
         run: |
-          pnpm --filter @credo/ui typecheck
-          pnpm --filter @credo/ui build
+          (pnpm --filter @credo/ui typecheck && pnpm --filter @credo/ui build) &
+          screens=$!
+          older=
+          if [ "$CHECK" = quick ]; then
+            (cd older && pnpm install --frozen-lockfile && env -u CREDO_BUILD pnpm walk-build -- stack "$RUNNER_TEMP/older-stack") &
+            older=$!
+          fi
+          failed=0
+          wait "$screens" || failed=1
+          if [ -n "$older" ]; then wait "$older" || failed=1; fi
+          exit "$failed"
       # The files as built, before any channel's settings are written into them.
       - name: Keep the built files
         if: ${{ !env.ACT }}
@@ -87,9 +126,26 @@ jobs:
         if: ${{ !env.ACT }}
         run: pnpm --filter @credo/scripts screens "${GITHUB_REF_NAME#screens/}" ../ops/screens-channels ../ui/dist/app "$RUNNER_TEMP/site"
       - name: Open the page once in a browser
-        if: ${{ !env.ACT }}
+        if: ${{ !env.ACT && steps.plan.outputs.check == 'look' }}
         timeout-minutes: 3
         run: pnpm --filter @credo/walk exec node screens-look.ts "$RUNNER_TEMP/site"
+      # The runner's own Chrome: nothing is downloaded.
+      - name: Sign in, read the orders and save one
+        if: ${{ !env.ACT && steps.plan.outputs.check == 'quick' }}
+        timeout-minutes: 4
+        env:
+          CREDO_BROWSER_CHANNEL: chrome
+        run: bash walk/screens-quick.sh ui/dist/app older "$RUNNER_TEMP/older-stack" "$RUNNER_TEMP/quick"
+      - name: Keep what a red showed
+        if: ${{ !env.ACT && failure() && steps.plan.outputs.check == 'quick' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-red
+          path: |
+            ${{ runner.temp }}/quick/screen.png
+            ${{ runner.temp }}/quick/console.txt
+          if-no-files-found: warn
+          retention-days: 7
       - name: Hand the site to the publishing job
         if: ${{ !env.ACT && steps.prepare.outputs.ready == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -103,7 +159,7 @@ jobs:
     needs: [build]
     if: needs.build.outputs.ready == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 5
     environment: screens-review
     permissions:
       contents: read

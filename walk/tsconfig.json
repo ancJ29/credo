@@ -1,4 +1,11 @@
 {
   "extends": "../tsconfig.base.json",
-  "include": ["specs", "support.ts", "playwright.config.ts", "legacy-capture.ts", "screens-look.ts"]
+  "include": [
+    "specs",
+    "support.ts",
+    "playwright.config.ts",
+    "legacy-capture.ts",
+    "screens-look.ts",
+    "screens-quick.ts"
+  ]
 }
