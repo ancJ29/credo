@@ -199,7 +199,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       }}
     />
   );
-  const mayMoveDay = editor && !!copy.live;
   const reopen = useReopenAct(page, doc);
   const returns = useCustomerReturn(page, doc, (saved) => putOrder(client, saved), onTheirs);
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
@@ -516,7 +515,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 pressed={askedCorrect}
               />
             )}
-            {mayMoveDay && dayMove.window}
+            {dayMove.window}
             {ownWindow.window}
             {keptForm && !kept.ready ? null : keptForm ? (
               <RecordSections editing foldEditing={phone} nothing={t('person.nothingYet')}>
@@ -536,7 +535,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 viewer={page}
                 tab={tab}
                 onTab={onTab}
-                onMoveDay={mayMoveDay ? dayMove.ask : undefined}
+                onMoveDay={dayMove.ask}
                 own={ownWindow.act}
                 onMend={outside.mend}
                 underBox={lonePlace === 'box' && lonePress && <Group>{lonePress}</Group>}

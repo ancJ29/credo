@@ -145,7 +145,7 @@ export function OrderView({
   tab: string;
   onTab: (tab: string) => void;
   /** The change of the delivery's day, a pencil beside it: given to whom may change it, while a delivery is live. */
-  onMoveDay?: () => void;
+  onMoveDay?: (() => void) | undefined;
   /** The press that changes the order's own values (`useOwnWindow`'s `act`): given to whom may. */
   own?: { words: string; onPress: () => void } | undefined;
   /** The pencils beside the carrier and its tracking code: given to whom may put them right, while the order is sent. */

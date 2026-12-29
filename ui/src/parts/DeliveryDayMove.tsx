@@ -1,4 +1,11 @@
-import { type DeliveryDoc, type Language, madeOn, orderDayOf, sendableDays } from '@credo/shared';
+import {
+  can,
+  type DeliveryDoc,
+  type Language,
+  madeOn,
+  orderDayOf,
+  sendableDays,
+} from '@credo/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,11 +21,12 @@ import { DayBox } from './DayBox';
 import { StepSays } from './StepSays';
 
 /**
- * The change of a waiting delivery's day, on its own page and on its order's, in a small window: `ask` opens it,
- * `window` is the window while it is open (the day's box with the day it has now, "Hủy" and "Lưu", the refusal of the
- * last press inside it) and `says` is what the page says once the day moved. The delivery's driver is told by the mark
- * the move leaves. The state is held where this is called, so that a page that draws again at another width keeps it.
- * `onTheirs` shows their newer delivery, and the message goes with the press.
+ * The change of a waiting delivery's day, on its own page and on its order's, in a small window, for whoever may edit
+ * orders: `ask` opens it (none where it may not be pressed), `window` is the window while it is open (the day's box with
+ * the day it has now, "Hủy" and "Lưu", the refusal of the last press inside it) and `says` is what the page says once
+ * the day moved. The delivery's driver is told by the mark the move leaves. The state is held where this is called, so
+ * that a page that draws again at another width keeps it. `onTheirs` shows their newer delivery, and the message goes
+ * with the press.
  */
 export function useDayMove(
   page: PageProps,
@@ -32,6 +40,7 @@ export function useDayMove(
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [moved, setMoved] = useState<{ day: string; v: string } | null>(null);
+  const may = doc?.record.state === 'waiting' && can(page.user, 'orders.canEdit');
   // said of the note as that move left it alone: any later act on it saves a new version
   const movedTo = moved && moved.v === doc?.v ? moved.day : null;
   const read = ({ v, record }: DeliveryDoc) => ({ v, values: { day: record.day } });
@@ -54,7 +63,7 @@ export function useDayMove(
     }
   };
   const drawn = () => {
-    if (!open || doc === null) return null;
+    if (!open || doc === null || !may) return null;
     const { record } = doc;
     const { first, last } = sendableDays(orderDayOf(record.order), madeOn(record.id) as string);
     const day = picked ?? record.day;
@@ -102,7 +111,7 @@ export function useDayMove(
     );
   };
   return {
-    ask: () => show(true),
+    ask: may ? () => show(true) : undefined,
     window: drawn(),
     says: movedTo !== null && (
       <FormMessage kind="success">
