@@ -113,6 +113,31 @@ export type Quick = { key: 'today' | 'tomorrow' | 'yesterday'; day: Day };
 const moved = (day: Day, by: number) =>
   new Date(Date.parse(day) + by * 86_400_000).toISOString().slice(0, 10);
 
+/** The near days a day's pills name, in their order, each with how far it is from today. */
+const NEAR = {
+  ordered: [
+    { key: 'today', by: 0 },
+    { key: 'yesterday', by: -1 },
+  ],
+  delivery: [
+    { key: 'tomorrow', by: 1 },
+    { key: 'today', by: 0 },
+  ],
+} as const;
+
+/** Which day a pick is of: the order's own, or a delivery's. */
+export type PickKind = keyof typeof NEAR;
+
+/** The pills of a day pick: the named days the bounds take, and the filled one, 'other' for a day that is none of
+ * them, none where there is no day. */
+export function dayPills(kind: PickKind, { min, max }: Bounds, today: Day, value: Day | null) {
+  const named: Quick[] = NEAR[kind]
+    .map(({ key, by }) => ({ key, day: moved(today, by) }))
+    .filter(({ day }) => (min === undefined || day >= min) && (max === undefined || day <= max));
+  const filled = value ? (named.find(({ day }) => day === value)?.key ?? 'other') : null;
+  return { named, filled };
+}
+
 /** "Today" and "tomorrow" where the bounds allow each; a box that takes no day after today says "yesterday" for
  * tomorrow; a box with no bounds says "today" alone. */
 export function quickDays({ min, max }: Bounds, today: Day): Quick[] {

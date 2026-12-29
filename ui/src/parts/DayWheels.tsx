@@ -248,6 +248,7 @@ export function DaySheet({
   onDay,
   done,
   other,
+  also,
   onKeep,
   onClose,
 }: {
@@ -263,6 +264,8 @@ export function DaySheet({
   onDay: (day: string) => void;
   done: string;
   other: { label: string; onClick: () => void };
+  /** A third press at the foot, past `other`. */
+  also?: { label: string; onClick: () => void } | undefined;
   /** The day kept, by the main act. */
   onKeep: (day: string) => void;
   onClose: () => void;
@@ -309,7 +312,10 @@ export function DaySheet({
         onClose={onClose}
         title={title}
         subject={subject}
-        acts={{ main: { label: done, onClick: keep }, others: [other] }}
+        acts={{
+          main: { label: done, onClick: keep },
+          others: also ? [also, other] : [other],
+        }}
       >
         <Stack gap="xs">
           {presses.length > 0 && (

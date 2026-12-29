@@ -44,7 +44,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { DetailField } from '../components/molecules/DetailField';
-import { DayBox } from './DayBox';
+import { DayPick } from './DayPick';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
 import { shownDay } from '../day';
@@ -363,6 +363,7 @@ function FormFields({
     <>
       <SettingSwitch
         label={t('orders.walkIn')}
+        start={phone}
         checked={walkInOn}
         onChange={(on) => {
           setWalkInOn(on);
@@ -475,7 +476,8 @@ function FormFields({
   const range = (key: 'orders.orderDateRange' | 'orders.deliverDateRange') =>
     t(key, dayRange(key, madeDay, orderedOn, language));
   const orderedBox = (
-    <DayBox
+    <DayPick
+      offer="ordered"
       label={t('orders.day')}
       w="100%"
       maw={WIDTHS.field}
@@ -488,7 +490,8 @@ function FormFields({
     />
   );
   const deliverBox = (
-    <DayBox
+    <DayPick
+      offer="delivery"
       label={t('orders.deliverOn')}
       w="100%"
       maw={WIDTHS.field}
@@ -501,7 +504,12 @@ function FormFields({
     />
   );
   const urgentSwitch = !existing && (
-    <SettingSwitch label={t('orders.urgentSwitch')} checked={urgent} onChange={setUrgent} />
+    <SettingSwitch
+      label={t('orders.urgentSwitch')}
+      start={phone}
+      checked={urgent}
+      onChange={setUrgent}
+    />
   );
   /** The two day boxes: stacked on a phone, side by side from 768; a new order's "Đơn gấp" switch beside them. */
   const dayBoxes = phone ? (

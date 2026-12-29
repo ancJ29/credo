@@ -1521,6 +1521,7 @@ export const en = {
     rangeNext: 'Next',
     rangeBack: 'Back',
     dayClear: 'Clear the day',
+    dayOther: 'Other day',
     wheelDay: 'Day',
     wheelMonth: 'Month',
     wheelYear: 'Year',

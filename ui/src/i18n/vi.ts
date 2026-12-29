@@ -1512,6 +1512,7 @@ export const vi: Dictionary = {
     rangeNext: 'Tiếp',
     rangeBack: 'Quay lại',
     dayClear: 'Xóa ngày',
+    dayOther: 'Ngày khác',
     wheelDay: 'Ngày',
     wheelMonth: 'Tháng',
     wheelYear: 'Năm',

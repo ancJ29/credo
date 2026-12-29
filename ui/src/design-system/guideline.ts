@@ -3866,6 +3866,87 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'ChoicePills',
+      takes: [
+        {
+          prop: 'mode',
+          is: 'meaning',
+          line: 'What a pill is to a reader of the screen: one radio of a group, one of several ticks, or a press that says whether it is pressed.',
+        },
+        { prop: 'labelledBy', is: 'content', line: 'The id of what names the group.' },
+        {
+          prop: 'describedBy',
+          is: 'content',
+          line: 'The id of what says more of the group, a refusal.',
+        },
+        {
+          prop: 'pills',
+          is: 'content',
+          line: 'The pills: each its key, its words and, for a department, its colour slot, which draws a dot.',
+        },
+        { prop: 'isOn', is: 'meaning', line: 'Whether a pill is filled.' },
+        {
+          prop: 'onPress',
+          is: 'content',
+          line: 'What a press says to the screen: the key and the pill pressed.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'A pill: a press high at least, round, a plain line; filled with the company’s colour, its words in the ink that colour takes, where it is on.',
+        'The pills wrap; none is cut.',
+        'Which is on: only what it is told.',
+      ],
+      states: [
+        { name: 'One of a group', line: 'Radios, one filled.' },
+        { name: 'Several at once', line: 'Ticks, two filled.' },
+        { name: 'Presses', line: 'Presses, one saying it is pressed.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/FilterDrawer.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'DayPills',
+      takes: [
+        { prop: 'label', is: 'content', line: 'What the day is, as a box’s label.' },
+        {
+          prop: 'day',
+          is: 'content',
+          line: 'The chosen day in words, at the end of the label’s line; none for no day.',
+        },
+        { prop: 'pills', is: 'content', line: 'The days offered, each its key and its words.' },
+        {
+          prop: 'chosen',
+          is: 'meaning',
+          line: 'The filled pill’s key; none while there is no day.',
+        },
+        {
+          prop: 'onPress',
+          is: 'content',
+          line: 'What a press says to the screen: the key and the pill pressed.',
+        },
+        { prop: 'error', is: 'content', line: 'The refusal under the pills.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its line: the label, then the day in grey at the end; where the two do not fit the day goes whole to a line of its own.',
+        'The pills are ChoicePills, each saying whether it is pressed; the group is named by the label.',
+        'A refusal stands under the pills, as under a box.',
+      ],
+      states: [
+        { name: 'A near day, on a phone', line: 'A named day filled, said at the line’s end.' },
+        { name: 'Another day, on a phone', line: 'The last pill filled.' },
+        { name: 'No day, on a phone', line: 'No pill filled, nothing at the line’s end.' },
+        { name: 'Refused, on a phone', line: 'A refusal under the pills.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'SettingSwitch',
       takes: [
         { prop: 'label', is: 'content', line: 'The setting’s words, beside the switch.' },

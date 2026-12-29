@@ -43,7 +43,7 @@ import type { PageProps } from '../page';
 import { useDrivers } from '../sees';
 import { codeOrNotNamed } from '../staffNames';
 import { useCodesNow } from '../codeNow';
-import { DayBox } from './DayBox';
+import { DayPick } from './DayPick';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { ownMapOf } from './OrderParts';
 import { PinPlace } from './PinPlace';
@@ -660,7 +660,8 @@ export function SendForm({
           {t('orders.personSavedBefore', { name: added.name })}
         </FormMessage>
       )}
-      <DayBox
+      <DayPick
+        offer="delivery"
         label={t('orders.sendDay')}
         leftSection={<IconCalendar size={ICON_SIZES.field} aria-hidden />}
         w="100%"
