@@ -77,6 +77,7 @@ describe('the typed words', () => {
     expect(holdsTyped('HÙNG kh-001', shown, '')).toBe(true);
     expect(holdsTyped('hung lan', shown, '')).toBe(false);
     expect(holdsTyped('', shown, '')).toBe(true);
+    expect(holdsTyped(' \t ', [], '')).toBe(true);
     expect(holdsTyped('0900-000', ['x'], '0900 000 001')).toBe(true);
     expect(holdsTyped('+84900', ['x'], '0900 000 001')).toBe(true);
     expect(holdsTyped('0911', ['x'], '0900 000 001')).toBe(false);

@@ -129,13 +129,16 @@ export function OrdersPage(page: PageProps) {
     payments: moneyShown,
     rows,
     today,
-    every: everyChoices({
-      customers: customers.data,
-      staff: staff.data,
-      drivers: rows.flatMap(({ request }) => (request ? [request.driver] : [])),
-      chosen: criteria.driver,
-      walkIn: t('orders.walkIn'),
-    }),
+    // Only a phone's drawer offers everyone, so only a phone works it out.
+    every: phone
+      ? everyChoices({
+          customers: customers.data,
+          staff: staff.data,
+          drivers: rows.flatMap(({ request }) => (request ? [request.driver] : [])),
+          chosen: criteria.driver,
+          walkIn: t('orders.walkIn'),
+        })
+      : {},
     customerName: (id) =>
       customers.data?.records.find(({ record }) => record.id === id)?.record.name,
     driverName: (id) =>
@@ -195,7 +198,8 @@ export function OrdersPage(page: PageProps) {
   // The orders of the weeks shown that are the viewer's department's turn, drawn first while nothing narrows the list, and not again under their days.
   const yours =
     turns.mine && !narrowed ? rows.filter((order) => mine(order) && !orderIsUrgent(order)) : [];
-  const restFound = found.filter((order) => !orderIsUrgent(order) && !yours.includes(order));
+  const inYours = new Set(yours);
+  const restFound = found.filter((order) => !orderIsUrgent(order) && !inYours.has(order));
   // From a tablet's width a page of `size` orders; on a phone the first rows, more at each press of "more".
   const listed = [...urgentFound, ...restFound];
   const { page: at, rows: pageRows } = pageOfRows(listed, criteria.page, criteria.size);

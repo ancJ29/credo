@@ -1,5 +1,6 @@
 import { can, type Language, type Stock } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
+import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { SearchRow } from '../../components/atoms/SearchRow';
@@ -117,7 +118,11 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   // The figures are read, as a copy of their own, only while one of their columns is drawn: a person who never ticks them costs nothing.
   const stockDrawn = columns.some(({ key }) => key === 'hand' || key === 'held');
   const figures = useCopy('stock', page, { enabled: stockDrawn });
-  const cells = loaded.data ? cellsOf(kind, loaded.data, language) : [];
+  // Made again when the copy or the language changes, not at each draw.
+  const cells = useMemo(
+    () => (loaded.data ? cellsOf(kind, loaded.data, language) : []),
+    [kind, loaded.data, language],
+  );
   const all =
     stockDrawn && loaded.data ? withFigures(cells, loaded.data, figures.data, language) : cells;
   // The record whose quick view is open, found among all the records read, so a search or a page changed under it never closes it.
