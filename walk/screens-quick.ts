@@ -1,9 +1,8 @@
 // The quick check's browser (walk/screens-quick.sh): signs in to the seeded company by password, reads
 // the list of orders, saves one and finds it there, on a fresh browser too, at a phone's width, with no
-// error in the page's console. Nothing is
-// intercepted, so the browser asks the server's permission itself: the two names are told to Chrome,
-// which reaches the check's front, whose certificate is made for this run. A red keeps a picture and
-// the console's lines.
+// error in the page's console. Nothing is intercepted, so the browser asks the server's permission
+// itself: the two names are told to Chrome, which reaches the check's front, whose certificate is made
+// for this run. A red keeps a picture and the console's lines.
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DICTIONARIES } from '@credo/ui/words';
