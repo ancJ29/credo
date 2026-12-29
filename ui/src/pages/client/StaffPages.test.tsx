@@ -57,7 +57,6 @@ const facts = () =>
     expect(card).not.toBeNull();
     return card!;
   });
-/** The head's row of acts, from 768. */
 const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
 /** The add dialog's fold of the rest, opened by a press, as a person does before typing in it. */
 const openMore = () =>
