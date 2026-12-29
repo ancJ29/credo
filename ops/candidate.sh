@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
 # usage: bash <runner's copy>/ops/candidate.sh   (no argument: every value comes from ops/check-queue.sh's runner, by environment)
-# ops/candidate.sh: the check queue's `candidate` item. It pushes one named commit to GitHub's branch `candidate`, starts `ci` on
-# it (the push itself starts `walk`), waits for both and saves their results. It is run ONLY by the runner, from its frozen,
-# checksummed copy (<credo root>/.check-queue/runner-<commit>/ops/), never from a worktree: it refuses from anywhere else.
+# ops/candidate.sh: the check queue's two items that reach GitHub, told apart by CAND_ITEM. `candidate` pushes one named commit
+# to GitHub's branch `candidate`, starts `ci` on it (the push itself starts `walk`), waits for both and saves their results.
+# `screens-review` pushes it to the branch `screens/review`, waits for the workflow `screens` the push starts and saves its log
+# ("THE REVIEW SCREENS" below). It is run ONLY by the runner, from its frozen, checksummed copy
+# (<credo root>/.check-queue/runner-<commit>/ops/), never from a worktree: it refuses from anywhere else.
 # THE LIMITS ON THE PUSH (the plan candidate-branch, "The limits on the push"):
-#   One command, written once, in push_candidate below:
-#     git push --force --no-verify --no-follow-tags --no-recurse-submodules <address> <40 hex>:refs/heads/candidate
-#   The branch is a literal. The only value that comes from a request is the commit, which git itself has resolved to 40 hex
+#   One command, written once, in push_branch below:
+#     git push --force --no-verify --no-follow-tags --no-recurse-submodules <address> <40 hex>:<ref>
+#   The ref is one of two literals, refs/heads/candidate or refs/heads/screens/review, chosen by the menu's item (values below);
+#   no other ref can be named. The only value that comes from a request is the commit, which git itself has resolved to 40 hex
 #   characters. It runs in an empty git folder made for it, with no global or system git configuration, so no setting of the
 #   shared repository (writable from the sandbox) can change the address or the ssh command; both are the ones the runner read
-#   at its start. The one other write to GitHub is `gh workflow run ci.yml --ref candidate`, all literal.
+#   at its start. The one other write to GitHub is `gh workflow run ci.yml --ref candidate`, all literal, for `candidate` alone.
 #   The commit's rules and the key search read the shared repository's objects from that same empty folder, with no commit-graph,
 #   and the search starts from GitHub's own main (read by gh), never from the local branch, which the sandbox can move.
 #   Read just before the push: the commit is the tip of the worktree, or one empty commit on that tip (the same tree, that tip
 #   its only parent); the tree is clean; `main` is in it; its .github is the one of the commit the runner was started at; and
 #   the lines and messages added since GitHub's `main` hold no key shape (a line holding EXAMPLE is left out).
+#   For `screens-review` the commit is the tip alone: no empty commit beside it.
+# THE REVIEW SCREENS: a `screens/review` already at the commit is not pushed, its newest run is read. After a push the run read
+# is one listed since the push, never an older run of the same commit. Green: the run ended success for this commit, `build`
+# success and `publish` success, or skipped with the workflow's own "not set up" line in its log. `replaced`: the run was
+# cancelled and `screens/review` is another commit now. The results are `run` (its address) and `published` (yes, or no: why).
 # A commit GitHub's `candidate` already is: nothing is pushed, the runs that are there are read.
 # `Walk-only:` lines in the commit's message make it a part: the walk alone, `ci` not started, never a verdict to land.
 # THE PICTURES: after the verdict is written, a green whole walk's changed and new base pictures (the artifact walk-pictures)
@@ -22,12 +30,12 @@
 # (the verdict's exit stands whatever comes of it), and never past 65 minutes of the whole run, inside the runner's limit.
 # Each is then added to the Mac's copy, <CAND_ROOT>/pictures, one file a picture named by its sum (what the looks read a
 # "before" from; git holds the list alone, walk/pictures.sha256): never judged either.
-# THE ENVIRONMENT (the runner's): CAND_ROOT CAND_WORKTREE CAND_COMMIT CAND_ADDRESS CAND_SSH CAND_GITHUB_TREE CAND_OUT (where
+# THE ENVIRONMENT (the runner's): CAND_ITEM CAND_ROOT CAND_WORKTREE CAND_COMMIT CAND_ADDRESS CAND_SSH CAND_GITHUB_TREE CAND_OUT (where
 # the results are saved) CAND_RESULT (a key=value file the runner reads). For the tests only: CAND_TICK (30), CAND_TRIES (6),
-# CAND_LIMIT_S (2700).
-# WHAT IT CHANGES: on GitHub, the branch `candidate` and the runs it starts; nothing else. Locally, CAND_OUT, CAND_RESULT
+# CAND_LIMIT_S (2700; screens-review 1500).
+# WHAT IT CHANGES: on GitHub, the item's one branch and the runs it starts; nothing else. Locally, CAND_OUT, CAND_RESULT
 # and new files in <CAND_ROOT>/pictures.
-# EXIT: 0 both runs ended green and were read (a part: the walk); 1 a run is red, cancelled, missing or unread; 2 refused
+# EXIT: 0 the item's runs ended green and were read (a part: the walk); 1 a run is red, cancelled, replaced, missing or unread; 2 refused
 # before the push (a `== refused:` line).
 # shellcheck disable=SC2153 # the CAND_ values come by the environment, from the runner
 set -uo pipefail
@@ -50,6 +58,8 @@ PICTURES_LIMIT_S=900
 PICTURES_END_S=3900
 WALK_GREEN=no
 TMPD=''
+# the item's ref and its branch, set by values() from the two literals there
+REF='' BRANCH=''
 
 # mask any 12-digit number (an account id); twice, so two close together are both caught
 mask12() { sed -E -e 's/(^|[^0-9])[0-9]{12}([^0-9]|$)/\1************\2/g' -e 's/(^|[^0-9])[0-9]{12}([^0-9]|$)/\1************\2/g'; }
@@ -131,13 +141,20 @@ own_copy() {
 
 values() {
   local v
-  for v in CAND_ROOT CAND_WORKTREE CAND_COMMIT CAND_ADDRESS CAND_SSH CAND_GITHUB_TREE CAND_OUT CAND_RESULT; do
+  for v in CAND_ITEM CAND_ROOT CAND_WORKTREE CAND_COMMIT CAND_ADDRESS CAND_SSH CAND_GITHUB_TREE CAND_OUT CAND_RESULT; do
     [ -n "${!v:-}" ] || refuse "$v is not set: the check queue's runner starts this, no one else"
   done
   [[ $CAND_ADDRESS =~ ^git@github\.com:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git$ ]] || refuse "the address is not git@github.com:<owner>/<repository>.git"
   case $CAND_COMMIT in '' | *[!0-9a-f]*) refuse "the commit is not hex characters" ;; esac
   SLUG=${CAND_ADDRESS#git@github.com:}
   SLUG=${SLUG%.git}
+  # the whole list of refs these scripts can push (ops/check-queue-test.sh reads it from their text)
+  case $CAND_ITEM in
+    candidate) REF=refs/heads/candidate ;;
+    screens-review) REF=refs/heads/screens/review LIMIT=${CAND_LIMIT_S:-1500} ;;
+    *) refuse "the item is not candidate or screens-review" ;;
+  esac
+  BRANCH=${REF#refs/heads/}
 }
 
 # commit_rules: sets SHA (40 hex) or refuses
@@ -150,6 +167,7 @@ commit_rules() {
   dirty=$(g status --porcelain 2>/dev/null | cut -c4- | head -n 5 | tr '\n' ' ') || refuse "the tree of $CAND_WORKTREE could not be read"
   [ -z "$dirty" ] || refuse "the tree of $CAND_WORKTREE is not clean (first paths: $dirty): commit or discard, then ask again"
   if [ "$SHA" != "$tip" ]; then
+    [ "$CAND_ITEM" = candidate ] || refuse "$SHA is not the tip of $CAND_WORKTREE"
     parents=$(g rev-list --parents -n 1 "$SHA") || refuse "the parents of $SHA could not be read"
     [ "$parents" = "$SHA $tip" ] ||
       refuse "$SHA is neither the tip of $CAND_WORKTREE nor an empty commit on it (that tip its only parent)"
@@ -199,23 +217,30 @@ secret_search() {
 }
 
 # ---------------------------------------------------------------- the push: the one command
-push_candidate() {
+push_branch() {
   local rc=0
-  say "== pushing $SHA to the branch candidate ($(date '+%H:%M:%S'), at most 5 minutes)"
+  say "== pushing $SHA to the branch $BRANCH ($(date '+%H:%M:%S'), at most 5 minutes)"
   GIT_SSH_COMMAND="$CAND_SSH" GIT_TERMINAL_PROMPT=0 quiet_env \
-    bounded 300 git --git-dir="$GITDIR" push --force --no-verify --no-follow-tags --no-recurse-submodules "$CAND_ADDRESS" "$SHA:refs/heads/candidate" \
+    bounded 300 git --git-dir="$GITDIR" push --force --no-verify --no-follow-tags --no-recurse-submodules "$CAND_ADDRESS" "$SHA:$REF" \
     >"$TMPD/push.log" 2>&1 || rc=$?
   mask12 <"$TMPD/push.log"
-  [ "$rc" = 0 ] || unread "the push to candidate failed (exit $rc; see the lines above)"
+  [ "$rc" = 0 ] || unread "the push to $BRANCH failed (exit $rc; see the lines above)"
 }
 
 # ---------------------------------------------------------------- the runs
-# find_run <workflow> <event>: sets FOUND to the newest run's id for SHA on candidate, or empty; 1 when the list could not be read
+# branch_tip: the commit GitHub's branch is at, or nothing when it could not be read
+branch_tip() {
+  local out
+  out=$(bounded 60 gh api "repos/$SLUG/git/ref/heads/$BRANCH" --jq .object.sha 2>>"$TMPD/gh.err") || return 0
+  if is_full_id "$out"; then printf '%s' "$out"; fi
+}
+
+# find_run <workflow> <event>: sets FOUND to the newest run's id for SHA on the item's branch, or empty; 1 when the list could not be read
 find_run() {
   local out
   FOUND=''
   out=$(bounded 60 gh run list -R "$SLUG" --commit "$SHA" --event "$2" --limit 20 --json databaseId,workflowName,headBranch \
-    --jq "[.[] | select(.workflowName==\"$1\" and .headBranch==\"candidate\")][0].databaseId // empty" 2>>"$TMPD/gh.err") || return 1
+    --jq "[.[] | select(.workflowName==\"$1\" and .headBranch==\"$BRANCH\")][0].databaseId // empty" 2>>"$TMPD/gh.err") || return 1
   case $out in *[!0-9]*) return 1 ;; esac
   FOUND=$out
 }
@@ -252,16 +277,22 @@ find_runs() {
 # run_ended <workflow>: whether its view file says completed
 run_ended() { [ "$(jq -r '.status // ""' "$TMPD/$1.view" 2>/dev/null)" = completed ]; }
 
+# wait_runs: each of WALK_ID, CI_ID and SCREENS_ID that is set, until it ends
+SCREENS_ID=''
 wait_runs() {
-  local start deadline wf id fails_walk=0 fails_ci=0 line pending fails
+  local start deadline wf id fails_walk=0 fails_ci=0 fails_screens=0 line pending fails
   start=$(date +%s)
   deadline=$((start + LIMIT))
   say "== waiting for the runs: at most $((LIMIT / 60)) minutes, until $(clock "$deadline"); a line every ${TICK}s"
   while :; do
     pending=no
     line=''
-    for wf in walk ci; do
-      if [ $wf = walk ]; then id=$WALK_ID fails=$fails_walk; else id=$CI_ID fails=$fails_ci; fi
+    for wf in walk ci screens; do
+      case $wf in
+        walk) id=$WALK_ID fails=$fails_walk ;;
+        ci) id=$CI_ID fails=$fails_ci ;;
+        screens) id=$SCREENS_ID fails=$fails_screens ;;
+      esac
       [ -n "$id" ] || continue
       run_ended $wf && continue
       [ "$fails" -lt 5 ] || continue
@@ -274,7 +305,11 @@ wait_runs() {
         fails=$((fails + 1))
         line="$line $wf unread ($fails in a row);"
       fi
-      if [ $wf = walk ]; then fails_walk=$fails; else fails_ci=$fails; fi
+      case $wf in
+        walk) fails_walk=$fails ;;
+        ci) fails_ci=$fails ;;
+        screens) fails_screens=$fails ;;
+      esac
       run_ended $wf || [ "$fails" -ge 5 ] || pending=yes
     done
     [ -z "$line" ] || say "== $(date '+%H:%M:%S')$line"
@@ -338,8 +373,23 @@ judge() {
   return 0
 }
 
+# search_saved <file>...: says how many lines of what was saved match a key shape
+search_saved() {
+  local count=0 n pat
+  for pat in "$@"; do
+    [ -f "$pat" ] || continue
+    n=$(has_key "$pat" | wc -l | tr -d ' ')
+    count=$((count + ${n:-0}))
+  done
+  if [ "$count" -gt 0 ]; then
+    say "== !!! POSSIBLE SECRET: $count line(s) in what was saved match a key shape; read them before sharing"
+  else
+    say "== secret search of what was saved: 0 matching lines"
+  fi
+}
+
 verdict() {
-  local why='' walk_ok count n pat cancelled=no
+  local why='' walk_ok cancelled=no
   judge walk "$WALK_ID"
   walk_ok=$R_OK
   WALK_GREEN=$R_OK
@@ -364,17 +414,7 @@ verdict() {
       why="$why${why:+; }the walk's bases are not of this commit"
     fi
   fi
-  count=0
-  for pat in "$CAND_OUT/walk-verdict/join.log" "$CAND_OUT/walk-failed-steps.log" "$CAND_OUT/ci-failed-steps.log"; do
-    [ -f "$pat" ] || continue
-    n=$(has_key "$pat" | wc -l | tr -d ' ')
-    count=$((count + ${n:-0}))
-  done
-  if [ "$count" -gt 0 ]; then
-    say "== !!! POSSIBLE SECRET: $count line(s) in what was saved match a key shape; read them before sharing"
-  else
-    say "== secret search of what was saved: 0 matching lines"
-  fi
+  search_saved "$CAND_OUT/walk-verdict/join.log" "$CAND_OUT/walk-failed-steps.log" "$CAND_OUT/ci-failed-steps.log"
   if [ -z "$why" ]; then
     result green yes
     say "== verdict: green"
@@ -433,6 +473,104 @@ fetch_pictures() {
   fi
 }
 
+# ---------------------------------------------------------------- the review screens
+# find_screens <run id before the push, or empty>: sets SCREENS_ID to a run of this commit other than that one, or leaves it empty
+find_screens() {
+  local i=0
+  while :; do
+    if find_run screens push && [ -n "$FOUND" ] && [ "$FOUND" != "$1" ]; then
+      SCREENS_ID=$FOUND
+      return 0
+    fi
+    i=$((i + 1))
+    [ "$i" -lt "$FIND_TRIES" ] || return 0
+    say "== the screens run is not listed for this commit yet ($(date '+%H:%M:%S'), look $i of $FIND_TRIES)"
+    sleep "$TICK"
+  done
+}
+
+save_screens() {
+  [ -n "$SCREENS_ID" ] || return 0
+  save_run screens "$SCREENS_ID"
+  run_ended screens || return 0
+  say "== the run's log: downloading ($(date '+%H:%M:%S'), at most 5 minutes)"
+  if ! bounded 300 gh run view -R "$SLUG" "$SCREENS_ID" --log 2>>"$TMPD/gh.err" | mask12 >"$CAND_OUT/screens-run.log"; then
+    say "== the run's log could not be read"
+    rm -f "$CAND_OUT/screens-run.log"
+  fi
+}
+
+# not_set_up: the workflow's own line of why it publishes nothing, from the build job's lines of the saved log
+not_set_up() {
+  awk -F'\t' '$1 == "build"' "$CAND_OUT/screens-run.log" 2>/dev/null | sed -n 's/^.*\(not set up: the channel .*\)$/\1/p' |
+    head -n 1 | tr -c '[:print:]\n' '?' | cut -c1-200
+}
+
+verdict_screens() {
+  local f=$CAND_OUT/screens-jobs.json why='' pub='' url='' reason='' now='' published
+  judge screens "$SCREENS_ID"
+  if [ -f "$f" ]; then
+    pub=$(jq -r '[.jobs[] | select(.name=="publish") | .conclusion][0] // ""' "$f" 2>/dev/null)
+    url=$(jq -r '.url // ""' "$f" 2>/dev/null | tr -c '[:print:]\n' '?' | head -n 1 | cut -c1-200)
+  fi
+  result run "${url:-none}"
+  # shellcheck disable=SC2016 # jq's own variable
+  if ! run_ended screens || ! jq -e --arg sha "$SHA" '.headSha == $sha and .conclusion == "success" and ([.jobs[].steps // [] | length] | add // 0) > 0
+      and ([.jobs[] | select(.name == "build" and .conclusion == "success")] | length) == 1
+      and ([.jobs[] | select(.name == "publish" and (.conclusion == "success" or .conclusion == "skipped"))] | length) == 1' "$f" >/dev/null 2>&1; then
+    why="screens: $R_TEXT${R_RED:+; jobs not green: $R_RED}"
+  elif [ "$pub" = skipped ]; then
+    reason=$(not_set_up)
+    [ -n "$reason" ] || why="screens: $R_TEXT; why it published nothing could not be read from its log"
+  fi
+  if [ "$pub" = success ] && [ "$(jq -r .headSha "$f")" = "$SHA" ]; then
+    published=yes
+  else
+    published="no: ${reason:-${why:-the publish job did not succeed}}"
+  fi
+  search_saved "$CAND_OUT/screens-run.log" "$CAND_OUT/screens-failed-steps.log"
+  if [ -n "$why" ] && [ "$R_CONC" = cancelled ]; then
+    now=$(branch_tip)
+    if [ -n "$now" ] && [ "$now" != "$SHA" ]; then
+      why="a newer push moved $BRANCH to $now, which cancelled this run"
+      result published "no: replaced by a newer push"
+      result replaced yes
+      result why "$why"
+      say "== verdict: replaced: $why"
+      return 1
+    fi
+  fi
+  result published "$published"
+  if [ -z "$why" ]; then
+    result green yes
+    say "== published: $published"
+    say "== verdict: green"
+    return 0
+  fi
+  result why "$why"
+  say "== verdict: red: $why"
+  return 1
+}
+
+# run_screens: the screens-review item, from the commit's rules passed to its verdict
+run_screens() {
+  local before=''
+  mkdir -p "$CAND_OUT" || refuse "cannot make $CAND_OUT"
+  if [ "$(branch_tip)" = "$SHA" ]; then
+    say "== $BRANCH is $SHA already: nothing is pushed, its run is read"
+  else
+    # an older run of this commit (the branch moved back to it) is told from the one this push starts
+    find_run screens push || refuse "the screens runs of $SHA could not be read: nothing is pushed"
+    before=$FOUND
+    push_branch
+    say "== pushed at $(date '+%H:%M:%S')"
+  fi
+  find_screens "$before"
+  wait_runs
+  save_screens
+  verdict_screens
+}
+
 main() {
   CAND_ROOT=${CAND_ROOT:-}
   values
@@ -452,6 +590,7 @@ main() {
   workflow_rule
   secret_search
   result commit "$SHA"
+  [ "$CAND_ITEM" != screens-review ] || { run_screens; return; }
   PART=no
   iso cat-file commit "$SHA" 2>/dev/null | sed '1,/^$/d' >"$TMPD/msg" || refuse "the message of $SHA could not be read"
   ! grep -a -q '^Walk-only: ' "$TMPD/msg" || PART=yes
@@ -459,11 +598,11 @@ main() {
   mkdir -p "$CAND_OUT" || refuse "cannot make $CAND_OUT"
 
   local there
-  there=$(bounded 60 gh api "repos/$SLUG/git/ref/heads/candidate" --jq .object.sha 2>>"$TMPD/gh.err") || there=''
+  there=$(branch_tip)
   if [ "$there" = "$SHA" ]; then
     say "== candidate is $SHA already: nothing is pushed, its runs are read"
   else
-    push_candidate
+    push_branch
     say "== pushed at $(date '+%H:%M:%S')"
   fi
   [ "$PART" = yes ] || press_ci

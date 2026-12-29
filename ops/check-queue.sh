@@ -17,18 +17,22 @@
 #                                                         (exit 2, a `== refused:` line) reads `refused` with that line; the walk is one plain word
 #                                                         ([a-z0-9-], at most 40), the title one argument of at most 200 bytes, no control character,
 #                                                         none first dash: quotes, $(…), backticks, ; and spaces are text
-#   candidate                                             bash <copy>/ops/candidate.sh       expect 35; no key. The one item that reaches GitHub: it pushes the
+#   candidate                                             bash <copy>/ops/candidate.sh       expect 35; no key. One of the two items that reach GitHub: it pushes the
 #                                                         commit to the branch `candidate`, starts `ci` there (the push starts `walk`), waits for both and saves
 #                                                         them (ops/candidate.sh's header holds the push's limits). The commit is the worktree's tip, or one empty
 #                                                         commit on that tip, holding main. The verdict adds `walk:`, `ci:`, `saved:`, `code-tree:` and `lands:`.
+#   screens-review                                        bash <copy>/ops/candidate.sh       expect 15; no key. The other item that reaches GitHub: it pushes the
+#                                                         worktree's tip (holding main) to the branch `screens/review`, waits for the workflow `screens` there, saves
+#                                                         its log; it starts no `ci` itself. The verdict is green, red or `replaced` (cancelled by a newer push) and
+#                                                         adds `run:` (the run's address), `published:` (yes, or no with why, as "not set up") and `saved:`.
 # A key an item does not use, or one it needs and lacks, is a refusal.
-# THE LANE: `candidate` requests run in a second loop of the runner's (a subshell), one at a time, beside the check in hand. It
+# THE LANE: `candidate` and `screens-review` requests run in a second loop of the runner's (a subshell), one at a time, beside the check in hand. It
 # takes no gate lock, no test lock and no load wait, keeps the Mac awake, and --stop waits for the one in hand. If the wait ends,
 # the Mac sleeps or the runner dies, GitHub goes on: asking again for the same commit pushes nothing and reads the runs there.
 # AT ITS START the runner reads once, prints and holds: the address it may push to (origin's, which must read
 # git@github.com:<owner>/<repository>.git), the ssh command, and the .github of the commit it runs; any url.*.insteadOf or
 # pushInsteadOf setting, a pushurl, a second address or an ssh command set in the repository's own config refuses `candidate`
-# for that runner (the other items go on). Neither is read again.
+# and `screens-review` for that runner (the other items go on). Neither is read again.
 #   serve    (no mode) the runner, started from <credo root>/pre-merge on branch pre-merge with ops/ clean. It copies
 #            ops/check-queue.sh, ops/lib.sh, ops/logged.sh and ops/candidate.sh out of git at that tip into <queue>/runner-<commit>/ and runs
 #            from the copy (exec; no lock is held yet); the copy's checksums are held in the runner's memory and checked
@@ -78,7 +82,7 @@ export LC_ALL GIT_OPTIONAL_LOCKS=0
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-USAGE='usage: ops/check-queue.sh | --request --id <cmd-id> --check <gate|whole|pins|ops-test|go|walk-only|candidate> [--pkg <pkg>|--service <svc>|--walk <walk> --pass <fake|stack> --title <title>] --worktree <path> --commit <sha> [--by <who>] | --wait <id> [--bound <minutes>] | --lands <id> --worktree <path> | --status | --cancel <id> | --stop'
+USAGE='usage: ops/check-queue.sh | --request --id <cmd-id> --check <gate|whole|pins|ops-test|go|walk-only|candidate|screens-review> [--pkg <pkg>|--service <svc>|--walk <walk> --pass <fake|stack> --title <title>] --worktree <path> --commit <sha> [--by <who>] | --wait <id> [--bound <minutes>] | --lands <id> --worktree <path> | --status | --cancel <id> | --stop'
 ROOT=$(dirname "$(git -C "$REPO_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
 Q=${QUEUE_DIR:-$ROOT/.check-queue}
 TICK=${QUEUE_TICK:-30}
@@ -152,8 +156,10 @@ queue_files() {
   done
 }
 id_of_file() { local b; b=$(basename "$1" .req); echo "${b#*-*-}"; }
+# lane_item <item>: whether it reaches GitHub, so is the lane's to run
+lane_item() { [ "$1" = candidate ] || [ "$1" = screens-review ]; }
 # kind_of <request file>: candidate (the lane's) or local (every other, a broken one too)
-kind_of() { if [ "$(sed -n 's/^check=//p' "$1" 2>/dev/null | head -n 1)" = candidate ]; then echo candidate; else echo local; fi; }
+kind_of() { if lane_item "$(sed -n 's/^check=//p' "$1" 2>/dev/null | head -n 1)"; then echo candidate; else echo local; fi; }
 # queue_next <kind>: the oldest request of that kind, or nothing
 queue_next() {
   local f
@@ -178,7 +184,7 @@ worktree_branch() {
 item_uses() {
   case $1 in
     gate) echo ' pkg ' ;;
-    whole | pins | ops-test | candidate) echo ' ' ;;
+    whole | pins | ops-test | candidate | screens-review) echo ' ' ;;
     go) echo ' service ' ;;
     walk-only) echo ' walk pass title ' ;;
     *) return 1 ;;
@@ -189,7 +195,7 @@ validate_values() {
   local uses key used given
   BAD=''
   valid_id "$R_ID" || { BAD="the id '$(show "$R_ID")' is not cmd- and six hex characters"; return 1; }
-  uses=$(item_uses "$R_CHECK") || { BAD="the check '$(show "$R_CHECK")' is not on the menu (gate whole pins ops-test go walk-only candidate)"; return 1; }
+  uses=$(item_uses "$R_CHECK") || { BAD="the check '$(show "$R_CHECK")' is not on the menu (gate whole pins ops-test go walk-only candidate screens-review)"; return 1; }
   for key in pkg service walk pass title; do
     case "$uses" in *" $key "*) used=yes ;; *) used=no ;; esac
     case "$R_SEEN" in *" $key "*) given=yes ;; *) given=no ;; esac
@@ -356,6 +362,10 @@ item_plan() {
       P_EXPECT=35 P_NAME="$R_ID-candidate" P_NEEDS=ops/lib.sh
       P_CMD=(bash "$COPY_DIR/ops/candidate.sh")
       ;;
+    screens-review)
+      P_EXPECT=15 P_NAME="$R_ID-screens-review" P_NEEDS=ops/lib.sh
+      P_CMD=(bash "$COPY_DIR/ops/candidate.sh")
+      ;;
     walk-only)
       P_NAME="$R_ID-walk-$R_WALK" P_NEEDS=walk/run.sh
       P_CMD=(bash "$R_WORKTREE/walk/run.sh" "$R_WALK")
@@ -370,7 +380,7 @@ item_label() {
     gate) echo "gate $(show "${R_PKG:-?}")" ;;
     go) echo "go $(show "${R_SERVICE:-?}")" ;;
     walk-only) echo "walk-only $(show "${R_WALK:-?}") $(show "${R_PASS:-?}")" ;;
-    whole | pins | ops-test | candidate) echo "$R_CHECK" ;;
+    whole | pins | ops-test | candidate | screens-review) echo "$R_CHECK" ;;
     *) echo "$(show "${R_CHECK:-?}") $(show "${R_PKG:-?}")" ;;
   esac
 }
@@ -870,7 +880,7 @@ verdict_write() {
       logf=$(check_log)
       [ "$R_CHECK" != pins ] || echo "pins: ${PINS_LINE:-not read}"
       [ "$R_CHECK" != walk-only ] || echo "title: $(printf '%s' "$R_TITLE" | tr -c '[:print:]' '?' | cut -c1-200)"
-      [ "$R_CHECK" != candidate ] || printf '%s' "$V_EXTRA"
+      ! lane_item "$R_CHECK" || printf '%s' "$V_EXTRA"
       read_log "$logf"
       echo "steps: $STEPS_LINE"
       echo "read: $READ_LINE"
@@ -1008,7 +1018,7 @@ run_check() {
   if [ "$id_ok" = no ]; then finish_check refused "$BAD"; return 0; fi
   if [ "$R_ID" != "$id" ]; then finish_check refused "the request's id '$(show "$R_ID")' is not its file's $id"; return 0; fi
   validate_values || { finish_check refused "$BAD"; return 0; }
-  [ "$R_CHECK" != candidate ] || { finish_check refused "a candidate is the lane's to run, not this loop's"; return 0; }
+  ! lane_item "$R_CHECK" || { finish_check refused "$R_CHECK is the lane's to run, not this loop's"; return 0; }
   command -v perl >/dev/null 2>&1 || { finish_check refused "perl is not here: the check cannot start with Ctrl-C's signal at its default"; return 0; }
   item_plan
   [ -f "$R_WORKTREE/$P_NEEDS" ] || { finish_check refused "$R_WORKTREE/$P_NEEDS is not there"; return 0; }
@@ -1163,9 +1173,9 @@ cand_hold() {
   fi
   CAND_GH_TREE=$(git_safe -C "$repo" rev-parse --verify --quiet "$COMMIT_RUN:.github" 2>/dev/null)
   [ -n "$CAND_GH_TREE" ] || CAND_BAD=${CAND_BAD:-"the runner's commit holds no .github"}
-  [ -z "$CAND_BAD" ] || { echo "== candidate: refused for this runner: $CAND_BAD"; return 0; }
+  [ -z "$CAND_BAD" ] || { echo "== candidate and screens-review: refused for this runner: $CAND_BAD"; return 0; }
   CAND_ADDRESS=$url
-  echo "== candidate: may push to $CAND_ADDRESS, the branch candidate and no other; ssh: $(show "$CAND_SSH")"
+  echo "== candidate: may push to $CAND_ADDRESS, the branches candidate and screens/review and no other; ssh: $(show "$CAND_SSH")"
   names=$(git_safe -C "$repo" diff --name-only --no-renames refs/heads/main "$COMMIT_RUN" -- .github 2>/dev/null) || names='(main could not be compared)'
   if [ -z "$names" ]; then
     echo "== candidate: the workflow files are main's"
@@ -1184,7 +1194,7 @@ result_field() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1; }
 
 # run_candidate <request file>: the lane's one check, whole; no gate lock, no test lock, no load wait
 run_candidate() {
-  local f=$1 id id_ok start rc reason='' lim logf saved res full why tree='' lands=no
+  local f=$1 id id_ok start rc reason='' lim logf saved res full why tree='' lands=no published
   local -a cmd
   id=$(id_of_file "$f")
   valid_id "$id" || return 0
@@ -1197,7 +1207,7 @@ run_candidate() {
   if [ "$id_ok" = no ]; then finish_check refused "$BAD"; return 0; fi
   if [ "$R_ID" != "$id" ]; then finish_check refused "the request's id '$(show "$R_ID")' is not its file's $id"; return 0; fi
   validate_values || { finish_check refused "$BAD"; return 0; }
-  [ "$R_CHECK" = candidate ] || { finish_check refused "the lane runs candidate alone"; return 0; }
+  lane_item "$R_CHECK" || { finish_check refused "the lane runs candidate and screens-review alone"; return 0; }
   command -v perl >/dev/null 2>&1 || { finish_check refused "perl is not here"; return 0; }
   [ -z "$CAND_BAD" ] || { finish_check refused "$CAND_BAD"; return 0; }
   item_plan
@@ -1208,12 +1218,12 @@ run_candidate() {
     return 0
   fi
   lim=${LIMIT_S:-$(limit_s "$P_EXPECT")}
-  saved="$ROOT/logs/$(date +%Y%m%d-%H%M%S)-$id-candidate"
+  saved="$ROOT/logs/$(date +%Y%m%d-%H%M%S)-$id-$R_CHECK"
   res="$LANE_WORK/result-$id"
   rm -f "$res"
   C_NAME=$P_NAME
   # the values go by the environment, so the log's "run:" line shows none
-  cmd=(env "CAND_ROOT=$ROOT" "CAND_WORKTREE=$R_WORKTREE" "CAND_COMMIT=$R_COMMIT" "CAND_ADDRESS=$CAND_ADDRESS" "CAND_SSH=$CAND_SSH"
+  cmd=(env "CAND_ITEM=$R_CHECK" "CAND_ROOT=$ROOT" "CAND_WORKTREE=$R_WORKTREE" "CAND_COMMIT=$R_COMMIT" "CAND_ADDRESS=$CAND_ADDRESS" "CAND_SSH=$CAND_SSH"
     "CAND_GITHUB_TREE=$CAND_GH_TREE" "CAND_OUT=$saved" "CAND_RESULT=$res")
   [ -z "$CAND_TICK_S" ] || cmd+=("CAND_TICK=$CAND_TICK_S")
   [ -z "$CAND_TRIES_N" ] || cmd+=("CAND_TRIES=$CAND_TRIES_N")
@@ -1222,7 +1232,7 @@ run_candidate() {
   if command -v caffeinate >/dev/null 2>&1; then cmd+=(caffeinate -i); fi
   cmd+=("${P_CMD[@]}")
   start=$(date +%s)
-  echo "== check $id starts at $(date '+%H:%M:%S'): candidate at $R_COMMIT, beside any other check; it ends at its limit of $(span_words "$lim") (about $(clock $((start + lim))))"
+  echo "== check $id starts at $(date '+%H:%M:%S'): $R_CHECK at $R_COMMIT, beside any other check; it ends at its limit of $(span_words "$lim") (about $(clock $((start + lim))))"
   C_STARTED=$start
   # INT stays ignored here, as a background job has it: the runner's Ctrl-C reaches this lane as a TERM, so a stopped run is
   # never read as a red one
@@ -1247,18 +1257,26 @@ run_candidate() {
   full=$(result_field "$res" commit)
   if [ -n "$full" ]; then
     COMMIT_NOTE="GitHub's $(printf '%s' "$full" | cut -c1-40)"
-    tree=$(code_tree_id "$R_WORKTREE" "$full") || tree=''
+    [ "$R_CHECK" != candidate ] || tree=$(code_tree_id "$R_WORKTREE" "$full") || tree=''
   fi
   why=$(result_field "$res" why)
   if [ -z "$reason" ] && [ "$rc" = 0 ] && [ "$(result_field "$res" green)" = yes ] && [ "$(result_field "$res" whole)" = yes ] && [ -n "$tree" ]; then
     lands=yes
   fi
-  V_EXTRA="walk: $(result_field "$res" walk)
+  if [ "$R_CHECK" = screens-review ]; then
+    published=$(result_field "$res" published)
+    V_EXTRA="run: $(result_field "$res" run)
+published: ${published:-not read}
+saved: $saved
+"
+  else
+    V_EXTRA="walk: $(result_field "$res" walk)
 ci: $(result_field "$res" ci)
 saved: $saved
 code-tree: ${tree:-none}
 lands: $lands
 "
+  fi
   logf=$(check_log)
   if [ -n "$reason" ]; then
     finish_check stopped "$reason"
@@ -1266,6 +1284,8 @@ lands: $lands
     finish_check green ''
   elif [ "$rc" = 2 ] && log_find "$logf" '^== refused: '; then
     finish_check refused "${LOG_HIT#== refused: }"
+  elif [ "$(result_field "$res" replaced)" = yes ]; then
+    finish_check replaced "$why"
   else
     finish_check red "${why:-the run ended without its result; read the log}"
   fi
@@ -1284,8 +1304,9 @@ lane_end() {
     C_ENDED=$(date +%s)
   fi
   if [ -n "$CUR_ID" ]; then
-    V_EXTRA="lands: no
-"
+    if [ "$R_CHECK" = screens-review ]; then V_EXTRA="published: not read
+"; else V_EXTRA="lands: no
+"; fi
     finish_check stopped "the runner ended (Ctrl-C or a signal) while the check was in hand"
   fi
   exit 143
@@ -1317,12 +1338,12 @@ lane() {
 }
 LANE_RUNNER=''
 
-# lane_close: the main loop's end: no new candidate, the one in hand waited for
+# lane_close: the main loop's end: no new item of the lane's, the one in hand waited for
 lane_close() {
   [ -n "$LANE_PID" ] || return 0
   : >"$LANE_WORK/stop"
   if [ -e "$LANE_WORK/busy" ]; then
-    echo "== waiting for the candidate in hand to end (at most its limit); --cancel <id> stops it"
+    echo "== waiting for the lane's item in hand (candidate or screens-review) to end (at most its limit); --cancel <id> stops it"
   fi
   while kill -0 "$LANE_PID" 2>/dev/null; do nap "$POLL"; done
   wait "$LANE_PID" 2>/dev/null || true
