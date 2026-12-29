@@ -83,6 +83,17 @@ const photoStorePair = {
   path: ['PHOTO_STORE_URL'],
 };
 
+/** The bucket that holds the addresses whose pages may call (`origins.ts`), and the role's own keys that
+ * read it, which Lambda puts in the environment. No bucket, nothing is judged: a laptop, a walk, an
+ * environment whose stack has none yet. */
+const originsShape = {
+  ORIGINS_BUCKET: z.string().optional(),
+  AWS_ACCESS_KEY_ID: z.string().optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().optional(),
+  AWS_SESSION_TOKEN: z.string().optional(),
+  AWS_REGION: z.string().optional(),
+};
+
 /** Whether every call to the BFF is one sealed `POST` (`on`) or names its own path (`off`). A
  * listener (a laptop, a test, a walk) defaults to `off`; the Lambda is refused without it named,
  * so a deploy cannot go plain by omission. */
@@ -131,6 +142,7 @@ export type BffEnv = StorageEnv &
   z.infer<z.ZodObject<typeof photoStoreShape>> &
   z.infer<z.ZodObject<typeof encodingShape>> &
   z.infer<z.ZodObject<typeof envNameShape>> &
+  Partial<z.infer<z.ZodObject<typeof originsShape>>> &
   Partial<z.infer<z.ZodObject<typeof fixedTimeShape>>>;
 
 function failure(error: z.ZodError): never {
@@ -160,6 +172,7 @@ export function readLambdaEnv(env: Record<string, string | undefined>): BffEnv {
       ...frontDoorShape,
       ...auditShape,
       ...photoStoreShape,
+      ...originsShape,
       BODY_ENCODING: bodyEncodingSchema,
       ENV_NAME: envNameSchema,
     })
