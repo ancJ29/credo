@@ -37,14 +37,21 @@ describe('the company’s rules of an order, ticked in Settings', () => {
       screen.findByRole<HTMLInputElement>('checkbox', { name: words.orderRules.owedLate });
     const press = () => user.click(screen.getByRole('button', { name: words.settings.save }));
 
+    const tomorrow = () =>
+      screen.getByRole<HTMLInputElement>('checkbox', { name: words.orderRules.deliverTomorrow });
     expect((await late()).checked).toBe(false);
+    expect(tomorrow().checked).toBe(false);
     await user.click(await late());
     await user.click(screen.getByRole('button', { name: words.settings.undo }));
     expect((await late()).checked).toBe(false);
     await user.click(await late());
+    await user.click(tomorrow());
     await press();
     expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
-    expect(save.mock.calls).toEqual([[{ ...DEMO_CONFIG, owedLate: true }, 'v1']]);
+    expect(save.mock.calls).toEqual([
+      [{ ...DEMO_CONFIG, owedLate: true, deliverTomorrow: true }, 'v1'],
+    ]);
+    expect(tomorrow().checked).toBe(true);
     expect(onSaved).toHaveBeenCalledTimes(1);
 
     // someone else moved the same rule meanwhile

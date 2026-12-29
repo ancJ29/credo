@@ -74,6 +74,8 @@ export type PageProps = {
   repackOnCorrect?: boolean;
   /** Whether a customer may have a usual delivery address (`keepsUsualPlaces` of the settings); none as off. */
   usualPlaces?: boolean;
+  /** Whether a new order's form opens with delivery set to tomorrow (`deliversTomorrow` of the settings); none as off. */
+  deliverTomorrow?: boolean;
   /** What the paper slip says of the shop, where the company prints one (`slipOn` of the settings); none while off, or where the page is shown without the app. */
   slip?: SlipShop | undefined;
   /** The shop's own point (`shopPlace` of the settings), where a driver's round starts: none where the company saved none, and then no note is put in order or numbered. */
