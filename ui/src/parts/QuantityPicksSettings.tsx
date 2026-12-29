@@ -4,14 +4,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Caption } from '../components/atoms/Caption';
 import { SettingsSection } from '../components/molecules/SettingsSection';
-import { type RecordOutcome, SaveMessage } from '../components/organisms/SaveMessage';
+import type { RecordOutcome } from '../components/organisms/SaveMessage';
 import { WIDTHS } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
 import { plainNumberOf, quantityOf } from '../number';
-import { useLoad } from '../page';
 import { saveSetting } from '../saveSetting';
-import { useSave } from '../useSave';
 import { useSavePart } from './OneSaveBar';
+import { SetupSays, useSettingPart } from './settingPart';
 import type { SettingsCalls } from './SavedSettings';
 
 /** The numbers as typed, separated by commas; a piece that is no number stands as `NaN`, which no save takes. */
@@ -62,18 +61,7 @@ function PicksForm({ saved, saving, outcome, onSave, onReload }: FormProps) {
         fold={{ line: written || undefined, opens: outcome !== null || refused }}
       >
         <Stack gap="sm">
-          <SaveMessage
-            outcome={outcome}
-            words={{
-              saved: t('settings.savedMark'),
-              failed: t('setup.saveFailed'),
-              forbidden: t('setup.saveFailed'),
-              refused: t('setup.saveRefused'),
-              conflict: t('setup.conflict'),
-              reload: t('setup.conflictReload'),
-            }}
-            onReload={onReload}
-          />
+          <SetupSays outcome={outcome} onReload={onReload} />
           <Caption>{t('quantityPicks.hint')}</Caption>
           <TextInput
             aria-label={t('quantityPicks.title')}
@@ -109,40 +97,25 @@ export function QuantityPicksSettings({
   onSignedOut: () => void;
   onForbidden?: () => void;
 }) {
-  const refusal = { onSignedOut, ...(onForbidden ? { onForbidden } : {}) };
-  // Not kept once left: another section's save moves the settings' version.
-  const loaded = useLoad(readKey, read, refusal, { fresh: true });
-  const write = useSave<ConfigDoc>(refusal, { refusedOn400: true });
-  const [saved, setSaved] = useState(false);
-  const doc = loaded.data;
-  const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
+  const part = useSettingPart({ readKey, read, onSaved, onSignedOut, onForbidden });
+  const { doc } = part;
 
-  async function send(doc: ConfigDoc, picks: number[]) {
-    setSaved(false);
-    const result = await write.run(() =>
+  function send(doc: ConfigDoc, picks: number[]) {
+    return part.run(() =>
       saveSetting({ read, save }, 'quantityPicks', doc.config.quantityPicks, picks),
     );
-    if (result) {
-      loaded.put(result.doc);
-      setSaved(true);
-      await onSaved?.();
-    }
   }
 
   return (
-    <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
+    <Loaded status={part.status} onRetry={part.retry}>
       {doc && (
         <PicksForm
           key={doc.version}
           saved={quantityPicksOf(doc.config)}
-          saving={write.busy}
-          outcome={outcome}
+          saving={part.busy}
+          outcome={part.outcome}
           onSave={(picks) => send(doc, picks)}
-          onReload={() => {
-            write.clear();
-            setSaved(false);
-            loaded.reload();
-          }}
+          onReload={part.reload}
         />
       )}
     </Loaded>
