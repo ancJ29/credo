@@ -16,7 +16,6 @@ import {
   sendableOn,
   usualPlaceOf,
   addQuantities,
-  type AskedLine,
   type Language,
   type PickCell,
   type Picks,
@@ -54,9 +53,6 @@ import { RecordPicker } from './RecordPicker';
 import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
 
-/** The part of an order a give carries, by product and quantity, a picked line's by its cells; none is the whole rest. */
-export type SendLines = AskedLine[];
-
 /** One combination of a line's cells in words, as the grid's box is named: the block's value first. */
 const cellName = (picks: Picks, of: Record<string, string>, language: Language) =>
   picks.fields
@@ -75,9 +71,6 @@ const namesOf = (picks: Picks, language: Language) =>
         label[language].charAt(0).toLocaleLowerCase(language) + label[language].slice(1),
     )
     .join(', ');
-
-/** The address a delivery goes to, where it is not the order's own. */
-export type SendPlace = { address: string; mapUrl?: string; lat?: number; lng?: number };
 
 /** Whether the send window opens on the order's planned day: it lies in the window's first and last day (as `useSendBoxes` draws them). */
 const opensOn = (today: string, minDay: string, planned: string) => {
@@ -193,11 +186,10 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
 }
 export type SendChoice = ReturnType<typeof useSendChoice>;
 
-/** What a step that sends asks, read once: the people allowed to deliver, the one picked and the day (the page's `choice`), never before the order's. The driver is worked out at each draw: the one chosen; else, with the box untouched and exactly one person who can deliver, that one (`held`); and none where the one chosen can no longer deliver. Nothing is written to the choice, so a name typed over stays let go. `ready` says the step may go: a driver, a day, and not `disabled`. */
+/** What a step that sends asks, read once: the people allowed to deliver, the one picked and the day (the page's `choice`), never before the order's. The driver is worked out at each draw: the one chosen; else, with the box untouched and exactly one person who can deliver, that one; and none where the one chosen can no longer deliver. Nothing is written to the choice, so a name typed over stays let go. `ready` says the step may go: a driver and a day, among what else the boxes judge. */
 export function useSendBoxes(
   page: PageProps,
   minDay: string,
-  disabled: boolean,
   choice: SendChoice,
   /** What of the order is left to deliver, for the give's boxes of a part; none draws none. */
   rest?: readonly OrderLine[],
@@ -357,7 +349,6 @@ export function useSendBoxes(
     /** The memo as the send says it: trimmed, none where nothing is written. */
     memo: choice.driverNote.trim() || undefined,
     driverId,
-    held: untouched && only !== null,
     day,
     minDay: first,
     maxDay: last,
@@ -402,7 +393,6 @@ export function useSendBoxes(
     ready:
       driverId !== '' &&
       sendableOn(minDay, today, day) &&
-      !disabled &&
       (give?.ready ?? true) &&
       placeRead &&
       key !== 'gone' &&
@@ -411,19 +401,7 @@ export function useSendBoxes(
 }
 
 /** Where a delivery goes: none known, the box and the map link's box at once (left empty, no address); one known, a card with it and its map link and a press to type another (and one back); several, a list of cards to choose from (the first, the order's own, chosen until another is), whose last types a new one, its boxes right under the list. */
-function PlaceBoxes({
-  places,
-}: {
-  places: {
-    options: readonly { key: string; label: string; mapUrl: string; href: string }[];
-    key: string;
-    text: string;
-    map: string;
-    onKey: (key: string) => void;
-    onText: (text: string) => void;
-    onMap: (url: string) => void;
-  } & PlacePin;
-}) {
+function PlaceBoxes({ places }: { places: Places }) {
   const { t } = useTranslation();
   const { options } = places;
   const typing = places.key === 'other';
@@ -536,22 +514,28 @@ function PlaceBoxes({
   );
 }
 
-/** What the typed address is pinned with: none draws no press. */
-type PlacePin = {
+/** The addresses a send offers (`key` the one chosen, or `other` for one typed with its map link), and what the typed one is pinned with: none draws no press. */
+type Places = {
+  options: readonly { key: string; label: string; mapUrl: string; href: string }[];
+  key: string;
+  text: string;
+  map: string;
+  onKey: (key: string) => void;
+  onText: (text: string) => void;
+  onMap: (url: string) => void;
   pinOn?: PinOn | undefined;
   pin?: Pin | undefined;
   onPin?: (pin: Pin | undefined) => void;
   onPinWindow?: (open: boolean) => void;
 };
 
-/** The boxes of a step that sends (Confirm, Send again): the driver among the people allowed to deliver and the day, with a line under them when the step cannot be pressed yet; with no one allowed to deliver, it says to ask the admin instead. The submit is the caller's: the panel's own button from 768, a dialog's foot on a phone. */
+/** The boxes of a step that sends (Confirm, Send again): the driver among the people allowed to deliver and the day; with no one allowed to deliver, it says to ask the admin instead. The submit is the caller's: the panel's own button from 768, a dialog's foot on a phone. */
 export function SendForm({
   drivers,
   driverId,
   day,
   minDay,
   maxDay,
-  hint,
   seesStaff = false,
   add,
   added,
@@ -573,8 +557,6 @@ export function SendForm({
   minDay: string;
   /** The last day a request may be for: `SEND_AHEAD_DAYS` after the day it is made. */
   maxDay: string;
-  /** A line under the boxes, when the step cannot be pressed yet. */
-  hint?: string;
   /** Whoever may see the staff gets a way on to them where nobody can deliver yet. */
   seesStaff?: boolean;
   /** The last row of the driver's list, which adds a person (the owner's), and whether its window is open: once it has closed the focus goes back to the step's main act where it can be pressed, else to the driver's box. None: no such row, as before. */
@@ -588,15 +570,7 @@ export function SendForm({
   onPick?: (productId: string) => void;
   picker?: (Omit<Parameters<typeof PickGrid>[0], 'adding'> & { productId: string }) | undefined;
   /** Where the delivery goes: the addresses known (the order's own first, the customer's others; none, one or several) and `key` the one chosen, or `other` for one typed with its map link. None: no choice, as before. */
-  places?: {
-    options: readonly { key: string; label: string; mapUrl: string; href: string }[];
-    key: string;
-    text: string;
-    map: string;
-    onKey: (key: string) => void;
-    onText: (text: string) => void;
-    onMap: (url: string) => void;
-  } & PlacePin;
+  places?: Places;
   /** The memo for the delivery's driver as typed: its box ends the form. None: no box, as before. */
   driverNote?: string;
   onDriverNote?: (text: string) => void;
@@ -820,7 +794,6 @@ export function SendForm({
           <RecordOwn own={own} />
         </Box>
       )}
-      {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
     </Stack>
   );
 }

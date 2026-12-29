@@ -22,7 +22,7 @@ function steps(today: () => string) {
   } as unknown as PageProps;
   const hook = renderHook(() => useSteps(page, vi.fn()));
   const press = async (over: string) => {
-    act(() => hook.result.current.send(doc(over))('driver', DEMO_TODAY));
+    act(() => hook.result.current.send(doc(over))({ driverId: 'driver', day: DEMO_TODAY }));
     await waitFor(() => expect(hook.result.current.sending.busy).toBe(false));
   };
   return { sendOrder, press };
