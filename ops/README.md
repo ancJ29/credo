@@ -880,6 +880,10 @@ the other four still show. It does not cover c-storage: that gate is `make check
   `one_off_unlock`; the rule is [the gate lock](../docs/conventions/qa.md#the-gate-lock); `ops/one-off-template.sh` is the
   script to copy; `ops/lock-test.sh` holds its cases, which `ops/test.sh` runs). It exports `GATE_HOLDER`, and the gate,
   `ops/full-run.sh` and `walk/run.sh` take a lock whose owner's pid is that for the caller's.
+- **A quick one-off may skip the wait:** where the script says `QUICK=yes`, `--now` starts it at once, whoever holds the
+  locks; it takes none, removes none and names what is held. It is the human's word at their own terminal: no session,
+  coder, check queue or gate uses it, and `ops/check-queue.sh`, `ops/gate.sh`, `ops/full-run.sh` and `walk/run.sh` do
+  not hear `ONE_OFF_NOW` ([the gate lock](../docs/conventions/qa.md#the-gate-lock)).
 - **A full run is going:** `ops/full-run.sh` holds `.full-run-lock` for its whole time, and `walk/run.sh` stops its
   lanes and ends red when `.gate-lock` appears mid-run. So the gate waits (same loop, same 30 minutes, same refusal
   naming `.full-run-lock`) while that lock exists, and a short check never reddens a long run. A bare

@@ -393,6 +393,15 @@ alone.
   owner's id is its own. It never `exec`s while it holds the lock, since `exec` drops the trap. It exports
   `GATE_HOLDER=<its pid>`: `ops/gate.sh`, `ops/full-run.sh` and `walk/run.sh` take a gate lock whose owner's
   pid is `GATE_HOLDER` for the caller's own, not a stranger's. `ops/one-off-template.sh` is the script to copy.
+- **The shared test lock has its own helper,** `one_off_test_lock`: the folder every project on this Mac takes for a
+  long test run (`/tmp/claude-<uid>/test-run.lock`), taken by `mkdir` after the gate lock and released by the same
+  `one_off_unlock`, only when it is the folder this script made. It names no owner and is never cleared; past the wait
+  the refusal names the folder and its age.
+- **A quick one-off may skip the wait** (the human, 2026-12-29: "plz have an option to common script to skip lock check
+  for quick run"). `QUICK=yes`, the template's line, is only for a script of about 5 minutes or less that writes in no
+  tree another check reads; `--now` then sets `ONE_OFF_NOW=yes` after `ops/lib.sh` is sourced, and both helpers say in
+  one line what is held, take nothing, wait for nothing and remove nothing. Another run may be going on beside it, so
+  its red may be the other's doing. It is the human's alone: no session, coder, check queue or gate uses it.
 - **A live holder is waited for, and an orphan is cleared.** Before waiting, the script prints how long it
   may wait and until what clock time (30 minutes, `ONE_OFF_LOCK_WAIT`), then one line every 30 seconds naming
   the holder's id, pid and start; after the wait it refuses with exit 2 and takes nothing. A full run's
