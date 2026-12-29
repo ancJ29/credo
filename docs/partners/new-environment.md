@@ -153,19 +153,29 @@ What you will see: `found already there`, when an earlier environment made it, o
 
 ### Step 6. Guard the branches that deploy
 
-A push of the branch `deploy/fjord` deploys the environment, so only an admin may move such a branch. One rule on GitHub covers every environment. Look for it:
+A push of the branch `deploy/fjord` deploys the environment, and a push of a branch under `screens/` publishes screens, so only an admin may move such a branch. One rule on GitHub covers every environment. Look for it, with the branches it covers:
 
 ```sh
-gh api "repos/{owner}/{repo}/rulesets" --jq '.[] | [.name, .enforcement] | @tsv'
+gh api "repos/{owner}/{repo}/rulesets" --jq '.[].id' | while read -r id; do gh api "repos/{owner}/{repo}/rulesets/$id" --jq '[.name, .enforcement, (.conditions.ref_name.include | join(" "))] | @tsv'; done
 ```
 
-What you will see: a line `deploy: only the owner moves it   active`: go to Step 7. If there is no such line, make it:
+What you will see: a line `deploy: only the owner moves it   active   refs/heads/deploy/* refs/heads/screens/*`: go to Step 7.
+
+If there is no line that starts with `deploy:`, make the rule:
 
 ```sh
-gh api -X POST "repos/{owner}/{repo}/rulesets" --input ops/deploy-ruleset.json --jq '[.name, .enforcement] | @tsv'
+gh api -X POST "repos/{owner}/{repo}/rulesets" --input ops/deploy-ruleset.json --jq '[.name, .enforcement, (.conditions.ref_name.include | join(" "))] | @tsv'
 ```
 
 What you will see: that same line.
+
+If the line is there and `refs/heads/screens/*` is missing from it, the rule was made before the screens had branches. Bring it up to date:
+
+```sh
+gh api -X PUT "repos/{owner}/{repo}/rulesets/$(gh api "repos/{owner}/{repo}/rulesets" --jq '.[] | select(.name == "deploy: only the owner moves it") | .id')" --input ops/deploy-ruleset.json --jq '[.name, .enforcement, (.conditions.ref_name.include | join(" "))] | @tsv'
+```
+
+What you will see: that same line, now with both.
 
 ## The environment's own things
 
@@ -456,6 +466,14 @@ CREDO_DOMAIN='YOUR-DOMAIN' CREDO_CERTIFICATE_ARN='YOUR-CERTIFICATE' bash ops/rem
 ```
 
 What you will see: it makes the environment, releases to it, and stops red at its check, about 15 minutes in. That is expected: the new machine has no photo key and the domain still points at the old front. Do Step 12 with the new `cloudfront.net` name (change the record's target), then Step 16, then run the same command again. Now it ends `== green` and `== exit 0`. Then do Step 22, and Step 24 if it is to sleep at night.
+
+**The allowed addresses are gone too.** A page served from another address than the environment's own (the review screens' address, say) is refused until its address is added again, one command for each. Where you had none, leave this out. Put the page's address in place of the example:
+
+```sh
+bash ops/origins.sh fjord --add https://review--credo-screens.netlify.app
+```
+
+What you will see: the list before and after, `asking until … is allowed`, then `ok   … is allowed`, `== green` and `== exit 0`. Within two minutes. If it says to deploy first, do the deploy below, then run it again.
 
 Last, deploy once from GitHub. The remake built the app on your computer, which does not have the two links of Step 17; this deploy brings them back. First send the newest code, so that the deploy cannot go back to older code:
 
