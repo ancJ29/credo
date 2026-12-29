@@ -2979,6 +2979,29 @@ sed 's/netlify deploy --no-build/netlify deploy --prod --no-build/' "$SCREENS_WF
 refuses "  and a publish to production" "a publish to production" screens_guards "$WORK/sc-prod.yml"
 awk '$0 == "      - name: Publish" {print; getline; next} 1' "$SCREENS_WF" >"$WORK/sc-act.yml"
 refuses "  and a step that runs under act" "runs under act" screens_guards "$WORK/sc-act.yml"
+# screens_quick_guards <screens.yml>: a red stops the publishing and keeps a picture; the quick check's server is the tip of
+# the channel's environment's own branch; the jobs' minutes are held
+screens_quick_guards() {
+  tojson "$1" >"$WORK/screens-quick.json"
+  must "$WORK/screens-quick.json" "publish does not wait for the build and its check" '.jobs.publish.needs == ["build"]'
+  must "$WORK/screens-quick.json" "a red that is passed over" '[.. | objects | select(has("continue-on-error"))] == []'
+  # shellcheck disable=SC2016 # the workflow's literal text
+  must "$WORK/screens-quick.json" "the older server is not the tip of deploy/<env>" \
+    '[.jobs.build.steps[] | select(.with.path == "older") | .with.ref] == ["refs/heads/deploy/${{ steps.plan.outputs.env }}"]'
+  must "$WORK/screens-quick.json" "a red keeps no picture" \
+    '[.jobs.build.steps[] | select((.if // "") | contains("failure()")) | .with.path | contains("screen.png")] == [true]'
+  must "$WORK/screens-quick.json" "the jobs' minutes are not held" \
+    '.jobs.build["timeout-minutes"] <= 10 and .jobs.publish["timeout-minutes"] <= 5'
+}
+passes "screens.yml publishes nothing on a red, keeps its picture, and checks against deploy/<env>" screens_quick_guards "$SCREENS_WF"
+sed 's/^    needs: \[build\]$/    needs: []/' "$SCREENS_WF" >"$WORK/sc-needs.yml"
+refuses "  a publish that does not wait is refused" "does not wait" screens_quick_guards "$WORK/sc-needs.yml"
+sed 's|ref: refs/heads/deploy/|ref: refs/heads/|' "$SCREENS_WF" >"$WORK/sc-ref.yml"
+refuses "  and a server from another branch" "not the tip of deploy" screens_quick_guards "$WORK/sc-ref.yml"
+sed 's/ failure() \&\&//' "$SCREENS_WF" >"$WORK/sc-red.yml"
+refuses "  and a red with no picture" "keeps no picture" screens_quick_guards "$WORK/sc-red.yml"
+sed 's/^    timeout-minutes: 10$/    timeout-minutes: 30/' "$SCREENS_WF" >"$WORK/sc-long.yml"
+refuses "  and a job with no hold on its minutes" "minutes are not held" screens_quick_guards "$WORK/sc-long.yml"
 echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there) and deploy/**'s"
 # candidate_walk_guard <walk.yml>: its pushes and permissions; one environment, `pictures`, on the last job (verdict) alone;
 # the pictures' three secrets, in the env of that job's fetch and send steps alone, comment lines aside; and the fetch before

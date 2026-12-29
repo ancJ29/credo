@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { channelOf, redirectsFile, screensCommand } from './screens';
 
-const LIST = '# a comment\n\nreview shop-site https://app.example.test look\nbare - - look\n';
+const LIST =
+  '# a comment\n\nreview shop-site https://app.example.test ridge quick\nbare - - - look\n';
 const BUILT = '<html><head></head><body></body></html>';
 
 let dir: string;
@@ -38,19 +39,30 @@ describe('a channel’s line', () => {
       name: 'review',
       site: 'shop-site',
       server: 'https://app.example.test',
+      env: 'ridge',
+      check: 'quick',
     });
-    expect(channelOf(LIST, 'bare')).toEqual({ name: 'bare', site: null, server: null });
+    expect(channelOf(LIST, 'bare')).toEqual({
+      name: 'bare',
+      site: null,
+      server: null,
+      env: null,
+      check: 'look',
+    });
   });
 
   it('is refused where the channel is not listed or the line is of another shape', () => {
     expect(() => channelOf(LIST, 'live')).toThrowError('no channel live');
     for (const [line, said] of [
-      ['c Bad_Site - look', 'site'],
-      ['c --prod - look', 'site'],
-      ['c site http://app.example.test look', 'server'],
-      ['c site https://app.example.test/x look', 'server'],
-      ['c site - other', 'the line is not'],
-      ['c site - look more', 'the line is not'],
+      ['c Bad_Site - - look', 'site'],
+      ['c --prod - - look', 'site'],
+      ['c site http://app.example.test - look', 'server'],
+      ['c site https://app.example.test/x - look', 'server'],
+      ['c site - Bad_Env look', 'env'],
+      ['c site - - other', 'the line is not'],
+      ['c site - - look more', 'the line is not'],
+      ['c site - look', 'the line is not'],
+      ['c site -', 'the line is not'],
       ['c', 'site'],
     ]) {
       expect(() => channelOf(line, 'c'), line).toThrowError(said);

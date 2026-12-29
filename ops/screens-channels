@@ -1,3 +1,5 @@
-# The screens channels, a line each: name, Netlify site (its name), the server it calls (an https:// origin), its check.
-# A - is not known yet: the workflow then publishes nothing and says "not set up". A push of screens/<name> publishes it.
-review - - look
+# The screens channels, a line each: name, Netlify site (its name), the server it calls (an https:// origin), that server's
+# environment (the branch deploy/<env> is what it runs), its check (look or quick).
+# A - is not known yet: a site or a server not known publishes nothing and says "not set up"; an environment not known, or
+# whose branch is not on GitHub, makes the check `look`. A push of screens/<name> publishes it.
+review - - fjord quick

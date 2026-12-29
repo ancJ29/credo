@@ -1,18 +1,26 @@
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PLAIN_ROUTES, serverOriginSchema } from '@credo/shared';
+import { envNameSchema, PLAIN_ROUTES, serverOriginSchema } from '@credo/shared';
 import { pageWithEncoding, pageWithLinks, pageWithServer } from './running/page';
 
 /** The checks a channel may name; each is a step of `.github/workflows/screens.yml`. */
-const CHECKS = ['look'];
+const CHECKS = ['look', 'quick'] as const;
+export type Check = (typeof CHECKS)[number];
 
-/** A channel of `ops/screens-channels`: its site and its server are null until they are known. */
-export type Channel = { name: string; site: string | null; server: string | null };
+/** A channel of `ops/screens-channels`: its site, its server and its server's environment are null
+ * until they are known. */
+export type Channel = {
+  name: string;
+  site: string | null;
+  server: string | null;
+  env: string | null;
+  check: Check;
+};
 
 const USAGE =
   'usage: screens <channel> <ops/screens-channels> <built UI folder> <folder to write> [<walks address> <docs address>]';
 
-/** The channel's line, read by its name: `<name> <site> <server> <check>`, `-` for one not known,
+/** The channel's line, read by its name: `<name> <site> <server> <env> <check>`, `-` for one not known,
  * blank lines and `#` lines apart. A channel not listed, or a line of another shape, is refused. */
 export function channelOf(text: string, name: string): Channel {
   const line = text
@@ -22,15 +30,17 @@ export function channelOf(text: string, name: string): Channel {
     .map((each) => each.split(/\s+/))
     .find(([first]) => first === name);
   if (!line) throw new Error(`no channel ${name} is listed`);
-  const [, site = '', server = '', check = '', ...extra] = line;
+  const [, site = '', server = '', env = '', check = '', ...extra] = line;
   const known = (value: string) => (value === '-' ? null : value);
   if (!/^(-|[a-z0-9][a-z0-9-]*)$/.test(site))
     throw new Error(`${name}: the site is no Netlify site name`);
   if (server !== '-' && !serverOriginSchema.safeParse(server).success)
     throw new Error(`${name}: the server is no https:// origin`);
-  if (!CHECKS.includes(check) || extra.length > 0)
-    throw new Error(`${name}: the line is not <name> <site> <server> <check>`);
-  return { name, site: known(site), server: known(server) };
+  if (env !== '-' && env !== '' && !envNameSchema.safeParse(env).success)
+    throw new Error(`${name}: the env is no environment's name`);
+  if (env === '' || !CHECKS.includes(check as Check) || extra.length > 0)
+    throw new Error(`${name}: the line is not <name> <site> <server> <env> <check>`);
+  return { name, site: known(site), server: known(server), env: known(env), check: check as Check };
 }
 
 /** Netlify's `_redirects`: the company's pictures and phone-app description, which the browser asks at
