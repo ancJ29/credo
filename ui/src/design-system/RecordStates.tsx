@@ -115,20 +115,17 @@ function MoveRowSample({
     | 'refused'
     | 'coloured'
     | 'draft'
-    | 'confirmed'
     | 'long';
 }) {
   const { t } = useTranslation();
   const moves =
     state === 'none' || state === 'draft'
       ? []
-      : state === 'confirmed'
-        ? SAMPLE_MOVES.one
-        : state === 'coloured'
-          ? COLOURED_MOVES.moves
-          : state === 'long'
-            ? LONG_MOVES
-            : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
+      : state === 'coloured'
+        ? COLOURED_MOVES.moves
+        : state === 'long'
+          ? LONG_MOVES
+          : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
   return (
     <Box w={480} maw="100%">
       <MoveRow
@@ -140,12 +137,7 @@ function MoveRowSample({
             ? [{ key: 'give', word: 'Tạo phiếu giao', main: true, onPress: NOTHING }]
             : undefined
         }
-        arranged={['draft', 'confirmed', 'coloured', 'long'].includes(state)}
-        take={
-          state === 'draft' || state === 'confirmed'
-            ? { word: 'Hủy đơn hàng', onPress: NOTHING }
-            : undefined
-        }
+        arranged={['draft', 'coloured', 'long'].includes(state)}
         busy={state === 'busy'}
         disabled={state === 'held' || state === 'draft'}
         hint={state === 'held' || state === 'draft' ? t('orders.saveFirst') : undefined}
@@ -186,7 +178,6 @@ export const MoveRowStates: State[] = [
   { name: 'Refused', node: <MoveRowSample state="refused" /> },
   { name: 'In colours', node: <MoveRowSample state="coloured" /> },
   { name: 'A draft order, held while unsaved', node: <MoveRowSample state="draft" /> },
-  { name: 'A confirmed order, a move and the cancel', node: <MoveRowSample state="confirmed" /> },
   { name: 'Two long acts, one a line on a phone', node: <MoveRowSample state="long" /> },
 ];
 

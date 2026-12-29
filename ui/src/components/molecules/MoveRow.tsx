@@ -28,7 +28,7 @@ export type RowAct = {
   onPress: () => void;
 };
 
-/** The row's last button, the take-away (a cancel): outlined in red, with its circle-X (the cancelled status's own colour and icon). */
+/** A take-away (a cancel) that a page draws apart from the row: its words, the colour and icon the company gave it if any, and what it does. */
 export type RowTake = { word: string; colour?: FlowColour; icon?: FlowIcon; onPress: () => void };
 
 /** See its gallery entry. */
@@ -40,7 +40,6 @@ export function MoveRow({
   hint,
   main,
   acts = [],
-  take,
   arranged = false,
   inline = false,
   onMove,
@@ -53,8 +52,7 @@ export function MoveRow({
   hint?: string;
   main?: Move;
   acts?: readonly RowAct[];
-  take?: RowTake;
-  /** The order page's row: the main step, the plain press ("Giao đơn này"), then the outlined ones and the take-away, in two rows below 1200 and in one line from it. */
+  /** The order page's row: the main step, the plain press ("Giao đơn này"), then the outlined ones, in two rows below 1200 and in one line from it. */
   arranged?: boolean;
   /** The row has no box of its own: its presses join the acts row it stands in, as wide as their words, and what it says goes under that row (`data-act`). */
   inline?: boolean;
@@ -62,8 +60,7 @@ export function MoveRow({
   says?: ReactNode;
 }) {
   const stacked = useMatches(null, PRESS_QUERY);
-  if (moves.length === 0 && main === undefined && acts.length === 0 && take === undefined)
-    return null;
+  if (moves.length === 0 && main === undefined && acts.length === 0) return null;
   const moved = (move: Move, meaning: Press['meaning']): Press => ({
     ...move,
     meaning,
@@ -76,20 +73,6 @@ export function MoveRow({
       act.symbol ?? (act.uiIcon === true ? <IconUserPlus size={ICON_SIZES.button} /> : undefined),
   });
   const offered = moves.map((move) => moved(move, 'other'));
-  // The take-away stays open while the other presses are held.
-  const taken: Press[] =
-    take === undefined
-      ? []
-      : [
-          {
-            ...take,
-            key: 'take',
-            colour: take.colour ?? 'danger',
-            icon: take.icon ?? 'circle-x',
-            meaning: 'other',
-            open: true,
-          },
-        ];
   const button = ({ word, meaning, colour, icon, symbol, open, onPress }: Press, wide: boolean) => (
     <ActionButton
       meaning={meaning}
@@ -121,20 +104,20 @@ export function MoveRow({
       <div data-act="under">{under}</div>
     </div>
   );
-  if (!arranged && inline) return joined([...offered, ...taken]);
+  if (!arranged && inline) return joined(offered);
   if (!arranged)
-    // The moves and the take-away, in one wrapped line.
+    // The moves, in one wrapped line.
     return (
       <Stack className={classes.row} data-breaks gap="xs" role="group" aria-label={label}>
         <Group gap="xs">
-          {[...offered, ...taken].map((press) => (
+          {offered.map((press) => (
             <Fragment key={press.key}>{button(press, false)}</Fragment>
           ))}
         </Group>
         {under}
       </Stack>
     );
-  // The order page's row, in the fixed order: the next step (filled), the plain press, the other moves and presses (outlined), what moves nothing, the take-away. Every press is one size.
+  // The order page's row, in the fixed order: the next step (filled), the plain press, the other moves and presses (outlined), what moves nothing. Every press is one size.
   const filled = acts.find((act) => act.main === true);
   const next =
     main !== undefined
@@ -150,14 +133,13 @@ export function MoveRow({
     ...offered,
     ...shown.filter((act) => act.colour !== undefined).map((act) => own(act, 'other')),
     ...rowed.filter((act) => act.aside === true).map((act) => own(act, 'plain')),
-    ...taken,
   ];
   if (inline) return joined(all);
   let buttons: ReactNode;
   if (stacked) {
     // Row 1: the main beside the plain press, each as wide as its words (never cut), the two sharing the line when they fit and one a line when they do not; the rest in rows of two (halves where the words allow), a lone one the whole width.
     // What moves nothing is not drawn up beside the main one, past a move still below it.
-    const outlined = all.some((press) => press.meaning === 'other' && press.key !== 'take');
+    const outlined = all.some((press) => press.meaning === 'other');
     const first = all
       .filter((press) => press.meaning !== 'other' && !(outlined && press.aside === true))
       .slice(0, 2);
@@ -215,7 +197,7 @@ export function MoveRow({
   );
 }
 
-/** One button of the row, whichever of a move, an act or the take-away it is made from; `open` is not held by `disabled`. */
+/** One button of the row, whether it is made from a move or an act; `open` is not held by `disabled`. */
 type Press = {
   key: string;
   word: string;
