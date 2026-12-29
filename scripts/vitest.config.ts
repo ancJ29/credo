@@ -64,6 +64,9 @@ export default defineConfig({
       // elsewhere: seed-main.ts only binds src/seed.ts's runSeed to the process and to the terminal's
       // prompts (one unechoed) and its checkbox question; src/seed.test.ts runs runSeed on a fake app.
       //
+      // elsewhere: screens-main.ts only binds src/screens.ts (whole in src/screens.test.ts) to the process and to the file
+      // GitHub reads a step's outputs from.
+      //
       // elsewhere: screens-quick-main.ts only binds src/screens-quick.ts (tested in src/screens-quick.test.ts) to git,
       // openssl and the processes of the quick check, which .github/workflows/screens.yml runs whole on a built UI.
       //
@@ -93,6 +96,7 @@ export default defineConfig({
         'src/pictures-main.ts',
         'src/lists-main.ts',
         'src/seed-main.ts',
+        'src/screens-main.ts',
         'src/screens-quick-main.ts',
         'src/seed-support.ts',
         'src/walk-run-support.ts',
