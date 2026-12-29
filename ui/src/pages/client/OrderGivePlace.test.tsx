@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { focusManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
-import { openApp, person, type Spied } from '../../../tests/open';
+import { byRoot, openApp, person, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import type { Api } from '../../api';
@@ -284,6 +284,84 @@ describe('the give window’s address', () => {
 
     await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     expect(drawn.api.sendOrder.mock.calls[0]?.[1].driverNote).toBe('Đi cổng sau');
+  });
+});
+
+describe('the give as it is sent', () => {
+  const PACKS = {
+    key: 'packs',
+    label: { vi: 'Số kiện', en: 'Packs' },
+    kind: 'number' as const,
+    options: [],
+    inList: false,
+  };
+  /** The give window of the draft in a company whose delivery notes have a field of their own. */
+  const window = async () => {
+    atWidth('wide');
+    const drawn = openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      confirmed: true,
+      override: (spied, original, device) => {
+        knowing('', [])(spied, original);
+        void byRoot(device, async () => {
+          await original.saveDocumentFields('deliveries', { customFields: [PACKS] }, '');
+        });
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+    const dialog = within(await screen.findByRole('dialog', { name: giveTitle }));
+    await choose(
+      user,
+      await dialog.findByRole('combobox', { name: words.orders.driver }),
+      named('Đặng Hoài Nam'),
+    );
+    return { drawn, dialog };
+  };
+  const sent = async (drawn: Awaited<ReturnType<typeof window>>['drawn']) => {
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    return drawn.api.sendOrder.mock.calls[0][1];
+  };
+  const asked = {
+    id: expect.any(String) as string,
+    version: expect.any(String) as string,
+    driverId: person('EMP-0006').id,
+    day: DEMO_TODAY,
+  };
+
+  it('holds the id, the version, the driver and the day alone where nothing else is chosen or typed', async () => {
+    const { drawn } = await window();
+
+    expect(await sent(drawn)).toStrictEqual(asked);
+  });
+
+  it('holds the part, the address, the memo and the note’s own values, each under its name', async () => {
+    const { drawn, dialog } = await window();
+    const [first, ...others] = draft.lines;
+    const part = await dialog.findByRole('textbox', {
+      name: `${words.orders.giveQuantity} · ${first.name}`,
+    });
+    await user.clear(part);
+    await user.type(part, '1');
+    await user.type(await dialog.findByRole('textbox', { name: words.orders.placeText }), THIRD);
+    await user.type(await dialog.findByRole('textbox', { name: words.orders.placeLink }), MAP);
+    await user.type(
+      await dialog.findByRole('textbox', { name: words.orders.driverNote }),
+      'Đi cổng sau',
+    );
+    await user.type(await dialog.findByRole('textbox', { name: PACKS.label.vi }), '3');
+
+    expect(await sent(drawn)).toStrictEqual({
+      ...asked,
+      lines: [
+        { productId: first.productId, quantity: 1 },
+        ...others.map(({ productId, quantity }) => ({ productId, quantity })),
+      ],
+      place: { address: THIRD, mapUrl: MAP },
+      driverNote: 'Đi cổng sau',
+      extra: { packs: 3 },
+    });
   });
 });
 

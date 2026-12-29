@@ -47,6 +47,14 @@ describe('ridge page, which writes the UI’s index.html for the environment', (
     expect(await readFile(out, 'utf8')).toBe(PAGE);
   });
 
+  it('writes the console’s two links where their addresses are given, and nothing for empty ones', async () => {
+    const out = join(dir, 'links.html');
+    await page('off', join(dir, 'in.html'), out, '', 'https://docs.example.test/');
+    expect(await readFile(out, 'utf8')).toBe(
+      PAGE.replace('<head>', '<head><meta name="credo-docs" content="https://docs.example.test/">'),
+    );
+  });
+
   it('refuses a word that is not on or off, a missing file name and an extra one, writing nothing', async () => {
     const out = join(dir, 'never.html');
     for (const argv of [
@@ -54,7 +62,7 @@ describe('ridge page, which writes the UI’s index.html for the environment', (
       ['on', join(dir, 'in.html')],
       ['on'],
       [],
-      ['on', join(dir, 'in.html'), out, 'extra'],
+      ['on', join(dir, 'in.html'), out, '', '', 'extra'],
     ]) {
       const ran = await page(...argv);
       expect(ran.status, argv.join(' ')).toBe(2);

@@ -1,9 +1,11 @@
 import { DEFAULT_LINE, type Line } from '@credo/shared';
 import { demoKindOf } from '@credo/shared/demo-kinds';
+import i18next from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { DICTIONARIES } from './i18n';
 import {
   actOfRow,
+  credoButton,
   goodsMark,
   lineRows,
   movedStep,
@@ -65,6 +67,24 @@ describe('the rows of a line', () => {
     expect(vi('request', 'waiting')).toBe('Giao');
     expect(vi('request', 'left')).toBe('Bắt đầu giao');
     expect(vi('request', 'cancelled')).toBeUndefined();
+  });
+});
+
+describe('credo’s own words for a step’s button', () => {
+  it('are the press’s where credo names it, else the move to the step’s name', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'en', resources: { en: { translation: DICTIONARIES.en } } });
+    const say = (kind: StepRow['kind'], key: string) =>
+      credoButton({ kind, key }, i18n.t, 'Packed');
+    const { orders, flow } = DICTIONARIES.en;
+
+    expect(say('order', 'draft')).toBe(flow.button.order.reopen);
+    expect(say('order', 'confirmed')).toBe(orders.confirmAlone);
+    expect(say('order', 'prepared')).toBe(orders.nextTo.replace('{{status}}', 'Packed'));
+    expect(say('request', 'waiting')).toBe(orders.confirm);
+    expect(say('request', 'left')).toBe(orders.nextTo.replace('{{status}}', 'Packed'));
+    expect(say('request', 'delivered')).toBe(flow.button.request.deliver);
+    expect(say('request', 'cancelled')).toBe(flow.button.order.cancel);
   });
 });
 
