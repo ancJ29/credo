@@ -19,8 +19,9 @@
 #   its only parent); the tree is clean; `main` is in it; its .github is the one of the commit the runner was started at; and
 #   the lines and messages added since GitHub's `main` hold no key shape (a line holding EXAMPLE is left out).
 #   For `screens-review` the commit is the tip alone: no empty commit beside it.
-# THE REVIEW SCREENS: a `screens/review` already at the commit is not pushed, its newest run is read. After a push the run read
-# is one listed since the push, never an older run of the same commit. Green: the run ended success for this commit, `build`
+# A RUN READ AFTER A PUSH, either item, is one listed since it, never an older run of the same commit (the branch moved back
+# to it): each workflow's newest is read just before the push (push_new) and never answered after; unread, nothing is pushed.
+# THE REVIEW SCREENS: a `screens/review` already at the commit is not pushed, its newest run is read. Green: the run ended success for this commit, `build`
 # success and `publish` success, or skipped with the workflow's own "not set up" line in its log. `replaced`: the run was
 # cancelled and `screens/review` is another commit now. The results are `run` (its address) and `published` (yes, or no: why).
 # A commit GitHub's `candidate` already is: nothing is pushed, the runs that are there are read.
@@ -235,6 +236,9 @@ branch_tip() {
   if is_full_id "$out"; then printf '%s' "$out"; fi
 }
 
+# each workflow's newest run of this commit as listed just before the push (push_new), empty when nothing was pushed
+OLD_WALK='' OLD_CI='' OLD_SCREENS=''
+
 # find_run <workflow> <event>: sets FOUND to the newest run's id for SHA on the item's branch, or empty; 1 when the list could not be read
 find_run() {
   local out
@@ -242,7 +246,26 @@ find_run() {
   out=$(bounded 60 gh run list -R "$SLUG" --commit "$SHA" --event "$2" --limit 20 --json databaseId,workflowName,headBranch \
     --jq "[.[] | select(.workflowName==\"$1\" and .headBranch==\"$BRANCH\")][0].databaseId // empty" 2>>"$TMPD/gh.err") || return 1
   case $out in *[!0-9]*) return 1 ;; esac
-  FOUND=$out
+  case $1:$out in
+    "walk:$OLD_WALK" | "ci:$OLD_CI" | "screens:$OLD_SCREENS") ;;
+    *) FOUND=$out ;;
+  esac
+}
+
+# push_new <workflow>:<event>...: holds each workflow's newest run of this commit, then pushes
+push_new() {
+  local each old_walk='' old_ci='' old_screens=''
+  for each in "$@"; do
+    find_run "${each%:*}" "${each#*:}" || refuse "the ${each%:*} runs of $SHA could not be read: nothing is pushed"
+    case ${each%:*} in
+      walk) old_walk=$FOUND ;;
+      ci) old_ci=$FOUND ;;
+      screens) old_screens=$FOUND ;;
+    esac
+  done
+  OLD_WALK=$old_walk OLD_CI=$old_ci OLD_SCREENS=$old_screens
+  push_branch
+  say "== pushed at $(date '+%H:%M:%S')"
 }
 
 press_ci() {
@@ -474,11 +497,11 @@ fetch_pictures() {
 }
 
 # ---------------------------------------------------------------- the review screens
-# find_screens <run id before the push, or empty>: sets SCREENS_ID to a run of this commit other than that one, or leaves it empty
+# find_screens: sets SCREENS_ID to this commit's run, or leaves it empty
 find_screens() {
   local i=0
   while :; do
-    if find_run screens push && [ -n "$FOUND" ] && [ "$FOUND" != "$1" ]; then
+    if find_run screens push && [ -n "$FOUND" ]; then
       SCREENS_ID=$FOUND
       return 0
     fi
@@ -554,18 +577,13 @@ verdict_screens() {
 
 # run_screens: the screens-review item, from the commit's rules passed to its verdict
 run_screens() {
-  local before=''
   mkdir -p "$CAND_OUT" || refuse "cannot make $CAND_OUT"
   if [ "$(branch_tip)" = "$SHA" ]; then
     say "== $BRANCH is $SHA already: nothing is pushed, its run is read"
   else
-    # an older run of this commit (the branch moved back to it) is told from the one this push starts
-    find_run screens push || refuse "the screens runs of $SHA could not be read: nothing is pushed"
-    before=$FOUND
-    push_branch
-    say "== pushed at $(date '+%H:%M:%S')"
+    push_new screens:push
   fi
-  find_screens "$before"
+  find_screens
   wait_runs
   save_screens
   verdict_screens
@@ -601,9 +619,10 @@ main() {
   there=$(branch_tip)
   if [ "$there" = "$SHA" ]; then
     say "== candidate is $SHA already: nothing is pushed, its runs are read"
+  elif [ "$PART" = yes ]; then
+    push_new walk:push
   else
-    push_branch
-    say "== pushed at $(date '+%H:%M:%S')"
+    push_new walk:push ci:workflow_dispatch
   fi
   [ "$PART" = yes ] || press_ci
   find_runs

@@ -295,7 +295,8 @@ if [ "\${last#*:}" = refs/heads/screens/review ]; then
 else
   echo "\$sha" >"$T/remote-candidate"
   mkdir -p "$T/walk-of"
-  : >"$T/walk-of/\$sha"
+  echo >>"$T/walk-of/\$sha"
+  [ "\$(cat "$T/gh-mode" 2>/dev/null)" != late ] || : >"$T/hide-new"
 fi
 echo "pushed"
 GIT
@@ -308,6 +309,15 @@ echo "gh $*" >>"$T/gh.calls"
 there=$(cat "$T/remote-candidate" 2>/dev/null)
 arg_after() { local f=$1 p='' a; shift; for a in "$@"; do [ "$p" != "$f" ] || { echo "$a"; return; }; p=$a; done; }
 sum() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 | cut -d' ' -f1; else sha256sum | cut -d' ' -f1; fi; }
+# runs <file, a line a run> <first id> <workflow> <branch> <hide file>: the list, newest first, each later run 1000 on;
+# while the hide file is there (`late`), one list lacks the newest
+runs() {
+  local n
+  n=$(wc -l <"$1" | tr -d ' ')
+  if [ -e "$5" ]; then n=$((n - 1)); rm -f "$5"; fi
+  jq -nc --argjson n "$n" --argjson first "$2" --arg w "$3" --arg b "$4" \
+    '[range($n - 1; -1; -1) | {databaseId: ($first + 1000 * .), workflowName: $w, headBranch: $b}]'
+}
 job() { # <name> <conclusion> <steps>
   printf '{"name":"%s","status":"completed","conclusion":"%s","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:12:00Z","steps":%s}' "$1" "$2" "$3"
 }
@@ -323,7 +333,8 @@ case "$1 $2" in
     ;;
   "workflow run")
     mkdir -p "$T/ci-of"
-    : >"$T/ci-of/$there"
+    echo >>"$T/ci-of/$there"
+    [ "$mode" != late ] || : >"$T/hide-ci"
     ;;
   "run list")
     sha=$(arg_after --commit "$@")
@@ -332,7 +343,7 @@ case "$1 $2" in
       push)
         branch=candidate
         [ "$mode" != otherbranch ] || branch=main
-        [ ! -e "$T/walk-of/$sha" ] || out='[{"databaseId":111,"workflowName":"walk","headBranch":"'$branch'"}]'
+        [ ! -e "$T/walk-of/$sha" ] || out=$(runs "$T/walk-of/$sha" 111 walk "$branch" "$T/hide-new")
         # the screens runs of this commit, newest first; `late`: the first list after a push lacks the new one
         ids=$(awk -v s="$sha" '$2 == s { print $1 }' "$T/screens-runs" 2>/dev/null | sort -rn)
         if [ -e "$T/hide-new" ]; then ids=$(printf '%s\n' "$ids" | tail -n +2); rm -f "$T/hide-new"; fi
@@ -340,7 +351,7 @@ case "$1 $2" in
           out=$(printf '%s\n' $ids | jq -s 'map({databaseId: ., workflowName: "screens", headBranch: "screens/review"})')
         fi
         ;;
-      workflow_dispatch) [ "$mode" = noci ] || [ ! -e "$T/ci-of/$sha" ] || out='[{"databaseId":222,"workflowName":"ci","headBranch":"candidate"}]' ;;
+      workflow_dispatch) [ "$mode" = noci ] || [ ! -e "$T/ci-of/$sha" ] || out=$(runs "$T/ci-of/$sha" 222 ci candidate "$T/hide-ci") ;;
     esac
     printf '%s' "$out" | jq -r "$(arg_after --jq "$@")"
     ;;
@@ -379,16 +390,17 @@ case "$1 $2" in
       exit 0
     fi
     case " $* " in *" --log-failed "*) echo "the failed step of $id"; exit 0 ;; esac
+    kind=$((id % 1000))
     conc=success steps='[{}]'
-    case $id:$mode in
+    case $kind:$mode in
       111:walkred) conc=failure ;;
       111:cancelled) conc=cancelled ;;
       222:cired) conc=failure ;;
       222:nostep) conc=failure steps='[]' ;;
     esac
-    if [ "$id" = 111 ]; then jobs="$(job build success "$steps"),$(job verdict "$conc" "$steps")"
+    if [ "$kind" = 111 ]; then jobs="$(job build success "$steps"),$(job verdict "$conc" "$steps")"
     else jobs="$(job check success "$steps"),$(job app-ui "$conc" "$steps")"; fi
-    case $id:$mode in
+    case $kind:$mode in
       222:redjob) jobs="$(job check success "$steps"),$(job app-ui failure "$steps")" ;;
       222:skipjob) jobs="$(job check success "$steps"),$(job app-ui skipped '[]')" ;;
     esac
@@ -650,7 +662,7 @@ plant() {
 }
 }
 candidate_cases() {
-local c out rc T0 B KEY LOGF CPID n
+local c out rc T0 B KEY LOGF CPID n A
 echo "== candidate: a branch, address or ref given as a value is refused by the writer; nothing is queued or pushed"
 lane_setup
 refused "candidate with a branch" "unknown parameter: --branch" --id cmd-a00001 --check candidate --branch main --worktree "$WZ" --commit "$BASE"
@@ -827,6 +839,20 @@ n=$(pushes)
 crun "$WZ" "$c"
 check "green, no further push, no further press" "green $n 1 1" \
   "$(field "$ID" verdict) $(pushes) $(grep -c '^gh workflow run' "$T/gh.calls") $(grep -c 'nothing is pushed, its runs are read' "$(clog "$ID")")"
+
+echo "== candidate: the branch moved back to an older commit: its new runs are read, never the old ones the list shows first"
+fresh older
+A=$(git -C "$WZ" rev-parse HEAD)
+crun "$WZ"
+fresh newer
+crun "$WZ"
+git -C "$WZ" reset -q --hard "$A"
+gh_mode late
+n=$(count '^gh workflow run' "$T/gh.calls")
+crun "$WZ"
+check "green on the second runs of walk and ci, ci pressed again" "green|run 1111, success, 12 min|run 1222, success, 12 min|$((n + 1))" \
+  "$(field "$ID" verdict)|$(field "$ID" walk)|$(field "$ID" ci)|$(count '^gh workflow run' "$T/gh.calls")"
+gh_mode green
 
 echo "== candidate: a Mac copy that cannot be made leaves the verdict as it is"
 rm -rf "$R/pictures"
