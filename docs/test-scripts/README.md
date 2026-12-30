@@ -69,9 +69,9 @@ Each step says "Both", "Computer" or "Phone".
 - **Computer:** the browser window about 1280 pixels wide.
 - **Phone:** the browser's device mode at 390 pixels wide. In Chrome, open the developer tools and press the device toolbar button, then choose a phone or set the width to 390. Keep device mode on for the whole phone script, and reload the page after you switch it on.
 
-A step marked "Both" is done once at each width the first time you run it, and once at the width you choose after that. A step marked "Ridge only" cannot be shown on this copy and is tried on ridge, the shared test copy.
+A step marked "Both" is done once at each width the first time you run it, and once at the width you choose after that. A step marked "Fjord only" cannot be shown on this copy and is tried on fjord, the shared test copy.
 
-**The camera and anything else that leaves the computer.** The phone's camera needs a secure address, and a copy on your computer is not a phone. The delivery photo's camera, an email, a text message sent from the phone's share sheet and a real phone call are therefore tried on ridge, with a real phone. On this copy the same steps are tried as far as they go: where a camera is missing the page offers the phone's own camera or a file ("Dùng máy ảnh của điện thoại", Use the phone's own camera), and a computer-width step chooses a picture from a file.
+**The camera and anything else that leaves the computer.** The phone's camera needs a secure address, and a copy on your computer is not a phone. The delivery photo's camera, an email, a text message sent from the phone's share sheet and a real phone call are therefore tried on fjord, with a real phone. On this copy the same steps are tried as far as they go: where a camera is missing the page offers the phone's own camera or a file ("Dùng máy ảnh của điện thoại", Use the phone's own camera), and a computer-width step chooses a picture from a file.
 
 ## How to report a fault
 

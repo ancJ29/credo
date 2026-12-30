@@ -8,7 +8,7 @@ Everything a person does on screen becomes one call to a single back end, the [B
 
 So only the back end decides anything. The React app only draws what it is given, though a signed-in browser keeps copies of three lists (staff, customers, products) between visits and refreshes one when the store's tag for it moves ([the UI's memo](memo/ui.md#every-deployed-page-sends-its-calls-through-the-tunnel-and-the-copies-are-kept-sealed)), and the store only keeps what it is handed. That is why the picture below has so few arrows, and why the path under it is short.
 
-Each [tenant](partners/words.md#tenant), one client's company inside the app, shares that back end. An environment is one [stack](partners/words.md#stack), everything it is made of, made and removed together, holding a home [box](partners/words.md#box), one machine, and any boxes added to it; the pooled shape keeps the one back end and spreads the tenants over those boxes. [Where a tenant's records live](#where-a-tenants-records-live) says which part is which. What runs on [ridge](partners/words.md#ridge), our shared test copy, and how many boxes it holds are on [the products page](products.md).
+Each [tenant](partners/words.md#tenant), one client's company inside the app, shares that back end. An environment is one [stack](partners/words.md#stack), everything it is made of, made and removed together, holding a home [box](partners/words.md#box), one machine, and any boxes added to it; the pooled shape keeps the one back end and spreads the tenants over those boxes. [Where a tenant's records live](#where-a-tenants-records-live) says which part is which. What runs on [fjord](partners/words.md#fjord), our shared test copy, and how many boxes it holds are on [the products page](products.md).
 
 **The system, and what passes between its parts.**
 
@@ -24,13 +24,13 @@ flowchart LR
     bff["the BFF<br/>[Lambda, arm64] bff/ with shared/ · every rule in the system"]
     subgraph box["the services · the home box<br/>[EC2 t4g.nano]"]
       cs["c-storage<br/>[Go service, systemd] eight routes, no rules"]
-      db[("the records<br/>[one SQLite file] copied to its own bucket within a second · whether it runs on ridge is in products.md; ridge holds only invented companies")]
+      db[("the records<br/>[one SQLite file] copied to its own bucket within a second · whether it runs on fjord is in products.md; fjord holds only invented companies")]
       ab["audit-backbone<br/>[Go service, systemd] the activity log · installed on the box by the release"]
       abdb[("the activity entries<br/>[a second SQLite file] copied to its own path in the same bucket within a second")]
     end
-    more["more boxes, each holding the tenants the operator puts on it<br/>[EC2] the pooled shape · whether one runs on ridge is in products.md"]
+    more["more boxes, each holding the tenants the operator puts on it<br/>[EC2] the pooled shape · whether one runs on fjord is in products.md"]
   end
-  r2[("the delivery photos<br/>[Cloudflare R2] a private bucket per environment, outside the VPC · built; whether it runs on ridge is in products.md")]
+  r2[("the delivery photos<br/>[Cloudflare R2] a private bucket per environment, outside the VPC · built; whether it runs on fjord is in products.md")]
   browser -- "asks for a screen, then calls /api/*" --> cdn
   cdn -- "serves the UI's files, cached" --> s3
   cdn -- "forwards every /api/* call, never cached" --> api
@@ -62,21 +62,21 @@ runs inside it. The edge is the three things `ops/` declares in front of the sys
 with no way out of it, and the home box is one small server carrying the services.
 **Every arrow is one way, from the caller to the thing it calls, and says what passes.** A **dashed**
 box and arrow are built and mark what an ordinary read does not touch: an entry written for a change or read
-for a person's history, a picture. What runs on ridge is in [`products.md`](products.md).
+for a person's history, a picture. What runs on fjord is in [`products.md`](products.md).
 
 The first dashed box is the activity log. The back end writes an entry to `services/audit-backbone/` for
 every change a person makes and reads a person's history back from it, wherever it is handed `AUDIT_URL` and
 `AUDIT_KEY`; the release installs a log on every box beside c-storage, and the back end is handed the home box's, with an SQLite file of its own on each that
 its own Litestream copies to the records' bucket within a second (`ops/litestream-log.yml`). The whole of that is [`docs/activity-log.md`](activity-log.md), and whether it runs on
-ridge is in [`products.md`](products.md).
+fjord is in [`products.md`](products.md).
 
 The further boxes are drawn solid, because a call of a company whose line names one goes there, an ordinary
-read included. They are **built in the back end**, and whether one runs on ridge is in [`products.md`](products.md).
+read included. They are **built in the back end**, and whether one runs on fjord is in [`products.md`](products.md).
 Each holds the tenants the operator puts on it, which [where a tenant's records live](#where-a-tenants-records-live)
 describes. The back end and the local stack reach a second box, the operator can move a company from one box
 to another, and a box is added to an environment by command (`ops/README.md`, "Adding a box").
 
-The second dashed box is **built**, and its run on ridge is in [`products.md`](products.md). It is the photo store, where a
+The second dashed box is **built**, and its run on fjord is in [`products.md`](products.md). It is the photo store, where a
 delivery's picture lives so that records hold only its object's name. The back end holds the bucket's key
 and signs, but the VPC has no way out to R2, so the phone and the office's page carry the picture
 themselves. The back end writes the photo's record and refuses to mark a request delivered without it
@@ -145,7 +145,7 @@ and nothing the store enforces, and why a box holds one tenant or twenty with no
 
 **The second service is `services/audit-backbone/`.** The activity log: a keyed writer and a token-gated
 reader over its own SQLite file, in this repository with a gate of its own, written by the back end
-for every change a person makes and read by it for a person's history, wherever it is handed those two settings, and installed on every box by the release, the back end being handed the home box's; whether it runs on ridge is in [`products.md`](products.md) ([the activity log](activity-log.md)). The back end finds it by two settings, `AUDIT_URL` and `AUDIT_KEY`, both or neither.
+for every change a person makes and read by it for a person's history, wherever it is handed those two settings, and installed on every box by the release, the back end being handed the home box's; whether it runs on fjord is in [`products.md`](products.md) ([the activity log](activity-log.md)). The back end finds it by two settings, `AUDIT_URL` and `AUDIT_KEY`, both or neither.
 
 **Running it on this Mac is `scripts/`, and reaching a machine is `ops/`.** A step belongs to
 `scripts/` when it must run the product's own code, so every product rule holds on the way through;
@@ -175,10 +175,10 @@ here is a ___" finishes in a word the product itself uses
 bucket and role, the back end's function with its role, groups and two log groups, the HTTP API, the bucket of
 screens and the distribution in front of them, the role its deploys take, an optional night stop and a loop of the added boxes. The back end is given the home box's address and keys
 (`bff/src/env.ts`'s `storageShape`). When the environment has more boxes, it is given the others in `STORAGE_BOXES`.
-How many boxes ridge runs is in [`products.md`](products.md). An environment may sleep its boxes at night (ridge does,
+How many boxes fjord runs is in [`products.md`](products.md). An environment may sleep its boxes at night (fjord does,
 22:00 to 9:00 +07), and every company's call then meets a stopped box and answers 503
 ([the BFF's memo](memo/bff.md#a-c-storage-that-cannot-answer-is-a-503-never-a-401); the night stop is
-[the runbook's](../ops/README.md#ridge-asleep-at-night)). The network under every environment
+[the runbook's](../ops/README.md#fjord-asleep-at-night)). The network under every environment
 and the account's GitHub provider are stacks of their own, for reasons that are not about tenants.
 
 **Built: the tenants pooled on boxes, in the same one stack.** For companies of the size the human
@@ -189,7 +189,7 @@ What is built is the back end's reach to a second box, the operator's choice of 
 stack with two boxes, the move of a company between boxes and a box added to an environment by command.
 What is not built is
 [the detail page's](architecture-detail.md#pooled-on-boxes-in-the-same-one-stack-what-is-built-and-what-is-not)
-to say; what has run on ridge is in [`products.md`](products.md).
+to say; what has run on a shared environment is in [`products.md`](products.md).
 
 - **What is pooled.** The back end, the HTTP API and the distribution are shared by every tenant.
   The first box is the home box: it keeps the list of companies, the operator's records and the sign-ups waiting for the operator's answer, and any
@@ -217,7 +217,7 @@ to say; what has run on ridge is in [`products.md`](products.md).
   reads nothing about tenants at all.
 - **The address.** Each tenant at `<tenant-code>.<credo-domain>`, through the distribution that
   already serves the screens, under one wildcard certificate, and the operator at one name of its
-  own (`operator.<credo-domain>`): built in the code and the template (what runs on ridge is in [`products.md`](products.md)). The domain
+  own (`operator.<credo-domain>`): built in the code and the template (what runs on fjord is in [`products.md`](products.md)). The domain
   is a setting of the stack, never written into the code.
 - **What it costs.** The one back end holds every box's key, and on a shared box the back end's own
   check is the only wall between that box's tenants: one box down stops all of them, and a restore
@@ -242,7 +242,7 @@ breach.** Most are held by a reader of the diff, which is worth knowing before r
 | **No clock, no randomness and no runtime beyond the web's in `shared/`.** A day arrives as text and `fetch` as a parameter. Searched for `node:` in `shared/src`: test files name it, no other file; searched its non-test files for `Date.now`, `new Date()` and `Math.random`: none | nothing. A reviewer reading the diff |
 | **No second file builds a record key.** The layout has one home | the company's client (`bff/src/records/records.ts`'s `tenantStorage`), which refuses any key outside the company's prefix before it is sent; no lint rule forces a key through `recordKeys`, and `buildApp` still holds the whole client for the code's index, the deletions' marks, the operator's records and `/health` |
 | **No concept of a tenant in c-storage.** Its one isolation unit is the *service*, and the BFF is a single service holding every client | nothing structural, and it is the design rather than a slip. Isolation itself is tested at the route level; the list below says where. The cross-company file covers some of the orders and deliveries routes; the rest are listed in open item 227 |
-| **No customer, product, person, order or settings record carries who changed it, or what it held before** | nothing on the record. The history is in the activity log's own entries, written by the back end for every change wherever it is handed the log's address; whether they are written on ridge is in [`products.md`](products.md) ([the activity log](activity-log.md)) |
+| **No customer, product, person, order or settings record carries who changed it, or what it held before** | nothing on the record. The history is in the activity log's own entries, written by the back end for every change wherever it is handed the log's address; whether they are written on fjord is in [`products.md`](products.md) ([the activity log](activity-log.md)) |
 | **No untested statement, branch, function or line** in every TypeScript package that has tests (six; `walk/` runs none), nor outside the entry point of either Go service. `walk/` is typechecked and linted and runs no test of its own | **the gate.** Each of them declares all four thresholds at 100 %, a step of `pnpm check`; each Go service's own `make check` holds its own |
 | **No citation in a living document naming a file that is not there** | **the gate.** The citation check greps the named file for the named symbol |
 | **No dependency that quietly needs cgo** | **the gate.** Both Go gates cross-compile for the box's `arm64`, so it fails here rather than at ship time |

@@ -27,7 +27,7 @@ For the product owner, the plain version is [can we take a real client yet?](par
 
 **The answer is no, and the gap is not in the product.** The product's isolation holds. What is
 missing is that a client's own stack cannot be operated or recovered, and the one copy of a
-client's data can be destroyed by an ordinary change; the copy that answers it is built and has not yet been run. *Corrected 2026-11-19:* it has run on ridge, as the corrections lower on this page say, and what runs on ridge now is [`products.md`](products.md)'s first lines.
+client's data can be destroyed by an ordinary change; the copy that answers it is built and has not yet been run. *Corrected 2026-11-19:* it has run on ridge, as the corrections lower on this page say, and what runs on fjord now is [`products.md`](products.md)'s first lines.
 
 ### The isolation holds, and it is enforced
 
@@ -150,7 +150,7 @@ What the guard does not cover is the environment a script is given, which the ne
 
 Each script that reaches an environment says its answer first, by `refuse_real` or `real_ok` in
 [`ops/lib.sh`](../ops/lib.sh), and the list is one page, [`ops/README.md`](../ops/README.md#on-production).
-Production is every environment not listed in `INVENTED_ENVS` there (today `ridge` alone), so a
+Production is every environment not listed in `INVENTED_ENVS` there (today `fjord` alone), so a
 client's stack, whatever it is called, meets the rules below.
 
 - **Works as it is:** `stack.sh` (a change set shown first, a removal or replacement refused
@@ -159,8 +159,8 @@ client's stack, whatever it is called, meets the rules below.
 - **Only reads:** `check.sh`. On a client's stack it copies no key off the box, writes no Bruno
   file, runs no collection and makes no test client; it keeps every AWS read, the box's facts,
   `/health`, layer four's reads and the six reads through the app's address that need no client.
-  A save is proved by ridge's full check on the same commit first. This closed open item 131.
-- **Refuse:** `drill.sh` (it kills the store and reboots the box; ridge's drill proves the same
+  A save is proved by fjord's full check on the same commit first. This closed open item 131.
+- **Refuse:** `drill.sh` (it kills the store and reboots the box; fjord's drill proves the same
   template and unit), `tunnel.sh` and `root-password.sh`, each in its own words.
 - **Not done:** **a client's root password still cannot be set from a terminal.** The only path
   is the console's own route, which needs a live operator session and a fresh passkey touch
@@ -532,10 +532,10 @@ care.**
 
 So **a real client's stack would carry no demo clients, no demo orders and no seeded password.** One
 thing does reach a deployment, and the other half of this page files it: the deploy check makes a
-real client in the stack it checks and deletes it on the way out, but only on ridge: on a
+real client in the stack it checks and deletes it on the way out, but only on fjord: on a
 client's own stack the check makes no client (`ops/check.sh` takes its reads-only branch there, the
 step "through the app's address, as a partner reaches it"), so nothing is written into the client's
-records. On ridge a failed delete leaves the client listed behind a `WARN` nothing reads (the next
+records. On fjord a failed delete leaves the client listed behind a `WARN` nothing reads (the next
 deploy's sweep clears it once it is two hours old; [open item 159](open-items.md)).
 
 ### What must be true before a real client's data goes in

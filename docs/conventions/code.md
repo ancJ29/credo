@@ -103,7 +103,7 @@ This table is by part, by what decides the file to open; [the codemap](../archit
 | what [c-storage](../partners/words.md#c-storage) will answer | `Server.handle` in `services/c-storage/internal/server/server.go`, which registers a route and appends its pattern to the list a test reads | `services/c-storage/internal/` by package |
 | what `pnpm stack` and `pnpm fake` do | `scripts/src/cli.ts`, which drives `withStack` and `withFake` (imported from `./stack` and `./fake`) | `scripts/src/stack.ts`, `fake.ts` |
 | which commands must be green | [the gate](../../CLAUDE.md#the-gate) | [QA](qa.md)'s rule 6 for which of them a step runs, unless the way of working in force, the orchestrator's (its page is the CLAUDE.md on the `orchestrator` branch, "Commands and coders"), replaces it: a piece merges on its coder's light check, see [section 8 of the first-change page](../partners/first-change.md#8-run-the-checks-then-hand-it-in); that page is local, not on GitHub |
-| what the human runs against [ridge](../partners/words.md#ridge) | [`ops/README.md`](../../ops/README.md) | each script's log in `logs/` in the credo root |
+| what the human runs against [fjord](../partners/words.md#fjord) | [`ops/README.md`](../../ops/README.md) | each script's log in `logs/` in the credo root |
 
 ### Where a new file goes
 

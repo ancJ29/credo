@@ -29,7 +29,7 @@ Go     the toolchain line of services/c-storage/go.mod
 ShellCheck and cfn-lint   the steps of .github/workflows/ci.yml that install them (cfn-lint's is the pip pin)
 ```
 
-Working on [ridge](partners/words.md#ridge), our shared test copy, needs a few more tools. [The operator guide](operator-guide.md#what-the-terminal-needs) lists them.
+Working on [fjord](partners/words.md#fjord), our shared test copy, needs a few more tools. [The operator guide](operator-guide.md#what-the-terminal-needs) lists them.
 
 ## 2. Get the code
 

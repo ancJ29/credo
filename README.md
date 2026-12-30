@@ -18,9 +18,9 @@ something goes wrong.
 | --- | --- |
 | [`docs/architecture.md`](docs/architecture.md) | the system at a glance · one request end to end · what each part is for · where a tenant's records live · what is never there |
 | [`docs/quick-start.md`](docs/quick-start.md) | bring your copy up · add a demo company · see what runs · stop it · read a record's changes · take it away |
-| [`docs/products.md`](docs/products.md) | the app · the operator console · the walk · the demo set · the tooling · checking a piece on ridge · known gaps |
+| [`docs/products.md`](docs/products.md) | the app · the operator console · the walk · the demo set · the tooling · checking a piece on fjord · known gaps |
 | [`docs/README.md`](docs/README.md) | putting a changed record back · a bug's first fifteen minutes · the logs · every document · the order to read them |
-| [`docs/operator-guide.md`](docs/operator-guide.md) | once, the first time · everyday · a change to ship · a client · operators · ridge down and back · something wrong · restore · more boxes |
+| [`docs/operator-guide.md`](docs/operator-guide.md) | once, the first time · everyday · a change to ship · a client · operators · fjord down and back · something wrong · restore · more boxes |
 | [`docs/open-items.md`](docs/open-items.md) | everything still to do, numbered |
 | [`CLAUDE.md`](CLAUDE.md) | for coding sessions · the gate's seven checks · the facts the code does not show |
 
@@ -34,7 +34,7 @@ Each folder at the root is part of the app that ships, the tooling around it, or
 | [`bff/`](bff) | app | the UI's one back end (ships) |
 | [`services/`](services) | app | the Go services (ship) |
 | [`shared/`](shared) | app | the wire contract |
-| [`ops/`](ops) | tooling | ridge, the hosting account, the gate |
+| [`ops/`](ops) | tooling | fjord, the hosting account, the gate |
 | [`scripts/`](scripts) | tooling | the machine's own commands |
 | [`.github/`](.github) | tooling | the CI workflows |
 | [`.claude/`](.claude) | tooling | the coding sessions' skills |
@@ -70,7 +70,7 @@ human shares it, and every rule credo needs to hold is in [collaboration](docs/c
 | what is being built now | the board, worktrees/board.md on the orchestrator branch (the docs site cannot read it); where one piece stands is its plan |
 | what comes next, in order | [docs/products.md, "Next, in order"](docs/products.md#next-in-order) |
 | what we decided, and why | [docs/decisions.md](docs/decisions.md), newest first |
-| what runs on ridge now | [docs/products.md](docs/products.md), its first lines |
+| what runs on fjord now | [docs/products.md](docs/products.md), its first lines |
 | what the machine has learned, by kind of task | `.claude/skills/` on the orchestrator branch, a folder for each kind of task with its SKILL.md |
 | the pages of the map in one site, for partners | [site/CLAUDE.md](site/CLAUDE.md), which reads [the docs map](docs/partners/map.md); `.github/workflows/docs.yml` builds it on a change and publishes it from `main` |
 | every place credo keeps what it knows | [docs/README.md, "The documents, and what each answers"](docs/README.md#the-documents-and-what-each-answers) |

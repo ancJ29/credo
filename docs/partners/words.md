@@ -66,9 +66,9 @@ The live system a client really uses. Nothing runs in production yet, so no clie
 
 A short page written when a piece of work has passed its check. It says what shipped, what was turned down and why, and what is left for us to decide.
 
-## ridge
+## fjord
 
-One of our two shared test copies, beside fjord: a machine where people who do not code check a piece before anyone relies on it.
+Our shared test copy: a machine where people who do not code check a piece before anyone relies on it. It holds invented companies only. The first one, called ridge, was taken down on 30 December 2026.
 
 ## stack
 

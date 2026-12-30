@@ -39,15 +39,15 @@ These work behind the scenes, with nothing for you to click. The page [can we ta
 
 ## Check a piece yourself, without code
 
-Credo has a shared test copy, called "ridge": one machine where people who do not code check a piece before anyone relies on it. Each piece has a card: what to open, at most six steps, what you should see, and one question.
+Credo has a shared test copy, called "fjord": one machine where people who do not code check a piece before anyone relies on it. Each piece has a card: what to open, at most six steps, what you should see, and one question.
 
-- **Who can check:** anyone holding a demo copy's link and password. A demo copy is an invented company. Each partner has a copy of their own, and we have one too. We send you the link and password by our own channel.
-- **What your answer starts:** a yes means the piece has passed its last stage, and we list it as live on ridge. A no, with the step that failed, reopens the piece.
+- **Who can check:** anyone holding the link and password of an invented company on fjord. We send you them by our own channel.
+- **What your answer starts:** a yes means the piece has passed its last stage, and we list it as live on fjord. A no, with the step that failed, reopens the piece.
 - **Your card makes its own records,** so old demo data cannot spoil it.
 
 ### Example: the delivery photo
 
-You need a computer and a phone. Open your demo copy on the computer and sign in as its main user.
+You need a computer and a phone. Open your company's link on the computer and sign in as its main user.
 
 1. Under Orders, press "New order". Choose a customer and a product, set the quantity, press "Add line", then "Save draft".
 2. Press "Confirm the order", choose a driver and press "Confirm". A delivery request is made.

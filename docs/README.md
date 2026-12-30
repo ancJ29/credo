@@ -19,8 +19,8 @@ so a save overwrites, and no record carries a revision or a history of its own. 
 change reads `system` to the client) and the action, and the route marks the record before the change and
 after it, so where the log ran and the entry was not lost, the old value is in the entry's `before`. A
 refused change leaves its entry with the outcome `refused` and no `after`; a route that changes no client's data
-writes none. Whether the log runs on ridge, and whether the continuous copy has run there, is in
-[`products.md`](products.md), and ridge holds only invented companies ([open item 6](open-items.md)).
+writes none. Whether the log runs on fjord, and whether the continuous copy has run there, is in
+[`products.md`](products.md), and fjord holds only invented companies ([open item 6](open-items.md)).
 
 What **can** be established in the first minutes:
 

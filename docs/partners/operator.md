@@ -10,4 +10,4 @@ This page is for the person who keeps credo running. Today that is us, the owner
 
 **When something is wrong:** nothing sends a message today, on any copy. The alarms were taken out on 2026-12-28 and another health check comes later; until then, tell us what you see ([what is left to read](../../ops/README.md#the-watch)).
 
-**Putting records back:** [the runbook's restores](../../ops/README.md#restoring-the-records) bring the records, and the activity log, back from their copies. Ask us before you do it on anything but ridge.
+**Putting records back:** [the runbook's restores](../../ops/README.md#restoring-the-records) bring the records, and the activity log, back from their copies. Ask us before you do it on anything but fjord.

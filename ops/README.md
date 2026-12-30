@@ -2,7 +2,7 @@
 
 This page is for the operator who needs the reason behind a step, and for whoever works on the ops scripts. It assumes you type commands in a terminal. After it you can pick the right script for a job, run it in the right order, and read its log to know it worked.
 
-Most scripts here act on [ridge](../docs/partners/words.md#ridge), our shared test copy of credo on AWS. Ridge is one [box](../docs/partners/words.md#box), a machine that holds companies, inside one [stack](../docs/partners/words.md#stack), everything one environment is made of, made and removed together. A push of the branch `deploy/ridge` ships, from [main](../docs/partners/words.md#main), the version of the code we have checked and rely on, the middle server ([BFF](../docs/partners/words.md#bff)) and the screens, and releases the storage service ([c-storage](../docs/partners/words.md#c-storage)), all by itself; a push of main deploys nothing; see [the deploy job](#the-deploy-job). Run every script from a [worktree](../docs/partners/words.md#worktree), a folder that holds one version of the code, at main. Work still waiting for review sits on [pre-merge](../docs/partners/words.md#pre-merge); the [gate](../docs/partners/words.md#gate) is one package's check, or every package's, that work must pass, and a [walk](../docs/partners/words.md#walk) is one person's day through the screens, which we judge yes or no on each screen.
+Most scripts here act on [fjord](../docs/partners/words.md#fjord), our shared test copy of credo on AWS, in `ap-southeast-7`. Fjord is one [box](../docs/partners/words.md#box), a machine that holds companies, inside one [stack](../docs/partners/words.md#stack), everything one environment is made of, made and removed together. A push of the branch `deploy/fjord` ships, from [main](../docs/partners/words.md#main), the version of the code we have checked and rely on, the middle server ([BFF](../docs/partners/words.md#bff)) and the screens, and releases the storage service ([c-storage](../docs/partners/words.md#c-storage)), all by itself; a push of main deploys nothing; see [the deploy job](#the-deploy-job). Run every script from a [worktree](../docs/partners/words.md#worktree), a folder that holds one version of the code, at main. Work still waiting for review sits on [pre-merge](../docs/partners/words.md#pre-merge); the [gate](../docs/partners/words.md#gate) is one package's check, or every package's, that work must pass, and a [walk](../docs/partners/words.md#walk) is one person's day through the screens, which we judge yes or no on each screen.
 
 Each script writes a log to the logs folder in the credo root, the folder that holds the bare clone, and the log's last line tells you whether it worked. The machine reads the log, so paste nothing. You will see:
 
@@ -26,15 +26,15 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | a release, when GitHub Actions is down | `ops/release.sh <env> [<sha>]` | about 4 minutes |
 | the BFF and the UI, when GitHub Actions is down or a key changed on the box | `ops/app.sh <env> [<sha>]` ([the app](#the-app)) | about 5 minutes by hand, 2 in the job |
 | one of the four keys replaced (the front door's, the store's internal key or super-admin key, the back end's own service key) | `ops/keys.sh <env> <key>` ([the keys](#the-keys)) | under a minute; the front door's about 5 minutes |
-| the operator and their join link on ridge | `ops/operator.sh ridge [--replace] [<name>]` ([the operator](#the-operator)) | about a minute |
+| the operator and their join link on fjord | `ops/operator.sh fjord [--replace] [<name>]` ([the operator](#the-operator)) | about a minute |
 | who may call the back end from a page of another address: show the list, `--add` or `--remove` one exact `https://` address (holds within a minute, and each proves itself on the environment) | `ops/origins.sh <env> [--add <address> \| --remove <address>]` ([who may call](#who-may-call)) | under a minute |
 | the plain key, which lets a call to the back end go plain JSON where the body encoding is on (shown on your terminal once) | `ops/plain-key.sh <env>` ([the plain key](#the-plain-key)) | under a minute |
-| an environment of `INVENTED_ENVS` destroyed, from your terminal | `ops/destroy.sh <env>`, then type its name ([ridge down and back](#ridge-down-and-back)) | about 5 minutes |
-| an environment of `INVENTED_ENVS` made again from `main`, and `deploy.yml` turned on (with `CREDO_DOMAIN`, `CREDO_CERTIFICATE_ARN` in the environment where it had a domain; a new box stops at the check until its photo store's file is written) | `ops/remake.sh <env>`, then `ops/operator.sh <env>` ([ridge down and back](#ridge-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
+| an environment of `INVENTED_ENVS` destroyed, from your terminal | `ops/destroy.sh <env>`, then type its name ([fjord down and back](#fjord-down-and-back)) | about 5 minutes |
+| an environment of `INVENTED_ENVS` made again from `main`, and `deploy.yml` turned on (with `CREDO_DOMAIN`, `CREDO_CERTIFICATE_ARN` in the environment where it had a domain; a new box stops at the check until its photo store's file is written) | `ops/remake.sh <env>`, then `ops/operator.sh <env>` ([fjord down and back](#fjord-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
 | the delivery photos' bucket and its key put on an environment's box (it asks four values and shows none) | `ops/photo-store.sh <env>` ([the photo store's file](#the-photo-stores-file)) | under a minute |
-| ridge's box put to sleep or woken at any hour, by hand | `ops/night.sh ridge stop`, then `ops/night.sh ridge start` ([ridge asleep at night](#ridge-asleep-at-night)) | about 2 minutes each |
-| the nightly sleep switched on or off for ridge (22:00 to 9:00 +07) | `ops/stack.sh env ridge --night on` (or `off`), then a release ([ridge asleep at night](#ridge-asleep-at-night)) | about 5 minutes, then a press of `deploy` |
-| a demo copy's root, given a new password | `ops/root-password.sh ridge <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
+| fjord's box put to sleep or woken at any hour, by hand | `ops/night.sh fjord stop`, then `ops/night.sh fjord start` ([fjord asleep at night](#fjord-asleep-at-night)) | about 2 minutes each |
+| the nightly sleep switched on or off for fjord (22:00 to 9:00 +07) | `ops/stack.sh env fjord --night on` (or `off`), then a release ([fjord asleep at night](#fjord-asleep-at-night)) | about 5 minutes, then a press of `deploy` |
+| a demo copy's root, given a new password (no copy is left since `fjord` went) | `ops/root-password.sh <env> <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
 | the password of the walks page and the docs site, set or changed (run in `pre-merge`'s worktree; it writes only `ops/site-password.sha256`, which the machine then commits there, checks, moves `main` over and hands you the push for; the push publishes the two pages and runs no app checks) | `cd <the credo root>/pre-merge && bash ops/site-password.sh` ([the site's password](#the-sites-password)) | under a minute, plus the typing |
 | your own preview of a walks page built here | `ops/walks-preview.sh [<built folder>]` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
 | your own preview of a committed folder (such as the app frame's mock) | `ops/pages-preview.sh --worktree … --sub … --branch …` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
@@ -43,7 +43,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | a piece's fake look in the middle of the day: each walk's fake pass and its tests, never a verdict; on the Mac no picture is read against a base ([the fake look](#the-fake-look)) | `bash <the piece's worktree>/walk/run.sh <walks…> --fake-look` ([the fake look](#the-fake-look)) | about 4 minutes for all twelve walks |
 | one failed test of a walk run again, never the verdict: on the fake alone, or on every pass (compared only with the walk's own passes) | `bash <the piece's worktree>/walk/run.sh <one walk> --only '<test title>' [--fake-look]` ([the fake look](#the-fake-look)) | about 1 minute on the fake, about 3 on every pass, for one piece-2 test |
 | one failed test of a walk run again on GitHub's runners, never the verdict: the red verdict's last lines are ready `Walk-only:` lines (also `only.txt` in the `walk-verdict` artifact); the session puts them in an empty commit's message on the tip, and `candidate` on that commit walks only those tests on their three passes (a part: `ci` is not started, and its verdict says `lands: no`) | the check queue's `candidate` item; its last lines are `== only: …` and `== done`, and no base is written ([the walk's header](../walk/run.sh)) | about 8 minutes on GitHub's clock and about 14 runner minutes for one test |
-| ridge's acts on one page of copy-and-paste blocks: deploy, check, down, back, the operator, the demo copies | [the operator guide](../docs/operator-guide.md), which draws on this runbook | the page's own, per act |
+| fjord's acts on one page of copy-and-paste blocks: deploy, check, down, back, the operator | [the operator guide](../docs/operator-guide.md), which draws on this runbook | the page's own, per act |
 | a copy of the app on this Mac that stays up between commands | [the quick start](../docs/quick-start.md), which holds the five commands, what each prints and which two print a password | the build, then seconds |
 | a partner's returned words read in and landed on `pre-merge`, one paste | `ops/words-in.sh <returned file> p1` ([the section](#a-partners-returned-words), which also holds making the file to send) | about 2 minutes, plus the question |
 | a package's gate (typecheck, eslint, prettier, tests, knip), or the whole repository's | `pnpm --filter @credo/<pkg> check`, or `pnpm check` for every package `pnpm-workspace.yaml` lists; each runs `ops/gate.sh`, which waits for the load and the gate lock and writes `logs/<stamp>-gate-<pkg>.log` ending `== exit <code>` (each Go service's own gate is `make check` in `services/<name>/`) | about 30 seconds a package, about 6 minutes for all |
@@ -52,7 +52,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | a log read from another place, only the lines that change the next action | `ops/watch-log.sh (<log> \| --name <stem> [--dir <logs folder>]) [--silence <seconds>]` ([the logged runner](#the-logged-runner)) | until the log's `== exit` line |
 | to check an environment | `ops/check.sh <env> [--reads-only]` ([on production](#on-production)) | about 3 minutes |
 | pictures of a legacy app's screens, for setting beside the walks' | `ops/legacy-capture.sh --url <address> --screens <file> --tunnel-seed-from <file>`, in your terminal ([the legacy capture](#the-legacy-capture)) | about 1 to 3 minutes |
-| to read ridge's c-storage from this Mac, with Bruno or curl | `ops/tunnel.sh ridge` ([the tunnel](#the-tunnel)) | until Ctrl-C, an hour at most |
+| to read fjord's c-storage from this Mac, with Bruno or curl | `ops/tunnel.sh fjord` ([the tunnel](#the-tunnel)) | until Ctrl-C, an hour at most |
 | the records back from the copy, to a new file, or onto the live one | `ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]` ([restoring the records](#restoring-the-records)) | about a minute |
 | one company back to a moment (the newest copy, or `--at <time>`), alone, on any environment | `ops/company-restore.sh <env> <code> [--at <time>]` ([restoring the records](#restoring-the-records)) | about two minutes |
 | the crash and reboot drill | `ops/drill.sh <env>`, then `ops/check.sh <env>` | about 5 minutes |
@@ -67,21 +67,23 @@ Use this when you are about to run any script here: it lists what to hold first,
    the paths `ci.yml` checks, or the root `.gitignore`, differs from it (`ops/lib.sh`'s `ops_match_main`; an
    untracked file there counts), so only reviewed scripts act under your AWS session.
 2. Hold an AWS session for the account, in the terminal you run the script from.
-   - The Region is `ops/lib.sh`'s `CREDO_REGION`, `ap-southeast-5` unless `CREDO_REGION` is set in your shell
-     (never set it for a run on ridge); the script stops if the account has it disabled.
+   - A script run on an environment `ops/lib.sh`'s `ENV_REGIONS` lists takes its Region from there (`fjord`:
+     `ap-southeast-7`) and refuses a `CREDO_REGION` of your shell that differs. Any other name, the network and
+     GitHub stacks among them, takes `CREDO_REGION`, else `ap-southeast-5`, where GitHub's sign-in stack
+     `credo-github` lives. The script stops if the account has the Region disabled.
 3. Have `jq`, `ssh`, and `gh` logged in with rights on the repository (`stack.sh env` needs them).
    - `check.sh` also needs Bruno CLI 4.2.0: `npm install -g --ignore-scripts @usebruno/cli@4.2.0`.
-4. With ridge's night on, between 22:00 and 9:00 (+07) its box sleeps, and every script here that reaches the box
+4. With fjord's night on, between 22:00 and 9:00 (+07) its box sleeps, and every script here that reaches the box
    (`release.sh`, `app.sh`, `check.sh`, `keys.sh`, `root-password.sh`, `tunnel.sh`,
    `drill.sh`, `restore.sh`, `company-restore.sh`, `operator.sh`) reads it only as "the box does not answer through
-   the endpoint". Run `ops/night.sh ridge start` first ([ridge asleep at night](#ridge-asleep-at-night)); only the
+   the endpoint". Run `ops/night.sh fjord start` first ([fjord asleep at night](#fjord-asleep-at-night)); only the
    deploy job does it by itself.
 
 ## On production
 
 Use this when an environment might hold a real company's records: it says which scripts may touch it and what each refuses.
 
-Production is every environment not listed in `INVENTED_ENVS` in `ops/lib.sh`, today `ridge` and `fjord`:
+Production is every environment not listed in `INVENTED_ENVS` in `ops/lib.sh`, today `fjord` alone:
 a script knows an environment only by its name, so any other name (a taiga, a crest, the production
 stack, whatever its plan calls it) may hold a real company's records. The network and GitHub stacks
 sit under every environment, production's included. Each script that reaches an environment says its
@@ -94,14 +96,14 @@ give its stack a name of that list.
 Production takes only a commit that an environment of `INVENTED_ENVS` already runs: each is asked in its own
 Region, and none running it, or none readable, refuses the release (`ops/lib.sh`'s `real_release_guard`).
 
-Every deployed environment, ridge included, has the body encoding `on`: `ops/lib.sh`'s `body_encoding_of` ignores the
+Every deployed environment, fjord included, has the body encoding `on`: `ops/lib.sh`'s `body_encoding_of` ignores the
 environment's name. `app.sh` and `keys.sh` write it into the function's `BODY_ENCODING` and, by `app.sh`, into the
 `index.html` it sends. A `BODY_ENCODING=on` or `off` in the run's own environment wins, for one deploy (readable calls
 in devtools); `check.sh` reads the function's value back against its own `body_encoding_of` and is red on an `off`
 until a plain deploy puts `on` back, unless the check is run with the same `BODY_ENCODING`. What the encoding is:
 [the BFF's memo](../docs/memo/bff.md#on-every-deployed-environment-every-call-is-one-sealed-post-and-a-plain-call-is-refused).
 
-`app.sh` and `keys.sh` also write the environment's own name, the first argument they were run with (`ridge`), into the function's `ENV_NAME`, the first part of every photo's key (`<env>/<tenant-code>/<type-of-photo>/<date>/<photo-name>.<ext>`); the Lambda refuses to start without it, and `check.sh` is red where the function lacks it. With it the function holds ten variables, thirteen with the photo store's three.
+`app.sh` and `keys.sh` also write the environment's own name, the first argument they were run with (`fjord`), into the function's `ENV_NAME`, the first part of every photo's key (`<env>/<tenant-code>/<type-of-photo>/<date>/<photo-name>.<ext>`); the Lambda refuses to start without it, and `check.sh` is red where the function lacks it. With it the function holds ten variables, thirteen with the photo store's three.
 
 | Script | On production | Why |
 | --- | --- | --- |
@@ -128,9 +130,9 @@ Cloudflare Pages and refuse that service's own production branch. `ops/legacy-ca
 nothing to the legacy app ([the legacy capture](#the-legacy-capture)). On a real environment `real_ok` also refuses `RIDGE_SCRIPTS_DIR` and `OPS_TEST_NO_TTY`, the
 tests' two switches, so the code run there is the reviewed tree's.
 
-`ops/check.sh <env> --reads-only` gives ridge the production run, which is the way to rehearse it
-there; the flag can only narrow, and the deploy job's check on ridge passes none. A save is proved
-by ridge's full check, on the same commit, before a production check reads.
+`ops/check.sh <env> --reads-only` gives fjord the production run, which is the way to rehearse it
+there; the flag can only narrow, and the deploy job's check on fjord passes none. A save is proved
+by fjord's full check, on the same commit, before a production check reads.
 
 ## Bootstrap, once, in this order
 
@@ -140,12 +142,12 @@ Every command of it, with what you will see, for a new environment: [make a new 
 Plan steps 9 to 11. Each stack is made from the template in `origin/main`, never from your
 working copy.
 
-1. `ops/stack.sh network`. Read the log for the stack made, its outputs and `internet gateways on
+1. `CREDO_REGION=ap-southeast-7 ops/stack.sh network`, in the environment's own Region (`fjord`'s here). Read the log for the stack made, its outputs and `internet gateways on
    the VPC: 0`.
-2. `ops/stack.sh github`.
+2. `ops/stack.sh github`, with no `CREDO_REGION` set: the stack `credo-github` lives in `ap-southeast-5`.
    - The log says "found already there" when the account has the provider: no stack is made, and
      that is the answer.
-3. `ops/stack.sh env ridge`, on the day the first deploy is merged.
+3. `ops/stack.sh env fjord`, on the day the first deploy is merged.
    - A run ends on `ok   no key in this log` or on a `RED` line. `RED  the box's private address is in
      this log` is not a key: redact it in this log, nothing is replaced ([the check](#the-check)).
    - The log reads the box over the tunnel (arm64, swap on, the SSM agent stopped), then GitHub's
@@ -212,11 +214,11 @@ Each is a comment of the template, moved whole, under the resource it stood in (
 - **BffRole, before `Bff`.** The code is a stub that answers 503 until the first deploy (ops/app.sh), and the function has no Environment: the deploy sets its variables from the box's files, so no key is in the template, the change set or git. An update of this resource may put the stub or an empty environment back; the next deploy sets them again.
 - **Bff, before `Api`.** Payload 2.0, the one catch-all route, the one stage, throttled: 25 a second, bursts of 100. The API's own address answers only a call that carries the front door's key (the origin's header below), which the BFF checks first; the throttle bounds the rest. The stage's access log is ApiLogs (AccessLogSettings below); the function's own log is BffLogs.
 - **UiBucketPolicy, before `UiRewrite`.** A path whose last segment has no dot is a page of the app: it is served as /index.html. A file is itself. The query string is kept. Only the files' behaviour carries it, so the BFF's own 404 under /api/ stays a 404 (error pages would turn it into the app's page, with 200). On a host whose first label is `app` or `www` (LANDING_LABELS of shared/src/landing.ts, which this code repeats: a function imports nothing), / is the landing page in Vietnamese and /en and /en/ the same in English; no slug of a later page is read here yet. Any other host is the app's.
-- **Distribution, before `DeployRole`.** What GitHub's runs for this environment may do, and nothing else: no change to any stack, no IAM, no CloudFront write (one read of its own distribution), nothing on the network stack or any other environment's box. The BFF's code, and its settings held to ridge's subnet and the BFF's group; the UI's bucket, to put and list (no delete).
+- **Distribution, before `DeployRole`.** What GitHub's runs for this environment may do, and nothing else: no change to any stack, no IAM, no CloudFront write (one read of its own distribution), nothing on the network stack or any other environment's box. The BFF's code, and its settings held to fjord's subnet and the BFF's group; the UI's bucket, to put and list (no delete).
 - **DeployRole, before `- Sid`.** Any instance of this environment, by the Env tag its stack puts on every box, so a box added needs no change here. The key push has no subnet condition (the service reference lists the instance's tag keys and ec2:osuser alone), so the tag is what holds it to this environment's boxes.
-- **DeployRole, before `- Sid`.** A push that finds the box asleep starts it before it releases (ops/night.sh ridge start, the deploy job's first act on the box): this one action, on this environment's boxes by the same tag, and no stop.
+- **DeployRole, before `- Sid`.** A push that finds the box asleep starts it before it releases (ops/night.sh fjord start, the deploy job's first act on the box): this one action, on this environment's boxes by the same tag, and no stop.
 - **DeployRole, before `- Sid`.** The shared endpoint, to an address in this environment's subnet on port 22 alone, which every box of the environment sits in: it never reaches another environment's or a client's box.
-- **DeployRole, before `- Sid`.** The BFF, and no other function: its code, its settings (its variables are set at each deploy), and the read of both. The VPC keys hold a settings change to ridge's subnet and the BFF's group.
+- **DeployRole, before `- Sid`.** The BFF, and no other function: its code, its settings (its variables are set at each deploy), and the read of both. The VPC keys hold a settings change to fjord's subnet and the BFF's group.
 - **RecordsVolumeId, before `Fn`.** One id, one address and one records disk for each box added, named for it (MoreBoxb2Id, MoreBoxb2Address, MoreRecordsVolumeb2Id); the scripts read a box's by its name. None, for the word none.
 - **RecordsVolumeId, before `NightStop`.** on or off: the release switches the box's stop timer on or off by it (ops/release.sh), so a push that lands before the stack run ships the timer off, and no box stops with nothing to start it.
 
@@ -228,12 +230,12 @@ GitHub issues this repository the immutable subject (the owner and the repositor
 `@<id>`), so a trust built from the name alone refuses every deploy ("Not authorized to perform
 sts:AssumeRoleWithWebIdentity"). The template now takes the prefix from GitHub. In this order:
 
-1. This change merges into `main`, and `main` and `deploy/ridge` are pushed. That push's `deploy` is red at "Take the deploy
+1. This change merges into `main`, and `main` and `deploy/fjord` are pushed. That push's `deploy` is red at "Take the deploy
    role" unless step 2 lands first: the trust in AWS is still the old one, and the step retries for
    a while.
-2. Run `ops/stack.sh env ridge --plan`; read the one line
+2. Run `ops/stack.sh env fjord --plan`; read the one line
    `Modify DeployRole (AWS::IAM::Role) replacement=False` and the `subject prefix:` line (the ids).
-   Then run `ops/stack.sh env ridge`.
+   Then run `ops/stack.sh env fjord`.
 3. Re-run the `deploy` run of the push that brought this fix, not the older failed run: it deploys
    `main`'s tip, so one re-run is enough (`gh run rerun <id> --failed`). If step 2 landed before
    that job's role step stopped retrying, the job is green and nothing is re-run. The job compares the deployed paths
@@ -245,9 +247,9 @@ Use this when GitHub Actions is down and a release must still go out: it ships o
 
 Only while GitHub Actions is down: its concurrency group cannot see a run made here.
 
-1. `ops/release.sh ridge` for `main`'s tip, or `ops/release.sh ridge <sha>`.
+1. `ops/release.sh fjord` for `main`'s tip, or `ops/release.sh fjord <sha>`.
    - **is not a commit of main:** the sha is refused; use one `main` holds.
-   - **superseded: ridge runs <sha>:** green, nothing sent. ridge never moves backwards, so a sha
+   - **superseded: fjord runs <sha>:** green, nothing sent. fjord never moves backwards, so a sha
      behind what runs is not released. To go back, revert the commit on `main` and release that.
    - **below the floor:** the box has too little free disk, memory or swap; free it before releasing. Disk and swap stop the release at once; memory is read again every `FLOOR_WAIT_PAUSE` seconds, `FLOOR_WAIT_TRIES` times at most (a box just woken may still be settling) and, never enough, the log names the box's eight largest programs (names and MiB, never their arguments) before it stops.
    - **release of <sha> failed: the new binary is installed, c-storage did not name it:** read the
@@ -276,23 +278,23 @@ Each release writes `/etc/c-storage/listen.env` from it and the unit reads that 
 release that carries this change reads `/health` on that address before sending anything, which the
 old loopback listener does not answer: the log then finds no running commit, and the release goes on
 (the same as a first release). The check, the drill and the tunnel read the same address.
-3. `ops/check.sh ridge`.
+3. `ops/check.sh fjord`.
 
 ## The deploy job
 
 Use this when you want to deploy, or to know why a deploy stopped.
 
 Each environment is deployed from its own branch, `deploy/<env>`; a push of `main` checks and publishes the docs and
-deploys nothing. The environments are `DEPLOY_ENVS` in `ops/lib.sh` (today `ridge` and `fjord`), and a GitHub ruleset on `deploy/*` (`ops/deploy-ruleset.json`)
-is what lets the repository's admin alone create, move, delete or rewrite those branches. To send `main`'s tip to ridge:
+deploys nothing. The environments are `DEPLOY_ENVS` in `ops/lib.sh` (today `fjord` alone), and a GitHub ruleset on `deploy/*` (`ops/deploy-ruleset.json`)
+is what lets the repository's admin alone create, move, delete or rewrite those branches. To send `main`'s tip to fjord:
 
 ```sh
-git fetch origin && git push origin origin/main:refs/heads/deploy/ridge
+git fetch origin && git push origin origin/main:refs/heads/deploy/fjord
 ```
 
 Never with `--force`: git then refuses to move the branch backwards. To deploy the commit the branch already holds
-again, press **Run workflow** on the workflow `deploy` with `deploy/ridge` chosen (`gh workflow run deploy.yml --ref
-deploy/ridge`); a press on any other branch is refused.
+again, press **Run workflow** on the workflow `deploy` with `deploy/fjord` chosen (`gh workflow run deploy.yml --ref
+deploy/fjord`); a press on any other branch is refused.
 
 The job `gate` runs first, with no environment and no role (`ops/deploy-gate.sh`). It refuses a ref that is not
 `deploy/<name>`, a name `DEPLOY_ENVS` does not list or `ENV_REGIONS` gives no Region, a commit `main` on GitHub does not
@@ -301,10 +303,10 @@ success passes (a pull request's run does not count); else it waits, 30 minutes 
 minutes it refuses: press `ci` on `main` while `main`'s tip is that commit, then `deploy` on `deploy/<env>`.
 
 The job `deploy` then builds the binary, the BFF's bundle and the UI (before it holds the
-role, since those run third-party code), takes the deploy role (environment `ridge`, secret
-`AWS_ROLE_ARN`), then runs `ops/night.sh ridge start` (nothing for a running box; a red here is the box not
-starting, see [ridge asleep at night](#ridge-asleep-at-night)), `ops/release.sh ridge`, `ops/app.sh ridge` and
-`ops/check.sh ridge` over the tunnel. It also builds the activity log's binary from the same commit and names it to the release (`RELEASE_AUDIT_BINARY`). It changes no stack: a template change stays your change set. After a change set on ridge,
+role, since those run third-party code), takes the deploy role (environment `fjord`, secret
+`AWS_ROLE_ARN`), then runs `ops/night.sh fjord start` (nothing for a running box; a red here is the box not
+starting, see [fjord asleep at night](#fjord-asleep-at-night)), `ops/release.sh fjord`, `ops/app.sh fjord` and
+`ops/check.sh fjord` over the tunnel. It also builds the activity log's binary from the same commit and names it to the release (`RELEASE_AUDIT_BINARY`). It changes no stack: a template change stays your change set. After a change set on fjord,
 re-run the latest deploy: the template's `Bff` is a stub with no environment, and a change to it may
 put that back (the BFF then answers 503 until the next deploy).
 
@@ -313,14 +315,14 @@ A next environment is its name in `DEPLOY_ENVS`, its Region in `ENV_REGIONS`, an
 `DEPLOY_ENVS` holds another name, `ops/destroy.sh` leaves `deploy.yml` on for it and says so; the last name listed has
 the workflow switched off.
 
-The UI's build step also reads the environment `ridge`'s secrets `WALKS_URL` and `DOCS_URL` (the walks page and the docs site, each an `https://` address), which the console links to in the user's menu and in More; the human sets them, and an unset one draws no link. An app shipped by hand or by a remake (`ops/lib.sh`) is built without the two addresses, so its links go until the next deploy from GitHub. One command a secret sets one (it asks for the value; nothing is typed on the command line): `gh secret set WALKS_URL --env ridge`, and the same for `DOCS_URL`. `ops/stack.sh env ridge` reads the environment's secret names and accepts `AWS_ROLE_ARN` with either or both of the two, no other.
+The UI's build step also reads the environment `fjord`'s secrets `WALKS_URL` and `DOCS_URL` (the walks page and the docs site, each an `https://` address), which the console links to in the user's menu and in More; the human sets them, and an unset one draws no link. An app shipped by hand or by a remake (`ops/lib.sh`) is built without the two addresses, so its links go until the next deploy from GitHub. One command a secret sets one (it asks for the value; nothing is typed on the command line): `gh secret set WALKS_URL --env fjord`, and the same for `DOCS_URL`. `ops/stack.sh env fjord` reads the environment's secret names and accepts `AWS_ROLE_ARN` with either or both of the two, no other.
 
 1. Read the run's log in GitHub; the scripts' lines end `released <sha>` and `== green`.
-   - **superseded: ridge runs <sha>, then == green:** a newer commit of `main` is already on ridge
+   - **superseded: fjord runs <sha>, then == green:** a newer commit of `main` is already on fjord
      (its gates finished first); nothing was sent, and the app's ship and the check are skipped: that
-     commit's own deploy shipped them. ridge never moves backwards.
-   - **skipped: ridge's stack holds no layer four yet:** `app.sh` and the check's new reads wait for
-     the human's change set (`ops/stack.sh env ridge`, plan step 15); the job is green without them.
+     commit's own deploy shipped them. fjord never moves backwards.
+   - **skipped: fjord's stack holds no layer four yet:** `app.sh` and the check's new reads wait for
+     the human's change set (`ops/stack.sh env fjord`, plan step 15); the job is green without them.
    - **shown cancelled:** a newer push of the branch, or a newer press of `deploy` on it, took its place in the queue; that
      run's own deploy carries it.
    - **red:** a defect, never a run to repeat. Fix forward, or revert the bad commit on `main`; push `main`, then the deploy
@@ -332,19 +334,19 @@ The UI's build step also reads the environment `ridge`'s secrets `WALKS_URL` and
      BFF call answers 503 though its own check reads green. No script can refuse it, since the old
      run uses the old scripts. The way back is to re-run the latest deploy
      ([plan hazard](../docs/plans/2026-10-28-ridge-app.md#hazards-no-gate-catches)).
-   - **the activity log's first landing on ridge: one push, one red deploy, a stack run, a rerun.** The
+   - **the activity log's first landing on an environment made before it: one push, one red deploy, a stack run, a rerun.** The
      template's half and the code reach `main` in one push together with the front door's keys, and that deploy runs
-     before ridge's stack has the log's rule and port, and before it names a distribution: it ends red once, at
+     before the environment's stack has the log's rule and port, and before it names a distribution: it ends red once, at
      `app.sh`'s refusal (the stack's `DistributionId` is missing, [the app's order](#the-app)), and the check is
      not reached. The release has finished by then (the log runs on the box, its key is made); the function holds
      neither the log's address and key nor the door's key, and keeps answering on the old code. That red is expected;
-     nothing is half-changed. Then, in this order: `ops/stack.sh env ridge --plan`, read it, `ops/stack.sh env ridge`
+     nothing is half-changed. Then, in this order: `ops/stack.sh env <env> --plan`, read it, `ops/stack.sh env <env>`
      (it reads its template from `origin/main`, so only after the push), then re-run the latest `deploy` run with
      "Re-run all jobs"; a rerun of the same commit is not superseded. The rerun's `app.sh` sets the function's
      `AUDIT_URL`, `AUDIT_KEY` and the door's key and ships its code, and the check's three reads of the log (the box
      group's rule, the back end group's, the customer's entry found) end `== green`.
-   - **the credentials step fails:** the environment `ridge` or its secret is missing; run
-     `ops/stack.sh env ridge` (plan step 11).
+   - **the credentials step fails:** the environment `fjord` or its secret is missing; run
+     `ops/stack.sh env fjord` (plan step 11).
    - The job checks the deployed paths against its own commit, not the newer `main`, so a push that lands
      during the run turns nothing red.
 2. It runs on a branch `deploy/<env>` alone, never in a pull request and never under `act`: each of its steps is
@@ -355,23 +357,23 @@ The UI's build step also reads the environment `ridge`'s secrets `WALKS_URL` and
 
 Use this when the middle server and the screens must be shipped without a stack change: it sends the code and nothing else.
 
-`ops/app.sh ridge` ships the BFF's bundle to the one function and the UI's files to the one bucket,
+`ops/app.sh fjord` ships the BFF's bundle to the one function and the UI's files to the one bucket,
 code only: the deploy role holds no stack, IAM or [CloudFront](../docs/partners/words.md#cloudfront) right. The job passes it what it built
 (`APP_BUNDLE`, `APP_UI_DIR`); by hand it builds the commit in a throwaway worktree (needs pnpm).
 
 1. Read the log's last line: `shipped <sha>`. Before it: `service registered` (the first time) or
    `service present`, the function's checksum, and the bucket.
    - **skipped:** the stack holds no layer four yet.
-   - **nothing sent: <sha> is behind what ridge runs:** the function already runs a newer commit.
+   - **nothing sent: <sha> is behind what fjord runs:** the function already runs a newer commit.
    - **the function runs code of checksum ...:** what the function runs is not what was sent; run it again.
    - **the box holds a bff.env:** the BFF's service code and key, made once by the first run, 0600, root's.
      The function holds a copy, set again at each run: after a key changes on the box, run
-     `ops/app.sh ridge`, or the BFF answers 503. A leaked service key is replaced by
-     `ops/keys.sh ridge service` ([the keys](#the-keys)); the records stay.
+     `ops/app.sh fjord`, or the BFF answers 503. A leaked service key is replaced by
+     `ops/keys.sh fjord service` ([the keys](#the-keys)); the records stay.
    - **a key is in this log:** as in [the check](#the-check).
    - **the stack names no distribution (its `DistributionId` output is missing):** the deploy reads the front door's
      key from the distribution, and a stack made before this output has none. `ops/stack.sh` reads its template
-     from `origin/main`, so on ridge the order is: the pushes of `main` and `deploy/ridge` (the piece lands whole); its deploy ends red once,
+     from `origin/main`, so the order is: the pushes of `main` and `deploy/<env>` (the piece lands whole); its deploy ends red once,
      at this refusal, before `app.sh` changes anything on the function, and the app keeps answering on the
      old code; then `ops/stack.sh env <env>`; then a rerun of the deploy job; then `ops/check.sh <env>`.
 
@@ -453,7 +455,7 @@ Use this when a page served from another address than the environment's own (the
 
 The back end answers a call that names no address as before. A call that names one is refused (403) unless it is the app's own address, `https://<one word>.<domain>` under a domain, or a line of the list: one object of the stack's `OriginsBucket`, read by the function at most once a minute, one exact `https://` address a line. Only `POST /api/request` is opened to another address. A list that is missing or cannot be read allows the own names alone. A stack made before the bucket, and a laptop, judge nothing. With a domain set, CloudFront's own name is not one of the own names: add it to the list if anyone opens the app there.
 
-Run `ops/origins.sh <env>` to show the list, `--add <address>` or `--remove <address>` to change it; it prints the list before and after and takes one exact address (no path, no `*`). `--add` and `--remove` then ask the environment's own address what a browser asks before a call from that page, at most 90 seconds, until the address is allowed, or after `--remove` refused (403); either ends red with what came back, and where the function was not told of the list yet they say to deploy it first. The stack run that makes the bucket comes first (`ops/stack.sh env <env>`), then a deploy, which tells the function the bucket's name. GitHub's deploy role has no right to the file, and `ops/destroy.sh` empties the bucket, so a remade environment starts with an empty list.
+Run `ops/origins.sh <env>` to show the list, `--add <address>` or `--remove <address>` to change it; it prints the list before and after and takes one exact address (no path, no `*`). `--add` and `--remove` then ask the environment's own address what a browser asks before a call from that page, at most 90 seconds, until the address is allowed, or after `--remove` refused (403), which it says no sooner than 60 seconds after the write, since the function holds the list that long; either ends red with what came back, and where the function was not told of the list yet they say to deploy it first. The stack run that makes the bucket comes first (`ops/stack.sh env <env>`), then a deploy, which tells the function the bucket's name. GitHub's deploy role has no right to the file, and `ops/destroy.sh` empties the bucket, so a remade environment starts with an empty list.
 
 `ops/stack.sh env <env> --screens-host <host>` makes CloudFront take the screens' files from that host in place of the UI's bucket, and `--screens-host none` puts the bucket back; without the flag the stack keeps what it has. For now it takes `none` alone and refuses any host: the page Netlify serves names no commit, so `ops/check.sh` and every later deploy of an environment pointed at it would be red.
 
@@ -461,7 +463,7 @@ Run `ops/origins.sh <env>` to show the list, `--add <address>` or `--remove <add
 
 Use this when an environment has no operator yet: it makes the first one and shows their one-time join link.
 
-`ops/operator.sh ridge` makes the operator (the name `operator`, or the one given) and shows their
+`ops/operator.sh fjord` makes the operator (the name `operator`, or the one given) and shows their
 one-time join link, `<the app's address>/operator/join#<token>`, on your terminal once. It is never
 written in the log: the script writes it past the log, then searches the log for it. It refuses in
 GitHub's job and without a terminal.
@@ -478,7 +480,7 @@ GitHub's job and without a terminal.
      `--replace`.
 2. The link opens at the app's address, which a passkey is bound to for good: CloudFront's own name, or
    `operator.<domain>` once the stack names a domain ([a company's own address](#a-companys-own-address)).
-   The address is in the local log of `ops/stack.sh env ridge` (never in a committed file or a
+   The address is in the local log of `ops/stack.sh env fjord` (never in a committed file or a
    public log).
 
 ## A company's own address
@@ -505,22 +507,22 @@ written in a committed file.
    [The check](#the-check) then reads a fresh company through its own address and is red on that pass
    until the record in step 3 exists.
 
-## Ridge asleep at night
+## Fjord asleep at night
 
-Use this when ridge's box is to sleep from 22:00 to 9:00 (+07), or when it is to be put to sleep or woken by hand at any hour: two commands, and a switch in the stack.
+Use this when fjord's box is to sleep from 22:00 to 9:00 (+07), or when it is to be put to sleep or woken by hand at any hour: two commands, and a switch in the stack.
 
-Ridge's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (+07, which has no daylight saving, so both are fixed in UTC: the box's timer at 15:00, the stack's start schedule at 02:00, eleven hours after it). While it sleeps the app shows the screen it already has, "Service temporarily unavailable. Please try again shortly.", because the BFF answers 503 to a store that does not answer; a page already open shows its own "Unable to load page" with a retry. Nothing is backed up anew, since Litestream copies each second; what is new is the proof.
+Fjord's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (+07, which has no daylight saving, so both are fixed in UTC: the box's timer at 15:00, the stack's start schedule at 02:00, eleven hours after it). While it sleeps the app shows the screen it already has, "Service temporarily unavailable. Please try again shortly.", because the BFF answers 503 to a store that does not answer; a page already open shows its own "Unable to load page" with a retry. Nothing is backed up anew, since Litestream copies each second; what is new is the proof.
 
-**The proof.** Right before each stop (the timer's, and `ops/night.sh ridge stop`'s) the box reads c-storage's `/api/status`, waits until the last write is five seconds old, lists its own path in the copy's bucket and takes the newest object's time; it powers off only when that time, in whole seconds, is no earlier than the last write's. A write that comes meanwhile runs the proof once more; a second one refuses. A c-storage that has seen no write since it started is said with its start time and counts as nothing new to copy. The line, `night-stop: proved: ...` or `night-stop: refused: ...`, goes to the journal under the tag `night-stop` and, with its time, to `/var/log/night-stop.last` on the box's system disk, which a stop keeps and `ops/check.sh` reads: a refused last night is red there only when the same run's own copy reading is red too (the box stayed up, so the copy kept going); with a sound copy it is one note line naming the refusal and its reason, so a refusal no longer turns every check and deploy red until the next stop. A release is never cut off by a stop: `ops/release.sh` writes `/run/credo-release` on the box (a tmpfs, gone at boot) before it sends anything, so before c-storage restarts, and removes it at every end, green or red; the proof refuses first, naming the release, while that file is under 30 minutes old (a release takes under 10; the marker of a release that died stops holding the night after 30). A refused stop leaves the box up for the night, about five cents. What the proof does not cover: a write inside the last second before the power-off rests on Litestream's own exit, as every release's restart does; and a last write made before a release's restart, with none after, is not re-read (the check's copy line says it was not read).
+**The proof.** Right before each stop (the timer's, and `ops/night.sh fjord stop`'s) the box reads c-storage's `/api/status`, waits until the last write is five seconds old, lists its own path in the copy's bucket and takes the newest object's time; it powers off only when that time, in whole seconds, is no earlier than the last write's. A write that comes meanwhile runs the proof once more; a second one refuses. A c-storage that has seen no write since it started is said with its start time and counts as nothing new to copy. The line, `night-stop: proved: ...` or `night-stop: refused: ...`, goes to the journal under the tag `night-stop` and, with its time, to `/var/log/night-stop.last` on the box's system disk, which a stop keeps and `ops/check.sh` reads: a refused last night is red there only when the same run's own copy reading is red too (the box stayed up, so the copy kept going); with a sound copy it is one note line naming the refusal and its reason, so a refusal no longer turns every check and deploy red until the next stop. A release is never cut off by a stop: `ops/release.sh` writes `/run/credo-release` on the box (a tmpfs, gone at boot) before it sends anything, so before c-storage restarts, and removes it at every end, green or red; the proof refuses first, naming the release, while that file is under 30 minutes old (a release takes under 10; the marker of a release that died stops holding the night after 30). A refused stop leaves the box up for the night, about five cents. What the proof does not cover: a write inside the last second before the power-off rests on Litestream's own exit, as every release's restart does; and a last write made before a release's restart, with none after, is not re-read (the check's copy line says it was not read).
 
 **The two commands**, from the worktree at `main`, in a terminal signed in to AWS. Both take any environment: `start` works anywhere, and `stop` is refused, box by box, while a real environment's box holds a company ([on production](#on-production)).
 
-- `ops/night.sh ridge stop`, about 2 minutes: the proof over the tunnel (`ops/night-stop.sh`, sent from here, so it works before any release ships it), then it waits for the box to read stopped, each box of the stack in turn. A refused proof ends red with the box running.
-- `ops/night.sh ridge start`, about 2 to 3 minutes: a stopped box is started and the run waits for c-storage's `/health`; a running box gets no call. The deploy job's first act on the box (after the role is taken, before the release) is this command, so a deploy after 22:00 wakes the box and it then stays up until the next 22:00.
+- `ops/night.sh fjord stop`, about 2 minutes: the proof over the tunnel (`ops/night-stop.sh`, sent from here, so it works before any release ships it), then it waits for the box to read stopped, each box of the stack in turn. A refused proof ends red with the box running.
+- `ops/night.sh fjord start`, about 2 to 3 minutes: a stopped box is started and the run waits for c-storage's `/health`; a running box gets no call. The deploy job's first act on the box (after the role is taken, before the release) is this command, so a deploy after 22:00 wakes the box and it then stays up until the next 22:00.
 
-**The switch** is the stack's `NightStop`, `on` or `off`, default `off`: `ops/stack.sh env ridge --night on|off` (a run without the flag keeps the stack's value). On makes the start schedule of each box (a box added has its own), their group and the role they take (it can start this environment's boxes by their `Env` tag and nothing else). A 9:00 start that fails tells nobody. The release (`ops/release.sh`) installs the timer beside c-storage's unit and enables it when the stack's `NightStop` output reads `on`, disables it otherwise, so a push that lands before the stack run ships the timer off and no box stops with nothing to start it.
+**The switch** is the stack's `NightStop`, `on` or `off`, default `off`: `ops/stack.sh env fjord --night on|off` (a run without the flag keeps the stack's value). On makes the start schedule of each box (a box added has its own), their group and the role they take (it can start this environment's boxes by their `Env` tag and nothing else). A 9:00 start that fails tells nobody. The release (`ops/release.sh`) installs the timer beside c-storage's unit and enables it when the stack's `NightStop` output reads `on`, disables it otherwise, so a push that lands before the stack run ships the timer off and no box stops with nothing to start it.
 
-**The order of the acts** (`ops/` scripts run only at `origin/main`): the push of `main` with the piece, then of `deploy/ridge` (its deploy ships the timer switched off; `night.sh ridge start` in the job does nothing to a running box); then `ops/stack.sh env ridge --night on`, about 5 minutes; then a press of `deploy` on `deploy/ridge`, whose release reads `NightStop` as `on` and switches the timer on. Ridge sleeps from that evening. Switching off is the same two acts with `--night off`, on one day before 22:00, and it removes the start schedule, its group, and the role, which the fence refuses until each is named: `ops/stack.sh env ridge --night off --take NightGroup --take NightStartRole --take BoxStart`, and `--take MoreBoxStart<name>` for each box added (the template's own logical ids, those its `HasNight` holds; the guard in `ops/test.sh` reads them from the template). If a morning start was missed, `ops/night.sh ridge start` is the answer; it is also the first step before any script here that reaches the box in the night's hours ([before any step](#before-any-step)).
+**The order of the acts** (`ops/` scripts run only at `origin/main`): the push of `main` with the piece, then of `deploy/fjord` (its deploy ships the timer switched off; `night.sh fjord start` in the job does nothing to a running box); then `ops/stack.sh env fjord --night on`, about 5 minutes; then a press of `deploy` on `deploy/fjord`, whose release reads `NightStop` as `on` and switches the timer on. Fjord sleeps from that evening. Switching off is the same two acts with `--night off`, on one day before 22:00, and it removes the start schedule, its group, and the role, which the fence refuses until each is named: `ops/stack.sh env fjord --night off --take NightGroup --take NightStartRole --take BoxStart`, and `--take MoreBoxStart<name>` for each box added (the template's own logical ids, those its `HasNight` holds; the guard in `ops/test.sh` reads them from the template). If a morning start was missed, `ops/night.sh fjord start` is the answer; it is also the first step before any script here that reaches the box in the night's hours ([before any step](#before-any-step)).
 
 **Litestream's daily full copy.** The 24-hour boundaries fall at 00:00 UTC (7:00 +07, asleep); Litestream's own start makes the full copy that is due (read in `store.go` at the pinned 0.5.18), so the 9:00 start makes the day's, and `ops/test.sh` holds the interval at a day or less and the pin where it was read.
 
@@ -529,58 +531,56 @@ Ridge's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (
 - **The schedule.** The box stops itself at 22:00 (ops/night-stop.timer on the box, after the proof that the copy holds the last write); AWS only starts it, at 9:00, since a schedule in AWS can call EC2's stop but cannot run the proof first. Everything here is made only when NightStop is on. Both times are UTC (+07 has no daylight saving): the timer at 15:00, this schedule at 02:00, which ops/test.sh holds eleven hours apart. AWS: "EventBridge Scheduler ... universal target", arn:aws:scheduler:::aws-sdk:ec2:startInstances, input {"InstanceIds": [...]} https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-targets-universal.html
 - **The schedule's role.** The one thing the schedule may do: start this environment's boxes, found by the Env tag every box carries (the deploy role's key push is held the same way), so a box added needs no change here. The account holds the trust, as AWS's guide for an execution role.
 
-## Ridge down and back
+## Fjord down and back
 
-Use this when ridge is to be taken down for a while or brought back: two commands, the one taking it down asking you to type its name first.
-
-**Ridge's stack is not updated from this code, and takes no deploy of it.** It was made with the alarms, and its
-schedule would hand the back end a `watch` event it no longer knows, every ten minutes. The destroy below takes it
-down whole.
-`ops/check.sh ridge` reads red from now on by its https rule, which this code's BFF group no longer has; that is
-awaited.
+Use this when fjord is to be taken down for a while or brought back: two commands, the one taking it down asking you to type its name first.
 
 Two commands, each from the worktree at `main` (its `ops/` must match `origin/main`), in a terminal signed
 in to AWS with `gh` logged in. Each takes the environment's name, refuses one not in `INVENTED_ENVS`, and
-refuses a stack that is not that environment's by its tags and parameters. The steps below are ridge's; for another
-name, put it where they say `ridge`. The destroy asks for a typed name and cannot run from GitHub: the deploy role
-can only read its stack, so no scheduled run of it exists either (the night stop's timer is on the box and only stops it: [ridge asleep at night](#ridge-asleep-at-night)). Each log is the newest `<stamp>-<script>-ridge.log`
+refuses a stack that is not that environment's by its tags and parameters. The steps below are `fjord`'s; for another
+name, put it where they say `fjord`. The destroy asks for a typed name and cannot run from GitHub: the deploy role
+can only read its stack, so no scheduled run of it exists either (the night stop's timer is on the box and only stops it: [fjord asleep at night](#fjord-asleep-at-night)). Each log is the newest `<stamp>-<script>-fjord.log`
 in the credo root's `logs/`.
 
-1. Down, about 5 minutes. It reads the account, prints what will go, asks you to type `ridge`, switches
+1. Down, about 5 minutes. It reads the account, prints what will go, asks you to type `fjord`, switches
    off `deploy.yml` when `DEPLOY_ENVS` lists no other name (else it stays on for the others, and the log says so;
    `ci.yml`'s checks stay on, and `walks.yml` is never touched), then
    deletes the box and its root disk, the UI bucket's files, the copy bucket's files and the bucket, the stack
    (its records disk goes with it, after the stack's own snapshot of it, which stays) and the two log groups,
    each read back as gone. `RIDGE_KEEP_DISK_SNAPSHOT=1` takes one more snapshot of the records disk first.
+   A run that stops is run again. The box's root disk has no tag of its own, so the run tags it (`Env`, `Name` =
+   `credo-<env>-root`, `Box`) before it terminates the box, and a later run finds it by those tags, names it before
+   the question and deletes it. A disk with no such tags is listed and never deleted
+   ([a left-behind volume](#a-left-behind-volume)).
 
-   The command to paste is in [the operator guide, "Take ridge down (Friday night)"](../docs/operator-guide.md#take-ridge-down-friday-night).
+   The command to paste is in [the operator guide, "Take fjord down (Friday night)"](../docs/operator-guide.md#take-fjord-down-friday-night).
 
-2. Up, about 15 minutes. It runs `ops/stack.sh env ridge`, `ops/release.sh ridge`, `ops/app.sh ridge` and
-   `ops/check.sh ridge` in that order, then turns the workflow on and reads it back active. A red
+2. Up, about 15 minutes. It runs `ops/stack.sh env fjord`, `ops/release.sh fjord`, `ops/app.sh fjord` and
+   `ops/check.sh fjord` in that order, then turns the workflow on and reads it back active. A red
    stops it at that step with no workflow turned on; run it again. On a new box the check is red until
    the photo store's file is written ([the photo store's file](#the-photo-stores-file)): write it, then run
-   the remake again. Where ridge had a domain, run it with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in its
+   the remake again. Where fjord had a domain, run it with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in its
    environment ([a company's own address](#a-companys-own-address)).
 
-   The command to paste is in [the operator guide, "Bring ridge back (Monday morning)"](../docs/operator-guide.md#bring-ridge-back-monday-morning).
+   The command to paste is in [the operator guide, "Bring fjord back (Monday morning)"](../docs/operator-guide.md#bring-fjord-back-monday-morning).
 
 3. The operator, whose one-time link you open at the new address to make your passkey (see
    [the operator](#the-operator)).
 
-   The command to paste is in [the operator guide, "Make the first operator on ridge"](../docs/operator-guide.md#make-the-first-operator-on-ridge).
+   The command to paste is in [the operator guide, "Make the first operator on fjord"](../docs/operator-guide.md#make-the-first-operator-on-fjord).
 
 What each log's last lines read:
 
-- The destroy's log has `== verdict: ridge is destroyed, deploy.yml stays on for fjord` (`is off` when no other name
-  is listed), then
+- The destroy's log has `== verdict: fjord is destroyed, deploy.yml is off` (`deploy.yml stays on for <names>` while
+  `DEPLOY_ENVS` lists another), then
   `== CLOSING, in plain words:` with the two commands above, and ends `== exit 0`. With no stack and no box
-  it reads `== verdict: ridge's stack and box were already gone, so nothing was destroyed by this run, and no workflow was changed`.
-- The remake's log ends `== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.`,
+  it reads `== verdict: fjord's stack and box were already gone, so nothing was destroyed by this run, and no workflow was changed`.
+- The remake's log ends `== fjord is remade from main and checked. It is empty: it holds no operator and no demo copy.`,
   the operator's command, a line that the address may be new, then `== green` and `== exit 0`. A stop reads
   `== stopped at step <n>/<total>, ops/<script> (exit <code>). No later step ran and the workflows stay off.`
   (with another name in `DEPLOY_ENVS` it ends `No later step ran and no workflow was changed (deploy.yml stays on for <names>).`)
 
-Ridge is empty after the remake. Nothing makes the demo copies again, and the records are gone with
+Fjord is empty after the remake. Nothing makes the demo copies again, and the records are gone with
 the disk; empty clients are made at `/operator`. The app's address may be new, and a DNS record that points at the old one is repointed by hand.
 The address lane's two settings, `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN`, are read by `ops/stack.sh` from your
 environment and passed through unchanged; a stack made fresh after the destroy holds neither, so without them the
@@ -591,14 +591,16 @@ stop working until a stack run sets them. The certificate, outside the stack, su
 
 Use this when a demo copy's main user needs a new password: it asks twice, never shows it and ends every session of that user.
 
-`ops/root-password.sh ridge <code>…` gives the root of each named demo copy a new password: typed
+**The six demo copies were on `fjord` and went with it on 30 December 2026, so there is none to run this on.**
+
+`ops/root-password.sh <env> <code>…` gives the root of each named demo copy a new password: typed
 here twice, never shown, never in the log and never kept. Every session of that root ends at its next
 click; nothing else of the copy changes. The six demo copies of `scripts/src/demo/mapping.ts` only: a
 client's own stack is the console's. The why is
 [the plan](../docs/plans/2026-11-02-ridge-root-password.md).
 
 1. Run it from a worktree at `main` with `pnpm install` done, in a terminal, naming the codes of the copies one person holds, for example
-   `ops/root-password.sh ridge <code> <code>`. Type the password at each prompt (8 to 128 characters, a
+   `ops/root-password.sh <env> <code> <code>`. Type the password at each prompt (8 to 128 characters, a
    capital, a small letter, a digit, one of `@$!%*?&`, no space at either end). Send it to the person
    by your own channel; the script never shows it again.
 2. Read the log: each code's company, then `<code>: set` and `<code>: signs in` per root,
@@ -609,19 +611,16 @@ client's own stack is the console's. The why is
      naming no commit of main.
    - **error: the run stopped:** the lines above name the roots set and the roots not reached; those
      keep their old password. Run it again for the same codes.
-   - **<code> is not on this service:** that copy is not on ridge; nothing was written.
+   - **<code> is not on this service:** that copy is not on this environment; nothing was written.
    - **the new password is in this log:** redact the log; nothing to replace.
 
 ## The demo copies
 
-The six demo copies on ridge (two invented companies, three copies each, the codes in
-`scripts/src/demo/mapping.ts`) were made once, under their partners' passwords, and keep their records as last
-written; no script or job fills or remakes them, and no day is added. Partners still sign in to them, and
-`ops/root-password.sh` ([the root password](#the-demo-copies-root-password)) and `ops/company-restore.sh`
-([restoring the records](#restoring-the-records)) still act on them (the second acts on any company). After a destroy they are gone with the records,
-and nothing makes them again: the operator makes empty clients at `/operator`. The demo's dated data (stock, orders,
-deliveries, day closes) is made on a local stack alone (`pnpm local up`, `DEMO_FILL=around-today pnpm stack`), never on ridge: each
-builds its own stack on this Mac and writes straight into that stack's storage, so it cannot reach ridge. What reaches a ridge
+The six demo copies (two invented companies, three copies each, the codes in `scripts/src/demo/mapping.ts`) were on
+`fjord`, the first shared environment, and went with it on 30 December 2026; nothing makes them again. The operator
+makes empty clients at `/operator`. The demo's dated data (stock, orders,
+deliveries, day closes) is made on a local stack alone (`pnpm local up`, `DEMO_FILL=around-today pnpm stack`), never on fjord: each
+builds its own stack on this Mac and writes straight into that stack's storage, so it cannot reach fjord. What reaches a fjord
 company is `pnpm seed`: it signs in as the company's root through the app's own API and fills it with a kind of shop, `--kind demo`,
 `cloth`, `flowers`, `hardware` or `sportswear`: its settings, staff, customers, products, first stock and steps
 ([the operator guide](../docs/operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)); the root's
@@ -950,9 +949,9 @@ The address it may push to and the ssh command are read once, as you start the r
 
 ## The check
 
-Use this when you want to know whether ridge is healthy: it ends green, or names each red.
+Use this when you want to know whether fjord is healthy: it ends green, or names each red.
 
-1. `ops/check.sh ridge` (or `ops/check.sh <env> --reads-only`, [on production](#on-production)); it ends `== green`, or names each red. Once the stack holds layer four it also
+1. `ops/check.sh fjord` (or `ops/check.sh <env> --reads-only`, [on production](#on-production)); it ends `== green`, or names each red. Once the stack holds layer four it also
    reads the BFF's group, the function (its subnet, group and the names of its variables, never the
    values), the UI's bucket and the one commit in `/health`, the function and `index.html`, then makes a
    fresh client `check-<time>` through the tunnel and signs it in through the app's address, as a
@@ -978,30 +977,30 @@ Use this when you want to know whether ridge is healthy: it ends green, or names
 
 ## The tunnel
 
-Use this when you must reach ridge's storage service from this Mac with test data only: it holds a local door open until you stop it.
+Use this when you must reach fjord's storage service from this Mac with test data only: it holds a local door open until you stop it.
 
-Holds `http://127.0.0.1:3192` open to ridge's c-storage, in your own AWS session, until Ctrl-C or the
-endpoint's hour. Only test data goes to ridge through it, never a client's, and the command accepts no environment but
-`ridge`, until the guard that refuses a client's stack exists. The why is
+Holds `http://127.0.0.1:3192` open to fjord's c-storage, in your own AWS session, until Ctrl-C or the
+endpoint's hour. Only test data goes to fjord through it, never a client's, and the command accepts no environment but
+`fjord`, until the guard that refuses a client's stack exists. The why is
 [the plan](../docs/plans/2026-10-28-ridge-tunnel.md).
 
-1. `ops/tunnel.sh ridge`, from a worktree at `main`. Wait for the `ready:` lines; the run says ready
+1. `ops/tunnel.sh fjord`, from a worktree at `main`. Wait for the `ready:` lines; the run says ready
    only once `/health` names a commit of `main`, and writes
-   `ridge-tunnel.yml` in the folder `services/c-storage/bruno/environments/` (0600, git-ignored) with ridge's keys and a fresh
+   `fjord-tunnel.yml` in the folder `services/c-storage/bruno/environments/` (0600, git-ignored) with fjord's keys and a fresh
    service's.
-2. In Bruno, open the collection `services/c-storage/bruno`, pick the environment `ridge-tunnel`: Health, then
+2. In Bruno, open the collection `services/c-storage/bruno`, pick the environment `fjord-tunnel`: Health, then
    the collection once. Or `curl http://127.0.0.1:3192/health`. Use `127.0.0.1`, not `localhost`.
    - A second collection run in the same session answers 409 at its register; run the tunnel again
      for a fresh service.
-   - Records saved stay on ridge, and no one can read them after the run: the service's key leaves
+   - Records saved stay on fjord, and no one can read them after the run: the service's key leaves
      with the file.
 3. Ctrl-C. The log ends on `ok   no key in this log` and `== exit 130`, and `environments/` holds no
-   `ridge-tunnel.yml`.
+   `fjord-tunnel.yml`.
    - **something already answers on 127.0.0.1:3192:** another run is open, or a killed one left its
      ssh: `lsof -nP -iTCP:3192 -sTCP:LISTEN`, then stop that ssh (its endpoint ends it within the
      hour anyway).
    - **a keys file left by a killed run (`kill -9`):** the next run replaces it and says so; delete
-     `ridge-tunnel.yml` by hand if there is no next run. The same kill leaves the run's scratch folder
+     `fjord-tunnel.yml` by hand if there is no next run. The same kill leaves the run's scratch folder
      `credo-ops.*` in your temp folder, holding the Instance Connect private key it pushed (valid 60
      seconds after the push, so already useless); delete the folder.
    - **/health names no commit, or a commit main does not hold:** nothing was written; release
@@ -1052,7 +1051,7 @@ in the copy's bucket (`<name>/records`).
    left), and `--plan` shows the path, its count and "is deleted after the update" first; the bucket's own rule would
    have expired it only seven days after its last write. The snapshot of the records disk is not part of this and
    stays until you delete it. To find the instance left, look it up by **its
-   own tag**, `aws ec2 describe-instances --region ap-southeast-5 --filters Name=tag:Name,Values=credo-<env>-<name> --query 'Reservations[].Instances[].[InstanceId,Placement.AvailabilityZone,State.Name]' --output text`;
+   own tag**, `aws ec2 describe-instances --region ap-southeast-7 --filters Name=tag:Name,Values=credo-<env>-<name> --query 'Reservations[].Instances[].[InstanceId,Placement.AvailabilityZone,State.Name]' --output text`;
    the tag `credo-<env>` alone is the home box, which is running in the stack and is never the one to stop or remove.
    Then follow [a retained box](#a-retained-box) from its step 2, with that instance's id, and
    [a left-behind volume](#a-left-behind-volume) for the disk.
@@ -1073,10 +1072,10 @@ Use this when a box or a disk survived a delete or a replacement: it says what w
 make the records come back, and **nobody has done either path below**: every step is written from
 what `ops/lib.sh`, `ops/release.sh`, `ops/c-storage.service` and `ops/env.yml` show, and a step marked
 *untested* is a guess from AWS's or systemd's documented behaviour, not something seen on a box. Whether
-the continuous copy has run on ridge is in [`docs/products.md`](../docs/products.md); the paths below are for a
+the continuous copy has run on an environment is in [`docs/products.md`](../docs/products.md); the paths below are for a
 bad day before a client's records have a copy read back. The
 first real run of either path is a drill, and until then treat these as notes for a bad day, not a
-rehearsed procedure. Region `ap-southeast-5`, your own AWS session, every `aws` line yours to run.
+rehearsed procedure. Region `ap-southeast-7` (`fjord`'s), your own AWS session, every `aws` line yours to run.
 
 The file to read in both is `/var/lib/c-storage/c-storage.db` (`DB_PATH`, `ops/c-storage.service`); on a box
 that has had a release with the copy it sits on the records disk, mounted where the state directory resolves.
@@ -1092,7 +1091,7 @@ outside any stack.
 1. Find it. `BoxId` was a stack output and went with the stack, so look the instance up by the tag
    `ops/env.yml` gives it, `Name` = `credo-<env>` (for a box added, `credo-<env>-<name>`, and only that: `credo-<env>` is the
    home box, which a stack still holds):
-   `aws ec2 describe-instances --region ap-southeast-5 --filters Name=tag:Name,Values=credo-<env> --query 'Reservations[].Instances[].[InstanceId,Placement.AvailabilityZone,State.Name,LaunchTime]' --output text`.
+   `aws ec2 describe-instances --region ap-southeast-7 --filters Name=tag:Name,Values=credo-<env> --query 'Reservations[].Instances[].[InstanceId,Placement.AvailabilityZone,State.Name,LaunchTime]' --output text`.
    After a replacement two boxes carry the name: the older `LaunchTime` is the retained one. *Untested:*
    that the tag survives on a retained instance (the tag is the template's own property, so it should).
 2. Do not use `ops/tunnel.sh`, `check.sh` or `release.sh` on it: `box_open` reads `BoxId` from the
@@ -1128,7 +1127,7 @@ and a new, empty database beside the retained one.
 The instance was terminated (console, or any act outside CloudFormation) and its disk is still there,
 status `available`.
 
-1. Find it: `aws ec2 describe-volumes --region ap-southeast-5 --filters Name=status,Values=available --query 'Volumes[].[VolumeId,Size,AvailabilityZone,CreateTime]' --output text`.
+1. Find it: `aws ec2 describe-volumes --region ap-southeast-7 --filters Name=status,Values=available --query 'Volumes[].[VolumeId,Size,AvailabilityZone,CreateTime]' --output text`.
    The records are on the **records disk**, a separate whole-disk XFS volume tagged `Name` = `credo-<env>-records`
    (`RecordsVolume`, `ops/env.yml`; a stack delete snapshots it too). The root disk, picked by the stack's
    `VolumeSize` and a `CreateTime` close to the box's launch, holds only `c-storage.db.moved`, the records as
@@ -1158,12 +1157,12 @@ state, so release first.
 1. Break the known state on purpose:
 
    ```
-   ops/drill.sh ridge
+   ops/drill.sh fjord
    ```
 
-   You will see three checks read green: the store killed and back, the box rebooted and back, and a restore of the newest copy holds the code registered seconds before, and a restore to a moment before it does not. Then `next: ops/check.sh ridge`.
-   - **the box did not come back:** wait, then run `ops/check.sh ridge`; the reboot may be slow.
-2. `ops/check.sh ridge` reads green again.
+   You will see three checks read green: the store killed and back, the box rebooted and back, and a restore of the newest copy holds the code registered seconds before, and a restore to a moment before it does not. Then `next: ops/check.sh fjord`.
+   - **the box did not come back:** wait, then run `ops/check.sh fjord`; the reboot may be slow.
+2. `ops/check.sh fjord` reads green again.
 
 ## Restoring the records
 

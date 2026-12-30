@@ -41,7 +41,7 @@ Drawn from [`app.ts`](../../bff/src/app.ts), [`errors.ts`](../../bff/src/errors.
 | It promises | Protects against | Why |
 | --- | --- | --- |
 | A call without the front door's key is a 403 before anything is read, and a key can be replaced with two held | an address reached around CloudFront | [the front door](#a-call-without-the-front-doors-key-is-refused-before-anything-is-read) |
-| On every deployed environment, ridge included, every call is one sealed `POST /api/request`, and a plain call is a 406 | a body read in devtools, a proxy or a log | [the tunnel](#on-every-deployed-environment-every-call-is-one-sealed-post-and-a-plain-call-is-refused) |
+| On every deployed environment, fjord included, every call is one sealed `POST /api/request`, and a plain call is a 406 | a body read in devtools, a proxy or a log | [the tunnel](#on-every-deployed-environment-every-call-is-one-sealed-post-and-a-plain-call-is-refused) |
 | The company is read first, and reading it authenticates nobody | a caller taking a resolved company for a signed-in person | [the company](#the-company-is-resolved-first-and-that-authenticates-nobody) |
 | A session lasts a week; an operator's ends an hour unused, twelve from issue | a console left open all day | [the session](#a-session-lasts-a-week-and-an-operators-an-hour-unused) |
 | A 401 means the session is over; a 403 means only this act is refused | an outage signing everyone out | [401 against 403](#a-401-ends-the-session-a-403-ends-only-the-act) |
@@ -497,7 +497,7 @@ every change goes to the activity log's entry, which each declaring route names 
   record before and after ([the activity log](../activity-log.md)); a failed entry is logged (`bff/src/audit.ts`'s `LOST_ENTRY_MESSAGES`, "audit
   entry lost", also when no answer comes within `shared/src/activity.ts`'s `AUDIT_TIMEOUT_MS`) and never
   refuses the change. The back end does not retry or queue it, so a lost entry is a gap in the log, and the back end's own log is the one place that says so.
-  Whether they are written on ridge is in [`products.md`](../products.md).
+  Whether they are written on fjord is in [`products.md`](../products.md).
 - *Price of the choice:* a record restored from a backup cannot be told from one a person saved, and
   a wrong value in a record has no history to read it out of.
 
@@ -525,7 +525,7 @@ the company's box beside the sign-in record and never on it, since each write of
 record ends the person's other sessions while each passkey sign-in moves a counter.
 `bff/src/routes/own-passkeys.ts` holds the routes: the sign-in's options and answer, the add's options and answer, one's own list, the rename of one (which ends no session) and the removal of one, and `bff/src/routes/staff.ts` the root's count and removal of all of a person's. The ceremony is checked against the company's
 own address, made from `APP_ORIGIN` and the code the call names (`clientAddress`), never from the
-request's host: a browser refuses a ceremony for another name, and on ridge the operators' address
+request's host: a browser refuses a ceremony for another name, and on fjord the operators' address
 is `operator.<Domain>` while a company's is `<code>.<Domain>`. The sign-in answers one 401 for every
 refusal (passkeys off, a spent or foreign challenge, a person who left, a passkey not held, an
 answer the library refuses). The counter, the last use and the challenge's spend go in one write
@@ -545,7 +545,7 @@ is. Since an SVG opened at the app's own address would run its scripts there, th
 `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; style-src
 'unsafe-inline'; sandbox`, and its cache is `public, max-age=31536000, immutable` only where `?v=` is the
 record's tag (CloudFront caches no `/api/*`, so the browser does), else `no-cache`. On Lambda the adapter
-sends a body as text unless its type is listed binary, which would break every picture on ridge and in no
+sends a body as text unless its type is listed binary, which would break every picture on fjord and in no
 local check: `createLambdaHandler` passes `enforceBase64` for `image/…`, and `lambda.test.ts` reads the
 adapter's own rule. *Price of the choice:* a save of a picture for a company with no settings stores it, then
 answers 404.
@@ -557,7 +557,7 @@ save and the conflict, moves it: the logo is written as the company's `logo` pic
 there, a newer upload or a move beside it, is kept), then the settings are rewritten without the field on the tag
 read, and a moved tag is read again, three times at most before a 503. An interruption between the two writes
 leaves the inline logo and the next read finishes it; no activity entry is written, as no one changed
-anything. *Price of the choice:* a GET that writes, once a company, in return for no script to run on ridge.
+anything. *Price of the choice:* a GET that writes, once a company, in return for no script to run on fjord.
 
 ## A company's phone-app description is public, and its icon is drawn in code
 
@@ -601,7 +601,7 @@ refuses them, and the stage's throttle bounds the rate.
 `BODY_ENCODING` is `on` or `off`. A listener (a laptop, a test, a walk) reads it from its environment and
 defaults to `off` (`bff/src/env.ts`'s `encodingShape`); the Lambda refuses to start without it named
 (`readLambdaEnv`), so a deploy cannot go plain by omission. `ops/` writes it from `ops/lib.sh`'s
-`body_encoding_of`: `on` for every deployed environment, ridge included, unless `BODY_ENCODING=on|off` is
+`body_encoding_of`: `on` for every deployed environment, fjord included, unless `BODY_ENCODING=on|off` is
 named in the deploy's own environment, which wins (one deploy may name `off` to read calls in devtools). `POST /api/request`
 ([`bff/src/routes/tunnel.ts`](../../bff/src/routes/tunnel.ts)) takes a body sealed by
 [`shared/src/tunnel.ts`](../../shared/src/tunnel.ts): 16 random bytes, then the call (its method, a path under

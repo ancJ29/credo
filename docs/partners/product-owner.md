@@ -8,7 +8,7 @@ Credo is a small order-and-delivery program for very small companies, about ten 
 
 It runs on a phone, a tablet or a computer, in Vietnamese and English, in a recent Chrome or Safari (an iPhone needs iOS 16.4 or newer; older devices are told so).
 
-**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Ridge runs everything described on this page as of 25 December 2026.
+**Where it stands.** No real company works in it yet. The shared test copy, [fjord](words.md#fjord), holds invented companies. The first shared copy, ridge, ran everything described on this page as of 25 December 2026; it was taken down on 30 December.
 
 ## 2. Who uses it
 
@@ -125,7 +125,7 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 
 ## 11. How to see it, and how to ask for a change
 
-- [What credo has today](what-credo-has.md) says how to check a piece yourself on [ridge](words.md#ridge) with a [demo copy](words.md#demo-copy), an invented company.
+- [What credo has today](what-credo-has.md) says how to check a piece yourself on [fjord](words.md#fjord) with an invented company.
 - [Can we take a real client yet?](ready-for-a-client.md) gives today's answer and its gaps.
 - What comes next is in [Next, in order](../products.md#next-in-order).
 - **To ask for a change,** tell us what the person at the screen cannot do and why it matters. Question and answer are written on the [questions and answers](questions.md) page.
