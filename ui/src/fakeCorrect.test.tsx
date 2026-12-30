@@ -166,6 +166,7 @@ describe('the fake Api’s corrections', () => {
     expect((await deliveryAt(api, DEMO_TODAY, one.request!)).record.corrected).toEqual({
       at: SOME_TIME,
       by: SOME_NAME,
+      what: { day: SOME_TIME },
     });
     // confirmed with no delivery: the order carries the mark
     const alone = await given(null);

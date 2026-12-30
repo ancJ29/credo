@@ -25,8 +25,9 @@ import {
 } from '@credo/shared';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
-import type { TypedQuantity } from '../number';
+import { quantityOf, type TypedQuantity } from '../number';
 import { pinOf } from '../pin';
+import type { useTypedEdit } from './useTypedOrder';
 
 /** The state machine of the order form: what its boxes hold, what is worked out from them, and the
  * request a save sends. Pure, so the form draws and this decides. */
@@ -68,6 +69,18 @@ export const choiceOf = (customer: OrderCustomer | undefined) =>
 export const walkInOf = (customer: OrderCustomer | undefined) =>
   customer !== undefined && isWalkIn(customer);
 
+/** An order already saved, with what its page does when a step goes through and when someone's
+ * newer record is asked for. */
+export type Existing = {
+  doc: OrderDoc;
+  /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
+  onDirty: (dirty: boolean) => void;
+  /** The edit kept on the device (`useTypedEdit`): what the form starts from, and what keeps and lets go of it. */
+  edit?: ReturnType<typeof useTypedEdit>;
+  /** This person has "Sửa đơn" on the order as it stands: said where a draft's form is locked. */
+  mayCorrect?: boolean;
+};
+
 /** What a new order starts from when it is a copy: the original's customer and lines alone, and where it came from. */
 export type CopyStart = {
   customerId: string;
@@ -108,6 +121,15 @@ export const rowInHand = (productId: string, productText: string, typed: TypedQu
 
 export const noteOf = (doc: OrderDoc | null) => doc?.record.note ?? '';
 
+/** What the switch "no products" and the message's box hold for an order, each left out where it is off or empty. */
+export const messageOf = (
+  doc: OrderDoc | null,
+): Pick<FormBoxes, 'noLines' | 'message' | 'photos'> => ({
+  ...(doc?.record.lines.length === 0 ? { noLines: true } : {}),
+  ...(doc?.record.message?.text === undefined ? {} : { message: doc.record.message.text }),
+  ...(doc?.record.message?.photos === undefined ? {} : { photos: doc.record.message.photos }),
+});
+
 export const linesOf = (doc: OrderDoc | null): Lines =>
   doc?.record.lines.map(({ productId, quantity, picks }) => ({
     productId,
@@ -137,6 +159,12 @@ export type FormBoxes = {
   buyer: Buyer;
   lines: Lines;
   note: string;
+  /** The switch "no products": on, `lines` is kept and not sent. Left out, it is off. */
+  noLines?: boolean;
+  /** The customer's words; left out, none. */
+  message?: string;
+  /** The ids of the customer's photos; left out, none. */
+  photos?: string[];
   orderedOn: string;
   deliverOn: string;
   /** The order's `extra` as the boxes of its own fields would store it (`useOwnBoxes`); left out, the order's stays. */
@@ -158,7 +186,14 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
   const customer = (order: OrderDoc | null) =>
     boxes.walkInOn === walkInOf(order?.record.customer) &&
     (boxes.walkInOn ? buyerHeld(order) : boxes.customerId === choiceOf(order?.record.customer));
-  const lines = (order: OrderDoc | null) => sameValue(boxes.lines, linesOf(order));
+  // with the switch on the lines typed are not sent: what counts is that the order has none
+  const lines = (order: OrderDoc | null) =>
+    boxes.noLines
+      ? order !== null && order.record.lines.length === 0
+      : sameValue(boxes.lines, linesOf(order));
+  const message = (order: OrderDoc | null) =>
+    (boxes.message ?? '').trim() === (messageOf(order).message ?? '') &&
+    sameValue(boxes.photos ?? [], messageOf(order).photos ?? []);
   const note = (order: OrderDoc | null) => boxes.note.trim() === noteOf(order);
   const ordered = (order: OrderDoc | null) =>
     boxes.orderedOn === (order ? orderDayOf(order.record) : madeDay);
@@ -169,10 +204,11 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
     customer(order) &&
     lines(order) &&
     note(order) &&
+    message(order) &&
     ordered(order) &&
     deliver(order) &&
     own(order);
-  return { customer, lines, note, ordered, deliver, own, all };
+  return { customer, lines, note, message, ordered, deliver, own, all };
 }
 
 /** The order's lines as drawn: a line already saved at the price it was saved at, a line added now at
@@ -226,6 +262,13 @@ export function stepOf(asked: number, ready: boolean[]): number {
   return Math.min(wanted, ready.findIndex((one) => !one) + 1 || STAGES);
 }
 
+/** The message as a save asks it, its words and its photos' ids; `null`, which takes it off, for neither. */
+export const askedMessage = ({ message, photos = [] }: Pick<FormBoxes, 'message' | 'photos'>) => {
+  const text = message?.trim();
+  if (!text && photos.length === 0) return null;
+  return { ...(text ? { text } : {}), ...(photos.length > 0 ? { photos } : {}) };
+};
+
 /** The body a save sends: what the boxes hold over the version they were drawn from, and the
  * rows it changes. `sent` is the lines with the row in hand taken in. */
 export function saveOf(
@@ -258,6 +301,9 @@ export function saveOf(
           }
         : { customerId: boxes.customerId }),
       lines: sent,
+      ...(boxes.noLines ? { noLines: true as const } : {}),
+      // Sent only where it differs from the order's: emptied, it is taken off.
+      ...(held.message(doc) ? {} : { message: askedMessage(boxes) }),
       extra: boxes.extra ?? doc?.record.extra ?? {},
       ...(context.copyFrom ? { copiedFrom: context.copyFrom } : {}),
       ...(context.urgent ? { urgent: true as const } : {}),
@@ -271,7 +317,19 @@ export function saveOf(
     changed: [
       ...(held.customer(doc) && held.ordered(doc) && held.deliver(doc) ? [] : ['details']),
       ...(held.own(doc) ? [] : ['own']),
-      ...(sameValue(sent, linesOf(doc)) && !context.repriced ? [] : ['lines']),
+      ...(sameValue(sent, linesOf(doc)) && !context.repriced && held.message(doc) ? [] : ['lines']),
     ],
   };
+}
+
+/** A phone draws an order's quantity row only once a product is chosen (`ui.md` 4.5): while it is not drawn, what the
+ * box holds is kept and counts for nothing. */
+export function quantityRow(
+  phone: boolean,
+  productId: string,
+  typed: TypedQuantity,
+  language: Language,
+) {
+  const hidden = phone && productId === '';
+  return { hidden, counted: hidden ? quantityOf('', language) : typed };
 }

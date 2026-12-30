@@ -1,5 +1,6 @@
 # The screens channels, a line each: name, Netlify site (its name), the server it calls (an https:// origin), that server's
 # environment (the branch deploy/<env> is what it runs), its check (look or quick).
 # A - is not known yet: a site or a server not known publishes nothing and says "not set up"; an environment not known, or
-# whose branch is not on GitHub, makes the check `look`. A push of screens/<name> publishes it.
+# whose branch is not on GitHub, makes the check `look`. A push of screens/review publishes the channel `review`; screens.yml
+# starts on that branch alone, so a channel of another name also needs its branch there (ops/README.md, "The review screens").
 review credo-screens https://operator.fjord.cr3do.dev fjord quick

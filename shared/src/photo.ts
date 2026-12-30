@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { imageDataUrl } from './config';
 import { filedIdSchema, idSchema } from './ids';
+import { MESSAGE_PHOTOS_MAX } from './orders';
 import { nameSchema, photoKindSchema, PHOTO_MIME_TYPES } from './records';
 import { closerSchema } from './reconciliations';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
 import { tagSchema } from './wire';
+
+const PHOTO_TYPES = ['jpeg', 'png', 'webp'];
 
 /** A person's photo is one square image the browser made small: at most this many bytes, kept as a
  * record of its own beside the person. */
@@ -23,7 +26,34 @@ export const PROOF_MAX = 5;
  * then removed count: the delivery keeps the `PROOF_MAX` it names). */
 export const PROOF_ASKS_MAX = 20;
 
-const PHOTO_TYPES = ['jpeg', 'png', 'webp'];
+/** The size rule of a photo of what the customer sent (a screenshot, a paper list), whose words are to be read at a
+ * phone's full width: the short side at most `ORDER_PHOTO_SHORT` pixels and the long at most `ORDER_PHOTO_LONG`, a JPEG
+ * at the first of `ORDER_PHOTO_QUALITIES` that keeps it within `MAX_ORDER_PHOTO_BYTES`; where none does, once more at
+ * `ORDER_PHOTO_AGAIN` of the size. The byte bound is an estimate: it is measured by choosing real screenshots in the
+ * order form and reading each request's `content-length` to the photo store. */
+export const MAX_ORDER_PHOTO_BYTES = 600 * 1024;
+export const ORDER_PHOTO_SHORT = 1080;
+export const ORDER_PHOTO_LONG = 4096;
+export const ORDER_PHOTO_QUALITIES = [0.8, 0.7, 0.6, 0.5] as const;
+export const ORDER_PHOTO_AGAIN = 0.8;
+
+/** The pixels a picture of `width` by `height` is kept at, at `part` of the rule's size; never made larger. */
+export function orderPhotoSize(width: number, height: number, part = 1) {
+  const scale =
+    part *
+    Math.min(
+      1,
+      ORDER_PHOTO_SHORT / Math.min(width, height),
+      ORDER_PHOTO_LONG / Math.max(width, height),
+    );
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+/** A JPEG, PNG or WebP data URL of at most `MAX_ORDER_PHOTO_BYTES`. */
+export function orderPhotoIsValid(photo: string) {
+  const image = imageDataUrl(photo);
+  return image !== null && PHOTO_TYPES.includes(image.type) && image.bytes <= MAX_ORDER_PHOTO_BYTES;
+}
 
 /** A JPEG, PNG or WebP data URL of at most `MAX_PHOTO_BYTES`. */
 export function photoIsValid(photo: string) {
@@ -39,7 +69,10 @@ export function proofIsValid(photo: string) {
 
 /** The forms a photo's record has had (`schema-forms.ts`, `kinds.ts`). */
 export const PHOTO_RECORD_KIND: RecordKind = {
-  forms: [{ version: '20261219-1004-6d2b', migrate: null }],
+  forms: [
+    { version: '20261219-1004-6d2b', migrate: null },
+    { version: '20261230-0940-afed', migrate: null },
+  ],
 };
 
 /** How a photo came to be: `camera` the app's own camera, `file` the file input (the phone's own camera app
@@ -129,16 +162,20 @@ export function photoLinkOf(link: z.infer<typeof storedDeliveryPhotoLinkSchema>)
   return 'photos' in link ? link.photos : [link];
 }
 
-/** A photo's own record: which delivery it is of, the object's key, its type and exact length, who took it
+/** A photo's own record: which delivery or order it is of, the object's key, its type and exact length, who took it
  * (as it was at the time) and when (`takenAt` the phone's clock, `receivedAt` the back end's), how it was made
- * and where (or why not): the place is kept and shown to no one. */
+ * and where (or why not): the place is kept and shown to no one. An order's photo is `pending` from its ask until the
+ * page says it arrived; a delivery's says so in its link. */
 export const photoRecordSchema = z.strictObject({
   id: idSchema,
   kind: photoKindSchema,
-  of: z.strictObject({ kind: z.literal('deliveries'), id: filedIdSchema('deliveries') }),
+  of: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('deliveries'), id: filedIdSchema('deliveries') }),
+    z.strictObject({ kind: z.literal('orders'), id: filedIdSchema('orders') }),
+  ]),
   key: z.string().min(1).max(200),
   type: z.enum(PHOTO_MIME_TYPES),
-  bytes: z.int().min(1).max(MAX_PROOF_BYTES),
+  bytes: z.int().min(1).max(MAX_ORDER_PHOTO_BYTES),
   by: closerSchema,
   takenAt: z.int().min(0),
   receivedAt: z.int().min(0),
@@ -146,11 +183,28 @@ export const photoRecordSchema = z.strictObject({
   place: photoPlaceSchema.optional(),
   placeWords: placeWordsSchema.optional(),
   placeMissing: placeMissingSchema.optional(),
+  pending: z.literal(true).optional(),
   schemaVersion: schemaVersionSchema.optional(),
 });
 export type PhotoRecord = z.infer<typeof photoRecordSchema>;
 /** A photo's record as it is read from the store: migrated, then read loosely. */
 export const storedPhotoRecordSchema = storedRecordOf(PHOTO_RECORD_KIND, photoRecordSchema);
+
+/** Asking where one photo of an order's message may be sent: the id the order names, the picture's type and exact
+ * length in bytes. */
+export const orderPhotoAddressRequestSchema = z.strictObject({
+  id: idSchema,
+  type: z.enum(PHOTO_MIME_TYPES),
+  bytes: z.int().min(1).max(MAX_ORDER_PHOTO_BYTES),
+});
+export type OrderPhotoAddressRequest = z.infer<typeof orderPhotoAddressRequestSchema>;
+
+/** The photos of an order's or a note's message that arrived, each with an address to read it from, which lives five
+ * minutes: in the order the message names them. */
+export const messagePhotosReplySchema = z.strictObject({
+  photos: z.array(z.strictObject({ id: idSchema, url: z.url() })).max(MESSAGE_PHOTOS_MAX),
+});
+export type MessagePhotosReply = z.infer<typeof messagePhotosReplySchema>;
 
 /** An address for one picture, to send it to or to read it from: it lives five minutes. It is an
  * address, never the picture. */

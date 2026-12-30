@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { named } from '../../../tests/choose';
 import { changeCopy, openApp, type Spied } from '../../../tests/open';
-import { pickRow, pressBox } from '../../../tests/pickSheet';
+import { dayPills, pickRow, pressBox } from '../../../tests/pickSheet';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -141,7 +141,7 @@ describe('the window that gives an order on a phone, with one person who can del
     expect(document.activeElement).not.toBe(await press());
   });
 
-  it('the day cleared: the focus stays in the day and the list of drivers stays shut', async () => {
+  it('the day, which must be given, is not emptied by its pill, and the focus stays in the day with the list of drivers shut', async () => {
     atWidth('phone');
     openApp(`/orders/${draft.id}`, {
       as: LAN,
@@ -152,14 +152,16 @@ describe('the window that gives an order on a phone, with one person who can del
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(nothingFocused()).toBe(true);
-    // the day box's cross empties it, with no sheet of days
-    await user.click(dialog.getByRole('button', { name: words.fields.dayClear }));
+    const day = await dayPills(words.orders.sendDay);
+    expect(dialog.queryByRole('button', { name: words.fields.dayClear })).toBeNull();
+    const today = day.getByRole('button', { name: words.fields.presetToday });
+    await user.click(today);
+    await user.click(today);
 
-    await waitFor(() =>
-      expect(
-        dialog.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('disabled'),
-      ).toBe(true),
-    );
+    expect(day.filled()).toBe(words.fields.presetToday);
+    expect(
+      dialog.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('disabled'),
+    ).toBe(false);
     expect(document.activeElement).not.toBe(await press());
     sheetShut();
   });

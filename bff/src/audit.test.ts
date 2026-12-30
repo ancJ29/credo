@@ -127,3 +127,19 @@ describe('The entries a call writes beside its own', () => {
     });
   });
 });
+
+describe('A customer’s words are in no log', () => {
+  it('leaves the text of a message off what every entry holds, the ids of its pictures staying', () => {
+    const request = requestFor();
+    const entry = declare(request, { actorId: 'root', by: 'root' });
+    const order = { id: 'o1', message: { text: 'địa chỉ nhà tôi', photos: ['p1'] } };
+
+    entry.saved(order, order);
+    entry.beside([{ id: 'd1', before: order, after: order, action: 'order.save' }]);
+    entry.many([{ id: 'o2', before: null, after: order, action: 'order.save' }]);
+
+    const logged = JSON.stringify(request.audit);
+    expect(logged).not.toContain('địa chỉ nhà tôi');
+    expect(logged).toContain('p1');
+  });
+});

@@ -28,6 +28,12 @@
 # A BRANCH'S TIP UNREAD reads as not at the commit, so the push is made. Where git then answers that everything was up to
 # date, it moved nothing and starts no run, so the runs that are there are read, either item. Read so, and not refused: git's
 # answer is certain, while a failed read of gh's cannot be told from a branch that is not there yet without reading its words.
+# A SECOND TRY is said: each run is read with its `attempt`, and a verdict's line of a run above 1 ends in `, try <n>`.
+# THE MOVED SCREENS: after a green whole walk, the walk's join.log (each walk's comparison of full-1 to the bases) and the bases'
+# removed.txt are read into <CAND_OUT>/moved.txt, a line a screen (walk, screen, pictures, the largest count of pixels or
+# `size`, moved, new or removed, a tab between), and the result `moved`, one line: how many screens and pictures, and each
+# screen's name, or `none`; `not read` where the walk is not green or whole, or the file lacks those comparisons. It changes no
+# colour and no `lands`.
 # `Walk-only:` lines in the commit's message make it a part: the walk alone, `ci` not started, never a verdict to land.
 # THE PICTURES: after the verdict is written, a green whole walk's changed and new base pictures (the artifact walk-pictures)
 # are downloaded into <CAND_OUT>/walk-bases beside the sums: 15 minutes at most, a line every CAND_TICK seconds, never judged
@@ -327,7 +333,7 @@ wait_runs() {
       [ -n "$id" ] || continue
       run_ended $wf && continue
       [ "$fails" -lt 5 ] || continue
-      if bounded 60 gh run view -R "$SLUG" "$id" --json status,conclusion,jobs >"$TMPD/$wf.tmp" 2>>"$TMPD/gh.err" &&
+      if bounded 60 gh run view -R "$SLUG" "$id" --json status,conclusion,attempt,jobs >"$TMPD/$wf.tmp" 2>>"$TMPD/gh.err" &&
         jq -e .status "$TMPD/$wf.tmp" >/dev/null 2>&1; then
         mv "$TMPD/$wf.tmp" "$TMPD/$wf.view"
         fails=0
@@ -362,7 +368,7 @@ fetch() {
 
 save_run() { # <workflow> <id>
   local wf=$1 id=$2
-  bounded 60 gh run view -R "$SLUG" "$id" --json databaseId,headSha,headBranch,status,conclusion,createdAt,startedAt,updatedAt,url,jobs \
+  bounded 60 gh run view -R "$SLUG" "$id" --json databaseId,headSha,headBranch,status,conclusion,attempt,createdAt,startedAt,updatedAt,url,jobs \
     >"$CAND_OUT/$wf-jobs.json" 2>>"$TMPD/gh.err" || rm -f "$CAND_OUT/$wf-jobs.json"
   if run_ended "$wf" && [ "$(jq -r .conclusion "$TMPD/$wf.view")" != success ]; then
     say "== the failed steps' log of $wf: downloading ($(date '+%H:%M:%S'), at most 5 minutes)"
@@ -387,7 +393,7 @@ save() {
 # judge <workflow> <id>: sets R_TEXT (the verdict's line), R_RED (red jobs) and R_OK (yes only for a run that ended success,
 # read whole, for this commit, with every job a success and at least one step run)
 judge() {
-  local wf=$1 id=$2 f=$CAND_OUT/$1-jobs.json conc mins steps
+  local wf=$1 id=$2 f=$CAND_OUT/$1-jobs.json conc mins steps try
   R_OK=no R_RED='' R_CONC=''
   if [ -z "$id" ]; then R_TEXT="never listed"; return 0; fi
   if ! run_ended "$wf"; then R_TEXT="run $id, not ended or unread"; return 0; fi
@@ -397,11 +403,68 @@ judge() {
   mins=$(jq -r '[.jobs[] | select((.startedAt // "") != "" and (.startedAt | startswith("0001") | not)) | .startedAt | fromdate] as $s | [.jobs[] | select((.completedAt // "") != "" and (.completedAt | startswith("0001") | not)) | .completedAt | fromdate] as $e | if ($s | length) > 0 and ($e | length) > 0 then ((($e | max) - ($s | min)) / 60 * 10 | round / 10 | tostring) else "?" end' "$f" 2>/dev/null)
   steps=$(jq '[.jobs[].steps // [] | length] | add // 0' "$f" 2>/dev/null)
   R_RED=$(jq -r '[.jobs[] | select(.conclusion != "success") | .name] | join(", ")' "$f" 2>/dev/null)
+  try=$(jq -r '.attempt // 1' "$f" 2>/dev/null)
   R_TEXT="run $id, $conc, ${mins:-?} min"
+  [ "${try:-1}" -le 1 ] 2>/dev/null || R_TEXT="$R_TEXT, try $try"
   if [ "$(jq -r .headSha "$f")" != "$SHA" ]; then R_TEXT="run $id is not of this commit"; return 0; fi
   if [ "${steps:-0}" = 0 ]; then R_TEXT="$R_TEXT, GitHub ran no step"; return 0; fi
   [ "$conc" = success ] && [ -z "$R_RED" ] && R_OK=yes
   return 0
+}
+
+# moved_screens: the header's "THE MOVED SCREENS": writes <CAND_OUT>/moved.txt and sets MOVED
+MOVED='not read'
+moved_screens() {
+  local log=$CAND_OUT/walk-verdict/join.log gone=$CAND_OUT/walk-bases/removed.txt to=$CAND_OUT/moved.txt
+  MOVED='not read'
+  grep -q '^-- compare full-1 to the bases: ' "$log" 2>/dev/null || return 0
+  [ -f "$gone" ] || gone=/dev/null
+  awk -v gone="$gone" '
+    function screen(p) { sub(/-(en|vi)-[0-9]+(-[^\/]*)?\.png$/, "", p); return p }
+    function add(w, s, state, px,   k) {
+      k = w "\t" s "\t" state
+      if (!(k in count)) order[++keys] = k
+      count[k]++
+      if (px == "size") big[k] = "size"
+      else if (px + 0 > most[k] + 0) most[k] = px
+    }
+    FILENAME == gone {
+      if ($0 !~ /^[A-Za-z0-9._\/-]+\.png$/) next
+      w = $0; sub(/\.spec\.ts-snapshots\/.*$/, "", w); sub(/^.*\//, "", w)
+      p = $0; sub(/^.*\//, "", p)
+      add(w, screen(p), "removed", "")
+      next
+    }
+    /^-- / || /^== / { walk = "" }
+    /^-- compare full-1 to the bases: / { walk = $0; sub(/^-- compare full-1 to the bases: /, "", walk); sub(/ .*$/, "", walk); next }
+    walk != "" && /^  (moved|new) [A-Za-z0-9._-]+\.png(:| |$)/ {
+      p = $2; sub(/:$/, "", p)
+      px = ""
+      if ($0 ~ /\.png: size /) px = "size"
+      else if (match($0, /\.png: [0-9]+ px/)) px = substr($0, RSTART + 6, RLENGTH - 9)
+      add(walk, screen(p), $1, px)
+    }
+    END {
+      for (i = 1; i <= keys; i++) {
+        k = order[i]
+        print k "\t" count[k] "\t" (k in big ? "size" : (most[k] != "" ? most[k] " px" : "-"))
+      }
+    }
+  ' "$log" "$gone" | awk -F'\t' -v OFS='\t' '{ print $1, $2, $4, $5, $3 }' >"$to" || return 0
+  MOVED=$(awk -F'\t' '
+    {
+      pictures += $3
+      name = $2 ($5 == "moved" ? "" : " (" $5 ")")
+      if (!(($1, $2) in seen)) screens++
+      seen[$1, $2] = 1
+      if (!(name in named)) names = names (names == "" ? "" : ", ") name
+      named[name] = 1
+    }
+    END {
+      if (!NR) print "none"
+      else printf "%d screens, %d pictures against the kept ones: %s\n", screens, pictures, names
+    }
+  ' "$to")
 }
 
 # search_saved <file>...: says how many lines of what was saved match a key shape
@@ -438,6 +501,8 @@ verdict() {
   if [ "$walk_ok" = yes ] && [ ! -f "$CAND_OUT/walk-verdict/join.log" ]; then
     why="$why${why:+; }the walk's verdict artifact could not be read"
   fi
+  [ "$walk_ok" != yes ] || [ "$PART" != no ] || moved_screens
+  result moved "$MOVED"
   if [ "$walk_ok" = yes ] && [ "$PART" = no ]; then
     if [ ! -f "$CAND_OUT/walk-bases/bases.sha256" ]; then
       why="$why${why:+; }the walk's bases could not be read"

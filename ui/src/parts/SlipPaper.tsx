@@ -6,6 +6,10 @@ import type { SlipShop } from '../page';
 import type { Slip } from '../slip';
 import classes from './SlipPaper.module.css';
 
+/** The empty ruled rows the paper of a note with no lines leaves to be written by hand: under the customer's words, and
+ * with none. */
+const BLANK_ROWS = { words: 6, none: 8 };
+
 /** The paper slips that go with the goods, one to a page, in the company's language: the shop, the note, who it goes to, what is in the parcel and two places to sign. Hidden on the screen; the press that draws it prints it (`useSlips`). */
 export function SlipPaper({
   shop,
@@ -62,6 +66,9 @@ export function SlipPaper({
               </div>
             )}
           </div>
+          {slip.lines.length === 0 && slip.message !== undefined && (
+            <div className={classes.message}>{slip.message}</div>
+          )}
           <table className={classes.lines}>
             {/* comes again on each page (not in Safari), so a second page says whose it is */}
             <thead>
@@ -78,6 +85,17 @@ export function SlipPaper({
               </tr>
             </thead>
             <tbody>
+              {slip.lines.length === 0 &&
+                Array.from(
+                  { length: slip.message === undefined ? BLANK_ROWS.none : BLANK_ROWS.words },
+                  (_, at) => (
+                    <tr key={at} className={classes.blank}>
+                      <td className={classes.at}>{at + 1}</td>
+                      <td />
+                      <td />
+                    </tr>
+                  ),
+                )}
               {slip.lines.map((line, at) => (
                 <tr key={at}>
                   <td className={classes.at}>{at + 1}</td>
@@ -104,24 +122,27 @@ export function SlipPaper({
           {/* The total and the places to sign never part; the note's number stands with them, so a page that
               holds them alone still says which slip it is. */}
           <div className={classes.end}>
-            <div className={classes.total}>
-              <div>
-                {`${t('slip.total')} · `}
-                <span className={classes.whole}>{slip.number}</span>
-              </div>
-              <div className={classes.sums}>
+            {/* with no lines there is nothing to add up */}
+            {slip.lines.length > 0 && (
+              <div className={classes.total}>
                 <div>
-                  {slip.totals.map((total) => (
-                    <span key={total} className={classes.unit}>
-                      {total}
-                    </span>
-                  ))}
+                  {`${t('slip.total')} · `}
+                  <span className={classes.whole}>{slip.number}</span>
                 </div>
-                {slip.priced && slip.total !== undefined && (
-                  <div className={classes.whole}>{money(slip.total)}</div>
-                )}
+                <div className={classes.sums}>
+                  <div>
+                    {slip.totals.map((total) => (
+                      <span key={total} className={classes.unit}>
+                        {total}
+                      </span>
+                    ))}
+                  </div>
+                  {slip.priced && slip.total !== undefined && (
+                    <div className={classes.whole}>{money(slip.total)}</div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
             {slip.collect !== undefined && (
               <div className={classes.collect}>
                 {said(

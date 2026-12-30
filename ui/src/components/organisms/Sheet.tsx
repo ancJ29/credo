@@ -20,9 +20,11 @@ import classes from './Sheet.module.css';
 // One act of the sheet’s row: its words and icon, and what it does or the address it follows.
 export type SheetAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };
 
-// A section of the sheet: its title, and its fields, each a label over its value with a mark where it has one, or in place of them a body (an address, a note, goods): plain words are drawn in the text style, any other body (blocks such as a list of goods, which a paragraph cannot hold) as it is given. A field with no value is not drawn, nor a section left with nothing.
+// A section of the sheet: its title, with a mark beside it where one is given (`flag`), and its fields, each a label over its value with a mark where it has one, or in place of them a body (an address, a note, goods): plain words are drawn in the text style, any other body (blocks such as a list of goods, which a paragraph cannot hold) as it is given. A field with no value is not drawn, nor a section left with nothing.
 export type SheetSection = {
   title: string;
+  /** A mark beside the title. */
+  flag?: ReactNode;
   fields?: {
     label: string;
     value?: ReactNode;
@@ -83,9 +85,9 @@ export function Sheet({
     const back = before.current;
     if (back) setTimeout(() => back.isConnected && back.focus());
   };
-  const drawn = sections.flatMap(({ title: heading, fields = [], body, words }) => {
+  const drawn = sections.flatMap(({ title: heading, flag, fields = [], body, words }) => {
     const held = fields.filter(({ value }) => value !== undefined && value !== '');
-    return body || held.length > 0 ? [{ heading, held, body, words }] : [];
+    return body || held.length > 0 ? [{ heading, flag, held, body, words }] : [];
   });
   return (
     <>
@@ -151,11 +153,20 @@ export function Sheet({
                   ))}
                 </Group>
               )}
-              {drawn.map(({ heading, held, body, words }) => (
+              {drawn.map(({ heading, flag, held, body, words }) => (
                 <Stack key={heading} gap={SPACING.sm}>
-                  <Title order={3} {...TYPE.sectionLabel} tt="none" lts={0}>
-                    {heading}
-                  </Title>
+                  {flag === undefined ? (
+                    <Title order={3} {...TYPE.sectionLabel} tt="none" lts={0}>
+                      {heading}
+                    </Title>
+                  ) : (
+                    <Group gap="xs">
+                      <Title order={3} {...TYPE.sectionLabel} tt="none" lts={0}>
+                        {heading}
+                      </Title>
+                      {flag}
+                    </Group>
+                  )}
                   {body ? (
                     typeof body === 'string' || words ? (
                       <Text

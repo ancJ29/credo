@@ -67,8 +67,11 @@ export function useDeliveryQuick(
     prices = true,
     collects = true,
     user,
+    page,
     fields,
   }: {
+    /** For the photos of a note's message; left out, none are drawn. */
+    page?: PageProps;
     /** Who reads: the view's names are links for whoever may open them. */
     user?: PageProps['user'];
     /** The own fields a note reads (`useNoteFields`). */
@@ -86,6 +89,7 @@ export function useDeliveryQuick(
   const { shown, open, close } = useQuick(requests, ({ id }) => id);
   const sheet = shown && (
     <DeliverySheet
+      page={page}
       user={user}
       fields={fields}
       own={own}

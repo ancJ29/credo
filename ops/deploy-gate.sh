@@ -7,7 +7,10 @@
 # (ops/lib.sh); a commit main on GitHub does not hold; a commit on which ci is not green. An answer it cannot read is a
 # refusal. ci is read on this very commit, from a push or a press alone (a pull request's run tests a merge, not the
 # commit): a red or timed-out run refuses; else one success passes; else it waits, 30 minutes at most. No run listed after
-# 3 minutes refuses. A call to GitHub that fails is made up to 3 times, a tick apart, before it refuses. DEPLOY_GATE_TICK, DEPLOY_GATE_NONE_S and DEPLOY_GATE_LIMIT_S (seconds) are the tests'.
+# 3 minutes refuses. Where the commit has one parent and differs from it by walk/pictures.sha256 alone (modified), and its
+# own ci has ended neither red nor green, a parent on which ci is green passes it too. A call to GitHub that fails is made
+# up to 3 times, a tick apart, before it refuses. DEPLOY_GATE_TICK, DEPLOY_GATE_NONE_S and DEPLOY_GATE_LIMIT_S (seconds)
+# are the tests'.
 set -euo pipefail
 
 # shellcheck source=lib.sh
@@ -52,9 +55,9 @@ case $status in
 esac
 echo "ok   main holds $sha"
 
-# runs_say <the answer>: red, green, wait or none, over ci's runs of this commit; anything else when it cannot be read
+# runs_say <the answer> <commit>: red, green, wait or none, over ci's runs of that commit; anything else when it cannot be read
 runs_say() {
-  jq -r --arg sha "$sha" '
+  jq -r --arg sha "$2" '
     if (.total_count | type) != "number" or (.workflow_runs | type) != "array" or .total_count > (.workflow_runs | length)
     then "unread"
     else [.workflow_runs[] | select(.head_sha == $sha and (.event == "push" or .event == "workflow_dispatch"))] as $r
@@ -65,26 +68,45 @@ runs_say() {
     end' <<<"$1" 2>/dev/null || echo unread
 }
 
+# parent: set only where the commit has one parent and GitHub's list of its files is the pictures' list alone, modified.
+# An answer that is not that, or that cannot be read, leaves it empty and refuses nothing.
+parent=''
+if body=$(asked "repos/$repo/commits/$sha"); then
+  parent=$(jq -r '
+    .
+    | select((.parents | length) == 1)
+    | select((.files | length) == 1)
+    | select(.files[0].filename == "walk/pictures.sha256")
+    | select(.files[0].status == "modified")
+    | .parents[0].sha' <<<"$body" 2>/dev/null) || parent=''
+fi
+[[ $parent =~ ^[0-9a-f]{40}$ ]] || parent=''
+[ -n "$parent" ] || echo "note: $sha does not read as one parent and walk/pictures.sha256 alone modified: its own ci alone counts"
+
+green=$sha
 started=$SECONDS
 end=$(($(date +%s) + limit_s))
 echo "ci on $sha is waited for at most $((limit_s / 60)) minutes, until $(date -d "@$end" '+%H:%M:%S %Z' 2>/dev/null || date -r "$end" '+%H:%M:%S %Z')"
 while :; do
   body=$(asked "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100") || die "GitHub did not answer with ci's runs of $sha"
-  say=$(runs_say "$body")
+  say=$(runs_say "$body" "$sha")
   case $say in
     green) break ;;
     red) die "ci is red on $sha: a red commit is not deployed; fix forward" ;;
-    wait) ;;
-    none)
-      [ $((SECONDS - started)) -lt "$none_s" ] || die "no run of ci is listed for $sha: press ci on main, then deploy on deploy/$name"
-      ;;
+    wait | none) ;;
     *) die "ci's runs of $sha could not be read from GitHub's answer" ;;
   esac
+  if [ -n "$parent" ] && runs=$(asked "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$parent&per_page=100") &&
+    [ "$(runs_say "$runs" "$parent")" = green ]; then
+    green="$parent, and $sha differs from it by walk/pictures.sha256 alone; its own ci goes on beside the deploy"
+    break
+  fi
+  [ "$say" != none ] || [ $((SECONDS - started)) -lt "$none_s" ] || die "no run of ci is listed for $sha: press ci on main, then deploy on deploy/$name"
   [ $((SECONDS - started)) -lt "$limit_s" ] || die "ci is not green on $sha after $((limit_s / 60)) minutes: press deploy on deploy/$name once it is"
   echo "waiting for ci on ${sha:0:7}: $([ "$say" = none ] && echo "no run listed yet" || echo "not ended green yet") ($(date '+%H:%M:%S'))"
   sleep "$tick"
 done
-echo "ok   ci is green on $sha"
+echo "ok   ci is green on $green"
 
 printf 'env=%s\nregion=%s\n' "$name" "$region" >>"$GITHUB_OUTPUT"
 echo "ok   deploying to $name in $region"

@@ -1,0 +1,7 @@
+/* A fieldset for what it closes alone: it draws nothing of its own. */
+.hold {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

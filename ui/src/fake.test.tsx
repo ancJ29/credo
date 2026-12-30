@@ -71,6 +71,7 @@ import {
   signInMethodsReplySchema,
   passkeyListReplySchema,
   photoAddressReplySchema,
+  messagePhotosReplySchema,
   deliveryPhotoReplySchema,
   photoAddressRequestOf,
   photoReplySchema,
@@ -614,6 +615,59 @@ describe('the fake Api', () => {
     });
     parses('deliver', savedDeliverySchema, delivered0.kind === 'done' ? delivered0.doc : null);
     parses('getDeliveryPhoto', deliveryPhotoReplySchema, await mine.getDeliveryPhoto(toDeliver.id));
+    // an order by what the customer sent, its photos asked, sent and read
+    const telling = fake('', { client: 'fake.session' });
+    const { config: told, version: toldAt } = await telling.getConfig();
+    await telling.saveConfig({ ...told, orderByMessage: true }, toldAt);
+    const [shot, unsent] = [newId(), newId()];
+    const bare = (id: string, photos: string[]) => ({
+      id,
+      customerId: DEMO_CUSTOMERS[0].id,
+      lines: [],
+      noLines: true as const,
+      message: { photos },
+      extra: {},
+    });
+    const pictured = newFiledId('orders', DEMO_TODAY, newId());
+    const madePictured = await telling.createOrder(bare(pictured, [shot]));
+    const other = newFiledId('orders', DEMO_TODAY, newId());
+    const madeOther = await telling.createOrder(bare(other, [shot, unsent]));
+    if (madePictured.kind !== 'done' || madeOther.kind !== 'done') throw new Error('not made');
+    const ask = { type: 'image/jpeg' as const, bytes: 10 };
+    const given = await telling.askOrderPhotoAddress(pictured, { id: shot, ...ask });
+    const address1 = given.kind === 'address' ? given.url : '';
+    parses('askOrderPhotoAddress', photoAddressReplySchema, { url: address1 });
+    expect(await status(telling.confirmOrder(pictured, { version: madePictured.doc.v }))).toBe(400);
+    expect(await status(telling.putPhoto(address1, 'no picture'))).toBe(400);
+    expect(await status(telling.putPhoto(`${address1}x`, DEMO_WALK_PROOF))).toBe(403);
+    await telling.putPhoto(address1, DEMO_WALK_PROOF);
+    expect((await telling.getOrderPhotos(pictured)).photos).toEqual([]);
+    await telling.orderPhotoSent(pictured, { id: shot });
+    checked['orderPhotoSent'] = true;
+    expect(await telling.askOrderPhotoAddress(pictured, { id: shot, ...ask })).toEqual({
+      kind: 'arrived',
+    });
+    expect(await status(telling.askOrderPhotoAddress(other, { id: shot, ...ask }))).toBe(404);
+    expect(await status(telling.orderPhotoSent(other, { id: shot }))).toBe(404);
+    expect(await status(telling.orderPhotoSent(other, { id: unsent }))).toBe(400);
+    expect(await status(telling.askOrderPhotoAddress(other, { id: newId(), ...ask }))).toBe(400);
+    expect(await status(telling.askOrderPhotoAddress(other, { id: 'x', ...ask }))).toBe(400);
+    parses('getOrderPhotos', messagePhotosReplySchema, await telling.getOrderPhotos(pictured));
+    expect((await telling.getOrderPhotos(other)).photos).toEqual([]);
+    expect((await telling.getOrderPhotos(DEMO_ORDERS[0].id)).photos).toEqual([]);
+    const confirmedPictured = await telling.confirmOrder(pictured, {
+      version: madePictured.doc.v,
+    });
+    if (confirmedPictured.kind !== 'done') throw new Error('not confirmed');
+    const note = newFiledId('deliveries', DEMO_TODAY, newId());
+    await telling.sendOrder(pictured, {
+      id: note,
+      version: confirmedPictured.doc.v,
+      driverId: DEMO_DELIVERIES[0].driver.id,
+      day: DEMO_TODAY,
+    });
+    parses('getNotePhotos', messagePhotosReplySchema, await telling.getNotePhotos(note));
+    expect((await telling.getNotePhotos(toDeliver.id)).photos).toEqual([]);
     const settling = fake('', { client: 'fake.session' });
     const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
     const closing = await settling.closeDay(
@@ -982,6 +1036,10 @@ describe('the fake Api', () => {
         'putPhoto',
         'photoSent',
         'getDeliveryPhoto',
+        'askOrderPhotoAddress',
+        'orderPhotoSent',
+        'getOrderPhotos',
+        'getNotePhotos',
         'saveEmployee',
         'setPassword',
         'setEmail',

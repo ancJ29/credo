@@ -27,6 +27,7 @@ export type SlipNote = Pick<
   | 'extra'
   | 'total'
   | 'collect'
+  | 'message'
 > & { order: Pick<DeliveryRequest['order'], 'number' | 'extra'> };
 
 type SlipLine = {
@@ -49,6 +50,8 @@ export type Slip = {
   customer: { name: string; phone: string; address: string };
   fields: { key: string; label: string; value: string }[];
   lines: SlipLine[];
+  /** The customer's own words, on the paper of a note with no lines alone: they stand where the lines would. */
+  message?: string | undefined;
   /** The quantities added by unit, a text each, in the order the units first come. */
   totals: string[];
   /** Whether the money columns are drawn: the reader sees prices and a line holds one. */
@@ -103,6 +106,7 @@ export function slipOf(note: SlipNote, sight: SlipSight): Slip {
       quantity: counted(line.quantity, line.unit),
       ...(priced ? { price: line.price, amount: line.amount } : {}),
     })),
+    message: note.lines.length === 0 ? note.message?.text : undefined,
     totals: [...units].map(([unit, quantity]) => counted(quantity, unit)),
     priced,
     total: priced ? note.total : undefined,

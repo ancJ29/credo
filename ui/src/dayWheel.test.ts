@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { holds, opensOn, partOf, quickDays, spanOf, turned, within, yearsOf } from './dayWheel';
+import {
+  holds,
+  opensOn,
+  partOf,
+  quickDays,
+  spanOf,
+  turned,
+  within,
+  yearsOf,
+  dayPills,
+} from './dayWheel';
 
 const TODAY = '2026-12-28';
 
@@ -59,5 +69,27 @@ describe('the day wheels’ judge', () => {
     expect(keys('2026-12-01', TODAY)).toEqual(['today', 'yesterday']);
     expect(keys('2027-01-01')).toEqual([]);
     expect(quickDays({ min: '2026-12-01' }, TODAY)[1].day).toBe('2026-12-29');
+  });
+});
+
+describe('dayPills', () => {
+  const today = '2026-12-30';
+  const keys = (kind: 'ordered' | 'delivery', min?: string, value: string | null = null) =>
+    dayPills(kind, { min }, today, value);
+
+  it('names the near days of its kind that the bounds take', () => {
+    expect(keys('ordered').named.map(({ key }) => key)).toEqual(['today', 'yesterday']);
+    expect(keys('delivery').named.map(({ key }) => key)).toEqual(['tomorrow', 'today']);
+    expect(keys('delivery', '2026-12-31').named.map(({ key }) => key)).toEqual(['tomorrow']);
+    expect(dayPills('delivery', { max: today }, today, null).named).toEqual([
+      { key: 'today', day: today },
+    ]);
+  });
+
+  it('fills the day’s own pill, “other” for a day none names, none for no day', () => {
+    expect(keys('ordered', undefined, '2026-12-29').filled).toBe('yesterday');
+    expect(keys('delivery', undefined, '2027-01-04').filled).toBe('other');
+    expect(keys('delivery').filled).toBeNull();
+    expect(keys('delivery', undefined, '').filled).toBeNull();
   });
 });

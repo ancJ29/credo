@@ -38,7 +38,8 @@
   overflow-wrap: anywhere;
 }
 
-/* A line of a line's picks: the one look every screen gives it. */
+/* A line of a line's picks: what wraps hangs, as in `pickLines.module.css`, which only `parts/` may import. */
 .pickLine {
-  composes: line from './pickLines.module.css';
+  padding-inline-start: 1em;
+  text-indent: -1em;
 }

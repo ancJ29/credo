@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
-import { FRONT_DOOR_HEADER, ROUTES } from '@credo/shared';
+import { FRONT_DOOR_HEADER, type RecordKind, ROUTES } from '@credo/shared';
 import { type Channel, channelOf, type Check } from './screens';
 
 /** The two names the quick check's browser is told are the front: the screens' and the server's, one
@@ -16,36 +16,191 @@ export const APP_ORIGIN = `https://${SERVER_HOST}`;
 export const OLD_SERVER =
   'the environment runs a server from before the allowed addresses: deploy it first';
 
+/** The commit as the workflow's lines and refusals name it. */
+const short = (commit: string) => commit.slice(0, 9);
+
+/** A full commit id, the only form a server's page or a branch's tip is taken in. */
+const COMMIT = /^[0-9a-f]{40}$/;
+
+/** The commit the server's page says it was shipped from (`ops/app.sh` sends that file last), asked
+ * `TRIES` times; null where no try read one. */
+export async function servedCommit(
+  server: string,
+  get: (url: string) => Promise<Pick<Response, 'ok' | 'headers'>>,
+  pause: () => Promise<unknown>,
+) {
+  for (let tried = 1; tried <= TRIES; tried++) {
+    const answer = await get(`${server}/index.html`).catch(() => null);
+    const commit = answer?.ok ? answer.headers.get('x-amz-meta-commit') : null;
+    if (commit && COMMIT.test(commit)) return commit;
+    if (tried < TRIES) await pause();
+  }
+  return null;
+}
+const TRIES = 3;
+
 /** Which check a push of the channel takes: the line's own where it is `quick` and the server's
- * environment is known and its branch is on GitHub, else `look`, said in one line. */
+ * environment is known and its branch is on GitHub, else `look`, said in one line. For `quick`, the
+ * server must run that branch's tip: between a push of it and a green deploy nothing is published.
+ * `commit` is what the server runs, or the tip for a channel with no server (nothing is published). */
 export async function planOf(
-  { name, env, check }: Pick<Channel, 'name' | 'env' | 'check'>,
-  onGitHub: (env: string) => Promise<boolean>,
-): Promise<{ check: Check; env: string; said: string }> {
-  const look = (why: string) => ({ check: 'look' as const, env: '', said: `check: look (${why})` });
+  { name, env, check, server }: Pick<Channel, 'name' | 'env' | 'check' | 'server'>,
+  onGitHub: (env: string) => Promise<string | null>,
+  served: (server: string) => Promise<string | null>,
+): Promise<{ check: Check; env: string; commit: string; said: string; refused?: true }> {
+  const look = (why: string) => ({
+    check: 'look' as const,
+    env: '',
+    commit: '',
+    said: `check: look (${why})`,
+  });
   if (check !== 'quick') return look(`the channel ${name} takes it`);
   if (env === null) return look(`the channel ${name} names no environment`);
-  if (!(await onGitHub(env))) return look(`deploy/${env} is not on GitHub`);
-  return { check, env, said: `check: quick, against the server of deploy/${env}` };
+  const tip = await onGitHub(env);
+  if (tip === null) return look(`deploy/${env} is not on GitHub`);
+  const quick = {
+    check,
+    env,
+    commit: tip,
+    said: `check: quick, against the server of deploy/${env}`,
+  };
+  if (server === null) return quick;
+  const refused = (said: string) => ({
+    ...quick,
+    said: `refused: ${said}`,
+    refused: true as const,
+  });
+  const commit = await served(server);
+  if (commit === null)
+    return refused(
+      `${env}'s page did not say which commit it runs: publish again once ${server}/index.html answers`,
+    );
+  if (commit !== tip)
+    return refused(
+      `${env} serves ${short(commit)} and deploy/${env} is at ${short(tip)}: its deploy is under way or did not end green; publish at a new commit once it is green`,
+    );
+  return quick;
 }
 
-/** `screens-quick plan <channel> <ops/screens-channels>`: the check and its environment, for the
- * workflow's next steps. */
+/** `screens-quick plan <channel> <ops/screens-channels>`: the check, its environment and the commit
+ * its server runs, for the workflow's next steps. */
 export async function planCommand(
   [name, list, ...extra]: string[],
   io: {
     out: (line: string) => void;
     outputs: (lines: string) => Promise<void>;
-    onGitHub: (env: string) => Promise<boolean>;
+    onGitHub: (env: string) => Promise<string | null>;
+    served: (server: string) => Promise<string | null>;
   },
 ) {
   try {
     if (!name || !list || extra.length > 0)
       throw new Error('usage: screens-quick plan <channel> <ops/screens-channels>');
-    const plan = await planOf(channelOf(await readFile(list, 'utf8'), name), io.onGitHub);
-    await io.outputs(`check=${plan.check}\nenv=${plan.env}\n`);
+    const channel = channelOf(await readFile(list, 'utf8'), name);
+    const plan = await planOf(channel, io.onGitHub, io.served);
+    if (!plan.refused)
+      await io.outputs(`check=${plan.check}\nenv=${plan.env}\nserver_commit=${plan.commit}\n`);
     io.out(plan.said);
-    return 0;
+    return plan.refused ? 1 : 0;
+  } catch (error) {
+    io.out(`error: ${(error as Error).message}`);
+    return 1;
+  }
+}
+
+/** The forms of each kind of record, by the kind's name: their versions, oldest first. */
+export type Forms = Record<string, readonly string[]>;
+
+export const formsOf = (kinds: Record<string, RecordKind>): Forms =>
+  Object.fromEntries(
+    Object.entries(kinds).map(([name, { forms }]) => [name, forms.map((form) => form.version)]),
+  );
+
+/**
+ * Whether the page (`ours`) and the server (`theirs`) name the same newest form of every kind, the
+ * server's own rule (`isBehind`, shared/src/kinds.ts): any difference refuses a save. Null where they
+ * do, else which way they differ. A kind only one side knows counts for that side.
+ */
+export function formsApart(ours: Forms, theirs: Forms) {
+  const names = [...new Set([...Object.keys(ours), ...Object.keys(theirs)])];
+  const newest = (forms: Forms, name: string) => forms[name]?.at(-1);
+  const kinds = names.filter((name) => newest(ours, name) !== newest(theirs, name));
+  if (kinds.length === 0) return null;
+  /** `a` is ahead on a kind where it holds `b`'s newest beside its own, or `b` has no such kind. */
+  const ahead = (a: Forms, b: Forms) =>
+    kinds.every((name) => {
+      const other = newest(b, name);
+      return other === undefined ? name in a : (a[name]?.includes(other) ?? false);
+    });
+  const way = ahead(ours, theirs) ? 'newer' : ahead(theirs, ours) ? 'older' : 'apart';
+  return { way, kinds };
+}
+
+/** The one sentence of a page and a server out of step, with what to do. */
+export function formsRefusal(
+  { way, kinds }: NonNullable<ReturnType<typeof formsApart>>,
+  env: string,
+  commit: string,
+) {
+  const server = `${env}'s server (${short(commit)})`;
+  const holds = `publish a commit that holds ${short(commit)}`;
+  const named = kinds.join(', ');
+  if (way === 'newer')
+    return `refused: the screens hold newer forms of ${named} than ${server}: deploy the server first`;
+  if (way === 'older')
+    return `refused: the screens hold older forms of ${named} than ${server}: ${holds}`;
+  return `refused: the screens and ${server} hold forms of ${named} that do not know each other: ${holds}`;
+}
+
+/** The folders whose code a server runs. */
+export const SERVER_CODE = [
+  'bff/src',
+  'shared/src',
+  'services/c-storage',
+  'services/audit-backbone',
+];
+
+/**
+ * `screens-quick in-step <older checkout> <server commit>`, the environment's name in `SERVER_ENV`:
+ * the screens of this checkout against the code the server runs. Says whether the server code is the
+ * same, and fails where a save of the screens would be refused for its form.
+ */
+export async function inStepCommand(
+  [older, commit, ...extra]: string[],
+  io: {
+    out: (line: string) => void;
+    env: string | undefined;
+    ours: Forms;
+    theirs: (checkout: string) => Promise<Forms>;
+    head: (checkout: string) => Promise<string>;
+    /** Each of `SERVER_CODE` the checkout holds, with its git tree's id. */
+    trees: (checkout: string | null) => Promise<Record<string, string>>;
+  },
+) {
+  try {
+    if (!older || !commit || !COMMIT.test(commit) || !io.env || extra.length > 0)
+      throw new Error(
+        'usage: SERVER_ENV=<env> screens-quick in-step <older checkout> <server commit>',
+      );
+    const head = await io.head(older);
+    if (head !== commit)
+      throw new Error(
+        `the older checkout is at ${short(head)}, not at the server's ${short(commit)}`,
+      );
+    const theirs = await io.theirs(older);
+    const [mine, held] = [await io.trees(null), await io.trees(older)];
+    const other = SERVER_CODE.filter((path) => mine[path] !== held[path]);
+    io.out(
+      `server: ${io.env} runs ${short(commit)}, ${
+        other.length === 0
+          ? 'the same server code'
+          : `other server code (${other.join(', ')}): what is new there answers only once it is deployed`
+      }`,
+    );
+    const apart = formsApart(io.ours, theirs);
+    if (!apart) return 0;
+    io.out(formsRefusal(apart, io.env, commit));
+    return 1;
   } catch (error) {
     io.out(`error: ${(error as Error).message}`);
     return 1;

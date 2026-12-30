@@ -35,6 +35,7 @@ export function OrderFormLines({
   onProduct,
   onProductText,
   onNewProduct,
+  quantityHidden,
   quantityBox,
   quantityText,
   onQuantityText,
@@ -66,6 +67,8 @@ export function OrderFormLines({
   onProductText: (text: string) => void;
   /** The last row of the product's list, with what was typed. */
   onNewProduct: (typed: string) => void;
+  /** The quantity, its ready numbers and "Thêm" are not drawn. */
+  quantityHidden: boolean;
   quantityBox: RefObject<HTMLInputElement | null>;
   quantityText: string;
   onQuantityText: (text: string) => void;
@@ -167,6 +170,7 @@ export function OrderFormLines({
             />
           )
         }
+        quantityHidden={quantityHidden}
         inputRef={quantityBox}
         text={quantityText}
         onText={onQuantityText}

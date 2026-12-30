@@ -1,6 +1,6 @@
 import type { KeyValue } from './copies';
 import { pickCellsSchema, pointOf } from '@credo/shared';
-import { type HeldScope, queued, scopeKey } from './heldPhotos';
+import { type HeldScope, orderPhotos, queued, scopeKey, visitOf } from './heldPhotos';
 import type { OwnTexts } from './ownTexts';
 import type { FormBoxes } from './parts/orderFormState';
 
@@ -47,18 +47,17 @@ export type TypedDraft = Omit<TypedForm, 'at'>;
 /** A new order by its form's own id, or an edit by the order's. */
 export type TypedKey = { form: 'new' | 'order'; id: string };
 
-/** What one store holds beside its keys: the write waiting for each key (the latest alone), how often each person has
- * signed out, and the new orders just discarded, in memory alone, for "Nhập lại". */
+/** What one store holds beside its keys: the write waiting for each key (the latest alone), and the new orders just
+ * discarded, in memory alone, for "Nhập lại". */
 type Beside = {
   waiting: Map<string, string | null>;
-  signOuts: Map<string, number>;
   discarded: Map<string, TypedForm>;
 };
 const besides = new WeakMap<KeyValue, Beside>();
 function besideOf(kv: KeyValue) {
   let beside = besides.get(kv);
   if (!beside) {
-    beside = { waiting: new Map(), signOuts: new Map(), discarded: new Map() };
+    beside = { waiting: new Map(), discarded: new Map() };
     besides.set(kv, beside);
   }
   return beside;
@@ -78,6 +77,11 @@ const isPin = (one: unknown) =>
 const isBoxes = (one: unknown) =>
   isObject(one) &&
   areStrings(one, ['customerId', 'note', 'deliverOn']) &&
+  // both left out by a form that holds neither, one kept before they were stored too
+  (one['noLines'] === undefined || typeof one['noLines'] === 'boolean') &&
+  (one['message'] === undefined || typeof one['message'] === 'string') &&
+  (one['photos'] === undefined ||
+    (Array.isArray(one['photos']) && one['photos'].every((id) => typeof id === 'string'))) &&
   typeof one['walkInOn'] === 'boolean' &&
   (one['orderedOn'] === null || typeof one['orderedOn'] === 'string') &&
   areStrings(one['buyer'], ['name', 'phone', 'address', 'mapUrl']) &&
@@ -138,10 +142,11 @@ export function typedOrders(
 ) {
   const prefix = scopeKey(PREFIX, scope);
   const beside = besideOf(kv);
-  const born = beside.signOuts.get(prefix) ?? 0;
+  const visit = visitOf(kv, prefix);
+  const photos = orderPhotos(kv, scope, now);
   const keyOf = ({ form, id }: TypedKey) => `${prefix}${form}|${id}`;
   /** Whether this store's person has not signed out since it was made. */
-  const open = () => (beside.signOuts.get(prefix) ?? 0) === born && alive();
+  const open = () => visit.open() && alive();
   /** A change to one key: one that comes while a write is under way waits, the latest alone. */
   const put = (key: string, text: string | null) => {
     beside.waiting.set(key, text);
@@ -160,8 +165,12 @@ export function typedOrders(
   const stamped = (draft: TypedDraft): TypedForm => ({ ...draft, at: now() });
   return {
     read: (key: TypedKey) => queued(kv, () => typedAt(kv, keyOf(key), now()), undefined),
-    write: (key: TypedKey, draft: TypedDraft) =>
-      open() ? put(keyOf(key), JSON.stringify(stamped(draft))) : Promise.resolve(),
+    write: (key: TypedKey, draft: TypedDraft) => {
+      if (!open()) return Promise.resolve();
+      // the photos the form names live as long as it does
+      if (draft.boxes.photos) void photos.renew(draft.boxes.photos);
+      return put(keyOf(key), JSON.stringify(stamped(draft)));
+    },
     remove: (key: TypedKey) => put(keyOf(key), null),
     /** Every one of a kind, the last changed first. */
     list: (form: TypedKey['form']) =>
@@ -184,7 +193,7 @@ export function typedOrders(
     dismiss: (id: string) => void beside.discarded.delete(keyOf({ form: 'new', id })),
     /** A sign-out: this person's typed orders leave the device, and nothing more of this visit is written. */
     forget: () => {
-      beside.signOuts.set(prefix, (beside.signOuts.get(prefix) ?? 0) + 1);
+      visit.leave();
       for (const held of [beside.waiting, beside.discarded]) {
         for (const key of [...held.keys()]) if (key.startsWith(prefix)) held.delete(key);
       }

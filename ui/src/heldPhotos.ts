@@ -16,6 +16,17 @@ export type Held = {
 /** How long a photo never sent stays on the device. */
 export const HELD_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** A store that lasts as long as the page, for where the device keeps none. */
+export function memoryKeyValue(): KeyValue {
+  const kept = new Map<string, string>();
+  return {
+    get: (key) => Promise.resolve(kept.get(key)),
+    set: (key, value) => Promise.resolve(void kept.set(key, value)),
+    del: (key) => Promise.resolve(void kept.delete(key)),
+    keys: () => Promise.resolve([...kept.keys()]),
+  };
+}
+
 /** What every key of a held photo begins with. */
 const PREFIX = 'held';
 
@@ -25,6 +36,19 @@ export type HeldScope = { company: string; person: string };
 /** What a person's keys begin with under `prefix`: the company and the person, so that no other of either reads one. */
 export const scopeKey = (prefix: string, { company, person }: HeldScope) =>
   `${prefix}|${encodeURIComponent(company)}|${encodeURIComponent(person)}|`;
+
+/** How often each person has signed out of a store, by the prefix of their keys. */
+const signOuts = new WeakMap<KeyValue, Map<string, number>>();
+
+/** One person's visit to a store: `open` until they sign out, so that what is under way at a sign-out writes nothing
+ * after it; `leave` is the sign-out. */
+export function visitOf(kv: KeyValue, prefix: string) {
+  const counts = signOuts.get(kv) ?? new Map<string, number>();
+  signOuts.set(kv, counts);
+  const out = () => counts.get(prefix) ?? 0;
+  const born = out();
+  return { open: () => out() === born, leave: () => void counts.set(prefix, out() + 1) };
+}
 
 /** The writes of one store, one after another: each reads what the one before wrote. */
 const queues = new WeakMap<KeyValue, Promise<unknown>>();
@@ -110,13 +134,130 @@ export function heldPhotos(kv: KeyValue, scope: HeldScope, now: () => number = D
 }
 export type HeldPhotoStore = ReturnType<typeof heldPhotos>;
 
-/** At boot: the photos older than `HELD_MS` leave the device, whoever's they are. */
+/** How long a photo of what a customer sent stays on the device: as long as the order typed with it. */
+export const ORDER_HELD_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** What every key of such a photo begins with: one key a photo, by the id its order names. */
+const ORDER_PREFIX = 'held-order';
+
+/** The picture a key's text holds, while it is not too old; what does not read is none. */
+function pictureIn(text: string | undefined, now: number) {
+  if (text === undefined) return undefined;
+  try {
+    const { picture, at } = JSON.parse(text) as { picture?: unknown; at?: unknown };
+    return typeof picture === 'string' && typeof at === 'number' && at > now - ORDER_HELD_MS
+      ? picture
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What a store refused to write, by key, held as long as the app runs; and when each photo's days were last started. */
+type Aside = { unkept: Map<string, string>; renewed: Map<string, number> };
+const asides = new WeakMap<KeyValue, Aside>();
+function asideOf(kv: KeyValue) {
+  const aside: Aside = asides.get(kv) ?? {
+    unkept: new Map<string, string>(),
+    renewed: new Map<string, number>(),
+  };
+  asides.set(kv, aside);
+  return aside;
+}
+
+/** How often at most a kept form starts its photos' days anew: a form is kept at every key press. */
+const RENEW_MS = 60 * 1000;
+
+/** One person's photos of what customers sent, not yet sent with their order, kept on the device by the photo's id.
+ * One the device refuses to write is held for the page. Nothing is written once the person has signed out. */
+export function orderPhotos(kv: KeyValue, scope: HeldScope, now: () => number = Date.now) {
+  const prefix = scopeKey(ORDER_PREFIX, scope);
+  const visit = visitOf(kv, prefix);
+  const { unkept, renewed } = asideOf(kv);
+  const textAt = async (key: string) =>
+    unkept.get(key) ?? (await kv.get(key).catch(() => undefined));
+  const write = async (key: string, picture: string) => {
+    const at = now();
+    const text = JSON.stringify({ picture, at });
+    renewed.set(key, at);
+    try {
+      await kv.set(key, text);
+      unkept.delete(key);
+      return true;
+    } catch {
+      unkept.set(key, text);
+      return false;
+    }
+  };
+  return {
+    /** Whether the device kept it. */
+    put: (id: string, picture: string) =>
+      queued(kv, async () => visit.open() && (await write(prefix + id, picture)), false),
+    /** The form that names these photos is kept: their days start again. */
+    renew: (ids: readonly string[]) =>
+      queued(
+        kv,
+        async () => {
+          for (const id of ids) {
+            const key = prefix + id;
+            if (!visit.open() || now() - (renewed.get(key) ?? -Infinity) < RENEW_MS) continue;
+            const picture = pictureIn(await textAt(key), now());
+            if (picture !== undefined) await write(key, picture);
+          }
+        },
+        undefined,
+      ),
+    /** The pictures the device holds of these ids, by id. */
+    read: (ids: readonly string[]) =>
+      queued<Record<string, string>>(
+        kv,
+        async () => {
+          const found: Record<string, string> = {};
+          for (const id of ids) {
+            const picture = pictureIn(await textAt(prefix + id), now());
+            if (picture !== undefined) found[id] = picture;
+          }
+          return found;
+        },
+        {},
+      ),
+    remove: (id: string) =>
+      queued(
+        kv,
+        async () => {
+          unkept.delete(prefix + id);
+          await kv.del(prefix + id);
+        },
+        undefined,
+      ),
+    /** A sign-out: this person's pictures leave the device. */
+    forget: () => {
+      visit.leave();
+      return queued(
+        kv,
+        async () => {
+          for (const map of [unkept, renewed]) {
+            for (const key of [...map.keys()]) if (key.startsWith(prefix)) map.delete(key);
+          }
+          for (const key of await kv.keys()) if (key.startsWith(prefix)) await kv.del(key);
+        },
+        undefined,
+      );
+    },
+  };
+}
+export type OrderPhotoStore = ReturnType<typeof orderPhotos>;
+
+/** At boot: the photos older than `HELD_MS`, and the orders' older than `ORDER_HELD_MS`, leave the device, whoever's
+ * they are. */
 export function sweepHeld(kv: KeyValue, now: number) {
   return queued(
     kv,
     async () => {
       for (const key of await kv.keys()) {
         if (key.startsWith(`${PREFIX}|`)) await keep(kv, key, await heldAt(kv, key, now));
+        if (key.startsWith(`${ORDER_PREFIX}|`) && pictureIn(await kv.get(key), now) === undefined)
+          await kv.del(key);
       }
     },
     undefined,

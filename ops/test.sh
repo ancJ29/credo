@@ -2478,6 +2478,12 @@ DG_OUT=$(bash "$OPS_DIR/deploy-gate-test.sh" 2>&1) || rc=$?
 [ "$rc" = 0 ] || printf '%s\n' "$DG_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
 check "the deploy gate's own tests pass" 0 "$rc"
 
+echo "== the questions after a publish (ops/screens-asked.sh: the page is this build, and the server allows it; its own file, which also runs alone)"
+rc=0
+SA_OUT=$(bash "$OPS_DIR/screens-asked-test.sh" 2>&1) || rc=$?
+[ "$rc" = 0 ] || printf '%s\n' "$SA_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
+check "the tests of the questions after a publish pass" 0 "$rc"
+
 echo "== the workflows' deploy (deploy.yml on a branch deploy/<environment> only, behind its gate, never under act, one at a time, the account id masked; the app's gate and ship: rows 28 and 34)"
 WORKFLOW=$REPO_DIR/.github/workflows/ci.yml
 DEPLOY_WF=$REPO_DIR/.github/workflows/deploy.yml
@@ -3025,6 +3031,39 @@ sed 's|\(screens-look\.ts "$RUNNER_TEMP/site"\) "$RUNNER_TEMP/red"|\1 "$RUNNER_T
 refuses "  and a red written elsewhere" "elsewhere than the kept folder" screens_quick_guards "$WORK/sc-elsewhere.yml"
 sed 's/^    timeout-minutes: 10$/    timeout-minutes: 30/' "$SCREENS_WF" >"$WORK/sc-long.yml"
 refuses "  and a job with no hold on its minutes" "minutes are not held" screens_quick_guards "$WORK/sc-long.yml"
+# screens_step_guards <screens.yml>: the page and the server are compared before any browser, whenever the check is quick;
+# the job `asked` holds no environment and no secret and waits for the publish; the job beside the token runs no more
+# code than its five steps and two commands
+screens_step_guards() {
+  tojson "$1" >"$WORK/screens-step.json"
+  # shellcheck disable=SC2016 # jq's own variable and the workflow's literal text
+  must "$WORK/screens-step.json" "the in-step check does not stand before the browser for every quick check" \
+    '.jobs.build.steps as $s | [$s | to_entries[] | select((.value.run // "") | contains("screens-quick in-step"))] as $in | [$s | to_entries[] | select((.value.run // "") | contains("screens-quick.sh"))] as $br | ($in | length) == 1 and ($br | length) == 1 and $in[0].key < $br[0].key and $in[0].value.if == "${{ !env.ACT && steps.plan.outputs.check == '"'"'quick'"'"' }}"'
+  must "$WORK/screens-step.json" "the job asked holds an environment or a secret" \
+    '.jobs.asked | (has("environment") or has("secrets") or ([.. | strings | select(contains("secrets"))] != [])) | not'
+  must "$WORK/screens-step.json" "the job asked does not wait for the publish, or asks more than contents: read" \
+    '.jobs.asked.needs == ["build","publish"] and .jobs.asked.permissions == {"contents":"read"}'
+  must "$WORK/screens-step.json" "the publishing job's steps are not its five" \
+    '[.jobs.publish.steps[] | .name // (.uses | split("@")[0])] == ["Check out the Node version","Fetch the site","actions/setup-node","The Netlify CLI","Publish"]'
+  # shellcheck disable=SC2016 # the workflow's literal text
+  must "$WORK/screens-step.json" "the publishing job runs other commands than its two" \
+    '[.jobs.publish.steps[].run // empty] == ["npm install -g --ignore-scripts netlify-cli@27.33.0","netlify deploy --no-build --dir=site --alias=\"${GITHUB_REF_NAME#screens/}\" --site=\"$SITE\""]'
+}
+passes "screens.yml compares the page and the server before the browser, asks after the publish with no secret, and keeps the publishing job's steps" screens_step_guards "$SCREENS_WF"
+sed 's/screens-quick in-step/screens-quick in-stop/' "$SCREENS_WF" >"$WORK/sc-nostep.yml"
+refuses "  a workflow with no in-step check is refused" "before the browser" screens_step_guards "$WORK/sc-nostep.yml"
+awk '$0 == "      - name: The page and the server in step" {print; getline; print "        if: ${{ !env.ACT }}"; next} 1' "$SCREENS_WF" >"$WORK/sc-always.yml"
+refuses "  and one that compares on another condition" "before the browser" screens_step_guards "$WORK/sc-always.yml"
+awk '$0 == "  asked:" {print; print "    environment: screens-review"; next} 1' "$SCREENS_WF" >"$WORK/sc-asked-env.yml"
+refuses "  an environment on the asking job" "an environment or a secret" screens_step_guards "$WORK/sc-asked-env.yml"
+awk '$0 == "          SCRIPT: ${{ needs.build.outputs.script }}" {print; print "          KEY: ${{ secrets.NETLIFY_AUTH_TOKEN }}"; next} 1' "$SCREENS_WF" >"$WORK/sc-asked-secret.yml"
+refuses "  and a secret given to it" "an environment or a secret" screens_step_guards "$WORK/sc-asked-secret.yml"
+sed 's/^    needs: \[build, publish\]$/    needs: [build]/' "$SCREENS_WF" >"$WORK/sc-asked-early.yml"
+refuses "  and one that does not wait for the publish" "does not wait for the publish" screens_step_guards "$WORK/sc-asked-early.yml"
+awk '$0 == "      - name: Publish" {print "      - name: One more"; print "        run: echo"} 1' "$SCREENS_WF" >"$WORK/sc-more.yml"
+refuses "  a step more beside the token" "steps are not its five" screens_step_guards "$WORK/sc-more.yml"
+sed 's/netlify-cli@27\.33\.0$/netlify-cli@27.33.0 \&\& echo/' "$SCREENS_WF" >"$WORK/sc-run.yml"
+refuses "  and more code in a step beside it" "other commands than its two" screens_step_guards "$WORK/sc-run.yml"
 echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there), deploy/**'s and screens/**'s"
 # candidate_walk_guard <walk.yml>: its pushes and permissions; one environment, `pictures`, on the last job (verdict) alone;
 # the pictures' three secrets, in the env of that job's fetch and send steps alone, comment lines aside; and the fetch before

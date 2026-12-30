@@ -39,6 +39,7 @@ const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\
 vi.mock('../../photo', () => ({
   shrinkToPhoto: vi.fn(),
   shrinkToProof: vi.fn(),
+  shrinkToOrderPhoto: vi.fn(),
   openCamera: vi.fn(),
   readPlace: vi.fn(),
 }));
