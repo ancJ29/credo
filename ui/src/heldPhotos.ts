@@ -157,7 +157,10 @@ function pictureIn(text: string | undefined, now: number) {
 type Aside = { unkept: Map<string, string>; renewed: Map<string, number> };
 const asides = new WeakMap<KeyValue, Aside>();
 function asideOf(kv: KeyValue) {
-  const aside = asides.get(kv) ?? { unkept: new Map(), renewed: new Map() };
+  const aside: Aside = asides.get(kv) ?? {
+    unkept: new Map<string, string>(),
+    renewed: new Map<string, number>(),
+  };
   asides.set(kv, aside);
   return aside;
 }

@@ -9,7 +9,6 @@ import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { CAMERA_QUERY, ICON_SIZES, TYPE } from '../design-system/tokens';
-import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { hasWords, picturesOf, wordsWin } from './clipboard';

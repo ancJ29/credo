@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { KeyValue } from './copies';
 import { orderPhotos } from './heldPhotos';
+import { letPhotosGo } from './orderPhotos';
 import { type TypedDraft, typedOrders } from './typedOrders';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -61,6 +62,18 @@ describe('the photos of what customers sent, on the device', () => {
     await typedOrders(kv, lan, { now }).write({ form: 'new', id: 'x' }, naming(['a', 'gone']));
     at = NOW + 4 * DAY;
     expect(await photos.read(['a', 'gone'])).toEqual({ a: 'data:a' });
+  });
+
+  it('read as none where the device refuses the read, and a cancel lets go what was added alone', async () => {
+    const kv = memory();
+    await orderPhotos(kv, lan).put('a', 'data:a');
+    const shut: KeyValue = { ...memory(), get: () => Promise.reject(new Error('refused')) };
+    expect(await orderPhotos(shut, lan).read(['a'])).toEqual({});
+    letPhotosGo({ orderPhotos: orderPhotos(kv, lan) });
+    await orderPhotos(kv, lan).put('b', 'data:b');
+    // one the order names stays
+    letPhotosGo({ orderPhotos: orderPhotos(kv, lan) }, ['a', 'b'], ['a']);
+    expect(await orderPhotos(kv, lan).read(['a', 'b'])).toEqual({ a: 'data:a' });
   });
 
   it('are not written by a store whose person has signed out', async () => {

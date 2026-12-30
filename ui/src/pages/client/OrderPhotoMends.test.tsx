@@ -1,7 +1,7 @@
 import { newFiledId } from '@credo/shared';
 import { DEMO_CONFIG, DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -139,7 +139,14 @@ function waiting(api: Api) {
     if (!ok) throw new ApiError(null);
     return put(url, picture);
   });
-  return { spy, end: (ok: boolean) => act(async () => end(ok)) };
+  return {
+    spy,
+    end: (ok: boolean) =>
+      act(() => {
+        end(ok);
+        return Promise.resolve();
+      }),
+  };
 }
 
 beforeEach(hideByWidthNow);
@@ -352,6 +359,24 @@ describe('the small ones beside them', () => {
     await waitFor(() => expect(photoKeys(kv)).toEqual([]));
   });
 
+  it('leaves the photos of a draft’s save under way to it, whatever is pressed', async () => {
+    atWidth('phone');
+    const kv = memory();
+    const api = await drawn(`/orders/${ID}`, { kv });
+    await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
+    await user.click((await menuAct(user, words.orders.correct))!);
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(`^${words.orders.lines}`) }, SLOW),
+    );
+    choosing([png('new')]);
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    const save = vi.spyOn(api, 'saveOrder').mockReturnValue(new Promise(() => undefined));
+    await user.click(press(words.orders.saveDraft));
+    await waitFor(() => expect(save).toHaveBeenCalled(), SLOW);
+    await user.click(screen.getAllByRole('button', { name: words.person.stopEdit })[0]);
+    expect(photoKeys(kv)).toHaveLength(1);
+  });
+
   it('counts the photos being made with a colleague’s that arrive meanwhile', async () => {
     let made!: (picture: string) => void;
     const shrink = vi.fn(() => new Promise<string>((resolve) => (made = resolve)));
@@ -369,7 +394,10 @@ describe('the small ones beside them', () => {
     // nine of theirs and one being made: the box is full
     await act(() => result.current.add([png()]));
     expect(shrink).toHaveBeenCalledOnce();
-    await act(async () => made('data:image/jpeg;base64,AAAA'));
+    await act(() => {
+      made('data:image/jpeg;base64,AAAA');
+      return Promise.resolve();
+    });
     expect(result.current.photos).toHaveLength(10);
   });
 });

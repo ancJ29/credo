@@ -62,7 +62,6 @@ export function MessagePhotos({
   /** The draft these are of, for whoever may send them. */
   send?: string | undefined;
 }) {
-  const { t } = useTranslation();
   const phone = usePhone();
   const named = ids ?? [];
   const { local, urls, reading, failed, again, squareOf } = useMessagePhotos(page, of, named);

@@ -404,10 +404,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   }}
                   stopEdit={
                     phone && editing && drafting ? (
-                      <ActionButton
-                        meaning="quiet"
-                        onClick={letEditGo}
-                      >
+                      <ActionButton meaning="quiet" onClick={letEditGo}>
                         {t('person.stopEdit')}
                       </ActionButton>
                     ) : undefined

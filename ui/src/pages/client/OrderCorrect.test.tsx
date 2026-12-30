@@ -45,8 +45,8 @@ describe('order-correct: a confirmed order put right', () => {
       expect(drawn.api.correctOrder).not.toHaveBeenCalled();
       await pressMenuAct(user, words.orders.correct);
       const boxes = await screen.findAllByLabelText(words.orders.quantity);
-      // each line's box, and the box of the row that adds a product
-      expect(boxes).toHaveLength(order.lines.length + 1);
+      // each line's box, and from 768 the box of the row that adds a product: a phone draws it once one is chosen
+      expect(boxes).toHaveLength(order.lines.length + (width === 'phone' ? 0 : 1));
       // nothing changed: nothing to save
       expect(
         screen.getByRole('button', { name: words.orders.correctSave }).hasAttribute('disabled'),

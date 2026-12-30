@@ -8,7 +8,7 @@ import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 import type { KeyValue } from '../../copies';
-import { memoryKeyValue } from '../../heldPhotos';
+import { memoryKeyValue, queued } from '../../heldPhotos';
 
 const TUNG = 'EMP-0005';
 const words = DICTIONARIES.vi;
@@ -146,10 +146,12 @@ describe('the mark of a note changed since its driver last opened it', () => {
 
   it('is nowhere for a company that turned it off', async () => {
     atWidth('phone');
-    open('/my-deliveries', [changed(first, 10, 'day', 'goods')], { on: false });
+    const heldStore = memoryKeyValue();
+    open('/my-deliveries', [changed(first, 10, 'day', 'goods')], { on: false, heldStore });
     const [card] = await cards();
-    // what was opened is read from the device a moment after the list is drawn: the marks would come with it
-    const answered = () => act(() => new Promise<void>((done) => setTimeout(done, 50)));
+    // what was opened is read from the device after the list is drawn: the marks would come with it. A turn queued
+    // on the same store is answered after that read
+    const answered = () => act(() => queued(heldStore, () => Promise.resolve(), undefined));
     await answered();
     expect(marks(card)).toEqual([]);
     await user.click(card);

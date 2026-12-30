@@ -1964,8 +1964,7 @@ export const vi: Dictionary = {
     photoRemove: 'Bỏ ảnh {{n}}',
     photoMaking: 'Đang xử lý ảnh',
     photoReading: 'Đang tải ảnh',
-    photoGone:
-      'Máy này không có ảnh. Gửi từ máy đã chọn ảnh, hoặc bỏ ảnh rồi chọn lại.',
+    photoGone: 'Máy này không có ảnh. Gửi từ máy đã chọn ảnh, hoặc bỏ ảnh rồi chọn lại.',
     photoUnreadable: 'Không đọc được ảnh này.',
     photosFull: 'Tối đa {{max}} ảnh',
     photoWaiting: 'Ảnh chưa gửi xong',
