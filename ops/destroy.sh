@@ -36,7 +36,10 @@
 #      every name.
 # LOOK FOR: "== RE-UP" (the way back, in the log too), "== verdict", and the closing paragraph.
 # Length: about 4 minutes (the 11-08 rerun took 3 minutes 39; its first run took 6), nearly all in
-#   the stack delete. Safe to run again after a stop: it enumerates again and skips what is gone.
+#   the stack delete. Safe to run again after a stop: it enumerates again and skips what is gone. The box's
+#   root disk carries no tag of its own, so it is tagged before the box is terminated (Env, Name, the box's
+#   id); a run stopped before the disk was deleted leaves it to the next one, which finds it by those tags.
+# For the tests only: DESTROY_GONE_S (60) and DESTROY_GONE_TICK (5), how long and how often a read-back asks again.
 # Run by the human, from a worktree at main, in a terminal holding an AWS session and a gh login.
 # shellcheck disable=SC2016 # the backticks are JMESPath literals for aws --query, not shell
 set -euo pipefail
@@ -60,6 +63,10 @@ GITHUB_STACK=credo-github
 LOG_GROUP_BFF=/aws/lambda/credo-$ENVNAME-bff
 LOG_GROUP_API=/aws/apigateway/credo-$ENVNAME
 KEEP_SNAPSHOT=${RIDGE_KEEP_DISK_SNAPSHOT:-0}
+GONE_S=${DESTROY_GONE_S:-60}
+GONE_TICK=${DESTROY_GONE_TICK:-5}
+# the root disk's Name tag, written by this script alone, just before it terminates the box
+ROOT_NAME=credo-$ENVNAME-root
 
 # Everything printed passes this: a run of twelve digits (an account id) is hidden, since AWS's
 # listings and errors quote ARNs. The account id itself is also masked and searched for at the end.
@@ -166,6 +173,7 @@ say "-- stays: $NETWORK_STACK present=$HAVE_NETWORK, $GITHUB_STACK present=$HAVE
 
 HAVE_STACK=$(jq -r --arg s "$STACK" '[.[] | select(.StackName == $s)] | length' <<<"$STACKS_JSON")
 BOX=''
+DEADBOX=''
 VOL=''
 BUCKET=''
 NOBJ=''
@@ -281,7 +289,30 @@ else
       say "-- snapshots of that disk that exist now: $NSNAP"
     else
       say "-- the box $BOX is already terminated"
+      DEADBOX=$BOX
       BOX=''
+    fi
+  fi
+  # A run stopped between the box and its root disk left that disk, which outlives the box. Only a disk that carries
+  # this environment's own tags and the id of the stack's own terminated box is taken; any doubt stops the run.
+  if [ -n "$DEADBOX" ]; then
+    LEFT=$(aws ec2 describe-volumes --filters "Name=tag:Box,Values=$DEADBOX" --output json) ||
+      fail "could not look for the root disk of the terminated box $DEADBOX. Nothing was destroyed."
+    NLEFT=$(jq -r '.Volumes | length' <<<"$LEFT")
+    if [ "$NLEFT" != 0 ]; then
+      [ "$NLEFT" = 1 ] || fail "$NLEFT disks are tagged as the root disk of box $DEADBOX, and it had one. Nothing was destroyed. Tell the session."
+      LTAGS=$(jq -r '.Volumes[0] | [(.Tags[]? | select(.Key == "Env") | .Value), (.Tags[]? | select(.Key == "Name") | .Value), (.Tags[]? | select(.Key == "Box") | .Value)] | join(" ")' <<<"$LEFT")
+      VOL=$(jq -r '.Volumes[0].VolumeId' <<<"$LEFT")
+      [ "$LTAGS" = "$ENVNAME $ROOT_NAME $DEADBOX" ] || fail "disk $VOL is tagged '$LTAGS', not as the root disk of $ENVNAME's box $DEADBOX (Env=$ENVNAME, Name=$ROOT_NAME, Box=$DEADBOX). Nothing was destroyed."
+      [ "$(jq -r '.Volumes[0].Attachments | length' <<<"$LEFT")" = 0 ] || fail "disk $VOL, the root disk of the terminated box $DEADBOX, is attached to something. Nothing was destroyed. Tell the session."
+      say "-- its root disk, left by an earlier run: $VOL, unattached, tagged Env=$ENVNAME Name=$ROOT_NAME Box=$DEADBOX"
+      NSNAP=$(aws ec2 describe-snapshots --owner-ids self --filters "Name=volume-id,Values=$VOL" --query 'length(Snapshots)' --output text)
+      say "-- snapshots of that disk that exist now: $NSNAP"
+    else
+      say "-- no disk is tagged as the root disk of box $DEADBOX. Either it is gone, or it carries no tags and this script cannot tell whose it is, so it deletes none. Unattached disks in this Region now:"
+      UNTAGGED=$(aws ec2 describe-volumes --filters Name=status,Values=available --output json |
+        jq -r '.Volumes[] | "   \(.VolumeId)  \(.Size) GB  \(.VolumeType)  made \(.CreateTime)  tags=\([.Tags[]? | "\(.Key)=\(.Value)"] | join(","))"')
+      if [ -n "$UNTAGGED" ]; then say "$UNTAGGED"; else say "   none found"; fi
     fi
   fi
   # any other instance tagged for this environment is not the stack's
@@ -437,6 +468,7 @@ else
   say "== 4. confirmation"
   say "   This will, with no way back (except the disk snapshot if you set it, snapshot requested: $KEEP_SNAPSHOT):"
   [ -z "$BOX" ] || say "     terminate box $BOX and delete its root disk $VOL"
+  [ -z "$DEADBOX" ] || [ -z "$VOL" ] || say "     delete the root disk $VOL, left by the terminated box $DEADBOX"
   [ -z "$BUCKET" ] || say "     delete every file in bucket $BUCKET"
   [ -z "$ORIGB" ] || say "     delete the origins list's file in bucket $ORIGB"
   [ -z "$COPYB" ] || say "     delete every file in the copy bucket $COPYB, then the bucket"
@@ -487,10 +519,17 @@ else
 
   # ---- 6. destroy, in dependency order
   say "== 6. destroying (started $(date '+%H:%M:%S'))"
-  gone() { # <label> <command...>: succeeds only when the command fails with a not-found message
-    local label=$1 out
+  gone() { # <label> <command...>: succeeds only when the command fails with a not-found message, asked again for GONE_S
+    local label=$1 out until waiting=''
     shift
-    if out=$("$@" 2>&1); then fail "$label is still there after the delete."; fi
+    until=$(($(date +%s) + GONE_S))
+    # AWS answers a deleted name for a while after the delete
+    while out=$("$@" 2>&1); do
+      [ "$(date +%s)" -lt "$until" ] || fail "$label is still there after the delete."
+      [ -n "$waiting" ] || say "   $label is still there: asking again for up to $GONE_S seconds, until $(clock "$until")"
+      waiting=1
+      sleep "$GONE_TICK"
+    done
     case "$out" in
       *NotFound* | *NoSuch* | *"does not exist"* | *"not found"* | *"Not Found"* | *404*) say "   read back: $label is gone" ;;
       *) fail "could not tell whether $label is gone; the command said: $out" ;;
@@ -519,6 +558,9 @@ else
     say "-- 6c. terminate box $BOX"
     CUR=$(aws ec2 describe-instances --instance-ids "$BOX" --query 'Reservations[0].Instances[0].[Tags[?Key==`Env`]|[0].Value,SubnetId]' --output text)
     [ "$CUR" = "$ENVNAME"$'\t'"$SUBNET" ] || fail "box $BOX is not what was listed (tag/subnet now: $CUR). Not terminated."
+    # before the box goes: afterwards nothing says the disk was its
+    aws ec2 create-tags --resources "$VOL" --tags "Key=Env,Value=$ENVNAME" "Key=Name,Value=$ROOT_NAME" "Key=Box,Value=$BOX" >/dev/null ||
+      fail "the root disk $VOL could not be tagged, so a stopped run could not find it again. The box was not terminated."
     aws ec2 terminate-instances --instance-ids "$BOX" >/dev/null
     aws ec2 wait instance-terminated --instance-ids "$BOX"
     BS=$(aws ec2 describe-instances --instance-ids "$BOX" --query 'Reservations[0].Instances[0].State.Name' --output text)
@@ -569,6 +611,12 @@ else
   if [ -n "$COPYB" ]; then
     case "$COPYB" in "$ENVNAME"-copybucket-*) ;; *) fail "bucket name '$COPYB' lost its $ENVNAME prefix; not emptied." ;; esac
     say "-- 6e2. empty and delete the copy bucket $COPYB"
+    # the box copies until it is terminated, so the count taken before the question is taken again now
+    NBEFORE=$NCOPY
+    NCOPY=$(aws s3api list-objects-v2 --bucket "$COPYB" --query 'length(Contents || `[]`)' --output json 2>"$WORK/count.err") ||
+      fail "could not count the files in bucket $COPYB again; AWS said: $(cat "$WORK/count.err"). The bucket was not emptied and the stack delete was not started."
+    case "$NCOPY" in None | "") NCOPY=0 ;; esac
+    [ "$NCOPY" = "$NBEFORE" ] || say "   counted again now the box is gone: $NCOPY file(s) ($NBEFORE before the question)"
     CRMOUT=$(aws s3 rm "s3://$COPYB" --recursive 2>&1) || fail "emptying bucket $COPYB failed; AWS said: $CRMOUT"
     CDELETED=$(printf '%s\n' "$CRMOUT" | tr '\r' '\n' | grep -c '^delete: ' || true)
     say "   AWS reported $CDELETED delete(s); $NCOPY file(s) were counted before"
@@ -667,7 +715,12 @@ else
   esac
   say "== verdict: $ENVNAME is destroyed${OFF_LIST:+, $OFF_LIST $OFF_VERB off}${STAYS:+, $STAYS}"
   say "== CLOSING, in plain words:"
-  say "   Gone: the box and its root disk, the copy bucket and its files, the records disk (its snapshot stays: ${RSNAPS:-none, the stack had no records disk}), the UI bucket and its files, the origins list's bucket where there was one, the function, the API, the CloudFront distribution, the deploy role and the function's role, the security groups, $ENVNAME's subnet, and the two log groups. Each was read back as gone above."
+  if [ -n "$DEADBOX" ] && [ -z "$VOL" ]; then
+    GONE_BOX="the box (its root disk was not found by its tags: see the unattached disks listed above)"
+  else
+    GONE_BOX="the box and its root disk"
+  fi
+  say "   Gone: $GONE_BOX, the copy bucket and its files, the records disk (its snapshot stays: ${RSNAPS:-none, the stack had no records disk}), the UI bucket and its files, the origins list's bucket where there was one, the function, the API, the CloudFront distribution, the deploy role and the function's role, the security groups, $ENVNAME's subnet, and the two log groups. Each was read back as gone above."
 fi
 say "   What remains in the account: the network stack $NETWORK_STACK and GitHub's provider stack $GITHUB_STACK (shared, not $ENVNAME's), and any other stack in the list near the top. If you set RIDGE_KEEP_DISK_SNAPSHOT=1, one snapshot of the old disk remains and costs a few cents a month${SNAP:+ (it is $SNAP)}. On GitHub: the environment $ENVNAME and its secret remain, and no workflow file was deleted."
 if [ -n "${RSNAPS:-}" ]; then

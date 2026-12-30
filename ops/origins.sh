@@ -6,7 +6,9 @@
 # Then each proves itself: it asks the environment's own address the question a browser asks before a call from that
 # page (OPTIONS /api/request with that Origin) until the answer is the one wanted, at most 90 seconds: allowed after
 # --add, 403 after --remove. An environment whose function was not told of the list yet answers 404: deploy it first.
-# For the tests only: ORIGINS_PROVE_S (90) and ORIGINS_PROVE_TICK (5).
+# A refusal is said only after 60 seconds from the write: the function holds the list that long (bff/src/origins.ts's
+# ORIGINS_FRESH_MS), so one 403 before then may come from an instance that read it since, while another still allows.
+# For the tests only: ORIGINS_PROVE_S (90), ORIGINS_PROVE_TICK (5) and ORIGINS_FRESH_S (60).
 # The owner's alone: GitHub's deploy role has no right to the file.
 set -euo pipefail
 
@@ -31,9 +33,12 @@ if [ "$ACT" != show ]; then
 fi
 
 STEPS=1
+# when the list was last written by this run: 0 for none
+written=0
 [ "$ACT" = show ] || STEPS=3
 PROVE_S=${ORIGINS_PROVE_S:-90}
 PROVE_TICK=${ORIGINS_PROVE_TICK:-5}
+FRESH_S=${ORIGINS_FRESH_S:-60}
 log_start origins "$ENVNAME"
 mkwork
 real_ok "$ENVNAME" "it shows or writes one small file of addresses whose pages may call, and holds no company's data"
@@ -49,9 +54,6 @@ if [ "$ACT" != show ]; then
   app=$(out AppAddress)
   app=${app%/}
   [ -n "$app" ] || die "$ENVNAME's stack names no app address, so the change could not be proved: nothing was changed"
-  # the address holds the domain: it is asked, never printed, and the end-of-run search reads the log for it
-  mask "$app"
-  mask "${app#https://}"
 fi
 
 # list_read <file>: the list's lines into <file>, empty where the bucket holds none yet. A listing or a read
@@ -96,6 +98,9 @@ prove() {
   until=$((start + PROVE_S))
   said=$start
   echo "asking until $ADDRESS is $want: at most $PROVE_S seconds, until $(clock "$until")"
+  if [ "$want" = refused ]; then
+    echo "the back end holds the list up to $FRESH_S seconds, so a refusal is said no sooner than $(clock $((written + FRESH_S)))"
+  fi
   while :; do
     now=$(date +%s)
     left=$((until - now))
@@ -106,7 +111,7 @@ prove() {
       ok "$ADDRESS is allowed"
       return 0
     fi
-    if [ "$want" = refused ] && [ "$CODE" = 403 ]; then
+    if [ "$want" = refused ] && [ "$CODE" = 403 ] && [ $(($(date +%s) - written)) -ge "$FRESH_S" ]; then
       ok "$ADDRESS is refused (403)"
       return 0
     fi
@@ -131,6 +136,12 @@ prove() {
 }
 
 list_read "$WORK/before"
+# The app's address holds the domain: it is asked, never printed, and the end-of-run search reads the log for it. One
+# the person typed, or one the list already holds, is in the log by their own act: it is not searched for.
+if [ "$ACT" != show ] && [[ "$ADDRESS" != *"${app#https://}"* ]] && ! grep -qF -- "${app#https://}" "$WORK/before"; then
+  mask "$app" "the app's address"
+  mask "${app#https://}" "the app's address"
+fi
 list_show "the list before" "$WORK/before"
 
 if [ "$ACT" != show ]; then
@@ -151,6 +162,7 @@ if [ "$ACT" != show ]; then
     grep -vxF -- "$ADDRESS" "$WORK/lines" >"$WORK/after" || true
   fi
   aws s3 cp "$WORK/after" "s3://$bucket/$ORIGINS_KEY" --content-type 'text/plain; charset=utf-8' --only-show-errors
+  written=$(date +%s)
   list_read "$WORK/read-back"
   list_show "the list after" "$WORK/read-back"
   expect "the list reads back as written" "$(cat "$WORK/after")" "$(cat "$WORK/read-back")"

@@ -24,6 +24,21 @@ unset BODY_ENCODING
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
+# ridge ended on 2026-12-30. Its name stays as this file's stand-in environment, which the test itself lists: here, and
+# by stand_in_lists in every copy of lib.sh a case runs from. lib.sh's own lists are read by the cases that name fjord.
+stand_in_lists() { # <a copy of lib.sh>
+  sed -i.bak -e 's/^INVENTED_ENVS="/INVENTED_ENVS="ridge /' -e 's/^ENV_REGIONS="/ENV_REGIONS="ridge=ap-southeast-5 /' \
+    -e 's/^DEPLOY_ENVS="/DEPLOY_ENVS="ridge /' "$1"
+  rm -f "$1.bak"
+}
+# indented: the cases that count each list's one home read a line that starts with its name
+stand_in_shell() {
+  INVENTED_ENVS="ridge $INVENTED_ENVS"
+  ENV_REGIONS="ridge=ap-southeast-5 $ENV_REGIONS"
+  DEPLOY_ENVS="ridge $DEPLOY_ENVS"
+}
+stand_in_shell
+
 fail=0
 BASE_PATH=$PATH # before the stand-ins below put their folders in front: the gate cases want the real tools
 check() { # name wanted got
@@ -3673,6 +3688,7 @@ free_port_pair() {
 CHECK_LOCAL_PORT=$(free_port_pair)
 export CHECK_LOCAL_PORT
 cp -R "$OPS_DIR" "$E2E/repo/ops"
+stand_in_lists "$E2E/repo/ops/lib.sh"
 cp "$REPO_DIR/services/c-storage/bruno/environments/.gitignore" "$E2E/repo/services/c-storage/bruno/environments/.gitignore"
 echo 'info: {}' >"$E2E/repo/services/c-storage/bruno/opencollection.yml"
 # docs/ is outside every path ci.yml checks: an edit there passes main_synced and meets the
@@ -6619,7 +6635,7 @@ case "$*" in
   *"describe-stacks"*) echo '{"Stacks":[{"StackName":"ridge","StackStatus":"UPDATE_COMPLETE","Outputs":[{"OutputKey":"OriginsBucketName","OutputValue":"ridge-originsbucket-abc"},{"OutputKey":"AppAddress","OutputValue":"https://operator.shops.example.test/"}]}]}' ;;
   *"s3api list-objects-v2"*) [ -z "${FAKE_LIST_FAIL:-}" ] || exit 254; if [ -f "$FAKE_STATE/origins" ]; then echo origins; else echo None; fi ;;
   *"s3 cp s3://ridge-originsbucket-abc/origins "*) cp "$FAKE_STATE/origins" "$4" ;;
-  *"s3 cp "*" s3://ridge-originsbucket-abc/origins "*) cp "$3" "$FAKE_STATE/origins" ;;
+  *"s3 cp "*" s3://ridge-originsbucket-abc/origins "*) [ -z "${FAKE_APP_LEAK:-}" ] || echo https://operator.shops.example.test >&2; cp "$3" "$FAKE_STATE/origins" ;;
   *) echo "stand-in aws: unknown: $*" >&2; exit 1 ;;
 esac
 STANDIN
@@ -6645,7 +6661,7 @@ STANDIN
 chmod +x "$E2E/originsbin/aws" "$E2E/originsbin/curl"
 origins_run() { # <args...>: in the state folder and logs of the case in hand
   RC=0
-  (cd "$E2E/stackrepo" && PATH="$E2E/originsbin:$PATH" ORIGINS_PROVE_S=2 ORIGINS_PROVE_TICK=1 bash ops/origins.sh "$@") >"$S/out" 2>&1 </dev/null || RC=$?
+  (cd "$E2E/stackrepo" && PATH="$E2E/originsbin:$PATH" ORIGINS_PROVE_S="${PROVE:-2}" ORIGINS_PROVE_TICK=1 ORIGINS_FRESH_S="${FRESH:-0}" bash ops/origins.sh "$@") >"$S/out" 2>&1 </dev/null || RC=$?
 }
 e2e_fresh origins
 origins_run ridge
@@ -6691,6 +6707,25 @@ check "  a function not told of the list: deploy it first, asked once" "1 1 1" \
 e2e_fresh origins-usage
 origins_run ridge --add
 check "  --add with no address is a usage error" 2 "$RC"
+# the function holds the list a while: one 403 inside that window may be another instance's
+e2e_fresh origins-window
+origins_run ridge --add https://a.example.test
+: >"$S/curl.calls"
+window_from=$(date +%s)
+FRESH=3 PROVE=8 origins_run ridge --remove https://a.example.test
+check "  a refusal is said only after the time the back end holds the list, asked again until then" "0 1 yes yes" \
+  "$RC $(grep -cx 'ok   https://a.example.test is refused (403)' "$S/out" || true) $([ "$(($(date +%s) - window_from))" -ge 3 ] && echo yes || echo no) $([ "$(wc -l <"$S/curl.calls" | tr -d ' ')" -ge 2 ] && echo yes || echo no)"
+check "  and the run says from when" 1 "$(grep -c '^the back end holds the list up to 3 seconds, so a refusal is said no sooner than [0-9][0-9]:[0-9][0-9]$' "$S/out" || true)"
+# the app's own address is no secret where the person typed it or the list holds it; anywhere else it is named
+e2e_fresh origins-own
+origins_run ridge --add https://operator.shops.example.test
+check "  the app's own address, typed, is allowed and the run ends green" "0 0" "$RC $(grep -c '^RED' "$S/out" || true)"
+origins_run ridge --add https://a.example.test
+check "  and so does a later run that prints it in the list" "0 0" "$RC $(grep -c '^RED' "$S/out" || true)"
+e2e_fresh origins-leak
+FAKE_APP_LEAK=1 origins_run ridge --add https://a.example.test
+check "  the app's address in the log by another way is red by its name, not as a key" "1 1 0" \
+  "$RC $(grep -c "^RED  the app's address is in this log: redact it in this log; nothing to replace$" "$S/out" || true) $(grep -c 'a key is in this log' "$S/out" || true)"
 
 # a template body over CloudFormation's 51,200 bytes is refused by name before any change set (the stand-in's origin/main holds one padded past it)
 OVER_REMOTE=$E2E/github.com/test-owner/test-repo.git
@@ -7886,7 +7921,13 @@ done
 check "1: every ops script that calls main_synced calls exactly one of refuse_real and real_ok, after log_start and before main_synced" "" "$stance_bad"
 check "  and the glob finds scripts at all" 1 "$([ "$stance_n" -ge 10 ] && echo 1 || echo 0)"
 check "2: the list of invented environments has one home" 1 "$(cat "$OPS_DIR"/*.sh | grep -c '^INVENTED_ENVS=' || true)"
-check "  and it names ridge and fjord" 'INVENTED_ENVS="ridge fjord"' "$(grep '^INVENTED_ENVS=' "$OPS_DIR/lib.sh")"
+check "  and it names fjord alone" 'INVENTED_ENVS="fjord"' "$(grep '^INVENTED_ENVS=' "$OPS_DIR/lib.sh")"
+check "  and so does the list of the environments GitHub deploys" 'DEPLOY_ENVS="fjord"' "$(grep '^DEPLOY_ENVS=' "$OPS_DIR/lib.sh")"
+# the probes below run in a shell of their own, from a copy that lists the stand-in
+mkdir -p "$WORK/stand-in"
+cp "$OPS_DIR/lib.sh" "$OPS_DIR"/*.service "$WORK/stand-in/"
+STAND_IN_LIB=$WORK/stand-in/lib.sh
+stand_in_lists "$STAND_IN_LIB"
 # stance_sub <marker value> [VAR=value…] -- <function> <args…>: in a subshell with the tests' marker and switches as the case sets them
 stance_sub() {
   local marker=$1
@@ -7923,13 +7964,13 @@ check "  and nothing new on ridge" 0 "$(grep -c 'may hold real data' "$S/out" ||
 
 echo "== each environment's Region (ENV_REGIONS), and what a real environment takes to a release (real_release_guard, store_holdings)"
 check "the Regions have one home" 1 "$(cat "$OPS_DIR"/*.sh | grep -c '^ENV_REGIONS=' || true)"
-check "  and name ridge's, fjord's and production's" 'ENV_REGIONS="ridge=ap-southeast-5 fjord=ap-southeast-7 production=ap-southeast-1"' "$(grep '^ENV_REGIONS=' "$OPS_DIR/lib.sh")"
+check "  and name fjord's and production's" 'ENV_REGIONS="fjord=ap-southeast-7 production=ap-southeast-1"' "$(grep '^ENV_REGIONS=' "$OPS_DIR/lib.sh")"
 # shellcheck disable=SC2016 # lib.sh's text, not an expansion
-check "  ridge's entry is the Region lib.sh defaults to, which the gate gives the deploy job" "$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")" "$(env_region_of ridge)"
+check "  a name not listed takes ap-southeast-5, where credo-github lives" "ap-southeast-5" "$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")"
 check "  production is not an invented environment" 1 "$(is_invented production && echo 0 || echo 1)"
 region_probe() { # <the shell's CREDO_REGION, or empty> <env> <function: settle_region, refuse_real or real_ok>: what the function leaves in the three Region variables, or its refusal
   # shellcheck disable=SC2016 # the script is bash -c's, and expands there
-  env -u CREDO_REGION ${1:+CREDO_REGION=$1} bash -c '. "$1"; "$3" "$2" why >/dev/null; echo "$CREDO_REGION $AWS_REGION $AWS_DEFAULT_REGION"' _ "$OPS_DIR/lib.sh" "$2" "$3" 2>&1 || true
+  env -u CREDO_REGION ${1:+CREDO_REGION=$1} bash -c '. "$1"; "$3" "$2" why >/dev/null; echo "$CREDO_REGION $AWS_REGION $AWS_DEFAULT_REGION"' _ "$STAND_IN_LIB" "$2" "$3" 2>&1 || true
 }
 P1=ap-southeast-1
 P5=ap-southeast-5
@@ -7967,7 +8008,7 @@ rg_probe() { # <REAL> <ridge's commit, None or fail> <sha> [VAR=value…]: its o
       esac
     }
     real_release_guard "$4"
-    echo "calls: $(wc -l <"$5" | tr -d " ")"' _ "$OPS_DIR/lib.sh" "$real" "$ridge" "$sha" "$WORK/rg.calls" 2>&1 || true
+    echo "calls: $(wc -l <"$5" | tr -d " ")"' _ "$STAND_IN_LIB" "$real" "$ridge" "$sha" "$WORK/rg.calls" 2>&1 || true
 }
 SHA1=1111111111111111111111111111111111111111
 SHA2=2222222222222222222222222222222222222222
@@ -8039,7 +8080,7 @@ check "  both keys, the service's and the internal one, go in curl's config on s
   "$(grep -c 'x-access-key: thekeyofthebff' "$WORK/holdings/curl.config") $(grep -c 'X-Internal-Access-Key: theinternalkey' "$WORK/holdings/curl.config") $(grep -c thekeyofthebff "$WORK/holdings/curl.args" || true) $(grep -c theinternalkey "$WORK/holdings/curl.args" || true) $(grep -c 'http://10.0.0.1:3180/api/records/bff' "$WORK/holdings/curl.args")"
 
 echo "== workflows_of names the workflows that reach an environment (the destroy and the remake switch those, never walks.yml)"
-check "15: workflows_of ridge names deploy.yml alone" "deploy.yml" "$(workflows_of ridge | tr '\n' ' ' | sed 's/ $//')"
+check "15: workflows_of fjord names deploy.yml alone" "deploy.yml" "$(workflows_of fjord | tr '\n' ' ' | sed 's/ $//')"
 check "  and an environment no workflow names gets nothing" "" "$(workflows_of nowhere)"
 check "  and screens-review, the screens' publishing, names screens.yml alone" "screens.yml" "$(workflows_of screens-review)"
 wf_odd_shape() { # <file body> [<the file's name>]: workflows_of ridge over a folder holding that one workflow file, "<exit> <the error names the file and the line>"
@@ -8082,6 +8123,7 @@ mkdir -p "$CYC/bin" "$CYC/fx" "$E2E/github.com/test-owner"
 git init -q --bare "$E2E/github.com/test-owner/cycle-repo.git"
 mkdir -p "$CYC/repo/.github"
 cp -R "$OPS_DIR" "$CYC/repo/ops"
+stand_in_lists "$CYC/repo/ops/lib.sh"
 # These cases read deploy.yml being switched off, which the destroy does for the last name DEPLOY_ENVS lists: here ridge
 # alone is listed. repo3 below holds the real list, with its two names.
 sed -i.bak 's/^DEPLOY_ENVS=".*"$/DEPLOY_ENVS="ridge"/' "$CYC/repo/ops/lib.sh"
@@ -8130,11 +8172,12 @@ git -C "$CYC/repo2" remote add origin "$E2E/github.com/test-owner/cycle-repo2.gi
 git -C "$CYC/repo2" add -A
 git -C "$CYC/repo2" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m main
 git -C "$CYC/repo2" push -q origin HEAD:refs/heads/main
-# A third, holding the real list, ridge and fjord, and no second workflow: the real tree, whose deploy.yml alone names them.
+# A third, holding two names, ridge and fjord, and no second workflow: the real tree's deploy.yml alone names them.
 git init -q --bare "$E2E/github.com/test-owner/cycle-repo3.git"
 cp -R "$CYC/repo" "$CYC/repo3"
 rm -rf "$CYC/repo3/.git" "$CYC/repo3/.github/workflows/second.yml"
 cp "$OPS_DIR/lib.sh" "$CYC/repo3/ops/lib.sh"
+stand_in_lists "$CYC/repo3/ops/lib.sh"
 git -C "$CYC/repo3" init -q
 git -C "$CYC/repo3" remote add origin "$E2E/github.com/test-owner/cycle-repo3.git"
 git -C "$CYC/repo3" add -A
@@ -8177,11 +8220,18 @@ case "$*" in
   *"describe-snapshots"*"volume-id,Values=vol-0rec"*"Snapshots[].SnapshotId"*) echo snap-0stack ;;
   *"describe-snapshots"*"volume-id,Values=vol-0rec"*) echo 0 ;;
   *"ec2 describe-volumes --volume-ids vol-0rec"*) if [ -e "$FAKE_STATE/stack.gone" ]; then echo "An error occurred (InvalidVolume.NotFound)" >&2; exit 254; fi; cat "$FX/recvol.json" ;;
-  *"s3api head-bucket"*"ridge-copybucket-xyz"*) [ ! -e "$FAKE_STATE/copy.gone" ] || gone ;;
+  # FAKE_GONE_LATE: how many reads after the delete still find the bucket
+  *"s3api head-bucket"*"ridge-copybucket-xyz"*)
+    if [ -e "$FAKE_STATE/copy.gone" ]; then
+      n=$(cat "$FAKE_STATE/late" 2>/dev/null || echo "${FAKE_GONE_LATE:-0}")
+      [ "$n" -gt 0 ] || gone
+      echo $((n - 1)) >"$FAKE_STATE/late"
+    fi ;;
   *"s3api list-objects-v2"*"ridge-originsbucket-abc"*) if [ -e "$FAKE_STATE/origins.rm.done" ]; then echo 0; else echo 1; fi ;;
   *"s3 rm"*"ridge-originsbucket-abc"*) touch "$FAKE_STATE/origins.rm.done"; echo 'delete: s3://ridge-originsbucket-abc/origins' ;;
-  *"s3api list-objects-v2"*"ridge-copybucket-xyz"*) if [ -e "$FAKE_STATE/copy.rm.done" ]; then echo 0; else echo 2; fi ;;
-  *"s3 rm"*"ridge-copybucket-xyz"*) touch "$FAKE_STATE/copy.rm.done"; printf 'delete: s3://ridge-copybucket-xyz/Box/records/%s\n' 1 2 ;;
+  # FAKE_COPY_GREW: the box copied one more file between the question and its end
+  *"s3api list-objects-v2"*"ridge-copybucket-xyz"*) if [ -e "$FAKE_STATE/copy.rm.done" ]; then echo 0; elif [ -n "${FAKE_COPY_GREW:-}" ] && [ -e "$FAKE_STATE/box.gone" ]; then echo 3; else echo 2; fi ;;
+  *"s3 rm"*"ridge-copybucket-xyz"*) touch "$FAKE_STATE/copy.rm.done"; printf 'delete: s3://ridge-copybucket-xyz/Box/records/%s\n' 1 2; [ -z "${FAKE_COPY_GREW:-}" ] || echo 'delete: s3://ridge-copybucket-xyz/Box/records/3' ;;
   *"s3api delete-bucket"*"ridge-copybucket-xyz"*) touch "$FAKE_STATE/copy.gone" ;;
   *"cloudformation list-stacks"*) cat "$FX/stacks.json" ;;
   *"cloudformation describe-stacks"*"--query"*) [ ! -e "$FAKE_STATE/stack.gone" ] || gone; echo UPDATE_COMPLETE ;;
@@ -8194,6 +8244,8 @@ case "$*" in
   *"ec2 create-snapshot"*) echo snap-0keep ;;
   *"wait snapshot-completed"*) : ;;
   *"describe-snapshots --snapshot-ids"*) echo completed ;;
+  *"ec2 create-tags"*) [ -z "${FAKE_TAG_DENIED:-}" ] || exit 254 ;;
+  *"ec2 describe-volumes --filters Name=tag:Box,Values=i-0box "*) if [ -e "$FX/left.json" ] && [ ! -e "$FAKE_STATE/vol.gone" ]; then cat "$FX/left.json"; else echo '{"Volumes":[]}'; fi ;;
   *"ec2 describe-volumes --filters"*) cat "$FX/orphans.json" ;;
   *"describe-snapshots"*) echo 0 ;;
   *"describe-network-interfaces"*) cat "$FX/enis.json" ;;
@@ -8530,6 +8582,50 @@ check "  a parameter's type is no resource's: a stack holding it is refused, not
 CASE_REPO=env-bare cycle_case destroy-bare active ridge destroy.sh ridge
 check "  a template that gives no resource type is refused, nothing destroyed" "1 1 0 active active active" \
   "$RC $(grep -c "^== STOPPED: origin/main's ops/env.yml gave no resource types. Nothing was destroyed\.$" "$S/out" || true) $(destroy_calls) $(wf_states)"
+
+echo "== the destroy's reads again, its second count, and the root disk a stopped run left"
+CASE_FX=$FXC CASE_ENV="FAKE_GONE_LATE=2 DESTROY_GONE_TICK=0" cycle_case destroy-late-bucket active ridge destroy.sh ridge
+check "a bucket still answering right after its delete is asked again, said once, then read back gone" "0 1 1" \
+  "$RC $(grep -c '^   bucket ridge-copybucket-xyz is still there: asking again for up to 60 seconds, until [0-9][0-9]:[0-9][0-9]$' "$S/out" || true) $(grep -c '^== verdict: ridge is destroyed' "$S/out" || true)"
+CASE_FX=$FXC CASE_ENV="FAKE_GONE_LATE=9999 DESTROY_GONE_S=1 DESTROY_GONE_TICK=0" cycle_case destroy-never-gone active ridge destroy.sh ridge
+check "  and one that goes on answering past the time stops the run, before the stack delete" "1 1 0" \
+  "$RC $(grep -c '^== STOPPED: bucket ridge-copybucket-xyz is still there after the delete\.$' "$S/out" || true) $(grep -c 'cloudformation delete-stack' "$S/aws.calls" || true)"
+CASE_FX=$FXC CASE_ENV=FAKE_COPY_GREW=1 cycle_case destroy-grew active ridge destroy.sh ridge
+check "the copy bucket is counted again once the box is gone: a file copied meanwhile does not stop the run" "0 1 1" \
+  "$RC $(grep -c '^   counted again now the box is gone: 3 file(s) (2 before the question)$' "$S/out" || true) $(grep -c '^== verdict: ridge is destroyed' "$S/out" || true)"
+check "the root disk is tagged as this environment's and its box's before the box is terminated" "ec2 create-tags,ec2 terminate-instances, 1" \
+  "$(grep -oE -e 'ec2 create-tags|ec2 terminate-instances' "$S/aws.calls" | tr '\n' ',') $(grep -cx 'aws ec2 create-tags --resources vol-0root --tags Key=Env,Value=ridge Key=Name,Value=credo-ridge-root Key=Box,Value=i-0box' "$S/aws.calls" || true)"
+CASE_FX=$FXC CASE_ENV=FAKE_TAG_DENIED=1 cycle_case destroy-untagged active ridge destroy.sh ridge
+check "  a tag that fails stops the run with the box standing" "1 1 0" \
+  "$RC $(grep -c '^== STOPPED: the root disk vol-0root could not be tagged' "$S/out" || true) $(grep -c 'terminate-instances' "$S/aws.calls" || true)"
+# the box terminated, its root disk left
+FXT=$CYC/fx-left
+cp -R "$FX" "$FXT"
+jq -c '.Reservations[0].Instances[0] |= (.State.Name = "terminated" | .BlockDeviceMappings = [])' "$FX/box.json" >"$FXT/box.json"
+jq -c 'map(select(.i == null))' "$FX/enis.json" >"$FXT/enis.json" # the box's own interface went with it
+jq -nc '{Volumes: [{VolumeId: "vol-0root", State: "available", Attachments: [], Tags: [{Key: "Env", Value: "ridge"}, {Key: "Name", Value: "credo-ridge-root"}, {Key: "Box", Value: "i-0box"}]}]}' >"$FXT/left.json"
+CASE_FX=$FXT CASE_SETUP='touch box.gone' cycle_case destroy-left active ridge destroy.sh ridge
+check "a rerun after the box went names its root disk before the question, deletes it and terminates nothing" "0 1 1 1 0" \
+  "$RC $(awk '/^     delete the root disk vol-0root, left by the terminated box i-0box$/{p=NR} /^   typed: /{t=NR} END{print (p&&t&&p<t)?1:0}' "$OPS_LOG_DIR"/*.log) $(grep -c 'delete-volume --volume-id vol-0root' "$S/aws.calls" || true) $(grep -c '^   Gone: the box and its root disk, ' "$S/out" || true) $(grep -c 'terminate-instances' "$S/aws.calls" || true)"
+CASE_FX=$FXT CASE_SETUP='touch box.gone' cycle_case destroy-left-no active nope destroy.sh ridge
+check "  another word typed leaves it" "1 0" "$RC $(destroy_calls)"
+for bad in 'Env=fjord' 'Name=credo-ridge-records' 'Box=i-0other'; do
+  FXW=$CYC/fx-left-${bad%%=*}
+  cp -R "$FXT" "$FXW"
+  jq -c --arg k "${bad%%=*}" --arg v "${bad#*=}" '(.Volumes[0].Tags[] | select(.Key == $k) | .Value) = $v' "$FXT/left.json" >"$FXW/left.json"
+  CASE_FX=$FXW CASE_SETUP='touch box.gone' cycle_case "destroy-left-${bad%%=*}" active ridge destroy.sh ridge
+  check "  a disk tagged $bad is refused before the name is asked, nothing destroyed" "1 1 0 0" \
+    "$RC $(grep -c '^== STOPPED: disk vol-0root is tagged .*, not as the root disk' "$S/out" || true) $(grep -c '^   > ' "$S/out" || true) $(destroy_calls)"
+done
+FXU=$CYC/fx-left-attached
+cp -R "$FXT" "$FXU"
+jq -c '.Volumes[0].Attachments = [{InstanceId: "i-0other"}]' "$FXT/left.json" >"$FXU/left.json"
+CASE_FX=$FXU CASE_SETUP='touch box.gone' cycle_case destroy-left-attached active ridge destroy.sh ridge
+check "  and so is one that is attached" "1 1 0" "$RC $(grep -c '^== STOPPED: disk vol-0root, the root disk of the terminated box i-0box, is attached' "$S/out" || true) $(destroy_calls)"
+rm "$FXU/left.json"
+CASE_FX=$FXU CASE_SETUP='touch box.gone' cycle_case destroy-left-none active ridge destroy.sh ridge
+check "  with no disk tagged as the box's, none is deleted, the loose ones are listed and the close does not call the root disk gone" "0 0 1 1 0" \
+  "$RC $(grep -c 'delete-volume' "$S/aws.calls" || true) $(grep -c '^   vol-0orph  8 GB  gp3' "$S/out" || true) $(grep -c '^   Gone: the box (its root disk was not found by its tags' "$S/out" || true) $(grep -c '^   Gone: the box and its root disk' "$S/out" || true)"
 
 cycle_run remake-whole disabled_manually '' remake.sh ridge
 check "18: the remake on a stack that is down: exit 0, ending == green then == exit 0" "0 == green == exit 0" \

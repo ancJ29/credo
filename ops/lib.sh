@@ -7,8 +7,8 @@ OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_DIR=$(dirname "$OPS_DIR")
 START=$(date +%s)
 
-# The Region of the account's stacks (the plan's step 1): CREDO_REGION when the shell names one, else ridge's. Every aws call
-# below uses it. An environment listed in ENV_REGIONS (below) takes its own Region instead, settled by the stance call
+# The Region of the account's stacks (the plan's step 1): CREDO_REGION when the shell names one, else ap-southeast-5, where
+# GitHub's sign-in stack credo-github lives, so that stack and a network take it. Every aws call below uses it. An environment listed in ENV_REGIONS (below) takes its own Region instead, settled by the stance call
 # (refuse_real, real_ok); CREDO_REGION_ASKED is what the shell named, so a listed environment can refuse a different one.
 CREDO_REGION_ASKED=${CREDO_REGION:-}
 CREDO_REGION=${CREDO_REGION:-ap-southeast-5}
@@ -230,15 +230,15 @@ main_synced() {
 # Every other name may hold a real company's records and is treated as production
 # (docs/plans/2026-11-12-safe-scripts.md, "What production means to a script"). A production stack must
 # never be named like one of these.
-INVENTED_ENVS="ridge fjord"
+INVENTED_ENVS="fjord"
 # ENV_REGIONS: each environment's Region as name=Region pairs, space-separated, this list's one home (the deploy job's
 # aws-region is this list's, given by ops/deploy-gate.sh). A name not listed (the network and GitHub stacks, the tests'
 # names) takes CREDO_REGION.
-ENV_REGIONS="ridge=ap-southeast-5 fjord=ap-southeast-7 production=ap-southeast-1"
+ENV_REGIONS="fjord=ap-southeast-7 production=ap-southeast-1"
 # DEPLOY_ENVS: the environments GitHub deploys, each from its own branch deploy/<name> (.github/workflows/deploy.yml),
 # space-separated, this list's one home. A name here has a Region in ENV_REGIONS and a GitHub environment of the same name.
 # ENV_REGIONS cannot be this list: it names production, which is released by hand.
-DEPLOY_ENVS="ridge fjord"
+DEPLOY_ENVS="fjord"
 # DESTROY_BY_HAND: the logical ids in env.yml that a stack delete keeps (a Retain or Snapshot policy) or
 # cannot empty (a bucket), this list's one home. ops/destroy.sh deletes each by hand, and stops before its
 # prompt on an id none of its steps deletes; ops/test.sh row 14 compares the list with env.yml.
@@ -249,7 +249,7 @@ DESTROY_BY_HAND="Box CopyBucket OriginsBucket RecordsVolume UiBucket"
 # shellcheck disable=SC2034 # read by check.sh, remake.sh and test.sh
 WANT_BRUNO=4.2.0
 # REAL: 1 once real_ok has run on an unlisted environment. Set to 0 here, before any environment is read
-# by a script, so a stray REAL=1 in a shell or a workflow's env cannot narrow ridge's check.
+# by a script, so a stray REAL=1 in a shell or a workflow's env cannot narrow fjord's check.
 REAL=0
 
 # is_invented <env>: succeeds when the environment is listed in INVENTED_ENVS.
@@ -261,7 +261,7 @@ is_invented() {
 }
 
 # body_encoding_of <env> → on or off: whether the app's calls are one sealed POST each (docs/memo/bff.md, "The tunnel").
-# Every deployed environment is on, ridge as production, so the stage before production runs the sealed path (the
+# Every deployed environment is on, fjord as production, so the stage before production runs the sealed path (the
 # hops only AWS has) and the check reads the app as production will be read. Nothing is remembered at a deploy. An
 # explicit BODY_ENCODING in the caller's own environment wins, to try one deploy off (readable calls in devtools) or
 # on; a value other than on or off is refused, and an empty one counts as none. The page's meta (app.sh) and the

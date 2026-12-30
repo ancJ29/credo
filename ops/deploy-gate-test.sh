@@ -100,17 +100,16 @@ passed() { # <name> <what the workflow is given> <ref> [VAR=value…]
   gate "$@"
   check "$name" "0 $want" "$RC $GOT"
 }
-REF=refs/heads/deploy/ridge
-RIDGE="env=ridge region=ap-southeast-5"
+REF=refs/heads/deploy/fjord
+FJORD="env=fjord region=ap-southeast-7"
 
 echo "== the gate passes a commit main holds with ci green"
 fresh
-passed "deploy/ridge with a green ci gives ridge and its Region" "$RIDGE" "$REF"
-passed "deploy/fjord with a green ci gives fjord and its Region" "env=fjord region=ap-southeast-7" refs/heads/deploy/fjord
+passed "deploy/fjord with a green ci gives fjord and its Region" "$FJORD" "$REF"
 echo '{"status":"identical"}' >"$T/fake/compare.json"
-passed "  and main's own tip" "$RIDGE" "$REF"
+passed "  and main's own tip" "$FJORD" "$REF"
 runs workflow_dispatch:completed:success >"$T/fake/runs.json"
-passed "  a press's green counts" "$RIDGE" "$REF"
+passed "  a press's green counts" "$FJORD" "$REF"
 
 echo "== the ref"
 fresh
@@ -119,9 +118,9 @@ refused "deploy/nowhere is refused" "'nowhere' is not deployed from GitHub" refs
 refused "deploy/ with no name is refused" "names no environment" refs/heads/deploy/
 refused "deploy/a/b is refused" "names no environment" refs/heads/deploy/a/b
 # shellcheck disable=SC2016 # the ref's text, never run
-refused "  a name with a shell's characters is refused, unrun" "names no environment" 'refs/heads/deploy/ridge$(touch${IFS}x)'
+refused "  a name with a shell's characters is refused, unrun" "names no environment" 'refs/heads/deploy/fjord$(touch${IFS}x)'
 refused "main is refused" "not from 'refs/heads/main'" refs/heads/main
-refused "a tag is refused" "not from 'refs/tags/deploy/ridge'" refs/tags/deploy/ridge
+refused "a tag is refused" "not from 'refs/tags/deploy/fjord'" refs/tags/deploy/fjord
 check "  and a refused ref asks GitHub nothing" 0 "$(cat "$T/fake/calls" 2>/dev/null | wc -l | tr -d ' ')"
 
 echo "== main holds the commit"
@@ -151,13 +150,13 @@ refused "a pull request's green is not counted" "no run of ci is listed" "$REF" 
 runs "push:completed:success:$OTHER" >"$T/fake/runs.json"
 refused "another commit's green is not counted" "no run of ci is listed" "$REF" DEPLOY_GATE_NONE_S=0
 runs >"$T/fake/runs.json"
-refused "none listed is refused, naming the press" "press ci on main, then deploy on deploy/ridge" "$REF" DEPLOY_GATE_NONE_S=0
+refused "none listed is refused, naming the press" "press ci on main, then deploy on deploy/fjord" "$REF" DEPLOY_GATE_NONE_S=0
 runs >"$T/fake/runs.1.json"
 printf '%s' "$GREEN" >"$T/fake/runs.json"
-passed "  none yet, then green, passes" "$RIDGE" "$REF"
+passed "  none yet, then green, passes" "$FJORD" "$REF"
 fresh
 runs push:in_progress: >"$T/fake/runs.1.json"
-passed "running, then green, passes" "$RIDGE" "$REF"
+passed "running, then green, passes" "$FJORD" "$REF"
 check "  after a line that it waits" 1 "$(grep -c '^waiting for ci on 0123456: not ended green yet' <<<"$OUT")"
 fresh
 runs push:in_progress: >"$T/fake/runs.json"
@@ -178,7 +177,7 @@ echo "== a call that fails is tried 3 times, and an answer that cannot be read i
 for what in compare runs; do
   fresh
   echo 2 >"$T/fake/fail.$what"
-  passed "two failures of the $what call, then an answer, pass" "$RIDGE" "$REF"
+  passed "two failures of the $what call, then an answer, pass" "$FJORD" "$REF"
   check "  after a line a try" 2 "$(grep -c '^GitHub did not answer (try [12] of 3' <<<"$OUT")"
 done
 fresh
@@ -207,8 +206,8 @@ without() {
 fresh
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
 {
-  without '*) die "a deploy runs from a branch' lib.sh '    *) name=ridge ;;'
-  passed "the branch's shape" "$RIDGE" refs/heads/main
+  without '*) die "a deploy runs from a branch' lib.sh '    *) name=fjord ;;'
+  passed "the branch's shape" "$FJORD" refs/heads/main
   without '*) die "'"'"'$name'"'"' is not deployed from GitHub' lib.sh '    *) ;;'
   passed "the table" "env=production region=ap-southeast-1" refs/heads/deploy/production
   without "die \"'\$1' names no environment" lib.sh
@@ -220,30 +219,30 @@ fresh
   check "the Region: with its line gone the gate's own read of the Region still stops, with no words" "1 0" "$RC $(grep -c 'no Region' <<<"$OUT")"
   echo '{"status":"ahead"}' >"$T/fake/compare.json"
   without '*) die "main does not hold' deploy-gate.sh '  *) ;;'
-  passed "main's hold" "$RIDGE" "$REF"
+  passed "main's hold" "$FJORD" "$REF"
   fresh
   runs push:completed:success push:completed:failure >"$T/fake/runs.json"
   without 'red) die "ci is red' deploy-gate.sh '    red) break ;;'
-  passed "the red" "$RIDGE" "$REF"
+  passed "the red" "$FJORD" "$REF"
   runs pull_request:completed:success >"$T/fake/runs.json"
   without 'select(.head_sha == $sha and' deploy-gate.sh '    else [.workflow_runs[]] as $r'
-  passed "the events" "$RIDGE" "$REF"
+  passed "the events" "$FJORD" "$REF"
   runs >"$T/fake/runs.json"
   without '"no run of ci is listed for' deploy-gate.sh
   refused "the none-listed refusal: without it only the long wait ends it" "ci is not green on" "$REF" DEPLOY_GATE_NONE_S=0 DEPLOY_GATE_LIMIT_S=0
   runs push:in_progress: >"$T/fake/runs.1.json"
   printf '%s' "$GREEN" >"$T/fake/runs.json"
   without 'die "ci is not green on' deploy-gate.sh
-  passed "the limit" "$RIDGE" "$REF" DEPLOY_GATE_LIMIT_S=0
+  passed "the limit" "$FJORD" "$REF" DEPLOY_GATE_LIMIT_S=0
   fresh
   echo '{"total_count":101,"workflow_runs":[]}' >"$T/fake/runs.1.json"
   without '*) die "ci'"'"'s runs of $sha could not be read' deploy-gate.sh '    *) ;;'
-  passed "the unread answer" "$RIDGE" "$REF"
+  passed "the unread answer" "$FJORD" "$REF"
   for what in compare runs; do
     fresh
     echo 3 >"$T/fake/fail.$what"
     without '[ "$n" -lt 3 ] || return 1' deploy-gate.sh
-    passed "the third failure of the $what call: without its line a fourth try goes through" "$RIDGE" "$REF"
+    passed "the third failure of the $what call: without its line a fourth try goes through" "$FJORD" "$REF"
     fresh
     echo 2 >"$T/fake/fail.$what"
     without '[ "$n" -lt 3 ] || return 1' deploy-gate.sh '    return 1'
@@ -270,7 +269,7 @@ names=$(bash -c '. "$1"; for p in $ENV_REGIONS; do echo "${p%%=*}"; done; for e 
 names_in() { grep -vE '^[[:space:]]*#' "$1" | grep -cwE "$names|harbour"; }
 YML=$OPS_DIR/../.github/workflows/deploy.yml
 check "  and deploy.yml, comments aside, holds no environment's name" 0 "$(names_in "$YML")"
-sed 's/^    environment: .*$/    environment: ridge/' "$YML" >"$T/named.yml"
+sed 's/^    environment: .*$/    environment: fjord/' "$YML" >"$T/named.yml"
 check "  one named there is found" 1 "$(names_in "$T/named.yml")"
 mkdir -p "$T/next/ops" "$T/next/.github/workflows"
 cp "$T/copy/"*.service "$T/next/ops/"
