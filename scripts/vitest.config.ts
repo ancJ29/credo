@@ -68,7 +68,8 @@ export default defineConfig({
       // GitHub reads a step's outputs from.
       //
       // elsewhere: screens-quick-main.ts only binds src/screens-quick.ts (tested in src/screens-quick.test.ts) to git,
-      // openssl and the processes of the quick check, which .github/workflows/screens.yml runs whole on a built UI.
+      // openssl, the fetch of the server's page and the processes of the quick check, which .github/workflows/screens.yml
+      // runs whole on a built UI.
       //
       // elsewhere: src/seed-support.ts is what the four src/seed*.test.ts files share, the fake app and
       // the way a case runs the command. Its guards are the cases' own, and only a failing setup reaches them.
