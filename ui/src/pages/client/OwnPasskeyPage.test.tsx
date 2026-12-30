@@ -62,6 +62,23 @@ describe('the add-a-passkey page', () => {
     expect(api.ownPasskeyOptions).not.toHaveBeenCalled();
   });
 
+  it('A person is told under the box whom to ask for a password, a refusal beside it', async () => {
+    openApp('/passkey', { as: person('EMP-0002').code });
+    await opened();
+    await press();
+
+    expect(await screen.findByText(words.ownPassword.currentEmpty)).toBeTruthy();
+    expect(screen.getByText(words.ownPasskey.noPassword)).toBeTruthy();
+  });
+
+  it('The company’s owner, who has no one above to ask, is not told so', async () => {
+    openApp('/passkey');
+    await opened();
+
+    expect(box()).toBeTruthy();
+    expect(screen.queryByText(words.ownPasskey.noPassword)).toBeNull();
+  });
+
   it('SECURITY: a wrong password is said under the box, what was typed kept, and the device is never asked; typing takes the words away', async () => {
     const { api, passkeys } = openApp('/passkey', { cue: 'ownPasskeyOptions:403' });
     const register = vi.spyOn(passkeys, 'register');
@@ -91,14 +108,14 @@ describe('the add-a-passkey page', () => {
     expect(register).not.toHaveBeenCalled();
   });
 
-  it('A passkey not given says so and keeps the button; the next press goes to the device on the options held, the password not asked again', async () => {
+  it('A passkey not given says so, the box emptied; the next press goes to the device on the options held, the password not asked again', async () => {
     const { api } = openApp('/passkey', { cue: 'passkey:notGiven' });
     await typed();
     await press();
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.notGiven);
+    expect(box().value).toBe('');
     expect(api.ownPasskeyAdd).not.toHaveBeenCalled();
-    await user.clear(box());
     await press();
 
     expect(await screen.findByText(words.ownPasskey.added)).toBeTruthy();
@@ -144,12 +161,17 @@ describe('the add-a-passkey page', () => {
     expect(api.ownPasskeyAdd).not.toHaveBeenCalled();
   });
 
-  it('An add the service fails says it was not added, and the next press asks fresh options, the first being spent', async () => {
+  it('An add the service fails says it was not added, and the next press asks the password again for fresh options, the first being sent', async () => {
     const { api } = openApp('/passkey', { cue: 'ownPasskeyAdd:503' });
     await typed();
     await press();
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.addFailed);
+    await press();
+    expect(await screen.findByText(words.ownPassword.currentEmpty)).toBeTruthy();
+    expect(api.ownPasskeyOptions).toHaveBeenCalledOnce();
+
+    await user.type(box(), 'Old-password-1!');
     await press();
 
     expect(await screen.findByText(words.ownPasskey.added)).toBeTruthy();
@@ -179,13 +201,21 @@ describe('the add-a-passkey page', () => {
     },
   );
 
-  it('Options older than four minutes are asked again inside the press', async () => {
-    const { api } = openApp('/passkey', { cue: 'passkey:notGiven' });
+  it('Past four minutes the options held are no use: nothing is sent and the box asks, and the password typed asks new ones', async () => {
+    const { api, passkeys } = openApp('/passkey', { cue: 'passkey:notGiven' });
+    const register = vi.spyOn(passkeys, 'register');
     await typed();
     await press();
     await screen.findByRole('alert');
     const now = Date.now();
     vi.spyOn(Date, 'now').mockReturnValue(now + 5 * 60_000);
+    await press();
+
+    expect(await screen.findByText(words.ownPassword.currentEmpty)).toBeTruthy();
+    expect(register).toHaveBeenCalledOnce();
+    expect(api.ownPasskeyOptions).toHaveBeenCalledOnce();
+
+    await user.type(box(), 'Old-password-1!');
     await press();
 
     expect(await screen.findByText(words.ownPasskey.added)).toBeTruthy();

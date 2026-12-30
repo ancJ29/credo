@@ -91,6 +91,11 @@ export function registerOwnPasskeyRoutes(
 ) {
   const challenges = createChallenges({ serviceKey, now });
 
+  /** Whom an add's token opens for: this person, and only while their sign-in record holds the
+   * generation it was minted at, so a password changed since closes it. */
+  const adderOf = (request: FastifyRequest, who: SignedIn, handle: string) =>
+    `${request.tenantId}.${handle}.${who.signIn.user.generation}`;
+
   /** The company's own address as a browser opens it: the origin of `clientAddress`. */
   const relyingOf = (request: FastifyRequest) =>
     relyingOn(
@@ -211,7 +216,7 @@ export function registerOwnPasskeyRoutes(
       );
       return {
         options,
-        token: challenges.mint(options.challenge, 'own-add', `${request.tenantId}.${handle}`),
+        token: challenges.mint(options.challenge, 'own-add', adderOf(request, who, handle)),
       };
     },
   );
@@ -227,7 +232,7 @@ export function registerOwnPasskeyRoutes(
       if (!who.signIn.user.passwordHash) mustBeFresh(who);
       const handle = passkeyHandle(who, request.tenantId);
       const body = parse(ownPasskeyAddRequestSchema, request.body);
-      const challenge = challenges.open(body.token, 'own-add', `${request.tenantId}.${handle}`);
+      const challenge = challenges.open(body.token, 'own-add', adderOf(request, who, handle));
       if (!challenge) throw new HttpError(400, 'Bad request');
       const credential = await verifiedRegistration(relyingOf(request), body.response, challenge);
       if (!credential) throw new HttpError(400, 'Bad request');

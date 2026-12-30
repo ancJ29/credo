@@ -45,7 +45,7 @@ type Said = 'added' | 'alreadyHere' | 'empty' | 'wrong' | number;
  * device is asked nothing before the password is right; they are kept for the next press where the
  * device gave none. Where the company has passkeys switched off the page's own list is a 404, and it
  * says so, with no button. */
-export function OwnPasskeyPage({ api, passkeys, onSignedOut }: Props) {
+export function OwnPasskeyPage({ api, user, passkeys, onSignedOut }: Props) {
   const { t } = useTranslation();
   /** Whether a password is held; null where passkeys are off. */
   const loaded = useLoad<{ held: boolean } | null>(
@@ -68,7 +68,13 @@ export function OwnPasskeyPage({ api, passkeys, onSignedOut }: Props) {
       <OwnHead title={t('ownPasskey.title')} parent="passkeys" />
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {loaded.data ? (
-          <Adder api={api} passkeys={passkeys} onSignedOut={onSignedOut} held={loaded.data.held} />
+          <Adder
+            api={api}
+            passkeys={passkeys}
+            onSignedOut={onSignedOut}
+            held={loaded.data.held}
+            root={user.root}
+          />
         ) : (
           <Box maw={WIDTHS.column}>
             <FormMessage kind="warning">{t('ownPasskey.off')}</FormMessage>
@@ -84,12 +90,13 @@ function Adder({
   passkeys,
   onSignedOut,
   held,
-}: Pick<Props, 'api' | 'passkeys' | 'onSignedOut'> & { held: boolean }) {
+  root,
+}: Pick<Props, 'api' | 'passkeys' | 'onSignedOut'> & { held: boolean; root: boolean }) {
   const { t } = useTranslation();
   const save = useSave<never>({ onSignedOut });
   const [password, setPassword] = useState('');
   const [said, setSaid] = useState<Said | null>(null);
-  /** The options asked and not yet spent: a next press goes straight to the device on them. */
+  /** The options asked and not yet sent with an add: a next press goes straight to the device on them. */
   const asked = useRef<Held | null>(null);
   const failed = save.outcome;
   const outcome: 'added' | keyof typeof FAILURE_WORDS | null =
@@ -124,6 +131,8 @@ function Adder({
         const result = await api.ownPasskeyOptions(held ? password : undefined);
         if (result.kind !== 'options') return result;
         options = asked.current = { reply: result.reply, at: Date.now() };
+        // The password is taken: a page left open holds none to show or to send again.
+        setPassword('');
       }
       let response;
       try {
@@ -132,14 +141,13 @@ function Adder({
         if (error instanceof PasskeyAlreadyHere) return { kind: 'alreadyHere' as const };
         throw error;
       }
-      // A try that reaches the BFF may spend the challenge.
+      // Dropped as the add is sent: whatever becomes of it, the next one asks anew, the password typed again.
       asked.current = null;
       await api.ownPasskeyAdd({ token: options.reply.token, response });
       return { kind: 'added' as const };
     });
     if (done === null) return;
     if (done.kind === 'wait') return setSaid(done.seconds);
-    if (done.kind === 'added') setPassword('');
     setSaid(done.kind);
   }
 
@@ -189,6 +197,8 @@ function Adder({
                   label={t('ownPassword.current')}
                   required
                   autoComplete="current-password"
+                  // The owner has no one above to ask.
+                  {...(root ? {} : { description: t('ownPasskey.noPassword') })}
                   error={under}
                   value={password}
                   onChange={(event) => {

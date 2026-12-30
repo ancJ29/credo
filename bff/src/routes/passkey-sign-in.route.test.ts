@@ -1,5 +1,6 @@
 import {
   DEVICE_HEADER,
+  employeeRoutes,
   type CStorageClient,
   optionsReplySchema,
   parseQr,
@@ -312,6 +313,25 @@ describe('Adding a passkey asks the current password of who holds one', () => {
     const door = await signIn(t.app, { name: 'EMP-1', password: STAFF_PASSWORD });
     expect(door.response.statusCode).toBe(429);
     expect((await options(t, person.authId, STAFF_PASSWORD)).statusCode).toBe(429);
+  });
+
+  it('SECURITY: a token earned with a password opens nothing once that password has changed', async () => {
+    const t = await staffTenant(cs);
+    const person = await t.staff('EMP-1');
+    const asked = await optionsFor(t, person.authId);
+    const body = {
+      token: asked.token,
+      response: new SoftwareAuthenticator(ORIGIN).register(asked.options as never),
+    };
+    const changed = await t.rootCall.send('PUT', employeeRoutes.password(person.employee.id), {
+      password: 'Changed-pass-2@',
+    });
+    expect(changed.statusCode).toBe(200);
+    const again = await signIn(t.app, { name: 'EMP-1', password: 'Changed-pass-2@' });
+
+    const added = await send(t, signInRoutes.ownPasskeyAdd, again.body.authId, body);
+
+    expect(added.statusCode).toBe(400);
     expect(await heldBy(t, person.employee.id)).toBeNull();
   });
 
