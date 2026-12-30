@@ -134,7 +134,7 @@ function MoveRowSample({
         main={state === 'coloured' ? COLOURED_MOVES.main : undefined}
         acts={
           state === 'draft'
-            ? [{ key: 'give', word: 'Tạo phiếu giao', main: true, onPress: NOTHING }]
+            ? [{ key: 'give', word: 'Tạo phiếu giao', uiIcon: true, main: true, onPress: NOTHING }]
             : undefined
         }
         arranged={['draft', 'coloured', 'long'].includes(state)}
