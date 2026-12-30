@@ -127,11 +127,14 @@ describe('pnpm walk-build as a process', () => {
       {
         cwd: SCRIPTS,
         stdio: ['ignore', 'ignore', 'inherit'],
+        // Stamped as a walk's services build is: its page still says no time.
+        env: { ...process.env, CREDO_BUILD: 'a1b2c3d4e5f6' },
       },
     );
     const buildStatus = await new Promise((resolve) => build.once('exit', resolve));
     expect(buildStatus).toBe(0);
     expect(await readFile(page, 'utf8')).toContain('<div id="root">');
+    expect(await readFile(page, 'utf8')).not.toContain('credo-built-at');
 
     const file = join(temp, 'built-read');
     const fakeTemp = await mkdtemp(join(temp, 'tmp-'));

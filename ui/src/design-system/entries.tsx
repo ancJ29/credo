@@ -1901,9 +1901,18 @@ export const ENTRIES: Entry[] = [
     states: [
       {
         name: 'A commit',
-        node: <FrameVersion build="6165041c0ffee0123456789abcdef0123456789a" />,
+        node: <FrameVersion build="6165041c0ffee0123456789abcdef0123456789a" builtAt={null} />,
       },
-      { name: 'No stamp', node: <FrameVersion build="dev" /> },
+      {
+        name: 'A commit and its time',
+        node: (
+          <FrameVersion
+            build="6165041c0ffee0123456789abcdef0123456789a"
+            builtAt={new Date(2026, 11, 29, 17, 2).getTime()}
+          />
+        ),
+      },
+      { name: 'No stamp', node: <FrameVersion build="dev" builtAt={null} /> },
     ],
   },
   {
