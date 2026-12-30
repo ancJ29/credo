@@ -620,6 +620,9 @@ the words the box shows.
   foot is an exception: it stays at the screen's foot at every width, since a long day's end is out of view, and on a phone
   "Lưu" and "Hoàn tác" share one row (`PageFoot`, `pinned` and `oneRow`).
   A window's foot stays in view at every width while its form scrolls.
+- **A form is closed while its photos are being sent** (2026-12-30): from the press until the save ends, where it has photos to
+  send, every box, picker, ✕ and paste is off, so nothing typed is dropped; a send that fails opens it with all of it. A save
+  with no photo to send leaves it open.
 - **A form says its own refusals under its boxes**; the browser's own bubble is never shown (`noValidate`).
 - **A code is a box like the name** (2026-12-15): whoever may edit may change it in the same save; a code already taken is said at
   its box with whose it is.
@@ -715,6 +718,11 @@ the computer's nothing-matches is a departure until the phone's form is drawn th
 An empty tab, day or range is a centred state too. A list read by weeks says since which day where nothing matches ("Không tìm
 thấy từ {{day}}."). A save that fails or is refused is said where the person can see it: the
 message is brought into view, on a page as in a window. A message that tells a person to copy or pick something shows that thing.
+
+**A photo's square says one of four things** (2026-12-30): being made small ("Đang xử lý ảnh"); its address being read
+("Đang tải ảnh"); not read, a grey picture mark, with "Không tải được ảnh." and "Thử lại" once under the squares; not arrived
+("Ảnh chưa gửi xong"), only where the addresses were read, and under them the way on where neither the server nor this
+device has it.
 
 **How fresh the data is.** A list people open all day (staff, customers, products) is kept on the device: it is drawn at once
 with a quiet check beside it, the rows change in place, and nothing refreshes under a person's hands while editing. **For a new

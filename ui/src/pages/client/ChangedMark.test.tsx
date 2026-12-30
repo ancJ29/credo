@@ -1,6 +1,6 @@
 import type { DeliveryRequest } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { holdRequests } from '../../../tests/deliveries';
@@ -148,8 +148,13 @@ describe('the mark of a note changed since its driver last opened it', () => {
     atWidth('phone');
     open('/my-deliveries', [changed(first, 10, 'day', 'goods')], { on: false });
     const [card] = await cards();
+    // what was opened is read from the device a moment after the list is drawn: the marks would come with it
+    const answered = () => act(() => new Promise<void>((done) => setTimeout(done, 50)));
+    await answered();
+    expect(marks(card)).toEqual([]);
     await user.click(card);
     await goodsHead();
+    await answered();
     expect(marks()).toEqual([]);
   });
 });

@@ -3213,6 +3213,20 @@ describe('the API client', () => {
       timeout.mockRestore();
     });
 
+    it('gives a larger picture longer to reach its address, by its size', async () => {
+      const timeout = vi.spyOn(AbortSignal, 'timeout');
+      const { api } = fake(new Response(null, { status: 200 }));
+
+      // 600,000 bytes: four of base64 for three
+      await api.putPhoto(
+        'https://photos.example/a',
+        `data:image/jpeg;base64,${'A'.repeat(800_000)}`,
+      );
+
+      expect(timeout).toHaveBeenCalledWith(60_000);
+      timeout.mockRestore();
+    });
+
     it('asks where an order’s photo may be sent (a 409 saying it arrived), says it arrived, and reads the addresses of an order’s and a note’s', async () => {
       const url = 'https://photos.example/a?sig=1';
       const ask = { id: tag, type: 'image/jpeg' as const, bytes: 3 };
