@@ -351,6 +351,10 @@ export type ChangePasswordResult =
   | { kind: 'wrong' }
   | { kind: 'wait'; seconds: number };
 
+/** The options one's own passkey is made with, the current password wrong, or too many wrong tries. */
+export type OwnPasskeyOptionsResult =
+  { kind: 'options'; reply: OptionsReply } | { kind: 'wrong' } | { kind: 'wait'; seconds: number };
+
 /** One's own QR code issued, the current password wrong, or too many wrong tries. */
 export type OwnQrResult =
   { kind: 'issued'; reply: IssueQrReply } | { kind: 'wrong' } | { kind: 'wait'; seconds: number };
@@ -811,15 +815,27 @@ export function createApi({
       return await read(response, sessionReplySchema);
     },
 
-    /** The options a person's own add starts from, with the token that binds their challenge; a 404
-     * is passkeys switched off, a 401 no session. */
-    async ownPasskeyOptions(): Promise<OptionsReply> {
-      const response = await send('POST', signInRoutes.ownPasskeyOptions);
+    /** The options a person's own add starts from, with the token that binds their challenge, asked
+     * with the current password by who holds one. A 403 to a password is a wrong one; with none sent
+     * it is a session issued too long ago; a 404 is passkeys switched off, a 401 no session. */
+    async ownPasskeyOptions(current?: string): Promise<OwnPasskeyOptionsResult> {
+      const response = await send(
+        'POST',
+        signInRoutes.ownPasskeyOptions,
+        current === undefined ? undefined : { current },
+      );
+      if (response.status === 403 && current !== undefined) return { kind: 'wrong' };
+      if (response.status === 429) {
+        const seconds = await waitOf(response);
+        if (seconds === null) throw new ApiError(429);
+        return { kind: 'wait', seconds };
+      }
       if (!response.ok) throw new ApiError(response.status);
-      return await read(response, optionsReplySchema);
+      return { kind: 'options', reply: await read(response, optionsReplySchema) };
     },
 
-    /** Adds the passkey to the signed-in person; a 403 is a session issued too long ago for an add. */
+    /** Adds the passkey to the signed-in person; a 403 is a session issued too long ago for an add, of
+     * who holds no password. */
     async ownPasskeyAdd(request: OwnPasskeyAddRequest): Promise<void> {
       const response = await send('POST', signInRoutes.ownPasskeyAdd, request);
       if (!response.ok) throw new ApiError(response.status);

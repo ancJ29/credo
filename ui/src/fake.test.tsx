@@ -264,7 +264,8 @@ describe('the fake Api', () => {
     parses('me staff', meReplySchema, await staff.me());
     parses('signInMethods', signInMethodsReplySchema, await api.signInMethods());
     parses('passkeyOptions', optionsReplySchema, await api.passkeyOptions());
-    parses('ownPasskeyOptions', optionsReplySchema, await api.ownPasskeyOptions());
+    const offered = await api.ownPasskeyOptions('pw');
+    parses('ownPasskeyOptions', optionsReplySchema, offered.kind === 'options' && offered.reply);
     parses('personPasskeys', personPasskeysReplySchema, {
       count: await api.personPasskeys(DEMO_EMPLOYEES[0]?.id ?? ''),
     });
@@ -1411,10 +1412,18 @@ describe('the fake Api', () => {
 
     const root = fake('', BOTH);
     expect(await status(root.passkeySignIn(response))).toBe(401);
-    expect(await root.ownPasskeyOptions()).toEqual({
-      options: { challenge: 'fake-challenge' },
-      token: 'fake.token',
+    expect(await root.ownPasskeyOptions('pw')).toEqual({
+      kind: 'options',
+      reply: { options: { challenge: 'fake-challenge' }, token: 'fake.token' },
     });
+    // as the server: who holds a password gives it, and an empty one is no body it takes
+    expect(await status(root.ownPasskeyOptions())).toBe(403);
+    expect(await status(root.ownPasskeyOptions(''))).toBe(400);
+    const cued = fake('ownPasskeyOptions:403', BOTH);
+    expect(await cued.ownPasskeyOptions('pw')).toEqual({ kind: 'wrong' });
+    const unheld = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0007')!;
+    const bare = fake('', { client: `fake.session.${unheld.id}` });
+    expect((await bare.ownPasskeyOptions()).kind).toBe('options');
     await root.ownPasskeyAdd(response);
     expect((await root.passkeySignIn(response)).user).toEqual({
       name: DEMO_ROOT_NAME,
