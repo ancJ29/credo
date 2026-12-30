@@ -421,7 +421,8 @@ From the top:
    words (today a pink box with icon-only acts, held for the partners; the drift list); on a phone the register's last row in red, folding. A cancel on a phone is that red row at the page's end, asked once in
    a sheet (2026-12-07). A step with boxes to fill is a full-screen dialog from a quick act.
    **A phone's last red press is never half under the dock:** what stands above it fills at least the first view, so the page opens
-   with nothing covered and the press stands whole above the dock at the end (`data-last-press`, held by `PageShell`, 2026-12-30).
+   with nothing covered and the press stands whole above the dock at the end (`data-last-press`, held by `PageShell`, 2026-12-30). The room left
+   over stands right above the press, never inside the head or between the sections.
 
 **The customer's card** (`CustomerCard` in `ui/src/parts/DeliveryNote.tsx`) is the one look of the customer a record goes to: on
 an order, on a delivery note and on the driver's delivery (question 3 of 1.1). It holds the circle of letters, the name (bold, a
