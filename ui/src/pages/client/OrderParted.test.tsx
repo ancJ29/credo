@@ -178,6 +178,9 @@ describe('an order given in parts, on a phone', () => {
     await openTab(vi.orders.tabInfo);
     await openFold(vi.orders.sentTitle);
     expect((await screen.findAllByText(vi.orders.restCancelled)).length).toBeGreaterThan(0);
+    // nothing is left to cancel
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: vi.orders.cancelRest })).toBeNull();
     expect(
       (await screen.findByRole('link', { name: new RegExp(`^${part.number}`) })).getAttribute(
         'href',
@@ -269,6 +272,9 @@ describe('an order given in parts, from 768', () => {
     await waitFor(() =>
       expect(document.querySelector('[data-status]')?.textContent).toBe(vi.orders.state.fulfilled),
     );
+    // nothing is left to cancel
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: vi.orders.cancelRest })).toBeNull();
   });
 
   it('part-goods#2: a company that keeps stock is offered the boxes of a part, and gives one', async () => {
