@@ -43,6 +43,10 @@ import {
   savedProductSchema,
   type CustomerDoc,
   customerDocSchema,
+  type CustomerLinkReply,
+  customerLinkReplySchema,
+  type TrackedReply,
+  trackedReplySchema,
   type CustomersCopy,
   type ListFieldsCopy,
   listFieldsCopySchema,
@@ -495,6 +499,9 @@ function wantedCopy(version: string | null) {
 /** How long the first read of a copy waits for others to go with, in milliseconds. */
 const GATHER_MS = 20;
 
+/** A call of the customer's page: the company its address names and, for their orders, the link's own handle. */
+type LinkCall = { code: string; handle?: string };
+
 type Options = {
   /** The device id now held, read at each call (as the handle and the client's code are): two tabs that minted at once then both send the id the storage holds last. */
   deviceId: () => string;
@@ -523,13 +530,15 @@ export function createApi({
     method: string,
     path: string,
     body?: unknown,
-    as: 'client' | 'operator' = 'client',
+    // `LinkCall`: a customer's page, which sends the address's company and link and nothing the device holds.
+    as: 'client' | 'operator' | LinkCall = 'client',
   ) {
     const text = body === undefined ? undefined : JSON.stringify(body);
-    const code = as === 'client' ? clientCode() : null;
-    const handle = as === 'client' ? authId() : operatorAuthId();
+    const linked = typeof as === 'object' ? as : null;
+    const code = linked ? linked.code : as === 'client' ? clientCode() : null;
+    const handle = linked ? linked.handle : as === 'client' ? authId() : operatorAuthId();
     const headers: Record<string, string> = {
-      [DEVICE_HEADER]: deviceId(),
+      ...(linked ? {} : { [DEVICE_HEADER]: deviceId() }),
       ...(code ? { [CLIENT_HEADER]: code, [PAGE_FORMS_HEADER]: pageForms() } : {}),
       ...(handle ? { [AUTH_HEADER]: handle } : {}),
       ...(text === undefined ? {} : { 'content-type': 'application/json' }),
@@ -783,6 +792,20 @@ export function createApi({
       if (response.status === 404) throw await marked(response);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, configDocSchema);
+    },
+
+    /** The settings of the company a customer's link names, as a stranger is sent them. */
+    async getTrackedShop(code: string): Promise<ConfigDoc> {
+      const response = await send('GET', ROUTES.config, undefined, { code });
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, configDocSchema);
+    },
+
+    /** The unfinished orders of the customer a link names, by the link alone: a 401 is a link that opens nothing. */
+    async getTracked(code: string, handle: string): Promise<TrackedReply> {
+      const response = await send('GET', ROUTES.track, undefined, { code, handle });
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, trackedReplySchema);
     },
 
     async signIn(name: string, password: string): Promise<SessionReply> {
@@ -2157,6 +2180,19 @@ export function createApi({
       const response = await send('POST', signInRoutes.issueInvite(id));
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, issueQrReplySchema);
+    },
+
+    /** A customer's private link to their own orders: the same one again while it holds, or a new one. */
+    async giveTrackingLink(customerId: string): Promise<CustomerLinkReply> {
+      const response = await send('POST', customerRoutes.link(customerId));
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, customerLinkReplySchema);
+    },
+
+    /** The customer's link turned off. */
+    async removeTrackingLink(customerId: string): Promise<void> {
+      const response = await send('DELETE', customerRoutes.link(customerId));
+      if (!response.ok) throw new ApiError(response.status);
     },
 
     /** A phone opening a QR code's link: a 401 is a code used before, or past its time. */

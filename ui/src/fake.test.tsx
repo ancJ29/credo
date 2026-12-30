@@ -115,6 +115,8 @@ import {
   paymentShown,
   paymentStateOf,
   withheldFrom,
+  customerLinkReplySchema,
+  trackedReplySchema,
 } from '@credo/shared';
 import {
   DEMO_RECONCILIATIONS,
@@ -125,10 +127,10 @@ import {
   DEMO_LOGO,
   DEMO_CUSTOMER_FIELDS,
   DEMO_PRODUCT_FIELDS,
-  DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
   DEMO_DRIVER_QR_SECRET,
+  DEMO_CUSTOMERS,
   DEMO_EMPLOYEES,
   DEMO_INVITED_NAME,
   DEMO_JOIN_TOKEN,
@@ -239,6 +241,34 @@ const status = async (answer: Promise<unknown>) =>
     () => 'answered',
     (error: unknown) => (error instanceof ApiError ? error.status : 'not an ApiError'),
   );
+
+describe('the fake’s customer links, refused as the server refuses them', () => {
+  const owed = DEMO_CUSTOMERS[0].id;
+
+  it('gives none while the company has not ticked it, to nobody unnamed, and keeps the phone from a stranger', async () => {
+    const api = fake('', { client: 'fake.session' });
+    expect(await status(api.giveTrackingLink(owed))).toBe(400);
+    const { config, version } = await api.getConfig();
+    await api.saveConfig(
+      { ...config, customerTracking: { on: false, phone: '0907500001' } },
+      version,
+    );
+    expect((await api.getTrackedShop('demo')).config.customerTracking).toEqual({ on: false });
+    const off = await api.getConfig();
+    await api.saveConfig({ ...off.config, customerTracking: { on: true } }, off.version);
+    expect(await status(api.giveTrackingLink('missing'))).toBe(404);
+    expect(await status(api.removeTrackingLink('missing'))).toBe(404);
+    expect(await status(api.getTracked('demo', 'no link'))).toBe(401);
+  });
+
+  it('asks both rights of whoever makes one', async () => {
+    const clerk = DEMO_EMPLOYEES[3]!;
+    const staff = fake('', { client: `fake.session.${clerk.id}` });
+    const may = (await staff.me()).user.permissions;
+    const both = may['customers.canEdit'] && may['orders.canView'];
+    expect(await status(staff.giveTrackingLink(owed))).toBe(both ? 400 : 403);
+  });
+});
 
 describe('the fake Api', () => {
   it('Every answer of the fake `Api` parses under the shared schema the real answer is read with', async () => {
@@ -908,6 +938,18 @@ describe('the fake Api', () => {
       await api.deleteClient('hoa-sen', { confirm: CONFIRM }),
     );
 
+    // a customer's link, in a company that gives them
+    const { config: asHeld, version: heldAt } = await api.getConfig();
+    await api.saveConfig({ ...asHeld, customerTracking: { on: true } }, heldAt);
+    const owed = DEMO_CUSTOMERS[0].id;
+    const linked = await api.giveTrackingLink(owed);
+    parses('giveTrackingLink', customerLinkReplySchema, linked);
+    const handle = linked.link.split('#')[1]!;
+    parses('getTrackedShop', configDocSchema, await api.getTrackedShop('demo'));
+    parses('getTracked', trackedReplySchema, await api.getTracked('demo', handle));
+    await api.removeTrackingLink(owed);
+    checked['removeTrackingLink'] = (await status(api.getTracked('demo', handle))) === 401;
+
     expect(Object.entries(checked).filter(([, ok]) => !ok)).toEqual([]);
     // a method with no check above would answer unchecked
     expect(Object.keys(api).sort()).toEqual(
@@ -1047,6 +1089,10 @@ describe('the fake Api', () => {
         'issueQr',
         'issueOwnQr',
         'issueInvite',
+        'giveTrackingLink',
+        'removeTrackingLink',
+        'getTrackedShop',
+        'getTracked',
         'signInQr',
         'signInMethods',
         'changePassword',

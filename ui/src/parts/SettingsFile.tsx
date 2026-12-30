@@ -90,6 +90,7 @@ const RULES = {
   orderByMessage: { word: 'settings.file.switch' },
   changedMark: { word: 'settings.file.switch' },
   deliverySlip: { word: 'settings.file.slip' },
+  customerTracking: { word: 'settings.file.slip' },
 } as const satisfies Record<
   keyof TenantConfig,
   { word: `settings.file.${string}`; max?: number; length?: number }
@@ -380,8 +381,9 @@ function valueWords(
   if (isReasons(item) && settings[item]?.length) return settings[item].join(', ');
   if (item === 'quantityPicks' && settings[item]?.length) return settings[item].join(', ');
   if (item === 'defaultLanguage') return LANGUAGE_NAMES[value as Language];
-  if (item === 'deliverySlip' && settings.deliverySlip) {
-    const { on, phone } = settings.deliverySlip;
+  // the two settings of a tick and a phone
+  if ((item === 'deliverySlip' || item === 'customerTracking') && settings[item]) {
+    const { on, phone } = settings[item];
     const said = t(on ? 'lists.yes' : 'lists.no');
     return phone ? `${said}, ${phoneShown(phone)}` : said;
   }

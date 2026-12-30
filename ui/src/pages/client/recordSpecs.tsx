@@ -34,6 +34,8 @@ export type Spec<D, V> = {
   remove: (api: Api, id: string, read: D) => Promise<DeleteRecordResult<D>>;
   /** The name of whoever holds a code in the list's copy, other than this record: null where none does. */
   holderOf: (data: CopyData[ListKind], id: string, code: string) => string | null;
+  /** Whether the record is one a private link may be given for: a customer, who has orders of their own. */
+  linked: boolean;
   /** The name the page is headed by and the code, the line under the title. */
   head: (doc: D) => { name: string; code: string };
   /** The sections (by the form's fold ids) a save changed, drawn open after it on a phone. */
@@ -101,6 +103,7 @@ export const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
     (data as CopyData['customers']).records.find(
       ({ record }) => record.id !== id && record.code === code,
     )?.record.name ?? null,
+  linked: true,
   head: ({ record: customer }) => ({
     name: customer.name,
     code: customer.code,
@@ -164,6 +167,7 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
     (data as CopyData['products']).records.find(
       ({ record }) => record.id !== id && record.code === code,
     )?.record.name ?? null,
+  linked: false,
   head: ({ record }) => ({ name: record.name, code: record.code }),
   changed: (read, values) => [
     ...(read.record.unit !== values.unit || read.record.price !== values.price

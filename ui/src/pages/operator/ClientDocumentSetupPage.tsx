@@ -26,6 +26,7 @@ import { ReasonSettings } from '../../parts/ReasonSettings';
 import { ShopPlaceSettings } from '../../parts/ShopPlaceSettings';
 import { SlipSettings } from '../../parts/SlipSettings';
 import { SpeakSettings } from '../../parts/SpeakSettings';
+import { TrackingSettings } from '../../parts/TrackingSettings';
 import { clientCalls } from '../../parts/SavedSettings';
 import classes from '../../parts/settings.module.css';
 import { SETUP_CALLS } from '../../setupCalls';
@@ -190,6 +191,9 @@ function ClientDocumentSetupForm({
             readKey={['client-order-rules', client.code]}
             {...settings}
           />
+        )}
+        {kind === 'orders' && (
+          <TrackingSettings readKey={['client-tracking', client.code]} {...settings} />
         )}
         {kind === 'deliveries' && maps && (
           <ShopPlaceSettings

@@ -16,6 +16,7 @@ import { ReasonSettings } from './ReasonSettings';
 import { ShopPlaceSettings } from './ShopPlaceSettings';
 import { SlipSettings } from './SlipSettings';
 import { SpeakSettings } from './SpeakSettings';
+import { TrackingSettings } from './TrackingSettings';
 import { companyCalls } from './SavedSettings';
 import { type DocumentOutcome, DocumentSettings } from './DocumentSettings';
 import { useSectionBack } from './sectionBack';
@@ -117,6 +118,7 @@ export const OrderSettings = (page: PageProps) => (
       {ownReasons('cancelReasons', page)}
       <QuantityPicksSettings readKey={['picks-doc']} {...ownSettings(page)} />
       <OrderRulesSettings {...ORDER_RULES} readKey={['order-rules-doc']} {...ownSettings(page)} />
+      <TrackingSettings readKey={['tracking-doc']} {...ownSettings(page)} />
     </Stack>
   </OneSaveBar>
 );

@@ -122,6 +122,8 @@ export const KIND: Record<OwnAction, ActKind> = {
   'customer.create': 'customer',
   'customer.import': 'customer',
   'customer.delete': 'customer',
+  'customer.link': 'customer',
+  'customer.linkOff': 'customer',
   'product.save': 'product',
   'product.create': 'product',
   'product.import': 'product',
