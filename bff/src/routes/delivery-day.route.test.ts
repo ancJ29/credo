@@ -83,7 +83,7 @@ describe('A waiting delivery’s day changed in place', () => {
     expect(saved.record).toEqual({
       ...todo.request.record,
       day: LATER,
-      corrected: { at: SOME_TIME, by: SOME_NAME },
+      corrected: { at: SOME_TIME, by: SOME_NAME, what: { day: SOME_TIME } },
     });
     expect(saved.v).not.toBe(todo.request.v);
     expect(saved.order).toBeNull();

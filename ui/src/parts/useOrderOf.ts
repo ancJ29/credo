@@ -7,6 +7,7 @@ import {
   type SavedOrder,
   type SaveOrderRequest,
 } from '@credo/shared';
+import { letPhotosGo, sendOrderPhotos } from '../orderPhotos';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -133,6 +134,15 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   if (asking === null && !outside.open && rowsAt !== version) setRowsAt(version);
   const ownFields = useListFields('orders', page).fields;
   const kept = useTypedEdit(page, id, editor);
+  /** A phone's "Hủy" of a draft's edit: what was typed goes, and the photos it added. While a save is under way they
+   * are its own. */
+  const letEditGo = () => {
+    if (!record.saving) {
+      letPhotosGo(page, kept.kept?.boxes.photos, doc?.record.message?.photos);
+    }
+    kept.drop();
+    record.edit(false);
+  };
   /** The draft's save. Refused because the order moved, it goes again by itself where nothing of the form changed;
    * else the copy takes theirs, and the form says what changed and waits for the press. */
   const save = (request: SaveOrderRequest, changed: string[]) => {
@@ -148,7 +158,12 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
       async () => {
         const first = await page.api.saveOrder(id, request);
         const over = first.kind === 'conflict' ? again(first.current) : null;
-        return over ? await page.api.saveOrder(id, { ...request, ...over }) : first;
+        const result = over ? await page.api.saveOrder(id, { ...request, ...over }) : first;
+        // the photos the save named go now; one that does not is said where the order is read, with its press
+        if (result.kind === 'done') {
+          await sendOrderPhotos(page, id, request.message?.photos ?? []);
+        }
+        return result;
       },
       // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
       {
@@ -205,6 +220,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     outside,
     rowsAt,
     kept,
+    letEditGo,
     save,
   };
 }

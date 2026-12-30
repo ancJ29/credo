@@ -118,6 +118,9 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/orders/:id/payments': 'payments.canEdit',
   'POST /api/orders/:id/payments/:paymentId/cancel': 'payments.canEdit',
   'GET /api/orders/:id/history': 'orders.canView',
+  'GET /api/orders/:id/photos': 'orders.canView',
+  'POST /api/orders/:id/photo-address': ['orders.canCreate', 'orders.canEdit'],
+  'POST /api/orders/:id/photo-sent': ['orders.canCreate', 'orders.canEdit'],
   'POST /api/deliveries/:id/deliver': 'deliveries.canDeliver',
   'POST /api/deliveries/:id/cancel': {
     step: 'deliveries.canDelete',
@@ -138,6 +141,7 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/deliveries/:id/photo-address': 'deliveries.canDeliver',
   'POST /api/deliveries/:id/photo-sent': 'deliveries.canDeliver',
   'GET /api/deliveries/:id/photo': ['deliveries.canView', 'deliveries.canDeliver'],
+  'GET /api/deliveries/:id/message-photos': ['deliveries.canView', 'deliveries.canDeliver'],
   'POST /api/reconciliations/:day/:driverId/close': 'deliveries.canEdit',
   'POST /api/request': 'open',
   'POST /api/sign-up': 'open',

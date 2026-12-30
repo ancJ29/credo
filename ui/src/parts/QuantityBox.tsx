@@ -31,6 +31,7 @@ export function QuantityBox({
   picksShown = true,
   end,
   namedBy,
+  alone,
 }: {
   text: string;
   onText: (text: string) => void;
@@ -46,6 +47,9 @@ export function QuantityBox({
   /** From a tablet's width the ready numbers stand at the line's end, where the box does. */
   end?: boolean;
   namedBy?: string;
+  /** `before` alone, with no box, no press and nothing under: drawn at the same place in the tree, so that what it
+   * holds keeps its state and its focus as the box comes. */
+  alone?: boolean | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const phone = usePhone();
@@ -70,7 +74,7 @@ export function QuantityBox({
   };
   const offered = picksShown && typed.kind !== 'bad' && picks.length > 0;
   // What names the line and the box side by side, from a tablet's width: the words and numbers under go under the box.
-  const aside = before !== undefined && !end && !phone;
+  const aside = before !== undefined && !end && !phone && !alone;
   const label = (
     <Input.Label id={labelId} htmlFor={id}>
       {t('orders.quantity')}
@@ -85,38 +89,40 @@ export function QuantityBox({
           gap={phone ? 'sm' : 'md'}
         >
           {before}
-          <Stack gap={0} maw="100%">
-            {namedBy === undefined ? label : <VisuallyHidden>{label}</VisuallyHidden>}
-            <Group wrap="nowrap" gap="xs">
-              <Group wrap="nowrap" gap={4} miw={0}>
-                {step(-1, t('orders.less'), <IconMinus size={ICON_SIZES.button} aria-hidden />)}
-                <TextInput
-                  id={id}
-                  aria-labelledby={namedBy && `${labelId} ${namedBy}`}
-                  ref={inputRef}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  w={phone ? WIDTHS.quantityPhone : WIDTHS.quantity}
-                  miw={0}
-                  styles={{ input: { textAlign: 'center', paddingInline: 4 } }}
-                  placeholder="1"
-                  value={text}
-                  error={bad}
-                  aria-errormessage={bad ? says : undefined}
-                  onChange={(event) => onText(event.currentTarget.value)}
-                  onFocus={(event) => {
-                    onUse?.(event.currentTarget);
-                    onEnter();
-                  }}
-                  onBlur={onLeave}
-                />
-                {step(1, t('orders.more'), <IconPlus size={ICON_SIZES.button} aria-hidden />)}
+          {!alone && (
+            <Stack gap={0} maw="100%">
+              {namedBy === undefined ? label : <VisuallyHidden>{label}</VisuallyHidden>}
+              <Group wrap="nowrap" gap="xs">
+                <Group wrap="nowrap" gap={4} miw={0}>
+                  {step(-1, t('orders.less'), <IconMinus size={ICON_SIZES.button} aria-hidden />)}
+                  <TextInput
+                    id={id}
+                    aria-labelledby={namedBy && `${labelId} ${namedBy}`}
+                    ref={inputRef}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    w={phone ? WIDTHS.quantityPhone : WIDTHS.quantity}
+                    miw={0}
+                    styles={{ input: { textAlign: 'center', paddingInline: 4 } }}
+                    placeholder="1"
+                    value={text}
+                    error={bad}
+                    aria-errormessage={bad ? says : undefined}
+                    onChange={(event) => onText(event.currentTarget.value)}
+                    onFocus={(event) => {
+                      onUse?.(event.currentTarget);
+                      onEnter();
+                    }}
+                    onBlur={onLeave}
+                  />
+                  {step(1, t('orders.more'), <IconPlus size={ICON_SIZES.button} aria-hidden />)}
+                </Group>
+                {act}
               </Group>
-              {act}
-            </Group>
-          </Stack>
+            </Stack>
+          )}
         </Group>
-        {bad ? (
+        {alone ? null : bad ? (
           <Group className={classes.says} justify={end && !phone ? 'flex-end' : undefined}>
             <Input.Error id={says}>{t('orders.quantityBad')}</Input.Error>
           </Group>

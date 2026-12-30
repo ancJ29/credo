@@ -124,6 +124,7 @@ import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
 import { LinesStates } from './LinesStates';
 import { OwnFieldStates } from './OwnFieldStates';
+import { OrderMessageStates } from './OrderMessageStates';
 import {
   FilterDrawerStates,
   SearchRowStates,
@@ -172,6 +173,8 @@ import {
   RightsBoxStates,
   CheckListStates,
   SettingSwitchStates,
+  ChoicePillsStates,
+  DayPillsStates,
   TickListStates,
   ActionMenuStates,
   PageTabsStates,
@@ -1160,6 +1163,19 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Pages',
+    name: 'OrderMessage',
+    kind: 'Text',
+    description:
+      'Where an order’s or a delivery note’s goods are read. With lines, the goods as given and, where the customer sent something, that in a closed fold, “Nội dung khách đặt”. With none, “Không nhập sản phẩm” in grey, then the customer’s words whole at the reading size, their line breaks kept, the rest of a long one behind “Xem hết” unless `whole`, and the press that types the products where `onType` is given. With lines and nothing sent it draws the goods alone.',
+    props:
+      'count: number · message: OrderMessage | undefined · whole?: boolean · onType?: () => void · photos?: ReactNode · /** The goods above end with a line at the width drawn: the closed fold under them draws none of its own. */ · ruledAbove?: boolean · children?: ReactNode',
+    useWhen: ['An order or a delivery note shows its goods.'],
+    dontUseWhen: ['The order form’s switch and box: those are typed, and this is read.'],
+    instead: 'SectionCard',
+    states: OrderMessageStates,
+  },
+  {
+    group: 'Pages',
     name: 'ProductStock',
     kind: 'Text',
     description:
@@ -1518,6 +1534,7 @@ export const ENTRIES: Entry[] = [
       'MenuRow',
       'Dialog',
       'RecordLines',
+      'OrderMessage',
       'PhoneText',
       'ActionButton',
       'ActionRow',
@@ -2012,10 +2029,11 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp") or holds a photo not sent yet (`unsent`, "Chưa gửi ảnh"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent` and `myDeliveries.notSentMark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
+      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp") holds a photo not sent yet (`unsent`, "Chưa gửi ảnh") or changed since its driver last opened it (`changed`, "Vừa đổi"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white, changed an information\'s blue with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent`, `myDeliveries.notSentMark` and `myDeliveries.changedMark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
     props: 'kind: keyof typeof MARKS · words?: string',
     useWhen: [
       'A delivery note is late or urgent, or holds a photo not sent: beside its number or its status.',
+      'A driver’s own note changed since they last opened it: in their list, on their home, and beside the day or the goods that changed.',
     ],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
@@ -2044,6 +2062,14 @@ export const ENTRIES: Entry[] = [
         node: (
           <Group>
             <NoteMark kind="unsent" />
+          </Group>
+        ),
+      },
+      {
+        name: 'Changed since last opened',
+        node: (
+          <Group>
+            <NoteMark kind="changed" />
           </Group>
         ),
       },
@@ -2262,6 +2288,22 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'CopyText',
     states: QrCodeStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'DayPills',
+    kind: 'Forms',
+    description:
+      'A day on a phone as presses: the label with the chosen day in words at the end of its line, and under it the near days and “another day” as ChoicePills, the chosen one filled; a refusal under them. It holds no day: the screen says what is chosen and what a press does.',
+    props:
+      "label: string · /** The chosen day in words; '' for none. */ · day: string · pills: Pill[] · /** The filled pill's key; none while no day is chosen. */ · chosen: string | null · onPress: (value: string, pill: HTMLButtonElement) => void · error?: ReactNode",
+    useWhen: ['A phone’s form asks for a day that is mostly today or next to it.'],
+    dontUseWhen: [
+      'Any day, none of them near: that is the date box.',
+      'A tablet’s or a PC’s form: the day is typed in its box there.',
+    ],
+    instead: 'ChoicePills',
+    states: DayPillsStates,
   },
   {
     group: 'Molecules',
@@ -2497,6 +2539,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'StatusBadge',
     states: StatusSwitchStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'ChoicePills',
+    kind: 'Forms',
+    description:
+      'Choices as pills that wrap, each a press: the filled ones are on, in the company’s colour. It holds no state: the screen says which are on and what a press does. A pill of a department begins with a dot of its colour.',
+    props:
+      'mode: keyof typeof MODES · /** The id of what names the group. */ · labelledBy: string · describedBy?: string | undefined · pills: Pill[] · isOn: (value: string) => boolean · onPress: (value: string, pill: HTMLButtonElement) => void',
+    useWhen: [
+      'A few choices that are all shown at once: a filter’s choices in its drawer, a day’s near days.',
+    ],
+    dontUseWhen: [
+      'A long list of choices: that is a box with a search.',
+      'A day with its label and its near days: that is DayPills.',
+    ],
+    instead: 'DayPills',
+    states: ChoicePillsStates,
   },
   {
     group: 'Atoms',

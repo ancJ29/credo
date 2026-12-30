@@ -23,6 +23,14 @@ describe('NoteMark', () => {
     expect(urgent.style.getPropertyValue('--mark-ink')).toBe(NOTE_MARKS.urgent.ink);
   });
 
+  it('says a note changed in an information’s blue, with white words', () => {
+    draw(<NoteMark kind="changed" />, 'vi');
+
+    const mark = screen.getByText('Vừa đổi');
+    expect(mark.style.getPropertyValue('--mark-bg')).toBe(flowTone('info')?.solid);
+    expect(mark.style.getPropertyValue('--mark-ink')).toBe(NOTE_MARKS.changed.ink);
+  });
+
   it('draws the words it is given in place of the mark’s own', () => {
     draw(<NoteMark kind="urgent" words="5" />, 'vi');
 

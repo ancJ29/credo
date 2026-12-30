@@ -1,9 +1,13 @@
 import {
   changesDriver,
+  marksChanged,
   type ConfigDoc,
+  deliversTomorrow,
   keepsUsualPlaces,
+  ordersByMessage,
   owesLate,
   repacksOnCorrect,
+  stockOn,
   type TenantConfig,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
@@ -24,7 +28,10 @@ const READ = {
   owedLate: owesLate,
   repackOnCorrect: repacksOnCorrect,
   usualPlaces: keepsUsualPlaces,
+  deliverTomorrow: deliversTomorrow,
+  orderByMessage: ordersByMessage,
   changeDriver: changesDriver,
+  changedMark: marksChanged,
 } satisfies Record<string, (config: TenantConfig) => boolean>;
 type Rule = keyof typeof READ;
 type Ticks = Partial<Record<Rule, boolean>>;
@@ -39,6 +46,8 @@ export const ORDER_RULES: Section = {
     { key: 'owedLate', label: 'orderRules.owedLate' },
     { key: 'repackOnCorrect', label: 'orderRules.repackOnCorrect' },
     { key: 'usualPlaces', label: 'orderRules.usualPlaces' },
+    { key: 'deliverTomorrow', label: 'orderRules.deliverTomorrow' },
+    { key: 'orderByMessage', label: 'orderRules.orderByMessage' },
   ],
 };
 
@@ -48,10 +57,22 @@ export const DRIVER_RULES: Section = {
   rules: [{ key: 'changeDriver', label: 'driverChange.tick' }],
 };
 
+/** Settings > Delivery notes' mark of a changed note. */
+export const CHANGED_RULES: Section = {
+  title: 'changedMark.setting',
+  rules: [{ key: 'changedMark', label: 'changedMark.tick' }],
+};
+
 const ticksOf = (config: TenantConfig, rules: Section['rules']): Ticks =>
   Object.fromEntries(rules.map(({ key }) => [key, READ[key](config)]));
 
+/** The line under a rule's tick, by the company's settings, where a person would not know what the tick does not do. */
+const UNDER: Partial<Record<Rule, (config: TenantConfig) => ParseKeys | undefined>> = {
+  orderByMessage: (config) => (stockOn(config) ? 'orderRules.orderByMessageStock' : undefined),
+};
+
 type FormProps = Section & {
+  config: TenantConfig;
   saved: Ticks;
   saving: boolean;
   outcome: RecordOutcome;
@@ -60,7 +81,7 @@ type FormProps = Section & {
 };
 
 /** The ticks of one section of the company's rules. */
-function RulesForm({ title, rules, saved, saving, outcome, onSave, onReload }: FormProps) {
+function RulesForm({ title, rules, config, saved, saving, outcome, onSave, onReload }: FormProps) {
   const { t } = useTranslation();
   const [ticks, setTicks] = useState(saved);
   const submit = useSavePart({
@@ -81,11 +102,15 @@ function RulesForm({ title, rules, saved, saving, outcome, onSave, onReload }: F
         <Stack gap="sm">
           <SetupSays outcome={outcome} onReload={onReload} />
           <TickList
-            items={rules.map(({ key, label }) => ({
-              key,
-              label: t(label),
-              ticked: ticks[key]!,
-            }))}
+            items={rules.map(({ key, label }) => {
+              const under = UNDER[key]?.(config);
+              return {
+                key,
+                label: t(label),
+                ticked: ticks[key]!,
+                ...(under && { description: t(under) }),
+              };
+            })}
             onChange={(key, on) => setTicks((was) => ({ ...was, [key]: on }))}
           />
         </Stack>
@@ -131,6 +156,7 @@ export function OrderRulesSettings({
           key={doc.version}
           title={title}
           rules={rules}
+          config={doc.config}
           saved={ticksOf(doc.config, rules)}
           saving={part.busy}
           outcome={part.outcome}

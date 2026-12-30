@@ -2,7 +2,7 @@ import type { OrderDoc } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import type { TypedBoxes, TypedForm } from '../typedOrders';
-import { linesAndNoteAlone, restoredAddRow, restoredEdit } from './useTypedOrder';
+import { linesAndNoteAlone, restoredAddRow, restoredEdit } from './keptEdit';
 
 const boxes: TypedBoxes = {
   customerId: 'c1',
@@ -28,6 +28,8 @@ describe('a kept edit on a confirmed order', () => {
     expect(linesAndNoteAlone(kept({ note: 'new', lines: [{ productId: 'p', quantity: 2 }] }))).toBe(
       true,
     );
+    // the customer's words are a correction's too
+    expect(linesAndNoteAlone(kept({ message: '10 áo' }))).toBe(true);
     expect(linesAndNoteAlone(kept({ own: { po: 'PO-2' } }))).toBe(false);
     expect(linesAndNoteAlone(kept({ deliverOn: '2026-12-09' }))).toBe(false);
   });

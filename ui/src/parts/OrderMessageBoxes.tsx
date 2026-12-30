@@ -1,0 +1,301 @@
+import { MESSAGE_MAX, MESSAGE_PHOTOS_MAX } from '@credo/shared';
+import { Grid, Stack, Text, Textarea } from '@mantine/core';
+import { IconCamera, IconClipboard, IconPhoto } from '@tabler/icons-react';
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { Fold } from '../components/atoms/Fold';
+import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
+import { SettingSwitch } from '../components/atoms/SettingSwitch';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { CAMERA_QUERY, ICON_SIZES, TYPE } from '../design-system/tokens';
+import { useMatches } from '../useMatches';
+import { usePhone } from '../usePhone';
+import { hasWords, picturesOf, wordsWin } from './clipboard';
+import { HoldForm, isClosed } from './HoldForm';
+import { MessagePhotos, UnsentPhotos } from './MessagePhotos';
+import { MessageContent } from './OrderMessage';
+import { PhotoSquares } from './PhotoSquares';
+import type { MessageState } from './useOrderMessage';
+
+/** What a message holds, as the grey line of its fold and the last stage say it: its lines and its photos; none for
+ * none. */
+export function heldMessage(t: TFunction, message: string, photos: number) {
+  const lines = message.trim() === '' ? 0 : message.trim().split('\n').length;
+  const said = [
+    lines === 0
+      ? ''
+      : t(lines === 1 ? 'orders.messageLinesOne' : 'orders.messageLines', { count: lines }),
+    photos === 0
+      ? ''
+      : t(photos === 1 ? 'orders.photosCountOne' : 'orders.photosCount', { count: photos }),
+  ].filter(Boolean);
+  return said.length === 0 ? undefined : said.join(', ');
+}
+
+/** The box the customer's words are typed or pasted into and their photos, with the presses that read the clipboard
+ * (where the browser has one to read, a secure page alone), take a picture (a phone) and choose some. A picture pasted
+ * anywhere on the page, or dropped on the block, is added while the block is open and the form is not closed. Words
+ * that come with a picture are taken in its place (`clipboard.ts`). */
+export function MessageBox({
+  state,
+  labelled,
+}: {
+  state: MessageState;
+  /** The box says its own name; in a fold the fold's title does. */
+  labelled: boolean;
+}) {
+  const { t } = useTranslation();
+  const phone = usePhone();
+  const camera = useMatches(null, CAMERA_QUERY);
+  const { message, setMessage, add } = state;
+  const root = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<HTMLTextAreaElement | null>(null);
+  const [take, setTake] = useState<HTMLInputElement | null>(null);
+  const [choose, setChoose] = useState<HTMLInputElement | null>(null);
+  const [said, setSaid] = useState<'orders.pasteDenied' | 'orders.pasteNothing' | null>(null);
+  /** The words were longer than a message holds, whichever way they came: the end was left out, and is said so. */
+  const [cut, setCut] = useState(false);
+  const full = state.photos.length + state.making >= MESSAGE_PHOTOS_MAX;
+  const type = (text: string) => {
+    setCut(text.length > MESSAGE_MAX);
+    setMessage(text.slice(0, MESSAGE_MAX));
+  };
+  // listening anew at each draw, so that a paste is counted against the box as it stands
+  useEffect(() => {
+    const paste = (event: ClipboardEvent) => {
+      // the files are taken at once: the event's data is gone after a wait
+      const files = picturesOf(event.clipboardData);
+      // a closed fold takes nothing, and a window over the form pastes into itself
+      const fold = root.current!.closest('[data-fold-item]');
+      const elsewhere = (event.target as Element | null)?.closest?.('[role="dialog"]');
+      if (files.length === 0 || (fold && !fold.hasAttribute('data-active')) || elsewhere) return;
+      if (isClosed(root.current!) || wordsWin(event.clipboardData!, files)) return;
+      event.preventDefault();
+      void add(files);
+    };
+    window.addEventListener('paste', paste);
+    return () => window.removeEventListener('paste', paste);
+  });
+  const drop = (event: DragEvent) => {
+    const files = picturesOf(event.dataTransfer);
+    if (files.length === 0) return;
+    // taken over even where nothing is added: the browser would open the file in the page's place
+    event.preventDefault();
+    if (!isClosed(root.current!)) void add(files);
+  };
+  /** A text goes into the box at the cursor, over what is chosen in it; a picture with no words is added. */
+  const paste = () => {
+    setSaid(null);
+    // the read is asked at once in the press: a browser gives the clipboard to a press alone
+    navigator.clipboard
+      .read()
+      .then(async (items) => {
+        const files: File[] = [];
+        let text = '';
+        for (const item of items) {
+          if (item.types.includes('text/plain')) {
+            text += await (await item.getType('text/plain')).text();
+          }
+          const image = item.types.find((one) => one.startsWith('image/'));
+          if (image) {
+            const blob = await item.getType(image);
+            files.push(new File([blob], 'pasted', { type: image }));
+          }
+        }
+        if (files.length === 0 && text === '') return setSaid('orders.pasteNothing');
+        if (files.length === 0 || hasWords(text)) {
+          const node = box!;
+          type(
+            node.value.slice(0, node.selectionStart) + text + node.value.slice(node.selectionEnd),
+          );
+        } else await add(files);
+      })
+      .catch((error: unknown) =>
+        setSaid(
+          (error as Error).name === 'NotAllowedError'
+            ? 'orders.pasteDenied'
+            : 'orders.pasteNothing',
+        ),
+      );
+  };
+  const picked = (input: HTMLInputElement) => {
+    void add([...input.files!]);
+    // the same file chosen again is a change again
+    input.value = '';
+  };
+  const acts: QuickAct[] = [
+    ...(typeof navigator.clipboard?.read === 'function'
+      ? [
+          {
+            key: 'paste',
+            label: t('orders.paste'),
+            icon: <IconClipboard size={ICON_SIZES.button} />,
+            onClick: paste,
+          },
+        ]
+      : []),
+    ...(!full && camera
+      ? [
+          {
+            key: 'take',
+            label: t('orders.photoTake'),
+            icon: <IconCamera size={ICON_SIZES.button} />,
+            onClick: () => take!.click(),
+          },
+        ]
+      : []),
+    ...(!full
+      ? [
+          {
+            key: 'choose',
+            label: t('orders.photoChoose'),
+            icon: <IconPhoto size={ICON_SIZES.button} />,
+            onClick: () => choose!.click(),
+          },
+        ]
+      : []),
+  ];
+  const words = (
+    <Stack gap="xs">
+      <Textarea
+        ref={setBox}
+        label={labelled ? t('orders.message') : undefined}
+        aria-label={labelled ? undefined : t('orders.message')}
+        placeholder={t('orders.messageBox')}
+        autosize
+        minRows={6}
+        maxRows={12}
+        value={message}
+        error={cut ? t('orders.messageCut', { max: MESSAGE_MAX }) : undefined}
+        onChange={(event) => type(event.currentTarget.value)}
+      />
+      {acts.length > 0 && <QuickActs label={t('orders.message')} acts={acts} />}
+      {said && <FormMessage kind="warning">{t(said)}</FormMessage>}
+    </Stack>
+  );
+  const pictures = (
+    <Stack gap="xs">
+      <PhotoSquares
+        across={phone ? 3 : 4}
+        photos={state.squares}
+        onRemove={state.remove}
+        onRetry={state.again}
+        failed={state.failed}
+        gone={state.gone}
+      />
+      {state.orderId !== undefined && (
+        <UnsentPhotos
+          page={state.page}
+          orderId={state.orderId}
+          ids={state.saved}
+          unsent={state.unsent}
+          onSent={state.again}
+        />
+      )}
+      {full && <Text {...TYPE.caption}>{t('orders.photosFull', { max: MESSAGE_PHOTOS_MAX })}</Text>}
+      {state.unusable && <FormMessage kind="warning">{t('orders.photoUnreadable')}</FormMessage>}
+    </Stack>
+  );
+  return (
+    <div ref={root} onDrop={drop} onDragOver={(event) => event.preventDefault()}>
+      <input
+        ref={setTake}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        data-take
+        onChange={(event) => picked(event.currentTarget)}
+      />
+      <input
+        ref={setChoose}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        data-choose
+        onChange={(event) => picked(event.currentTarget)}
+      />
+      {phone ? (
+        <Stack gap="xs">
+          {words}
+          {pictures}
+        </Stack>
+      ) : (
+        <Grid>
+          <Grid.Col span={{ base: 12, md: 7 }}>{words}</Grid.Col>
+          <Grid.Col span={{ base: 12, md: 5 }}>{pictures}</Grid.Col>
+        </Grid>
+      )}
+    </div>
+  );
+}
+
+/** The order's whole form, closed from the press until the save ends (`saving`), where it has photos to send. */
+export const messageHold = (state: MessageState, saving: boolean, form: ReactNode) => (
+  <HoldForm page={state.page} closed={saving && state.sends}>
+    {form}
+  </HoldForm>
+);
+
+/** The products' part of the order form: the switch at its top and, on, the message in the place of the boxes
+ * (`children`), which keep what was typed; off, the boxes and the message in a closed fold under them. */
+export function OrderMessageBoxes({
+  state,
+  ruledAbove,
+  children,
+}: {
+  state: MessageState;
+  /** The products above end with a line at the width drawn, so the closed fold draws none of its own. */
+  ruledAbove: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const phone = usePhone();
+  const { noLines, setNoLines, message, photos, switches, offered, held, page, orderId } = state;
+  if (!offered) return children;
+  /** The box, or where the company takes no such orders what the order holds, to read; none for neither. */
+  const block = (labelled: boolean) => {
+    if (page.byMessage === true) return <MessageBox state={state} labelled={labelled} />;
+    return (
+      held && (
+        <MessageContent
+          message={held}
+          photos={
+            <MessagePhotos page={page} of={{ order: state.id! }} ids={held.photos} send={orderId} />
+          }
+        />
+      )
+    );
+  };
+  return (
+    <Stack gap="md">
+      {switches && (
+        <SettingSwitch
+          label={t('orders.noProducts')}
+          start={phone}
+          checked={noLines}
+          onChange={setNoLines}
+        />
+      )}
+      {noLines ? (
+        block(true)
+      ) : (
+        <>
+          {children}
+          {(page.byMessage === true || held) && (
+            <Fold
+              title={t('orders.message')}
+              titleProps={TYPE.rowTitle}
+              line={heldMessage(t, message, photos.length)}
+              first={ruledAbove}
+            >
+              {block(false)}
+            </Fold>
+          )}
+        </>
+      )}
+    </Stack>
+  );
+}

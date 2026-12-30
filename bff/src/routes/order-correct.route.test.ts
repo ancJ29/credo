@@ -82,7 +82,7 @@ describe('A confirmed order put right before its goods are set aside', () => {
       lines: saved.record.lines,
       total: 54000,
       note: 'Gọi trước khi giao',
-      corrected: { at: SOME_TIME, by: SOME_NAME },
+      corrected: { at: SOME_TIME, by: SOME_NAME, what: { goods: SOME_TIME } },
     });
     expect(saved.request?.record).toEqual(delivery);
     expect(logged.find((one) => one.action === 'order.correct')).toMatchObject({
@@ -394,7 +394,11 @@ describe('A delivery’s day moved and read by its driver', () => {
     });
     expect(moved.statusCode).toBe(200);
     const marked = await d.w.requestDoc(id);
-    expect(marked.record.corrected).toEqual({ at: SOME_TIME, by: SOME_NAME });
+    expect(marked.record.corrected).toEqual({
+      at: SOME_TIME,
+      by: SOME_NAME,
+      what: { day: SOME_TIME },
+    });
     // the same day again leaves it as it is
     const same = await d.w.office.call.send('POST', deliveryRoutes.day(id), {
       version: marked.v,

@@ -225,7 +225,15 @@ describe('the settings file', () => {
     expect(Object.keys(written(config))).not.toContain('speakToType');
   });
 
-  it.each(['changeDriver', 'owedLate', 'repackOnCorrect', 'usualPlaces'] as const)(
+  it.each([
+    'changeDriver',
+    'owedLate',
+    'repackOnCorrect',
+    'usualPlaces',
+    'deliverTomorrow',
+    'orderByMessage',
+    'changedMark',
+  ] as const)(
     'leaves the company’s %s where a file names none, and copies no key where it has none',
     (field) => {
       const held = { ...config, [field]: true };

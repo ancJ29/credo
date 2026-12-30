@@ -54,6 +54,14 @@ describe('The stylesheets', () => {
     const written = own.filter((path) => COLOUR.test(readFileSync(`${SRC}/${path}`, 'utf8')));
     expect(written).toEqual([]);
   });
+
+  it('No stylesheet composes a class from a file; a component imports that stylesheet itself', () => {
+    // Vite makes the composed declaration with no source file, and PostCSS then warns in every build.
+    const all = globSync('**/*.module.css', { cwd: SRC });
+    expect(all.length).toBeGreaterThanOrEqual(4);
+    const composed = /composes\s*:[^;}]*\bfrom\s*['"]/;
+    expect(all.filter((path) => composed.test(readFileSync(`${SRC}/${path}`, 'utf8')))).toEqual([]);
+  });
 });
 
 describe('The shades', () => {

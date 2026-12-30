@@ -99,3 +99,18 @@ describe('the fake’s change of a note’s driver', () => {
     ).rejects.toMatchObject({ detail: DAY_CLOSED });
   });
 });
+
+describe('the fake’s mark of a changed note', () => {
+  it('says the day moved and the goods corrected, and drops it with the driver, as the BFF does', async () => {
+    const { api, note, to, v } = await fake();
+
+    const moved = await api.moveDelivery(note.id, { version: v, day: addDays(note.day, 1) });
+    expect(moved).toMatchObject({ doc: { record: { corrected: { what: {} } } } });
+    const marked = (await deliveryAt(api, DEMO_TODAY, note.id)).record;
+    expect(Object.keys(marked.corrected!.what!)).toEqual(['day']);
+
+    const current = (await deliveryAt(api, DEMO_TODAY, note.id)).v;
+    await api.changeDriver(note.id, { version: current, driverId: to.id });
+    expect((await deliveryAt(api, DEMO_TODAY, note.id)).record).not.toHaveProperty('corrected');
+  });
+});

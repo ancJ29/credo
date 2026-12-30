@@ -2746,7 +2746,7 @@ export const GUIDELINE: {
         {
           prop: 'kind',
           is: 'meaning',
-          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt) or `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device). Its words are the dictionary’s.',
+          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt), `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device) or `changed` (“Vừa đổi”, an information’s blue with white words, a pencil: changed since its driver last opened it). Its words are the dictionary’s.',
         },
         {
           prop: 'words',
@@ -2756,7 +2756,7 @@ export const GUIDELINE: {
       ],
       decides: [
         {
-          what: 'Its ground: the late mark’s amber, of the warning’s hue (dark words), or the danger’s solid (white words).',
+          what: 'Its ground: the late mark’s amber, of the warning’s hue (dark words), the danger’s solid or an information’s blue (white words).',
           from: [
             { table: 'TONES', key: 'warning' },
             { table: 'TONES', key: 'danger' },
@@ -3864,6 +3864,87 @@ export const GUIDELINE: {
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
       followed: 'yes',
+    },
+    {
+      part: 'ChoicePills',
+      takes: [
+        {
+          prop: 'mode',
+          is: 'meaning',
+          line: 'What a pill is to a reader of the screen: one radio of a group, one of several ticks, or a press that says whether it is pressed.',
+        },
+        { prop: 'labelledBy', is: 'content', line: 'The id of what names the group.' },
+        {
+          prop: 'describedBy',
+          is: 'content',
+          line: 'The id of what says more of the group, a refusal.',
+        },
+        {
+          prop: 'pills',
+          is: 'content',
+          line: 'The pills: each its key, its words and, for a department, its colour slot, which draws a dot.',
+        },
+        { prop: 'isOn', is: 'meaning', line: 'Whether a pill is filled.' },
+        {
+          prop: 'onPress',
+          is: 'content',
+          line: 'What a press says to the screen: the key and the pill pressed.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'A pill: a press high at least, round, a plain line; filled with the company’s colour, its words in the ink that colour takes, where it is on.',
+        'The pills wrap; none is cut.',
+        'Which is on: only what it is told.',
+      ],
+      states: [
+        { name: 'One of a group', line: 'Radios, one filled.' },
+        { name: 'Several at once', line: 'Ticks, two filled.' },
+        { name: 'Presses', line: 'Presses, one saying it is pressed.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/FilterDrawer.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'DayPills',
+      takes: [
+        { prop: 'label', is: 'content', line: 'What the day is, as a box’s label.' },
+        {
+          prop: 'day',
+          is: 'content',
+          line: 'The chosen day in words, at the end of the label’s line; none for no day.',
+        },
+        { prop: 'pills', is: 'content', line: 'The days offered, each its key and its words.' },
+        {
+          prop: 'chosen',
+          is: 'meaning',
+          line: 'The filled pill’s key; none while there is no day.',
+        },
+        {
+          prop: 'onPress',
+          is: 'content',
+          line: 'What a press says to the screen: the key and the pill pressed.',
+        },
+        { prop: 'error', is: 'content', line: 'The refusal under the pills.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its line: the label, then the day in grey at the end; where the two do not fit the day goes whole to a line of its own.',
+        'The pills are ChoicePills, each saying whether it is pressed; the group is named by the label.',
+        'A refusal stands under the pills, as under a box.',
+      ],
+      states: [
+        { name: 'A near day, on a phone', line: 'A named day filled, said at the line’s end.' },
+        { name: 'Another day, on a phone', line: 'The last pill filled.' },
+        { name: 'No day, on a phone', line: 'No pill filled, nothing at the line’s end.' },
+        { name: 'Refused, on a phone', line: 'A refusal under the pills.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+      used: true,
     },
     {
       part: 'SettingSwitch',
@@ -6259,6 +6340,46 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/parts/RecordOwn.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'OrderMessage',
+      takes: [
+        { prop: 'count', is: 'content', line: 'How many lines the record holds.' },
+        { prop: 'message', is: 'content', line: 'What the customer sent, where anything.' },
+        { prop: 'whole', is: 'meaning', line: 'Read by who carries the goods: all of it at once.' },
+        { prop: 'onType', is: 'content', line: 'Types the products, for who may.' },
+        { prop: 'photos', is: 'content', line: 'The message’s photos, under its words.' },
+        {
+          prop: 'ruledAbove',
+          is: 'meaning',
+          line: 'Whether the goods above end with a line, so the closed fold under them draws none of its own.',
+        },
+        { prop: 'children', is: 'content', line: 'The goods, where there are lines.' },
+      ],
+      decides: [
+        { what: 'The fold’s title.', from: [{ table: 'TYPE', key: 'rowTitle' }] },
+        {
+          what: 'The grey line that says there are none.',
+          from: [{ table: 'TYPE', key: 'caption' }],
+        },
+      ],
+      fixes: [
+        'The words are drawn at the reading size with their line breaks, never grey.',
+        'With lines and nothing sent, the goods are drawn as if this were not there.',
+      ],
+      states: [
+        { name: 'Nothing sent', line: 'The grey line alone.' },
+        {
+          name: 'A text, with the press that types the products',
+          line: 'The words whole, then the press.',
+        },
+        { name: 'A long text', line: 'Twelve lines, then “Xem hết”.' },
+        { name: 'Lines, the text in a fold', line: 'The goods, then a closed fold.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/pages/client/OrderByMessage.test.tsx' },
       followed: 'yes',
       used: true,
     },
