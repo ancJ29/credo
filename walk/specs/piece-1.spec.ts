@@ -12,6 +12,7 @@ import {
   type TenantConfig,
   STACK_ENV,
 } from '@credo/shared';
+import { DEMO_TODAY } from '@credo/shared/demo';
 import { DICTIONARIES, LANGUAGE_NAMES } from '@credo/ui/words';
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test';
 import {
@@ -240,9 +241,16 @@ async function openGroup(
   ).toBeVisible();
 }
 
-/** The example line of a code's first number of today, as the page words it for a prefix: the day's six digits are today's. */
+/** The data set's today at ten in the morning, in this Mac's time zone: where the page's clock is held from the order's
+ * code settings on, so their example line holds one day on every run. */
+const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
+const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
+
+/** The example line of a code's first number of today, as the page words it for a prefix: the six digits are the held clock's day. */
 const documentExample = (words: (typeof DICTIONARIES)[Language], prefix: string) =>
-  new RegExp(`^${words.documents.example.replace('{{code}}', `${prefix}\\d{6}-001`)}$`);
+  new RegExp(
+    `^${words.documents.example.replace('{{code}}', `${prefix}${DEMO_TODAY.slice(2).replaceAll('-', '')}-001`)}$`,
+  );
 
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
@@ -318,7 +326,8 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByTestId('save-bar')).toHaveCount(0);
 
   // 25. Settings › Orders: the code's two boxes and the example line of today's first code. Then Delivery requests, the
-  // same page for the other kind (numbered 31, after the walk's last).
+  // same page for the other kind (numbered 31, after the walk's last). The clock is held from here to the walk's end.
+  await page.clock.setFixedTime(CLOCK);
   await openGroup(page, words, width, 'orders');
   // on a phone the section is a closed fold, its line the code alone
   await unfold(page, words.documents.ordersTitle);

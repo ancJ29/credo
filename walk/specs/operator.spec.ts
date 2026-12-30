@@ -349,6 +349,8 @@ async function walk(page: Page, language: Language, width: number) {
   await at('op-35-client-customer-setup');
 
   // 36 and 37. The company's order codes and its delivery note codes with the drivers' departments, read, none saved.
+  // Their example lines say today's code, so the clock is the data set's today on both passes (the fake's already is).
+  await page.clock.setFixedTime(DATA_SET_TODAY);
   await open(page, language, { path: '/operator/clients/demo/order-setup', operator: true });
   await expect(
     page.getByRole('heading', { name: words.documents.ordersTitle, exact: true }),
