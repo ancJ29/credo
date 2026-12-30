@@ -57,24 +57,21 @@ export function AddLineBox({
             {t('lists.products.newButton')}
           </Title>
         </Group>
-        {quantityHidden ? (
-          before
-        ) : (
-          <QuantityBox
-            {...quantity}
-            before={before}
-            act={
-              <ActionButton
-                meaning="other"
-                label={phone ? t('orders.addLine') : undefined}
-                disabled={disabled}
-                onClick={onAdd}
-              >
-                {phone ? t('orders.addShort') : t('orders.addLine')}
-              </ActionButton>
-            }
-          />
-        )}
+        <QuantityBox
+          {...quantity}
+          before={before}
+          alone={quantityHidden}
+          act={
+            <ActionButton
+              meaning="other"
+              label={phone ? t('orders.addLine') : undefined}
+              disabled={disabled}
+              onClick={onAdd}
+            >
+              {phone ? t('orders.addShort') : t('orders.addLine')}
+            </ActionButton>
+          }
+        />
       </Stack>
     </Paper>
   );
