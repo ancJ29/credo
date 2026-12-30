@@ -128,6 +128,9 @@ import {
   type DeliveryPhotoReply,
   deliveryPhotoReplySchema,
   photoAddressReplySchema,
+  messagePhotosReplySchema,
+  type MessagePhotosReply,
+  type OrderPhotoAddressRequest,
   type PhotoAddressRequest,
   type PhotoSentRequest,
   photoAddressRequestOf,
@@ -359,6 +362,8 @@ export type DeliveryResult = { kind: 'done'; doc: SavedDelivery } | Moved<Delive
 
 /** An address to send a delivery's photo to, or the request no longer waiting (a 409), as it is now. */
 export type PhotoAddressResult = { kind: 'address'; url: string } | Moved<DeliveryDoc>;
+/** An address to send an order's photo to, or the word that it arrived already. */
+export type OrderPhotoAddressResult = { kind: 'address'; url: string } | { kind: 'arrived' };
 /** How long the picture's one try to its address may take, in milliseconds. */
 const PHOTO_SEND_MS = 20_000;
 /** A driver's day closed, or the day moved under the page (another set of requests, or closed
@@ -1975,6 +1980,38 @@ export function createApi({
     async photoSent(id: string, request: PhotoSentRequest): Promise<void> {
       const response = await send('POST', deliveryRoutes.photoSent(id), request);
       if (!response.ok) throw await marked(response);
+    },
+
+    /** Where one photo an order's draft names may be sent; one that arrived already is said so, and sent no more. */
+    async askOrderPhotoAddress(
+      id: string,
+      request: OrderPhotoAddressRequest,
+    ): Promise<OrderPhotoAddressResult> {
+      const response = await send('POST', orderRoutes.photoAddress(id), request);
+      // a 409 of this route says nothing else: the photo arrived by an earlier send
+      if (response.status === 409) return { kind: 'arrived' };
+      if (!response.ok) throw await marked(response);
+      return { kind: 'address', url: (await read(response, photoAddressReplySchema)).url };
+    },
+
+    /** The picture of an order's asked photo arrived. */
+    async orderPhotoSent(id: string, request: PhotoSentRequest): Promise<void> {
+      const response = await send('POST', orderRoutes.photoSent(id), request);
+      if (!response.ok) throw await marked(response);
+    },
+
+    /** The addresses an order's photos that arrived are read from. */
+    async getOrderPhotos(id: string): Promise<MessagePhotosReply> {
+      const response = await send('GET', orderRoutes.photos(id));
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, messagePhotosReplySchema);
+    },
+
+    /** The addresses the photos of a delivery note's message are read from. */
+    async getNotePhotos(id: string): Promise<MessagePhotosReply> {
+      const response = await send('GET', deliveryRoutes.messagePhotos(id));
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, messagePhotosReplySchema);
     },
 
     /** The picture itself to its address, in one try of `PHOTO_SEND_MS`. It goes to the photo store

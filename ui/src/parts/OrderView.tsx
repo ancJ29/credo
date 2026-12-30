@@ -1,4 +1,12 @@
-import { type Language, type OrderDoc, type Product, orderDayOf, owedDayOf } from '@credo/shared';
+import {
+  can,
+  type Language,
+  type OrderDoc,
+  type Product,
+  orderDayOf,
+  owedDayOf,
+} from '@credo/shared';
+import { MessagePhotos } from './MessagePhotos';
 import { useFirstRows } from '../useFirstRows';
 import { Box, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
@@ -238,7 +246,24 @@ export function OrderView({
       rest
     );
   const goods = (
-    <OrderMessage count={order.lines.length} message={order.message} onType={onTypeProducts}>
+    <OrderMessage
+      count={order.lines.length}
+      message={order.message}
+      onType={onTypeProducts}
+      photos={
+        <MessagePhotos
+          page={viewer}
+          of={{ order: order.id }}
+          ids={order.message?.photos}
+          send={
+            order.state === 'draft' &&
+            (can(viewer.user, 'orders.canEdit') || can(viewer.user, 'orders.canCreate'))
+              ? order.id
+              : undefined
+          }
+        />
+      }
+    >
       {phone ? (
         sayMoved ? (
           <DraftGoodsRow

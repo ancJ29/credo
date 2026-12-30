@@ -81,6 +81,8 @@ const isBoxes = (one: unknown) =>
   // both left out by a form that holds neither, one kept before they were stored too
   (one['noLines'] === undefined || typeof one['noLines'] === 'boolean') &&
   (one['message'] === undefined || typeof one['message'] === 'string') &&
+  (one['photos'] === undefined ||
+    (Array.isArray(one['photos']) && one['photos'].every((id) => typeof id === 'string'))) &&
   typeof one['walkInOn'] === 'boolean' &&
   (one['orderedOn'] === null || typeof one['orderedOn'] === 'string') &&
   areStrings(one['buyer'], ['name', 'phone', 'address', 'mapUrl']) &&

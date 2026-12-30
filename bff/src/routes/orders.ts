@@ -74,6 +74,7 @@ import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
+import { mustHaveArrived } from '../records/order-photos';
 import { ordersOf } from '../records/orders';
 import type { TenantStorage } from '../records/records';
 import {
@@ -163,7 +164,10 @@ async function mustTakeMessage(
   held?: Order,
 ) {
   const asksNone = body.noLines === true && !(held && held.lines.length === 0);
-  const asksWords = !!body.message && body.message.text !== held?.message?.text;
+  const asksWords =
+    !!body.message &&
+    (body.message.text !== held?.message?.text ||
+      (body.message.photos ?? []).some((id) => !held?.message?.photos?.includes(id)));
   if (!asksNone && !asksWords) return;
   // Off unless ticked, so no record of settings is off too.
   const config = (await readSettings(storage))?.part('config')?.record;
@@ -360,6 +364,7 @@ export function registerOrderRoutes(
     if (held.v === version || !confirmedAlone(order)) {
       if (held.v !== version || order.state !== 'draft') throw conflict(held);
       await mustStillHold(storage, order);
+      await mustHaveArrived(storage, order);
     }
     const asked = passing(held.v === version ? order : undefined);
     return pressOrder(

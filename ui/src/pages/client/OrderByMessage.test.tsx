@@ -1,4 +1,4 @@
-import { newFiledId, NO_LINES_REFUSED } from '@credo/shared';
+import { newFiledId, NO_LINES_REFUSED, PHOTOS_UNSENT } from '@credo/shared';
 import {
   DEMO_CONFIG,
   DEMO_CUSTOMERS,
@@ -7,7 +7,7 @@ import {
   DEMO_TODAY,
   demoId,
 } from '@credo/shared/demo';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
@@ -17,7 +17,7 @@ import { draw, drawApp } from '../../../tests/render';
 import { SLOW } from '../../../tests/wait';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { App } from '../../App';
-import type { Api } from '../../api';
+import { type Api, ApiError } from '../../api';
 import type { KeyValue } from '../../copies';
 import type { DeviceStore } from '../../device';
 import { OrderMessageStates } from '../../design-system/OrderMessageStates';
@@ -57,17 +57,36 @@ function memory(): KeyValue & { held: Map<string, string> } {
   };
 }
 
+/** The numbers of the order and of the note the last `held` made. */
+const numbers = { order: '', note: '' };
+
 /** The app drawn over a fake that already holds an order with no products: a draft, or given to the driver. */
-async function held(path: string, { as = OFFICE, confirm = false, give = false } = {}) {
+async function held(
+  path: string,
+  { as = OFFICE, confirm = false, give = false, pictured = false } = {},
+) {
   const parts = sceneParts({ as, language: 'vi' });
   const { api, device } = parts;
   const root = <T,>(press: () => Promise<T>) => byRoot(device, press);
   await root(() => api.saveConfig(ticked, 'v1'));
-  const made = await root(() => api.createOrder(order));
+  const PHOTO = demoId(903);
+  const made = await root(() =>
+    api.createOrder(pictured ? { ...order, message: { photos: [PHOTO] } } : order),
+  );
+  if (pictured) {
+    const picture = 'data:image/jpeg;base64,AAAA';
+    const asked = await root(() =>
+      api.askOrderPhotoAddress(ID, { id: PHOTO, type: 'image/jpeg', bytes: 3 }),
+    );
+    if (asked.kind !== 'address') throw new Error('not asked');
+    await api.putPhoto(asked.url, picture);
+    await root(() => api.orderPhotoSent(ID, { id: PHOTO }));
+  }
+  if (made.kind === 'done') numbers.order = made.doc.record.number;
   if ((confirm || give) && made.kind === 'done') {
     const confirmed = await root(() => api.confirmOrder(ID, { version: made.doc.v }));
     if (give && confirmed.kind === 'done') {
-      await root(() =>
+      const sent = await root(() =>
         api.sendOrder(ID, {
           id: NOTE_ID,
           version: confirmed.doc.v,
@@ -75,6 +94,7 @@ async function held(path: string, { as = OFFICE, confirm = false, give = false }
           day: DEMO_TODAY,
         }),
       );
+      if (sent.kind === 'done') numbers.note = sent.doc.request!.record.number;
     }
   }
   drawApp(
@@ -85,6 +105,7 @@ async function held(path: string, { as = OFFICE, confirm = false, give = false }
       build={parts.build}
       today={parts.today}
       shrink={parts.shrink}
+      shrinkOrderPhoto={parts.shrinkOrderPhoto}
       camera={parts.camera}
       place={parts.place}
       placeWords={parts.placeWords}
@@ -170,7 +191,7 @@ describe('a company that takes orders with no products', () => {
     await press();
     await waitFor(() => expect(theBox().value).toBe('adán vàob'));
 
-    clipboard(items('image/png', ''));
+    clipboard(items('text/html', ''));
     await press();
     expect(await screen.findByText(words.orders.pasteNothing)).toBeTruthy();
     clipboard(() => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })));
@@ -306,6 +327,196 @@ describe('a company that takes orders with no products', () => {
   });
 });
 
+const png = (name = 'list.png') => new File([name], name, { type: 'image/png' });
+const choosing = (files: File[], which = 'choose') =>
+  fireEvent.change(document.querySelector(`input[data-${which}]`)!, { target: { files } });
+const squares = () => screen.queryAllByRole('img', { name: /^Ảnh \d+$/ });
+const counted = (word: string, count: number) => word.replace('{{count}}', String(count));
+
+/** A new order on a phone at its products' stage, the switch on and two photos chosen. */
+async function withPhotos(kv = memory()) {
+  const drawn = await toProducts(kv);
+  await user.click(await theSwitch());
+  choosing([png('a'), png('b')]);
+  await waitFor(() => expect(squares()).toHaveLength(2));
+  return drawn;
+}
+
+describe('the photos of what a customer sent', () => {
+  it('are chosen, one taken off, and sent before the new order is confirmed', async () => {
+    const kv = memory();
+    const drawn = await withPhotos(kv);
+    await user.click(screen.getByRole('button', { name: 'Bỏ ảnh 2' }));
+    expect(squares()).toHaveLength(1);
+    choosing([png('c')], 'take');
+    await waitFor(() => expect(squares()).toHaveLength(2));
+    await user.click(squares()[0]);
+    const window = await screen.findByRole('dialog', undefined, SLOW);
+    expect(within(window).getByRole('img').getAttribute('referrerpolicy')).toBe('no-referrer');
+    await user.keyboard('{Escape}');
+    await user.click(next());
+    expect(screen.getByText(counted(words.orders.photosCount, 2))).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.orders.saveOrder }));
+    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce(), SLOW);
+    expect(drawn.api.orderPhotoSent).toHaveBeenCalledTimes(2);
+    expect(drawn.api.createOrder.mock.calls[0][0].message?.photos).toHaveLength(2);
+    await tab(words.orders.lines);
+    await waitFor(() => expect(squares()).toHaveLength(2), SLOW);
+    // sent: the device keeps none
+    expect([...kv.held.keys()].filter((key) => key.startsWith('held-order'))).toEqual([]);
+  });
+
+  it('that do not go leave the order a draft, said with a press that sends them', async () => {
+    const drawn = await withPhotos();
+    drawn.api.putPhoto.mockRejectedValueOnce(new Error('no network'));
+    await user.click(next());
+    await user.click(screen.getByRole('button', { name: words.orders.saveOrder }));
+    expect(
+      await screen.findByText(new RegExp(words.orders.photosNotArrived), undefined, SLOW),
+    ).toBeTruthy();
+    expect(drawn.api.confirmOrder).not.toHaveBeenCalled();
+    await tab(words.orders.lines);
+    expect(await screen.findByText(counted(words.orders.photosUnsent, 2), undefined, SLOW));
+    await user.click(screen.getByRole('button', { name: words.orders.photosSendAgain }));
+    await waitFor(() => expect(drawn.api.orderPhotoSent).toHaveBeenCalledTimes(2), SLOW);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: words.orders.photosSendAgain })).toBeNull(),
+    );
+  });
+
+  it('are pasted or dropped, up to ten, and a file that is no picture is said', async () => {
+    clipboard(items('image/png', 'x'));
+    await toProducts();
+    await user.click(await theSwitch());
+    await user.click(screen.getByRole('button', { name: words.orders.paste }));
+    await waitFor(() => expect(squares()).toHaveLength(1));
+    const data = { files: [png('p'), new File(['t'], 't.txt', { type: 'text/plain' })], items: [] };
+    fireEvent.paste(window, { clipboardData: data });
+    await waitFor(() => expect(squares()).toHaveLength(2));
+    // a paste with items alone, and one with nothing
+    fireEvent.paste(window, {
+      clipboardData: {
+        files: [],
+        items: [{ kind: 'string' }, { kind: 'file', getAsFile: () => png('i') }],
+      },
+    });
+    await waitFor(() => expect(squares()).toHaveLength(3));
+    fireEvent.paste(window, {});
+    fireEvent.dragOver(theBox());
+    fireEvent.drop(theBox(), { dataTransfer: { files: [png('d')] } });
+    fireEvent.drop(theBox(), { dataTransfer: { files: [], items: [] } });
+    await waitFor(() => expect(squares()).toHaveLength(4));
+    const bad = png('bad');
+    bad.arrayBuffer = () => Promise.reject(new Error('no picture'));
+    choosing([bad]);
+    expect(await screen.findByText(words.orders.photoUnreadable)).toBeTruthy();
+    choosing(Array.from({ length: 12 }, (_, n) => png(`n${n}`)));
+    await waitFor(() => expect(squares()).toHaveLength(10));
+    expect(screen.getByText(words.orders.photosFull.replace('{{max}}', '10'))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.orders.photoChoose })).toBeNull();
+    choosing([png('more')]);
+    expect(squares()).toHaveLength(10);
+  });
+
+  it('open the phone’s own camera and its files, and a closed fold takes no paste', async () => {
+    const press = vi.spyOn(HTMLInputElement.prototype, 'click');
+    await toProducts();
+    await user.click(await theSwitch());
+    await user.click(screen.getByRole('button', { name: words.orders.photoChoose }));
+    await user.click(screen.getByRole('button', { name: words.orders.photoTake }));
+    expect(press).toHaveBeenCalledTimes(2);
+    press.mockRestore();
+    // the switch off: the words stand in a closed fold under the products
+    await user.click(await theSwitch());
+    fireEvent.paste(window, { clipboardData: { files: [png()] } });
+    await user.click(screen.getByRole('button', { name: words.orders.message }));
+    expect(squares()).toHaveLength(0);
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+    fireEvent.paste(window, { clipboardData: { files: [png()] } });
+    await waitFor(() => expect(squares()).toHaveLength(1));
+  });
+
+  it('of a saved draft: one taken off and saved, one more that does not go, and a confirm the server refuses', async () => {
+    atWidth('wide');
+    const api = await held(`/orders/${ID}`, { pictured: true });
+    const save = vi.spyOn(api, 'saveOrder');
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    choosing([png('new')]);
+    await waitFor(() => expect(squares()).toHaveLength(2), SLOW);
+    await user.click(screen.getByRole('button', { name: 'Bỏ ảnh 1' }));
+    vi.spyOn(api, 'putPhoto').mockRejectedValueOnce(new ApiError(null));
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce(), SLOW);
+    expect(save.mock.calls[0][1].message?.photos).toHaveLength(1);
+    expect(
+      await screen.findByRole('button', { name: words.orders.photosSendAgain }, SLOW),
+    ).toBeTruthy();
+    expect(screen.getByText(counted(words.orders.photosUnsentOne, 1))).toBeTruthy();
+  });
+
+  it('a new order whose confirm the server refuses for a photo says so', async () => {
+    const drawn = await withPhotos();
+    drawn.api.confirmOrder.mockRejectedValueOnce(new ApiError(400, false, null, PHOTOS_UNSENT));
+    await user.click(next());
+    await user.click(screen.getByRole('button', { name: words.orders.saveOrder }));
+    expect(
+      await screen.findByText(new RegExp(words.orders.photosNotArrived), undefined, SLOW),
+    ).toBeTruthy();
+  });
+
+  it('a text past the most a message holds is cut and said, typed or pasted', async () => {
+    clipboard(items('text/plain', 'b'.repeat(10)));
+    await toProducts();
+    await user.click(await theSwitch());
+    const cut = words.orders.messageCut.replace('{{max}}', '4000');
+    fireEvent.change(theBox(), { target: { value: 'a'.repeat(4001) } });
+    expect(theBox().value).toHaveLength(4000);
+    expect(screen.getByText(cut)).toBeTruthy();
+    fireEvent.change(theBox(), { target: { value: 'a'.repeat(3995) } });
+    expect(screen.queryByText(cut)).toBeNull();
+    theBox().setSelectionRange(3995, 3995);
+    await user.click(screen.getByRole('button', { name: words.orders.paste }));
+    expect(await screen.findByText(cut)).toBeTruthy();
+    expect(theBox().value).toHaveLength(4000);
+  });
+});
+
+describe('the photos where they are read', () => {
+  it('open full width, and one that does not load is asked again', async () => {
+    atWidth('phone');
+    await held(`/deliveries/${NOTE_ID}`, { give: true, pictured: true });
+    await tab(words.orders.lines);
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    await user.click(squares()[0]);
+    const window = await screen.findByRole('dialog', undefined, SLOW);
+    fireEvent.error(within(window).getByRole('img'));
+    expect(within(window).getByText(words.orders.proofMissing)).toBeTruthy();
+    await user.click(within(window).getByRole('button', { name: words.common.retry }));
+    expect(within(window).getByRole('img')).toBeTruthy();
+  });
+
+  it('say so where their addresses are not read, with a press that reads them', async () => {
+    atWidth('phone');
+    const api = await held(`/orders/${ID}`, { pictured: true });
+    vi.spyOn(api, 'getOrderPhotos').mockRejectedValueOnce(new ApiError(503));
+    await tab(words.orders.lines);
+    expect(await screen.findByText(words.orders.proofMissing, undefined, SLOW)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.common.retry }));
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+  });
+
+  it.each([
+    ['an order’s', '/orders', 'order'],
+    ['a note’s', '/deliveries', 'note'],
+  ] as const)('are drawn on %s quick view', async (_name, path, of) => {
+    atWidth('wide');
+    await held(path, { give: true, pictured: true });
+    await user.click(await screen.findByRole('link', { name: new RegExp(numbers[of]) }, SLOW));
+    await screen.findByRole('dialog', undefined, SLOW);
+    await waitFor(() => expect(squares().length).toBeGreaterThan(0), SLOW);
+  });
+});
+
 describe('a company that did not turn it on', () => {
   it('is refused by the fake as by the server: no lines, no message, and no products taken off an order', async () => {
     const { api } = sceneParts({ as: OFFICE, language: 'vi' });
@@ -332,7 +543,20 @@ describe('a company that did not turn it on', () => {
     const made = await api.createOrder(bare);
     if (made.kind !== 'done') throw new Error('not made');
     const { id: _id, ...body } = bare;
-    const saved = await api.saveOrder(ID, { ...body, version: made.doc.v });
+    const worded = await api.saveOrder(ID, {
+      ...body,
+      message: { text: TEXT },
+      version: made.doc.v,
+    });
+    if (worded.kind !== 'done') throw new Error('not saved');
+    // the words it holds sent again, then taken off
+    const again = await api.saveOrder(ID, {
+      ...body,
+      message: { text: TEXT },
+      version: worded.doc.v,
+    });
+    if (again.kind !== 'done') throw new Error('not saved');
+    const saved = await api.saveOrder(ID, { ...body, message: null, version: again.doc.v });
     if (saved.kind !== 'done') throw new Error('not saved');
     const confirmed = await api.confirmOrder(ID, { version: saved.doc.v });
     if (confirmed.kind !== 'done') throw new Error('not confirmed');

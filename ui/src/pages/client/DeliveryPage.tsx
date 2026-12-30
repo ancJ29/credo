@@ -7,6 +7,7 @@ import {
   type Language,
   madeOn,
 } from '@credo/shared';
+import { MessagePhotos } from '../../parts/MessagePhotos';
 import { Stack } from '@mantine/core';
 import { IconCopy, IconPhone, IconPrinter } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -260,7 +261,11 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       label: t('orders.lines'),
       // from 768 the goods are the order's table
       panel: (
-        <OrderMessage count={one.lines.length} message={one.message}>
+        <OrderMessage
+          count={one.lines.length}
+          message={one.message}
+          photos={<MessagePhotos page={page} of={{ note: one.id }} ids={one.message?.photos} />}
+        >
           {phone ? (
             <NoteLines
               request={one}

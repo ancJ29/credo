@@ -238,3 +238,24 @@ describe('the message and the switch followed', () => {
     expect(boxesOf(drawn)).toMatchObject({ noLines: true, message: 'cũ' });
   });
 });
+
+describe('the photos of a message followed', () => {
+  it('takes theirs where the person did not move them, and keeps the person’s where they did', () => {
+    const was = boxes({ photos: ['a'] });
+    expect(followOrder(was, boxes({ photos: ['a', 'b'] }), was).boxes.photos).toEqual(['a', 'b']);
+    expect(followOrder(was, boxes({}), was).boxes).not.toHaveProperty('photos');
+    expect(
+      followOrder(was, boxes({ photos: ['b'] }), boxes({ photos: ['c'] })).boxes.photos,
+    ).toEqual(['c']);
+  });
+
+  it('is what a draft’s save sent: the order’s where it sent no message, else what it sent', () => {
+    const drawn = doc('1', { lines: [], message: { text: 'x', photos: ['a'] } });
+    const sent = { customerId: 'c1', lines: [], extra: {} };
+    expect(boxesOfRequest(sent, drawn)).toMatchObject({ message: 'x', photos: ['a'] });
+    expect(boxesOfRequest({ ...sent, message: { photos: ['b'] } }, drawn)).toMatchObject({
+      photos: ['b'],
+    });
+    expect(boxesOfRequest({ ...sent, message: null }, drawn)).not.toHaveProperty('photos');
+  });
+});

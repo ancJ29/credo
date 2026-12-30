@@ -94,6 +94,7 @@ export function MyDeliveriesPage(page: PageProps) {
   const stateWord = useStateWord();
   const noteFields = useNoteFields(page);
   const quick = useDeliveryQuick(all, codes, {
+    page,
     user: page.user,
     fields: noteFields,
     own: true,

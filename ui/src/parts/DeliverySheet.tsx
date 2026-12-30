@@ -1,4 +1,5 @@
 import type { DeliveryRequest, FlowColour, FlowIcon, Language } from '@credo/shared';
+import { MessagePhotos } from './MessagePhotos';
 import { isWalkIn } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -30,9 +31,12 @@ export function DeliverySheet({
   collects = true,
   fields,
   user,
+  page,
   onClose,
   onOpen,
 }: {
+  /** For the photos of the note's message; left out, none are drawn. */
+  page?: PageProps | undefined;
   /** Who reads: the customer, the driver, the order and the goods are links for whoever may open them; left out, words. */
   user?: PageProps['user'] | undefined;
   request: DeliveryRequest;
@@ -125,7 +129,19 @@ export function DeliverySheet({
         {
           title: t('orders.lines'),
           body: (
-            <OrderMessage count={request.lines.length} message={request.message}>
+            <OrderMessage
+              count={request.lines.length}
+              message={request.message}
+              photos={
+                page && (
+                  <MessagePhotos
+                    page={page}
+                    of={{ note: request.id }}
+                    ids={request.message?.photos}
+                  />
+                )
+              }
+            >
               <LinesTable
                 lines={request.lines}
                 total={toCollectShown(request)}

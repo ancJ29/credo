@@ -51,10 +51,10 @@ import { ListPage } from './pages/client/ListPage';
 import { lazyPage } from './lazyPage';
 import { type PageProps, refusal, type Maps } from './page';
 import { makeQueryClient } from './queries';
-import { heldPhotos, sweepHeld } from './heldPhotos';
+import { heldPhotos, memoryKeyValue, orderPhotos, sweepHeld } from './heldPhotos';
 import { sweepTyped, typedOrders } from './typedOrders';
 import { clearCopies, endCopies, type KeyValue, useCopiesAsk } from './copies';
-import { openCamera, readPlace, shrinkToProof } from './photo';
+import { openCamera, readPlace, shrinkToOrderPhoto, shrinkToProof } from './photo';
 import { lookUpPlace } from './placeWords';
 import { deviceMaps } from './maps';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
@@ -108,6 +108,8 @@ type Props = {
   now?: () => number;
   /** Makes a delivery's photo small enough to send; the browser's own by default. */
   shrink?: (picture: Picture, stamp?: Promise<Stamp>) => Promise<string>;
+  /** Makes a picture of what a customer sent small; a test hands a stand-in. */
+  shrinkOrderPhoto?: (file: File) => Promise<string>;
   /** The way to the device's camera for a delivery's photo; the browser's own when none is given. */
   camera?: Camera;
   /** The way to the device's place at the shutter; the browser's own when none is given. */
@@ -272,6 +274,7 @@ function ClientAppBody({
   today = localToday,
   now,
   shrink = shrinkToProof,
+  shrinkOrderPhoto = shrinkToOrderPhoto,
   camera = openCamera,
   place = readPlace,
   placeWords = lookUpPlace,
@@ -331,6 +334,11 @@ function ClientAppBody({
   /** One person's photos not sent yet, in this company alone. */
   const heldBy = (who: UserView) =>
     heldStore && heldPhotos(heldStore, { company: String(code), person: keptBy(who) });
+  /** Where no store is kept on the device, the pictures of an order last as long as the page. */
+  const [inPage] = useState(memoryKeyValue);
+  /** One person's photos of orders not sent yet, in this company alone. */
+  const orderPhotosOf = (who: UserView) =>
+    orderPhotos(heldStore ?? inPage, { company: String(code), person: keptBy(who) });
   /** What one person typed on orders and has not saved, in this company alone. */
   const typedBy = (who: UserView) =>
     heldStore &&
@@ -451,6 +459,7 @@ function ClientAppBody({
     // A session that only ran out keeps them: its person signs in again and sends them.
     void heldBy(who)?.forget();
     void typedBy(who)?.forget();
+    void orderPhotosOf(who).forget();
     signedOut(who);
   }
 
@@ -515,6 +524,8 @@ function ClientAppBody({
     today,
     now,
     shrink,
+    shrinkOrderPhoto,
+    orderPhotos: orderPhotosOf(who),
     camera,
     place,
     placeWords,

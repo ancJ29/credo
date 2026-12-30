@@ -207,10 +207,10 @@ describe('the switch and the message of a typed order', () => {
     const withThem = draft('b');
     await store.write(key, {
       ...withThem,
-      boxes: { ...withThem.boxes, noLines: true, message: 'm' },
+      boxes: { ...withThem.boxes, noLines: true, message: 'm', photos: ['p'] },
     });
     expect((await store.read(key))?.boxes).toMatchObject({ noLines: true, message: 'm' });
-    for (const bad of [{ noLines: 'yes' }, { message: 1 }]) {
+    for (const bad of [{ noLines: 'yes' }, { message: 1 }, { photos: 'p' }, { photos: [1] }]) {
       await store.write(key, { ...withThem, boxes: { ...withThem.boxes, ...bad } as never });
       expect(await store.read(key)).toBeUndefined();
     }

@@ -11,9 +11,9 @@ import classes from './OrderMessage.module.css';
 /** The most lines of a message drawn before the press that shows the rest. */
 const TEXT_LINES = 12;
 
-/** What the customer sent: their words whole, with their line breaks. `whole` draws all of them at once; else what runs
- * past `TEXT_LINES` lines is behind a press. */
-export function MessageContent({ message, whole = false }: { message: Message; whole?: boolean }) {
+/** The customer's words, with their line breaks. `whole` draws all of them at once; else what runs past `TEXT_LINES`
+ * lines is behind a press. */
+function MessageText({ text, whole }: { text: string; whole: boolean }) {
   const { t } = useTranslation();
   const box = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(whole);
@@ -26,15 +26,37 @@ export function MessageContent({ message, whole = false }: { message: Message; w
     return () => watch.disconnect();
   }, []);
   return (
-    <Stack gap="xs" align="flex-start">
+    <>
       <Text ref={box} className={classes.text} lineClamp={open ? undefined : TEXT_LINES}>
-        {message.text}
+        {text}
       </Text>
       {cut && !open && (
         <ActionButton meaning="quiet" onClick={() => setOpen(true)}>
           {t('orders.messageAll')}
         </ActionButton>
       )}
+    </>
+  );
+}
+
+/** What the customer sent: their words whole and, under them, their photos (`photos`). */
+export function MessageContent({
+  message,
+  whole = false,
+  photos,
+}: {
+  message: Message;
+  whole?: boolean;
+  photos?: ReactNode;
+}) {
+  return (
+    <Stack gap="xs" align="stretch">
+      {message.text !== undefined && (
+        <Stack gap="xs" align="flex-start">
+          <MessageText text={message.text} whole={whole} />
+        </Stack>
+      )}
+      {photos}
     </Stack>
   );
 }
@@ -47,6 +69,7 @@ export function OrderMessage({
   message,
   whole,
   onType,
+  photos,
   children,
 }: {
   /** How many lines the record holds. */
@@ -55,6 +78,8 @@ export function OrderMessage({
   whole?: boolean;
   /** Types the products of an order that has none; left out, no press. */
   onType?: (() => void) | undefined;
+  /** The message's photos, drawn under its words (`MessagePhotos`). */
+  photos?: ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -65,7 +90,7 @@ export function OrderMessage({
         {children}
         {message && (
           <Fold title={t('orders.message')} titleProps={TYPE.rowTitle}>
-            <MessageContent message={message} whole={whole} />
+            <MessageContent message={message} whole={whole} photos={photos} />
           </Fold>
         )}
       </>
@@ -74,7 +99,7 @@ export function OrderMessage({
   return (
     <Stack gap="sm">
       <Text {...TYPE.caption}>{t('orders.noProducts')}</Text>
-      {message && <MessageContent message={message} whole={whole} />}
+      {message && <MessageContent message={message} whole={whole} photos={photos} />}
       {onType && (
         <Group>
           <ActionButton meaning="other" wide={phone} onClick={onType}>

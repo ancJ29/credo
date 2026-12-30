@@ -6346,6 +6346,7 @@ export const GUIDELINE: {
         { prop: 'message', is: 'content', line: 'What the customer sent, where anything.' },
         { prop: 'whole', is: 'meaning', line: 'Read by who carries the goods: all of it at once.' },
         { prop: 'onType', is: 'content', line: 'Types the products, for who may.' },
+        { prop: 'photos', is: 'content', line: 'The message’s photos, under its words.' },
         { prop: 'children', is: 'content', line: 'The goods, where there are lines.' },
       ],
       decides: [

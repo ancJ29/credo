@@ -1,4 +1,5 @@
 import type { CustomField, FlowColour, FlowIcon, Language, Order } from '@credo/shared';
+import { MessagePhotos } from './MessagePhotos';
 import { can, isWalkIn, orderDayOf, orderOpen, owedDayOf } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -165,7 +166,13 @@ export function OrderSheet({
         {
           title: t('orders.lines'),
           body: (
-            <OrderMessage count={order.lines.length} message={order.message}>
+            <OrderMessage
+              count={order.lines.length}
+              message={order.message}
+              photos={
+                <MessagePhotos page={page} of={{ order: order.id }} ids={order.message?.photos} />
+              }
+            >
               <LinesTable
                 lines={order.lines}
                 total={order.total}

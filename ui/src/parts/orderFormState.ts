@@ -109,9 +109,12 @@ export const rowInHand = (productId: string, productText: string, typed: TypedQu
 export const noteOf = (doc: OrderDoc | null) => doc?.record.note ?? '';
 
 /** What the switch "no products" and the message's box hold for an order, each left out where it is off or empty. */
-export const messageOf = (doc: OrderDoc | null): Pick<FormBoxes, 'noLines' | 'message'> => ({
+export const messageOf = (
+  doc: OrderDoc | null,
+): Pick<FormBoxes, 'noLines' | 'message' | 'photos'> => ({
   ...(doc?.record.lines.length === 0 ? { noLines: true } : {}),
   ...(doc?.record.message?.text === undefined ? {} : { message: doc.record.message.text }),
+  ...(doc?.record.message?.photos === undefined ? {} : { photos: doc.record.message.photos }),
 });
 
 export const linesOf = (doc: OrderDoc | null): Lines =>
@@ -147,6 +150,8 @@ export type FormBoxes = {
   noLines?: boolean;
   /** The customer's words; left out, none. */
   message?: string;
+  /** The ids of the customer's photos; left out, none. */
+  photos?: string[];
   orderedOn: string;
   deliverOn: string;
   /** The order's `extra` as the boxes of its own fields would store it (`useOwnBoxes`); left out, the order's stays. */
@@ -174,7 +179,8 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
       ? order !== null && order.record.lines.length === 0
       : sameValue(boxes.lines, linesOf(order));
   const message = (order: OrderDoc | null) =>
-    (boxes.message ?? '').trim() === (messageOf(order).message ?? '');
+    (boxes.message ?? '').trim() === (messageOf(order).message ?? '') &&
+    sameValue(boxes.photos ?? [], messageOf(order).photos ?? []);
   const note = (order: OrderDoc | null) => boxes.note.trim() === noteOf(order);
   const ordered = (order: OrderDoc | null) =>
     boxes.orderedOn === (order ? orderDayOf(order.record) : madeDay);
@@ -243,6 +249,13 @@ export function stepOf(asked: number, ready: boolean[]): number {
   return Math.min(wanted, ready.findIndex((one) => !one) + 1 || STAGES);
 }
 
+/** The message as a save asks it, its words and its photos' ids; `null`, which takes it off, for neither. */
+const askedMessage = ({ message, photos = [] }: FormBoxes) => {
+  const text = message?.trim();
+  if (!text && photos.length === 0) return null;
+  return { ...(text ? { text } : {}), ...(photos.length > 0 ? { photos } : {}) };
+};
+
 /** The body a save sends: what the boxes hold over the version they were drawn from, and the
  * rows it changes. `sent` is the lines with the row in hand taken in. */
 export function saveOf(
@@ -277,11 +290,7 @@ export function saveOf(
       lines: sent,
       ...(boxes.noLines ? { noLines: true as const } : {}),
       // Sent only where it differs from the order's: emptied, it is taken off.
-      ...(held.message(doc)
-        ? {}
-        : {
-            message: boxes.message?.trim() ? { text: boxes.message.trim() } : null,
-          }),
+      ...(held.message(doc) ? {} : { message: askedMessage(boxes) }),
       extra: boxes.extra ?? doc?.record.extra ?? {},
       ...(context.copyFrom ? { copiedFrom: context.copyFrom } : {}),
       ...(context.urgent ? { urgent: true as const } : {}),

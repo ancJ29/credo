@@ -205,7 +205,8 @@ export function useKeepEdit({
   differs: boolean;
 }) {
   const { i18n } = useTranslation();
-  const { customerId, walkInOn, buyer, note, noLines, message, orderedOn, deliverOn } = boxes;
+  const { customerId, walkInOn, buyer, note, noLines, message, photos, orderedOn, deliverOn } =
+    boxes;
   // a quantity that reads as no number is kept as none, its box empty on the way back
   const lines = boxes.lines.map((line) =>
     Number.isNaN(line.quantity) ? { ...line, quantity: 0 } : line,
@@ -218,6 +219,7 @@ export function useKeepEdit({
     note,
     ...(noLines ? { noLines } : {}),
     ...(message ? { message } : {}),
+    ...(photos ? { photos } : {}),
     orderedOn,
     deliverOn,
     own,
@@ -318,6 +320,7 @@ export function useFormStart({
       // a form kept before these were stored holds neither: off and empty
       noLines: (boxes ?? messageOf(doc)).noLines === true,
       message: (boxes ?? messageOf(doc)).message ?? '',
+      photos: (boxes ?? messageOf(doc)).photos ?? [],
       /** The order's own day as chosen; none while nobody chose one. */
       orderedPick: boxes ? boxes.orderedOn : doc ? orderDayOf(doc.record) : null,
       // what was kept or saved stands, an emptied day too
@@ -361,6 +364,7 @@ const isBlank = ({ boxes, addRow, urgent }: Omit<TypedDraft, 'language'>, filled
   boxes.lines.length === 0 &&
   !boxes.noLines &&
   !boxes.message &&
+  !boxes.photos?.length &&
   boxes.note === '' &&
   boxes.orderedOn === null &&
   (boxes.deliverOn === '' || boxes.deliverOn === filledDay) &&
@@ -385,7 +389,7 @@ export function useKeepTyped(
   },
 ): boolean {
   const { i18n } = useTranslation();
-  const { customerId, walkInOn, buyer, lines, note, noLines, message, deliverOn } = boxes;
+  const { customerId, walkInOn, buyer, lines, note, noLines, message, photos, deliverOn } = boxes;
   const { orderedPick: orderedOn, filledDay, own, urgent, copy, grid } = more;
   const draft: TypedDraft = {
     boxes: {
@@ -396,6 +400,7 @@ export function useKeepTyped(
       note,
       ...(noLines ? { noLines } : {}),
       ...(message ? { message } : {}),
+      ...(photos ? { photos } : {}),
       orderedOn,
       deliverOn,
       own,

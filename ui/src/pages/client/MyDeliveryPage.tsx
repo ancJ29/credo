@@ -12,6 +12,7 @@ import {
   type DeliveryRequest,
   picksShown,
 } from '@credo/shared';
+import { MessagePhotos } from '../../parts/MessagePhotos';
 import { Group, Stack, Text } from '@mantine/core';
 import {
   IconAlertTriangle,
@@ -478,7 +479,18 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {!reasonsOpen && (
               <>
                 <h2 className={classes.goodsTitle}>{t('myDeliveries.goods')}</h2>
-                <OrderMessage count={request.lines.length} message={request.message} whole>
+                <OrderMessage
+                  count={request.lines.length}
+                  message={request.message}
+                  whole
+                  photos={
+                    <MessagePhotos
+                      page={page}
+                      of={{ note: request.id }}
+                      ids={request.message?.photos}
+                    />
+                  }
+                >
                   <LineRows
                     rows={request.lines.map((line) => ({
                       key: line.productId,

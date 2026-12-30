@@ -406,9 +406,6 @@ export const messageSchema = z
   .refine((one) => one.text !== undefined || one.photos !== undefined, 'a text or a photo');
 export type OrderMessage = z.infer<typeof messageSchema>;
 
-/** A message as a save asks it: the words alone, no route taking a picture yet. */
-const askedMessageSchema = z.strictObject({ text: messageTextSchema });
-
 /** A record with its message set, replaced or, for `null`, taken off; `undefined` leaves the one it holds. */
 export function messagedAs<T extends { message?: OrderMessage }>(
   held: T,
@@ -1035,6 +1032,11 @@ export function correctable(
 /** What a refusal marks when a company that does not take orders with no products is sent one, or a message. */
 export const NO_LINES_REFUSED = 'no-lines';
 
+/** What a refusal marks when an order naming a photo that has not arrived is confirmed. */
+export const PHOTOS_UNSENT = 'photos-unsent';
+/** What a refusal marks when an address is asked to send a photo that already arrived: it is never overwritten. */
+export const PHOTO_ARRIVED = 'photo-arrived';
+
 /** Whether an empty list of lines is said to be one (`noLines`), and a list with lines is not. */
 const saysNoLines = (body: { lines: readonly unknown[]; noLines?: true | undefined }) =>
   (body.lines.length === 0) === (body.noLines === true);
@@ -1166,7 +1168,7 @@ export const saveOrderRequestSchema = z.strictObject({
   /** That the order is written with no products, said with an empty `lines` and only then. */
   noLines: z.literal(true).optional(),
   /** What the customer sent: left out, the stored one stays; `null` takes it off. */
-  message: askedMessageSchema.nullable().optional(),
+  message: messageSchema.nullable().optional(),
   extra: extraInputSchema,
   /** The note for the warehouse and the driver: left out, the stored one stays; `''` removes it. */
   note: z.string().trim().max(NOTE_MAX).optional(),
@@ -1764,6 +1766,7 @@ export const orderAddedAs = (
       sameCells(line.cells, record.lines[at].picks?.cells),
   ) &&
   (row.message?.text ?? '') === (record.message?.text ?? '') &&
+  sameValue(row.message?.photos ?? [], record.message?.photos ?? []) &&
   sameValue(row.extra, record.extra) &&
   (row.note ?? '') === (record.note ?? '') &&
   (row.orderedOn ?? record.day) === orderDayOf(record) &&

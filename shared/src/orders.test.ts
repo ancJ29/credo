@@ -2192,6 +2192,9 @@ describe('an order with no lines, by what the customer sent', () => {
     expect(orderAddedAs(sent, bare)).toBe(true);
     expect(orderAddedAs({ ...sent, message: { text: 'other' } }, bare)).toBe(false);
     expect(orderAddedAs({ ...sent, message: null }, bare)).toBe(false);
+    const pictured = { ...bare, message: { photos: [demoId(1)] } };
+    expect(orderAddedAs({ ...sent, message: { photos: [demoId(1)] } }, pictured)).toBe(true);
+    expect(orderAddedAs({ ...sent, message: { photos: [demoId(2)] } }, pictured)).toBe(false);
   });
 
   it('one delivery finishes it, and nothing of it may be returned', () => {

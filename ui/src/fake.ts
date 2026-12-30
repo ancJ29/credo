@@ -77,6 +77,10 @@ import {
   correctionStands,
   messagedAs,
   NO_LINES_REFUSED,
+  type MessagePhotosReply,
+  orderPhotoAddressRequestSchema,
+  orderPhotoIsValid,
+  PHOTOS_UNSENT,
   ordersByMessage,
   PICKS_REFUSED,
   type OrderLine,
@@ -394,6 +398,7 @@ import {
   type DeliveryResult,
   type RoundResult,
   type PhotoAddressResult,
+  type OrderPhotoAddressResult,
   type OrderResult,
   type SaveClientSignInMethodsResult,
   type SaveFlowResult,
@@ -1185,6 +1190,21 @@ export function createFakeApi({
     { id: string; at: number; source: PhotoSource; pending?: boolean }[]
   >();
   const sent = new Map<string, string>();
+  /** The photos of what customers sent that an address was asked for, by their id: whose order each is, the picture
+   * once it came to the address and whether the page said it arrived. */
+  const orderPhotos = new Map<string, { order: string; picture: string; sent: boolean }>();
+  /** A photo asked under an id that is another order's is nobody's here. */
+  const orderPhotoOf = (order: string, photo: string) => {
+    const found = orderPhotos.get(photo);
+    if (found && found.order !== order) throw notFound();
+    return found;
+  };
+  const arrivedOf = (order: string, ids: readonly string[]): MessagePhotosReply => ({
+    photos: ids.flatMap((id) => {
+      const found = orderPhotos.get(id);
+      return found?.order === order && found.sent ? [{ id, url: found.picture }] : [];
+    }),
+  });
   /** Refuses a photo past the most a request that no longer waits may hold, counting those that arrived. */
   const mustFitPhoto = ({ id, state }: DeliveryRequest, photo: string) => {
     if (state === 'waiting') return;
@@ -1764,7 +1784,10 @@ export function createFakeApi({
    * the company has not turned that on, but what the order `held` already holds is saved again. */
   const mustTakeMessage = (request: SaveOrderRequest, held?: Order) => {
     const asksNone = request.noLines === true && !(held && held.lines.length === 0);
-    const asksWords = !!request.message && request.message.text !== held?.message?.text;
+    const asksWords =
+      !!request.message &&
+      (request.message.text !== held?.message?.text ||
+        (request.message.photos ?? []).some((id) => !held?.message?.photos?.includes(id)));
     if ((asksNone || asksWords) && !ordersByMessage(config)) {
       throw new ApiError(400, false, null, NO_LINES_REFUSED);
     }
@@ -1843,6 +1866,9 @@ export function createFakeApi({
     }
     if (v !== version || found.state !== 'draft') return metIn(ordersAt(day), id);
     mustStillHold(found);
+    if ((found.message?.photos ?? []).some((photo) => orderPhotos.get(photo)?.sent !== true)) {
+      throw new ApiError(400, false, null, PHOTOS_UNSENT);
+    }
     const { docs, moved, passed } = flowing(
       [
         {
@@ -4307,18 +4333,6 @@ export function createFakeApi({
         return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}/${photo}` };
       }),
 
-    putPhoto: (url, photo) =>
-      call('putPhoto', () => {
-        const [id, photoId] = url.slice(`${PHOTO_STORE}/upload/`.length).split('/');
-        if (
-          !url.startsWith(`${PHOTO_STORE}/upload/`) ||
-          !asked.get(id)?.some((one) => one.id === photoId)
-        )
-          throw new ApiError(403);
-        if (!proofIsValid(photo)) throw new ApiError(400);
-        sent.set(photoId, photo);
-      }),
-
     photoSent: (id, request) =>
       call('photoSent', () => {
         const driver = mayDeliver();
@@ -4343,6 +4357,58 @@ export function createFakeApi({
             source: entry.source,
           },
         ]);
+      }),
+
+    askOrderPhotoAddress: (id, request) =>
+      call<OrderPhotoAddressResult>('askOrderPhotoAddress', () => {
+        if (!orderPhotoAddressRequestSchema.safeParse(request).success) throw new ApiError(400);
+        const { record } = orderAt(dayOfOrder(id), id);
+        const held = orderPhotoOf(id, request.id);
+        if (held?.sent) return { kind: 'arrived' };
+        if (record.state !== 'draft' || !record.message?.photos?.includes(request.id))
+          throw new ApiError(400);
+        orderPhotos.set(request.id, { order: id, picture: '', sent: false });
+        enter('order.photo', id, null, { number: record.number, day: record.day });
+        return { kind: 'address', url: `${PHOTO_STORE}/order/${request.id}` };
+      }),
+
+    putPhoto: (url, photo) =>
+      call('putPhoto', () => {
+        if (url.startsWith(`${PHOTO_STORE}/order/`)) {
+          const found = orderPhotos.get(url.slice(`${PHOTO_STORE}/order/`.length));
+          if (!found) throw new ApiError(403);
+          if (!orderPhotoIsValid(photo)) throw new ApiError(400);
+          found.picture = photo;
+          return;
+        }
+        const [id, photoId] = url.slice(`${PHOTO_STORE}/upload/`.length).split('/');
+        if (
+          !url.startsWith(`${PHOTO_STORE}/upload/`) ||
+          !asked.get(id)?.some((one) => one.id === photoId)
+        )
+          throw new ApiError(403);
+        if (!proofIsValid(photo)) throw new ApiError(400);
+        sent.set(photoId, photo);
+      }),
+
+    orderPhotoSent: (id, request) =>
+      call('orderPhotoSent', () => {
+        orderAt(dayOfOrder(id), id);
+        const found = orderPhotoOf(id, request.id);
+        if (!found) throw new ApiError(400);
+        found.sent = true;
+      }),
+
+    getOrderPhotos: (id) =>
+      call('getOrderPhotos', () => {
+        const { record } = orderAt(dayOfOrder(id), id);
+        return arrivedOf(id, record.message?.photos ?? []);
+      }),
+
+    getNotePhotos: (id) =>
+      call('getNotePhotos', () => {
+        const { order, message } = readable(id);
+        return arrivedOf(order.id, message?.photos ?? []);
       }),
 
     getDeliveryPhoto: (id) =>

@@ -28,6 +28,7 @@ export const ACT_KINDS: Record<ActionId, KindName | null> = {
   'order.save': 'order',
   'order.confirm': 'order',
   'order.send': 'order',
+  'order.photo': 'order',
   'order.cancel': 'order',
   'order.reopen': 'order',
   'order.status': 'order',

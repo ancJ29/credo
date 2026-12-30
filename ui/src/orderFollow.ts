@@ -134,6 +134,8 @@ export function followOrder(was: FormBoxes, now: FormBoxes, mine: FormBoxes) {
   // the switch is followed in silence, the lines say what changed: theirs where the person did not move it
   const noLines = !!mine.noLines === !!was.noLines ? now.noLines : mine.noLines;
   const words = taken(message) ? now.message : mine.message;
+  // the photos are followed in silence: theirs where the person did not move them
+  const photos = sameValue(mine.photos ?? [], was.photos ?? []) ? now.photos : mine.photos;
   const ordered = change('orderedOn', '', was.orderedOn, now.orderedOn, mine.orderedOn);
   const deliver = change('deliverOn', '', was.deliverOn, now.deliverOn, mine.deliverOn);
   const { lines, changes: lineChanges } = followLines(was.lines, now.lines, mine.lines);
@@ -157,6 +159,7 @@ export function followOrder(was: FormBoxes, now: FormBoxes, mine: FormBoxes) {
     note: taken(note) ? now.note : mine.note,
     ...(noLines ? { noLines } : {}),
     ...(words ? { message: words } : {}),
+    ...(photos?.length ? { photos } : {}),
     orderedOn: taken(ordered) ? now.orderedOn : mine.orderedOn,
     deliverOn: taken(deliver) ? now.deliverOn : mine.deliverOn,
     ...(mine.extra === undefined ? {} : { extra }),
@@ -207,12 +210,14 @@ export function boxesOfRequest(request: SaveOrderRequest, drawn: OrderDoc): Form
     note: request.note ?? was.note,
     ...(request.noLines ? { noLines: true } : {}),
     ...(request.message === undefined
-      ? was.message === undefined
-        ? {}
-        : { message: was.message }
-      : request.message === null
-        ? {}
-        : { message: request.message.text }),
+      ? {
+          ...(was.message === undefined ? {} : { message: was.message }),
+          ...(was.photos === undefined ? {} : { photos: was.photos }),
+        }
+      : {
+          ...(request.message?.text === undefined ? {} : { message: request.message.text }),
+          ...(request.message?.photos === undefined ? {} : { photos: request.message.photos }),
+        }),
     orderedOn: request.orderedOn ?? drawn.record.day,
     deliverOn: request.deliverOn ?? was.deliverOn,
     extra: request.extra,

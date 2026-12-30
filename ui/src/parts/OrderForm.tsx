@@ -267,6 +267,7 @@ function FormFields({
     deliverOn,
     ...(noLines ? { noLines } : {}),
     ...(byMessage.message ? { message: byMessage.message } : {}),
+    ...(byMessage.photos.length > 0 ? { photos: [...byMessage.photos] } : {}),
     extra: own.stored,
   };
   const addRowTyped = { productId, productText, quantityText };
@@ -308,6 +309,7 @@ function FormFields({
       setNote(next.note);
       byMessage.setNoLines(next.noLines === true);
       byMessage.setMessage(next.message ?? '');
+      byMessage.follow(next.photos ?? []);
       setOrderedOn(next.orderedOn);
       setDeliverOn(next.deliverOn);
     },
@@ -596,7 +598,12 @@ function FormFields({
   const confirmsAlone = useConfirmsAlone(page);
   const confirmNow = !existing && confirmsAlone;
   const cannotSave =
-    locked || !complete || badQuantity || badProduct || (doc !== null && !worthSaving);
+    locked ||
+    !complete ||
+    badQuantity ||
+    badProduct ||
+    byMessage.making > 0 ||
+    (doc !== null && !worthSaving);
   // A new order's way out, what was typed dropped; a draft's form has the page's own.
   const cancel = existing ? null : (
     <ActionButton
@@ -649,7 +656,10 @@ function FormFields({
   const stageReady = [
     walkInOn ? buyerReady : customerId !== '',
     orderedReady && deliverReady,
-    (noLines || lines.length > 0 || inHand) && !badQuantity && !badProduct,
+    (noLines || lines.length > 0 || inHand) &&
+      !badQuantity &&
+      !badProduct &&
+      byMessage.making === 0,
   ];
   /** The products as the save sends them, the row in hand with them: how many, their pieces where all are of one unit,
    * and the total. */
@@ -670,7 +680,7 @@ function FormFields({
     const said = [pieces, prices && amount !== undefined ? money(amount) : null].filter(Boolean);
     return linesLine(t, sent.length, said.join(', ') || null);
   };
-  const sentWords = heldMessage(t, byMessage.message);
+  const sentWords = heldMessage(t, byMessage.message, byMessage.photos.length);
   const stageBody = [
     customerPart,
     <Fragment key="day">{dayBoxes}</Fragment>,
