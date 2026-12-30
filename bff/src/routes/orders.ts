@@ -156,8 +156,8 @@ async function priced(
 }
 
 /** A save that asks for an order with no products, or sends the customer's message, is a 400 while the company has not
- * turned that on: but what the order `held` already holds is saved again, and a message may always be taken off. No
- * settings are read for a save that asks neither. */
+ * turned that on: but what the order `held` already holds is saved again or less of it, and a message may always be
+ * taken off. No settings are read for a save that asks neither. */
 export async function mustTakeMessage(
   storage: TenantStorage,
   body: Pick<z.infer<typeof saveOrderRequestSchema>, 'noLines' | 'message'>,
@@ -166,7 +166,7 @@ export async function mustTakeMessage(
   const asksNone = body.noLines === true && !(held && held.lines.length === 0);
   const asksWords =
     !!body.message &&
-    (body.message.text !== held?.message?.text ||
+    ((body.message.text !== undefined && body.message.text !== held?.message?.text) ||
       (body.message.photos ?? []).some((id) => !held?.message?.photos?.includes(id)));
   if (!asksNone && !asksWords) return;
   // Off unless ticked, so no record of settings is off too.
@@ -266,6 +266,7 @@ export function registerOrderRoutes(
       mustBeOrderable(day, body.orderedOn);
       mustBePlannable(day, body.orderedOn ?? day, body.deliverOn);
       await mustTakeMessage(storage, body);
+      const madeBy = body.message?.photos ? whoOf(request).employeeId : null;
       const { customer, lines, total } = await priced(storage, body);
       // The order it is copied from is one of this company's, else a bad link; its number is kept beside its id as a memo.
       const original = body.copiedFrom
@@ -298,6 +299,7 @@ export function registerOrderRoutes(
             extra: body.extra,
             ...(body.note ? { note: body.note } : {}),
             ...(body.message ? { message: body.message } : {}),
+            ...(madeBy ? { madeBy } : {}),
             ...(body.urgent ? { urgent: true as const } : {}),
             ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
           },

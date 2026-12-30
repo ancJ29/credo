@@ -71,19 +71,138 @@ describe('the photos of an order by what the customer sent', () => {
     const { id, photos } = await drafted();
     const maker = await w.t.staff('MAKER', { own: { 'orders.canCreate': true } });
     const editor = await w.t.staff('EDITOR', { own: { 'orders.canEdit': true } });
-    for (const call of [w.viewer.call, w.someone.call]) {
+    // whoever may only create, on a draft another made, is refused too
+    for (const call of [w.viewer.call, w.someone.call, maker.call]) {
       expect((await ask(id, photos[0], call)).statusCode).toBe(403);
       expect((await sent(id, photos[0], call)).statusCode).toBe(403);
     }
-    for (const call of [maker.call, editor.call]) {
-      expect((await ask(id, photos[0], call)).statusCode).toBe(200);
-    }
+    expect((await ask(id, photos[0], editor.call)).statusCode).toBe(200);
     expect((await w.someone.call.get(orderRoutes.photos(id))).statusCode).toBe(403);
     // asked and never said to have arrived: not served
     expect(await listed(orderRoutes.photos(id), w.viewer.call)).toEqual([]);
-    expect((await sent(id, photos[0], maker.call)).statusCode).toBe(200);
+    expect((await sent(id, photos[0], editor.call)).statusCode).toBe(200);
     expect((await sent(id, photos[0], editor.call)).statusCode).toBe(200);
     expect(await listed(orderRoutes.photos(id), w.viewer.call)).toEqual(photos);
+  });
+
+  it('are sent to their own draft by whoever may only create, and the order says who made it only for a photo', async () => {
+    const { w, ask, sent } = await taking();
+    const maker = await w.t.staff('MAKER', { own: { 'orders.canCreate': true } });
+    const photos = [newId()];
+    const own = await w.made({ lines: [], noLines: true, message: { photos } }, maker.call);
+    expect((await ask(own.record.id, photos[0], maker.call)).statusCode).toBe(200);
+    expect((await sent(own.record.id, photos[0], maker.call)).statusCode).toBe(200);
+    expect(await w.storedOrder(own.record.id)).toHaveProperty('madeBy');
+    const words = await w.made({ message: { text: 'ba cái' } }, maker.call);
+    expect(await w.storedOrder(words.record.id)).not.toHaveProperty('madeBy');
+    const plain = await w.made({}, maker.call);
+    expect(await w.storedOrder(plain.record.id)).not.toHaveProperty('madeBy');
+    // an order stored with none takes a photo from whoever may edit alone
+    const older = await w.made({ lines: [], noLines: true, message: { text: 'x' } });
+    const added = newId();
+    const saved = await w.office.call.send('PUT', orderRoutes.one(older.record.id), {
+      ...w.resaveBody({ lines: [], noLines: true, message: { photos: [added] } }),
+      version: older.v,
+    });
+    expect(saved.statusCode).toBe(200);
+    expect((await ask(older.record.id, added, maker.call)).statusCode).toBe(403);
+    expect((await sent(older.record.id, added, maker.call)).statusCode).toBe(403);
+  });
+
+  it('of a confirmed order are sent by whoever may edit it, until its delivery is started', async () => {
+    const { w, ask, sent, drafted, arrive, confirm } = await taking();
+    const maker = await w.t.staff('MAKER', { own: { 'orders.canCreate': true } });
+    const one = await w.t.staff('DRV-D', { department: { 'deliveries.canDeliver': true } });
+    const { doc, id, photos } = await drafted();
+    await arrive(id, photos[0]);
+    expect((await confirm(id, doc.v)).statusCode).toBe(200);
+    const added = newId();
+    expect((await ask(id, added, maker.call)).statusCode).toBe(403);
+    expect((await ask(id, added)).statusCode).toBe(200);
+    expect((await sent(id, added, maker.call)).statusCode).toBe(403);
+    expect((await sent(id, added)).statusCode).toBe(200);
+    expect((await ask(id, photos[0])).statusCode).toBe(409);
+    const given = w.orderDoc(
+      await w.office.call.send(
+        'POST',
+        orderRoutes.send(id),
+        w.sendBody({ v: (await w.read(DAY, id)).v, record: doc.record }, one),
+      ),
+    );
+    expect((await ask(id, newId())).statusCode).toBe(200);
+    const later = newId();
+    expect((await ask(id, later)).statusCode).toBe(200);
+    const note = given.record.request!.id;
+    const started = await one.call.send('POST', deliveryRoutes.status(note), {
+      version: (await w.requestDoc(note)).v,
+      status: 'left',
+    });
+    expect(started.statusCode).toBe(200);
+    expect((await ask(id, newId())).statusCode).toBe(400);
+    expect((await sent(id, later)).statusCode).toBe(400);
+  });
+
+  it('changed alone by a correction take a packed order back, reach a note with no lines and no other', async () => {
+    const { w, ask, sent, drafted, arrive, confirm, listed } = await taking();
+    await putPart(w.t.client, w.t.id, 'config', {
+      name: 'Shop',
+      colour: '#2f7d6d',
+      languages: ['vi'],
+      defaultLanguage: 'vi',
+      orderByMessage: true,
+      repackOnCorrect: true,
+    });
+    const one = await w.t.staff('DRV-E', { department: { 'deliveries.canDeliver': true } });
+    /** An order with one photo, given and pressed two steps on. */
+    const packed = async (over?: object) => {
+      const made = over ? null : await drafted();
+      const photos = made?.photos ?? [newId()];
+      const doc = made?.doc ?? (await w.made({ ...over, message: { photos } }));
+      const id = doc.record.id;
+      await arrive(id, photos[0]);
+      const given = w.orderDoc(await w.give(doc, {}, w.office.call, one));
+      for (const status of ['accepted', 'ready']) {
+        const pressed = await w.office.call.send('POST', orderRoutes.status(id), {
+          version: (await w.read(DAY, id)).v,
+          status,
+        });
+        expect(pressed.statusCode).toBe(200);
+      }
+      return { id, photos, note: given.record.request!.id };
+    };
+    const correct = async (id: string, body: object, version?: string) =>
+      w.office.call.send('PUT', orderRoutes.correct(id), {
+        version: version ?? (await w.read(DAY, id)).v,
+        ...body,
+      });
+
+    const bare = await packed();
+    const added = newId();
+    const changed = { lines: [], noLines: true, message: { photos: [added] } };
+    const version = (await w.read(DAY, bare.id)).v;
+    expect((await w.read(DAY, bare.id)).record).toHaveProperty('status', 'ready');
+    const refused = await correct(bare.id, changed, version);
+    expect(refused.statusCode).toBe(400);
+    expect(detailsOf(refused)).toBe(PHOTOS_UNSENT);
+    expect((await ask(bare.id, added)).statusCode).toBe(200);
+    expect((await sent(bare.id, added)).statusCode).toBe(200);
+    expect((await correct(bare.id, changed, version)).statusCode).toBe(200);
+    expect(await w.storedOrder(bare.id)).toMatchObject({ message: changed.message });
+    expect(await w.storedOrder(bare.id)).not.toHaveProperty('status');
+    expect(await listed(deliveryRoutes.messagePhotos(bare.note))).toEqual([added]);
+    expect((await correct(bare.id, changed, version)).statusCode).toBe(200);
+
+    const lined = await packed({});
+    const { lines } = await w.storedOrder(lined.id);
+    const kept = lines.map(({ productId, quantity }) => ({ productId, quantity }));
+    const swapped = newId();
+    expect(await listed(deliveryRoutes.messagePhotos(lined.note))).toEqual([]);
+    const moved = await correct(lined.id, { lines: kept, message: { photos: [...lined.photos] } });
+    expect(moved.statusCode).toBe(200);
+    expect((await w.read(DAY, lined.id)).record).toHaveProperty('status', 'ready');
+    expect((await correct(lined.id, { lines: kept, message: { photos: [swapped] } })).statusCode).toBe(
+      400,
+    );
   });
 
   it('off, a save may name no photo the order does not hold already', async () => {

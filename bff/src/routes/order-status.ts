@@ -48,6 +48,7 @@ import {
   saveOver,
   type Step,
 } from '../records/whole';
+import { mustHaveArrived } from '../records/order-photos';
 import { mustTakeMessage } from './orders';
 import { pressOrder } from './press-order';
 import { filedIdOf, type Deps } from './request';
@@ -164,6 +165,8 @@ export function registerOrderStatusRoutes(
         : [];
       const who = whoOf(request);
       await mustTakeMessage(storage, body, held.record);
+      // the message the save would leave names no photo that has not arrived
+      if (body.message) await mustHaveArrived(storage, { ...held.record, message: body.message });
       return pressOrder(
         request,
         held.record,

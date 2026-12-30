@@ -197,6 +197,8 @@ export const ORDER_KIND: RecordKind = {
     { version: '20261228-0004-3165', migrate: null },
     // No line at all, and the customer's `message`: a page of before would save the order without the message.
     { version: '20261230-0904-2f2c', migrate: null },
+    // Who made an order whose message names a photo (`madeBy`): a page of before would save the order without it.
+    { version: '20261230-1027-5bec', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -659,6 +661,9 @@ export const orderSchema = z
     /** The server's day at the confirm, for the order's goods held with no driver and day (`confirmFirst`); none for one confirmed before. */
     confirmedOn: daySchema.optional(),
     madeAt: z.number(),
+    /** The person who made it, written only where the add's message named a photo: they may send its photos while it
+     * is a draft. None for any other order, and for the account's owner with no person. */
+    madeBy: idSchema.optional(),
     extra: extraSchema,
     schemaVersion: schemaVersionSchema.optional(),
   })

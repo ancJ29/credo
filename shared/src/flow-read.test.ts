@@ -347,6 +347,10 @@ describe('where a correction of the goods takes an order (repack)', () => {
     expect(repackTo(DEFAULT_FLOW, bare, [])).toBeUndefined();
     expect(repackTo(DEFAULT_FLOW, bare, [], { ...message })).toBeUndefined();
     expect(repackTo(DEFAULT_FLOW, bare, lines, message)).toBeUndefined();
+    // a photo alone changed is a change
+    const photo = { ...message, photos: ['p1'] };
+    expect(repackTo(DEFAULT_FLOW, { ...bare, message: photo }, [], { ...message, photos: ['p2'] })).toEqual(back);
+    expect(repackTo(DEFAULT_FLOW, { ...bare, message: photo }, [], { ...photo })).toBeUndefined();
     // with lines, the lines are the order
     expect(repackTo(DEFAULT_FLOW, { ...bare, lines }, lines, null)).toBeUndefined();
   });
