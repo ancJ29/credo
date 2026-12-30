@@ -321,7 +321,13 @@ export function OrderStatusRow({
     });
   }
   const mayCancel = presses.may({ press: 'cancel' });
-  const takeRest = mayCancel && resting && order.request === null && order.returning !== true;
+  // a rest already cancelled leaves the order done: nothing is left to cancel
+  const takeRest =
+    mayCancel &&
+    resting &&
+    order.state === 'confirmed' &&
+    order.request === null &&
+    order.returning !== true;
   // the engine's cancel is drawn only where it can be pressed: never on an order already delivered or cancelled
   const takeOrder =
     mayCancel && !resting && FLOW_KINDS.order.buttons.cancel.from.includes(order.state);
