@@ -196,10 +196,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             ? () => record.edit(true)
             : () => setAskedCorrect((was) => was + 1)
       }
-      onLetGo={() => {
-        kept.drop();
-        record.restart();
-      }}
+      onLetGo={letEditGo}
     />
   );
   const reopen = useReopenAct(page, doc);

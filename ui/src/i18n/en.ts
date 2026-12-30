@@ -1994,6 +1994,7 @@ export const en = {
     historyNone: 'No history yet.',
     remove: 'Remove',
     removeLine: 'Remove {{name}}',
+    lineStays: 'An order needs at least one product.',
     lineEach: '{{quantity}} {{unit}} × {{price}}',
     stepHead: 'Step {{n}}/{{count}}',
     stage1: 'Customer',

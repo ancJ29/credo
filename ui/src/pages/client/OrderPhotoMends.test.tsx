@@ -1,4 +1,4 @@
-import { newFiledId } from '@credo/shared';
+import { newFiledId, type OrderDoc } from '@credo/shared';
 import { DEMO_CONFIG, DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
@@ -13,8 +13,10 @@ import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { App } from '../../App';
 import { type Api, ApiError } from '../../api';
 import type { KeyValue } from '../../copies';
+import { orderPhotos } from '../../heldPhotos';
 import { DICTIONARIES } from '../../i18n';
 import type { PageProps } from '../../page';
+import { useCorrectMessage } from '../../parts/useCorrectMessage';
 import { useMessagePhotos } from '../../parts/useMessagePhotos';
 import { useOrderMessage } from '../../parts/useOrderMessage';
 import { sceneParts } from '../../scene';
@@ -395,6 +397,181 @@ describe('the small ones beside them', () => {
       return Promise.resolve();
     });
     expect(result.current.photos).toHaveLength(10);
+  });
+});
+
+/** The message's hooks over a device that can be read, its photos made when the test says. */
+function making() {
+  const kv = memory();
+  const done: ((picture: string) => void)[] = [];
+  const shrink = vi.fn(() => new Promise<string>((resolve) => done.push(resolve)));
+  const page = {
+    api: {},
+    byMessage: true,
+    shrinkOrderPhoto: shrink,
+    orderPhotos: orderPhotos(kv, { company: 'c', person: 'p' }),
+  } as unknown as PageProps;
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client }, children);
+  /** Each photo asked for is made, the ones asked as it goes too, and what follows it has run. */
+  const finish = async () => {
+    for (let at = 0; at < done.length; at += 1) {
+      await act(async () => {
+        done[at]('data:image/jpeg;base64,AAAA');
+        for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
+      });
+    }
+  };
+  const message = () =>
+    renderHook(() => useOrderMessage(page, null, { noLines: true, message: '', photos: [] }), {
+      wrapper,
+    });
+  return { kv, page, shrink, wrapper, finish, message };
+}
+const theirs = (count: number) => Array.from({ length: count }, (_, n) => demoId(920 + n));
+
+describe('the ten-photo limit with a colleague’s photos', () => {
+  it('takes none beside ten of theirs and one being made, and lets that one go', async () => {
+    const { kv, shrink, finish, message } = making();
+    const { result } = message();
+    act(() => void result.current.add([png()]));
+    act(() => result.current.follow(theirs(10)));
+    await act(() => result.current.add([png(), png(), png()]));
+    expect(shrink).toHaveBeenCalledOnce();
+    await finish();
+    expect(result.current.photos).toEqual(theirs(10));
+    expect(result.current.making).toBe(0);
+    expect(photoKeys(kv)).toEqual([]);
+  });
+
+  it('keeps of two being made the one that still fits', async () => {
+    const { kv, finish, message } = making();
+    const { result } = message();
+    act(() => void result.current.add([png(), png()]));
+    act(() => result.current.follow(theirs(9)));
+    await finish();
+    expect(result.current.photos).toHaveLength(10);
+    expect(photoKeys(kv)).toHaveLength(1);
+  });
+});
+
+describe('a photo still being made when its edit is let go', () => {
+  it('is dropped by “Hủy sửa” on a correction, and never lands in the next edit', async () => {
+    const { kv, page, wrapper, finish, shrink } = making();
+    const doc = { record: { id: ID, lines: [] } } as unknown as OrderDoc;
+    const { result } = renderHook(() => useCorrectMessage(page, doc, true), { wrapper });
+    act(() => void result.current.state.add([png(), png()]));
+    act(() => result.current.letGo(() => undefined)());
+    expect(result.current.state.making).toBe(0);
+    await finish();
+    expect(shrink).toHaveBeenCalledOnce();
+    expect(result.current.state.photos).toEqual([]);
+    expect(photoKeys(kv)).toEqual([]);
+    // the box counts from what it holds: ten more are taken
+    act(() => void result.current.state.add(Array.from({ length: 11 }, () => png())));
+    expect(result.current.state.making).toBe(10);
+  });
+
+  it('says nothing where it could not be read after all', async () => {
+    const { page, wrapper, shrink } = making();
+    let fail!: () => void;
+    shrink.mockImplementationOnce(
+      () => new Promise<string>((_resolve, reject) => (fail = () => reject(new Error('unread')))),
+    );
+    const doc = { record: { id: ID, lines: [] } } as unknown as OrderDoc;
+    const { result } = renderHook(() => useCorrectMessage(page, doc, true), { wrapper });
+    act(() => void result.current.state.add([png()]));
+    act(() => result.current.letGo(() => undefined)());
+    await act(async () => {
+      fail();
+      await Promise.resolve();
+    });
+    expect(result.current.state.unusable).toBe(false);
+  });
+
+  it('is not kept for a form that is gone', async () => {
+    const { kv, finish, message } = making();
+    const view = message();
+    act(() => void view.result.current.add([png()]));
+    view.unmount();
+    await finish();
+    expect(photoKeys(kv)).toEqual([]);
+  });
+
+  it('is taken off the device where the edit is let go as it is written', async () => {
+    const { kv, finish, message } = making();
+    const view = message();
+    const set = kv.set;
+    kv.set = async (key, value) => {
+      await set(key, value);
+      view.unmount();
+    };
+    act(() => void view.result.current.add([png()]));
+    await finish();
+    expect(photoKeys(kv)).toEqual([]);
+  });
+});
+
+describe('“Bỏ” lets the photos of the unsaved work go', () => {
+  const letGo = async () => {
+    const asks = async () => screen.findAllByRole('button', { name: words.orders.letGo }, SLOW);
+    await user.click((await asks())[0]);
+    await user.click((await asks()).at(-1)!);
+  };
+
+  it('for an edit of a saved order', async () => {
+    atWidth('phone');
+    const kv = memory();
+    const api = await drawn(`/orders/${ID}`, { kv });
+    await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
+    await user.click((await menuAct(user, words.orders.correct))!);
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(`^${words.orders.lines}`) }, SLOW),
+    );
+    choosing([png('new')]);
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    await waitFor(() => expect(photoKeys(kv)).toHaveLength(1));
+    await waitFor(() => expect(kv.held.size).toBeGreaterThan(1), SLOW);
+    api.again();
+    await letGo();
+    await waitFor(() => expect(photoKeys(kv)).toEqual([]));
+  });
+
+  it('for a new order', async () => {
+    atWidth('wide');
+    const kv = memory();
+    const api = await drawn('/orders/new', { kv });
+    await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
+    await user.type(screen.getByLabelText(new RegExp(`^${words.orders.walkInName}`)), 'Mai');
+    await user.click(screen.getByRole('switch', { name: words.orders.noProducts }));
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+    choosing([png('new')]);
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    await waitFor(() => expect(photoKeys(kv)).toHaveLength(1));
+    await waitFor(() => expect(kv.held.size).toBeGreaterThan(1), SLOW);
+    api.again();
+    await letGo();
+    await waitFor(() => expect(photoKeys(kv)).toEqual([]));
+  });
+});
+
+describe('words pasted with no box in hand', () => {
+  const cells = {
+    clipboardData: { files: [png('image.png')], items: [], getData: () => '10\táo đen' },
+  };
+
+  it('go into the message box, the picture of them not added', async () => {
+    atWidth('wide');
+    await drawn(`/orders/${ID}`);
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+    theBox().setSelectionRange(TEXT.length, TEXT.length);
+    expect(fireEvent.paste(document.body, cells)).toBe(false);
+    expect(theBox().value).toBe(`${TEXT}10\táo đen`);
+    expect(squares()).toHaveLength(0);
+    // a switch in hand is no text box either
+    fireEvent.paste(screen.getByRole('switch', { name: words.orders.noProducts }), cells);
+    expect(theBox().value).toBe(`${TEXT}10\táo đen10\táo đen`);
   });
 });
 

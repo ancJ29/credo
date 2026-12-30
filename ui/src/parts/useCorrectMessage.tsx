@@ -82,6 +82,7 @@ export function useCorrectMessage(page: PageProps, doc: OrderDoc, open: boolean)
   /** "Hủy sửa": the photos this edit added leave the device, then `close`. */
   const letGo = (close: () => void) => () => {
     letPhotosGo(page, photos, state.saved);
+    state.abandon();
     close();
   };
   return { state, takes, asks, boxes, fill, clear, send, saved, sending, unsent, holds, letGo };

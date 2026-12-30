@@ -11,6 +11,7 @@ import { Dialog } from '../components/organisms/Dialog';
 import { useCopy } from '../copies';
 import { timeOn } from '../day';
 import { ICON_SIZES, TYPE, WEIGHTS } from '../design-system/tokens';
+import { letPhotosGo } from '../orderPhotos';
 import type { PageProps } from '../page';
 import type { TypedForm } from '../typedOrders';
 
@@ -92,6 +93,7 @@ export function UnsavedOrders({ page, open }: { page: PageProps; open: string })
             label: t('orders.letGo'),
             onClick: () => {
               void store!.remove({ form: 'new', id: asked! });
+              letPhotosGo(page, gone!.typed.boxes.photos);
               setFound(found.filter(({ id }) => id !== asked));
               setAsked(null);
             },
