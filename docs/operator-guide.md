@@ -20,14 +20,14 @@ in the runbook, [`ops/README.md`](../ops/README.md), and where the two differ th
 | a change to ship                               | [A change to ship](#a-change-to-ship)        |
 | a client or a demo copy                        | [A client](#a-client)                        |
 | the people who run credo                       | [Operators](#operators)                      |
-| ridge down for the weekend and back            | [Ridge down and back](#ridge-down-and-back)  |
+| fjord down for the weekend and back            | [Fjord down and back](#fjord-down-and-back)  |
 | something wrong                                | [Something wrong](#something-wrong)          |
 | records to put back                            | [Restore](#restore)                          |
 | more room for companies                        | [More boxes](#more-boxes)                    |
 
-Ridge is the one shared environment on AWS where somebody can check a piece without reading its code; a
+Fjord is the one shared environment on AWS where somebody can check a piece without reading its code; a
 piece's card is in [Check a piece yourself, without code](partners/what-credo-has.md#check-a-piece-yourself-without-code).
-When it is down, its records are gone and the demo copies with them.
+When it is down, its records are gone and its companies with them.
 
 Every block finds the project's folder by itself, so you can paste it from any folder inside a checkout
 of this project. Every block runs from the `main` folder and reads `ops/` there. Each script fetches
@@ -53,7 +53,7 @@ None of these is a block to paste:
 npm install -g --ignore-scripts @usebruno/cli@4.2.0
 ```
 
-You will see npm add one package. Checking ridge and bringing it back refuse to start without exactly this
+You will see npm add one package. Checking fjord and bringing it back refuse to start without exactly this
 version.
 
 ### Bring the `main` folder up to date
@@ -68,38 +68,39 @@ is a push, which is your decision, not a step on this page.
 
 ### The region, for the `aws` blocks
 
-In each terminal you paste an `aws` block into:
+In each terminal you paste an `aws` block into, name `fjord`'s Region:
 
 ```sh
-export CREDO_REGION="$(sed -n 's/^CREDO_REGION=${CREDO_REGION:-\(.*\)}$/\1/p' "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main/ops/lib.sh")"
+export CREDO_REGION="$(sed -n 's/^ENV_REGIONS=".*fjord=\([a-z0-9-]*\).*$/\1/p' "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main/ops/lib.sh")"
 ```
 
-You will see nothing; `echo "$CREDO_REGION"` then prints the region the scripts pin in `ops/lib.sh`.
+You will see nothing; `echo "$CREDO_REGION"` then prints `ap-southeast-7`, the Region `ops/lib.sh` gives `fjord`.
 
 ### The network
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh network
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && CREDO_REGION=ap-southeast-7 bash ops/stack.sh network
 ```
 
-About 5 minutes. The log names the stack made, its outputs and `internet gateways on the VPC: 0`.
+The network of `fjord`'s Region. About 5 minutes. The log names the stack made, its outputs and `internet gateways on the VPC: 0`.
 
 ### GitHub's provider
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh github
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && CREDO_REGION= bash ops/stack.sh github
 ```
 
-About a minute. When the account already has the provider, the log says `found already there` and makes no
+The empty `CREDO_REGION=` sends it to `ap-southeast-5`, where the account's `credo-github` stack lives, whatever
+the terminal holds. About a minute. When the account already has the provider, the log says `found already there` and makes no
 stack.
 
 ### An environment
 
 Every step for a new environment, from nothing, is one page: [make a new environment](partners/new-environment.md).
-The command below makes or updates ridge's stack alone.
+The command below makes or updates fjord's stack alone.
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env fjord
 ```
 
 About 5 minutes. The run ends on `ok   no key in this log`, or on a `RED` line.
@@ -121,7 +122,7 @@ You will see nothing until the certificate is validated, then the prompt.
 ### A company's own address: the stack
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && CREDO_DOMAIN=<domain> CREDO_CERTIFICATE_ARN=<the certificate> bash ops/stack.sh env ridge --plan
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && CREDO_DOMAIN=<domain> CREDO_CERTIFICATE_ARN=<the certificate> bash ops/stack.sh env fjord --plan
 ```
 
 You will see one `Modify` of `Distribution` and nothing removed or replaced. Then the same without
@@ -135,74 +136,74 @@ what each script does there.
 
 ## Everyday
 
-### Check ridge
+### Check fjord
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/check.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/check.sh fjord
 ```
 
 About 3 minutes. It makes a throwaway company, signs it in through the app's address as a partner would and
 deletes it again. Near its end the log reads `== green`, or `== red` followed by one line for each thing
-that failed. Add `--reads-only` after `ridge` to change nothing at all.
+that failed. Add `--reads-only` after `fjord` to change nothing at all.
 
 ### See whether the services answer
 
 **in the console**: `/operator/services`.
 
-### Read ridge's storage from this Mac
+### Read fjord's storage from this Mac
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/tunnel.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/tunnel.sh fjord
 ```
 
-You will see `ready: http://127.0.0.1:3192 is ridge's c-storage, until Ctrl-C or` a clock time `(the endpoint's hour)`. Bruno or curl reads it until then; Ctrl-C ends it.
+You will see `ready: http://127.0.0.1:3192 is fjord's c-storage, until Ctrl-C or` a clock time `(the endpoint's hour)`. Bruno or curl reads it until then; Ctrl-C ends it.
 
 ## A change to ship
 
 ### Deploy a change
 
-A push of `main` deploys nothing. Once `main` holds the change, send its tip to ridge's branch, from any worktree; it
+A push of `main` deploys nothing. Once `main` holds the change, send its tip to fjord's branch, from any worktree; it
 deploys once the gate finds `ci` green on that commit:
 
 ```sh
-git fetch origin && git push origin origin/main:refs/heads/deploy/ridge
+git fetch origin && git push origin origin/main:refs/heads/deploy/fjord
 ```
 
 To deploy the same commit again, open the repository on GitHub, choose the workflow `deploy`, press **Run workflow** with
-the branch `deploy/ridge`. Nothing to paste.
+the branch `deploy/fjord`. Nothing to paste.
 
 Only while GitHub Actions is down, do the same by hand, these two in order:
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/release.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/release.sh fjord
 ```
 
-Near its end the log says `released` and the commit it put on the box. If ridge already runs something newer
-it says `superseded: ridge runs` and that commit, sends nothing and still exits 0.
+Near its end the log says `released` and the commit it put on the box. If fjord already runs something newer
+it says `superseded: fjord runs` and that commit, sends nothing and still exits 0.
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/app.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/app.sh fjord
 ```
 
-Near its end the log says `shipped` and the commit: the app's server code and its screens are on ridge.
+Near its end the log says `shipped` and the commit: the app's server code and its screens are on fjord.
 
 ### Go back to the last good version
 
-Revert the bad commit on `main`, push `main`, then push `deploy/ridge`: the deploy that follows ships the reverted tree onto ridge, as in
-[Deploy a change](#deploy-a-change). On ridge a revert took 65 minutes 58 seconds from being written to ridge
-running the code from before. A deploy that stopped half way leaves a mixed version until then.
+Revert the bad commit on `main`, push `main`, then push `deploy/fjord`: the deploy that follows ships the reverted tree onto fjord, as in
+[Deploy a change](#deploy-a-change). Once, on `ridge`, the first shared environment, a revert took 65 minutes 58 seconds
+from being written to the environment running the code from before. A deploy that stopped half way leaves a mixed version until then.
 
 Only while GitHub Actions is down, do the same by hand, these two in order:
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/release.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/release.sh fjord
 ```
 
 Near its end the log says `released` and the revert's commit. Never the old commit: it says
-`superseded: ridge runs` and that commit, sends nothing and still exits 0.
+`superseded: fjord runs` and that commit, sends nothing and still exits 0.
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/app.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/app.sh fjord
 ```
 
 Near its end the log says `shipped` and the commit.
@@ -210,17 +211,18 @@ Near its end the log says `shipped` and the commit.
 ### A change to a template
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env ridge --plan
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env fjord --plan
 ```
 
 About a minute; it builds the change set, reads it to you, deletes it and changes nothing. A stack already
 as the template says prints `no changes: the stack is as the template says`. Read each change, then the
-same without `--plan`. Put `network` or `github` in place of `env ridge` for those two stacks.
+same without `--plan`. For the other two stacks use their blocks under [Once, the first time](#once-the-first-time), with
+`--plan` added.
 
 ### The first deploy was refused at the role
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env ridge --plan
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env fjord --plan
 ```
 
 You will see the change set read and nothing changed. Then the same without `--plan`, then:
@@ -322,13 +324,8 @@ answer that was no good (or no answer to a question in 5 minutes) and nothing wa
 
 ### Give a demo copy's root a new password
 
-```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/root-password.sh ridge CODE
-```
-
-Put the copy's code from `scripts/src/demo/mapping.ts` where `CODE` is; name several codes, space apart, for
-copies one person holds. It asks for the password twice, shows nothing,
-logs nothing and keeps nothing. Near its end it says `set on` and the number of roots, `root(s); every session of them ended`.
+**Nothing to act on:** the six demo copies were on `ridge`, the first shared environment, and went with it on
+30 December 2026. `ops/root-password.sh` reaches their codes alone.
 
 ### Read a partner's returned words in
 
@@ -346,10 +343,10 @@ the file to send is in [`ops/README.md`](../ops/README.md), "A partner's returne
 
 ## Operators
 
-### Make the first operator on ridge
+### Make the first operator on fjord
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/operator.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/operator.sh fjord
 ```
 
 About a minute. It prints the operator's one-time join link on your terminal and says it is shown once and
@@ -366,7 +363,7 @@ terminal and the app deployed once. If the operator already exists it refuses to
 terminal:
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/operator.sh ridge --replace
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/operator.sh fjord --replace
 ```
 
 It prints a new one-time join link, replaces every passkey they held and ends their sessions.
@@ -376,53 +373,53 @@ It prints a new one-time join link, replaces every passkey they held and ends th
 **in the console**: the operator's row on the Operators page, "Remove"; a dialog over the list asks first, with the
 passkey's touch inside.
 
-## Ridge down and back
+## Fjord down and back
 
-### Take ridge down (Friday night)
+### Take fjord down (Friday night)
 
-**This cannot be undone.** Ridge's records, the demo copies and the operator all go with it. The one thing
+**This cannot be undone.** Fjord's records, its companies and the operator all go with it. The one thing
 kept is a snapshot of the records disk, which no script here restores.
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/destroy.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/destroy.sh fjord
 ```
 
 About 5 minutes. It lists what it found and what will go, prints the way back, and then asks you to type
-`ridge`. Anything else stops it with nothing changed. Once you type it, it switches off the workflow
-that reaches ridge (`deploy`; `ci`'s checks stay on), deletes everything of ridge's one piece at a time and
-reads each back as gone. The log's verdict is `== verdict: ridge is destroyed, deploy.yml is off`,
+`fjord`. Anything else stops it with nothing changed. Once you type it, it switches off the workflow
+that reaches fjord (`deploy`; `ci`'s checks stay on), deletes everything of fjord's one piece at a time and
+reads each back as gone. The log's verdict is `== verdict: fjord is destroyed, deploy.yml is off`,
 and it ends `== exit 0`. If it stops part-way, run the same block again: it looks again and skips what is
 gone.
 
-While ridge is down, a push of `deploy/ridge` runs nothing; a push to `main` is checked by `ci` as before.
+While fjord is down, a push of `deploy/fjord` runs nothing; a push to `main` is checked by `ci` as before.
 
-### Bring ridge back (Monday morning)
+### Bring fjord back (Monday morning)
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/remake.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/remake.sh fjord
 ```
 
 About 15 minutes, five steps: the stack, the release, the app, the check, then the workflow switched
-back on and read back active. Near its end it reads `== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.` and then `== green`. If a step is red it says `== stopped at step`
-and which one, the workflows stay off, and the remedy is to run the same block again. Where ridge had a domain, the
+back on and read back active. Near its end it reads `== fjord is remade from main and checked. It is empty: it holds no operator and no demo copy.` and then `== green`. If a step is red it says `== stopped at step`
+and which one, the workflows stay off, and the remedy is to run the same block again. Where fjord had a domain, the
 block is run with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in its environment, and on a new box the check stays red until the
-photo store's file is written: both are in [the runbook, "Ridge down and back"](../ops/README.md#ridge-down-and-back) and
+photo store's file is written: both are in [the runbook, "Fjord down and back"](../ops/README.md#fjord-down-and-back) and
 [the photo store's file](../ops/README.md#the-photo-stores-file).
 
-Ridge is empty now, and its address may be a new one: a link you kept to the old address, and every old
-passkey, no longer works. Then [make the first operator](#make-the-first-operator-on-ridge). Nothing fills the demo copies again: make
+Fjord is empty now, and its address may be a new one: a link you kept to the old address, and every old
+passkey, no longer works. Then [make the first operator](#make-the-first-operator-on-fjord). Nothing fills the demo copies again: make
 empty clients at `/operator`.
 
 ## Something wrong
 
 ### The check is red
 
-[Check ridge](#check-ridge), then the log's `RED` and `== red` lines.
+[Check fjord](#check-fjord), then the log's `RED` and `== red` lines.
 
 ### Replace one of the four keys
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/keys.sh ridge <key>
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/keys.sh fjord <key>
 ```
 
 Put `front-door`, `internal`, `admin` or `service` where `<key>` is. Under a minute, longer for `front-door`
@@ -432,11 +429,11 @@ the new one accepted. On an environment with a box added, run `ops/app.sh` for i
 ### The crash and reboot drill
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/drill.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/drill.sh fjord
 ```
 
 About 5 minutes. The log reads rows 13, 14 and 17 (the store killed and back, the box rebooted and back, a
-restore holding the code), then `next: ops/check.sh ridge`. Then [check ridge](#check-ridge).
+restore holding the code), then `next: ops/check.sh fjord`. Then [check fjord](#check-fjord).
 
 ### A box the stack kept
 
@@ -465,7 +462,7 @@ left-behind volume".
 ### Something looks wrong
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/check.sh ridge --reads-only
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/check.sh fjord --reads-only
 ```
 
 About 3 minutes, changing nothing. Near its end the log reads `== green`, or `== red` followed by one line
@@ -480,7 +477,7 @@ Then [see whether the services answer](#see-whether-the-services-answer): **in t
 Then, if the records are lost or wrong, [put the records back from the copy](#put-the-records-back-from-the-copy):
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/restore.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/restore.sh fjord
 ```
 
 About a minute. It names the box, restores on it, and says the live file is untouched, with the command to
@@ -488,7 +485,7 @@ swap a fresh restore in.
 
 ### Who changed a record, and what it held before
 
-**no command yet**: the activity log records it where it runs (whether on ridge is
+**no command yet**: the activity log records it where it runs (whether on fjord is
 [`products.md`](products.md)'s), and what it holds and how it is read is in
 [`activity-log.md`](activity-log.md); no operator command reads a deployed environment's entries yet. The
 first minutes of "put it back" are [`docs/README.md`](README.md), its first section.
@@ -497,21 +494,21 @@ first minutes of "put it back" are [`docs/README.md`](README.md), its first sect
 
 ### Put the records back from the copy
 
-Ridge's records are copied to a bucket about once a second while it runs. This writes the newest copy to a
+Fjord's records are copied to a bucket about once a second while it runs. This writes the newest copy to a
 new file beside the live one and touches nothing live.
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/restore.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/restore.sh fjord
 ```
 
 About a minute. It names the box, restores on it, and says the live file is untouched, with the command to
-swap a fresh restore in. Add `--at <time>` (such as `2026-11-12T10:00:00Z`) after `ridge` for the records as
+swap a fresh restore in. Add `--at <time>` (such as `2026-11-12T10:00:00Z`) after `fjord` for the records as
 they stood then. It does not apply after a take-down: the copy bucket goes with the destroy.
 
 ### Swap a restore onto the live file
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/restore.sh ridge --onto-live
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/restore.sh fjord --onto-live
 ```
 
 About a minute. It stops the store, moves the live file aside under a name ending `.aside-<stamp>`, never
@@ -521,7 +518,7 @@ may hold real data.
 ### Restore onto a blank disk
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/restore.sh ridge --onto-blank
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/restore.sh fjord --onto-blank
 ```
 
 About a minute, for a replacement box or a disk the release refused as blank. It refuses a disk that holds
@@ -549,7 +546,7 @@ A run cut off leaves the company closed until the command its `WARN` line prints
 ### Add a box
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env ridge --more-boxes b2 --plan
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env fjord --more-boxes b2 --plan
 ```
 
 You will see the box, its role and profile, its records disk and its attachment added, and three outputs;
@@ -557,19 +554,19 @@ the home box and everything else as they are. Anything changed or replaced, stop
 `--plan`, then:
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/release.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/release.sh fjord
 ```
 
 It releases to the home box and then to each box added, each with its own log.
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/app.sh ridge
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/app.sh fjord
 ```
 
 Near its end the log says `shipped`; the back end now knows every box.
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/check.sh ridge --box b2
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/check.sh fjord --box b2
 ```
 
 The log reads `== green` for that box alone.
@@ -579,7 +576,7 @@ The log reads `== green` for that box alone.
 Move the companies off the box first, and write down its id and zone.
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env ridge --more-boxes none --plan
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env fjord --more-boxes none --plan
 ```
 
 You will see the removal refused, naming the five pieces of the box; it passes when each is named with
@@ -592,13 +589,13 @@ Pages previews are a developer's, in [`ops/README.md`](../ops/README.md).
 
 ## What no recap records as run
 
-What runs on ridge is [`products.md`](products.md)'s first lines; this list is only what this runbook
+What runs on fjord is [`products.md`](products.md)'s first lines; this list is only what this runbook
 treats as untried.
 
-- A demo copy's root password set on the real ridge by `ops/root-password.sh`: no recap records it.
+- The restore, the drill, the box commands, and the take-down and bring-back are recorded as run on `ridge`, the
+  first shared environment, and not yet on fjord.
 - A restore onto a box named with `--box` ran only on stand-ins, and no recap records one onto a blank
-  disk on ridge.
-- Whether the operator's passkey was made after ridge was remade.
-- The push of `deploy/ridge` and the press of **Run workflow** on `deploy` have not yet been recorded as run.
+  disk.
+- The press of **Run workflow** on `deploy` has not yet been recorded as run.
 - The region block, and every block on this page that names a placeholder in angle brackets, was written
   for this page and has not yet been pasted.

@@ -28,7 +28,7 @@ import {
 import { redirectsFile } from './screens';
 
 const SERVER = 'https://app.example.test';
-const line = { name: 'review', env: 'ridge', check: 'quick' as const, server: SERVER };
+const line = { name: 'review', env: 'fjord', check: 'quick' as const, server: SERVER };
 const TIP = '1cabb11470'.padEnd(40, 'a');
 const OTHER = 'abc0000000'.padEnd(40, 'b');
 const yes = () => Promise.resolve(TIP);
@@ -38,9 +38,9 @@ describe('which check a push takes', () => {
   it('is quick where the line asks for it, the branch is on GitHub and the server runs its tip', async () => {
     expect(await planOf(line, yes, yes)).toEqual({
       check: 'quick',
-      env: 'ridge',
+      env: 'fjord',
       commit: TIP,
-      said: 'check: quick, against the server of deploy/ridge',
+      said: 'check: quick, against the server of deploy/fjord',
     });
   });
 
@@ -49,7 +49,7 @@ describe('which check a push takes', () => {
     for (const [given, onGitHub, why] of [
       [{ ...line, check: 'look' as const }, yes, 'the channel review takes it'],
       [{ ...line, env: null }, yes, 'names no environment'],
-      [line, no, 'deploy/ridge is not on GitHub'],
+      [line, no, 'deploy/fjord is not on GitHub'],
     ] as const) {
       const plan = await planOf(given, onGitHub, served);
       expect([plan.check, plan.env, plan.commit], why).toEqual(['look', '', '']);
@@ -62,7 +62,7 @@ describe('which check a push takes', () => {
     const plan = await planOf(line, yes, () => Promise.resolve(OTHER));
     expect(plan.refused).toBe(true);
     expect(plan.said).toBe(
-      'refused: ridge serves abc000000 and deploy/ridge is at 1cabb1147: its deploy is under way or did not end green; publish at a new commit once it is green',
+      'refused: fjord serves abc000000 and deploy/fjord is at 1cabb1147: its deploy is under way or did not end green; publish at a new commit once it is green',
     );
   });
 
@@ -70,13 +70,13 @@ describe('which check a push takes', () => {
     const plan = await planOf(line, yes, no);
     expect(plan.refused).toBe(true);
     expect(plan.said).toBe(
-      `refused: ridge's page did not say which commit it runs: publish again once ${SERVER}/index.html answers`,
+      `refused: fjord's page did not say which commit it runs: publish again once ${SERVER}/index.html answers`,
     );
   });
 
   it('is written for the workflow, and a refusal or a call of another shape fails with its reason', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'credo-quick-plan-'));
-    await writeFile(join(dir, 'list'), `review - ${SERVER} ridge quick\n`);
+    await writeFile(join(dir, 'list'), `review - ${SERVER} fjord quick\n`);
     const lines: string[] = [];
     let outputs = '';
     const io = {
@@ -86,7 +86,7 @@ describe('which check a push takes', () => {
       served: yes,
     };
     expect(await planCommand(['review', join(dir, 'list')], io)).toBe(0);
-    expect(outputs).toBe(`check=quick\nenv=ridge\nserver_commit=${TIP}\n`);
+    expect(outputs).toBe(`check=quick\nenv=fjord\nserver_commit=${TIP}\n`);
     outputs = '';
     expect(await planCommand(['review', join(dir, 'list')], { ...io, served: no })).toBe(1);
     expect(lines.at(-1)).toMatch(/^refused: /);

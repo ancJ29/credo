@@ -441,7 +441,7 @@ bash ops/night.sh fjord stop
 
 What you will see: `proved`, which means that the safety copy holds the last change, then the machine's state, `stopped`. About 2 minutes. With the night of Step 24 on, it starts by itself at 9:00; without it, only the command above starts it.
 
-**Anything else** (a key to replace, records to put back) is in [the operator guide](../operator-guide.md) and [the runbook](../../ops/README.md). Put your environment's name where they say `ridge`.
+**Anything else** (a key to replace, records to put back) is in [the operator guide](../operator-guide.md) and [the runbook](../../ops/README.md). Put your environment's name where they say `fjord`.
 
 ## Take it down
 
@@ -451,7 +451,7 @@ What you will see: `proved`, which means that the safety copy holds the last cha
 bash ops/destroy.sh fjord
 ```
 
-What you will see: a list of everything it found, then a question. Type `fjord` to go on; anything else stops it with nothing changed. It then deletes piece by piece, reads each back as gone, and ends `== verdict: fjord is destroyed, deploy.yml stays on for ridge` (the names after `for` are the other environments GitHub still deploys; with none, it says `deploy.yml is off`) and `== exit 0`. About 5 minutes. If it stops part way, run it again: it goes on from there.
+What you will see: a list of everything it found, then a question. Type `fjord` to go on; anything else stops it with nothing changed. It then deletes piece by piece, reads each back as gone, and ends `== verdict: fjord is destroyed, deploy.yml is off` (while GitHub still deploys other environments it says `deploy.yml stays on for` and their names) and `== exit 0`. About 5 minutes. If it stops part way, run it again: it goes on from there.
 
 **To have it back, empty:** the remake builds c-storage, the server, on your computer, which needs two more tools than a first run. Check for them:
 

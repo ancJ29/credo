@@ -25,8 +25,8 @@ needs before touching any of it, is on
 | `ui/` | every screen a person sees: the client app, the operator console, the public sign-up page and the design gallery, one bundle split by path | everything anyone sees, and the walks and the visual report with it |
 | `bff/` | one Fastify app behind two entries, holding every rule: who is calling, what they may do, what a record's key is | every rule. c-storage enforces none of them |
 | `shared/` | what the two halves agree on: the wire contract, the record layout, the permission catalogue, the bounds | the halves drift apart in silence |
-| `services/c-storage/` | eight HTTP routes over one SQLite file, in Go, with no framework and no router library | all data. Its file is copied to a bucket within a second, what runs on ridge is in [`products.md`](products.md) |
-| `services/audit-backbone/` | a second Go service, in this repository, written by the back end for every change a person makes and read by it for a person's history, and installed on every box by the release, the back end being handed the home box's | the history of every change ([the activity log](activity-log.md); whether it runs on ridge is [`products.md`](products.md)) |
+| `services/c-storage/` | eight HTTP routes over one SQLite file, in Go, with no framework and no router library | all data. Its file is copied to a bucket within a second, what runs on fjord is in [`products.md`](products.md) |
+| `services/audit-backbone/` | a second Go service, in this repository, written by the back end for every change a person makes and read by it for a person's history, and installed on every box by the release, the back end being handed the home box's | the history of every change ([the activity log](activity-log.md); whether it runs on fjord is [`products.md`](products.md)) |
 | `scripts/` | the local lanes — `pnpm stack`, `pnpm fake`, `pnpm local` — and the steps the ops scripts hand to the product's own code | any way to run or seed anything locally, and the browser walks |
 | `visual/` | the walks page: the app's own screens drawn without a browser | the one artefact a non-coder judges a screen from |
 | `site/` | the docs site: the repository's own Markdown shown in place for readers who do not code, by Docusaurus (its config, the docs map it reads, its sidebar and its link rewrite; [`docs.yml`](../.github/workflows/docs.yml) builds it on every push that changes a page it shows and publishes it from `main`) | the documents a partner reads without opening the repository, and the red for a page that no longer renders |
@@ -145,7 +145,7 @@ the photo store's three. The whole list is `bff/src/env.ts`'s `BFF_ENV_KEYS`.
 > **Built today** is cited by file and symbol. The pooled shape the human gave on 2026-11-10 and
 > 2026-11-11, priced in two research pages kept outside this repository, is built in the back end,
 > the operator's form and pages, the terminal and the local stack, the move of a company between
-> boxes included, and a box added to an environment by command; what has run on ridge is in
+> boxes included, and a box added to an environment by command; what has run on a shared environment is in
 > [`products.md`](products.md).
 
 ### Built today: one stack an environment, a home box and the boxes added to it
@@ -167,7 +167,7 @@ the photo store's three. The whole list is `bff/src/env.ts`'s `BFF_ENV_KEYS`.
   storage address and its keys (`bff/src/env.ts`'s `storageShape`), set at each deploy from the keys
   file read off the box (`ops/lib.sh`'s `read_keys`, run by `ops/app.sh`), and one more setting,
   `STORAGE_BOXES`, the other boxes by name with their address and keys. Absent, there is the home
-  box alone, which is all ridge has; the local stack hands a second box, `b2`
+  box alone, which is all fjord has; the local stack hands a second box, `b2`
   (`scripts/src/stack.ts`'s `STACK_BOXES`). A malformed value is refused at start, naming the variable.
 - **The routing table is the tenant index.** One record a tenant, `client.<code>` to `{id, name,
   madeAt, box, move}` (`shared/src/records.ts`'s `recordKeys` and `storedClientSchema`; `move` is the
@@ -222,7 +222,7 @@ the photo store's three. The whole list is `bff/src/env.ts`'s `BFF_ENV_KEYS`.
 **Whether the pooled shape is built, stated once, here.** It is built in the code and the template: the
 back end's reach to a second box, the operator's choice of box and the move of a company between
 boxes, the terminal and the local stack with two boxes, and a box added to an environment by command
-(a loop in `ops/env.yml`), with the list of boxes read from the stack's outputs at each deploy. Whether a second box has run on ridge is in
+(a loop in `ops/env.yml`), with the list of boxes read from the stack's outputs at each deploy. Whether a second box has run on a shared environment is in
 [`products.md`](products.md). **Not built:** production's own stack and the audit store's own box. Every other page
 points here for this and does not word it again.
 
@@ -248,7 +248,7 @@ points here for this and does not word it again.
   sign-in try leaves a wait record there, so any record would not do). `deleteClient` itself,
   handed no box (the terminal's callers), refuses a line or a deletion record naming another, and,
   whatever store it is handed, a line that `isMoving`.
-- **Moving a company between boxes.** Built; whether it has run on ridge is in [`products.md`](products.md). The
+- **Moving a company between boxes.** Built; whether it has run on a shared environment is in [`products.md`](products.md). The
   operator starts it from the company's page (`ui/src/pages/operator/CompanyPage.tsx`, its storage row), the page is
   `ui/src/pages/operator/MoveClientPage.tsx`, and the route is one `POST` on the company's path
   plus `/move` (`shared/src/wire.ts`'s `moveClientRoute`, served by `registerMoveClientRoutes` in
@@ -303,7 +303,7 @@ points here for this and does not word it again.
   a box:* real tenants' data is live and reading a change set is no longer assurance enough that a
   back-end change cannot restart a pooled box, or someone other than the human must be able to
   change some boxes and not others.
-- **The address.** Built in the code and the template; whether it runs on ridge is [`products.md`](products.md).
+- **The address.** Built in the code and the template; whether it runs on fjord is [`products.md`](products.md).
   `<tenant-code>.<credo-domain>` on the one distribution, through one free ACM certificate for
   `*.<credo-domain>` in `us-east-1` (made by hand, since CloudFront takes no other Region's) and one
   wildcard DNS name, given to the template as `Domain` and `CertificateArn` (`ops/env.yml`); the screens read the code from the address instead of the link, and
@@ -334,12 +334,12 @@ points here for this and does not word it again.
 | --- | --- | --- |
 | Local | `pnpm stack` builds c-storage and the activity log with `go build` and the UI with Vite, then runs c-storage on two boxes, the activity log, the BFF, a photo store stand-in and the UI behind the local front (`scripts/src/running/front.ts`'s `createFront`); `pnpm stack -- <command>` is one invocation, up-command-down, because the sandbox cannot signal a process an earlier command started ([`scripts/src/stack.ts`](../scripts/src/stack.ts), [`CLAUDE.md`](../CLAUDE.md)) | the real stack, data gone on Ctrl-C |
 | Local, no server | `pnpm fake` — the UI alone over invented data, the one build that holds `?fake` and the fake `Api`; the bundle that deploys contains none of it (`ui/src/main.tsx`'s `fake`) | a screen's look before its back end exists |
-| ridge | a shared pre-production environment, one of `INVENTED_ENVS`; its box sleeps from 22:00 to 9:00 +07 and every call then answers 503 ([the runbook](../ops/README.md#ridge-asleep-at-night)) | others check a piece without the code |
-| production | **not built.** Intended as one more stack from `ops/env.yml`, every group's box in it ([how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)), with a stack of a tenant's own only where a contract needs its keys apart. `ops/env.yml` is parameterised by `Env` and ridge is one instance of it; several scripts hard-refuse any environment not in `INVENTED_ENVS` (`ops/tunnel.sh`'s `holds the environments that keep invented data alone`) | — |
+| fjord | a shared pre-production environment, one of `INVENTED_ENVS`; its box sleeps from 22:00 to 9:00 +07 and every call then answers 503 ([the runbook](../ops/README.md#fjord-asleep-at-night)) | others check a piece without the code |
+| production | **not built.** Intended as one more stack from `ops/env.yml`, every group's box in it ([how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)), with a stack of a tenant's own only where a contract needs its keys apart. `ops/env.yml` is parameterised by `Env` and fjord is one instance of it; several scripts hard-refuse any environment not in `INVENTED_ENVS` (`ops/tunnel.sh`'s `holds the environments that keep invented data alone`) | — |
 
 **Stack shape is the human's; code is CI's.** Only [`ops/stack.sh`](../ops/stack.sh) makes and changes stacks, and
 only through change sets (`create-change-set`, print every change, then `execute-change-set`), run by a human from a
-terminal, never by CI (its header's "Never by CI"). `ops/destroy.sh` deletes ridge's stack outright, ridge alone and
+terminal, never by CI (its header's "Never by CI"). `ops/destroy.sh` deletes fjord's stack outright, fjord alone and
 after the human types the environment's name (`ops/remake.sh` brings it back); that too is the human's, never CI's.
 A change set that removes or replaces anything is **refused by default** and needs the human to name the logical id,
 because a replacement leaves the old box, kept, with the only records and brings up a new one with an empty database,
@@ -356,7 +356,7 @@ none, and a change to `site/` alone runs [`docs.yml`](../.github/workflows/docs.
 tests of the scripts' own, `ops/logged-test.sh`, `ops/lock-test.sh` and `ops/check-queue-test.sh`). It deploys nothing.
 [`deploy.yml`](../.github/workflows/deploy.yml) does, on a push of a branch `deploy/<env>` or a press on it: its job `gate`
 refuses all but a commit `main` holds with `ci` green, for an environment `ops/lib.sh`'s `DEPLOY_ENVS` lists, and then its
-job `deploy` runs in that GitHub environment (today `ridge`). That job ships **code, never stack
+job `deploy` runs in that GitHub environment (today `fjord`). That job ships **code, never stack
 shape** (`deploy.yml`'s comment "Releases only: a template change stays the human's change set"): it starts a sleeping box, then ships to each box c-storage's arm64 binary under Litestream, the activity log's
 binary and the night-stop units over an Instance Connect tunnel
 ([`ops/release.sh`](../ops/release.sh)), the BFF bundle to the one Lambda and the UI files to the one
@@ -413,7 +413,7 @@ behind them are [QA](conventions/qa.md) and the whole list of gate commands is
    non-coder judges: each screen asked yes or no, a no becoming a case. The deployed copy, like the docs site, opens on a password box the page itself draws (`visual/site/gate.ts`'s
    `GATE_PREFIX`, against the public hash in `ops/site-password.sha256` that `ops/site-password.sh` writes), a courtesy
    against a curious outsider and not a lock ([the runbook](../ops/README.md#the-sites-password)).
-4. **ridge.** The last stage: others check a piece in the shared environment without reading code.
+4. **fjord.** The last stage: others check a piece in the shared environment without reading code.
 
 A note for anyone reporting a check on this page: [`.prettierignore`](../.prettierignore) excludes
 `*.md`, so Prettier inspects nothing here and a green from it means nothing.
@@ -462,7 +462,7 @@ its costs and its rejected alternatives. These parts of it are no longer true, a
   calls it for every change a person makes, wherever it is handed the log's address ([the activity log](activity-log.md)), and the rest of that decision's list (credo-sso, the upload, Caddy, the
   `x-origin-key`) is unchanged.
 - **"Nothing is built before a client signs"** and **"no code holds it yet"**.
-  ridge is built and deploys on every push of `deploy/ridge`. What is still unbuilt is production: in the
+  fjord is built and deploys on every push of `deploy/fjord`. What is still unbuilt is production: in the
   pooled shape one more environment's stack holding many tenants, not a stack for each client.
 
 **Not in that list: the nightly backup, which became a continuous copy.** The first plan's diagram showed a
@@ -470,5 +470,5 @@ nightly copy to S3 under a put-only role on the box, none of it built, deferred 
 ([open item 6](open-items.md)). The continuous-copy piece replaced it: Litestream copies each save to the
 environment's own bucket through an S3 gateway door, the box's role may put, get and list under its own
 path and holds no delete, and the records sit on a disk of their own (`ops/env.yml`'s `CopyBucket`,
-`BoxRole` and `RecordsVolume`). **What ran on ridge is in [`products.md`](products.md).** The restore runs on the box under its own role, which is why the role
+`BoxRole` and `RecordsVolume`). **What has run on a shared environment is in [`products.md`](products.md).** The restore runs on the box under its own role, which is why the role
 reads; the first plan's "may only put" was dropped for that reason.

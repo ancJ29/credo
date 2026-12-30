@@ -1,5 +1,5 @@
 # credo
-Stack: TypeScript on Node 26, one pnpm 12 workspace; the Go services on Go 1.25 (both modules' floor; c-storage builds on 1.26.7) · Gate: seven commands, the whole list in [the gate](#the-gate) · Ship: c-storage, the activity log and the app (the BFF and the UI, once the stack holds layer four) to ridge by GitHub Actions on a push of the branch `deploy/ridge` or a press of `deploy` on it (a push of `main` deploys nothing); stacks in hand-written CloudFormation YAML, by the human's change sets, never CDK
+Stack: TypeScript on Node 26, one pnpm 12 workspace; the Go services on Go 1.25 (both modules' floor; c-storage builds on 1.26.7) · Gate: seven commands, the whole list in [the gate](#the-gate) · Ship: c-storage, the activity log and the app (the BFF and the UI, once the stack holds layer four) to fjord by GitHub Actions on a push of the branch `deploy/fjord` or a press of `deploy` on it (a push of `main` deploys nothing); stacks in hand-written CloudFormation YAML, by the human's change sets, never CDK
 
 The new credo app: the same UI and a similar concept, rebuilt as UI → one BFF → c-storage.
 
@@ -109,7 +109,7 @@ otherwise runs whole.
 - **`pnpm fake -- <command>` serves the UI alone over invented data: no BFF, no c-storage.** It builds
   the UI with `vite build --mode fake`, the one build that holds `?fake`, the fake `Api`
   (`ui/src/fake.ts`) and the data set (`@credo/shared/demo`, a subpath never in the package's index);
-  the bundle `pnpm stack` and ridge serve holds none of them. The command gets `CREDO_URL` and
+  the bundle `pnpm stack` and fjord serve holds none of them. The command gets `CREDO_URL` and
   `CREDO_CLIENT_CODE`; without one, it prints the address to open (`/?fake`, optionally
   `&cue=<call>:<403|409|503>` to make that call fail once; the tab keeps the switch, so a reload stays
   on the fake) and waits for Ctrl-C

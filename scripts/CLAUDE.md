@@ -13,7 +13,7 @@ The machine's own commands: bringing the product up on this Mac, and the steps a
 Each finishes "everything in here is a ___", by [`code.md`](../docs/conventions/code.md)'s C17; a
 directory not on this list is not a directory, and a file with no sentence stays at the top.
 
-- **`demo/`**: a fact of ridge's demo copies or of an invented company's days that more than one file reads
+- **`demo/`**: a fact of the demo copies or of an invented company's days that more than one file reads
   (`scripts/src/demo/mapping.ts`).
 - **`running/`**: the machine around a child process: a port, a spawn, a wait, a leftover, a static
   server, two folders of pixels, which worktree holds `main` (`scripts/src/running/claim.ts`), a stand-in

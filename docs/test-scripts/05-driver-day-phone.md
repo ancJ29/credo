@@ -14,9 +14,9 @@
 | Request A | the delivery of order A: to be delivered with a photo |
 | Request B | the delivery of order B: to be reported not delivered |
 | Request C | the delivery of order C: cancelled by the office in script 04 |
-| The photo | any picture on the computer (the camera step is on ridge) |
+| The photo | any picture on the computer (the camera step is on fjord) |
 
-**The camera.** A phone's camera needs a secure address, so the camera itself is tried on ridge with a real phone (steps 11 and 12). On this copy, in device mode, the page opens the app's own camera full screen: if your computer offers a camera it may show; if it does not, the page says so and offers "Dùng máy ảnh của điện thoại" (Use the phone's own camera), which chooses a file. Either way the steps after the photo are the same.
+**The camera.** A phone's camera needs a secure address, so the camera itself is tried on fjord with a real phone (steps 11 and 12). On this copy, in device mode, the page opens the app's own camera full screen: if your computer offers a camera it may show; if it does not, the page says so and offers "Dùng máy ảnh của điện thoại" (Use the phone's own camera), which chooses a file. Either way the steps after the photo are the same.
 
 ## Sign in and read the day
 
@@ -34,11 +34,11 @@
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
 | 7 | Go back to the tab "Đang chờ giao" and open request A | The page "Phiếu giao hàng GH-…": the customer, the address, the goods with the quantity, the amount to collect, and the note `Gọi trước khi giao` if you wrote it in script 04 | Phone | [ ] | Note: |
-| 8 | Press the customer's phone number "Gọi …" (Call …) | The phone's dialler opens with the number. A computer cannot ring: the dialler opens only on a real phone | Ridge only | [ ] | Note: |
+| 8 | Press the customer's phone number "Gọi …" (Call …) | The phone's dialler opens with the number. A computer cannot ring: the dialler opens only on a real phone | Fjord only | [ ] | Note: |
 | 9 | Where the customer has no phone or address, press "Thêm số điện thoại, địa chỉ" (Add phone and address) | A window "Liên hệ của …" (… 's contact) with the boxes; after the save the customer keeps the phone or address for later orders. If the customer already has both, the act is not offered | Phone | [ ] | Note: |
 | 10 | Look at the page before any photo is taken | The act "Báo đã giao" is not offered yet: a delivery needs its photo. The page offers "Chụp ảnh giao hàng" (Take a delivery photo) | Phone | [ ] | Note: |
-| 11 | Press "Chụp ảnh giao hàng" | A phone's camera opens full screen ("Máy ảnh", Camera) with "Đưa hàng đã giao vào khung hình" (Put the delivered goods in the frame) and a shutter "Chụp ảnh" (Take a photo). On this copy it may say "Hãy cho phép dùng máy ảnh" or "Không tìm thấy máy ảnh" and offer "Dùng máy ảnh của điện thoại" | Phone, camera on ridge | [ ] | Note: |
-| 12 | Take the photo with the shutter on ridge; on this copy press "Dùng máy ảnh của điện thoại" and choose any picture | After the shutter the picture is held up with "Chụp lại" (Retake) and "Dùng ảnh" (Use the photo); press "Dùng ảnh". A file chosen is kept at once. The picture shows with "Chụp thêm" (Take another), and "Báo đã giao" is offered. The browser may ask for the place: allow or refuse, both work | Phone | [ ] | Note: |
+| 11 | Press "Chụp ảnh giao hàng" | A phone's camera opens full screen ("Máy ảnh", Camera) with "Đưa hàng đã giao vào khung hình" (Put the delivered goods in the frame) and a shutter "Chụp ảnh" (Take a photo). On this copy it may say "Hãy cho phép dùng máy ảnh" or "Không tìm thấy máy ảnh" and offer "Dùng máy ảnh của điện thoại" | Phone, camera on fjord | [ ] | Note: |
+| 12 | Take the photo with the shutter on fjord; on this copy press "Dùng máy ảnh của điện thoại" and choose any picture | After the shutter the picture is held up with "Chụp lại" (Retake) and "Dùng ảnh" (Use the photo); press "Dùng ảnh". A file chosen is kept at once. The picture shows with "Chụp thêm" (Take another), and "Báo đã giao" is offered. The browser may ask for the place: allow or refuse, both work | Phone | [ ] | Note: |
 | 13 | Press the cross on the picture ("Xóa ảnh") and take or choose another | The picture is removed and the new one stands in its place | Phone | [ ] | Note: |
 | 14 | Press "Báo đã giao" | The request is "Đã giao" and says "Giao lúc …" (Delivered at …) beside its state, with the picture and a line under it, "Võ Thanh Tùng chụp lúc …" (taken by … at …) or, for a file, "Võ Thanh Tùng gửi từ tệp lúc …" (sent from a file by … at …) | Phone | [ ] | Note: |
 | 15 | Go back to "Đơn giao của tôi" and press "Đã giao" | Request A is in the tab "Đã giao" and no longer in "Đang chờ giao" | Phone | [ ] | Note: |

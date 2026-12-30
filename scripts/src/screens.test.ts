@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { channelOf, redirectsFile, screensCommand } from './screens';
 
 const LIST =
-  '# a comment\n\nreview shop-site https://app.example.test ridge quick\nbare - - - look\n';
+  '# a comment\n\nreview shop-site https://app.example.test fjord quick\nbare - - - look\n';
 const SCRIPT = '/assets/index-Ab_1-2.js';
 const BUILT = `<html><head><script type="module" crossorigin src="${SCRIPT}"></script></head><body></body></html>`;
 
@@ -40,7 +40,7 @@ describe('a channel’s line', () => {
       name: 'review',
       site: 'shop-site',
       server: 'https://app.example.test',
-      env: 'ridge',
+      env: 'fjord',
       check: 'quick',
     });
     expect(channelOf(LIST, 'bare')).toEqual({
@@ -98,7 +98,7 @@ describe('the folder a channel publishes', () => {
     expect(ran).toEqual({
       status: 0,
       lines: ['channel review: ready for the site shop-site'],
-      outputs: `ready=true\nsite=shop-site\nserver=https://app.example.test\nenv=ridge\nscript=${SCRIPT}\n`,
+      outputs: `ready=true\nsite=shop-site\nserver=https://app.example.test\nenv=fjord\nscript=${SCRIPT}\n`,
     });
     const page = await made('review', 'index.html');
     expect(page).toContain('<meta name="credo-server" content="https://app.example.test">');
