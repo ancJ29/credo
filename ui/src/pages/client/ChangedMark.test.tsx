@@ -4,7 +4,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { holdRequests } from '../../../tests/deliveries';
-import { openApp } from '../../../tests/open';
+import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 import type { KeyValue } from '../../copies';
@@ -112,6 +112,36 @@ describe('the mark of a note changed since its driver last opened it', () => {
     await user.click(await back());
     await cards();
     await waitFor(() => expect(marks()).toEqual([]));
+  });
+
+  it('stands on every changed note where the device refuses its store', async () => {
+    atWidth('phone');
+    const refuse = () => Promise.reject(new Error('refused'));
+    open('/my-deliveries', [changed(first, 10, 'goods')], {
+      heldStore: { get: refuse, set: refuse, del: refuse, keys: refuse },
+    });
+    await waitFor(async () => expect(marks((await cards())[0])).toEqual(['Vừa đổi']));
+    await user.click((await cards())[0]);
+    await goodsHead();
+    await waitFor(() => expect(marks()).toEqual(['Vừa đổi']));
+    await user.click(await back());
+    await waitFor(async () => expect(marks((await cards())[0])).toEqual(['Vừa đổi']));
+  });
+
+  it('keeps nothing of what was opened on the device after a sign-out', async () => {
+    const heldStore = memoryKeyValue();
+    const seen = async () => (await heldStore.keys()).filter((key) => key.startsWith('seen|'));
+    open('/my-deliveries', [changed(first, 10, 'goods')], { heldStore });
+    await waitFor(async () => expect(marks((await cards())[0])).toEqual(['Vừa đổi']));
+    await user.click((await cards())[0]);
+    await waitFor(async () => expect(await seen()).toHaveLength(1));
+    const sheet = await screen.findByRole('dialog');
+    await user.click(within(sheet).getByRole('button', { name: words.parts.close }));
+
+    await user.click(screen.getByRole('button', { name: person(TUNG).name }));
+    await user.click(screen.getByRole('menuitem', { name: words.user.signOut }));
+
+    await waitFor(async () => expect(await seen()).toEqual([]));
   });
 
   it('is nowhere for a company that turned it off', async () => {

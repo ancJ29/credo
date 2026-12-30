@@ -70,6 +70,7 @@ async function held(
     give = false,
     pictured = false,
     off = false,
+    lined = false,
     kv,
     shrink,
   }: {
@@ -78,6 +79,7 @@ async function held(
     give?: boolean;
     pictured?: boolean;
     off?: boolean;
+    lined?: boolean;
     kv?: KeyValue;
     shrink?: (file: File) => Promise<string>;
   } = {},
@@ -87,8 +89,13 @@ async function held(
   const root = <T,>(press: () => Promise<T>) => byRoot(device, press);
   await root(() => api.saveConfig(ticked, 'v1'));
   const PHOTO = demoId(903);
+  const sentOrder = pictured ? { ...order, message: { photos: [PHOTO] } } : order;
   const made = await root(() =>
-    api.createOrder(pictured ? { ...order, message: { photos: [PHOTO] } } : order),
+    api.createOrder(
+      lined
+        ? { ...sentOrder, noLines: undefined, lines: [{ productId: DEMO_PRODUCTS[0].id, quantity: 1 }] }
+        : sentOrder,
+    ),
   );
   if (pictured) {
     const picture = 'data:image/jpeg;base64,AAAA';
@@ -408,6 +415,18 @@ describe('a company that takes orders with no products', () => {
 
     expect(await screen.findByText(/10 áo đen/, undefined, SLOW)).toBeTruthy();
     expect(screen.getByText(words.orders.noProducts)).toBeTruthy();
+  });
+
+  it.each([
+    ['from 768, under a table with its total, the closed fold draws no line of its own', 'wide', ''],
+    ['on a phone, under rows that end with none, the closed fold draws its line', 'phone', '1px'],
+  ] as const)('%s', async (_name, width, line) => {
+    atWidth(width);
+    await held(`/orders/${ID}`, { lined: true, confirm: true });
+    if (width === 'phone') await tab(words.orders.lines);
+    const fold = await screen.findByRole('button', { name: words.orders.message }, SLOW);
+
+    expect(fold.closest<HTMLElement>('[data-fold-item]')!.style.borderTop.slice(0, 3)).toBe(line);
   });
 
   it('shows the rest of a long message at a press', async () => {
