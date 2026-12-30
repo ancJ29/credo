@@ -23,7 +23,11 @@
 # to it): each workflow's newest is read just before the push (push_new) and never answered after; unread, nothing is pushed.
 # THE REVIEW SCREENS: a `screens/review` already at the commit is not pushed, its newest run is read. Green: the run ended success for this commit, `build`
 # success and `publish` success, or skipped with the workflow's own "not set up" line in its log. `replaced`: the run was
-# cancelled and `screens/review` is another commit now. The results are `run` (its address) and `published` (yes, or no: why).
+# cancelled and `screens/review` is another commit now. The results are `run` (its address), `published` (yes, or no: why) and
+# what the workflow said of itself in the saved log, a line read only from its job and only where it starts with its word:
+# `browser` (the build job's `check:` line), `server` (the build job's `server:`) and `asked` (the job `asked`'s `asked:`), each
+# empty (the runner's `not read`) where the line is not there (an older commit's workflow has none; the colour stays). A `refused:` line of `build`
+# or `asked` is always a red and goes first in `why`; `published` stays yes where the publish job succeeded.
 # A commit GitHub's `candidate` already is: nothing is pushed, the runs that are there are read.
 # A BRANCH'S TIP UNREAD reads as not at the commit, so the push is made. Where git then answers that everything was up to
 # date, it moved nothing and starts no run, so the runs that are there are read, either item. Read so, and not refused: git's
@@ -596,6 +600,13 @@ save_screens() {
   fi
 }
 
+# said <job> <word>: the first line of that job in the saved log that starts with `<word>: `, its time left out; cleaned and
+# cut as not_set_up does. Nothing when there is none.
+said() {
+  awk -F'\t' -v job="$1" -v word="$2: " '$1 == job { sub(/^[^ ]* /, "", $3); if (index($3, word) == 1) { print $3; exit } }' \
+    "$CAND_OUT/screens-run.log" 2>/dev/null | tr -c '[:print:]\n' '?' | cut -c1-200
+}
+
 # not_set_up: the workflow's own line of why it publishes nothing, from the build job's lines of the saved log
 not_set_up() {
   awk -F'\t' '$1 == "build"' "$CAND_OUT/screens-run.log" 2>/dev/null | sed -n 's/^.*\(not set up: the channel .*\)$/\1/p' |
@@ -603,7 +614,7 @@ not_set_up() {
 }
 
 verdict_screens() {
-  local f=$CAND_OUT/screens-jobs.json why='' pub='' url='' reason='' now='' published
+  local f=$CAND_OUT/screens-jobs.json why='' pub='' url='' reason='' now='' published word job line refused
   judge screens "$SCREENS_ID"
   if [ -f "$f" ]; then
     pub=$(jq -r '[.jobs[] | select(.name=="publish") | .conclusion][0] // ""' "$f" 2>/dev/null)
@@ -624,6 +635,15 @@ verdict_screens() {
   else
     published="no: ${reason:-${why:-the publish job did not succeed}}"
   fi
+  for word in browser:build:check server:build:server asked:asked:asked; do
+    job=${word#*:}
+    line=$(said "${job%:*}" "${job#*:}")
+    line=${line#*: }
+    result "${word%%:*}" "$line"
+  done
+  refused=$(said build refused)
+  [ -n "$refused" ] || refused=$(said asked refused)
+  [ -z "$refused" ] || why="$refused${why:+; $why}"
   search_saved "$CAND_OUT/screens-run.log" "$CAND_OUT/screens-failed-steps.log"
   if [ -n "$why" ] && [ "$R_CONC" = cancelled ]; then
     now=$(branch_tip)
