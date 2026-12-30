@@ -8,11 +8,12 @@ import { choose, named } from '../../../tests/choose';
 import { changeCodes } from '../../../tests/codes';
 import { changeRequests } from '../../../tests/deliveries';
 import { openApp, type Spied } from '../../../tests/open';
-import { pressBox } from '../../../tests/pickSheet';
+import { dayPills, pressBox } from '../../../tests/pickSheet';
 import { refusedWith } from '../../../tests/refused';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
+import { weekdayDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 afterEach(() => {
@@ -253,13 +254,18 @@ describe('what a person chose or typed on an order stays when the window’s wid
   });
 
   it('opens the confirm’s dialog at a phone’s width with the driver and the day chosen wide', async () => {
+    // the pills count from the device's day: the data set's
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     await chosen();
 
     // the dialog is the page's: it is still open on a phone's width, with no press; a phone's boxes are presses
     turnTo('phone');
 
     expect((await pressBox(words.orders.driver)).textContent).toBe(DRIVER);
-    expect((await pressBox(words.orders.sendDay)).textContent).toBe(boxDay(tomorrow));
+    const day = await dayPills(words.orders.sendDay);
+    expect(day.filled()).toBe(words.fields.presetTomorrow);
+    expect(day.says()).toContain(weekdayDay(tomorrow, 'vi'));
     expect(confirm().hasAttribute('disabled')).toBe(false);
   });
 
