@@ -579,8 +579,7 @@ describe.each(['phone', 'wide'] as const)('the whole way, at %s (390 and 1280)',
     vi.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     const drawn = await draft(width);
     // a box typed into from 768; on a phone pills, where "Ngày mai" answers whole
-    const dayBox = () =>
-      screen.getByLabelText<HTMLInputElement>(starting(words.orders.sendDay));
+    const dayBox = () => screen.getByLabelText<HTMLInputElement>(starting(words.orders.sendDay));
     const later = addDays(DEMO_TODAY, width === 'phone' ? 1 : 2);
     const dayIsLater = async () => {
       if (width === 'wide') return expect(dayBox().value).toBe(boxDay(later));

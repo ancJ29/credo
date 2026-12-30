@@ -93,7 +93,11 @@ async function held(
   const made = await root(() =>
     api.createOrder(
       lined
-        ? { ...sentOrder, noLines: undefined, lines: [{ productId: DEMO_PRODUCTS[0].id, quantity: 1 }] }
+        ? {
+            ...sentOrder,
+            noLines: undefined,
+            lines: [{ productId: DEMO_PRODUCTS[0].id, quantity: 1 }],
+          }
         : sentOrder,
     ),
   );
@@ -418,7 +422,11 @@ describe('a company that takes orders with no products', () => {
   });
 
   it.each([
-    ['from 768, under a table with its total, the closed fold draws no line of its own', 'wide', ''],
+    [
+      'from 768, under a table with its total, the closed fold draws no line of its own',
+      'wide',
+      '',
+    ],
     ['on a phone, under rows that end with none, the closed fold draws its line', 'phone', '1px'],
   ] as const)('%s', async (_name, width, line) => {
     atWidth(width);
@@ -754,7 +762,7 @@ describe('a correction of what a customer sent', () => {
     await user.type(theBox(), '!');
     choosing([png('slow')]);
     expect(press(words.orders.correctSave).hasAttribute('disabled')).toBe(true);
-    await act(async () => made('data:image/jpeg;base64,CCCC'));
+    await act(() => Promise.resolve(made('data:image/jpeg;base64,CCCC')));
     await waitFor(() =>
       expect(press(words.orders.correctSave).hasAttribute('disabled')).toBe(false),
     );
@@ -764,7 +772,7 @@ describe('a correction of what a customer sent', () => {
     expect(press(words.orders.correctSave).hasAttribute('disabled')).toBe(true);
     expect(press(words.person.stopEdit).hasAttribute('disabled')).toBe(true);
     expect(correct).not.toHaveBeenCalled();
-    await act(async () => arrived());
+    await act(() => Promise.resolve(arrived()));
     await waitFor(() => expect(correct).toHaveBeenCalledOnce(), SLOW);
   });
 

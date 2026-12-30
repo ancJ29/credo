@@ -47,7 +47,7 @@ beforeEach(() => atWidth('phone'));
 
 describe('a day picked by pills on a phone', () => {
   it('keeps the wheels’ day at "Xong", changes nothing at "Hủy", and gives the focus back to "Ngày khác"', async () => {
-    const onChange = vi.fn();
+    const onChange = vi.fn<(day: string | null) => void>();
     draw(<Pick onChange={onChange} />, 'vi');
     const pills = await dayPills(LABEL);
     const other = pills.getByRole('button', { name: words.fields.dayOther });
@@ -73,7 +73,7 @@ describe('a day picked by pills on a phone', () => {
     expect(kept).not.toBe(today);
     expect(kept).not.toBe(addDays(today, 1));
     expect(pills.filled()).toBe(words.fields.dayOther);
-    expect(pills.says()).toContain(weekdayDay(kept as string, 'vi'));
+    expect(pills.says()).toContain(weekdayDay(kept!, 'vi'));
     expect(document.activeElement).toBe(other);
   });
 
