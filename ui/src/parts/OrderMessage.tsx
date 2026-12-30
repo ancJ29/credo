@@ -70,6 +70,7 @@ export function OrderMessage({
   whole,
   onType,
   photos,
+  ruledAbove,
   children,
 }: {
   /** How many lines the record holds. */
@@ -80,6 +81,8 @@ export function OrderMessage({
   onType?: (() => void) | undefined;
   /** The message's photos, drawn under its words (`MessagePhotos`). */
   photos?: ReactNode;
+  /** The goods end with a line at the width drawn, so the closed fold under them draws none of its own. */
+  ruledAbove?: boolean;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -89,7 +92,7 @@ export function OrderMessage({
       <>
         {children}
         {message && (
-          <Fold title={t('orders.message')} titleProps={TYPE.rowTitle}>
+          <Fold title={t('orders.message')} titleProps={TYPE.rowTitle} first={ruledAbove}>
             <MessageContent message={message} whole={whole} photos={photos} />
           </Fold>
         )}

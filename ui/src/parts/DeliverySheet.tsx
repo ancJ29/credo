@@ -141,6 +141,7 @@ export function DeliverySheet({
           flag: changed?.goods ? <NoteMark kind="changed" /> : undefined,
           body: (
             <OrderMessage
+              ruledAbove
               count={request.lines.length}
               message={request.message}
               photos={
