@@ -28,6 +28,8 @@ describe('a kept edit on a confirmed order', () => {
     expect(linesAndNoteAlone(kept({ note: 'new', lines: [{ productId: 'p', quantity: 2 }] }))).toBe(
       true,
     );
+    // the customer's words are a correction's too
+    expect(linesAndNoteAlone(kept({ message: '10 áo' }))).toBe(true);
     expect(linesAndNoteAlone(kept({ own: { po: 'PO-2' } }))).toBe(false);
     expect(linesAndNoteAlone(kept({ deliverOn: '2026-12-09' }))).toBe(false);
   });

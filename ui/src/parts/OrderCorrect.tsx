@@ -13,10 +13,11 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { AddLineBox } from './AddLineBox';
+import { Fold } from '../components/atoms/Fold';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
 import { TYPE } from '../design-system/tokens';
-import { againOver, boxesOf } from '../orderFollow';
+import { againOver, boxesOf, type Moved } from '../orderFollow';
 import { useListFields, useRereadOnRefused } from '../listFields';
 import { rewritten } from '../pickGrid';
 import { seesPrices } from '../sees';
@@ -32,6 +33,7 @@ import { OrderCorrectLines, type Row, rowsOf } from './OrderCorrectLines';
 import { RepackSays } from './RepackSays';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { MessageContent } from './OrderMessage';
+import { heldMessage, MessageBox } from './OrderMessageBoxes';
 import { restoredAddRow, restoredEdit } from './keptEdit';
 import { useKeepEdit, type useTypedEdit } from './useTypedOrder';
 import { RecordPicker } from './RecordPicker';
@@ -40,10 +42,13 @@ import { StepSays } from './StepSays';
 
 const NO_CUSTOMERS: Customer[] = [];
 
+/** The parts of an order the correction's form holds. */
+const inForm = ({ part }: Moved) => part === 'line' || part === 'note' || part === 'message';
+
 /**
  * "Sửa đơn" on a confirmed order whose goods are not yet set aside (`correctable`): one press opens the order's lines, each with
- * its quantity to change or its line to remove, a row to add a product (one the order holds takes the new quantity), and the
- * note. The save puts the order and its waiting delivery right together, and the one who acts next is told. A newer order
+ * its quantity to change or its line to remove, a row to add a product (one the order holds takes the new quantity), the
+ * note and, where the company takes such orders, what the customer sent. The save puts the order and its waiting delivery right together, and the one who acts next is told. A newer order
  * that lands under the open form is followed part by part (`useOrderFollow`): what was typed stays and what changed is
  * said. Once it can no longer be changed (`locked`) the form stays, its save closed.
  */
@@ -86,6 +91,7 @@ export function OrderCorrect({
   }, [open, onOpen]);
   const [rows, setRows] = useState<Row[]>(() => rowsOf(linesOf(doc), language));
   const [note, setNote] = useState(doc.record.note ?? '');
+  const [message, setMessage] = useState(doc.record.message?.text ?? '');
   const [productId, setProductId] = useState('');
   const [productText, setProductText] = useState('');
   const [quantityText, setQuantityText] = useState('');
@@ -97,8 +103,13 @@ export function OrderCorrect({
     const one = quantityOf(row.text, language);
     return one.kind === 'quantity' ? one.value : Number.NaN;
   };
+  /** The boxes of the form as it was drawn, with the message as typed. */
+  const typedOver = () => {
+    const { message: _held, ...was } = boxesOf(drawn);
+    return { ...was, ...(message ? { message } : {}) };
+  };
   const boxes: FormBoxes = {
-    ...boxesOf(drawn),
+    ...typedOver(),
     lines: rows.map((row) => ({
       productId: row.productId,
       quantity: quantityIn(row),
@@ -123,6 +134,7 @@ export function OrderCorrect({
     draw: (next, newer) => {
       setDrawn(newer);
       setNote(next.note);
+      setMessage(next.message ?? '');
       setRows(
         next.lines.map(
           (line) =>
@@ -172,6 +184,7 @@ export function OrderCorrect({
         : keptLines(back.boxes.lines, ofProducts.fields, doc);
     setRows(rowsOf(lines, language));
     setNote(back ? back.boxes.note : (doc.record.note ?? ''));
+    setMessage((back ? back.boxes.message : doc.record.message?.text) ?? '');
     const grid = back ? edit.kept?.grid : undefined;
     picking.set(grid && { ...grid, texts: rewritten(grid.texts, edit.kept!.language, language) });
     const added = back ? restoredAddRow(edit.kept!.addRow, lines, grid) : undefined;
@@ -180,8 +193,8 @@ export function OrderCorrect({
     setQuantityText(added?.quantityText ?? '');
     save.clear();
     inHandRows.clear();
-    // a correction holds the lines and the note alone
-    followed.start(back?.changes.filter(({ part }) => part === 'line' || part === 'note'));
+    // a correction holds the lines, the note and the message alone
+    followed.start(back?.changes.filter(inForm));
     setDrawn(doc);
     setOpen(true);
   }
@@ -222,7 +235,15 @@ export function OrderCorrect({
         )
       : [...asked, { productId, quantity: held }];
   const noteText = note.trim();
-  const changed = noteText !== (drawn.record.note ?? '') || !sameValue(sent, linesOf(drawn));
+  /** A company that takes no orders by message reads what an order holds, and sends no words. */
+  const takesWords = page.byMessage === true;
+  const heldWords = drawn.record.message?.text ?? '';
+  const words = takesWords ? message.trim() : heldWords;
+  const asks = words === heldWords ? undefined : words ? { text: words } : null;
+  const changed =
+    noteText !== (drawn.record.note ?? '') ||
+    asks !== undefined ||
+    !sameValue(sent, linesOf(drawn));
   /** A product picked meanwhile (a colleague's save) takes no quantity from the box: its grid opens instead. */
   const picked = () =>
     rows.some((row) => row.productId === productId && row.cells) && picking.start(productId);
@@ -271,12 +292,11 @@ export function OrderCorrect({
       // only an order with no products can be saved with none
       ...(sent.length === 0 ? { noLines: true as const } : {}),
       ...(noteText === (drawn.record.note ?? '') ? {} : { note: noteText }),
+      ...(asks === undefined ? {} : { message: asks }),
     };
-    const mine: FormBoxes = { ...boxesOf(drawn), lines: sent, note: noteText };
+    const mine: FormBoxes = { ...typedOver(), lines: sent, note: noteText };
     const again = (theirs: OrderDoc | null) =>
-      theirs?.record.state === 'confirmed'
-        ? againOver(drawn, theirs, mine, (one) => one.part === 'line' || one.part === 'note')
-        : null;
+      theirs?.record.state === 'confirmed' ? againOver(drawn, theirs, mine, inForm) : null;
     void save
       .run(
         async () => {
@@ -327,8 +347,12 @@ export function OrderCorrect({
           productFields={ofProducts.fields}
           locked={locked}
         />
-        {/* what the products are typed from, while the page under the form is not drawn */}
-        {drawn.record.message && <MessageContent message={drawn.record.message} />}
+        {/* what the products are typed from, while the page under the form is not drawn: with no product the words
+            are what is prepared, so their box stands first */}
+        {!takesWords && drawn.record.message && <MessageContent message={drawn.record.message} />}
+        {takesWords && drawn.record.lines.length === 0 && (
+          <MessageBox message={message} onMessage={setMessage} labelled />
+        )}
         <Stack gap="xs">
           {rows.length > 0 && (
             <Title order={4} {...TYPE.groupLabel}>
@@ -386,6 +410,15 @@ export function OrderCorrect({
             if (!picked()) addRow();
           }}
         />
+        {takesWords && drawn.record.lines.length > 0 && (
+          <Fold
+            title={t('orders.message')}
+            titleProps={TYPE.rowTitle}
+            line={heldMessage(t, message)}
+          >
+            <MessageBox message={message} onMessage={setMessage} labelled={false} />
+          </Fold>
+        )}
         <Textarea
           label={t('orders.note')}
           rows={3}
@@ -395,7 +428,7 @@ export function OrderCorrect({
         />
         {/* nothing while a grid is open, whose figures are not the lines' yet */}
         {!locked && !bad && !badProduct && !badQuantity && !picking.open && (
-          <RepackSays page={page} doc={doc} sent={sent} />
+          <RepackSays page={page} doc={doc} sent={sent} message={asks} />
         )}
         <ActionRow>
           <ActionButton

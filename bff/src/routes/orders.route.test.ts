@@ -2037,4 +2037,82 @@ describe('an order with no products, by what the customer sent (`orderByMessage`
     expect(await w.storedOrder(id)).toMatchObject({ message: words, total: 190000 });
     refusedFor(await correct({ lines: [], noLines: true }));
   });
+
+  /** An order given to a driver and pressed two steps on, in a company that repacks, with its correction. */
+  async function packed(over: object) {
+    const { w } = await taking();
+    await putPart(w.t.client, w.t.id, 'config', {
+      name: 'Shop',
+      colour: '#2f7d6d',
+      languages: ['vi'],
+      defaultLanguage: 'vi',
+      orderByMessage: true,
+      repackOnCorrect: true,
+    });
+    const sent = await w.confirmed(await w.made(over));
+    const id = sent.record.id;
+    for (const status of ['accepted', 'ready']) {
+      const pressed = await w.office.call.send('POST', orderRoutes.status(id), {
+        version: (await w.read(DAY, id)).v,
+        status,
+      });
+      expect(pressed.statusCode).toBe(200);
+    }
+    const note = async () => (await w.requestDoc(sent.record.request!.id)).record;
+    const correct = async (body: object, version?: string) =>
+      w.office.call.send('PUT', orderRoutes.correct(id), {
+        version: version ?? (await w.read(DAY, id)).v,
+        ...body,
+      });
+    return { w, id, note, correct };
+  }
+
+  it('a changed message on an order with no lines reaches the waiting note and takes a packed order back, once', async () => {
+    const { w, id, note, correct } = await packed(none);
+    const version = (await w.read(DAY, id)).v;
+    const changed = { lines: [], noLines: true, message: { text: '12 áo đen' } };
+    const saved = await correct(changed, version);
+    expect(saved.statusCode).toBe(200);
+    expect(await w.storedOrder(id)).toMatchObject({ message: changed.message });
+    expect(await w.storedOrder(id)).not.toHaveProperty('status');
+    const delivery = await note();
+    expect(delivery).toMatchObject({ lines: [], message: changed.message });
+    expect(delivery).toHaveProperty('corrected');
+    expect((await correct(changed, version)).statusCode).toBe(200);
+    expect(await note()).toEqual(delivery);
+    expect((await correct({ ...changed, message: words }, version)).statusCode).toBe(409);
+    expect((await correct({ ...changed, message: null })).statusCode).toBe(200);
+    expect(await note()).not.toHaveProperty('message');
+    expect(await w.storedOrder(id)).not.toHaveProperty('message');
+  });
+
+  it('with lines, a changed message alone takes no step back and never reaches the note', async () => {
+    const { w, id, note, correct } = await packed({ message: words });
+    const lines = (await w.storedOrder(id)).lines.map(({ productId, quantity }) => ({
+      productId,
+      quantity,
+    }));
+    const saved = await correct({ lines, message: { text: 'khác' } });
+    expect(saved.statusCode).toBe(200);
+    expect(await w.storedOrder(id)).toMatchObject({ message: { text: 'khác' }, status: 'ready' });
+    expect(await note()).not.toHaveProperty('message');
+  });
+
+  it('off, an order that holds one is still corrected, and takes no new words', async () => {
+    const { w, tick } = await taking();
+    const bare = await w.confirmed(await w.made(none));
+    const id = bare.record.id;
+    await tick(false);
+    const correct = async (body: object) =>
+      w.office.call.send('PUT', orderRoutes.correct(id), {
+        version: (await w.read(DAY, id)).v,
+        lines: [],
+        noLines: true,
+        ...body,
+      });
+    refusedFor(await correct({ message: { text: 'khác' } }));
+    expect((await correct({ note: 'gọi trước', message: words })).statusCode).toBe(200);
+    expect((await correct({ message: null })).statusCode).toBe(200);
+    expect(await w.storedOrder(id)).not.toHaveProperty('message');
+  });
 });

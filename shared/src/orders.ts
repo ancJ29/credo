@@ -1072,15 +1072,22 @@ export const correctOrderRequestSchema = z
     /** Said with no line, and only then: an empty list alone is refused. */
     noLines: z.literal(true).optional(),
     note: z.string().trim().max(NOTE_MAX).optional(),
+    message: askedMessageSchema.nullable().optional(),
   })
   .refine(saysNoLines, NO_LINES_RULE);
 export type CorrectOrderRequest = z.infer<typeof correctOrderRequestSchema>;
 
+/** Whether a save asks for the message the record holds: left out it asks none, `null` asks for none to be there. */
+export const sameMessage = (
+  held: OrderMessage | undefined,
+  asked: OrderMessage | null | undefined,
+) => asked === undefined || sameValue(asked ?? undefined, held);
+
 /** Whether an order already stands as this correction would leave it: confirmed, with the lines asked in their order and
- * the note asked. A correction over an older version that finds it so is the same press again, answered as it stands. */
+ * the note and message asked. A correction over an older version that finds it so is the same press again, answered as it stands. */
 export function correctionStands(
-  order: Pick<Order, 'state' | 'lines' | 'note'>,
-  asked: Pick<CorrectOrderRequest, 'lines' | 'note'>,
+  order: Pick<Order, 'state' | 'lines' | 'note' | 'message'>,
+  asked: Pick<CorrectOrderRequest, 'lines' | 'note' | 'message'>,
 ): boolean {
   return (
     order.state === 'confirmed' &&
@@ -1091,7 +1098,8 @@ export function correctionStands(
         order.lines[at].quantity === quantity &&
         sameCells(order.lines[at].picks?.cells, cells),
     ) &&
-    (asked.note === undefined || asked.note === (order.note ?? ''))
+    (asked.note === undefined || asked.note === (order.note ?? '')) &&
+    sameMessage(order.message, asked.message)
   );
 }
 

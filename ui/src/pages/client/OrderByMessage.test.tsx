@@ -58,7 +58,10 @@ function memory(): KeyValue & { held: Map<string, string> } {
 }
 
 /** The app drawn over a fake that already holds an order with no products: a draft, or given to the driver. */
-async function held(path: string, { as = OFFICE, confirm = false, give = false } = {}) {
+async function held(
+  path: string,
+  { as = OFFICE, confirm = false, give = false, off = false } = {},
+) {
   const parts = sceneParts({ as, language: 'vi' });
   const { api, device } = parts;
   const root = <T,>(press: () => Promise<T>) => byRoot(device, press);
@@ -77,6 +80,7 @@ async function held(path: string, { as = OFFICE, confirm = false, give = false }
       );
     }
   }
+  if (off) await root(() => api.saveConfig(DEMO_CONFIG, 'v2'));
   drawApp(
     <App
       api={api}
@@ -274,6 +278,82 @@ describe('a company that takes orders with no products', () => {
     expect(await screen.findByRole('button', { name: words.orders.message })).toBeTruthy();
   });
 
+  it('has its words put right on the correction of a confirmed order: the note takes them', async () => {
+    const api = await held(`/orders/${ID}`, { give: true });
+    const correct = vi.spyOn(api, 'correctOrder');
+    await user.click(await screen.findByRole('button', { name: words.orders.typeProducts }, SLOW));
+    expect(theBox().value).toBe(TEXT);
+    await user.type(theBox(), ' dài');
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    await waitFor(() => expect(correct).toHaveBeenCalledOnce());
+    expect(correct.mock.calls[0][1]).toMatchObject({
+      lines: [],
+      noLines: true,
+      message: { text: `${TEXT} dài` },
+    });
+    expect(await screen.findByText(/5 quần dài/, undefined, SLOW)).toBeTruthy();
+
+    // emptied, it is taken off
+    await user.click(screen.getByRole('button', { name: words.orders.typeProducts }));
+    await user.clear(theBox());
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    await waitFor(() => expect(correct).toHaveBeenCalledTimes(2));
+    expect(correct.mock.calls[1][1]).toMatchObject({ message: null });
+  });
+
+  it('takes a colleague’s newer words into the box, and says so', async () => {
+    const api = await held(`/orders/${ID}`, { give: true });
+    const correct = vi.spyOn(api, 'correctOrder');
+    await user.click(await screen.findByRole('button', { name: words.orders.typeProducts }, SLOW));
+    await user.type(screen.getByRole('textbox', { name: words.orders.note }), 'gọi trước');
+    correct.mockImplementationOnce(async (id, request) => {
+      correct.mockRestore();
+      await api.correctOrder(id, { ...request, note: undefined, message: { text: 'của bạn' } });
+      return api.correctOrder(id, request);
+    });
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    await waitFor(() => expect(theBox().value).toBe('của bạn'), SLOW);
+    expect(screen.getByText(words.orders.moved)).toBeTruthy();
+  });
+
+  it('on an order with lines keeps its words in a closed fold of the correction', async () => {
+    const api = await held(`/orders/${ID}`, { give: true });
+    const correct = vi.spyOn(api, 'correctOrder');
+    await user.click(await screen.findByRole('button', { name: words.orders.typeProducts }, SLOW));
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.orders.product }),
+      named(DEMO_PRODUCTS[0].name),
+    );
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    await waitFor(() => expect(correct).toHaveBeenCalledOnce());
+    expect(correct.mock.calls[0][1]).not.toHaveProperty('message');
+
+    // the page is drawn again, the words in its fold
+    await screen.findByRole('button', { name: words.orders.message });
+    await menuAct(user, words.orders.correct).then((item) => user.click(item!));
+    await screen.findByRole('button', { name: words.orders.correctSave });
+    await user.click(screen.getByRole('button', { name: words.orders.message }));
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+    await user.type(theBox(), '!');
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    await waitFor(() => expect(correct).toHaveBeenCalledTimes(2));
+    expect(correct.mock.calls[1][1]).toMatchObject({ message: { text: `${TEXT}!` } });
+  });
+
+  it('with the setting off since, is still corrected, its words read and not typed', async () => {
+    const api = await held(`/orders/${ID}`, { give: true, off: true });
+    const correct = vi.spyOn(api, 'correctOrder');
+    await user.click(await screen.findByRole('button', { name: words.orders.typeProducts }, SLOW));
+    expect(screen.getByText(/10 áo đen/)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: words.orders.message })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: words.orders.note }), 'gọi trước');
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    await waitFor(() => expect(correct).toHaveBeenCalledOnce());
+    expect(correct.mock.calls[0][1]).not.toHaveProperty('message');
+  });
+
   it.each([
     ['the driver’s page', `/my-deliveries/${NOTE_ID}`, DRIVER.code],
     ['the note’s page', `/deliveries/${NOTE_ID}`, OFFICE],
@@ -344,6 +424,19 @@ describe('a company that did not turn it on', () => {
     });
     if (sent.kind !== 'done') throw new Error('not sent');
     expect(sent.doc.request?.record).not.toHaveProperty('message');
+  });
+
+  it('never has the products taken off an order by the fake either, ticked or not', async () => {
+    const { api, device } = sceneParts({ as: OFFICE, language: 'vi' });
+    await byRoot(device, () => api.saveConfig(ticked, 'v1'));
+    const lines = [{ productId: DEMO_PRODUCTS[0].id, quantity: 1 }];
+    const made = await api.createOrder({ ...order, lines, noLines: undefined });
+    if (made.kind !== 'done') throw new Error('not made');
+    const confirmed = await api.confirmOrder(ID, { version: made.doc.v });
+    if (confirmed.kind !== 'done') throw new Error('not confirmed');
+    await expect(
+      api.correctOrder(ID, { version: confirmed.doc.v, lines: [], noLines: true }),
+    ).rejects.toMatchObject({ status: 400, detail: NO_LINES_REFUSED });
   });
 
   it('draws the gallery’s states, the press that types the products among them', async () => {

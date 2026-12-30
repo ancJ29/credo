@@ -39,7 +39,7 @@ export function heldMessage(t: TFunction, message: string) {
 
 /** The box the customer's words are typed or pasted into, with the press that reads the clipboard where the browser has
  * one to read (a secure page alone). */
-function MessageBox({
+export function MessageBox({
   message,
   onMessage,
   labelled,
