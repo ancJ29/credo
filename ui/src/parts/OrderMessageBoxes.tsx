@@ -1,4 +1,4 @@
-import { MESSAGE_MAX, MESSAGE_PHOTOS_MAX, type OrderDoc } from '@credo/shared';
+import { MESSAGE_MAX, MESSAGE_PHOTOS_MAX } from '@credo/shared';
 import { Grid, Stack, Text, Textarea } from '@mantine/core';
 import { IconCamera, IconClipboard, IconPhoto } from '@tabler/icons-react';
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -9,115 +9,13 @@ import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { CAMERA_QUERY, ICON_SIZES, TYPE } from '../design-system/tokens';
-import { newId } from '../ids';
-import { photoStoreOf, shrinkOf } from '../orderPhotos';
 import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { MessagePhotos, UnsentPhotos } from './MessagePhotos';
 import { MessageContent } from './OrderMessage';
 import { PhotoSquares } from './PhotoSquares';
-import { useMessagePhotos } from './useMessagePhotos';
-
-/** The switch "no products" and what the customer sent, their words and their photos, as the order form holds them.
- * Offered where the company takes such orders, or the order already is one or holds a message: everyone else's form is
- * as it was. */
-export function useOrderMessage(
-  page: PageProps,
-  doc: OrderDoc | null,
-  start: { noLines: boolean; message: string; photos: readonly string[] },
-) {
-  /** A company that takes no orders by message reads what the order holds, so what was typed on the device while it
-   * did is left. */
-  const given = page.byMessage === true;
-  const [noLines, setNoLines] = useState(start.noLines);
-  const [message, setMessage] = useState(given ? start.message : (doc?.record.message?.text ?? ''));
-  const [photos, setPhotos] = useState<readonly string[]>(
-    given ? start.photos : (doc?.record.message?.photos ?? []),
-  );
-  /** How many photos the box holds or is making: what the next one is counted against. */
-  const count = useRef(photos.length);
-  /** The photos being made small. */
-  const [making, setMaking] = useState(0);
-  const [unusable, setUnusable] = useState(false);
-  const saved = doc?.record.message?.photos ?? [];
-  const sent = useMessagePhotos(
-    page,
-    doc && saved.length > 0 ? { order: doc.record.id } : null,
-    photos,
-  );
-  const offered =
-    given || doc?.record.lines.length === 0 || doc?.record.message !== undefined || start.noLines;
-
-  /** Pictures taken, chosen, pasted or dropped: each made small and kept on the device, up to the limit. */
-  const add = async (files: readonly File[]) => {
-    const taken = files.slice(0, MESSAGE_PHOTOS_MAX - count.current);
-    if (taken.length === 0) return;
-    setUnusable(false);
-    count.current += taken.length;
-    setMaking((n) => n + taken.length);
-    // one after another, so that they stay in the order they were chosen
-    for (const file of taken) {
-      try {
-        const picture = await shrinkOf(page)(file);
-        const id = newId();
-        await photoStoreOf(page).put(id, picture);
-        setPhotos((held) => [...held, id]);
-      } catch {
-        count.current -= 1;
-        setUnusable(true);
-      }
-      setMaking((n) => n - 1);
-    }
-  };
-  const remove = (id: string) => {
-    count.current -= 1;
-    setPhotos((held) => held.filter((one) => one !== id));
-    // one the saved order names stays on the device: the edit may still be let go
-    if (!saved.includes(id)) void photoStoreOf(page).remove(id);
-  };
-  /** The photos of a newer version of the order, taken into the box. */
-  const follow = (next: readonly string[]) => {
-    count.current = next.length;
-    setUnusable(false);
-    setPhotos(next);
-  };
-
-  return {
-    noLines,
-    setNoLines,
-    message,
-    setMessage,
-    photos,
-    follow,
-    add,
-    remove,
-    making,
-    unusable,
-    squares: [
-      ...photos.map((id) => ({
-        id,
-        src: sent.local[id] ?? sent.urls[id],
-        busy: sent.reading && !sent.local[id],
-      })),
-      ...Array.from({ length: making }, (_, n) => ({ id: `making-${n}`, busy: true })),
-    ],
-    again: sent.again,
-    page,
-    /** The saved draft these are of, and how many of its photos did not go from this device: a confirmed order names
-     * none that did not. */
-    orderId: doc?.record.state === 'draft' ? doc.record.id : undefined,
-    /** What the order itself holds. */
-    held: doc?.record.message,
-    id: doc?.record.id,
-    saved,
-    unsent: sent.reading
-      ? 0
-      : saved.filter((id) => photos.includes(id) && sent.local[id] && !sent.urls[id]).length,
-    offered,
-  };
-}
-type MessageState = ReturnType<typeof useOrderMessage>;
+import type { MessageState } from './useOrderMessage';
 
 /** What a message holds, as the grey line of its fold and the last stage say it: its lines and its photos; none for
  * none. */

@@ -9,7 +9,8 @@ import type { PageProps } from '../page';
 import { MessagePhotos } from './MessagePhotos';
 import { askedMessage, type FormBoxes } from './orderFormState';
 import { MessageContent } from './OrderMessage';
-import { heldMessage, MessageBox, useOrderMessage } from './OrderMessageBoxes';
+import { heldMessage, MessageBox } from './OrderMessageBoxes';
+import { useOrderMessage } from './useOrderMessage';
 
 /** The parts of an order the correction's form holds. */
 export const inForm = ({ part }: Moved) =>

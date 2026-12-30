@@ -33,7 +33,8 @@ import {
   pricedLines,
   saveOf,
 } from './orderFormState';
-import { heldMessage, OrderMessageBoxes, useOrderMessage } from './OrderMessageBoxes';
+import { heldMessage, OrderMessageBoxes } from './OrderMessageBoxes';
+import { useOrderMessage } from './useOrderMessage';
 import { OrderStages } from './OrderStages';
 import { Group, SimpleGrid, Stack, Textarea, TextInput } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
