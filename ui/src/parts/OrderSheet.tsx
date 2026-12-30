@@ -16,6 +16,7 @@ import type { PageProps } from '../page';
 import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
 import { customerFields } from './customerFields';
+import { dayAwaited } from './dayAwaited';
 import { hasParts, LinesTable, NoRequest, useDeliveredNotes } from './OrderParts';
 import { lineParts } from '../lineParts';
 import classes from './OrderSheet.module.css';
@@ -101,8 +102,7 @@ export function OrderSheet({
       : [
           <NoRequest page={page} order={order} onClick={onClose} />,
           lastDay !== undefined &&
-            !hasParts(order) &&
-            order.state !== 'fulfilled' &&
+            dayAwaited(order) &&
             order.state !== 'cancelled' &&
             `${t('orders.deliverOn')}: ${shownDay(lastDay, language)}`,
         ],

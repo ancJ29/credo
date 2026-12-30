@@ -8,6 +8,7 @@ import {
 } from '@credo/shared';
 import { MessagePhotos } from './MessagePhotos';
 import { useFirstRows } from '../useFirstRows';
+import { dayAwaited } from './dayAwaited';
 import { Box, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -179,21 +180,14 @@ export function OrderView({
   // Where the company counts what it owes, the day of a note since lost is the last one said, and it is the one shown.
   const said = viewer.owedLate ? owedDayOf(order) : order.deliverOn;
   const planned =
-    order.outside === undefined &&
-    said !== undefined &&
-    request === null &&
-    !hasParts(order) &&
-    order.state !== 'fulfilled'
+    said !== undefined && request === null && dayAwaited(order)
       ? shownDay(said, language)
       : request
         ? shownDay(request.day, language)
         : t('orders.deliverOnNone');
   // Its row is for an order sent for a day, or one that may still be: not an outside delivery, nor one delivered in parts or whole with no live delivery.
   const cancelled = order.state === 'cancelled';
-  const dayAsked =
-    !cancelled &&
-    outside === undefined &&
-    (request !== null || (!hasParts(order) && order.state !== 'fulfilled'));
+  const dayAsked = !cancelled && outside === undefined && (request !== null || dayAwaited(order));
   const returned = (order.returns ?? []).reduce((sum, { lines }) => sum + lines.length, 0);
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. Why an order was cancelled stands in its box under the head.
