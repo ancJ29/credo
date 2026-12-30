@@ -6,7 +6,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { sendOrderPhotos } from '../orderPhotos';
 import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
-import { PhotoSquares } from './PhotoSquares';
+import { isMissing, PhotoSquares } from './PhotoSquares';
 import { type PhotosOf, useMessagePhotos } from './useMessagePhotos';
 
 /** The photos a saved draft names that did not go from this device, said, with the press that sends them; nothing where
@@ -65,32 +65,21 @@ export function MessagePhotos({
   const { t } = useTranslation();
   const phone = usePhone();
   const named = ids ?? [];
-  const { local, urls, reading, failed, again } = useMessagePhotos(page, of, named);
+  const { local, urls, reading, failed, again, squareOf } = useMessagePhotos(page, of, named);
   if (named.length === 0) return null;
-  const unsent = reading ? 0 : named.filter((id) => !urls[id] && local[id]).length;
+  const squares = named.map((id) => squareOf(id, urls[id] ?? local[id]));
+  // nothing is said of what arrived where the addresses were not read
+  const unsent = reading || failed ? 0 : named.filter((id) => !urls[id] && local[id]).length;
   return (
     <Stack gap="xs">
       <PhotoSquares
         across={phone ? 2 : 4}
-        photos={named.map((id) => ({
-          id,
-          src: urls[id] ?? local[id],
-          busy: reading && !local[id],
-        }))}
+        photos={squares}
         onRetry={again}
+        failed={failed}
+        // said to whoever may send it
+        gone={send !== undefined && squares.some(isMissing)}
       />
-      {failed && (
-        <FormMessage
-          kind="warning"
-          act={
-            <ActionButton meaning="plain" onClick={again}>
-              {t('common.retry')}
-            </ActionButton>
-          }
-        >
-          {t('orders.proofMissing')}
-        </FormMessage>
-      )}
       {send !== undefined && (
         <UnsentPhotos page={page} orderId={send} ids={named} unsent={unsent} onSent={again} />
       )}

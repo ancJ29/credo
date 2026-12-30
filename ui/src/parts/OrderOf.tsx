@@ -137,6 +137,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     outside,
     rowsAt,
     kept,
+    letEditGo,
     save,
   } = useOrderOf(page, id, day);
   // The delivery's day is changed beside the day, in the information tab: the window and its message are the page's.
@@ -405,10 +406,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     phone && editing && drafting ? (
                       <ActionButton
                         meaning="quiet"
-                        onClick={() => {
-                          kept.drop();
-                          record.edit(false);
-                        }}
+                        onClick={letEditGo}
                       >
                         {t('person.stopEdit')}
                       </ActionButton>

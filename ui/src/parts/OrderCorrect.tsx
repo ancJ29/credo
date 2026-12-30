@@ -11,7 +11,6 @@ import { Stack, Textarea, Title } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AddLineBox } from './AddLineBox';
-import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
 import { TYPE } from '../design-system/tokens';
 import { againOver, boxesOf } from '../orderFollow';
@@ -22,15 +21,16 @@ import { plainNumberOf, quantityOf } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { useShownInHand } from '../useShownInHand';
-import { type FormBoxes, keptLines, linesOf, rowInHand } from './orderFormState';
+import { type FormBoxes, keptLines, linesOf, quantityRow, rowInHand } from './orderFormState';
+import { usePhone } from '../usePhone';
 import { NothingPicked } from './NothingPicked';
 import { PickingWindow } from './PickingWindow';
 import { usePicking } from './usePicking';
 import { askedOf, OrderCorrectLines, type Row, rowsOf } from './OrderCorrectLines';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { OrderCorrectEnd } from './OrderCorrectEnd';
-import { CorrectMessage, inForm, useCorrectMessage } from './useCorrectMessage';
-import { restoredAddRow, restoredEdit } from './keptEdit';
+import { CorrectCard, CorrectMessage, inForm, useCorrectMessage } from './useCorrectMessage';
+import { correctionBoxes, restoredAddRow, restoredEdit } from './keptEdit';
 import { useKeepEdit, type useTypedEdit } from './useTypedOrder';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
@@ -97,10 +97,7 @@ export function OrderCorrect({
   };
   const customerSent = useCorrectMessage(page, doc, open);
   /** The boxes of the form as it was drawn, with the message as the box holds it. */
-  const typedOver = () => {
-    const { message: _words, photos: _photos, ...was } = boxesOf(drawn);
-    return { ...was, ...customerSent.boxes };
-  };
+  const typedOver = () => correctionBoxes(drawn, rows.length, productId, customerSent.boxes);
   const boxes: FormBoxes = {
     ...typedOver(),
     lines: rows.map((row) => ({
@@ -202,10 +199,11 @@ export function OrderCorrect({
   };
   const typed = rows.map((row) => quantityOf(row.text, language));
   const bad = typed.some((one) => one.kind !== 'quantity');
+  const row = quantityRow(usePhone(), productId, quantityOf(quantityText, language), language);
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(
     productId,
     productText,
-    quantityOf(quantityText, language),
+    row.counted,
   );
   const held = Math.min(quantity, QUANTITY_MAX);
   const sent = askedOf(rows, typed, inHand ? { productId, quantity: held } : null);
@@ -311,7 +309,7 @@ export function OrderCorrect({
   }
   return (
     // The page ends with it: a phone's row draws no line under, with nothing below.
-    <SectionCard record unlined title={t('orders.correct')}>
+    <CorrectCard form={customerSent} busy={save.busy}>
       <Stack gap="md" data-open-form>
         {says}
         <OrderMoved
@@ -370,6 +368,7 @@ export function OrderCorrect({
               />
             )
           }
+          quantityHidden={row.hidden}
           text={quantityText}
           onText={setQuantityText}
           onEnter={() => undefined}
@@ -409,10 +408,10 @@ export function OrderCorrect({
             (rows.length === 0 && drawn.record.lines.length > 0)
           }
           onSave={() => void press()}
-          onClose={close}
+          onClose={customerSent.letGo(close)}
         />
       </Stack>
       <PickingWindow picking={picking} picks={page.quantityPicks} locked={locked} />
-    </SectionCard>
+    </CorrectCard>
   );
 }

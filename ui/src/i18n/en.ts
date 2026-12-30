@@ -1977,6 +1977,9 @@ export const en = {
     photoAlt: 'Photo {{n}}',
     photoRemove: 'Remove photo {{n}}',
     photoMaking: 'Preparing the photo',
+    photoReading: 'Loading the photo',
+    photoGone:
+      'This device does not have the photo. Send it from the device that chose it, or remove it and choose it again.',
     photoUnreadable: 'This picture can’t be read.',
     photosFull: 'At most {{max}} photos',
     photoWaiting: 'Photo not sent yet',
@@ -1985,6 +1988,7 @@ export const en = {
     photosUnsent: '{{count}} photos not sent',
     photosUnsentOne: '1 photo not sent',
     photosSendAgain: 'Send again',
+    noLinesRefused: 'The company has turned off orders with no products typed.',
     photosNotArrived: 'Photos not sent yet.',
     inOrder: 'In the order · {{n}}',
     historyNone: 'No history yet.',

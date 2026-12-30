@@ -1,12 +1,14 @@
 import { type OrderDoc, sameValue } from '@credo/shared';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Fold } from '../components/atoms/Fold';
+import { SectionCard } from '../components/organisms/SectionCard';
 import { TYPE } from '../design-system/tokens';
 import type { Moved } from '../orderFollow';
-import { photoStoreOf, sendOrderPhotos } from '../orderPhotos';
+import { letPhotosGo, photoStoreOf, sendOrderPhotos } from '../orderPhotos';
 import type { PageProps } from '../page';
 import { MessagePhotos } from './MessagePhotos';
+import { HoldForm } from './HoldForm';
 import { askedMessage, type FormBoxes } from './orderFormState';
 import { MessageContent } from './OrderMessage';
 import { heldMessage, MessageBox } from './OrderMessageBoxes';
@@ -27,6 +29,8 @@ export function useCorrectMessage(page: PageProps, doc: OrderDoc, open: boolean)
   /** A company that takes no orders by message reads what an order holds, and sends none of it. */
   const takes = page.byMessage === true;
   const [sending, setSending] = useState(false);
+  /** The save under way, or the last, had photos to send. */
+  const [carried, setCarried] = useState(false);
   /** The last send left a photo on the device, so nothing was saved. */
   const [unsent, setUnsent] = useState(false);
   const { message, photos } = state;
@@ -50,7 +54,10 @@ export function useCorrectMessage(page: PageProps, doc: OrderDoc, open: boolean)
     state.follow(next.photos ?? []);
   };
   /** A form opened anew says nothing of the last send. */
-  const clear = () => setUnsent(false);
+  const clear = () => {
+    setUnsent(false);
+    setCarried(false);
+  };
   /** The photos the save will name that the order does not, sent and still kept on the device until it is done. Whether
    * all went. */
   const send = async (drawn: OrderDoc) => {
@@ -60,6 +67,7 @@ export function useCorrectMessage(page: PageProps, doc: OrderDoc, open: boolean)
     );
     if (fresh.length === 0) return true;
     setSending(true);
+    setCarried(true);
     const left = await sendOrderPhotos(page, drawn.record.id, fresh, { keep: true });
     setSending(false);
     setUnsent(left > 0);
@@ -69,7 +77,35 @@ export function useCorrectMessage(page: PageProps, doc: OrderDoc, open: boolean)
   const saved = () => {
     for (const id of photos) void photoStoreOf(page).remove(id);
   };
-  return { state, takes, asks, boxes, fill, clear, send, saved, sending, unsent };
+  /** Whether the form is closed: from the press until the save ends (`busy`), where it has photos to send. */
+  const holds = (busy: boolean) => sending || (carried && busy);
+  /** "Hủy sửa": the photos this edit added leave the device, then `close`. */
+  const letGo = (close: () => void) => () => {
+    letPhotosGo(page, photos, state.saved);
+    close();
+  };
+  return { state, takes, asks, boxes, fill, clear, send, saved, sending, unsent, holds, letGo };
+}
+
+/** The correction's card, closed while its photos go (`holds`). */
+export function CorrectCard({
+  form,
+  busy,
+  children,
+}: {
+  form: ReturnType<typeof useCorrectMessage>;
+  /** The save is under way. */
+  busy: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <HoldForm page={form.state.page} closed={form.holds(busy)}>
+      <SectionCard record unlined title={t('orders.correct')}>
+        {children}
+      </SectionCard>
+    </HoldForm>
+  );
 }
 
 /** What the customer sent on the correction's form, where the order holds `drawn.lines`: with none the box stands above

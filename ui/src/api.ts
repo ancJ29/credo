@@ -364,8 +364,10 @@ export type DeliveryResult = { kind: 'done'; doc: SavedDelivery } | Moved<Delive
 export type PhotoAddressResult = { kind: 'address'; url: string } | Moved<DeliveryDoc>;
 /** An address to send an order's photo to, or the word that it arrived already. */
 export type OrderPhotoAddressResult = { kind: 'address'; url: string } | { kind: 'arrived' };
-/** How long the picture's one try to its address may take, in milliseconds. */
+/** How long the picture's one try to its address may take at least, in milliseconds. */
 const PHOTO_SEND_MS = 20_000;
+/** The slowest line a picture is still given the time for, in bytes a millisecond: a larger one is given longer. */
+const PHOTO_BYTES_PER_MS = 10;
 /** A driver's day closed, or the day moved under the page (another set of requests, or closed
  * already): a 409 is a result, and the page reads the day again. */
 export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } | { kind: 'moved' };
@@ -2026,7 +2028,9 @@ export function createApi({
           method: 'PUT',
           headers: { 'content-type': photoAddressRequestOf(photo).type },
           body: bytes,
-          signal: AbortSignal.timeout(PHOTO_SEND_MS),
+          signal: AbortSignal.timeout(
+            Math.max(PHOTO_SEND_MS, Math.ceil(bytes.length / PHOTO_BYTES_PER_MS)),
+          ),
         });
       } catch {
         throw new ApiError(null);

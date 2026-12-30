@@ -14,6 +14,15 @@ export const photoStoreOf = (page: Pick<PageProps, 'orderPhotos'>): OrderPhotoSt
 export const shrinkOf = (page: Pick<PageProps, 'shrinkOrderPhoto'>) =>
   page.shrinkOrderPhoto ?? shrinkToOrderPhoto;
 
+/** The pictures of an edit let go, those the order does not name, leave the device. */
+export function letPhotosGo(
+  page: Pick<PageProps, 'orderPhotos'>,
+  added: readonly string[] = [],
+  saved: readonly string[] = [],
+) {
+  for (const id of added) if (!saved.includes(id)) void photoStoreOf(page).remove(id);
+}
+
 /**
  * Sends the photos of an order's message that this device still holds: an address for each, the picture to it, then the
  * word that it arrived, and the device lets it go, unless it is to `keep` it: a correction's photo is named by no

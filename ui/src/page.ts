@@ -214,6 +214,8 @@ export function useLoad<T>(
   data: T | null;
   /** The last read failed and the data drawn is the one before it. */
   checkFailed: boolean;
+  /** The read is held back until the device is online again. */
+  paused: boolean;
   /** Keeps a record a write answered under the read's own key, where the next visit reads it. */
   put: (doc: T) => void;
   reload: () => void;
@@ -251,6 +253,7 @@ export function useLoad<T>(
     status,
     data: status === 'ready' ? (query.data as T) : null,
     checkFailed: query.isError && status === 'ready',
+    paused: query.fetchStatus === 'paused',
     // A read already on its way would overwrite the record, so it is cancelled first.
     put: (doc: T) => {
       void client.cancelQueries({ queryKey: key, exact: true }).then(() => {

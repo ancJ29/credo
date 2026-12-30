@@ -12,6 +12,8 @@ import { CAMERA_QUERY, ICON_SIZES, TYPE } from '../design-system/tokens';
 import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
+import { hasWords, picturesOf, wordsWin } from './clipboard';
+import { HoldForm, isClosed } from './HoldForm';
 import { MessagePhotos, UnsentPhotos } from './MessagePhotos';
 import { MessageContent } from './OrderMessage';
 import { PhotoSquares } from './PhotoSquares';
@@ -32,18 +34,10 @@ export function heldMessage(t: TFunction, message: string, photos: number) {
   return said.length === 0 ? undefined : said.join(', ');
 }
 
-/** The image files a paste or a drop carries: its files, else the items that are files. */
-function picturesOf(data: DataTransfer | null) {
-  if (!data) return [];
-  const files = data.files.length
-    ? [...data.files]
-    : [...data.items].flatMap((item) => (item.kind === 'file' ? [item.getAsFile()!] : []));
-  return files.filter((file) => file.type.startsWith('image/'));
-}
-
 /** The box the customer's words are typed or pasted into and their photos, with the presses that read the clipboard
  * (where the browser has one to read, a secure page alone), take a picture (a phone) and choose some. A picture pasted
- * anywhere on the page, or dropped on the block, is added while the block is open. */
+ * anywhere on the page, or dropped on the block, is added while the block is open and the form is not closed. Words
+ * that come with a picture are taken in its place (`clipboard.ts`). */
 export function MessageBox({
   state,
   labelled,
@@ -77,6 +71,7 @@ export function MessageBox({
       const fold = root.current!.closest('[data-fold-item]');
       const elsewhere = (event.target as Element | null)?.closest?.('[role="dialog"]');
       if (files.length === 0 || (fold && !fold.hasAttribute('data-active')) || elsewhere) return;
+      if (isClosed(root.current!) || wordsWin(event.clipboardData!, files)) return;
       event.preventDefault();
       void add(files);
     };
@@ -86,10 +81,11 @@ export function MessageBox({
   const drop = (event: DragEvent) => {
     const files = picturesOf(event.dataTransfer);
     if (files.length === 0) return;
+    // taken over even where nothing is added: the browser would open the file in the page's place
     event.preventDefault();
-    void add(files);
+    if (!isClosed(root.current!)) void add(files);
   };
-  /** A picture is added; a text goes into the box at the cursor, over what is chosen in it. */
+  /** A text goes into the box at the cursor, over what is chosen in it; a picture with no words is added. */
   const paste = () => {
     setSaid(null);
     // the read is asked at once in the press: a browser gives the clipboard to a press alone
@@ -99,22 +95,22 @@ export function MessageBox({
         const files: File[] = [];
         let text = '';
         for (const item of items) {
+          if (item.types.includes('text/plain')) {
+            text += await (await item.getType('text/plain')).text();
+          }
           const image = item.types.find((one) => one.startsWith('image/'));
           if (image) {
             const blob = await item.getType(image);
             files.push(new File([blob], 'pasted', { type: image }));
-          } else if (item.types.includes('text/plain')) {
-            text += await (await item.getType('text/plain')).text();
           }
         }
         if (files.length === 0 && text === '') return setSaid('orders.pasteNothing');
-        if (text !== '') {
+        if (files.length === 0 || hasWords(text)) {
           const node = box!;
           type(
             node.value.slice(0, node.selectionStart) + text + node.value.slice(node.selectionEnd),
           );
-        }
-        await add(files);
+        } else await add(files);
       })
       .catch((error: unknown) =>
         setSaid(
@@ -186,6 +182,8 @@ export function MessageBox({
         photos={state.squares}
         onRemove={state.remove}
         onRetry={state.again}
+        failed={state.failed}
+        gone={state.gone}
       />
       {state.orderId !== undefined && (
         <UnsentPhotos
@@ -235,6 +233,13 @@ export function MessageBox({
   );
 }
 
+/** The order's whole form, closed from the press until the save ends (`saving`), where it has photos to send. */
+export const messageHold = (state: MessageState, saving: boolean, form: ReactNode) => (
+  <HoldForm page={state.page} closed={saving && state.sends}>
+    {form}
+  </HoldForm>
+);
+
 /** The products' part of the order form: the switch at its top and, on, the message in the place of the boxes
  * (`children`), which keep what was typed; off, the boxes and the message in a closed fold under them. */
 export function OrderMessageBoxes({
@@ -249,7 +254,7 @@ export function OrderMessageBoxes({
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
-  const { noLines, setNoLines, message, photos, offered, held, page, orderId } = state;
+  const { noLines, setNoLines, message, photos, switches, offered, held, page, orderId } = state;
   if (!offered) return children;
   /** The box, or where the company takes no such orders what the order holds, to read; none for neither. */
   const block = (labelled: boolean) => {
@@ -267,12 +272,14 @@ export function OrderMessageBoxes({
   };
   return (
     <Stack gap="md">
-      <SettingSwitch
-        label={t('orders.noProducts')}
-        start={phone}
-        checked={noLines}
-        onChange={setNoLines}
-      />
+      {switches && (
+        <SettingSwitch
+          label={t('orders.noProducts')}
+          start={phone}
+          checked={noLines}
+          onChange={setNoLines}
+        />
+      )}
       {noLines ? (
         block(true)
       ) : (

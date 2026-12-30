@@ -29,11 +29,12 @@ import {
   joined,
   keptLines,
   rowInHand,
+  quantityRow,
   dayRange,
   pricedLines,
   saveOf,
 } from './orderFormState';
-import { heldMessage, OrderMessageBoxes } from './OrderMessageBoxes';
+import { heldMessage, messageHold, OrderMessageBoxes } from './OrderMessageBoxes';
 import { useOrderMessage } from './useOrderMessage';
 import { OrderStages } from './OrderStages';
 import { Group, SimpleGrid, Stack, Textarea, TextInput } from '@mantine/core';
@@ -165,7 +166,6 @@ function FormFields({
   const nameBox = useRef<HTMLInputElement>(null);
   const [lines, setLines] = useState<Lines>(start.lines);
   const [note, setNote] = useState(start.note);
-  /** The switch "no products" and what the customer sent: the lines typed are kept while it is on, never sent. */
   const byMessage = useOrderMessage(page, doc, start);
   const { noLines } = byMessage;
   const [productId, setProductId] = useState(start.productId);
@@ -223,14 +223,12 @@ function FormFields({
     },
     initial: start.grid,
   });
-  /** A phone draws the quantity row only once a product is chosen; while it is not drawn, what the box holds is kept and
-   * counts for nothing. */
-  const quantityHidden = phone && productId === '';
+  const row = quantityRow(phone, productId, typedQuantity, language);
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(
     // with no products the add row is not drawn: what it holds counts for nothing
     noLines ? '' : productId,
     noLines ? '' : productText,
-    quantityHidden || noLines ? quantityOf('', language) : typedQuantity,
+    noLines ? quantityOf('', language) : row.counted,
   );
   const { pickableCustomers, pickableProducts } = usePickables(customers, products, prices);
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
@@ -458,7 +456,7 @@ function FormFields({
       }}
       onProductText={setProductText}
       onNewProduct={(typed) => open('product', typed)}
-      quantityHidden={quantityHidden}
+      quantityHidden={row.hidden}
       quantityBox={quantityBox}
       quantityText={quantityText}
       onQuantityText={setQuantityText}
@@ -773,7 +771,7 @@ function FormFields({
     </Stack>
   );
   // The draft's status buttons are the page's row (`OrderStatusRow`), not the form's; `onDirty` tells the page when its confirm waits for a save.
-  return main;
+  return messageHold(byMessage, saving, main);
 }
 
 /** The company's lists an order picks from, as the browser's copies of them, each checked at every

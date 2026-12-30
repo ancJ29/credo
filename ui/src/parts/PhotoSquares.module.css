@@ -30,6 +30,11 @@
   text-align: center;
 }
 
+/* The mark of a picture that could not be read. */
+.unread {
+  color: var(--credo-text-muted);
+}
+
 button.face {
   cursor: pointer;
 }

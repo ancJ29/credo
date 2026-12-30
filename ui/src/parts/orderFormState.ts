@@ -25,7 +25,7 @@ import {
 } from '@credo/shared';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
-import type { TypedQuantity } from '../number';
+import { quantityOf, type TypedQuantity } from '../number';
 import { pinOf } from '../pin';
 import type { useTypedEdit } from './useTypedOrder';
 
@@ -320,4 +320,16 @@ export function saveOf(
       ...(sameValue(sent, linesOf(doc)) && !context.repriced && held.message(doc) ? [] : ['lines']),
     ],
   };
+}
+
+/** A phone draws an order's quantity row only once a product is chosen (`ui.md` 4.5): while it is not drawn, what the
+ * box holds is kept and counts for nothing. */
+export function quantityRow(
+  phone: boolean,
+  productId: string,
+  typed: TypedQuantity,
+  language: Language,
+) {
+  const hidden = phone && productId === '';
+  return { hidden, counted: hidden ? quantityOf('', language) : typed };
 }

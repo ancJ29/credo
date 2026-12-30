@@ -1963,6 +1963,9 @@ export const vi: Dictionary = {
     photoAlt: 'Ảnh {{n}}',
     photoRemove: 'Bỏ ảnh {{n}}',
     photoMaking: 'Đang xử lý ảnh',
+    photoReading: 'Đang tải ảnh',
+    photoGone:
+      'Máy này không có ảnh. Gửi từ máy đã chọn ảnh, hoặc bỏ ảnh rồi chọn lại.',
     photoUnreadable: 'Không đọc được ảnh này.',
     photosFull: 'Tối đa {{max}} ảnh',
     photoWaiting: 'Ảnh chưa gửi xong',
@@ -1971,6 +1974,7 @@ export const vi: Dictionary = {
     photosUnsent: 'Chưa gửi {{count}} ảnh',
     photosUnsentOne: 'Chưa gửi {{count}} ảnh',
     photosSendAgain: 'Gửi lại',
+    noLinesRefused: 'Công ty đã tắt đơn không cần nhập sản phẩm.',
     photosNotArrived: 'Ảnh chưa gửi xong.',
     inOrder: 'Trong đơn · {{n}}',
     historyNone: 'Chưa có lịch sử.',

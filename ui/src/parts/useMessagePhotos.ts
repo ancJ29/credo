@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { photoStoreOf } from '../orderPhotos';
 import { type PageProps, useLoad } from '../page';
+import type { Square } from './PhotoSquares';
 
 /** Whose message the photos are read from: an order's, or a delivery note's. */
 export type PhotosOf = { order: string } | { note: string };
@@ -23,7 +24,11 @@ export function useMessagePhotos(page: PageProps, of: PhotosOf | null, ids: read
     page,
     { fresh: true, enabled: of !== null && named !== '' },
   );
-  const [local, setLocal] = useState<Record<string, string>>({});
+  /** What the device holds, and the ids it has been asked about. */
+  const [held, setHeld] = useState<{ asked: string; found: Record<string, string> }>({
+    asked: '',
+    found: {},
+  });
   /** Moved on to read the device again, after a send. */
   const [read, setRead] = useState(0);
   const [store] = useState(() => photoStoreOf(page));
@@ -31,23 +36,37 @@ export function useMessagePhotos(page: PageProps, of: PhotosOf | null, ids: read
   useEffect(() => {
     let gone = false;
     void store.read(named === '' ? [] : named.split(',')).then((found) => {
-      if (!gone) setLocal(found);
+      if (!gone) setHeld({ asked: named, found });
     });
     return () => {
       gone = true;
     };
   }, [store, named, read, arrived]);
-  return {
-    local,
-    urls: Object.fromEntries(loaded.data?.photos.map(({ id, url }) => [id, url]) ?? []),
-    /** The addresses are being read. */
-    reading: of !== null && named !== '' && loaded.status === 'loading',
-    failed: loaded.status === 'failed',
-    again: () => {
+  const local = held.found;
+  const urls: Record<string, string> = Object.fromEntries(
+    loaded.data?.photos.map(({ id, url }) => [id, url]) ?? [],
+  );
+  const asks = of !== null && named !== '';
+  /** The addresses are being read. */
+  const reading = asks && loaded.status === 'loading' && !loaded.paused;
+  /** They could not be: the read failed, or the device is offline. */
+  const failed =
+    asks && (loaded.status === 'failed' || (loaded.status === 'loading' && loaded.paused));
+  const looked = new Set(held.asked.split(','));
+  const again = () => {
+    // with addresses in hand they stay drawn while they are read again, so an opened photo stays open; the device
+    // is read once they are in, so that a photo just sent is never in neither
+    if (loaded.data) void loaded.check().then(() => setRead((n) => n + 1));
+    else {
       setRead((n) => n + 1);
-      // with addresses in hand they stay drawn while they are read again, so an opened photo stays open
-      if (loaded.data) void loaded.check();
-      else loaded.reload();
-    },
+      loaded.reload();
+    }
   };
+  /** One photo as a square draws it, `src` where it has a picture. */
+  const squareOf = (id: string, src = local[id] ?? urls[id]): Square => {
+    if (src !== undefined) return { id, src };
+    if (reading || !looked.has(id)) return { id, state: 'reading' };
+    return failed ? { id, state: 'failed' } : { id };
+  };
+  return { local, urls, reading, failed, again, squareOf };
 }

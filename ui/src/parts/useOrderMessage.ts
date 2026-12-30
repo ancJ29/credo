@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { newId } from '../ids';
 import { photoStoreOf, shrinkOf } from '../orderPhotos';
 import type { PageProps } from '../page';
+import { isMissing, type Square } from './PhotoSquares';
 import { useMessagePhotos } from './useMessagePhotos';
 
 /** The switch "no products" and what the customer sent, their words and their photos, as the order form holds them.
@@ -23,6 +24,7 @@ export function useOrderMessage(
   );
   /** How many photos the box holds or is making: what the next one is counted against. */
   const count = useRef(photos.length);
+  const inMaking = useRef(0);
   /** The photos being made small. */
   const [making, setMaking] = useState(0);
   const [unusable, setUnusable] = useState(false);
@@ -32,8 +34,9 @@ export function useOrderMessage(
     doc && saved.length > 0 ? { order: doc.record.id } : null,
     photos,
   );
-  const offered =
-    given || doc?.record.lines.length === 0 || doc?.record.message !== undefined || start.noLines;
+  /** The switch is offered where the company takes such orders, or the order already is one: anywhere else its save
+   * would be refused. */
+  const switches = given || doc?.record.lines.length === 0;
 
   /** Pictures taken, chosen, pasted or dropped: each made small and kept on the device, up to the limit. */
   const add = async (files: readonly File[]) => {
@@ -41,6 +44,7 @@ export function useOrderMessage(
     if (taken.length === 0) return;
     setUnusable(false);
     count.current += taken.length;
+    inMaking.current += taken.length;
     setMaking((n) => n + taken.length);
     // one after another, so that they stay in the order they were chosen
     for (const file of taken) {
@@ -53,6 +57,7 @@ export function useOrderMessage(
         count.current -= 1;
         setUnusable(true);
       }
+      inMaking.current -= 1;
       setMaking((n) => n - 1);
     }
   };
@@ -64,13 +69,21 @@ export function useOrderMessage(
   };
   /** The photos of a newer version of the order, taken into the box. */
   const follow = (next: readonly string[]) => {
-    count.current = next.length;
+    count.current = next.length + inMaking.current;
     setUnusable(false);
     setPhotos(next);
   };
 
+  const squares: Square[] = [
+    ...photos.map((id) => sent.squareOf(id)),
+    ...Array.from({ length: making }, (_, n) => ({
+      id: `making-${n}`,
+      state: 'making' as const,
+    })),
+  ];
+
   return {
-    noLines,
+    noLines: switches && noLines,
     setNoLines,
     message,
     setMessage,
@@ -80,14 +93,13 @@ export function useOrderMessage(
     remove,
     making,
     unusable,
-    squares: [
-      ...photos.map((id) => ({
-        id,
-        src: sent.local[id] ?? sent.urls[id],
-        busy: sent.reading && !sent.local[id],
-      })),
-      ...Array.from({ length: making }, (_, n) => ({ id: `making-${n}`, busy: true })),
-    ],
+    squares,
+    /** A photo of the box is nowhere: the server has none, nor has this device. */
+    gone: squares.some(isMissing),
+    /** The addresses of the order's photos were not read. */
+    failed: sent.failed,
+    /** A save has photos to send from this device. */
+    sends: photos.some((id) => sent.local[id] && !sent.urls[id]),
     again: sent.again,
     page,
     /** The saved draft these are of, and how many of its photos did not go from this device: a confirmed order names
@@ -97,10 +109,13 @@ export function useOrderMessage(
     held: doc?.record.message,
     id: doc?.record.id,
     saved,
-    unsent: sent.reading
-      ? 0
-      : saved.filter((id) => photos.includes(id) && sent.local[id] && !sent.urls[id]).length,
-    offered,
+    unsent:
+      sent.reading || sent.failed
+        ? 0
+        : saved.filter((id) => photos.includes(id) && sent.local[id] && !sent.urls[id]).length,
+    switches,
+    /** The part is drawn: the switch, or what the order holds. */
+    offered: switches || doc?.record.message !== undefined,
   };
 }
 export type MessageState = ReturnType<typeof useOrderMessage>;

@@ -16,6 +16,19 @@ export function typedBoxesOf(
   return { ...boxes, own: ownTextsOf(language, fields, doc.record.extra) };
 }
 
+/** The boxes a confirmed order's correction was drawn over, with the message as its box holds it. The switch "no
+ * products" is the draft's form's alone: once the correction holds a product, a row or one chosen, it is left off, so
+ * that the product is not behind it where the order goes back to a draft. */
+export function correctionBoxes(
+  drawn: OrderDoc,
+  rows: number,
+  productId: string,
+  said: Pick<FormBoxes, 'message' | 'photos'>,
+): FormBoxes {
+  const { message: _words, photos: _photos, noLines, ...was } = boxesOf(drawn);
+  return { ...was, ...(noLines && rows === 0 && productId === '' ? { noLines } : {}), ...said };
+}
+
 /** A kept edit put over the order as it is now (`followOrder`, from the version it was typed on): the boxes it comes
  * back with, and what changed meanwhile. */
 export function restoredEdit(

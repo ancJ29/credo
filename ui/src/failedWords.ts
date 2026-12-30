@@ -8,6 +8,7 @@ import {
   DELIVER_DATE_REFUSED,
   PICKS_REFUSED,
   PHOTOS_UNSENT,
+  NO_LINES_REFUSED,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
 
@@ -21,6 +22,7 @@ export function failedWords(t: TFunction, general: string, detail: string | null
   if (detail === DELIVER_DATE_REFUSED) return t('orders.deliverDateRefused');
   if (detail === PICKS_REFUSED) return t('orders.picksRefused');
   if (detail === PHOTOS_UNSENT) return t('orders.photosNotArrived');
+  if (detail === NO_LINES_REFUSED) return t('orders.noLinesRefused');
   if (detail === DAY_CLOSED) return t('orders.moveClosed');
   const gone = goneOf(detail);
   if (gone === null) return general;
