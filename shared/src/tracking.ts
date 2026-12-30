@@ -50,7 +50,7 @@ export function trackingHandle(text: string): { customerId: string; secret: stri
   return rest.length === 0 &&
     idSchema.safeParse(customerId).success &&
     /^[A-Za-z0-9_-]{43}$/.test(secret ?? '')
-    ? { customerId: customerId!, secret: secret! }
+    ? { customerId, secret }
     : null;
 }
 
@@ -151,7 +151,8 @@ function placeOf(
   today: string,
 ): Pick<TrackedOrder, 'stage' | 'on' | 'carrier' | 'code'> | null {
   const shown = asShown(order, note);
-  const coming = (day: string | undefined) => (day !== undefined && day >= today ? { on: day } : {});
+  const coming = (day: string | undefined) =>
+    day !== undefined && day >= today ? { on: day } : {};
   if (shown.state === 'fulfilled') {
     if (shown.outside || shown.returns || note?.id !== shown.request?.id) return null;
     if (note?.deliveredAt === undefined || note.state !== 'delivered') return null;

@@ -2016,14 +2016,14 @@ describe('the API client', () => {
       expect(await api.getTracked('an-sport', `${id}.${link}`)).toEqual(shown);
       await expect(api.getTrackedShop('nobody')).rejects.toMatchObject({ status: 404 });
       await expect(api.getTracked('an-sport', 'gone')).rejects.toMatchObject({ status: 401 });
-      const sent = calls.slice(0, 2).map((call) => Object.fromEntries(headersOf(call)));
-      expect(calls.slice(0, 2).map((call) => call.path)).toEqual(['/api/config', '/api/track']);
-      expect(sent[0]).toEqual({ 'x-client-code': 'an-sport', 'x-page-forms': expect.any(String) });
-      expect(sent[1]).toEqual({
-        'x-client-code': 'an-sport',
-        'x-auth-id': `${id}.${link}`,
-        'x-page-forms': expect.any(String),
+      // beside the company and the link, the page's forms header alone: no device id and no kept handle
+      const sent = calls.slice(0, 2).map((call) => {
+        const { 'x-page-forms': _forms, ...rest } = Object.fromEntries(headersOf(call));
+        return rest;
       });
+      expect(calls.slice(0, 2).map((call) => call.path)).toEqual(['/api/config', '/api/track']);
+      expect(sent[0]).toEqual({ 'x-client-code': 'an-sport' });
+      expect(sent[1]).toEqual({ 'x-client-code': 'an-sport', 'x-auth-id': `${id}.${link}` });
     });
 
     it('C: asks for a QR code for one person and reads its link and end; signs a phone in by it, a refusal being a 401 for the page to say', async () => {

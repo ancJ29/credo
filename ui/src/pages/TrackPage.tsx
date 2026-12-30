@@ -21,6 +21,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { Fold } from '../components/atoms/Fold';
 import { type LineRow, LineRows } from '../components/atoms/LineRows';
 import { BrandBand } from '../components/molecules/BrandBand';
+import { PageHeader } from '../components/organisms/PageHeader';
 import { PageFoot } from '../components/organisms/PageFoot';
 import { PageState } from '../components/organisms/PageState';
 import { shortDay, weekdayShort } from '../day';
@@ -229,7 +230,8 @@ function useStanding({ stage, on, carrier }: TrackedOrder, language: Language): 
     carrier: () => t('track.carrier', { carrier }),
     part: () => t('track.part'),
   }[stage]();
-  return on === undefined ? [said] : [said, weekdayShort(on, language)];
+  // the day never parts from its weekday, so a long line breaks at the dot
+  return on === undefined ? [said] : [said, weekdayShort(on, language).replaceAll(' ', '\u00a0')];
 }
 
 /** One order: the first drawn open under where it stands, the others folded to that and their number and day. */
@@ -250,7 +252,7 @@ function Order({
   if (open) {
     return (
       <Stack gap={SPACING.xs} pb="md">
-        <Title {...TYPE.pageTitle}>{lineParts(standing)}</Title>
+        <PageHeader title={standing.join(' · ')} />
         <Group justify="space-between" gap="xs">
           <Text span style={TOKENS.codeFace}>
             {order.number}
@@ -278,18 +280,16 @@ function Goods({ order, language }: { order: TrackedOrder; language: Language })
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
   const figure = (quantity: number) => numberOf(quantity, language);
-  const rows: LineRow[] = order.lines
-    .slice(0, all ? undefined : LINES_FIRST)
-    .map((line, at) => ({
-      key: String(at),
-      name: line.name,
-      figure: `${figure(line.quantity)} ${line.unit}`,
-      line:
-        line.delivered === undefined
-          ? undefined
-          : t('track.came', { came: figure(line.delivered), all: figure(line.quantity) }),
-      picks: line.picks && picksShown(line.picks, language),
-    }));
+  const rows: LineRow[] = order.lines.slice(0, all ? undefined : LINES_FIRST).map((line, at) => ({
+    key: String(at),
+    name: line.name,
+    figure: `${figure(line.quantity)} ${line.unit}`,
+    line:
+      line.delivered === undefined
+        ? undefined
+        : t('track.came', { came: figure(line.delivered), all: figure(line.quantity) }),
+    picks: line.picks && picksShown(line.picks, language),
+  }));
   const rest = order.lines.length - rows.length;
   return (
     <>

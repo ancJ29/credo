@@ -46,7 +46,7 @@ export function TrackLinkDialog({
   );
   const ending = useSave<undefined>(page);
   const link = given.data?.link ?? null;
-  const sentence = t('track.sentence', { company: page.company ?? '' });
+  const sentence = t('track.sentence', { company: page.company! });
   const message = `${sentence}\n${link}`;
   const [shareFailed, setShareFailed] = useState(false);
   const { box, copied, copy: copyMessage } = useMessageCopy(message);

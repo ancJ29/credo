@@ -18,10 +18,7 @@ const address = `/track?client-code=demo#${handle}`;
 
 /** The demo company gives its customers links. */
 const tracking = (_spied: Spied, original: Api) =>
-  void original.saveConfig(
-    { ...DEMO_CONFIG, customerTracking: { on: true, phone: PHONE } },
-    'v1',
-  );
+  void original.saveConfig({ ...DEMO_CONFIG, customerTracking: { on: true, phone: PHONE } }, 'v1');
 
 /** The orders the link answers with, the company still giving links. */
 const answering = (reply: TrackedReply) => (spied: Spied, original: Api) => {
@@ -99,7 +96,7 @@ describe('a customer’s own orders, by their link', () => {
 
     expect(await screen.findByText('Sản phẩm 5')).toBeTruthy();
     expect(screen.queryByText('Sản phẩm 6')).toBeNull();
-    expect(screen.getByRole('heading', { name: /Đang chờ giao.*Thứ Năm 31\/12/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Đang chờ giao.*Thứ\s+Năm\s+31\/12/ })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Xem thêm 6 sản phẩm' }));
     expect(screen.getByText('Sản phẩm 11')).toBeTruthy();
 
@@ -164,6 +161,14 @@ describe('a customer’s own orders, by their link', () => {
     expect(await screen.findByText(words.loadFailed)).toBeTruthy();
     await user.click(await retry());
     expect(await screen.findByRole('heading', { name: /Đơn hàng của/ })).toBeTruthy();
+  });
+
+  it('offers to try again where the settings’ read is answered as to nobody signed in', async () => {
+    openApp(address, {
+      language: 'vi',
+      override: (spied) => spied.getTrackedShop.mockRejectedValue(new ApiError(401)),
+    });
+    expect(await screen.findByText(words.loadFailed)).toBeTruthy();
   });
 
   it('takes what it read away when a later read is refused: the link was turned off', async () => {

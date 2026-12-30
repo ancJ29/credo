@@ -6,6 +6,7 @@ import { HttpError, replyFor, unauthorized } from './errors';
 import {
   anyPerson,
   entryOf,
+  linkedOn,
   guarded,
   guardRoutes,
   open,
@@ -425,7 +426,7 @@ describe('The operator’s guard', () => {
 });
 
 describe('What a handler is handed where its guard gives none', () => {
-  it('throws a plain fault, a 500, from whoOf, operatorOn and entryOf', async () => {
+  it('throws a plain fault, a 500, from whoOf, operatorOn, linkedOn and entryOf', async () => {
     const { app } = appWith();
     app.get('/who', guarded(open('a route that asks no one at all')), (request) => whoOf(request));
     app.get('/operator', guarded(open('a route that asks no one at all')), (request) =>
@@ -434,8 +435,11 @@ describe('What a handler is handed where its guard gives none', () => {
     app.get('/entry', guarded(open('a route that asks no one at all')), (request) =>
       entryOf(request),
     );
+    app.get('/linked', guarded(open('a route that asks no one at all')), (request) =>
+      linkedOn(request),
+    );
 
-    for (const url of ['/who', '/operator', '/entry']) {
+    for (const url of ['/who', '/operator', '/entry', '/linked']) {
       expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(500);
     }
   });

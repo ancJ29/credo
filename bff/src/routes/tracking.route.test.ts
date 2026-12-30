@@ -5,7 +5,6 @@ import {
   CLIENT_HEADER,
   customerRoutes,
   LINK_DAYS,
-  orderRoutes,
   ROUTES,
   type TrackedReply,
   TRACKING_OFF,
@@ -52,7 +51,7 @@ async function shop(setting: { on: boolean; phone?: string } | undefined = { on:
     expect(reply.statusCode).toBe(200);
     const { link } = reply.json<{ link: string }>();
     expect(link.startsWith(`/track?client-code=${o.t.code}#${customer}.`)).toBe(true);
-    return link.split('#')[1]!;
+    return link.split('#')[1];
   };
   const track = (handle: string | undefined, code = o.t.code) =>
     o.t.app.app.inject({
@@ -173,7 +172,7 @@ describe('GET /api/track', () => {
     const after = await (await signed())();
     expect(after.link.split('#')[1]).not.toBe(first);
     expect((await s.track(first)).statusCode).toBe(401);
-    expect((await s.track(after.link.split('#')[1]!)).statusCode).toBe(200);
+    expect((await s.track(after.link.split('#')[1])).statusCode).toBe(200);
   });
 
   it('shuts a link turned off, and makes another one at the next press', async () => {
@@ -220,7 +219,7 @@ describe('GET /api/track', () => {
     await s.seen(handle);
     await s.track(`${handle}x`);
     await s.office.call.send('DELETE', customerRoutes.link(s.ids.anh));
-    const secret = handle.split('.')[1]!;
+    const secret = handle.split('.')[1];
     expect(s.lines.join('')).toContain(ROUTES.track);
     expect(s.lines.join('')).not.toContain(secret);
     const acts = s.logged.filter((entry) => entry.action.startsWith('customer.link'));

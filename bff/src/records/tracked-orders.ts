@@ -31,13 +31,14 @@ export async function trackedOrdersOf(
     (order) => customerIdOf(order.customer) === customer.id,
   );
   const today = vietnamDay(now);
-  const named = own.flatMap((order) => trackedNoteId(order, today) ?? []);
-  const noteDays = [...new Set(named.flatMap((id) => madeOn(id) ?? []))];
-  const notes = new Map<string, DeliveryRequest>(
+  const named = own.map((order) => ({ order, noteId: trackedNoteId(order, today) }));
+  // a link's id says the day its note was made
+  const noteDays = [...new Set(named.flatMap(({ noteId }) => (noteId ? [madeOn(noteId)!] : [])))];
+  const notes = new Map<string | null, DeliveryRequest>(
     (await readThere(storage, noteDays.map(deliveriesOf))).map((note) => [note.id, note]),
   );
-  const orders = own.flatMap(
-    (order) => trackedOrder(order, notes.get(trackedNoteId(order, today) ?? ''), today) ?? [],
+  const orders = named.flatMap(
+    ({ order, noteId }) => trackedOrder(order, notes.get(noteId), today) ?? [],
   );
   return trackedReplySchema.parse({ customer: customer.name, orders: trackedNewestFirst(orders) });
 }

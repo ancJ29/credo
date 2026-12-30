@@ -1,7 +1,6 @@
 import {
   type CustomerLinkReply,
   customerRoutes,
-  RECORD_DELETED,
   ROUTES,
   TRACKING_OFF,
   trackingAddress,

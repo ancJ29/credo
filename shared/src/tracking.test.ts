@@ -192,7 +192,7 @@ describe('what a customer is sent', () => {
         { ...NOTE, state: 'delivered' as const, deliveredAt: at(TODAY) },
       ],
     ] as const) {
-      const sent = trackedOrder(order as Order, note as DeliveryRequest | undefined, TODAY);
+      const sent = trackedOrder(order, note, TODAY);
       expect(sent).not.toBeNull();
       const text = JSON.stringify(sent);
       expect(text).not.toContain(NEVER);
@@ -211,7 +211,12 @@ describe('what a customer is sent', () => {
       undefined,
       { stage: 'received', on: TOMORROW },
     ],
-    ['planned for today', { ...PLAIN, deliverOn: TODAY }, undefined, { stage: 'received', on: TODAY }],
+    [
+      'planned for today',
+      { ...PLAIN, deliverOn: TODAY },
+      undefined,
+      { stage: 'received', on: TODAY },
+    ],
     ['a planned day past', { ...PLAIN, deliverOn: '2026-12-29' }, undefined, { stage: 'received' }],
     ['a note waiting', LINKED, NOTE, { stage: 'waiting', on: TOMORROW }],
     ['a note whose day is past', LINKED, { ...NOTE, day: '2026-12-29' }, { stage: 'waiting' }],
@@ -290,7 +295,12 @@ describe('what a customer is sent', () => {
     }
   });
 
-  const part = { id: NOTE_ID, number: 'GH-261230-001', day: TODAY, lines: [{ ...line, quantity: 20 }] };
+  const part = {
+    id: NOTE_ID,
+    number: 'GH-261230-001',
+    day: TODAY,
+    lines: [{ ...line, quantity: 20 }],
+  };
 
   it('says how much came of an order given in part, until the rest is delivered or cancelled', () => {
     const sent = trackedOrder({ ...PLAIN, delivered: [part] }, undefined, TODAY);
@@ -305,7 +315,11 @@ describe('what a customer is sent', () => {
     ]);
     // the part delivered and the order not yet written
     expect(
-      trackedOrder(LINKED, { ...NOTE, state: 'delivered', deliveredAt: 1, lines: part.lines }, TODAY),
+      trackedOrder(
+        LINKED,
+        { ...NOTE, state: 'delivered', deliveredAt: 1, lines: part.lines },
+        TODAY,
+      ),
     ).toMatchObject({ stage: 'part' });
     // a rest sent with a carrier
     expect(
@@ -329,9 +343,9 @@ describe('what a customer is sent', () => {
       ],
       cells: [{ of: { size: 'M', colour: 'black' }, quantity: 50 }],
     };
-    expect(trackedOrder({ ...PLAIN, lines: [{ ...line, picks }] }, undefined, TODAY)?.lines).toEqual([
-      { ...LINE, picks },
-    ]);
+    expect(
+      trackedOrder({ ...PLAIN, lines: [{ ...line, picks }] }, undefined, TODAY)?.lines,
+    ).toEqual([{ ...LINE, picks }]);
     const words = { ...PLAIN, lines: [], message: { text: 'cho chị 20 cái', photos: [demoId(5)] } };
     expect(trackedOrder(words, undefined, TODAY)).toMatchObject({
       lines: [],

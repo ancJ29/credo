@@ -290,13 +290,7 @@ function Record<D extends { v: string }, V>({
         {pulling}
         {said}
         {linkable && onPhone && !editing && (
-          <ActionButton
-            meaning="other"
-            tall
-            wide
-            icon={linkIcon}
-            onClick={() => setLinking(true)}
-          >
+          <ActionButton meaning="other" tall wide icon={linkIcon} onClick={() => setLinking(true)}>
             {t('track.send')}
           </ActionButton>
         )}

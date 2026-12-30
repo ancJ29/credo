@@ -262,7 +262,7 @@ describe('the fake’s customer links, refused as the server refuses them', () =
   });
 
   it('asks both rights of whoever makes one', async () => {
-    const clerk = DEMO_EMPLOYEES[3]!;
+    const clerk = DEMO_EMPLOYEES[3];
     const staff = fake('', { client: `fake.session.${clerk.id}` });
     const may = (await staff.me()).user.permissions;
     const both = may['customers.canEdit'] && may['orders.canView'];
@@ -944,7 +944,7 @@ describe('the fake Api', () => {
     const owed = DEMO_CUSTOMERS[0].id;
     const linked = await api.giveTrackingLink(owed);
     parses('giveTrackingLink', customerLinkReplySchema, linked);
-    const handle = linked.link.split('#')[1]!;
+    const handle = linked.link.split('#')[1];
     parses('getTrackedShop', configDocSchema, await api.getTrackedShop('demo'));
     parses('getTracked', trackedReplySchema, await api.getTracked('demo', handle));
     await api.removeTrackingLink(owed);

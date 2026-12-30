@@ -121,7 +121,7 @@ beforeAll(async () => {
     record: { id: string };
   }>().record;
   const { link } = (await send(customerRoutes.link(customer.id))).json<{ link: string }>();
-  linked = as(company, link.split('#')[1]!);
+  linked = as(company, link.split('#')[1]);
   noRight = await person('NO-RIGHT', {});
   both = await person('BOTH', { 'customers.canEdit': true, 'orders.canView': true });
   all = await person('EVERY-RIGHT', Object.fromEntries(PERMISSIONS.map((one) => [one, true])));

@@ -44,4 +44,23 @@ describe('the settings of orders: customers follow their orders', () => {
       ),
     );
   });
+
+  it('saves the tick with no phone, and takes it off again', async () => {
+    const { api } = openApp('/settings/orders', { language: 'vi' });
+    const tick = () => screen.findByRole('checkbox', { name: words.tick });
+    const save = () => screen.getByRole('button', { name: DICTIONARIES.vi.settings.save });
+    const saved = (on: boolean) =>
+      vi.waitFor(() =>
+        expect(api.saveConfig).toHaveBeenLastCalledWith(
+          expect.objectContaining({ customerTracking: { on } }),
+          expect.anything(),
+        ),
+      );
+    await user.click(await tick());
+    await user.click(save());
+    await saved(true);
+    await user.click(await tick());
+    await user.click(save());
+    await saved(false);
+  });
 });

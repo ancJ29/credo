@@ -78,6 +78,7 @@ describe('the record keys', () => {
     const id = demoId(1);
 
     expect(recordKeys.tenant(id).photo('p1')).toBe(`tenant.${id}.photo.p1`);
+    expect(recordKeys.tenant(id).customerLink('c1')).toBe(`tenant.${id}.customer-link.c1`);
   });
 
   it('C: An email and a QR code each have a record of their own, none of them under the staff list’s prefix', () => {

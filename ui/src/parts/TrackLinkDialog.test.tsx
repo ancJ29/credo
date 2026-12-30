@@ -80,6 +80,10 @@ describe('the window of a customer’s link', () => {
     expect(window_().getByRole('img', { name: words.qr, hidden: true })).toBeTruthy();
     await user.click(window_().getByRole('button', { name: all.invite.send }));
     expect(share).toHaveBeenCalledOnce();
+    // the sheet closed by the person says nothing
+    share.mockRejectedValueOnce(new DOMException('closed', 'AbortError'));
+    await user.click(window_().getByRole('button', { name: all.invite.send }));
+    expect(window_().queryByText(all.invite.sendFailed)).toBeNull();
     share.mockRejectedValueOnce(new Error('no'));
     await user.click(window_().getByRole('button', { name: all.invite.send }));
     expect(await window_().findByText(all.invite.sendFailed)).toBeTruthy();
