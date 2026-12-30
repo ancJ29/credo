@@ -123,7 +123,7 @@ export function MoveRow({
     main !== undefined
       ? { ...moved(main, 'main'), key: 'main' }
       : filled !== undefined
-        ? { ...own(filled, 'main'), key: 'main', symbol: undefined }
+        ? { ...own(filled, 'main'), key: 'main' }
         : undefined;
   const rowed = acts.filter((act) => act !== filled || main !== undefined);
   const shown = rowed.filter((act) => act.aside !== true);
