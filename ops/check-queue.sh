@@ -20,7 +20,9 @@
 #   candidate                                             bash <copy>/ops/candidate.sh       expect 35; no key. One of the two items that reach GitHub: it pushes the
 #                                                         commit to the branch `candidate`, starts `ci` there (the push starts `walk`), waits for both and saves
 #                                                         them (ops/candidate.sh's header holds the push's limits). The commit is the worktree's tip, or one empty
-#                                                         commit on that tip, holding main. The verdict adds `walk:`, `ci:`, `saved:`, `code-tree:` and `lands:`.
+#                                                         commit on that tip, holding main. The verdict adds `walk:`, `ci:`, `moved:`, `saved:`, `code-tree:` and
+#                                                         `lands:`. A run's second try is said (`, try 2`); `moved:` names the screens whose pictures differ from the
+#                                                         kept ones after a green whole walk (also <saved>/moved.txt), `none`, or `not read`; it changes no colour.
 #   screens-review                                        bash <copy>/ops/candidate.sh       expect 15; no key. The other item that reaches GitHub: it pushes the
 #                                                         worktree's tip (holding main) to the branch `screens/review`, waits for the workflow `screens` there, saves
 #                                                         its log; it starts no `ci` itself. The verdict is green, red or `replaced` (cancelled by a newer push) and
@@ -49,6 +51,11 @@
 #              green, whole `candidate`, the tree is clean, holds main and has the verdict's code tree (every file but the
 #              walks' list of base pictures), git holds no picture, and the committed walk/pictures.sha256 is byte for byte
 #              GitHub's list (bases.sha256). Else exit 1 and why.
+# THE END (Ctrl-C, a signal): the runner ends its lane and then its beat's helper, each by end_child: one line
+# (`== ending: <what> (pid …), at most … s`), TERM, a wait by the clock (the lane 35 s, since it may take 30 to stop its own run;
+# the helper 5), then KILL and one line saying so. A lane that had to be killed ended nothing: the runner then ends the lane's
+# logged run (TERM, KILL after 10 s) and writes the verdict of the lane's request still in running/ (`stopped`, as the lane
+# would), never one for a request that has its verdict.
 #   --wait     reads files only: prints how long it may wait and until what clock time, then the verdict whole (exit 0), or
 #              exit 3 when the runner has not beaten for 90 seconds, exit 4 at its bound (60 minutes), exit 2 for an unknown id.
 #   --status   the runner's beat and commit, the check in hand, the queue, the last five verdicts.
@@ -71,7 +78,8 @@
 # the runner's log <credo root>/logs/<stamp>-check-queue-runner.log, each check's own logs, and the two locks while a check runs.
 # TIME: the modes other than serve end in seconds (--wait waits at most its bound); the runner lives at most 16 hours.
 # Hidden, for the tests only: QUEUE_DIR, QUEUE_SHARED_LOCK, QUEUE_TICK (30), QUEUE_POLL (2), QUEUE_LIFE_S, QUEUE_IDLE_S,
-# QUEUE_LIMIT_S, QUEUE_WAIT_S, QUEUE_STALE_S, QUEUE_CAND_TICK, QUEUE_CAND_TRIES, QUEUE_CAND_LIMIT_S. The runner reads them once and unsets them, with the gate's and the logged
+# QUEUE_LIMIT_S, QUEUE_WAIT_S, QUEUE_STALE_S, QUEUE_CAND_TICK, QUEUE_CAND_TRIES, QUEUE_CAND_LIMIT_S, QUEUE_END_S (in place of
+# the lane's 35 and the helper's 5). The runner reads them once and unsets them, with the gate's and the logged
 # runner's switches, so a check never sees one.
 # Written for bash 3.2 and Ubuntu's; the whole file is parsed before main runs (its last line), so an edit under a running
 # runner cannot change it.
@@ -95,7 +103,7 @@ R_ID='' R_CHECK='' R_PKG='' R_SERVICE='' R_WALK='' R_PASS='' R_TITLE='' R_SEEN='
 # the runner's own state, read by its cleanup
 SHARED_LOCK='' SHARED_HELD=no SHARED_ID='' RUNNER_HELD=no RUNNER_ID='' LOGGED_PID='' NAP_PID='' BEAT_PID=''
 CUR_ID='' C_TAKEN=0 C_STARTED=0 C_ENDED=0 C_EXIT='' C_BRANCH='' SUMS_HELD='' COPY_DIR='' STOP_WHY='' END_RC=0
-LIMIT_S='' WAIT_S='' COMMIT_RUN=''
+LIMIT_S='' WAIT_S='' END_S='' COMMIT_RUN=''
 # the item in hand, from item_plan
 P_EXPECT='' P_NAME='' P_DIR='' P_NEEDS='' P_ALLOW='' C_NAME='' PINS_LINE='' LOG_HIT=''
 P_CMD=()
@@ -1124,6 +1132,27 @@ stop_logged() {
   kill -KILL "$LOGGED_PID" 2>/dev/null || true
 }
 
+# end_child <pid> <seconds> <what>: TERM, then at most <seconds> by the clock (never a count of naps), then KILL, each said; its
+# end is collected where it is this shell's child. Returns 1 when it had to be killed.
+# shellcheck disable=SC2329 # cleanup_extra and lane_left call it
+end_child() {
+  local pid=$1 s=$2 what=$3 until killed=0
+  echo "== ending: $what (pid $pid), at most $s s"
+  kill -TERM "$pid" 2>/dev/null || true
+  until=$(($(date +%s) + s))
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$(date +%s)" -gt "$until" ]; then
+      echo "== ending: $what (pid $pid) was still there after $s s: killed"
+      kill -KILL "$pid" 2>/dev/null || true
+      killed=1
+      break
+    fi
+    sleep 0.1
+  done
+  { wait "$pid"; } 2>/dev/null || true
+  return "$killed"
+}
+
 # verify_copy: the files of the copy against the sums held in memory (never against the record file)
 verify_copy() { [ "$(copy_sums)" = "$SUMS_HELD" ]; }
 
@@ -1194,13 +1223,15 @@ result_field() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1; }
 
 # run_candidate <request file>: the lane's one check, whole; no gate lock, no test lock, no load wait
 run_candidate() {
-  local f=$1 id id_ok start rc reason='' lim logf saved res full why tree='' lands=no published
+  local f=$1 id id_ok start rc reason='' lim logf saved res full why tree='' lands=no published moved
   local -a cmd
   id=$(id_of_file "$f")
   valid_id "$id" || return 0
   mkdir -p "$Q/running" "$Q/done" "$Q/cancel"
   mv "$f" "$Q/running/$id.req" || return 0
   CUR_ID=$id C_TAKEN=$(date +%s) C_STARTED=0 C_ENDED=0 C_EXIT='' C_BRANCH='' COMMIT_NOTE='' C_NAME='' PINS_LINE='' V_EXTRA=''
+  # for the runner, should it have to kill this lane (lane_left): the request in hand, its times and its branch
+  echo "$id $C_TAKEN 0" >"$LANE_WORK/hand"
   if parse_request "$Q/running/$id.req"; then id_ok=yes; else id_ok=no; fi
   echo "== check $id taken at $(date '+%H:%M:%S'): $(item_label) on $(show "${R_WORKTREE:-?}") (the candidate lane)"
   if [ -e "$Q/cancel/$id" ]; then finish_check stopped "cancelled before it started"; return 0; fi
@@ -1238,6 +1269,8 @@ run_candidate() {
   # never read as a red one
   "${cmd[@]}" </dev/null >/dev/null 2>&1 &
   LOGGED_PID=$!
+  echo "$id $C_TAKEN $C_STARTED $C_BRANCH" >"$LANE_WORK/hand"
+  echo "$LOGGED_PID" >"$LANE_WORK/logged.pid"
   while kill -0 "$LOGGED_PID" 2>/dev/null; do
     nap "$POLL"
     drop_cancelled candidate
@@ -1252,6 +1285,7 @@ run_candidate() {
   rc=0
   wait "$LOGGED_PID" 2>/dev/null || rc=$?
   LOGGED_PID=''
+  rm -f "$LANE_WORK/logged.pid"
   C_ENDED=$(date +%s)
   C_EXIT=$rc
   full=$(result_field "$res" commit)
@@ -1270,8 +1304,10 @@ published: ${published:-not read}
 saved: $saved
 "
   else
+    moved=$(result_field "$res" moved)
     V_EXTRA="walk: $(result_field "$res" walk)
 ci: $(result_field "$res" ci)
+moved: ${moved:-not read}
 saved: $saved
 code-tree: ${tree:-none}
 lands: $lands
@@ -1303,13 +1339,39 @@ lane_end() {
     C_EXIT=${C_EXIT:-143}
     C_ENDED=$(date +%s)
   fi
-  if [ -n "$CUR_ID" ]; then
-    if [ "$R_CHECK" = screens-review ]; then V_EXTRA="published: not read
+  if [ -n "$CUR_ID" ]; then lane_stopped; fi
+  exit 143
+}
+
+# lane_stopped: the verdict of the lane's request in hand when the runner ends
+# shellcheck disable=SC2329 # lane_end and lane_left call it
+lane_stopped() {
+  if [ "$R_CHECK" = screens-review ]; then V_EXTRA="published: not read
 "; else V_EXTRA="lands: no
 "; fi
-    finish_check stopped "the runner ended (Ctrl-C or a signal) while the check was in hand"
+  finish_check stopped "the runner ended (Ctrl-C or a signal) while the check was in hand"
+}
+
+# lane_left: the lane was killed (end_child), so it ended nothing: its logged run is ended and its request, still in running/
+# with no verdict, gets the one lane_end writes. Called in a subshell: it reads the request into the runner's own variables.
+# shellcheck disable=SC2329 # cleanup_extra calls it
+lane_left() {
+  local pid='' id='' taken='' started='' branch=''
+  [ ! -f "$LANE_WORK/logged.pid" ] || read -r pid <"$LANE_WORK/logged.pid"
+  case $pid in
+    '' | *[!0-9]*) ;;
+    *) ! kill -0 "$pid" 2>/dev/null || end_child "$pid" 10 "the lane's run" || true ;;
+  esac
+  [ ! -f "$LANE_WORK/hand" ] || read -r id taken started branch <"$LANE_WORK/hand"
+  [ -n "$id" ] && [ -f "$Q/running/$id.req" ] || return 0
+  if [ -f "$Q/done/$id.verdict" ]; then
+    mv "$Q/running/$id.req" "$Q/done/$id.req" 2>/dev/null || true
+    rm -f "$Q/cancel/$id"
+    return 0
   fi
-  exit 143
+  parse_request "$Q/running/$id.req" || true
+  CUR_ID=$id C_TAKEN=$taken C_STARTED=$started C_ENDED=0 C_EXIT='' C_BRANCH=$branch COMMIT_NOTE='' C_NAME="$id-$R_CHECK"
+  lane_stopped
 }
 
 # lane <runner pid>: a subshell of the runner's, so it shares no variable with the check in hand; its own scratch folder
@@ -1356,7 +1418,7 @@ cleanup_extra() {
   EXIT_NOTE="after $(elapsed)"
   if [ -n "$NAP_PID" ]; then kill "$NAP_PID" 2>/dev/null || true; fi
   if [ -n "$LANE_PID" ]; then
-    { kill -TERM "$LANE_PID" 2>/dev/null; wait "$LANE_PID"; } 2>/dev/null || true
+    end_child "$LANE_PID" "${END_S:-35}" "the candidate lane" || (lane_left)
     LANE_PID=''
   fi
   if [ -n "$LOGGED_PID" ]; then
@@ -1373,7 +1435,7 @@ cleanup_extra() {
     locks_release
   fi
   if [ -n "$BEAT_PID" ]; then
-    { kill -TERM "$BEAT_PID" 2>/dev/null; wait "$BEAT_PID"; } 2>/dev/null || true
+    end_child "$BEAT_PID" "${END_S:-5}" "the beat's helper" || true
     BEAT_PID=''
   fi
   if [ "$RUNNER_HELD" = yes ]; then rm -f "$Q/alive" "$Q/runner.info"; fi
@@ -1395,6 +1457,7 @@ start_copy() {
   CAND_LIMIT_SECS=${QUEUE_CAND_LIMIT_S:-}
   LIMIT_S=${QUEUE_LIMIT_S:-}
   WAIT_S=${QUEUE_WAIT_S:-}
+  END_S=${QUEUE_END_S:-}
   SHARED_LOCK=${QUEUE_SHARED_LOCK:-/tmp/claude-$(id -u)/test-run.lock}
   # a switch left in the terminal must not change what a check means: gone, with the queue's own
   for tool in $(compgen -e | grep -E '^(GATE_|LOGGED_|QUEUE_|ONE_OFF_LOCK_|LOCK_|OPS_LOG_DIR$|OPS_TESTS_RUNNING$|RESOLVED_WRITE$|CI$|WALK_OS$|CQ_|CAND_|GIT_[A-Z_]*$)' || true); do
@@ -1421,6 +1484,7 @@ start_copy() {
   touch "$Q/alive"
   beater "$$" >/dev/null 2>&1 3>&- &
   BEAT_PID=$!
+  echo "== the beat's helper is pid $BEAT_PID"
   mkwork
   LANE_WORK=$WORK/lane
   mkdir -p "$LANE_WORK"

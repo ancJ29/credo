@@ -10,7 +10,8 @@
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
 # Expected length: about 240 seconds, 308 checks (180 and 274 measured 2026-12-23 in the sandbox, plus the screens part's 60 and 34).
 # CQ_TEST_ONLY=demo runs the demo watcher cases alone, about 20 seconds; CQ_TEST_ONLY=candidate the candidate cases, about 130;
-# CQ_TEST_ONLY=screens the screens-review cases and the list of refs, about 60.
+# CQ_TEST_ONLY=screens the screens-review cases and the list of refs, about 60; CQ_TEST_ONLY=ctrlc the candidate lane's Ctrl-C
+# cases (the runner's children well and stopped), about 25.
 # shellcheck disable=SC2012,SC2016,SC2030,SC2031,SC2059 # file names the test itself made; the text read from the scripts is quoted as written; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -397,7 +398,7 @@ case "$1 $2" in
     kind=$((id % 1000))
     conc=success steps='[{}]'
     case $kind:$mode in
-      111:walkred) conc=failure ;;
+      111:walkred | 111:shotsred) conc=failure ;;
       111:cancelled) conc=cancelled ;;
       222:cired) conc=failure ;;
       222:nostep) conc=failure steps='[]' ;;
@@ -412,19 +413,52 @@ case "$1 $2" in
     [ "$mode" != otherhead ] || head=0123456789012345678901234567890123456789
     status=completed
     if [ "$mode" = slow ]; then status=in_progress conc=''; fi
-    printf '{"databaseId":%s,"headSha":"%s","headBranch":"candidate","status":"%s","conclusion":"%s","url":"u","jobs":[%s]}
-' "$id" "$head" "$status" "$conc" "$jobs"
+    # as gh: a field is there only when --json names it
+    attempt=''
+    case $(arg_after --json "$@") in
+      *attempt*)
+        attempt='"attempt":1,'
+        case $kind:$mode in 111:walktry2 | 222:citry2) attempt='"attempt":2,' ;; esac
+        ;;
+    esac
+    printf '{"databaseId":%s,"headSha":"%s","headBranch":"candidate","status":"%s","conclusion":"%s",%s"url":"u","jobs":[%s]}
+' "$id" "$head" "$status" "$conc" "$attempt" "$jobs"
     ;;
   "run download")
     dir=$(arg_after -D "$@")
     case $(arg_after -n "$@") in
       walk-verdict)
         mkdir -p "$dir"
-        if [ "$mode" = nojoin ]; then echo x >"$dir/results.txt"; else echo "== verdict: the stand-in's" >"$dir/join.log"; fi
+        case $mode in
+          nojoin) echo x >"$dir/results.txt" ;;
+          shots | shotsred)
+            # as walk/run.sh's join writes them; the comparisons that are not full-1 to the bases are not counted
+            cat >"$dir/join.log" <<'JOIN'
+-- compare fake to full-1: one (elapsed 1m00s)
+compare fake to full-1: one: 6 pictures, 1 moved, 0 new, 0 without a counterpart, 0 unreadable
+  moved 9-not-counted-en-390.png: 9999 px, shade 1, box 1,1 to 2,2 (named)
+-- compare full-1 to the bases: one (elapsed 1m01s)
+compare full-1 to the bases: one: 6 pictures, 4 moved, 1 new, 0 without a counterpart, 0 unreadable
+  moved 1-list-en-1280.png: 40 px, shade 1, box 1,1 to 2,2 (named)
+  moved 1-list-vi-390.png: 718 px, shade 1, box 1,1 to 2,2 (named)
+  moved 2-form-en-390.png: size 390x10 against 390x12 (named)
+  moved 2-form-vi-390.png: 5000 px, shade 1, box 1,1 to 2,2 (named)
+  new 3-added-en-768.png
+  within the tolerance 8-not-counted-en-390.png: 400 px, shade 1, box 1,1 to 2,2 (at most 1000 px reads the same)
+-- compare full-1 to the bases: two (elapsed 1m02s)
+compare full-1 to the bases: two: 3 pictures, 0 moved, 0 new, 0 without a counterpart, 0 unreadable
+== 5/6 the next part
+  moved 7-not-counted-en-390.png: 9 px
+JOIN
+            ;;
+          noshots) printf -- '-- compare full-1 to the bases: one (elapsed 1m01s)\n' >"$dir/join.log" ;;
+          *) echo "== verdict: the stand-in's" >"$dir/join.log" ;;
+        esac
         ;;
       walk-bases)
         [ "$mode" != nobases ] || exit 1
         mkdir -p "$dir"
+        [ "$mode" != shots ] || echo "walk/specs/four.spec.ts-snapshots/4-gone-en-1280-four-full-linux.png" >"$dir/removed.txt"
         if [ "$mode" = otherbases ]; then echo 0123456789012345678901234567890123456789; else echo "$there"; fi >"$dir/run.txt"
         if [ "$mode" = moved ]; then
           echo "$(echo moved | sum)  walk/specs/a.spec.ts-snapshots/one-linux.png" >"$dir/bases.sha256"
@@ -475,7 +509,11 @@ reap() {
   if ! await "$2" ended "$1"; then
     echo "  FAIL $3: still running after $2 s (pid $1): killed"
     fail=1
-    kill -KILL "$1" 2>/dev/null || true
+    # what a hang looks like, before the kill: the runner's last lines, and its process group as ps shows it
+    echo "  the runner's last 15 lines, then its group (pid, group, state, command):"
+    tail -n 15 "$ROUT" 2>/dev/null | sed 's/^/ | /'
+    ps -A -o pid=,pgid=,stat=,command= 2>&1 | awk -v g="$1" '$2 == g || tolower($0) ~ /not permitted/' | sed 's/^/ | /'
+    kill -KILL -- "-$1" 2>/dev/null || kill -KILL "$1" 2>/dev/null || true
   fi
   wait "$1" 2>/dev/null || RRC=$?
 }
@@ -903,6 +941,32 @@ rc=0
 out=$(bash "$CQ" --lands "$ID" --worktree "$WZ" 2>&1) || rc=$?
 check "--lands of a red: no, exit 1" "1 1" "$rc $(grep -c "^== lands: no: $ID is not green\$" <<<"$out")"
 
+echo "== candidate: a run's second try is said, of ci and of the walk; a first try says nothing"
+for c in "citry2|run 111, success, 12 min|run 222, success, 12 min, try 2" "walktry2|run 111, success, 12 min, try 2|run 222, success, 12 min"; do
+  gh_mode "${c%%|*}"
+  fresh "${c%%|*}"
+  crun "$WZ"
+  check "${c%%|*}: green, the second try said on its own line alone" "green|${c#*|}" "$(field "$ID" verdict)|$(field "$ID" walk)|$(field "$ID" ci)"
+done
+
+echo "== candidate: the moved screens are named after a green whole walk, and change no verdict"
+gh_mode shots
+fresh shots
+crun "$WZ"
+check "green, lands yes; screens, pictures and names, each new and removed one marked" \
+  "green yes|4 screens, 6 pictures against the kept ones: 1-list, 2-form, 3-added (new), 4-gone (removed)" \
+  "$(field "$ID" verdict) $(field "$ID" lands)|$(field "$ID" moved)"
+check "  moved.txt: walk, screen, pictures, the largest count or size, how" \
+  "one 1-list 2 718 px moved;one 2-form 2 size moved;one 3-added 1 - new;four 4-gone 1 - removed;" \
+  "$(tr '\t\n' ' ;' <"$(field "$ID" saved)/moved.txt")"
+for c in "noshots|green|none" "green|green|not read" "shotsred|red|not read"; do
+  gh_mode "${c%%|*}"
+  fresh "moved-${c%%|*}"
+  crun "$WZ"
+  check "the walk ${c%%|*}: moved reads ${c##*|}" "${c#*|}" "$(field "$ID" verdict)|$(field "$ID" moved)"
+done
+gh_mode green
+
 echo "== candidate: a part (Walk-only:) starts the walk alone and never lands"
 gh_mode green
 rm -f "$T/gh.calls"
@@ -950,18 +1014,7 @@ check "--stop waits for the candidate in hand" "alive 1" "$(kill -0 "$RPID" 2>/d
 gh_mode green
 reap "$RPID" 30 "the runner's end after the candidate"
 check "  it ends green, then the runner, exit 0" "green 0" "$(field "$n" verdict) $RRC"
-gh_mode slow
-cstart
-fresh intr
-cask "$WZ"
-n=$ID
-await 20 waiting "$n" || true
-CPID=$(cpid "$n")
-# as a terminal's Ctrl-C: to the runner's whole group
-kill -INT -- "-$RPID"
-reap "$RPID" 45 "the runner's end"
-check "Ctrl-C: the runner exits 130, the verdict is stopped and not red, candidate.sh gone, locks free" "130 stopped gone free" \
-  "$RRC $(field "$n" verdict) $(sleep 0.5; [ -n "$CPID" ] && ! kill -0 "$CPID" 2>/dev/null && echo gone || echo "there:$CPID") $(locks_free)"
+ctrlc_cases
 
 echo "== candidate: a copy changed under the runner stops the lane's run; a lane that is gone ends the runner"
 gh_mode green
@@ -1055,6 +1108,58 @@ out=$(bash "$CQ" --lands cmd-ffffff --worktree "$WZ" 2>&1) || rc=$?
 check "of an id with no verdict: no, exit 1" "1 1" "$rc $(grep -c '^== lands: no: there is no verdict' <<<"$out")"
 back
 gh_mode green
+}
+
+# ctrlc_cases: a Ctrl-C with a candidate in hand, the runner's two children well and then stopped (SIGSTOP: they take no TERM);
+# CQ_TEST_ONLY=ctrlc runs it alone
+ctrlc_start() { # [VAR=value ...]: a runner with a candidate that waits for its runs; n, CPID, LPID (the lane), BPID (the beat's helper)
+  gh_mode slow
+  start_runner QUEUE_CAND_TICK=1 QUEUE_CAND_TRIES=2 "$@"
+  fresh intr
+  cask "$WZ"
+  n=$ID
+  await 20 waiting "$n" || true
+  CPID=$(cpid "$n")
+  LPID=$(sed -n 's/^== the candidate lane is pid \([0-9]*\)$/\1/p' "$ROUT")
+  BPID=$(sed -n "s/^== the beat's helper is pid \([0-9]*\)\$/\1/p" "$ROUT")
+}
+ctrlc_end() { # <name>: as a terminal's Ctrl-C, to the runner's whole group; what every such end leaves
+  kill -INT -- "-$RPID"
+  reap "$RPID" 45 "the runner's end"
+  check "$1: the runner exits 130, the verdict is stopped and not red, candidate.sh gone, locks free" "130 stopped gone free" \
+    "$RRC $(field "$n" verdict) $(sleep 0.5; [ -n "$CPID" ] && ! kill -0 "$CPID" 2>/dev/null && echo gone || echo "there:$CPID") $(locks_free)"
+}
+killed_line() { grep -c "^== ending: $1 (pid $2) was still there after $3 s: killed\$" "$ROUT"; } # <what> <pid> <seconds>
+ctrlc_cases() {
+  local n CPID LPID BPID
+  echo "== candidate: Ctrl-C ends the runner, its children well, its lane stopped, its beat's helper stopped"
+  ctrlc_start
+  ctrlc_end "Ctrl-C"
+  check "  each end is said, none needed a kill" "1 1 0" \
+    "$(grep -c "^== ending: the candidate lane (pid $LPID), at most 35 s\$" "$ROUT") $(grep -c "^== ending: the beat's helper (pid $BPID), at most 5 s\$" "$ROUT") $(grep -c ': killed$' "$ROUT")"
+
+  ctrlc_start QUEUE_END_S=2
+  HBPIDS="$HBPIDS $LPID"
+  kill -STOP "${LPID:-0}"
+  ctrlc_end "Ctrl-C, the lane stopped"
+  check "  the lane was killed and said so; the request reads stopped, lands no, and is out of running/" "1 no 1 gone" \
+    "$(killed_line "the candidate lane" "$LPID" 2) $(field "$n" lands) $(field "$n" why | grep -c '^the runner ended') $([ -f "$Q/running/$n.req" ] && echo there || echo gone)"
+
+  ctrlc_start QUEUE_END_S=2
+  HBPIDS="$HBPIDS $BPID"
+  kill -STOP "${BPID:-0}"
+  ctrlc_end "Ctrl-C, the beat's helper stopped"
+  check "  the helper was killed and said so" 1 "$(killed_line "the beat's helper" "$BPID" 2)"
+
+  ctrlc_start QUEUE_END_S=2
+  HBPIDS="$HBPIDS $LPID"
+  kill -STOP "${LPID:-0}"
+  printf 'id: %s\nverdict: green\n' "$n" >"$(vf "$n")"
+  kill -INT -- "-$RPID"
+  reap "$RPID" 45 "the runner's end"
+  check "Ctrl-C, the lane stopped, the request's verdict there already: it is left as it is, the request moved beside it" "130 green 2 gone there gone" \
+    "$RRC $(field "$n" verdict) $(wc -l <"$(vf "$n")" | tr -d ' ') $([ -f "$Q/running/$n.req" ] && echo there || echo gone) $([ -f "$Q/done/$n.req" ] && echo there || echo gone) $(sleep 0.5; [ -n "$CPID" ] && ! kill -0 "$CPID" 2>/dev/null && echo gone || echo "there:$CPID")"
+  gh_mode green
 }
 
 # screens_cases: the screens-review item on the same stand-ins; CQ_TEST_ONLY=screens runs it alone
@@ -1226,6 +1331,12 @@ WX=$R/wip-x
 SHA=$(git -C "$WX" rev-parse HEAD)
 if [ "${CQ_TEST_ONLY:-}" = candidate ]; then
   candidate_cases
+  finish_up
+  exit 0
+fi
+if [ "${CQ_TEST_ONLY:-}" = ctrlc ]; then
+  lane_setup
+  ctrlc_cases
   finish_up
   exit 0
 fi
