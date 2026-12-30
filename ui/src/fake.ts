@@ -75,6 +75,9 @@ import {
   correctedLines,
   correctOrderRequestSchema,
   correctionStands,
+  messagedAs,
+  NO_LINES_REFUSED,
+  ordersByMessage,
   PICKS_REFUSED,
   type OrderLine,
   confirmedAlone,
@@ -1757,6 +1760,15 @@ export function createFakeApi({
       ...total,
     };
   };
+  /** A save that asks for an order with no products, or sends the customer's message, as the BFF holds it: a 400 while
+   * the company has not turned that on, but what the order `held` already holds is saved again. */
+  const mustTakeMessage = (request: SaveOrderRequest, held?: Order) => {
+    const asksNone = request.noLines === true && !(held && held.lines.length === 0);
+    const asksWords = !!request.message && request.message.text !== held?.message?.text;
+    if ((asksNone || asksWords) && !ordersByMessage(config)) {
+      throw new ApiError(400, false, null, NO_LINES_REFUSED);
+    }
+  };
   /** The office's cancel of an order over the version read: its request is cancelled first, then the
    * order, as the BFF writes them. One cancelled already as this act leaves it writes nothing. */
   const withdraw = (day: string, id: string, version: string, reason?: string): OrderResult => {
@@ -1896,6 +1908,8 @@ export function createFakeApi({
       ...(found.total === undefined ? {} : { total: totalOf(given)! }),
       madeAt: stamp(),
       ...(found.note === undefined ? {} : { note: found.note }),
+      // only a note with no lines carries the customer's words
+      ...(given.length > 0 || !found.message ? {} : { message: found.message }),
       ...(request.driverNote === undefined ? {} : { driverNote: request.driverNote }),
       extra: structuredClone(request.extra ?? {}),
     };
@@ -4033,6 +4047,7 @@ export function createFakeApi({
           !plannableOn(day, request.orderedOn ?? day, request.deliverOn)
         )
           throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
+        mustTakeMessage(request);
         // Priced before a number is drawn: an order refused uses up none.
         const goods = priced(request);
         const made: Order = datedAs(
@@ -4050,6 +4065,7 @@ export function createFakeApi({
             madeAt: stamp(),
             extra: structuredClone(request.extra),
             ...(request.note ? { note: request.note } : {}),
+            ...(request.message ? { message: request.message } : {}),
             ...(request.urgent ? { urgent: true as const } : {}),
             ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
           },
@@ -4090,14 +4106,18 @@ export function createFakeApi({
             !plannableOn(day, request.orderedOn ?? orderDayOf(found.record), planned)
           )
             throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
+          mustTakeMessage(request, found.record);
           const next: Order = datedAs(
-            notedAs(
-              {
-                ...withoutTotal(found.record),
-                ...priced(request, found.record.lines),
-                extra: structuredClone(request.extra),
-              },
-              request.note,
+            messagedAs(
+              notedAs(
+                {
+                  ...withoutTotal(found.record),
+                  ...priced(request, found.record.lines),
+                  extra: structuredClone(request.extra),
+                },
+                request.note,
+              ),
+              request.message,
             ),
             request,
           );
@@ -4495,6 +4515,10 @@ export function createFakeApi({
           if (found.v !== request.version || !correctable(found.record, live)) {
             return metIn(list, id);
           }
+          // an order never loses its products: an empty list is saved only on one that has none
+          if (request.lines.length === 0 && found.record.lines.length > 0) {
+            throw new ApiError(400, false, null, NO_LINES_REFUSED);
+          }
           const priced = correctedLines(
             found.record.lines,
             request.lines,
@@ -4536,9 +4560,15 @@ export function createFakeApi({
                       kind: 'request' as const,
                       id: live.id,
                       // what is left to collect is worked out again from the new total
+                      // products typed reach the note, which loses the message
                       touch: notedAs(
                         withToCollect(
-                          { ...withoutTotal(live), lines, ...held, corrected },
+                          {
+                            ...withoutTotal(lines.length === 0 ? live : messagedAs(live, null)),
+                            lines,
+                            ...held,
+                            corrected,
+                          },
                           // with no total nothing is kept, whatever the figure
                           total! - freeOf(found.record, [], new Set()),
                         ),

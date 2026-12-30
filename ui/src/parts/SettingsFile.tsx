@@ -87,6 +87,7 @@ const RULES = {
   repackOnCorrect: { word: 'settings.file.switch' },
   usualPlaces: { word: 'settings.file.switch' },
   deliverTomorrow: { word: 'settings.file.switch' },
+  orderByMessage: { word: 'settings.file.switch' },
   deliverySlip: { word: 'settings.file.slip' },
 } as const satisfies Record<
   keyof TenantConfig,

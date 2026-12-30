@@ -231,6 +231,7 @@ describe('the settings file', () => {
     'repackOnCorrect',
     'usualPlaces',
     'deliverTomorrow',
+    'orderByMessage',
   ] as const)(
     'leaves the company’s %s where a file names none, and copies no key where it has none',
     (field) => {

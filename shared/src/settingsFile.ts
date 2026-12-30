@@ -88,6 +88,9 @@ export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): Tenan
     ...(file.deliverTomorrow === undefined && held.deliverTomorrow !== undefined
       ? { deliverTomorrow: held.deliverTomorrow }
       : {}),
+    ...(file.orderByMessage === undefined && held.orderByMessage !== undefined
+      ? { orderByMessage: held.orderByMessage }
+      : {}),
     ...(file.deliverySlip === undefined && held.deliverySlip !== undefined
       ? { deliverySlip: held.deliverySlip }
       : {}),

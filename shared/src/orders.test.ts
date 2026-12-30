@@ -13,6 +13,13 @@ import {
 import {
   driverNotedAs,
   driverNoteRequestSchema,
+  MESSAGE_MAX,
+  MESSAGE_PHOTOS_MAX,
+  messagedAs,
+  messageSchema,
+  ORDER_KIND,
+  orderSchema,
+  storedOrdersSchema,
   NOTE_MAX,
   withoutDriverNote,
   cancelRequestSchema,
@@ -96,7 +103,6 @@ import {
   ORDER_STATES,
   type Order,
   orderLineSchema,
-  orderSchema,
   totalOf,
   unpricedProduct,
   priceLines,
@@ -251,7 +257,11 @@ describe('pricing an order', () => {
     expect(save([one])).toBe(true);
     expect(save([{ ...one, quantity: 100_000 }])).toBe(true);
     expect(save(many(50))).toBe(true);
-    expect(save([])).toBe(false);
+    // no line at all is a save's only with `noLines` beside it, which the two saves' own schemas hold
+    expect(
+      resaveOrderRequestSchema.safeParse({ customerId, lines: [], extra: {}, version: TAG })
+        .success,
+    ).toBe(false);
     expect(save(many(51))).toBe(false);
     expect(save([{ ...one, quantity: 0 }])).toBe(false);
     expect(save([{ ...one, quantity: 100_001 }])).toBe(false);
@@ -1954,7 +1964,7 @@ describe('a price optional', () => {
   it('adds the lines only where every one holds an amount', () => {
     expect(totalOf([draft.lines[0], draft.lines[0]])).toBe(draft.lines[0].amount! * 2);
     expect(totalOf([draft.lines[0], unpricedLine(1)])).toBeUndefined();
-    expect(totalOf([])).toBe(0);
+    expect(totalOf([])).toBeUndefined();
   });
 
   it('prices a line at its product’s price where it holds one, and none where it holds none', () => {
@@ -2113,5 +2123,94 @@ describe('the last day said to the customer', () => {
     expect(orderSchema.parse(older).dropped).toEqual({ number: 'GH-00001' });
     const kept = { ...older, dropped: { number: 'GH-00001', day: '2026-10-29' } };
     expect(orderSchema.parse(kept).dropped?.day).toBe('2026-10-29');
+  });
+});
+
+describe('an order with no lines, by what the customer sent', () => {
+  const [order] = DEMO_ORDERS;
+  const { total: _total, ...rest } = order;
+  const bare: Order = { ...rest, lines: [], message: { text: '10 áo đen\n5 quần' } };
+  const asked = {
+    id: newFiledId('orders', DEMO_TODAY, demoId(1)),
+    customerId: demoId(2),
+    extra: {},
+  };
+
+  it('holds no total', () => {
+    expect(totalOf([])).toBeUndefined();
+    expect(orderSchema.safeParse(bare).success).toBe(true);
+    expect(orderSchema.safeParse({ ...bare, total: 1 }).success).toBe(false);
+    expect(priceLines([], DEMO_PRODUCTS, true)).toEqual({ kind: 'priced', lines: [] });
+  });
+
+  it('is asked with `noLines`: no lines without it is refused, and both together too', () => {
+    const takes = (body: object) =>
+      firstSaveOrderRequestSchema.safeParse({ ...asked, ...body }).success;
+    expect(takes({ lines: [], noLines: true })).toBe(true);
+    expect(takes({ lines: [], noLines: true, message: { text: 'x' } })).toBe(true);
+    expect(takes({ lines: [] })).toBe(false);
+    expect(takes({ lines: [{ productId: cement.id, quantity: 1 }], noLines: true })).toBe(false);
+    const correct = { version: TAG, lines: [] };
+    expect(correctOrderRequestSchema.safeParse({ ...correct, noLines: true }).success).toBe(true);
+    expect(correctOrderRequestSchema.safeParse(correct).success).toBe(false);
+  });
+
+  it('a message is a text or a photo at least', () => {
+    const takes = (message: object) => messageSchema.safeParse(message).success;
+    expect(takes({ text: ' a ' })).toBe(true);
+    expect(takes({ photos: [demoId(1)] })).toBe(true);
+    expect(takes({})).toBe(false);
+    expect(takes({ text: '  ' })).toBe(false);
+    expect(takes({ text: 'a'.repeat(MESSAGE_MAX + 1) })).toBe(false);
+    expect(takes({ photos: [demoId(1), demoId(1)] })).toBe(false);
+    const many = Array.from({ length: MESSAGE_PHOTOS_MAX + 1 }, (_, at) => demoId(at + 1));
+    expect(takes({ photos: many })).toBe(false);
+    expect(takes({ photos: many.slice(1) })).toBe(true);
+  });
+
+  it('is set, replaced, taken off by none, or left as it is when none is sent', () => {
+    expect(messagedAs(bare, undefined)).toBe(bare);
+    expect(messagedAs(bare, { text: 'x' }).message).toEqual({ text: 'x' });
+    expect(messagedAs(bare, null)).not.toHaveProperty('message');
+  });
+
+  it('an order of the form before is read', () => {
+    const before = { ...order, schemaVersion: ORDER_KIND.forms.at(-2)!.version };
+    const read = storedOrdersSchema.safeParse({ records: [{ v: TAG, record: before }] });
+    expect(read.success).toBe(true);
+    expect(read.data?.records[0].record).not.toHaveProperty('message');
+  });
+
+  it('a second press with another message is not the same add', () => {
+    const sent = {
+      customerId: customerIdOf(bare.customer) ?? '',
+      lines: [],
+      noLines: true as const,
+      message: { text: bare.message!.text! },
+      extra: bare.extra,
+    };
+    expect(orderAddedAs(sent, bare)).toBe(true);
+    expect(orderAddedAs({ ...sent, message: { text: 'other' } }, bare)).toBe(false);
+    expect(orderAddedAs({ ...sent, message: null }, bare)).toBe(false);
+  });
+
+  it('one delivery finishes it, and nothing of it may be returned', () => {
+    expect(isWhole(bare)).toBe(true);
+    expect(partOf(bare, undefined)).toEqual([]);
+    expect(partOf(bare, [{ productId: cement.id, quantity: 1 }])).toBeNull();
+    expect(partOfLink(bare, [])).toEqual({});
+    expect(afterPart(bare, { ...DEMO_DELIVERIES[0], lines: [] })).toBe(bare);
+    expect(returnableOf({ ...bare, state: 'fulfilled' })).toEqual([]);
+  });
+
+  it('keeps the customer’s words out of what the log holds, the pictures’ ids staying', () => {
+    expect(withoutDriverNote(bare)).not.toHaveProperty('message');
+    expect(
+      withoutDriverNote({ ...bare, message: { text: 'secret', photos: [demoId(1)] } }),
+    ).toMatchObject({ message: { photos: [demoId(1)] } });
+    expect(
+      JSON.stringify(withoutDriverNote({ ...bare, message: { text: 'secret' } })),
+    ).not.toContain('secret');
+    expect(withoutDriverNote(order)).toBe(order);
   });
 });

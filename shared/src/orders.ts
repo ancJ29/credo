@@ -195,6 +195,8 @@ export const ORDER_KIND: RecordKind = {
     { version: '20261220-1630-3b7d', migrate: null },
     // A line may say how its quantity is made up (`picks`): a page of before would save the order without them.
     { version: '20261228-0004-3165', migrate: null },
+    // No line at all, and the customer's `message`: a page of before would save the order without the message.
+    { version: '20261230-0904-2f2c', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -204,6 +206,7 @@ export const REQUEST_KIND: RecordKind = {
     { version: '20261219-1612-e6b3', migrate: null },
     { version: '20261220-1630-8e2a', migrate: null },
     { version: '20261228-0004-f426', migrate: null },
+    { version: '20261230-0904-6239', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -232,8 +235,9 @@ export const orderLineSchema = z
   });
 export type OrderLine = z.infer<typeof orderLineSchema>;
 
-/** The total of lines: their amounts added where every line holds one, else none. */
+/** The total of lines: their amounts added where every line holds one, else none; none too where there is no line. */
 export function totalOf(lines: readonly OrderLine[]): number | undefined {
+  if (lines.length === 0) return undefined;
   let total = 0;
   for (const line of lines) {
     if (line.amount === undefined) return undefined;
@@ -382,6 +386,39 @@ export const cancelReasonSchema = z.string().trim().min(1).max(CANCEL_REASON_MAX
 export const correctedSchema = z.strictObject({ at: z.number(), by: z.string().min(1).max(200) });
 export type Corrected = z.infer<typeof correctedSchema>;
 
+/** The most characters of the customer's own words an order forwards, and the most pictures of them. */
+export const MESSAGE_MAX = 4000;
+export const MESSAGE_PHOTOS_MAX = 10;
+const messageTextSchema = z.string().trim().min(1).max(MESSAGE_MAX);
+
+/** What the customer sent, forwarded whole to whoever prepares the order: their words with the line breaks kept, the
+ * ids of their pictures, or both. */
+export const messageSchema = z
+  .strictObject({
+    text: messageTextSchema.optional(),
+    photos: z
+      .array(idSchema)
+      .min(1)
+      .max(MESSAGE_PHOTOS_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, 'a photo once')
+      .optional(),
+  })
+  .refine((one) => one.text !== undefined || one.photos !== undefined, 'a text or a photo');
+export type OrderMessage = z.infer<typeof messageSchema>;
+
+/** A message as a save asks it: the words alone, no route taking a picture yet. */
+const askedMessageSchema = z.strictObject({ text: messageTextSchema });
+
+/** A record with its message set, replaced or, for `null`, taken off; `undefined` leaves the one it holds. */
+export function messagedAs<T extends { message?: OrderMessage }>(
+  held: T,
+  message: OrderMessage | null | undefined,
+): T {
+  if (message === undefined) return held;
+  const { message: _was, ...rest } = held;
+  return (message === null ? rest : { ...rest, message }) as T;
+}
+
 /** The office's line for the warehouse and the driver ("call before delivering"), trimmed and never empty. */
 export const NOTE_MAX = 500;
 export const noteSchema = z.string().trim().min(1).max(NOTE_MAX);
@@ -410,11 +447,14 @@ export function pointedAs<T extends { customer: OrderCustomer }>(held: T, point:
   };
 }
 
-/** A record as the log may hold it: without the driver's memo, whose words are in no log. */
+/** A record as the log may hold it: without the driver's memo and without the text of the customer's message, whose
+ * words are in no log; the ids of its pictures stay. */
 export function withoutDriverNote(record: unknown): unknown {
-  if (typeof record !== 'object' || record === null || !('driverNote' in record)) return record;
-  const { driverNote: _memo, ...rest } = record;
-  return rest;
+  if (typeof record !== 'object' || record === null) return record;
+  if (!('driverNote' in record) && !('message' in record)) return record;
+  const { driverNote: _memo, message, ...rest } = record as Record<string, unknown>;
+  const { text: _words, ...kept } = (message ?? {}) as Record<string, unknown>;
+  return Object.keys(kept).length === 0 ? rest : { ...rest, message: kept };
 }
 
 /** What a refusal marks when an order's own date is outside what `orderableOn` allows. */
@@ -576,7 +616,10 @@ export const orderSchema = z
       .max(LINES_MAX)
       .optional(),
     customer: orderCustomerSchema,
-    lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
+    /** None at all is an order with no products typed, whose `message` says what the customer wants. */
+    lines: z.array(orderLineSchema).max(LINES_MAX),
+    /** The customer's own words and pictures, as they were forwarded. */
+    message: messageSchema.optional(),
     /** Held exactly when every line is priced. */
     total: z.number().int().min(1).max(TOTAL_MAX).optional(),
     request: requestLinkSchema.nullable(),
@@ -653,7 +696,9 @@ export const deliveryRequestSchema = z
       extra: extraInputSchema.optional(),
     }),
     customer: orderCustomerSchema,
-    lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
+    lines: z.array(orderLineSchema).max(LINES_MAX),
+    /** The order's message, copied at the give only where the order then had no line. */
+    message: messageSchema.optional(),
     /** The order's total as it was given: held where every line is priced, and sent without them to a person who collects but sees no price (`withheldFrom`). */
     total: z.number().int().min(1).max(TOTAL_MAX).optional(),
     /** What is left to collect where payments taken by hand lowered it: written only below `total`, absent is `total`. Read through `toCollectOf`, written by `withToCollect`. */
@@ -987,6 +1032,14 @@ export function correctable(
   return live?.state === 'waiting' && live.status === undefined;
 }
 
+/** What a refusal marks when a company that does not take orders with no products is sent one, or a message. */
+export const NO_LINES_REFUSED = 'no-lines';
+
+/** Whether an empty list of lines is said to be one (`noLines`), and a list with lines is not. */
+const saysNoLines = (body: { lines: readonly unknown[]; noLines?: true | undefined }) =>
+  (body.lines.length === 0) === (body.noLines === true);
+const NO_LINES_RULE = { path: ['lines'], error: 'at least one line, or `noLines` with none' };
+
 /** A line as a save or a correction asks it: the product and the quantity, and where it was picked, its cells, which
  * add up to it. The words of the cells are the server's, from the settings. */
 const askedLineSchema = z
@@ -1001,20 +1054,26 @@ const askedLineSchema = z
   });
 export type AskedLine = z.infer<typeof askedLineSchema>;
 
+/** The lines a save or a correction asks: each product once. */
+const askedLinesSchema = z
+  .array(askedLineSchema)
+  .max(LINES_MAX)
+  .refine(
+    (lines) => new Set(lines.map((line) => line.productId)).size === lines.length,
+    'a product once',
+  );
+
 /** A confirmed order's correction over the version read: its lines by id and quantity, and the note as a save
  * takes it (left out, the stored one stays; `''` removes it). */
-export const correctOrderRequestSchema = z.strictObject({
-  version: tagSchema,
-  lines: z
-    .array(askedLineSchema)
-    .min(1)
-    .max(LINES_MAX)
-    .refine(
-      (lines) => new Set(lines.map((line) => line.productId)).size === lines.length,
-      'a product once',
-    ),
-  note: z.string().trim().max(NOTE_MAX).optional(),
-});
+export const correctOrderRequestSchema = z
+  .strictObject({
+    version: tagSchema,
+    lines: askedLinesSchema,
+    /** Said with no line, and only then: an empty list alone is refused. */
+    noLines: z.literal(true).optional(),
+    note: z.string().trim().max(NOTE_MAX).optional(),
+  })
+  .refine(saysNoLines, NO_LINES_RULE);
 export type CorrectOrderRequest = z.infer<typeof correctOrderRequestSchema>;
 
 /** Whether an order already stands as this correction would leave it: confirmed, with the lines asked in their order and
@@ -1103,14 +1162,11 @@ export const saveOrderRequestSchema = z.strictObject({
   /** The customer's id, or `walkIn` instead: a body names exactly one of the two. */
   customerId: idSchema.optional(),
   walkIn: walkInRequestSchema.optional(),
-  lines: z
-    .array(askedLineSchema)
-    .min(1)
-    .max(LINES_MAX)
-    .refine(
-      (lines) => new Set(lines.map((line) => line.productId)).size === lines.length,
-      'a product once',
-    ),
+  lines: askedLinesSchema,
+  /** That the order is written with no products, said with an empty `lines` and only then. */
+  noLines: z.literal(true).optional(),
+  /** What the customer sent: left out, the stored one stays; `null` takes it off. */
+  message: askedMessageSchema.nullable().optional(),
   extra: extraInputSchema,
   /** The note for the warehouse and the driver: left out, the stored one stays; `''` removes it. */
   note: z.string().trim().max(NOTE_MAX).optional(),
@@ -1135,14 +1191,16 @@ export const firstSaveOrderRequestSchema = saveOrderRequestSchema
     /** That the order is urgent from the start; left out, it is not. */
     urgent: z.literal(true).optional(),
   })
-  .refine(namesOneBuyer, 'a customer or a walk-in buyer, one of the two');
+  .refine(namesOneBuyer, 'a customer or a walk-in buyer, one of the two')
+  .refine(saysNoLines, NO_LINES_RULE);
 export type FirstSaveOrderRequest = z.infer<typeof firstSaveOrderRequestSchema>;
 
 /** A save again: the tag the page read is required, and a malformed one is a 400, never read as a
  * version that moved. */
 export const resaveOrderRequestSchema = saveOrderRequestSchema
   .safeExtend({ version: tagSchema })
-  .refine(namesOneBuyer, 'a customer or a walk-in buyer, one of the two');
+  .refine(namesOneBuyer, 'a customer or a walk-in buyer, one of the two')
+  .refine(saysNoLines, NO_LINES_RULE);
 
 /** Confirming a draft, or sending a confirmed order again: the driver and the day, and the delivery's
  * `id`, the page's own, made at the press from its own date (`newFiledId`): it says the day the delivery
@@ -1681,7 +1739,15 @@ export function madeDaysFor(day: string, today: string, to: string = day): strin
 export const orderAddedAs = (
   row: Pick<
     FirstSaveOrderRequest,
-    'customerId' | 'walkIn' | 'lines' | 'extra' | 'note' | 'orderedOn' | 'deliverOn' | 'urgent'
+    | 'customerId'
+    | 'walkIn'
+    | 'lines'
+    | 'message'
+    | 'extra'
+    | 'note'
+    | 'orderedOn'
+    | 'deliverOn'
+    | 'urgent'
   >,
   record: Order,
 ) =>
@@ -1697,6 +1763,7 @@ export const orderAddedAs = (
       line.quantity === record.lines[at].quantity &&
       sameCells(line.cells, record.lines[at].picks?.cells),
   ) &&
+  (row.message?.text ?? '') === (record.message?.text ?? '') &&
   sameValue(row.extra, record.extra) &&
   (row.note ?? '') === (record.note ?? '') &&
   (row.orderedOn ?? record.day) === orderDayOf(record) &&

@@ -30,6 +30,7 @@ import {
   repacksOnCorrect,
   keepsUsualPlaces,
   deliversTomorrow,
+  ordersByMessage,
   STARTING_SETTINGS,
   STARTING_SHOWN,
   startingConfig,
@@ -270,6 +271,7 @@ describe('the rules of an order', () => {
     ['repackOnCorrect', repacksOnCorrect],
     ['usualPlaces', keepsUsualPlaces],
     ['deliverTomorrow', deliversTomorrow],
+    ['orderByMessage', ordersByMessage],
   ] as const)('%s is off until the company ticks it, and an older record is read', (key, reads) => {
     expect(reads(tenantConfigSchema.parse({ ...base, [key]: true }))).toBe(true);
     expect(reads(tenantConfigSchema.parse({ ...base, [key]: false }))).toBe(false);
@@ -350,6 +352,7 @@ describe('A save that changes a group the company is not shown', () => {
       'repackOnCorrect',
       'usualPlaces',
       'deliverTomorrow',
+      'orderByMessage',
     ]);
     expect(GROUP_FIELDS.deliveries).toEqual([
       'failReasons',
@@ -391,6 +394,7 @@ describe('A save that changes a group the company is not shown', () => {
       'repackOnCorrect',
       'usualPlaces',
       'deliverTomorrow',
+      'orderByMessage',
       'deliverySlip',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);

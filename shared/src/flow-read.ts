@@ -14,9 +14,11 @@ export const REPACK_RULE = 'repack-on-correct';
 
 /** Where a correction of a confirmed order's goods takes it, for a company that repacks (`repacksOnCorrect`): back to
  * its stage's own status from any step past it, to be packed again; none where the goods are the same or it stands
- * there. */
+ * there, and none where products are typed on an order that had none: what was packed is written down, not changed. */
 export function repackTo(flow: FlowConfig, order: Order, lines: Parameters<typeof sameGoods>[1]) {
-  return sameGoods(order.lines, lines) || statusOf(FLOW_KINDS, flow, 'order', order) === order.state
+  return order.lines.length === 0 ||
+    sameGoods(order.lines, lines) ||
+    statusOf(FLOW_KINDS, flow, 'order', order) === order.state
     ? undefined
     : { status: order.state, rule: REPACK_RULE };
 }

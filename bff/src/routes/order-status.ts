@@ -24,6 +24,8 @@ import {
   pricesOn,
   repacksOnCorrect,
   repackTo,
+  messagedAs,
+  NO_LINES_REFUSED,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
@@ -175,6 +177,10 @@ export function registerOrderStatusRoutes(
             throw conflict(found);
           }
           if (!correctable(found.record, live)) throw conflict(found);
+          // an order never loses its products: an empty list is saved only on one that has none
+          if (body.lines.length === 0 && found.record.lines.length > 0) {
+            throw new HttpError(400, 'Bad request', { details: NO_LINES_REFUSED });
+          }
           const priced = correctedLines(
             found.record.lines,
             body.lines,
@@ -210,9 +216,15 @@ export function registerOrderStatusRoutes(
                     kind: 'request' as const,
                     id: live.id,
                     // what is left to collect is worked out again from the new total: it has no earlier part
+                    // products typed reach the note, whose driver then has the goods: the message leaves it
                     touch: notedAs(
                       withToCollect(
-                        { ...live, lines, total, corrected },
+                        {
+                          ...(lines.length === 0 ? live : messagedAs(live, null)),
+                          lines,
+                          total,
+                          corrected,
+                        },
                         // with no total nothing is kept, whatever the figure
                         total! - freeOf(found.record, [], new Set()),
                       ),

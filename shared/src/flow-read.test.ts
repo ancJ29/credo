@@ -331,5 +331,8 @@ describe('where a correction of the goods takes an order (repack)', () => {
     expect(
       repackTo(DEFAULT_FLOW, picked as unknown as Order, [{ ...line, cells: cells('L') }]),
     ).toBeUndefined();
+
+    // products typed on an order that had none are written down, not changed
+    expect(repackTo(DEFAULT_FLOW, { ...at('ready'), lines: [] }, other)).toBeUndefined();
   });
 });

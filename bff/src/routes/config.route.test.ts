@@ -648,6 +648,7 @@ describe('A change to a group the company is not shown is refused, whoever sends
     ['repackOnCorrect', true],
     ['usualPlaces', true],
     ['deliverTomorrow', true],
+    ['orderByMessage', true],
     ['quantityPicks', [5, 10]],
   ] as const)(
     'refuses a changed %s while the section of the orders is hidden, and saves it where it is shown',
