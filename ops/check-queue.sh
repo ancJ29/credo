@@ -26,7 +26,10 @@
 #   screens-review                                        bash <copy>/ops/candidate.sh       expect 15; no key. The other item that reaches GitHub: it pushes the
 #                                                         worktree's tip (holding main) to the branch `screens/review`, waits for the workflow `screens` there, saves
 #                                                         its log; it starts no `ci` itself. The verdict is green, red or `replaced` (cancelled by a newer push) and
-#                                                         adds `run:` (the run's address), `published:` (yes, or no with why, as "not set up") and `saved:`.
+#                                                         adds `run:` (the run's address), `published:` (yes, or no with why, as "not set up"), `browser:`
+#                                                         (which check ran, `quick, …` or `look (…)`), `server:` (the server code it met), `asked:` (what the
+#                                                         published page and the server answered; each `not read` where the run's log says none) and `saved:`.
+#                                                         A `refused:` line of the workflow is a red, first in `why:`.
 # A key an item does not use, or one it needs and lacks, is a refusal.
 # THE LANE: `candidate` and `screens-review` requests run in a second loop of the runner's (a subshell), one at a time, beside the check in hand. It
 # takes no gate lock, no test lock and no load wait, keeps the Mac awake, and --stop waits for the one in hand. If the wait ends,
@@ -1223,7 +1226,7 @@ result_field() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1; }
 
 # run_candidate <request file>: the lane's one check, whole; no gate lock, no test lock, no load wait
 run_candidate() {
-  local f=$1 id id_ok start rc reason='' lim logf saved res full why tree='' lands=no published moved
+  local f=$1 id id_ok start rc reason='' lim logf saved res full why tree='' lands=no published moved browser served asked
   local -a cmd
   id=$(id_of_file "$f")
   valid_id "$id" || return 0
@@ -1299,8 +1302,14 @@ run_candidate() {
   fi
   if [ "$R_CHECK" = screens-review ]; then
     published=$(result_field "$res" published)
+    browser=$(result_field "$res" browser)
+    served=$(result_field "$res" server)
+    asked=$(result_field "$res" asked)
     V_EXTRA="run: $(result_field "$res" run)
 published: ${published:-not read}
+browser: ${browser:-not read}
+server: ${served:-not read}
+asked: ${asked:-not read}
 saved: $saved
 "
   else
