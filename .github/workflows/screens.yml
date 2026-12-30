@@ -1,13 +1,16 @@
-# The screens published by themselves, apart from the server (docs: ops/screens-channels). A push of
-# screens/<channel>, at any commit, builds the screens, checks them in a browser, keeps the built
-# files 90 days, and publishes them to the channel's Netlify site under the channel's name, never to
-# production. The check is the line's: `look` opens the page once; `quick` also builds the server the
-# channel's environment runs (the tip of deploy/<env>) and, from another address than its own, signs in,
-# reads the list of orders and saves one (walk/screens-quick.sh). A red keeps a picture and publishes
-# nothing. An environment not known, or with no branch, checks by `look`. A channel whose line holds no
-# site or server ends green, "not set up". The token is the
-# secret NETLIFY_AUTH_TOKEN of the channel's GitHub environment, read by the publishing step alone; no
-# third-party code but the pinned Netlify CLI runs in the job that holds it. Off under act by every step.
+# The screens published by themselves, apart from the server (ops/README.md, "The review screens";
+# the channels: ops/screens-channels). A push of screens/review builds the screens, checks them in a
+# browser, keeps the built files 90 days, and publishes them to the channel's Netlify site under the
+# channel's name, never to production. The check is the line's: `look` opens the page once; `quick`
+# also builds the server the channel's environment runs (the tip of deploy/<env>) and, from another
+# address than its own, signs in, reads the list of orders and saves one (walk/screens-quick.sh).
+# Before that browser, `quick` refuses where the server does not run that tip, or where a record's
+# forms differ between the screens and the server. A red keeps a picture and publishes nothing. After
+# the publish, the page and the server are each asked once (ops/screens-asked.sh). An environment not
+# known, or with no branch, checks by `look`. A channel whose line holds no site or server ends green,
+# "not set up". The token is the secret NETLIFY_AUTH_TOKEN of the channel's GitHub environment, read by
+# the publishing step alone; no third-party code but the pinned Netlify CLI runs in the job that holds
+# it. Off under act by every step.
 name: screens
 
 on:
@@ -30,6 +33,9 @@ jobs:
     outputs:
       ready: ${{ steps.prepare.outputs.ready }}
       site: ${{ steps.prepare.outputs.site }}
+      server: ${{ steps.prepare.outputs.server }}
+      env: ${{ steps.prepare.outputs.env }}
+      script: ${{ steps.prepare.outputs.script }}
     steps:
       - name: Check out
         if: ${{ !env.ACT }}
@@ -113,6 +119,13 @@ jobs:
           wait "$screens" || failed=1
           if [ -n "$older" ]; then wait "$older" || failed=1; fi
           exit "$failed"
+      # By the server's own rule, before any browser: a record's newest form differing would refuse the save.
+      - name: The page and the server in step
+        if: ${{ !env.ACT && steps.plan.outputs.check == 'quick' }}
+        env:
+          SERVER_ENV: ${{ steps.plan.outputs.env }}
+          SERVER_COMMIT: ${{ steps.plan.outputs.server_commit }}
+        run: pnpm --filter @credo/scripts screens-quick in-step ../older "$SERVER_COMMIT"
       # The files as built, before any channel's settings are written into them.
       - name: Keep the built files
         if: ${{ !env.ACT }}
@@ -197,3 +210,28 @@ jobs:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           SITE: ${{ needs.build.outputs.site }}
         run: netlify deploy --no-build --dir=site --alias="${GITHUB_REF_NAME#screens/}" --site="$SITE"
+
+  # The published page and the real server, each asked once. It holds no token and installs nothing.
+  asked:
+    needs: [build, publish]
+    if: needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the question
+        if: ${{ !env.ACT }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: ops/screens-asked.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Ask the page and the server
+        if: ${{ !env.ACT }}
+        env:
+          SITE: ${{ needs.build.outputs.site }}
+          SERVER: ${{ needs.build.outputs.server }}
+          SERVER_ENV: ${{ needs.build.outputs.env }}
+          SCRIPT: ${{ needs.build.outputs.script }}
+        run: bash ops/screens-asked.sh "${GITHUB_REF_NAME#screens/}" "$SITE" "$SERVER" "$SERVER_ENV" "$SCRIPT"

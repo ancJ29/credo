@@ -457,6 +457,33 @@ Run `ops/origins.sh <env>` to show the list, `--add <address>` or `--remove <add
 
 `ops/stack.sh env <env> --screens-host <host>` makes CloudFront take the screens' files from that host in place of the UI's bucket, and `--screens-host none` puts the bucket back; without the flag the stack keeps what it has. For now it takes `none` alone and refuses any host: the page Netlify serves names no commit, so `ops/check.sh` and every later deploy of an environment pointed at it would be red.
 
+## The review screens
+
+Use this when new screens are to be seen on the Netlify page without a deploy of the server, or a publish of them was refused.
+
+**How.** The session asks the check runner `screens-review` on a clean worktree's tip that holds `main`; the runner pushes it to `screens/review`, and `.github/workflows/screens.yml` builds it, checks it in a browser, publishes it to the channel's site (`ops/screens-channels`) and then asks the published page and the server once each (`ops/screens-asked.sh`). A commit that only changes screens takes a few minutes.
+
+**When.** The server first, then the screens: a page whose records the server would refuse is never published. No publish from a push of `deploy/<env>` until its deploy ends green. After a green deploy the human's push script publishes the page again from the deployed commit, which may take the page back to an older commit than it showed; a deploy pressed by hand is followed by a `screens-review` of its commit.
+
+**What is refused, and what to do.** Each is one line starting `refused:` in the run's log, and nothing is published by it unless it says the page is out.
+
+| `refused:` says | What to do |
+| --- | --- |
+| the environment serves one commit and `deploy/<env>` is at another | Wait for the deploy to end green, then publish at a new commit. A red deploy is mended first |
+| the environment's page did not say which commit it runs | See that `<server>/index.html` answers, then publish again |
+| the screens hold newer forms than the server | Deploy the server first |
+| the screens hold older forms, or forms that do not know each other | Publish a commit that holds the one named |
+| the address shows another page than this build | The page is out but the address does not show it: publish again |
+| the server does not allow the address | The page is out: the owner runs the `ops/origins.sh` line it names ([who may call](#who-may-call)) |
+
+A line `server: ... other server code` is no red: what is new in that code answers only once it is deployed. The last two rows of the table are the job `asked`, after the publish. A server that does not answer is said (`asked: ... did not answer`) and is not a red.
+
+**The address,** with a company: `https://review--credo-screens.netlify.app/login?client-code=<code>`. Without one a new device reads "no workspace found".
+
+**What does not work there:** passkeys, so the operator's console; sign in by password, QR code or invitation.
+
+**The night.** While the environment's box is stopped (22:00 to 9:00, +07, where its nightly sleep is on) the page shows its unavailable screen. A publish then still runs and reads no red for the sleep: the server's page and its answer to a browser's question come without the box.
+
 ## The operator
 
 Use this when an environment has no operator yet: it makes the first one and shows their one-time join link.

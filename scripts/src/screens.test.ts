@@ -7,7 +7,8 @@ import { channelOf, redirectsFile, screensCommand } from './screens';
 
 const LIST =
   '# a comment\n\nreview shop-site https://app.example.test ridge quick\nbare - - - look\n';
-const BUILT = '<html><head></head><body></body></html>';
+const SCRIPT = '/assets/index-Ab_1-2.js';
+const BUILT = `<html><head><script type="module" crossorigin src="${SCRIPT}"></script></head><body></body></html>`;
 
 let dir: string;
 beforeAll(async () => {
@@ -97,7 +98,7 @@ describe('the folder a channel publishes', () => {
     expect(ran).toEqual({
       status: 0,
       lines: ['channel review: ready for the site shop-site'],
-      outputs: 'ready=true\nsite=shop-site\n',
+      outputs: `ready=true\nsite=shop-site\nserver=https://app.example.test\nenv=ridge\nscript=${SCRIPT}\n`,
     });
     const page = await made('review', 'index.html');
     expect(page).toContain('<meta name="credo-server" content="https://app.example.test">');
@@ -116,8 +117,20 @@ describe('the folder a channel publishes', () => {
 
     expect(ran.status).toBe(0);
     expect(ran.lines[0]).toContain('not set up');
-    expect(ran.outputs).toBe('ready=false\nsite=\n');
+    expect(ran.outputs).toBe(`ready=false\nsite=\nserver=\nenv=\nscript=${SCRIPT}\n`);
     expect(await made('bare', 'index.html')).not.toContain('credo-server');
+  });
+
+  it('names no script where the page has none, which the step after the publish refuses', async () => {
+    await mkdir(join(dir, 'bare-page'));
+    await writeFile(join(dir, 'bare-page', 'index.html'), '<html><head></head></html>');
+    const ran = await run(
+      'review',
+      join(dir, 'channels'),
+      join(dir, 'bare-page'),
+      join(dir, 'none'),
+    );
+    expect(ran.outputs).toContain('\nscript=\n');
   });
 
   it('fails with the reason for a channel not listed or a call of another shape', async () => {

@@ -4,63 +4,245 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readLambdaEnv } from '@credo/bff/env';
+import { KINDS } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { buildBff as BuildBff } from '../../bff/src/server';
 import {
+  formsApart,
+  formsOf,
+  formsRefusal,
   frontHandler,
+  inStepCommand,
   OLD_SERVER,
   passedOn,
   planCommand,
   planOf,
   questionOf,
   refusalOf,
+  SERVER_CODE,
+  servedCommit,
   SERVER_HOST,
   serverEnvironment,
   SITE_HOST,
 } from './screens-quick';
 import { redirectsFile } from './screens';
 
-const line = { name: 'review', env: 'ridge', check: 'quick' as const };
-const yes = () => Promise.resolve(true);
-const no = () => Promise.resolve(false);
+const SERVER = 'https://app.example.test';
+const line = { name: 'review', env: 'ridge', check: 'quick' as const, server: SERVER };
+const TIP = '1cabb11470'.padEnd(40, 'a');
+const OTHER = 'abc0000000'.padEnd(40, 'b');
+const yes = () => Promise.resolve(TIP);
+const no = () => Promise.resolve(null);
 
 describe('which check a push takes', () => {
-  it('is quick where the line asks for it and the environment’s branch is on GitHub', async () => {
-    expect(await planOf(line, yes)).toEqual({
+  it('is quick where the line asks for it, the branch is on GitHub and the server runs its tip', async () => {
+    expect(await planOf(line, yes, yes)).toEqual({
       check: 'quick',
       env: 'ridge',
+      commit: TIP,
       said: 'check: quick, against the server of deploy/ridge',
     });
   });
 
-  it('is look, said in one line, for a look line, no environment or no branch', async () => {
+  it('is look, said in one line, for a look line, no environment or no branch; no server is asked', async () => {
+    const served = () => Promise.reject(new Error('asked'));
     for (const [given, onGitHub, why] of [
       [{ ...line, check: 'look' as const }, yes, 'the channel review takes it'],
       [{ ...line, env: null }, yes, 'names no environment'],
       [line, no, 'deploy/ridge is not on GitHub'],
     ] as const) {
-      const plan = await planOf(given, onGitHub);
-      expect([plan.check, plan.env], why).toEqual(['look', '']);
+      const plan = await planOf(given, onGitHub, served);
+      expect([plan.check, plan.env, plan.commit], why).toEqual(['look', '', '']);
       expect(plan.said).toContain(why);
     }
+    expect((await planOf({ ...line, server: null }, yes, served)).commit).toBe(TIP);
   });
 
-  it('is written for the workflow, and a call of another shape fails with its reason', async () => {
+  it('is refused while the server runs another commit than the branch’s tip', async () => {
+    const plan = await planOf(line, yes, () => Promise.resolve(OTHER));
+    expect(plan.refused).toBe(true);
+    expect(plan.said).toBe(
+      'refused: ridge serves abc000000 and deploy/ridge is at 1cabb1147: its deploy is under way or did not end green; publish at a new commit once it is green',
+    );
+  });
+
+  it('is refused where the server’s page does not say its commit', async () => {
+    const plan = await planOf(line, yes, no);
+    expect(plan.refused).toBe(true);
+    expect(plan.said).toBe(
+      `refused: ridge's page did not say which commit it runs: publish again once ${SERVER}/index.html answers`,
+    );
+  });
+
+  it('is written for the workflow, and a refusal or a call of another shape fails with its reason', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'credo-quick-plan-'));
-    await writeFile(join(dir, 'list'), 'review - - ridge quick\n');
+    await writeFile(join(dir, 'list'), `review - ${SERVER} ridge quick\n`);
     const lines: string[] = [];
     let outputs = '';
     const io = {
       out: (text: string) => void lines.push(text),
       outputs: (text: string) => Promise.resolve(void (outputs += text)),
       onGitHub: yes,
+      served: yes,
     };
     expect(await planCommand(['review', join(dir, 'list')], io)).toBe(0);
-    expect(outputs).toBe('check=quick\nenv=ridge\n');
+    expect(outputs).toBe(`check=quick\nenv=ridge\nserver_commit=${TIP}\n`);
+    outputs = '';
+    expect(await planCommand(['review', join(dir, 'list')], { ...io, served: no })).toBe(1);
+    expect(lines.at(-1)).toMatch(/^refused: /);
+    expect(outputs).toBe('');
     for (const args of [[], ['review'], ['review', 'a', 'b'], ['live', join(dir, 'list')]])
       expect(await planCommand(args, io)).toBe(1);
     expect(lines.at(-1)).toBe('error: no channel live is listed');
     await rm(dir, { recursive: true });
+  });
+});
+
+describe('the commit the server’s page names', () => {
+  const answer = (commit: string | null, ok = true) => ({
+    ok,
+    headers: new Headers(commit === null ? {} : { 'x-amz-meta-commit': commit }),
+  });
+
+  it('is read from its index.html, at once where it is there', async () => {
+    const asked: string[] = [];
+    const get = (url: string) => (asked.push(url), Promise.resolve(answer(TIP)));
+    expect(await servedCommit(SERVER, get, no)).toBe(TIP);
+    expect(asked).toEqual([`${SERVER}/index.html`]);
+  });
+
+  it('is asked three times, then null: no answer, a refusal, no header or a short one', async () => {
+    for (const get of [
+      () => Promise.reject(new Error('gone')),
+      () => Promise.resolve(answer(TIP, false)),
+      () => Promise.resolve(answer(null)),
+      () => Promise.resolve(answer('1cabb1147')),
+    ]) {
+      let asked = 0;
+      let paused = 0;
+      const commit = await servedCommit(
+        SERVER,
+        () => (asked++, get()),
+        () => Promise.resolve(paused++),
+      );
+      expect([commit, asked, paused]).toEqual([null, 3, 2]);
+    }
+  });
+
+  it('is taken from a later try', async () => {
+    const answers = [answer(null), answer(TIP)];
+    const get = () => Promise.resolve(answers.shift() as ReturnType<typeof answer>);
+    expect(await servedCommit(SERVER, get, () => Promise.resolve())).toBe(TIP);
+  });
+});
+
+describe('the forms of the screens and the server', () => {
+  const same = { customer: ['a'], order: ['a', 'b'], request: ['a'] };
+
+  it('are read from the kinds of records, versions in their order', () => {
+    expect(formsOf(KINDS).order.at(-1)).toBe(KINDS.order.forms.at(-1)?.version);
+  });
+
+  it('are in step where every kind’s newest is the same, whatever came before', () => {
+    expect(formsApart(same, { ...same, order: ['b'] })).toBeNull();
+  });
+
+  it.each([
+    ['newer', { ...same, order: ['a', 'b', 'c'] }, same, ['order']],
+    ['newer', { ...same, round: ['a'] }, same, ['round']],
+    ['older', same, { ...same, order: ['a', 'b', 'c'] }, ['order']],
+    ['older', same, { ...same, round: ['a'] }, ['round']],
+    ['apart', { ...same, order: ['a', 'x'] }, { ...same, order: ['a', 'y'] }, ['order']],
+    [
+      'apart',
+      { ...same, order: ['a', 'b', 'c'] },
+      { ...same, request: ['a', 'c'] },
+      ['order', 'request'],
+    ],
+  ] as const)('are told as %s', (way, ours, theirs, kinds) => {
+    expect(formsApart(ours, theirs)).toEqual({ way, kinds });
+  });
+
+  it('are refused in one sentence that says what to do', () => {
+    const said = (way: 'newer' | 'older' | 'apart') =>
+      formsRefusal({ way, kinds: ['order', 'request'] }, 'fjord', TIP);
+    expect(said('newer')).toBe(
+      "refused: the screens hold newer forms of order, request than fjord's server (1cabb1147): deploy the server first",
+    );
+    expect(said('older')).toBe(
+      "refused: the screens hold older forms of order, request than fjord's server (1cabb1147): publish a commit that holds 1cabb1147",
+    );
+    expect(said('apart')).toBe(
+      "refused: the screens and fjord's server (1cabb1147) hold forms of order, request that do not know each other: publish a commit that holds 1cabb1147",
+    );
+  });
+});
+
+describe('in step', () => {
+  const trees = Object.fromEntries(SERVER_CODE.map((path) => [path, 't']));
+  async function run(
+    given: Partial<Parameters<typeof inStepCommand>[1]> = {},
+    args = ['../older', TIP],
+  ) {
+    const lines: string[] = [];
+    const status = await inStepCommand(args, {
+      out: (text) => void lines.push(text),
+      env: 'fjord',
+      ours: { order: ['a'] },
+      theirs: () => Promise.resolve({ order: ['a'] }),
+      head: yes,
+      trees: () => Promise.resolve(trees),
+      ...given,
+    });
+    return { status, lines };
+  }
+
+  it('says the server code is the same, and ends green', async () => {
+    expect(await run()).toEqual({
+      status: 0,
+      lines: ['server: fjord runs 1cabb1147, the same server code'],
+    });
+  });
+
+  it('names the folders of other server code, which alone is no red', async () => {
+    const held = { ...trees, 'bff/src': 'u', 'services/c-storage': 'u' };
+    expect(
+      await run({ trees: (checkout) => Promise.resolve(checkout === null ? trees : held) }),
+    ).toEqual({
+      status: 0,
+      lines: [
+        'server: fjord runs 1cabb1147, other server code (bff/src, services/c-storage): what is new there answers only once it is deployed',
+      ],
+    });
+  });
+
+  it('is red where a save would be refused for its form', async () => {
+    const { status, lines } = await run({ ours: { order: ['a', 'b'] } });
+    expect(status).toBe(1);
+    expect(lines.at(-1)).toBe(
+      "refused: the screens hold newer forms of order than fjord's server (1cabb1147): deploy the server first",
+    );
+  });
+
+  it('is refused where the older checkout is at another commit than the server’s', async () => {
+    expect(await run({ head: () => Promise.resolve(OTHER) })).toEqual({
+      status: 1,
+      lines: ["error: the older checkout is at abc000000, not at the server's 1cabb1147"],
+    });
+  });
+
+  it('fails on a call of another shape', async () => {
+    for (const [given, args] of [
+      [{}, []],
+      [{}, ['../older']],
+      [{}, ['../older', '']],
+      [{}, ['../older', TIP, 'x']],
+      [{ env: undefined }, ['../older', TIP]],
+    ] as const) {
+      const { status, lines } = await run(given, [...args]);
+      expect(status).toBe(1);
+      expect(lines[0]).toContain('usage: SERVER_ENV');
+    }
   });
 });
 
