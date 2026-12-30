@@ -40,6 +40,7 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
   setPassword: { routes: ['PUT /employees/:id/password'], right: 'root' },
   setEmail: { routes: ['PUT /employees/:id/email'], right: 'root' },
   issueQr: { routes: ['POST /employees/:id/qr'], right: 'root' },
+  issueOwnQr: { routes: ['POST /auth/qr'], right: 'root' },
   issueInvite: { routes: ['POST /employees/:id/invite'], right: 'root' },
   personPasskeys: { routes: ['GET /employees/:id/passkeys'], right: 'root' },
   removePersonPasskeys: { routes: ['DELETE /employees/:id/passkeys'], right: 'root' },

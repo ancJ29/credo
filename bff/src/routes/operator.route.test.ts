@@ -505,6 +505,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│   └── -options (POST)',
         '├── /api/auth/passkeys (GET, HEAD)',
         '│   └── /:id (DELETE, PUT)',
+        '├── /api/auth/qr (POST)',
         '├── /api/operator/passkey/options (POST)',
         '├── /api/operator/passkey/sign-in (POST)',
         '├── /api/operator/passkeys (GET, HEAD, POST)',

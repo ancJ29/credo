@@ -30,7 +30,8 @@ export type StoredSignInEmail = z.infer<typeof storedSignInEmailSchema>;
  * `invite` marks the owner's invitation, the same record with a longer life: true, or absent. An invitation
  * also keeps the sign-in record's `generation` as it was made and opens only while the record holds the
  * same one, so a new password, a lock or removed passkeys close it (a new code does not: the record is the person's, not the code's); one with none opens nothing.
- * A QR code's record has neither mark and no generation. */
+ * A QR code the root makes for a person has neither mark and no generation. The root's own code, kept under the company's id, has no mark and
+ * keeps her record's `generation`, which closes it as it closes an invitation. */
 export const storedSignInQrSchema = z.strictObject({
   hash: z.string().regex(/^[0-9a-f]{64}$/),
   expiresAt: z.number(),
@@ -76,6 +77,18 @@ export const issueQrReplySchema = z.strictObject({
 });
 export type IssueQrReply = z.infer<typeof issueQrReplySchema>;
 
+/** The current password as a call asks for it. */
+const currentPasswordSchema = z.string().min(1).max(1024);
+
+/** The root asking for a QR code of their own: the current password, read as one's own password's change reads it. */
+export const issueOwnQrRequestSchema = z.strictObject({
+  current: currentPasswordSchema,
+});
+export type IssueOwnQrRequest = z.infer<typeof issueOwnQrRequestSchema>;
+
+/** The `details` of the 403 of the root's own QR code while the company's QR sign-in is off, which tells it apart from a wrong password's. */
+export const OWN_QR_OFF = 'qr-off';
+
 /** What the door may know before anyone signs in: which of the company's four sign-in methods are on,
  * and nothing else of its setup. A key an older BFF does not send reads as on, the door as it was. */
 export const signInMethodsReplySchema = z.strictObject({
@@ -94,7 +107,7 @@ export type SignInQrRequest = z.infer<typeof signInQrRequestSchema>;
 
 /** One's own password: the current one first, then a new one under the same rule as every password. */
 export const changeOwnPasswordRequestSchema = z.strictObject({
-  current: z.string().min(1).max(1024),
+  current: currentPasswordSchema,
   password: z.string().refine(passwordIsValid, 'a password'),
 });
 export type ChangeOwnPasswordRequest = z.infer<typeof changeOwnPasswordRequestSchema>;
@@ -140,6 +153,8 @@ export const signInRoutes = {
   methods: '/api/auth/methods',
   /** One's own password: changed (PUT) with the current one, and read (GET) as whether it is held and since when. */
   password: '/api/auth/password',
+  /** The root's own QR code (POST), the current password asked: it signs in the root's own account. */
+  ownQr: '/api/auth/qr',
   email: (id: string) => `${ROUTES.employees}/${id}/email`,
   issueQr: (id: string) => `${ROUTES.employees}/${id}/qr`,
   /** The owner's invitation to a person (POST): the same record as the QR code's, three days long. */

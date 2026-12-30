@@ -1,4 +1,4 @@
-import { type Employee, QR_MINUTES } from '@credo/shared';
+import { type Employee, type IssueQrReply, QR_MINUTES } from '@credo/shared';
 import { Box, Stack, Text } from '@mantine/core';
 import { IconInfoCircle, IconPhoto, IconQrcode } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
@@ -43,7 +43,17 @@ function pngOf(svg: SVGSVGElement): Promise<Blob> {
   });
 }
 
-/** A QR code for one sign-in on a phone, in a dialog: issued when it opens, with a button to copy it as a picture, a line of how long it holds and a button to copy its address; the time is up when the service's time is, said in the same line; a new code, which cancels the last, is asked for first while one is live and made at once when it has expired, drawn faded. The code and its address are held in this state alone. */
+/** A code issued, as the window shows it: the whole address, when it stops signing in, and whether it took a live one's place. */
+export type ShownCode = { link: string; endsAt: number; replaced?: true };
+
+/** The server's answer as the window shows it. */
+export const shownCode = (reply: IssueQrReply): ShownCode => ({
+  link: new URL(reply.link, window.location.origin).href,
+  endsAt: reply.expiresAt,
+  replaced: reply.replaced,
+});
+
+/** A QR code for one sign-in on a phone, in a dialog: issued when it opens, and drawn by `QrWindow`. The code and its address are held in this state alone. */
 export function QrDialog({
   page,
   person,
@@ -58,18 +68,44 @@ export function QrDialog({
   // it is kept nowhere once the dialog leaves.
   const qr = useLoad(
     ['person-qr', person.id],
-    async () => {
-      const reply = await page.api.issueQr(person.id);
-      return {
-        link: new URL(reply.link, window.location.origin).href,
-        endsAt: reply.expiresAt,
-        replaced: reply.replaced,
-      };
-    },
+    async () => shownCode(await page.api.issueQr(person.id)),
     page,
     { fresh: true },
   );
-  const issued = qr.data;
+  return (
+    <QrWindow
+      sheet
+      subject={personLine(person)}
+      issued={qr.data}
+      loading={qr.status === 'loading'}
+      problem={qr.status === 'failed' ? t('person.qrFailed') : undefined}
+      again={qr.reload}
+      onClose={onClose}
+    />
+  );
+}
+
+/** The window of a code once asked for: the code, a button to copy it as a picture, a line of how long it holds (and `note` under it) and a button to copy its address; the time is up when the service's time is, said in the same line; a new code, which cancels the last, is asked for first while one is live and made at once when it has expired, drawn faded. */
+export function QrWindow({
+  sheet,
+  subject,
+  note,
+  issued,
+  loading,
+  problem,
+  again: askAnew,
+  onClose,
+}: {
+  sheet?: boolean;
+  subject: string;
+  note?: string;
+  issued: ShownCode | null;
+  loading: boolean;
+  problem?: string;
+  again: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   // The picture copy: copied for a moment, or refused by the browser.
   const [picture, setPicture] = useState<'copied' | 'refused' | null>(null);
@@ -104,17 +140,17 @@ export function QrDialog({
   const live = issued !== null && !expired;
   const again = () => {
     setAsking(false);
-    qr.reload();
+    askAnew();
   };
 
   return (
     <Dialog
       opened
       onClose={onClose}
-      sheet
+      sheet={sheet}
       title={t('person.qrTitle')}
-      subject={personLine(person)}
-      problem={qr.status === 'failed' ? t('person.qrFailed') : undefined}
+      subject={subject}
+      problem={problem}
       acts={
         asking
           ? {
@@ -126,7 +162,7 @@ export function QrDialog({
     >
       <Stack align="center">
         {issued === null ? (
-          qr.status === 'loading' && <PageState state="loading" />
+          loading && <PageState state="loading" />
         ) : (
           <>
             {issued.replaced && (
@@ -148,6 +184,7 @@ export function QrDialog({
             <NoteBlock icon={<IconInfoCircle size={ICON_SIZES.button} />}>
               {expired ? t('person.qrExpired') : t('person.qrOnce', { minutes: QR_MINUTES })}
             </NoteBlock>
+            {note !== undefined && !expired && <Text ta="center">{note}</Text>}
             <CopyText
               value={issued.link}
               label={t('operator.copyLink')}
@@ -162,7 +199,7 @@ export function QrDialog({
             meaning="quiet"
             icon={<IconQrcode size={ICON_SIZES.button} />}
             onClick={live ? () => setAsking(true) : again}
-            busy={qr.status === 'loading'}
+            busy={loading}
           >
             {t('person.qrNewConfirm')}
           </ActionButton>

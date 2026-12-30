@@ -1044,6 +1044,7 @@ describe('the fake Api', () => {
         'setPassword',
         'setEmail',
         'issueQr',
+        'issueOwnQr',
         'issueInvite',
         'signInQr',
         'signInMethods',
@@ -7665,6 +7666,62 @@ describe('the fake Api’s company whose owner is its first person', () => {
     expect(await status(off.issueQr(bao.id))).toBe(403);
     expect(await status(off.issueInvite(bao.id))).toBe(403);
     expect(await status(off.signInQr(bao.id, DEMO_QR_SECRET))).toBe(401);
+  });
+
+  it('the root’s own QR code signs in once as her, a new code or password closing the last, and none while the switch is off', async () => {
+    const api = owned();
+    await api.signIn('root', 'pw');
+    const own = async () => {
+      const issued = await api.issueOwnQr('pw');
+      if (issued.kind !== 'issued') throw new Error(issued.kind);
+      const [id = '', secret = ''] = issued.reply.link.split('qr=')[1].split('.');
+      return { id, secret, replaced: issued.reply.replaced };
+    };
+
+    const first = await own();
+    const second = await own();
+    expect([first.replaced, second.replaced]).toEqual([undefined, true]);
+    expect(await status(api.signInQr(first.id, first.secret))).toBe(401);
+    expect((await api.signInQr(second.id, second.secret)).user).toMatchObject({
+      name: HER,
+      root: true,
+    });
+    expect(await status(api.signInQr(second.id, second.secret))).toBe(401);
+    expect((await api.ownActs()).lines.map((line) => line.action)).toContain('employee.qr');
+
+    const open = await own();
+    await api.changePassword('pw', 'New-password-2@');
+    expect(await status(api.signInQr(open.id, open.secret))).toBe(401);
+
+    expect(await status(api.issueOwnQr(''))).toBe(400);
+    const cued = fake('issueOwnQr:403', BOTH);
+    expect(await cued.issueOwnQr('pw')).toEqual({ kind: 'wrong' });
+  });
+
+  it('a passkey the root removes closes the code of their own still on a screen', async () => {
+    const api = fake('', BOTH);
+    await api.ownPasskeyAdd({ token: 'fake.token', response: CREDENTIAL });
+    const [key] = await api.ownPasskeys();
+    const issued = await api.issueOwnQr('pw');
+    if (issued.kind !== 'issued') throw new Error(issued.kind);
+    const [id = '', secret = ''] = issued.reply.link.split('qr=')[1].split('.');
+
+    await api.ownPasskeyRemove(key.id);
+
+    expect(await status(api.signInQr(id, secret))).toBe(401);
+  });
+
+  it('a root with no person has a code of their own too, which the switch turned off closes', async () => {
+    const api = fake('', BOTH);
+    const issued = await api.issueOwnQr('pw');
+    if (issued.kind !== 'issued') throw new Error(issued.kind);
+    const [id = '', secret = ''] = issued.reply.link.split('qr=')[1].split('.');
+    await operatorSets(api, { qr: false });
+
+    expect(await status(api.issueOwnQr('pw'))).toBe(403);
+    expect(await status(api.signInQr(id, secret))).toBe(401);
+    await operatorSets(api, { qr: true });
+    expect((await api.signInQr(id, secret)).user.root).toBe(true);
   });
 
   it('SECURITY: refuses her lock, delete, password, QR code, invitation and passkeys, 403, to herself too', async () => {

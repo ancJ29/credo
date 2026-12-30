@@ -15,9 +15,10 @@ import {
   IconId,
   IconKey,
   IconLogin,
+  IconQrcode,
   IconUser,
 } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ActList } from '../../components/atoms/ActList';
@@ -42,6 +43,7 @@ import { recordAddress } from '../../parts/recordPages';
 import { type PageProps, useLoad } from '../../page';
 import { useWide } from '../../useWide';
 import { DetailColumns, FieldPair } from '../../parts/DetailCards';
+import { OwnQrDialog } from '../../parts/OwnQrDialog';
 import { PageShell } from '../../parts/PageShell';
 import {
   hasRecord,
@@ -107,6 +109,7 @@ export function ProfilePage({
     { enabled: methods !== null && passkeysOn },
   );
   const rowsOf = useRows(page.today());
+  const [qrOpen, setQrOpen] = useState(false);
   const people = copy.data?.people ?? [];
   const nameOf = (id: string) => people.find((doc) => doc.employee.id === id)?.employee ?? null;
 
@@ -148,6 +151,18 @@ export function ProfilePage({
             label: t('user.passkey'),
             icon: <IconFingerprint size={ICON_SIZES.button} />,
             onClick: () => void navigate('/passkeys'),
+            tight: true,
+          },
+        ]
+      : []),
+    // The root's own sign-in code, where the company has the QR switch on: it asks for the password.
+    ...(user.root && fields?.qr && password.data?.held !== false
+      ? [
+          {
+            key: 'qr',
+            label: t('user.qr'),
+            icon: <IconQrcode size={ICON_SIZES.button} />,
+            onClick: () => setQrOpen(true),
             tight: true,
           },
         ]
@@ -362,6 +377,7 @@ export function ProfilePage({
           side={recentCard}
         />
       )}
+      {qrOpen && <OwnQrDialog page={page} name={name} onClose={() => setQrOpen(false)} />}
     </PageShell>
   );
 }

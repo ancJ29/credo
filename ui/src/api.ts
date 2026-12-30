@@ -122,6 +122,7 @@ import {
   orderRoutes,
   type IssueQrReply,
   issueQrReplySchema,
+  OWN_QR_OFF,
   type JoinOptionsReply,
   joinOptionsReplySchema,
   type JoinRequest,
@@ -349,6 +350,10 @@ export type ChangePasswordResult =
   | { kind: 'changed'; session: SessionReply }
   | { kind: 'wrong' }
   | { kind: 'wait'; seconds: number };
+
+/** One's own QR code issued, the current password wrong, or too many wrong tries. */
+export type OwnQrResult =
+  { kind: 'issued'; reply: IssueQrReply } | { kind: 'wrong' } | { kind: 'wait'; seconds: number };
 
 /** A photo saved, or the version moved: a conflict carries the photo as it is now, when the answer held one the shared schema reads. */
 export type SavePhotoResult =
@@ -2112,6 +2117,22 @@ export function createApi({
       const response = await send('POST', signInRoutes.issueQr(id));
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, issueQrReplySchema);
+    },
+
+    /** The root's own QR code, the current password asked. A 403 is a wrong password, but the one
+     * marked as the company's QR sign-in being off, which fails as any refusal does. */
+    async issueOwnQr(current: string): Promise<OwnQrResult> {
+      const response = await send('POST', signInRoutes.ownQr, { current });
+      if (response.status === 403 && (await detailOf(response.clone())) !== OWN_QR_OFF) {
+        return { kind: 'wrong' };
+      }
+      if (response.status === 429) {
+        const seconds = await waitOf(response);
+        if (seconds === null) throw new ApiError(429);
+        return { kind: 'wait', seconds };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'issued', reply: await read(response, issueQrReplySchema) };
     },
 
     /** The root's: the invitation to a person, a message's link that signs them in once for three days,

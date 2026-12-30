@@ -1,0 +1,25 @@
+info:
+  name: My QR code
+  type: http
+  seq: 17
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/qr"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "current": "{{rootPassword}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The root's own QR code (200), signed in as the root: its link signs in the root's own account on another device, once, for fifteen minutes. A wrong password is a 403, counted with the sign-in's wrong tries; anyone but the root is a 403; with the company's QR sign-in off it is a 403 whose `details` is `qr-off`.

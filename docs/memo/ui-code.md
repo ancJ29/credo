@@ -25,7 +25,7 @@ Drawn from [`main.tsx`](../../ui/src/main.tsx), [`App.tsx`](../../ui/src/App.tsx
 | --- | --- | --- |
 | `ui/src/pages/client/` | A screen the client app mounts at a path, with the tests that walk it | `ui/src/pages/client/ListPage.tsx`'s `ListPage` |
 | `ui/src/pages/operator/` | A screen the operator console mounts at a path | `ui/src/pages/operator/ClientsPage.tsx`'s `ClientsPage` |
-| `ui/src/pages/`, loose | A screen drawn by both apps or by `App` before either (`MorePage.tsx`, `SignUpPage.tsx`), a door's frame both apps reach (`SignInFrame`) and the doors' wait words (`waitWords.ts`) | `ui/src/pages/MorePage.tsx`'s `MorePage` |
+| `ui/src/pages/`, loose | A screen drawn by both apps or by `App` before either (`MorePage.tsx`, `SignUpPage.tsx`) and a door's frame both apps reach (`SignInFrame`) | `ui/src/pages/MorePage.tsx`'s `MorePage` |
 | `ui/src/frame/` | What a screen is drawn inside: the shell and menu, the providers, the boot, the loading state, the crash page | `ui/src/frame/Shell.tsx`'s `Shell` |
 | `ui/src/parts/` | A piece a screen is built from that no route mounts: a form, a table, a panel | `ui/src/parts/PageShell.tsx`'s `PageShell` |
 | `ui/src/components/` (three levels) | The design system's pieces: `atoms/`, `molecules/`, `organisms/`, each with a gallery entry | `ui/src/components/atoms/StatusBadge.tsx`'s `StatusBadge` |

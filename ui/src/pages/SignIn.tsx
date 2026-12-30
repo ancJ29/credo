@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { Brand } from '../brand';
 import { LANGUAGE_NAMES } from '../i18n';
 import { ICON_SIZES } from '../design-system/tokens';
-import { waitWords } from './waitWords';
+import { waitWords } from '../waitWords';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DoorButton } from '../components/atoms/DoorButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';

@@ -29,6 +29,48 @@ import {
 import { type Deps, idOf } from './request';
 import { answered, endSessionsOf, mustClaim, unchanged } from './staff';
 
+/** A one-time sign-in written for `id`: 32 random bytes of which only the hash is kept, in the one record
+ * under that id, replacing the last over the tag it was read at (a QR code and an invitation replace each
+ * other: one live secret at most). `generation`, where given, is the sign-in record's as it is now, which the
+ * secret opens only while the record holds; `current` reads that record's. The secret is in the answer's link
+ * and nowhere else: never in an entry, never in an error. */
+export async function writeOneTime(
+  request: FastifyRequest,
+  {
+    id,
+    now,
+    invite,
+    generation,
+    current,
+  }: {
+    id: string;
+    now: () => number;
+    invite: boolean;
+    generation?: string;
+    current: () => Promise<string>;
+  },
+) {
+  const secret = randomBytes(32).toString('base64url');
+  const expiresAt = now() + (invite ? INVITE_DAYS * DAY_MS : QR_MINUTES * 60_000);
+  const record = {
+    hash: await sha256Hex(secret),
+    expiresAt,
+    ...(invite ? { invite: true as const } : {}),
+    ...(generation === undefined ? {} : { generation }),
+  };
+  const was = await replaceQr(request.storage, id, record);
+  // Whether the one written over could still have signed them in: not spent (its record would be
+  // gone), not past its time, and one that keeps a generation not closed by an act since (an
+  // invitation with none opens nothing).
+  const replaced =
+    was !== null &&
+    was.expiresAt > now() &&
+    ((!was.invite && was.generation === undefined) || was.generation === (await current()));
+  const code = clientCodeSchema.parse(request.headers[CLIENT_HEADER]);
+  const link = invite ? inviteLink(code, id, secret) : qrLink(code, id, secret);
+  return { link, expiresAt, ...(replaced ? { replaced: true as const } : {}) };
+}
+
 /** How a person signs in besides a password: an email, and a QR code. */
 export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
   /** An email given, changed or taken back: the root's alone, and only while the company has the
@@ -71,9 +113,7 @@ export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, '
   );
 
   /** A one-time sign-in for one person, the root's alone and only while the company has the QR switch
-   * on: 32 random bytes of which only the hash is kept, in the person's one record, replacing the last
-   * over the tag it was read at (a QR code and an invitation replace each other: one live secret at
-   * most). The secret is in the answer's link and nowhere else: never in the entry, never in an error. */
+   * on; `writeOneTime` makes it. */
   async function issueOneTime(request: FastifyRequest, invite: boolean) {
     const entry = entryOf(request);
     const id = idOf(request);
@@ -82,33 +122,20 @@ export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, '
     if (!staffConfig((await readSetup(request.storage)).setup).fields.qr) {
       throw forbidden();
     }
-    const secret = randomBytes(32).toString('base64url');
-    const expiresAt = now() + (invite ? INVITE_DAYS * DAY_MS : QR_MINUTES * 60_000);
-    const hash = await sha256Hex(secret);
     // An invitation keeps the sign-in record's generation as it is now, so any act that mints a new one
     // (a password, a lock, passkeys removed) closes it; a change of code does not. A person with no
     // record yet holds the empty one's generation, which the first password or press changes.
-    const record = invite
-      ? {
-          hash,
-          expiresAt,
-          invite: true as const,
-          generation: (await readPersonSignIn(request.storage, id)).user.generation,
-        }
-      : { hash, expiresAt };
-    const was = await replaceQr(request.storage, id, record);
-    // Whether the one written over could still have signed them in: not spent (its record would be
-    // gone), not past its time, and an invitation not closed by an act since.
-    const replaced =
-      was !== null &&
-      was.expiresAt > now() &&
-      (!was.invite ||
-        was.generation === (await readPersonSignIn(request.storage, id)).user.generation);
+    const generation = async () => (await readPersonSignIn(request.storage, id)).user.generation;
+    const { link, ...issued } = await writeOneTime(request, {
+      id,
+      now,
+      invite,
+      ...(invite ? { generation: await generation() } : {}),
+      current: generation,
+    });
     // The act alone: neither the secret nor its hash is in the memo.
     entry.saved(null, null);
-    const code = clientCodeSchema.parse(request.headers[CLIENT_HEADER]);
-    const link = invite ? inviteLink(code, id, secret) : qrLink(code, id, secret);
-    return { link, expiresAt, ...(replaced ? { replaced: true as const } : {}) };
+    return { link, ...issued };
   }
 
   app.post(

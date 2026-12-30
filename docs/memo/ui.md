@@ -252,7 +252,7 @@ language switch and sign-out are siblings of the page body, so the person can na
   accepts the connection and never answers ends in the unavailable screen, whose retry re-boots.
 - _And a sign-in that fails on the network loses what was typed._ A 401 keeps the form and says
   `refused`, and a 429 keeps it too and says how long to wait (`ui/src/ClientApp.tsx`'s `submit`,
-  through `ui/src/pages/waitWords.ts`); **any other failure replaces the whole app with the
+  through `ui/src/waitWords.ts`); **any other failure replaces the whole app with the
   unavailable screen**, and its retry re-boots, so the typed name and password are gone. The same
   happens to a QR landing whose sign-in fails for any reason but a 401. A passkey sign-in has its
   own outcomes (`notGiven`, `passkeyRefused`) before the unavailable screen. _The scan page keeps

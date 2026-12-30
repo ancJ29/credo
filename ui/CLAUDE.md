@@ -39,7 +39,7 @@ a directory of your own making is not on this list and is not a directory (vites
   `MorePage`, routed by `ui/src/ClientApp.tsx` and `ui/src/OperatorApp.tsx` alike; `ui/src/pages/SignUpPage.tsx`'s
   `SignUpPage`, drawn by `App` at `/sign-up`). A screen's own frame that both apps reach lives beside that
   screen, not in `frame/` (`ui/src/pages/SignIn.tsx`'s `SignInFrame`; `SignIn` itself is the client's alone and is
-  drawn outside any route), and the wait words of the doors and the own-password page are `ui/src/pages/waitWords.ts`.
+  drawn outside any route).
 - **`frame/`**: the frame a screen is drawn inside: the shell, the providers, the boot, the load
   state (`ui/src/frame/Shell.tsx`'s `Shell`, `ui/src/frame/Loaded.tsx`'s `Loaded`).
 - **`parts/`**: a piece a screen is built from that knows a record, a server call or a screen's own
