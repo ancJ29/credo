@@ -1,9 +1,8 @@
 import {
-  awaitsOffice,
   awaitsOutside,
+  type OfferedAct,
   CARRIER_CODE_MAX,
   CARRIER_MAX,
-  mayGoOutside,
   type OrderDoc,
   type Outside,
   type SavedOrder,
@@ -340,17 +339,16 @@ export function useOutside(
     counter: presses.may({ press: 'outside', how: 'counter' }, doc?.record),
     carrier: presses.may({ press: 'outside', how: 'carrier' }, doc?.record),
   };
-  const offered =
-    (ways.counter || ways.carrier) && doc !== null && mayGoOutside(doc.record) ? doc : null;
+  const acts = doc ? presses.acts(doc.record) : new Set<OfferedAct>();
+  const offered = acts.has('counter') || acts.has('carrier') ? doc : null;
   // the order while it waits for its carrier's delivery, with what it was sent with
   const sent =
     doc !== null && awaitsOutside(doc.record) && doc.record.outside?.how === 'carrier'
       ? { doc, outside: doc.record.outside }
       : null;
-  const awaiting = sent && presses.may({ press: 'outsideDone' }) ? sent : null;
+  const awaiting = sent && acts.has('carrierDelivered') ? sent : null;
   // who the list of the note's "delivered" names marks a waiting note delivered, in its driver's place
-  const byOffice =
-    doc !== null && awaitsOffice(doc.record) && presses.may({ press: 'delivered' }) ? doc : null;
+  const byOffice = acts.has('officeDelivered') ? doc : null;
   const mendable =
     sent && presses.may({ press: 'outside', how: 'carrier' }, sent.doc.record) ? sent : null;
   const read = ({ v, record: { outside } }: OrderDoc) => ({

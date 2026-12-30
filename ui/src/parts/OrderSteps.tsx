@@ -1,7 +1,5 @@
 import {
-  FLOW_KINDS,
   type Language,
-  mayReopen,
   newFiledId,
   orderDayOf,
   type OrderDoc,
@@ -145,11 +143,11 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
   };
 }
 /** A new order, before it has an id: where the confirm of "Lưu" starts from. */
-const NEW_DRAFT = { id: '', state: 'draft' };
+const NEW_DRAFT = { id: '', state: 'draft' as const, request: null };
 
 /** Whether this person may confirm a draft (`usePresses`), the order page's main press on one. The page and a new order's "Lưu" read it alike. */
 export function useConfirmsAlone(page: PageProps): boolean {
-  return usePresses(page).may({ press: 'confirm' }, NEW_DRAFT);
+  return usePresses(page).acts(NEW_DRAFT).has('confirm');
 }
 
 export type Steps = ReturnType<typeof useSteps>;
@@ -162,7 +160,7 @@ export function useReopenAct(
   const { t } = useTranslation();
   const actOf = usePressActs(page);
   const presses = usePresses(page);
-  if (doc === null || !presses.may({ press: 'reopen' }) || !mayReopen(doc.record)) return undefined;
+  if (doc === null || !presses.acts(doc.record).has('reopen')) return undefined;
   return {
     word: actOf('order', 'reopen') ?? t('flow.button.order.reopen'),
     // A way back wears the arrow back, never the draft's pencil: the pencil is "Sửa đơn".
@@ -247,10 +245,8 @@ export function OrderStatusRow({
   const confirmAct = actOf('order', 'confirm');
   const giveAct = useGiveAct(page);
   const confirmColour = colourOf('order', 'confirm');
-  const gives =
-    presses.may({ press: confirming ? 'confirm' : 'send' }, order) &&
-    (confirming ||
-      (order.state === 'confirmed' && order.request === null && order.outside === undefined));
+  const offered = presses.acts(order);
+  const gives = offered.has('confirm') || offered.has('give');
   // the confirm of a draft says the act the company named for it, a first give the line's word for it; the rest are credo's words
   const giveLabel = confirming
     ? (confirmAct ?? t('orders.confirmAlone'))
@@ -279,7 +275,7 @@ export function OrderStatusRow({
       ]
     : [];
   // a confirmed order whose goods have not left goes back to draft, before the take-away
-  const reopens = presses.may({ press: 'reopen' }) && mayReopen(order);
+  const reopens = offered.has('reopen');
   const reopenAct = actOf('order', 'reopen');
   const reopenWord = reopenAct ?? t('flow.button.order.reopen');
   if (outside?.go) {
@@ -320,17 +316,10 @@ export function OrderStatusRow({
       onPress: lone.onClick,
     });
   }
-  const mayCancel = presses.may({ press: 'cancel' });
   // a rest already cancelled leaves the order done: nothing is left to cancel
-  const takeRest =
-    mayCancel &&
-    resting &&
-    order.state === 'confirmed' &&
-    order.request === null &&
-    order.returning !== true;
-  // the engine's cancel is drawn only where it can be pressed: never on an order already delivered or cancelled
-  const takeOrder =
-    mayCancel && !resting && FLOW_KINDS.order.buttons.cancel.from.includes(order.state);
+  const takeRest = offered.has('cancelRest');
+  // the cancel is drawn only where it can be pressed: never on an order already delivered or cancelled
+  const takeOrder = offered.has('cancel');
   const takeWord = takeRest ? t('orders.cancelRest') : (cancelAct ?? t('orders.cancelOrder'));
   const take: RowTake | undefined =
     takeRest || takeOrder

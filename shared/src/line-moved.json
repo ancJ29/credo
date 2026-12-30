@@ -1655,5 +1655,57 @@
       ],
       ["driver: ", "driver: >Đã gửi"]
     ]
+  },
+  "no cancel while the rest of a part delivered is out": {
+    "demo / a part delivered / 07": [
+      ["owner: >Đã xác nhận, cancel | >Đã gửi, cancel", "owner: >Đã xác nhận | >Đã gửi, cancel"],
+      [
+        "Văn phòng: >Đã xác nhận, cancel | >Đã gửi, cancel",
+        "Văn phòng: >Đã xác nhận | >Đã gửi, cancel"
+      ]
+    ],
+    "demo / a part delivered / 08": [
+      ["owner: cancel | >Đang chờ giao, cancel", "owner:  | >Đang chờ giao, cancel"],
+      ["Văn phòng: cancel | >Đang chờ giao, cancel", "Văn phòng:  | >Đang chờ giao, cancel"]
+    ],
+    "cloth / a part delivered / 06": [
+      [
+        "owner: office delivered, cancel | >Đang giao, cancel",
+        "owner: office delivered | >Đang giao, cancel"
+      ],
+      [
+        "Nhân viên: office delivered, cancel | >Đang giao, cancel",
+        "Nhân viên: office delivered | >Đang giao, cancel"
+      ]
+    ],
+    "cloth / a part delivered / 07": [
+      [
+        "owner: office delivered, cancel | >Nháp, cancel",
+        "owner: office delivered | >Nháp, cancel"
+      ],
+      [
+        "Nhân viên: office delivered, cancel | >Nháp, cancel",
+        "Nhân viên: office delivered | >Nháp, cancel"
+      ]
+    ],
+    "flowers / a part delivered / 06": [
+      [
+        "owner: >Chờ cắm hoa, cancel | >Đang giao, cancel",
+        "owner: >Chờ cắm hoa | >Đang giao, cancel"
+      ],
+      ["Nhân viên: >Chờ cắm hoa, cancel | cancel", "Nhân viên: >Chờ cắm hoa | cancel"]
+    ],
+    "flowers / a part delivered / 07": [
+      ["owner: cancel | >Chờ lấy hàng, cancel", "owner:  | >Chờ lấy hàng, cancel"],
+      ["Nhân viên: cancel | cancel", "Nhân viên:  | cancel"]
+    ],
+    "hardware / a part delivered / 06": [
+      ["owner: >Chờ kho, cancel | >Đang giao, cancel", "owner: >Chờ kho | >Đang giao, cancel"],
+      ["Kinh doanh: >Chờ kho, cancel | cancel", "Kinh doanh: >Chờ kho | cancel"]
+    ],
+    "hardware / a part delivered / 07": [
+      ["owner: cancel | >Chờ lấy hàng, cancel", "owner:  | >Chờ lấy hàng, cancel"],
+      ["Kinh doanh: cancel | cancel", "Kinh doanh:  | cancel"]
+    ]
   }
 }

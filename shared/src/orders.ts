@@ -1046,6 +1046,21 @@ export function correctable(
 /** What a refusal marks when a company that does not take orders with no products is sent one, or a message. */
 export const NO_LINES_REFUSED = 'no-lines';
 
+/** Whether a save asks what only a company that takes orders by message may be asked: an order with no products, or
+ * the customer's words or a photo of theirs. What the order `held` already holds is saved again or less of it, and a
+ * message may always be taken off. */
+export function asksByMessage(
+  asked: Pick<SaveOrderRequest, 'noLines' | 'message'>,
+  held?: Pick<Order, 'lines' | 'message'>,
+): boolean {
+  const asksNone = asked.noLines === true && !(held && held.lines.length === 0);
+  const asksWords =
+    !!asked.message &&
+    ((asked.message.text !== undefined && asked.message.text !== held?.message?.text) ||
+      (asked.message.photos ?? []).some((id) => !held?.message?.photos?.includes(id)));
+  return asksNone || asksWords;
+}
+
 /** What a refusal marks when an order naming a photo that has not arrived is confirmed. */
 export const PHOTOS_UNSENT = 'photos-unsent';
 /** What a refusal marks when an address is asked to send a photo that already arrived: no new address writes over it. */
@@ -1324,6 +1339,25 @@ export const mayReopen = (
   order.state === 'confirmed' &&
   (order.delivered?.length ?? 0) === 0 &&
   order.goods !== 'out' &&
+  order.returning !== true;
+
+/** Whether a confirmed order may be given to a driver, the whole or what is left of it: no delivery note is live and it
+ * was not sent outside. */
+export const mayGive = (order: Pick<Order, 'state' | 'request' | 'outside'>): boolean =>
+  order.state === 'confirmed' && order.request === null && order.outside === undefined;
+
+/** Whether an order may be cancelled whole: not finished, and no part of it delivered. */
+export const mayCancel = (order: Pick<Order, 'state' | 'delivered'>): boolean =>
+  (order.state === 'draft' || order.state === 'confirmed') && (order.delivered?.length ?? 0) === 0;
+
+/** Whether the rest of an order delivered in part may be cancelled: something is left (it is still confirmed), no
+ * delivery of it is live and none of its goods are on their way back to the warehouse. */
+export const mayCancelRest = (
+  order: Pick<Order, 'state' | 'delivered' | 'request' | 'returning'>,
+): boolean =>
+  order.state === 'confirmed' &&
+  (order.delivered?.length ?? 0) > 0 &&
+  order.request === null &&
   order.returning !== true;
 
 /** An order left with no company delivery ("Giao ngoài"), over the version read: at the counter or with a carrier. */

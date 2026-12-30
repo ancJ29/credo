@@ -11,17 +11,11 @@ import TODAY from './line-today.json' with { type: 'json' };
 import { type FlowConfig, type FlowRecord, statusStages } from './flow-config';
 import { statusWord, movesFrom } from './flow-read';
 import { FLOW_KINDS } from './kinds';
-import {
-  awaitsOffice,
-  awaitsOutside,
-  mayGoOutside,
-  mayReopen,
-  type Order,
-  splitRest,
-} from './orders';
+import { orderActs } from './order-acts';
+import { type Order, splitRest } from './orders';
 import { givenAt, outsideSentAt } from './orders-flow';
 import { layersOf, resolvePermissions } from './permissions';
-import { mayPress, type Press, type Presses, type PressWho } from './presses';
+import { mayPress, type Presses, type PressWho } from './presses';
 
 type Shop = { config: FlowConfig; presses: Presses };
 type Departments = { id: string; name: string; colourSlot: number }[];
@@ -91,29 +85,20 @@ function walker(kind: DemoKind, { config, presses }: Shop) {
   const orderButtons = (who: PressWho) => {
     const at = order();
     const one = at as unknown as Order;
-    const may = (press: Press) => mayPress(presses, config, who, press, at);
+    const acts = orderActs(one, (press) => mayPress(presses, config, who, press, at));
     const out: [string, boolean][] = [
-      ['confirm', one.state === 'draft' && may({ press: 'confirm' })],
-      [
-        'give',
-        one.state === 'confirmed' &&
-          one.request === null &&
-          one.outside === undefined &&
-          may({ press: 'send' }),
-      ],
+      ['confirm', acts.has('confirm')],
+      ['give', acts.has('give')],
       ...movesFrom(config, 'order', at, who, 'vi', presses).map(({ key }): [string, boolean] => [
         `>${wordOf('order', key)}`,
         true,
       ]),
-      ['reopen', mayReopen(one) && may({ press: 'reopen' })],
-      ['counter', mayGoOutside(one) && may({ press: 'outside', how: 'counter' })],
-      ['carrier', mayGoOutside(one) && may({ press: 'outside', how: 'carrier' })],
-      ['outside done', awaitsOutside(one) && may({ press: 'outsideDone' })],
-      ['office delivered', awaitsOffice(one) && may({ press: 'delivered' })],
-      [
-        'cancel',
-        FLOW_KINDS.order.buttons.cancel.from.includes(one.state) && may({ press: 'cancel' }),
-      ],
+      ['reopen', acts.has('reopen')],
+      ['counter', acts.has('counter')],
+      ['carrier', acts.has('carrier')],
+      ['outside done', acts.has('carrierDelivered')],
+      ['office delivered', acts.has('officeDelivered')],
+      ['cancel', acts.has('cancel') || acts.has('cancelRest')],
     ];
     return out.flatMap(([name, drawn]) => (drawn ? [name] : []));
   };
@@ -411,6 +396,9 @@ const before = numbered(TODAY);
 // has left and the order reads "Đang giao", today's buttons back to its own steps are gone. It is the plan's
 // "Built so" item 3 (one step back until the goods leave or the order takes a delivery step's name) and its
 // row on steps pressed in any order, confirmed so by the session on 2026-12-25.
+//
+// "No cancel while the rest of a part delivered is out": the page draws none and the server refuses it; the table said
+// "cancel" there by its own copy of the page's conditions.
 const moved = MOVED as unknown as Record<string, Record<string, [string, string][]>>;
 
 /** The table as it was, with exactly the named differences written over it. */

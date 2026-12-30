@@ -23,6 +23,7 @@ export * from './landing';
 export * from './document-setup';
 export * from './list-setup';
 export * from './lists';
+export * from './order-acts';
 export * from './order-fields';
 export * from './order-history';
 export * from './equal';

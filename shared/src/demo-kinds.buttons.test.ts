@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  awaitsOffice,
-  awaitsOutside,
   FLOW_KINDS,
   type FlowRecord,
   layersOf,
-  mayGoOutside,
   mayPress,
-  mayReopen,
   movesFrom,
   type Order,
-  type Press,
+  orderActs,
   resolvePermissions,
   statusAct,
   statusColour,
@@ -105,33 +101,24 @@ const NOTES: [string, object][] = ['waiting', 'picked-up', 'delivered', 'cancell
 
 type Who = ReturnType<typeof persons>[number]['who'];
 
-/** The buttons of an order's page, by the conditions the page draws each on. */
+/** The buttons of an order's page: the page's own list of acts (`orderActs`) and the company's moves. */
 function orderButtons({ config, presses }: Company, who: Who, record: object): string[] {
   const order = record as unknown as Order;
   const at = record as FlowRecord;
-  const may = (press: Press) => mayPress(presses, config, who, press, at);
+  const acts = orderActs(order, (press) => mayPress(presses, config, who, press, at));
   const out: [string, boolean][] = [
-    ['confirm', order.state === 'draft' && may({ press: 'confirm' })],
-    [
-      'give',
-      order.state === 'confirmed' &&
-        order.request === null &&
-        order.outside === undefined &&
-        may({ press: 'send' }),
-    ],
+    ['confirm', acts.has('confirm')],
+    ['give', acts.has('give')],
     ...movesFrom(config, 'order', at, who, 'vi', presses).map(({ key }): [string, boolean] => [
       `to ${key}`,
       true,
     ]),
-    ['reopen', mayReopen(order) && may({ press: 'reopen' })],
-    ['counter', mayGoOutside(order) && may({ press: 'outside', how: 'counter' })],
-    ['carrier', mayGoOutside(order) && may({ press: 'outside', how: 'carrier' })],
-    ['outside done', awaitsOutside(order) && may({ press: 'outsideDone' })],
-    ['office delivered', awaitsOffice(order) && may({ press: 'delivered' })],
-    [
-      'cancel',
-      FLOW_KINDS.order.buttons.cancel.from.includes(order.state) && may({ press: 'cancel' }),
-    ],
+    ['reopen', acts.has('reopen')],
+    ['counter', acts.has('counter')],
+    ['carrier', acts.has('carrier')],
+    ['outside done', acts.has('carrierDelivered')],
+    ['office delivered', acts.has('officeDelivered')],
+    ['cancel', acts.has('cancel') || acts.has('cancelRest')],
   ];
   return out.flatMap(([name, drawn]) => (drawn ? [name] : []));
 }

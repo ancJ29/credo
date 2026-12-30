@@ -1,0 +1,54 @@
+import {
+  awaitsOffice,
+  awaitsOutside,
+  mayCancel,
+  mayCancelRest,
+  mayGive,
+  mayGoOutside,
+  mayReopen,
+  type Order,
+} from './orders';
+import type { Press } from './presses';
+
+// The acts an order's page offers by where the order stands, one list the page and the tests read. A company's own steps
+// are not here: they are the flow's moves (`movesFrom`). The words, icons and order of the presses are the page's.
+
+export type OfferedAct =
+  | 'confirm'
+  | 'give'
+  | 'reopen'
+  | 'counter'
+  | 'carrier'
+  | 'carrierDelivered'
+  | 'officeDelivered'
+  | 'cancel'
+  | 'cancelRest';
+
+/** What of an order says which acts it offers. */
+export type ActedOrder = Pick<
+  Order,
+  'state' | 'request' | 'outside' | 'goods' | 'returning' | 'delivered'
+>;
+
+/** Each act with the press it asks of a person and the rule of the order it needs. */
+export const ORDER_ACTS: Readonly<
+  Record<OfferedAct, { press: Press; rule: (order: ActedOrder) => boolean }>
+> = {
+  confirm: { press: { press: 'confirm' }, rule: (order) => order.state === 'draft' },
+  give: { press: { press: 'send' }, rule: mayGive },
+  reopen: { press: { press: 'reopen' }, rule: mayReopen },
+  counter: { press: { press: 'outside', how: 'counter' }, rule: mayGoOutside },
+  carrier: { press: { press: 'outside', how: 'carrier' }, rule: mayGoOutside },
+  carrierDelivered: { press: { press: 'outsideDone' }, rule: awaitsOutside },
+  officeDelivered: { press: { press: 'delivered' }, rule: awaitsOffice },
+  cancel: { press: { press: 'cancel' }, rule: mayCancel },
+  cancelRest: { press: { press: 'cancel' }, rule: mayCancelRest },
+};
+
+/** The acts offered on an order to a person who `may` make these presses. */
+export const orderActs = (order: ActedOrder, may: (press: Press) => boolean): Set<OfferedAct> =>
+  new Set(
+    (Object.keys(ORDER_ACTS) as OfferedAct[]).filter(
+      (act) => ORDER_ACTS[act].rule(order) && may(ORDER_ACTS[act].press),
+    ),
+  );

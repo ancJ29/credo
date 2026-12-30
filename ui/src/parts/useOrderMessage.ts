@@ -1,4 +1,4 @@
-import { MESSAGE_PHOTOS_MAX, type OrderDoc } from '@credo/shared';
+import { asksByMessage, MESSAGE_PHOTOS_MAX, type OrderDoc } from '@credo/shared';
 import { useEffect, useRef, useState } from 'react';
 import { newId } from '../ids';
 import { photoStoreOf, shrinkOf } from '../orderPhotos';
@@ -45,7 +45,7 @@ export function useOrderMessage(
   );
   /** The switch is offered where the company takes such orders, or the order already is one: anywhere else its save
    * would be refused. */
-  const switches = given || doc?.record.lines.length === 0;
+  const switches = given || !asksByMessage({ noLines: true }, doc?.record);
 
   /** Pictures taken, chosen, pasted or dropped: each made small and kept on the device, up to the limit. */
   const add = async (files: readonly File[]) => {

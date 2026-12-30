@@ -1,4 +1,5 @@
 import {
+  type ActedOrder,
   DEFAULT_LINE,
   flowOfLine,
   type FlowConfig,
@@ -9,6 +10,7 @@ import {
   movesFrom,
   namedBy,
   type Order,
+  orderActs,
   type Press,
   type PressList,
   type Presses,
@@ -132,6 +134,8 @@ export function usePresses(page: PageProps) {
   return {
     on,
     may,
+    /** The acts an order offers this person (`ORDER_ACTS`). */
+    acts: (order: ActedOrder & FlowRecord) => orderActs(order, (press) => may(press, order)),
     moves: (kind: 'order' | 'request', record: FlowRecord, language: Language) =>
       movesFor(user, flow, kind, record, language, { presses, department: who.department }),
     /** Whether the order's next press names the reader; null where no step it asks has a list. */
