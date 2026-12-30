@@ -12,6 +12,7 @@ import type { ColumnWidths, ShownColumns } from './device';
 import type { HeldPhotoStore, OrderPhotoStore } from './heldPhotos';
 import type { ListKeep } from './listKeep';
 import type { TypedOrderStore } from './typedOrders';
+import type { SeenChangeStore } from './seenChanges';
 import type { Found } from './placeHits';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 
@@ -76,6 +77,8 @@ export type PageProps = {
   usualPlaces?: boolean;
   /** Whether a new order's form opens with delivery set to tomorrow (`deliversTomorrow` of the settings); none as off. */
   deliverTomorrow?: boolean;
+  /** Which changes of their notes this person has opened on this device, where the company marks a changed note for its driver (`marksChanged` of the settings); none while off, or where the page is shown without the app (no mark). */
+  seen?: SeenChangeStore | undefined;
   /** Whether an order may be written with no products (`ordersByMessage` of the settings); none as off. */
   byMessage?: boolean;
   /** What the paper slip says of the shop, where the company prints one (`slipOn` of the settings); none while off, or where the page is shown without the app. */

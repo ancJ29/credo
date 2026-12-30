@@ -7,6 +7,8 @@ import { Sheet } from '../components/organisms/Sheet';
 import { dayOf, minuteOf, shownDay } from '../day';
 import { customerCodeNow, type CodesNow } from '../codeNow';
 import { Tag } from '../components/atoms/Tag';
+import { NoteMark } from '../components/atoms/NoteMark';
+import { useOpenedNote } from '../useChanged';
 import { customerFields } from './customerFields';
 import { LinesTable } from './OrderParts';
 import { OrderMessage } from './OrderMessage';
@@ -59,6 +61,8 @@ export function DeliverySheet({
   // The driver's page is a phone's and a tablet's (its route's `phoneOnly`, the same `lg` break): a PC is offered no way to it.
   const refused = useWide() && own === true;
   const language = i18n.language as Language;
+  // Seen by the note's own driver alone, and marked as on their page.
+  const changed = useOpenedNote(own ? page : undefined, request);
   const { customer, deliveredAt } = request;
   /** A field's value: the words, or with a page to go to their link, which closes the view. */
   const linked = (name: string, to: string | undefined) =>
@@ -84,6 +88,12 @@ export function DeliverySheet({
             onClick={onClose}
           />
           {` · ${shownDay(request.day, language)}`}
+          {changed?.day && (
+            <>
+              {' '}
+              <NoteMark kind="changed" />
+            </>
+          )}
         </>
       }
       acts={[]}
@@ -128,6 +138,7 @@ export function DeliverySheet({
         ),
         {
           title: t('orders.lines'),
+          flag: changed?.goods ? <NoteMark kind="changed" /> : undefined,
           body: (
             <OrderMessage
               count={request.lines.length}

@@ -209,6 +209,8 @@ export const REQUEST_KIND: RecordKind = {
     { version: '20261220-1630-8e2a', migrate: null },
     { version: '20261228-0004-f426', migrate: null },
     { version: '20261230-0904-6239', migrate: null },
+    // The mark says what changed (`corrected.what`): a page of before would save the note without it.
+    { version: '20261230-1045-df44', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -387,6 +389,12 @@ export const cancelReasonSchema = z.string().trim().min(1).max(CANCEL_REASON_MAX
  * person who acts next to read and press "understood": when, and by whom (a name, as the history keeps it). */
 export const correctedSchema = z.strictObject({ at: z.number(), by: z.string().min(1).max(200) });
 export type Corrected = z.infer<typeof correctedSchema>;
+
+/** A delivery note's mark, which says besides when each thing its driver reads last changed: its day, or its goods.
+ * A mark stored before holds no `what`, and is not shown. */
+export const noteCorrectedSchema = correctedSchema.extend({
+  what: z.strictObject({ day: z.number().optional(), goods: z.number().optional() }).optional(),
+});
 
 /** The most characters of the customer's own words an order forwards, and the most pictures of them. */
 export const MESSAGE_MAX = 4000;
@@ -719,8 +727,9 @@ export const deliveryRequestSchema = z
     driverNote: noteSchema.optional(),
     /** Who marked it delivered in its driver's place, where the company lets the office (a null id for the account's owner with no person); none for one its driver delivered. */
     markedBy: z.strictObject({ id: idSchema.nullable(), name: nameSchema }).optional(),
-    /** That the order was corrected, or this delivery moved to another day, while it waited, until its driver has read it. */
-    corrected: correctedSchema.optional(),
+    /** That the order was corrected, or this delivery moved to another day, while it waited: written by `markedNote` alone,
+     * and gone where the note is given to another driver. */
+    corrected: noteCorrectedSchema.optional(),
     extra: extraSchema,
     schemaVersion: schemaVersionSchema.optional(),
   })
@@ -1138,6 +1147,46 @@ export function sameGoods(one: readonly Goods[], other: readonly Goods[]): boole
         .sort(),
     );
   return goods(one) === goods(other);
+}
+
+/** A delivery note as a correction or a move of its day leaves it, `next` made from `was`: where something its driver
+ * reads changed (the day; the lines, or what the customer sent on a note with no lines) it is marked at `at`, beside
+ * what was marked before; where nothing did, it is `next` with the mark it had. */
+export function markedNote(
+  was: DeliveryRequest,
+  next: DeliveryRequest,
+  at: number,
+  by: string,
+): DeliveryRequest {
+  const day = was.day !== next.day;
+  const goods =
+    !sameGoods(was.lines, next.lines) ||
+    (next.lines.length === 0 && !sameMessage(was.message, next.message ?? null));
+  if (!day && !goods) return next;
+  const what = {
+    ...was.corrected?.what,
+    ...(day ? { day: at } : {}),
+    ...(goods ? { goods: at } : {}),
+  };
+  return { ...next, corrected: { at, by, what } };
+}
+
+/** A delivery note given to another driver: with no mark, all of it being new to them. */
+export function handedNote(was: DeliveryRequest, driver: DeliveryRequest['driver']) {
+  const { corrected: _theirs, ...rest } = was;
+  return { ...rest, driver };
+}
+
+/** What of a note changed since `seen`, the time of the change its driver last opened (0 for none). None for one that
+ * no longer waits, or once its driver has set off. */
+export function changedSince(
+  request: Pick<DeliveryRequest, 'state' | 'status' | 'corrected'>,
+  seen: number,
+): { day: boolean; goods: boolean } | undefined {
+  if (request.state !== 'waiting' || request.status !== undefined) return undefined;
+  const { day = 0, goods = 0 } = request.corrected?.what ?? {};
+  const parts = { day: day > seen, goods: goods > seen };
+  return parts.day || parts.goods ? parts : undefined;
 }
 
 /** Whether an order stands as a confirm with no driver leaves it: confirmed, with no delivery. */

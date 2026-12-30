@@ -21,6 +21,7 @@ import type { PageProps } from '../page';
 import { carries, useCarried } from '../sees';
 import { useWide } from '../useWide';
 import { type Stops, useStops } from '../stops';
+import { useChangedNotes } from '../useChanged';
 import { CallAndMap } from './CallAndMap';
 import { CopyFailed } from './CopyAge';
 import { deliveryPath } from './DayDeliveries';
@@ -117,6 +118,8 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
   const failure = <CopyFailed failed={carried.checkFailed} />;
   const reading = !made.stopped && <MadeDays {...made.line} />;
   const nextSlot = next && stops?.slot(next);
+  const changed = useChangedNotes(page);
+  const nextChanged = next !== undefined && changed(next) !== undefined;
   /** What a round says of a note with no number yet: that it has no point, or was given since. */
   const markOf = (one: DeliveryRequest) =>
     stops?.noPlace(one) ? t('stops.noPlace') : stops?.notYet(one) ? t('stops.notYet') : undefined;
@@ -126,20 +129,23 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
       const slot = stops?.slot(one);
       const late = isLate(one, day);
       const mark = markOf(one);
+      const moved = changed(one) !== undefined;
       const number = mark === undefined ? one.number : `${one.number} · ${mark}`;
       return {
         key: one.id,
         ...(slot ? { lead: <StopNumber n={slot.n} /> } : {}),
         name: one.customer.name,
-        // Every late one is marked, not only the card's: the number, then "Quá hạn".
-        line: late ? (
-          <span className={classes.marks}>
-            <span>{number}</span>
-            <NoteMark kind="late" />
-          </span>
-        ) : (
-          number
-        ),
+        // Every late one is marked, not only the card's: the number, then "Quá hạn" and, on a changed one, "Vừa đổi".
+        line:
+          late || moved ? (
+            <span className={classes.marks}>
+              <span>{number}</span>
+              {late && <NoteMark kind="late" />}
+              {moved && <NoteMark kind="changed" />}
+            </span>
+          ) : (
+            number
+          ),
         side: collectWords(toCollectOf(one)),
         ...(wide ? {} : { to: deliveryPath(one, true) }),
       };
@@ -179,11 +185,12 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
                 </>
               )}
             </FilledCustomer>
-            {(isLate(next, day) || isUrgent(next) || nextSlot || nextMark) && (
+            {(isLate(next, day) || isUrgent(next) || nextChanged || nextSlot || nextMark) && (
               <div className={nextSlot ? `${classes.marks} ${classes.round}` : classes.marks}>
                 {nextSlot && <StopNumber n={nextSlot.n} />}
                 {isLate(next, day) && <NoteMark kind="late" />}
                 {isUrgent(next) && <NoteMark kind="urgent" />}
+                {nextChanged && <NoteMark kind="changed" />}
                 {nextMark && <span className={classes.line}>{nextMark}</span>}
               </div>
             )}

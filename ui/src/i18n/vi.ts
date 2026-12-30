@@ -801,6 +801,10 @@ export const vi: Dictionary = {
     orderByMessage: 'Cho phép tạo đơn không cần nhập sản phẩm',
     orderByMessageStock: 'Đơn không nhập sản phẩm thì không trừ tồn kho.',
   },
+  changedMark: {
+    setting: 'Phiếu vừa thay đổi',
+    tick: 'Đánh dấu phiếu vừa thay đổi cho tài xế',
+  },
   driverChange: {
     setting: 'Đổi tài xế',
     tick: 'Đổi được tài xế của phiếu chưa giao',
@@ -2344,6 +2348,7 @@ export const vi: Dictionary = {
     notSent: 'Chưa gửi {{count}} ảnh',
     notReported: 'Chưa báo được đã giao',
     notSentMark: 'Chưa gửi ảnh',
+    changedMark: 'Vừa đổi',
     unsentAgain: 'Bấm Gửi lại.',
     send: 'Báo đã giao',
     back: 'Đơn giao của tôi',

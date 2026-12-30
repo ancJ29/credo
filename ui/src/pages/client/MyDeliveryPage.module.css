@@ -29,6 +29,18 @@
   font-weight: var(--credo-fw-600);
 }
 
+/* The goods title with "Vừa đổi" beside it: the pair takes the title's own margins. */
+.goodsHead {
+  display: flex;
+  align-items: center;
+  gap: var(--credo-px-8);
+  margin: var(--credo-px-4) 0 calc(-1 * var(--credo-px-4));
+}
+
+.goodsHead .goodsTitle {
+  margin: 0;
+}
+
 /* The bottom bar's back press: a square of the bar's height on the office's grey. */
 .back {
   display: inline-flex;

@@ -1,5 +1,6 @@
 import {
   changesDriver,
+  marksChanged,
   type ConfigDoc,
   deliversTomorrow,
   keepsUsualPlaces,
@@ -30,6 +31,7 @@ const READ = {
   deliverTomorrow: deliversTomorrow,
   orderByMessage: ordersByMessage,
   changeDriver: changesDriver,
+  changedMark: marksChanged,
 } satisfies Record<string, (config: TenantConfig) => boolean>;
 type Rule = keyof typeof READ;
 type Ticks = Partial<Record<Rule, boolean>>;
@@ -53,6 +55,12 @@ export const ORDER_RULES: Section = {
 export const DRIVER_RULES: Section = {
   title: 'driverChange.setting',
   rules: [{ key: 'changeDriver', label: 'driverChange.tick' }],
+};
+
+/** Settings > Delivery notes' mark of a changed note. */
+export const CHANGED_RULES: Section = {
+  title: 'changedMark.setting',
+  rules: [{ key: 'changedMark', label: 'changedMark.tick' }],
 };
 
 const ticksOf = (config: TenantConfig, rules: Section['rules']): Ticks =>

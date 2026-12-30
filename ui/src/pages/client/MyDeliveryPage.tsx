@@ -57,6 +57,8 @@ import { AmountBox } from '../../components/atoms/AmountBox';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { HeldPhotos } from '../../components/atoms/HeldPhotos';
 import { NoteOwn } from '../../parts/NoteOwn';
+import { NoteMark } from '../../components/atoms/NoteMark';
+import { useOpenedNote } from '../../useChanged';
 import { LineRows } from '../../components/atoms/LineRows';
 import { CameraView } from '../../components/organisms/CameraView';
 import { BottomBar } from '../../components/organisms/BottomBar';
@@ -166,6 +168,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   if (request !== undefined && shownFor === null) setShownFor(request.day);
   const movedTo = request?.state === 'waiting' && request.day !== shownFor ? request.day : null;
   const codes = useCodesNow(page, ['products']);
+  const changed = useOpenedNote(page, request);
   const words = useStatusWords(page);
   // “Báo đã giao”: the act the company named for the delivered step, else credo's words
   const deliverAct = usePressActs(page)('request', 'deliver') ?? t('myDeliveries.send');
@@ -336,6 +339,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 request={request}
                 today={today}
                 dayWords={dayLine(request)}
+                dayChanged={changed?.day}
                 delivered={deliveredLine}
                 badge={
                   <StatusBadge
@@ -478,7 +482,14 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             )}
             {!reasonsOpen && (
               <>
-                <h2 className={classes.goodsTitle}>{t('myDeliveries.goods')}</h2>
+                {changed?.goods ? (
+                  <div className={classes.goodsHead}>
+                    <h2 className={classes.goodsTitle}>{t('myDeliveries.goods')}</h2>
+                    <NoteMark kind="changed" />
+                  </div>
+                ) : (
+                  <h2 className={classes.goodsTitle}>{t('myDeliveries.goods')}</h2>
+                )}
                 <OrderMessage
                   count={request.lines.length}
                   message={request.message}

@@ -22,6 +22,18 @@ const base = {
 describe('Sheet', () => {
   afterEach(() => vi.useRealTimers());
 
+  it('draws a section’s flag beside its title, and a title with none as it always did', () => {
+    const goods = { title: 'Goods', body: 'ba áo' };
+    const { rerender } = draw(<Sheet {...base} sections={[goods]} />);
+    const plain = screen.getByRole('heading', { name: 'Goods' }).parentElement!;
+    expect(plain.firstElementChild!.tagName).toBe('H3');
+
+    rerender(<Sheet {...base} sections={[{ ...goods, flag: <span>new</span> }]} />);
+
+    const heading = screen.getByRole('heading', { name: 'Goods' });
+    expect(heading.parentElement!.textContent).toBe('Goodsnew');
+  });
+
   it('draws its head (the lead, the title, the tags and the line under them), its acts, its sections of fields and its foot, as a dialog named by its title, where it stands and not in a portal', () => {
     const press = vi.fn();
     const { container } = draw(

@@ -424,13 +424,14 @@ export const STATUS_BUTTON = {
 
 /**
  * The two marks of a delivery note (the design agent's memo, section 0): a solid pill, not a status.
- * `late` ("Quá hạn", the clock) is a true amber `ground` with dark words (8:1; the warning's own solid read as brown, D6) and `urgent` ("Gấp", the bolt) the danger's red solid with white words (5.12:1), read from `STATUS_COLOURS`. `size` is the one size on every screen, the driver's too: 20 high
+ * `late` ("Quá hạn", the clock) is a true amber `ground` with dark words (8:1; the warning's own solid read as brown, D6) `urgent` ("Gấp", the bolt) the danger's red solid with white words (5.12:1) and `changed` ("Vừa đổi", the pencil) an information's calm blue solid with white words, both read from `STATUS_COLOURS`. `size` is the one size on every screen, the driver's too: 20 high
  * (words 11, icon 12), each grown by the text size; padding is before the icon and after the word.
  */
 export const NOTE_MARKS = {
   late: { ground: '#f5a623', ink: GREYS.ink },
   urgent: { colour: 'danger', ink: '#ffffff' },
   unsent: { ground: '#f5a623', ink: GREYS.ink },
+  changed: { colour: 'info', ink: '#ffffff' },
   size: { height: 20, radius: 10, before: 5, after: 7, text: 11, icon: 12, gap: 3 },
 } as const;
 

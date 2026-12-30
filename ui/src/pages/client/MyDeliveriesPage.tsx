@@ -41,6 +41,7 @@ import { RoundLine } from '../../parts/RoundLine';
 import { usePhone } from '../../usePhone';
 import classes from './MyDeliveriesPage.module.css';
 import { useNoteFields } from '../../parts/NoteOwn';
+import { useChangedNotes } from '../../useChanged';
 
 const TAB_KEY = 'tab';
 
@@ -103,6 +104,7 @@ export function MyDeliveriesPage(page: PageProps) {
     colour: (request) => words.colourOf('request', request),
     icon: (request) => words.iconOf('request', request),
   });
+  const changed = useChangedNotes(page, Boolean(quick.sheet));
   const phone = usePhone();
   // The deliveries with a photo still on this device, read once as the list opens.
   const [unsent, setUnsent] = useState<readonly string[]>([]);
@@ -155,6 +157,7 @@ export function MyDeliveriesPage(page: PageProps) {
             <>
               {late && <NoteMark kind="late" />}
               {isUrgent(request) && <NoteMark kind="urgent" />}
+              {changed(request) && <NoteMark kind="changed" />}
             </>
           )}
           {/* the dot ends the number's piece: where the day takes the next line, it never starts it */}

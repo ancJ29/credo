@@ -2020,10 +2020,11 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp") or holds a photo not sent yet (`unsent`, "Chưa gửi ảnh"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent` and `myDeliveries.notSentMark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
+      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp") holds a photo not sent yet (`unsent`, "Chưa gửi ảnh") or changed since its driver last opened it (`changed`, "Vừa đổi"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white, changed an information\'s blue with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent`, `myDeliveries.notSentMark` and `myDeliveries.changedMark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
     props: 'kind: keyof typeof MARKS · words?: string',
     useWhen: [
       'A delivery note is late or urgent, or holds a photo not sent: beside its number or its status.',
+      'A driver’s own note changed since they last opened it: in their list, on their home, and beside the day or the goods that changed.',
     ],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
@@ -2052,6 +2053,14 @@ export const ENTRIES: Entry[] = [
         node: (
           <Group>
             <NoteMark kind="unsent" />
+          </Group>
+        ),
+      },
+      {
+        name: 'Changed since last opened',
+        node: (
+          <Group>
+            <NoteMark kind="changed" />
           </Group>
         ),
       },

@@ -75,6 +75,8 @@ import {
   correctedLines,
   correctOrderRequestSchema,
   correctionStands,
+  handedNote,
+  markedNote,
   messagedAs,
   NO_LINES_REFUSED,
   type MessagePhotosReply,
@@ -4651,20 +4653,24 @@ export function createFakeApi({
                       id: live.id,
                       // what is left to collect is worked out again from the new total
                       // the note takes the message only while the order has no line
-                      touch: notedAs(
-                        withToCollect(
-                          {
-                            ...withoutTotal(
-                              messagedAs(live, lines.length === 0 ? request.message : null),
-                            ),
-                            lines,
-                            ...held,
-                            corrected,
-                          },
-                          // with no total nothing is kept, whatever the figure
-                          total! - freeOf(found.record, [], new Set()),
+                      touch: markedNote(
+                        live,
+                        notedAs(
+                          withToCollect(
+                            {
+                              ...withoutTotal(
+                                messagedAs(live, lines.length === 0 ? request.message : null),
+                              ),
+                              lines,
+                              ...held,
+                            },
+                            // with no total nothing is kept, whatever the figure
+                            total! - freeOf(found.record, [], new Set()),
+                          ),
+                          next.note ?? '',
                         ),
-                        next.note ?? '',
+                        corrected.at,
+                        corrected.by,
                       ),
                     },
                   ]
@@ -5120,7 +5126,12 @@ export function createFakeApi({
             list,
             record.day === request.day
               ? record
-              : { ...record, day: request.day, corrected: correctedNow() },
+              : markedNote(
+                  record,
+                  { ...record, day: request.day },
+                  correctedNow().at,
+                  correctedNow().by,
+                ),
           );
           enter(
             'delivery.day',
@@ -5149,7 +5160,7 @@ export function createFakeApi({
           }
           const driver = newDriver(request.driverId, record.day);
           if (found.v !== request.version) return metIn(list, id);
-          const after = { ...record, driver };
+          const after = handedNote(record, driver);
           const saved = putIn(list, after);
           enter('delivery.driver', id, record, after);
           return { kind: 'done', doc: { ...saved, order: null } };
@@ -5168,7 +5179,7 @@ export function createFakeApi({
           const record = list.at(id)?.record;
           if (record?.state !== 'waiting' || record.day !== day) continue;
           if (record.driver.id === request.driver) {
-            const after = { ...record, driver };
+            const after = handedNote(record, driver);
             putIn(list, after);
             enter('delivery.driver', id, record, after);
           } else if (record.driver.id !== driver.id) continue;
