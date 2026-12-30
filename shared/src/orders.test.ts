@@ -1516,8 +1516,12 @@ describe('A customer’s return of a fulfilled order', () => {
     expect(correctionStands({ ...held, message: undefined }, { lines, message: null })).toBe(true);
     // a photo alone changed is another correction
     const pictured = { ...held, message: { ...message, photos: ['p1'] } };
-    expect(correctionStands(pictured, { lines, message: { ...message, photos: ['p1'] } })).toBe(true);
-    expect(correctionStands(pictured, { lines, message: { ...message, photos: ['p2'] } })).toBe(false);
+    expect(correctionStands(pictured, { lines, message: { ...message, photos: ['p1'] } })).toBe(
+      true,
+    );
+    expect(correctionStands(pictured, { lines, message: { ...message, photos: ['p2'] } })).toBe(
+      false,
+    );
     expect(correctionStands(pictured, { lines, message })).toBe(false);
     const asked = { version: TAG, lines };
     const read = (over: object) => correctOrderRequestSchema.safeParse({ ...asked, ...over });
