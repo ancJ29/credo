@@ -93,7 +93,9 @@ export function UnsavedOrders({ page, open }: { page: PageProps; open: string })
             label: t('orders.letGo'),
             onClick: () => {
               void store!.remove({ form: 'new', id: asked! });
-              letPhotosGo(page, gone!.typed.boxes.photos);
+              // a form whose save was pressed may be an order on the server, its answer lost: the photos it names
+              // stay, and the sweep takes the rest
+              if (gone!.typed.orderId === undefined) letPhotosGo(page, gone!.typed.boxes.photos);
               setFound(found.filter(({ id }) => id !== asked));
               setAsked(null);
             },

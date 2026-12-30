@@ -135,9 +135,10 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const ownFields = useListFields('orders', page).fields;
   const kept = useTypedEdit(page, id, editor);
   /** A phone's "Hủy" of a draft's edit, and "Bỏ" of a kept one: what was typed goes, and the photos it added. While a
-   * save is under way they are its own. */
+   * save is under way they are its own, and after one that failed they stay: its answer may only be lost, the saved
+   * draft naming them. */
   const letEditGo = () => {
-    if (!record.saving) {
+    if (!record.saving && record.outcome !== 'failed') {
       letPhotosGo(page, kept.kept?.boxes.photos, doc?.record.message?.photos);
     }
     kept.drop();

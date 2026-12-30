@@ -538,6 +538,50 @@ describe('“Bỏ” lets the photos of the unsaved work go', () => {
     await waitFor(() => expect(photoKeys(kv)).toEqual([]));
   });
 
+  it('keeps them for an edit whose save met no answer, at “Hủy”', async () => {
+    atWidth('phone');
+    const kv = memory();
+    const api = await drawn(`/orders/${ID}`, { kv });
+    await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
+    await user.click((await menuAct(user, words.orders.correct))!);
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(`^${words.orders.lines}`) }, SLOW),
+    );
+    choosing([png('new')]);
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    await waitFor(() => expect(photoKeys(kv)).toHaveLength(1));
+    const save = vi.spyOn(api, 'saveOrder').mockRejectedValueOnce(new ApiError(null));
+    await user.click(press(words.orders.saveDraft));
+    await waitFor(() => expect(save).toHaveBeenCalled(), SLOW);
+    await waitFor(() => expect(press(words.orders.saveDraft)).toHaveProperty('disabled', false));
+    await user.click(screen.getAllByRole('button', { name: words.person.stopEdit })[0]);
+    await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
+    expect(photoKeys(kv)).toHaveLength(1);
+  });
+
+  it('keeps them for a new order whose save was pressed and met no answer', async () => {
+    atWidth('wide');
+    const kv = memory();
+    const api = await drawn('/orders/new', { kv });
+    await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
+    await user.type(screen.getByLabelText(new RegExp(`^${words.orders.walkInName}`)), 'Mai');
+    await user.click(screen.getByRole('switch', { name: words.orders.noProducts }));
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+    choosing([png('new')]);
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    await waitFor(() => expect(photoKeys(kv)).toHaveLength(1));
+    const save = vi.spyOn(api, 'createOrder').mockRejectedValueOnce(new ApiError(null));
+    await user.click(press(words.orders.saveDraft));
+    await waitFor(() => expect(save).toHaveBeenCalled(), SLOW);
+    await waitFor(() => expect(press(words.orders.saveDraft)).toHaveProperty('disabled', false));
+    api.again();
+    await letGo();
+    await waitFor(() =>
+      expect(screen.queryAllByRole('button', { name: words.orders.letGo })).toEqual([]),
+    );
+    expect(photoKeys(kv)).toHaveLength(1);
+  });
+
   it('for a new order', async () => {
     atWidth('wide');
     const kv = memory();
@@ -565,13 +609,29 @@ describe('words pasted with no box in hand', () => {
     atWidth('wide');
     await drawn(`/orders/${ID}`);
     await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
-    theBox().setSelectionRange(TEXT.length, TEXT.length);
+    theBox().setSelectionRange(0, 0);
     expect(fireEvent.paste(document.body, cells)).toBe(false);
-    expect(theBox().value).toBe(`${TEXT}10\táo đen`);
+    // at the end, on a line of its own, wherever the box's cursor was left
+    expect(theBox().value).toBe(`${TEXT}\n10\táo đen`);
     expect(squares()).toHaveLength(0);
     // a switch in hand is no text box either
     fireEvent.paste(screen.getByRole('switch', { name: words.orders.noProducts }), cells);
-    expect(theBox().value).toBe(`${TEXT}10\táo đen10\táo đen`);
+    expect(theBox().value).toBe(`${TEXT}\n10\táo đen\n10\táo đen`);
+  });
+
+  it('are taken with no picture too, and left to the browser in a text box', async () => {
+    atWidth('wide');
+    await drawn(`/orders/${ID}`);
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+    const plain = { clipboardData: { files: [], items: [], getData: () => 'giao sớm' } };
+    expect(fireEvent.paste(document.body, plain)).toBe(false);
+    expect(theBox().value).toBe(`${TEXT}\ngiao sớm`);
+    expect(fireEvent.paste(theBox(), plain)).toBe(true);
+    expect(theBox().value).toBe(`${TEXT}\ngiao sớm`);
+    // into an empty box, with no line before them
+    fireEvent.change(theBox(), { target: { value: '' } });
+    fireEvent.paste(document.body, plain);
+    expect(theBox().value).toBe('giao sớm');
   });
 });
 

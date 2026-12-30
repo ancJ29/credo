@@ -1982,7 +1982,7 @@ export const vi: Dictionary = {
     historyNone: 'Chưa có lịch sử.',
     remove: 'Xóa',
     removeLine: 'Xóa {{name}}',
-    lineStays: 'Đơn cần ít nhất một sản phẩm.',
+    lineStays: 'Đơn đã có sản phẩm thì phải còn ít nhất một.',
     lineEach: '{{quantity}} {{unit}} × {{price}}',
     stepHead: 'Bước {{n}}/{{count}}',
     stage1: 'Khách hàng',
