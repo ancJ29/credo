@@ -157,6 +157,7 @@ describe('the ways to sign in', () => {
     expect(signInRoutes.email(ID)).toBe(`/api/employees/${ID}/email`);
     expect(signInRoutes.issueQr(ID)).toBe(`/api/employees/${ID}/qr`);
     expect(signInRoutes.qr).toBe('/api/auth/sign-in-qr');
+    expect(signInRoutes.ownQr).toBe('/api/auth/qr');
     expect(signInRoutes.methods).toBe('/api/auth/methods');
     expect(signInRoutes.password).toBe('/api/auth/password');
     expect(signInRoutes.passkeyOptions).toBe('/api/auth/passkey/options');

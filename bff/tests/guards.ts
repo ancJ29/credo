@@ -31,6 +31,7 @@ export const GUARDS: Record<string, Rule> = {
   'GET /api/auth/me/photo': 'person',
   'GET /api/auth/password': 'person',
   'PUT /api/auth/password': 'person',
+  'POST /api/auth/qr': 'root',
   'POST /api/auth/passkey/options': 'company',
   'POST /api/auth/passkey/sign-in': 'company',
   'POST /api/auth/passkey/add-options': 'person',

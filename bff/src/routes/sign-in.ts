@@ -22,7 +22,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Entry } from '../audit';
 import { constantTimeEqual } from '../calling/constant-time';
 import { hashPassword, verifyAgainstNobody, verifyPassword } from '../calling/password';
-import { forbidden, HttpError, parse, unauthorized } from '../errors';
+import { HttpError, parse, unauthorized } from '../errors';
 import { anyPerson, entryOf, guarded, openInCompany, whoOf } from '../guard';
 import { firstSetupTold } from '../records/first-setup';
 import { readOwnerId, readOwnerPerson } from '../records/owner';
@@ -40,6 +40,8 @@ import {
   spendQr,
   startGeneration,
 } from '../records/staff-records';
+import { mustKnowPassword, waitError } from './current-password';
+import { openRootQr, registerOwnQrRoute } from './own-qr';
 import { deviceOf, type Handed, type SignedIn, userViewOf, type Who } from './request';
 
 /** What the routes that sign a person in are handed, these and the passkeys'. */
@@ -77,24 +79,11 @@ export type SignInDeps = {
 export const BEFORE_SIGN_IN = 'a person signs in before anyone is signed in to the company';
 const SIGN_IN_EXEMPT = 'a sign-in changes no client’s data';
 
-/** The 429 of a name that must wait, in the shape `waitReplySchema` says. */
-const waitError = (waitSeconds: number) => new HttpError(429, 'Wait', { waitSeconds });
-
 /** The stored account if the password is theirs. An unknown account still spends a check, so it
  * takes as long as a wrong password. */
 async function checked<T extends { passwordHash: string }>(account: T | null, password: string) {
   if (!account) return await verifyAgainstNobody(password);
   return (await verifyPassword(password, account.passwordHash)) ? account : null;
-}
-
-/** Whether `password` is the one a sign-in record holds. A record with none (a person who has only
- * come in by a QR code) still spends the check, so it takes as long as a wrong one. */
-async function holdsPassword(user: StoredUser, password: string) {
-  if (!user.passwordHash) {
-    await verifyAgainstNobody(password);
-    return false;
-  }
-  return await verifyPassword(password, user.passwordHash);
 }
 
 /** A name no person is ever given, which an unknown code's decoy read is made of: a well-formed id that
@@ -223,6 +212,10 @@ export function registerSignInRoutes(
       const device = deviceOf(request);
       const body = parse(signInQrRequestSchema, request.body);
       const { storage } = request;
+      // A code under the company's own id is the root's own.
+      if (body.id === request.tenantId) {
+        return await openRootQr(request, device, body, { now, viewOf, signInAs });
+      }
       const held = await readQr(storage, body.id);
       const opened = held ? await sha256Hex(body.secret) : '';
       const person = held ? await readEmployee(storage, body.id) : null;
@@ -291,13 +284,7 @@ export function registerSignInRoutes(
       const entry = entryOf(request);
       const device = deviceOf(request);
       const body = parse(changeOwnPasswordRequestSchema, request.body);
-      const counted = await countTry(request.storage, waitKey, who.signInName, now);
-      if ('refused' in counted) throw waitError(counted.refused);
-      if (!(await holdsPassword(who.signIn.user, body.current))) {
-        const seconds = waitAfter(counted.wrong);
-        throw seconds > 0 ? waitError(seconds) : forbidden();
-      }
-      await clearWait(request.storage, waitKey, who.signInName);
+      await mustKnowPassword(request, who, body.current, { waitKey, now });
       return await renewed(request, who, device, entry, {
         ...who.signIn.user,
         passwordHash: await hashPassword(body.password),
@@ -306,6 +293,8 @@ export function registerSignInRoutes(
       });
     },
   );
+
+  registerOwnQrRoute(app, { now, waitKey });
 
   /** Whether one holds a password and since when: the session's own record, already in hand. The date
    * only where one is held and was kept (a record of before reads none); never the password or its hash. */
