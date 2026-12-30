@@ -94,7 +94,8 @@ const groupsOf = (
 /**
  * A written record of a goods kind with its word settled, and what that did to the items: the word its status
  * gives (with no table, none, but goods that are out stay out until the record leaves the stages that hold
- * them), against the word the stored record carries. With a part on its way, the lines held back have a word
+ * them), against the word the stored record carries. A record with no lines holds no goods, whatever word it was
+ * stored with. With a part on its way, the lines held back have a word
  * of their own (the status the order stood at when it was given), and the parts delivered count as out for
  * good for a company that keeps stock, and stay as they were counted for one that does not. A pinned record's goods stay `out`. Null where a
  * stored word is none this version knows.
@@ -108,7 +109,10 @@ export function settleGoods(
   prior: FlowRecord | undefined,
 ): { record: FlowRecord; change: GoodsChange | null } | null {
   const goods = kinds[kind].goods!;
-  const stored = prior?.goods ?? 'free';
+  /** Whether a record has no goods at all: nothing on its way, held back or gone. */
+  const bare = (one: FlowRecord) =>
+    [goods.lines(one), goods.rest(one).lines, goods.out(one)].every((lines) => lines.length === 0);
+  const stored = prior && !bare(prior) ? (prior.goods ?? 'free') : 'free';
   const storedRest = prior?.restGoods ?? 'free';
   if (!goodsWordIsValid(stored) || !goodsWordIsValid(storedRest)) return null;
   const table = config.kinds[kind]?.goods;
@@ -118,7 +122,7 @@ export function settleGoods(
       : was === 'out' && goods.at[record.state]?.includes('out')
         ? 'out'
         : 'free';
-  const to = goods.pinned(record) ? 'out' : wordAt(status, stored);
+  const to = bare(record) ? 'free' : goods.pinned(record) ? 'out' : wordAt(status, stored);
   const held = goods.rest(record);
   // a step the order stood at that the company has since taken off reads as the order's stage, as the way back does
   const heldAt = statusStages(kinds, config, kind).has(held.status) ? held.status : record.state;

@@ -6,8 +6,8 @@
 // The settings that meet, and what each meeting does:
 // - message and repack: an order by message holds no line, so its words count as the goods: a changed message
 //   takes a moved order back.
-// - message and stock: no line, so nothing is set aside. Where the stock is set aside at the confirm the order is
-//   still marked as holding goods, and "Sửa đơn" goes: a fault, the skipped case below.
+// - message and stock: no line, so nothing is set aside and the order holds no goods: its products can still be typed,
+//   though the company sets stock aside at the confirm.
 // - stock set aside at the confirm and repack: no "Sửa đơn" on an order of products, so nothing to repack.
 // - late and a carrier: an order gone with a carrier is never late.
 // - who sets off and a carrier: the send by carrier asks the list of "Bắt đầu giao".
@@ -255,9 +255,7 @@ describe.each(['phone', 'wide'] as const)('every order setting on, at the width 
   }, 30_000);
 });
 
-// A fault, not mended here: the goods' word is settled by the order's status with no look at its lines
-// (`shared/src/flow-goods.ts`, `settleGoods`), so an order with none reads as holding goods. Take `.skip` off with the mend.
-it.skip('an order by message in a company that sets stock aside at the confirm still offers “Nhập sản phẩm”', async () => {
+it('an order by message in a company that sets stock aside at the confirm still offers “Nhập sản phẩm”', async () => {
   const shop = await allOn(AT_CONFIRM);
   const { id } = await written(
     shop,

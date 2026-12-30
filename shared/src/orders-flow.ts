@@ -16,6 +16,13 @@ const goodsLines = (lines: readonly { productId: string; quantity: number }[]) =
   lines.map(({ productId, quantity }) => ({ item: productId, quantity }));
 const LIVE_ORDER = ['confirmed', 'fulfilled'];
 
+/** Whether goods that are out are to be asked back. An order with no products has none, though one may be stored with
+ * a word. */
+const asksBack = (record: FlowRecord) => {
+  const order = record as unknown as Order;
+  return order.lines.length > 0 && goesBack(order);
+};
+
 /** Whether an order is not yet finished: its state is neither of the order kind's ends (fulfilled, cancelled). */
 export const orderOpen = (order: Pick<Order, 'state'>) => !ORDER_FLOW.ends.includes(order.state);
 
@@ -120,7 +127,7 @@ export const ORDER_FLOW: FlowKind = {
             ]
           : []),
         // goods that are out when the order is cancelled are asked back
-        ...(goesBack(before as unknown as Order)
+        ...(asksBack(before)
           ? [
               {
                 kind: 'order',
@@ -177,7 +184,7 @@ export const REQUEST_FLOW: FlowKind = {
             ? {
                 ...(linkOf(order)?.landed === true ? backFromGiven(order) : order),
                 // goods that are out with the delivery are asked back
-                ...(goesBack(order as unknown as Order) ? { returning: true } : {}),
+                ...(asksBack(order) ? { returning: true } : {}),
                 request: null,
                 dropped: {
                   number: delivery.number,
