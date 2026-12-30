@@ -64,7 +64,23 @@ const numbers = { order: '', note: '' };
 /** The app drawn over a fake that already holds an order with no products: a draft, or given to the driver. */
 async function held(
   path: string,
-  { as = OFFICE, confirm = false, give = false, pictured = false, off = false } = {},
+  {
+    as = OFFICE,
+    confirm = false,
+    give = false,
+    pictured = false,
+    off = false,
+    kv,
+    shrink,
+  }: {
+    as?: string;
+    confirm?: boolean;
+    give?: boolean;
+    pictured?: boolean;
+    off?: boolean;
+    kv?: KeyValue;
+    shrink?: (file: File) => Promise<string>;
+  } = {},
 ) {
   const parts = sceneParts({ as, language: 'vi' });
   const { api, device } = parts;
@@ -99,23 +115,29 @@ async function held(
     }
   }
   if (off) await root(() => api.saveConfig(DEMO_CONFIG, 'v2'));
-  drawApp(
+  const app = (
     <App
+      {...(kv ? { heldStore: kv } : {})}
       api={api}
       device={device}
       passkeys={parts.passkeys}
       build={parts.build}
       today={parts.today}
       shrink={parts.shrink}
-      shrinkOrderPhoto={parts.shrinkOrderPhoto}
+      shrinkOrderPhoto={shrink ?? parts.shrinkOrderPhoto}
       camera={parts.camera}
       place={parts.place}
       placeWords={parts.placeWords}
       test
-    />,
-    path,
+    />
   );
-  return api;
+  const drawn = drawApp(app, path);
+  /** The page left and loaded again, over the same server and device. */
+  const again = () => {
+    drawn.unmount();
+    drawApp(app, path);
+  };
+  return Object.assign(api, { again });
 }
 
 const theSwitch = () => screen.findByRole('switch', { name: words.orders.noProducts }, SLOW);
@@ -311,6 +333,11 @@ describe('a company that takes orders with no products', () => {
       message: { text: `${TEXT} dài` },
     });
     expect(await screen.findByText(/5 quần dài/, undefined, SLOW)).toBeTruthy();
+    // the note with no lines takes the words with the order
+    const done = await (correct.mock.results[0].value as ReturnType<Api['correctOrder']>);
+    expect(done.kind === 'done' && done.doc.request?.record.message).toEqual({
+      text: `${TEXT} dài`,
+    });
 
     // emptied, it is taken off
     await user.click(screen.getByRole('button', { name: words.orders.typeProducts }));
@@ -650,6 +677,76 @@ describe('a correction of what a customer sent', () => {
     await waitFor(() => expect(correct).toHaveBeenCalledTimes(3), SLOW);
     expect(said()).toEqual({ photos: expect.any(Array) as unknown });
     expect(said()?.photos).toHaveLength(2);
+  });
+
+  it('left with a photo added and not sent comes back with it, and once saved the device keeps none', async () => {
+    const kv = memory();
+    const api = await held(`/orders/${ID}`, { confirm: true, kv });
+    const correct = vi.spyOn(api, 'correctOrder');
+    const kept = (prefix: string) => [...kv.held.keys()].filter((key) => key.startsWith(prefix));
+    await correcting();
+    choosing([png('new')]);
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    await waitFor(() => expect([...kv.held.values()].join()).toContain('"photos"'), SLOW);
+    api.again();
+
+    await user.click(await screen.findByRole('button', { name: words.orders.editGoOn }, SLOW));
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    expect(correct).not.toHaveBeenCalled();
+    await correctPress();
+
+    await waitFor(() => expect(correct).toHaveBeenCalledOnce(), SLOW);
+    expect(correct.mock.calls[0][1].message?.photos).toHaveLength(1);
+    await waitFor(() => expect([...kept('held-order'), ...kept('typed|')]).toEqual([]), SLOW);
+  });
+
+  it('forgets a photo added and taken off again, on the form and on the device', async () => {
+    const kv = memory();
+    const api = await held(`/orders/${ID}`, { confirm: true, kv });
+    const correct = vi.spyOn(api, 'correctOrder');
+    await correcting();
+    choosing([png('new')]);
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    await user.click(screen.getByRole('button', { name: 'Bỏ ảnh 1' }));
+    expect(squares()).toHaveLength(0);
+    await waitFor(() =>
+      expect([...kv.held.keys()].filter((key) => key.startsWith('held-order'))).toEqual([]),
+    );
+    await user.type(theBox(), '!');
+    await correctPress();
+
+    await waitFor(() => expect(correct).toHaveBeenCalledOnce(), SLOW);
+    expect(correct.mock.calls[0][1].message).toEqual({ text: `${TEXT}!` });
+  });
+
+  it('holds its save while a picture is made small, and both presses while the photos are on their way', async () => {
+    let made!: (picture: string) => void;
+    const shrink = () => new Promise<string>((resolve) => (made = resolve));
+    const api = await held(`/orders/${ID}`, { confirm: true, shrink });
+    let arrived!: () => void;
+    const putPhoto = api.putPhoto.bind(api);
+    vi.spyOn(api, 'putPhoto').mockImplementationOnce(async (url, picture) => {
+      await new Promise<void>((resolve) => (arrived = resolve));
+      return putPhoto(url, picture);
+    });
+    const correct = vi.spyOn(api, 'correctOrder');
+    const press = (name: string) => screen.getByRole('button', { name });
+    await correcting();
+    await user.type(theBox(), '!');
+    choosing([png('slow')]);
+    expect(press(words.orders.correctSave).hasAttribute('disabled')).toBe(true);
+    await act(async () => made('data:image/jpeg;base64,CCCC'));
+    await waitFor(() =>
+      expect(press(words.orders.correctSave).hasAttribute('disabled')).toBe(false),
+    );
+
+    await correctPress();
+    await waitFor(() => expect(arrived).toBeDefined(), SLOW);
+    expect(press(words.orders.correctSave).hasAttribute('disabled')).toBe(true);
+    expect(press(words.person.stopEdit).hasAttribute('disabled')).toBe(true);
+    expect(correct).not.toHaveBeenCalled();
+    await act(async () => arrived());
+    await waitFor(() => expect(correct).toHaveBeenCalledOnce(), SLOW);
   });
 
   it.each([
