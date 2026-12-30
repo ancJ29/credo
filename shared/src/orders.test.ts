@@ -41,6 +41,7 @@ import {
   addDays,
   afterPart,
   owedDayOf,
+  asksByMessage,
   asShown,
   correctable,
   awaitsOffice,
@@ -920,6 +921,25 @@ describe('what a refusal says is gone', () => {
     expect(goneOf('a customer and products of the lists')).toBeNull();
     expect(goneOf(null)).toBeNull();
     expect(goneOf(undefined)).toBeNull();
+  });
+});
+
+describe('what a save by message asks', () => {
+  const held = { lines: [{}] as never, message: { text: 'hai thùng', photos: ['a', 'b'] } };
+  const none = { lines: [] };
+  it.each<[string, Parameters<typeof asksByMessage>, boolean]>([
+    ['no products on an order with some', [{ noLines: true }, held], true],
+    ['no products kept on an order that has none', [{ noLines: true }, none], false],
+    ['words that are new, no photo', [{ message: { text: 'ba thùng' } }, held], true],
+    ['a photo that is new', [{ message: { text: 'hai thùng', photos: ['c'] } }, held], true],
+    ['the same words, the photos taken off', [{ message: { text: 'hai thùng' } }, held], false],
+    [
+      'words and fewer photos than held',
+      [{ message: { text: 'hai thùng', photos: ['b'] } }, held],
+      false,
+    ],
+  ])('%s', (_, args, asks) => {
+    expect(asksByMessage(...args)).toBe(asks);
   });
 });
 

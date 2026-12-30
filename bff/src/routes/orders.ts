@@ -1,5 +1,9 @@
 import {
+  asksByMessage,
   asShown,
+  mayCancel,
+  mayCancelRest,
+  mayGive,
   cancelRequestSchema,
   confirmedAlone,
   confirmAloneRequestSchema,
@@ -163,12 +167,7 @@ export async function mustTakeMessage(
   body: Pick<z.infer<typeof saveOrderRequestSchema>, 'noLines' | 'message'>,
   held?: Order,
 ) {
-  const asksNone = body.noLines === true && !(held && held.lines.length === 0);
-  const asksWords =
-    !!body.message &&
-    ((body.message.text !== undefined && body.message.text !== held?.message?.text) ||
-      (body.message.photos ?? []).some((id) => !held?.message?.photos?.includes(id)));
-  if (!asksNone && !asksWords) return;
+  if (!asksByMessage(body, held)) return;
   // Off unless ticked, so no record of settings is off too.
   const config = (await readSettings(storage))?.part('config')?.record;
   if (!config || !ordersByMessage(config)) {
@@ -431,7 +430,7 @@ export function registerOrderRoutes(
       return { ...entered(request, entry, standing), request: { ...answer, copy } };
     }
     mustBeToday(body.id, dateNow());
-    const allowed = order.state === 'confirmed' && sent === null && order.outside === undefined;
+    const allowed = mayGive({ ...order, request: sent });
     if (held.v !== body.version || !allowed) throw conflict(held);
     const driver = await driverOf(storage, body.driverId);
     if (!driver || !sendableOn(orderDayOf(order), madeOn(body.id) as string, body.day)) {
@@ -567,16 +566,8 @@ export function registerOrderRoutes(
       /** A draft or a confirmed order cancelled over the version read. */
       const cancelling = (list: Whole<Order>): Step<Order, Doc<Order>> => {
         const found = mustFind(list, id);
-        if (found.v === body.version && !['draft', 'confirmed'].includes(found.record.state)) {
-          throw conflict(found);
-        }
-        // An order with a part delivered keeps it: its rest is what is cancelled, once no delivery of it is live
-        // and none of its goods are still on their way back to the warehouse.
-        if (
-          found.v === body.version &&
-          found.record.delivered?.length &&
-          (found.record.request || found.record.returning)
-        ) {
+        // An order with a part delivered keeps it: its rest is what is cancelled (`mayCancelRest`).
+        if (found.v === body.version && !mayCancel(found.record) && !mayCancelRest(found.record)) {
           throw conflict(found);
         }
         return saveOver(list, id, body.version, (order) =>

@@ -66,6 +66,10 @@ import {
   type Ref,
   type CancelRequest,
   type ReopenOrderRequest,
+  asksByMessage,
+  mayCancel,
+  mayCancelRest,
+  mayGive,
   mayReopen,
   sameValue,
   type FailDeliveryRequest,
@@ -1847,12 +1851,7 @@ export function createFakeApi({
     request: Pick<SaveOrderRequest, 'noLines' | 'message'>,
     held?: Order,
   ) => {
-    const asksNone = request.noLines === true && !(held && held.lines.length === 0);
-    const asksWords =
-      !!request.message &&
-      ((request.message.text !== undefined && request.message.text !== held?.message?.text) ||
-        (request.message.photos ?? []).some((id) => !held?.message?.photos?.includes(id)));
-    if ((asksNone || asksWords) && !ordersByMessage(config)) {
+    if (asksByMessage(request, held) && !ordersByMessage(config)) {
       throw new ApiError(400, false, null, NO_LINES_REFUSED);
     }
   };
@@ -1879,10 +1878,9 @@ export function createFakeApi({
         : metIn(list, id);
     }
     const live = request && requestAt(request.id).record;
-    const open = record.state === 'draft' || record.state === 'confirmed';
-    if (!open || live?.state === 'delivered') return metIn(list, id);
-    // an order with a part delivered keeps it: its rest is what is cancelled, once no delivery of it is live
-    if (resting && (request || record.returning)) return metIn(list, id);
+    // an order with a part delivered keeps it: its rest is what is cancelled (`mayCancelRest`)
+    if (live?.state === 'delivered' || !(mayCancel(record) || mayCancelRest(record)))
+      return metIn(list, id);
     const { docs, moved, passed } = flowing(
       [
         {
@@ -1964,7 +1962,7 @@ export function createFakeApi({
     }
     // The fake's own date is the data set's today, as the page's is; judged after the search above.
     if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
-    const allowed = found.state === 'confirmed' && live === null && found.outside === undefined;
+    const allowed = mayGive(found);
     if (v !== request.version || !allowed) return metIn(ordersAt(day), id);
     const driver = driversNow().find((one) => one.id === request.driverId);
     if (!driver || !sendableOn(orderDayOf(found), madeOn(request.id)!, request.day))
