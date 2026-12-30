@@ -56,6 +56,7 @@ const ALL_ON = {
   usualPlaces: true,
   deliverTomorrow: true,
   orderByMessage: true,
+  customerTracking: { on: true, phone: '0907500001' },
 } satisfies Partial<TenantConfig>;
 const WITH = { ...ALL_ON, prices: true, stock: true };
 
@@ -364,6 +365,38 @@ it('who sets off, with a carrier: the send by carrier is kept from whoever may n
   const manager = await goOutside();
   expect(manager.getByRole('radio', { name: words.orders.outsideCounter })).toBeTruthy();
   expect(manager.queryByRole('radio', carrier)).toBeNull();
+}, 30_000);
+
+it('a private link: its press stands on the customer’s page until turned off, the order’s form and page alike with and without', async () => {
+  const shop = await allOn(AT_DELIVERY);
+  const { id } = await written(shop, {}, true);
+  atWidth('wide');
+  const send = { name: words.track.send };
+  /** What the customer's page offers, then what the order's page and a new order's form hold. */
+  async function seen() {
+    let drawn = shop.draw(`/customers/${BUYER.id}`);
+    await screen.findByRole('button', { name: words.person.edit }, SLOW);
+    const press = screen.queryByRole('button', send) !== null;
+    drawn.unmount();
+    drawn = shop.draw(`/orders/${id}`);
+    await correctItem();
+    await screen.findByRole('button', { name: 'Tạo phiếu giao' }, SLOW);
+    const page = screen.getAllByRole('button').map((button) => button.textContent);
+    drawn.unmount();
+    drawn = shop.draw('/orders/new');
+    await customerBox();
+    await screen.findByRole('switch', { name: words.orders.noProducts }, SLOW);
+    const form = screen.getAllByRole('button').map((button) => button.textContent);
+    drawn.unmount();
+    cleanup();
+    return { press, page, form };
+  }
+  const on = await seen();
+  const { customerTracking: _off, ...without } = WITH;
+  await saves(shop, without);
+  const off = await seen();
+  expect([on.press, off.press]).toEqual([true, false]);
+  expect([off.page, off.form]).toEqual([on.page, on.form]);
 }, 30_000);
 
 // ---- the settings turned off over the orders written ----------------------------------------------------

@@ -21,8 +21,8 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { Fold } from '../components/atoms/Fold';
 import { type LineRow, LineRows } from '../components/atoms/LineRows';
 import { BrandBand } from '../components/molecules/BrandBand';
-import { PageHeader } from '../components/organisms/PageHeader';
 import { PageFoot } from '../components/organisms/PageFoot';
+import { PageHeader } from '../components/organisms/PageHeader';
 import { PageState } from '../components/organisms/PageState';
 import { shortDay, weekdayShort } from '../day';
 import { ICON_SIZES, SPACING, TOKENS, TYPE, WIDTHS } from '../design-system/tokens';
@@ -31,6 +31,7 @@ import { lineParts } from '../lineParts';
 import { drawnLogos } from '../logoSet';
 import { numberOf } from '../number';
 import { useLoad } from '../page';
+import { DotParts } from '../parts/DotParts';
 import { makeQueryClient } from '../queries';
 import { usePullMark } from '../usePull';
 
@@ -130,7 +131,11 @@ function Failed({ onRetry }: { onRetry: () => void }) {
 
 function Refused() {
   const { t } = useTranslation();
-  return <PageState state="nothing" title={t('track.refused')} />;
+  return (
+    <PageState state="nothing" title={t('track.refused')}>
+      {t('track.askAgain')}
+    </PageState>
+  );
 }
 
 function Orders({
@@ -204,19 +209,22 @@ function Orders({
         )}
       </Stack>
       {phone && (
-        <PageFoot
-          main={
-            <ActionButton
-              meaning="main"
-              tall
-              wide
-              icon={<IconPhone size={ICON_SIZES.button} />}
-              href={`tel:${normalisePhone(phone)}`}
-            >
-              {t('track.callShop')}
-            </ActionButton>
-          }
-        />
+        // from 768 under the page's column and no wider; a phone's foot is pinned across the screen
+        <Box maw={WIDTHS.column} mx="auto" px="md">
+          <PageFoot
+            main={
+              <ActionButton
+                meaning="main"
+                tall
+                wide
+                icon={<IconPhone size={ICON_SIZES.button} />}
+                href={`tel:${normalisePhone(phone)}`}
+              >
+                {t('track.callShop')}
+              </ActionButton>
+            }
+          />
+        </Box>
       )}
     </Box>
   );
@@ -239,8 +247,8 @@ function useStanding({ stage, rest, on, carrier }: TrackedOrder, language: Langu
     carrier: () => t('track.carrier', { carrier }),
     part: () => t('track.part'),
   }[stage]();
-  // the day never parts from its weekday, so a long line breaks at the dot
-  const day = on === undefined ? undefined : weekdayShort(on, language);
+  // the day never parts from its weekday
+  const day = on === undefined ? undefined : whole(weekdayShort(on, language));
   if (rest) {
     const some = rest === 'someWaiting' || rest === 'someOnTheWay';
     if (rest === 'onTheWay' || rest === 'someOnTheWay') {
@@ -251,7 +259,7 @@ function useStanding({ stage, rest, on, carrier }: TrackedOrder, language: Langu
     const due = whole(t('track.dueAfter', { day }));
     return [said, t(some ? 'track.someDue' : 'track.restDue', { due })];
   }
-  return day === undefined ? [said] : [said, whole(t('track.due', { day }))];
+  return day === undefined ? [said] : [said, t('track.due', { day })];
 }
 
 /** One order: the first drawn open under where it stands, the others folded to that and their number and day. */
@@ -269,10 +277,13 @@ function Order({
   const { t } = useTranslation();
   const standing = useStanding(order, language);
   const ordered = t('track.ordered', { day: shortDay(order.day) });
+  const heading = standing.length > 1 ? <DotParts parts={standing} /> : undefined;
+  // its parts read apart where the dot is not heard
+  const name = standing.join(', ');
   if (open) {
     return (
       <Stack gap={SPACING.xs} pb="md">
-        <PageHeader title={standing.join(' · ')} />
+        <PageHeader title={name} heading={heading} />
         <Group justify="space-between" gap="xs">
           <Text span style={TOKENS.codeFace}>
             {order.number}
@@ -286,7 +297,7 @@ function Order({
     );
   }
   return (
-    <Fold title={standing.join(' · ')} line={`${order.number} · ${ordered}`} last={last}>
+    <Fold title={name} heading={heading} line={`${order.number} · ${ordered}`} last={last}>
       <Stack gap={SPACING.xs}>
         <Text {...TYPE.caption}>{lineParts([order.number, ordered])}</Text>
         <Goods order={order} language={language} />
@@ -320,7 +331,7 @@ function Goods({ order, language }: { order: TrackedOrder; language: Language })
       {rows.length > 0 && <LineRows rows={rows} />}
       {rest > 0 && (
         <Group>
-          <ActionButton meaning="quiet" onClick={() => setAll(true)}>
+          <ActionButton meaning="other" onClick={() => setAll(true)}>
             {t('track.more', { count: rest })}
           </ActionButton>
         </Group>

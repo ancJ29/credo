@@ -144,22 +144,25 @@ describe('a customer’s own orders, by their link', () => {
       }),
     });
     await screen.findByRole('heading', { name: /Đơn hàng của/ });
-    const said = [
-      ...screen.getAllByRole('heading', { name: /Đã nhận đơn/ }),
-      ...screen.getAllByRole('button', { name: /Đã|Đang/ }),
-    ].map((one) => (one.getAttribute('aria-label') ?? one.textContent).replaceAll('\u00a0', ' '));
-    expect(said).toEqual([
-      'Đã nhận đơn · Dự kiến giao Thứ Năm 31/12',
-      'Đang chờ giao · Dự kiến giao Thứ Năm 31/12',
-      'Đang chờ giao một phần · Dự kiến giao Thứ Năm 31/12',
+    // the first is the open one's heading, the others the folds' presses; a comma parts what the eye reads by a dot
+    const [first, ...others] = [
+      'Đã nhận đơn, Dự kiến giao Thứ Năm 31/12',
+      'Đang chờ giao, Dự kiến giao Thứ Năm 31/12',
+      'Đang chờ giao một phần, Dự kiến giao Thứ Năm 31/12',
       'Đang giao một phần',
-      'Đã giao một phần · Phần còn lại dự kiến giao Thứ Năm 31/12',
-      'Đã giao một phần · Phần còn lại đang chờ giao',
-      'Đã giao một phần · Phần còn lại đang giao',
-      'Đã giao một phần · Một phần còn lại dự kiến giao Thứ Năm 31/12',
-      'Đã giao một phần · Một phần còn lại đang chờ giao',
-      'Đã giao một phần · Một phần còn lại đang giao',
-    ]);
+      'Đã giao một phần, Phần còn lại dự kiến giao Thứ Năm 31/12',
+      'Đã giao một phần, Phần còn lại đang chờ giao',
+      'Đã giao một phần, Phần còn lại đang giao',
+      'Đã giao một phần, Một phần còn lại dự kiến giao Thứ Năm 31/12',
+      'Đã giao một phần, Một phần còn lại đang chờ giao',
+      'Đã giao một phần, Một phần còn lại đang giao',
+    ];
+    // the day is glued to its weekday by no-break spaces
+    const read = (expected: string) => (name: string) =>
+      name.replaceAll('\u00a0', ' ') === expected;
+    expect(screen.getByRole('heading', { name: read(first) })).toBeTruthy();
+    for (const other of others)
+      expect(screen.getByRole('button', { name: read(other) })).toBeTruthy();
   });
 
   it('marks what it drew where it could not be read again, and reads again at a press', async () => {
@@ -182,6 +185,7 @@ describe('a customer’s own orders, by their link', () => {
   it('says the link no longer works to a secret the server refuses, with the call', async () => {
     openApp(`/track?client-code=demo#${customer.id}.${'b'.repeat(43)}`, { override: tracking });
     expect(await screen.findByText(words.refused)).toBeTruthy();
+    expect(screen.getByText(words.askAgain)).toBeTruthy();
     expect(call()).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /Đơn hàng của/ })).toBeNull();
   });
@@ -195,6 +199,7 @@ describe('a customer’s own orders, by their link', () => {
   it('says the same of an address that names no company, and of one nobody has', async () => {
     openApp('/track', { language: 'vi' });
     expect(await screen.findByText(words.refused)).toBeTruthy();
+    expect(screen.getByText(words.askAgain)).toBeTruthy();
   });
 
   it('says the same of a company the server does not know', async () => {

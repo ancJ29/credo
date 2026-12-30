@@ -32,6 +32,21 @@ describe('Fold', () => {
     expect(press.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('draws a heading in place of its title’s words, the title still naming the press, and the title without one', () => {
+    draw(
+      <>
+        <Fold title="On the way, due today" heading={<b>drawn apart</b>}>
+          x
+        </Fold>
+        <Fold title="More information">x</Fold>
+      </>,
+    );
+    const given = screen.getByRole('button', { name: 'On the way, due today' });
+    expect(given.textContent).toBe('drawn apart');
+    const plain = screen.getByRole('button', { name: 'More information' });
+    expect(plain.querySelector('p')!.textContent).toBe('More information');
+  });
+
   it('is a row across the full width with a line above and below, and a row of a list a line below only', () => {
     draw(
       <>

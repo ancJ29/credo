@@ -1864,6 +1864,7 @@ export const en = {
     none: 'No unfinished orders',
     loadFailed: 'Could not load the orders.',
     refused: 'This link no longer works',
+    askAgain: 'Ask the shop to send the link again.',
     callShop: 'Call the shop',
   },
   orders: {

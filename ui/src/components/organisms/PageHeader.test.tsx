@@ -18,6 +18,11 @@ describe('PageHeader', () => {
     expect(screen.getByRole('heading', { name: 'Staff', level: 2 })).toBeDefined();
   });
 
+  it('draws a heading in place of its title’s words in the page’s heading', () => {
+    draw(<PageHeader title="On the way, due today" heading={<b>drawn apart</b>} />);
+    expect(screen.getByRole('heading', { level: 2 }).innerHTML).toBe('<b>drawn apart</b>');
+  });
+
   it('an act at the title’s own line has the chip after the title where there is a status', () => {
     const first = draw(<PageHeader title="Order" headAct={<button>More</button>} />);
     expect(document.querySelector('[data-status]')).toBeNull();

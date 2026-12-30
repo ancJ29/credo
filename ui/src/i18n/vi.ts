@@ -1851,6 +1851,7 @@ export const vi: Dictionary = {
     none: 'Không có đơn nào chưa giao xong',
     loadFailed: 'Không tải được đơn hàng.',
     refused: 'Link không còn dùng được',
+    askAgain: 'Nhờ cửa hàng gửi lại link.',
     callShop: 'Gọi cửa hàng',
   },
   orders: {
