@@ -7,6 +7,7 @@ import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
+import { heldDays } from '../deliveryMarks';
 import { orderIsLate } from '../orderFilter';
 import { customerCodeNow, type CodesNow } from '../codeNow';
 import { NoteMark } from '../components/atoms/NoteMark';
@@ -29,7 +30,7 @@ import { LiveNote } from './DeliveredOrder';
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
 
-/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own but a lost note's (`NoRequest`) and, for whoever may see deliveries, the live note's: its number, its state's badge with "Gấp" and the payment state, the customer, the day and the total (for whoever sees prices), "Sửa đơn" for a draft that whoever opens it may edit (every other state has no act), the phone and the address the goods go to with the way to the map under it (the live delivery's, else as the order kept them) and the customer's code as it is today, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, after it the order's note, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
+/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own but a lost note's (`NoRequest`) and, for whoever may see deliveries, the live note's: its number, its state's badge with "Gấp", "Giữ N ngày" for goods long set aside and the payment state, the customer, the day and the total (for whoever sees prices), "Sửa đơn" for a draft that whoever opens it may edit (every other state has no act), the phone and the address the goods go to with the way to the map under it (the live delivery's, else as the order kept them) and the customer's code as it is today, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, after it the order's note, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
 export function OrderSheet({
   order,
   word,
@@ -74,6 +75,7 @@ export function OrderSheet({
   const money = useMoney();
   const notes = useDeliveredNotes(order);
   const { customer, request } = order;
+  const held = heldDays(order, page.today());
   // Where the company counts what it owes, the day said is that of a note since lost, and the order says it is late.
   const lastDay = owedToday === undefined ? order.deliverOn : owedDayOf(order);
   const noteTo = user && request ? deliveryPathFor(user, request.id) : undefined;
@@ -121,6 +123,7 @@ export function OrderSheet({
             <NoteMark kind="late" />
           )}
           {order.urgent === true && orderOpen(order) && <NoteMark kind="urgent" />}
+          {held ? <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag> : null}
           <PaymentTag order={order} />
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </>
