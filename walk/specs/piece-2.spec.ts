@@ -1,4 +1,11 @@
-import { BREAKS, type Language, phoneShown, SEED_DEVICE, STACK_ENV } from '@credo/shared';
+import {
+  BREAKS,
+  type Language,
+  phoneShown,
+  SEED_DEVICE,
+  signInRoutes,
+  STACK_ENV,
+} from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_CUSTOM_FIELDS,
@@ -1226,6 +1233,19 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await page.getByTestId('record-dock').getByRole('link', { name: words.nav.staff }).click();
   }
   await page.getByRole('banner').getByRole('button', { name: 'Nguyễn Thị Lan' }).click();
+  // The profile says the day the password was set, on the stack the run's own: the stack's reply is handed on with the
+  // fake's day in it (a week before the data set's today), and what the server itself keeps is read below.
+  const passwordRoute = `**${signInRoutes.password}`;
+  let kept: object | undefined;
+  if (FULL()) {
+    await page.route(passwordRoute, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const reply = await route.fetch();
+      kept = (await reply.json()) as object;
+      const setAt = Date.parse(`${DEMO_TODAY}T09:00:00Z`) - 7 * 24 * 60 * 60 * 1000;
+      await route.fulfill({ response: reply, json: { ...kept, setAt } });
+    });
+  }
   await userMenuRow(page, words.user.profile, true).click();
   // The page's own heading, in main: a phone's closing menu sheet is still titled by her name for a moment.
   await expect(
@@ -1234,7 +1254,13 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // On a phone her last acts are a closed fold: opened first.
   await unfold(words.user.recent);
   await expect(page.getByRole('heading', { name: words.history.did.create })).toBeVisible();
+  const setOn = language === 'vi' ? '28/10/2026' : '28 Oct 2026';
+  await expect(page.getByRole('main')).toContainText(
+    words.user.passwordAt.replace('{{day}}', setOn),
+  );
+  if (FULL()) expect(kept).toEqual({ held: true, setAt: expect.any(Number) });
   await at('office-12-profile', await historyWhen(page));
+  await page.unroute(passwordRoute);
 
   // The phone's walk: a QR code opened on a phone that is signed out.
   // The person lands on the home page, blank for now; the clock is the data set's today as the other walks have it.

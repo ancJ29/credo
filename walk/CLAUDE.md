@@ -68,6 +68,7 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   `launchOptions`, or an edge falls two ways run by run; so do `--default-tile-width=4096`,
   `--default-tile-height=4096`, `--max-untiled-layer-width=4096` and `--max-untiled-layer-height=4096`,
   or the menu's gradient falls two ways from machine to machine ([the plan](../docs/plans/2026-10-31-walk-steady.md)).
+- **No picture holds the run's day:** a screen that shows today or a day the stack stored has the page's clock held at `DEMO_TODAY` (`page.clock.setFixedTime`) or is handed the reply with the fake's day in it (`piece-2.spec.ts`'s `office-12-profile`), never a text rewritten on the page: a full-page picture draws a part anew.
 - **The bases are GitHub's runners':** their names end `-linux` (`BASES_OS` in `walk/run.sh`; `WALKS`' seventh column
   names the project only), and only a green run on GitHub writes them (`--gh-join --write`). On the Mac the verdict and `--write` refuse; `--fake-look` and
   `--only` run and do not compare against the bases.
