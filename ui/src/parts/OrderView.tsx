@@ -247,6 +247,7 @@ export function OrderView({
     );
   const goods = (
     <OrderMessage
+      ruledAbove={!phone && prices && order.total !== undefined}
       count={order.lines.length}
       message={order.message}
       onType={onTypeProducts}

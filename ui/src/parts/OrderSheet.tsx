@@ -167,6 +167,7 @@ export function OrderSheet({
           title: t('orders.lines'),
           body: (
             <OrderMessage
+              ruledAbove
               count={order.lines.length}
               message={order.message}
               photos={

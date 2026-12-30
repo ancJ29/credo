@@ -262,6 +262,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       // from 768 the goods are the order's table
       panel: (
         <OrderMessage
+          ruledAbove={!phone && collects && one.total !== undefined}
           count={one.lines.length}
           message={one.message}
           photos={<MessagePhotos page={page} of={{ note: one.id }} ids={one.message?.photos} />}
