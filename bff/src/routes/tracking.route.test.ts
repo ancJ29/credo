@@ -3,6 +3,7 @@ import {
   addDays,
   AUTH_HEADER,
   CLIENT_HEADER,
+  type CStorageClient,
   customerRoutes,
   LINK_DAYS,
   ROUTES,
@@ -28,12 +29,16 @@ afterAll(async () => {
 const PHONE = '0907500001';
 
 /** A company that gives its customers links, with every line its log writes and every entry it sends kept. */
-async function shop(setting: { on: boolean; phone?: string } | undefined = { on: true }) {
+async function shop(
+  setting: { on: boolean; phone?: string } | undefined = { on: true },
+  wrap?: (client: CStorageClient) => CStorageClient,
+) {
   const lines: string[] = [];
   const logged: ActivityEntry[] = [];
   const o = await ordersTenant(cs, {
     logger: { level: 'trace', stream: { write: (line: string) => void lines.push(line) } },
     activity: logTo(logged),
+    ...(wrap ? { wrap } : {}),
   });
   const set = async (next: { on: boolean; phone?: string } | undefined) => {
     await putPart(o.t.client, o.t.id, 'config', {
@@ -213,13 +218,55 @@ describe('GET /api/track', () => {
     expect((await s.give(s.ids.lan)).statusCode).toBe(404);
   });
 
+  /** A customer deleted by the customers' own route. */
+  async function remove(s: Awaited<ReturnType<typeof shop>>, id: string) {
+    const list = await s.t.client.getRecord(s.t.keys.customers);
+    const { records } = list!.data as { records: { v: string; record: { id: string } }[] };
+    const reply = await s.t.rootCall.send('DELETE', customerRoutes.one(id), {
+      version: records.find(({ record }) => record.id === id)!.v,
+    });
+    expect(reply.statusCode).toBe(200);
+  }
+
+  it('does not open a customer added again under a deleted one’s id by the old link', async () => {
+    const s = await shop();
+    const old = await s.linkOf(s.ids.lan);
+    await remove(s, s.ids.lan);
+    const added = await s.t.rootCall.send('POST', ROUTES.customers, {
+      id: s.ids.lan,
+      name: 'Người khác',
+      extra: {},
+    });
+    expect(added.statusCode).toBe(200);
+    expect((await s.track(old)).statusCode).toBe(401);
+  });
+
+  it('deletes a customer though their link could not be removed, the link shut all the same', async () => {
+    const s = await shop({ on: true }, (client) => ({
+      ...client,
+      removeRecord: (key, ifTag) =>
+        key.includes('customer-link.')
+          ? Promise.reject(new Error('the store is away'))
+          : client.removeRecord(key, ifTag),
+    }));
+    const handle = await s.linkOf(s.ids.lan);
+    await remove(s, s.ids.lan);
+    expect((await s.track(handle)).statusCode).toBe(401);
+    expect(s.lines.join('')).toContain('could not be removed');
+    expect(s.lines.join('')).not.toContain(handle.split('.')[1]);
+  });
+
   it('keeps the secret out of the log and the activity log, and says only whose link was given', async () => {
     const s = await shop();
     const handle = await s.linkOf(s.ids.anh);
     await s.seen(handle);
     await s.track(`${handle}x`);
-    await s.office.call.send('DELETE', customerRoutes.link(s.ids.anh));
     const secret = handle.split('.')[1];
+    // listed while the link's record is there to be read
+    const stored = await s.t.client.listRecords(`tenant.${s.t.id}.`);
+    expect(JSON.stringify(stored)).toContain(`customer-link.${s.ids.anh}`);
+    expect(JSON.stringify(stored)).not.toContain(secret);
+    await s.office.call.send('DELETE', customerRoutes.link(s.ids.anh));
     expect(s.lines.join('')).toContain(ROUTES.track);
     expect(s.lines.join('')).not.toContain(secret);
     const acts = s.logged.filter((entry) => entry.action.startsWith('customer.link'));
@@ -228,8 +275,6 @@ describe('GET /api/track', () => {
       ['customer.linkOff', s.ids.anh, { code: 'KH-1' }],
     ]);
     expect(JSON.stringify(s.logged)).not.toContain(secret);
-    const stored = await s.t.client.listRecords(`tenant.${s.t.id}.`);
-    expect(JSON.stringify(stored)).not.toContain(secret);
   });
 
   it('keeps the phone from a stranger while the tick is off, and over a save that names none', async () => {

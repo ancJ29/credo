@@ -113,6 +113,7 @@ const PLAIN: Order = {
 };
 const LINKED: Order = { ...PLAIN, request: FULL.request };
 const LINE = { name: line.name, unit: line.unit, quantity: 50 };
+const PART_ASKED = [{ productId: line.productId, quantity: 20 }];
 
 describe('what a customer is sent', () => {
   // A new field of an order, a note or a line is red here until somebody lists it under "shown" or "never": what
@@ -221,6 +222,24 @@ describe('what a customer is sent', () => {
     ['a note waiting', LINKED, NOTE, { stage: 'waiting', on: TOMORROW }],
     ['a note whose day is past', LINKED, { ...NOTE, day: '2026-12-29' }, { stage: 'waiting' }],
     ['its goods gone', LINKED, { ...NOTE, status: 'left' }, { stage: 'onTheWay' }],
+    [
+      'a note that carries part of the order',
+      { ...LINKED, request: { ...FULL.request!, part: PART_ASKED } },
+      NOTE,
+      { stage: 'waitingPart', on: TOMORROW },
+    ],
+    [
+      'part of the order, its day past',
+      { ...LINKED, request: { ...FULL.request!, part: PART_ASKED } },
+      { ...NOTE, day: '2026-12-29' },
+      { stage: 'waitingPart' },
+    ],
+    [
+      'part of the order gone',
+      { ...LINKED, request: { ...FULL.request!, part: PART_ASKED } },
+      { ...NOTE, status: 'left' },
+      { stage: 'onTheWayPart' },
+    ],
     [
       'with a carrier and a code',
       { ...PLAIN, outside: { how: 'carrier', carrier: 'Viettel Post', code: 'VT1' } },
@@ -331,6 +350,56 @@ describe('what a customer is sent', () => {
     ).toMatchObject({ stage: 'part', carrier: 'Viettel Post' });
   });
 
+  it.each<[string, Partial<DeliveryRequest>, number, object]>([
+    ['all of the rest waiting', {}, 30, { rest: 'waiting', on: TOMORROW }],
+    ['all of the rest waiting, its day past', { day: '2026-12-29' }, 30, { rest: 'waiting' }],
+    ['all of the rest gone', { status: 'left' }, 30, { rest: 'onTheWay' }],
+    ['some of the rest waiting', {}, 10, { rest: 'someWaiting', on: TOMORROW }],
+    ['some of the rest gone', { status: 'left' }, 10, { rest: 'someOnTheWay' }],
+  ])('says where the rest is beside the part that came: %s', (_name, was, asked, rest) => {
+    const request = {
+      ...FULL.request!,
+      part: [{ productId: line.productId, quantity: asked }],
+    };
+    const sent = trackedOrder(
+      { ...LINKED, request, delivered: [part] },
+      { ...NOTE, ...was },
+      TODAY,
+    );
+    expect(sent).toEqual({
+      number: LINKED.number,
+      day: TODAY,
+      stage: 'part',
+      lines: [{ ...LINE, delivered: 20 }],
+      ...rest,
+    });
+  });
+
+  it('counts the day of a delivery by Vietnam’s midnight', () => {
+    const sent = trackedOrder(
+      { ...LINKED, state: 'fulfilled' },
+      { ...NOTE, state: 'delivered', deliveredAt: Date.parse('2026-12-29T17:30:00Z') },
+      '2026-12-31',
+    );
+    expect(sent).toMatchObject({ stage: 'delivered', on: '2026-12-30' });
+  });
+
+  it('shows as delivered an order whose driver reported ten days after the note’s day', () => {
+    const late: Order = {
+      ...LINKED,
+      state: 'fulfilled',
+      request: { ...FULL.request!, day: '2026-12-20' },
+    };
+    expect(trackedNoteId(late, TODAY)).toBe(NOTE_ID);
+    const note = {
+      ...NOTE,
+      day: '2026-12-20',
+      state: 'delivered' as const,
+      deliveredAt: at(TODAY),
+    };
+    expect(trackedOrder(late, note, TODAY)).toMatchObject({ stage: 'delivered', on: TODAY });
+  });
+
   it('draws a picked line’s cells and fields, and the customer’s words only where there is no product', () => {
     const picks = {
       fields: [
@@ -356,7 +425,7 @@ describe('what a customer is sent', () => {
     ).not.toHaveProperty('message');
   });
 
-  it('reads a note for a confirmed order, and for a fulfilled one only for the last week', () => {
+  it('reads a note for a confirmed order, and for a fulfilled one only for the last month', () => {
     expect(trackedNoteId(PLAIN, TODAY)).toBeNull();
     expect(trackedNoteId(LINKED, TODAY)).toBe(NOTE_ID);
     expect(trackedNoteId({ ...LINKED, state: 'draft' }, TODAY)).toBeNull();
@@ -365,8 +434,8 @@ describe('what a customer is sent', () => {
       state: 'fulfilled',
       request: { ...FULL.request!, day },
     });
-    expect(trackedNoteId(done('2026-12-23'), TODAY)).toBe(NOTE_ID);
-    expect(trackedNoteId(done('2026-12-22'), TODAY)).toBeNull();
+    expect(trackedNoteId(done('2026-11-30'), TODAY)).toBe(NOTE_ID);
+    expect(trackedNoteId(done('2026-11-29'), TODAY)).toBeNull();
   });
 
   it('lists the newest order first', () => {

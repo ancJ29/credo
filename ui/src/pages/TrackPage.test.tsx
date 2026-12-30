@@ -2,7 +2,7 @@ import { type TrackedReply } from '@credo/shared';
 import { DEMO_CONFIG, DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../tests/open';
 import { atWidth, hideByWidthNow } from '../../tests/width';
 import { type Api, ApiError } from '../api';
@@ -116,6 +116,62 @@ describe('a customer’s own orders, by their link', () => {
     expect(screen.getByText('Mã vận đơn: VT123')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Đã giao 29/12' }));
     expect(screen.getByText('cho chị 20 cái')).toBeTruthy();
+  });
+
+  it('names a day to come as one, and where the rest of an order sent in parts is', async () => {
+    const day = '2026-12-31';
+    const orders = [
+      { stage: 'received', on: day },
+      { stage: 'waiting', on: day },
+      { stage: 'waitingPart', on: day },
+      { stage: 'onTheWayPart' },
+      { stage: 'part', rest: 'waiting', on: day },
+      { stage: 'part', rest: 'waiting' },
+      { stage: 'part', rest: 'onTheWay' },
+      { stage: 'part', rest: 'someWaiting', on: day },
+      { stage: 'part', rest: 'someWaiting' },
+      { stage: 'part', rest: 'someOnTheWay' },
+    ] as const;
+    openApp(address, {
+      language: 'vi',
+      override: answering({
+        customer: 'A',
+        orders: orders.map((order, at) => ({
+          ...ORDER,
+          ...order,
+          number: `DH-261230-0${10 + at}`,
+        })),
+      }),
+    });
+    await screen.findByRole('heading', { name: /Đơn hàng của/ });
+    const said = [
+      ...screen.getAllByRole('heading', { name: /Đã nhận đơn/ }),
+      ...screen.getAllByRole('button', { name: /Đã|Đang/ }),
+    ].map((one) => (one.getAttribute('aria-label') ?? one.textContent).replaceAll('\u00a0', ' '));
+    expect(said).toEqual([
+      'Đã nhận đơn · Dự kiến giao Thứ Năm 31/12',
+      'Đang chờ giao · Dự kiến giao Thứ Năm 31/12',
+      'Đang chờ giao một phần · Dự kiến giao Thứ Năm 31/12',
+      'Đang giao một phần',
+      'Đã giao một phần · Phần còn lại dự kiến giao Thứ Năm 31/12',
+      'Đã giao một phần · Phần còn lại đang chờ giao',
+      'Đã giao một phần · Phần còn lại đang giao',
+      'Đã giao một phần · Một phần còn lại dự kiến giao Thứ Năm 31/12',
+      'Đã giao một phần · Một phần còn lại đang chờ giao',
+      'Đã giao một phần · Một phần còn lại đang giao',
+    ]);
+  });
+
+  it('marks what it drew where it could not be read again, and reads again at a press', async () => {
+    const { api } = openApp(address, { language: 'vi', override: tracking });
+    expect(await screen.findByRole('heading', { name: /Đơn hàng của/ })).toBeTruthy();
+    expect(screen.queryByText(words.loadFailed)).toBeNull();
+    api.getTracked.mockRejectedValueOnce(new ApiError(null));
+    window.dispatchEvent(new Event('visibilitychange'));
+    expect(await screen.findByText(words.loadFailed)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Đơn hàng của/ })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: DICTIONARIES.vi.common.retry }));
+    await vi.waitFor(() => expect(screen.queryByText(words.loadFailed)).toBeNull());
   });
 
   it('says there is none', async () => {

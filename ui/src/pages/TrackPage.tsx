@@ -180,6 +180,8 @@ function Orders({
           )
         ) : (
           <>
+            {/* what is drawn is from before: it never stands unmarked */}
+            {orders.checkFailed && <Failed onRetry={() => void orders.check()} />}
             <Title order={1} size="lg">
               {t('track.ofName', { name: data.customer })}
             </Title>
@@ -220,19 +222,36 @@ function Orders({
   );
 }
 
-/** Where an order stands, in the words of the customer's page: its two parts, the place and the day where one is. */
-function useStanding({ stage, on, carrier }: TrackedOrder, language: Language): string[] {
+/** A phrase that a line never breaks inside. */
+const whole = (phrase: string) => phrase.replaceAll(' ', '\u00a0');
+
+/** Where an order stands, in the words of the customer's page: its two parts, the place and, where one is, the day to
+ * come or where the rest of an order given in part is. */
+function useStanding({ stage, rest, on, carrier }: TrackedOrder, language: Language): string[] {
   const { t } = useTranslation();
   if (stage === 'delivered') return [t('track.delivered', { day: shortDay(on!) })];
   const said = {
     received: () => t('track.received'),
     waiting: () => t('track.waiting'),
+    waitingPart: () => t('track.waitingPart'),
     onTheWay: () => t('track.onTheWay'),
+    onTheWayPart: () => t('track.onTheWayPart'),
     carrier: () => t('track.carrier', { carrier }),
     part: () => t('track.part'),
   }[stage]();
   // the day never parts from its weekday, so a long line breaks at the dot
-  return on === undefined ? [said] : [said, weekdayShort(on, language).replaceAll(' ', '\u00a0')];
+  const day = on === undefined ? undefined : weekdayShort(on, language);
+  if (rest) {
+    const some = rest === 'someWaiting' || rest === 'someOnTheWay';
+    if (rest === 'onTheWay' || rest === 'someOnTheWay') {
+      return [said, t(some ? 'track.someOnTheWay' : 'track.restOnTheWay')];
+    }
+    if (day === undefined) return [said, t(some ? 'track.someWaiting' : 'track.restWaiting')];
+    // the rest's line is too long for one: it breaks before "dự kiến", which stays with its day
+    const due = whole(t('track.dueAfter', { day }));
+    return [said, t(some ? 'track.someDue' : 'track.restDue', { due })];
+  }
+  return day === undefined ? [said] : [said, whole(t('track.due', { day }))];
 }
 
 /** One order: the first drawn open under where it stands, the others folded to that and their number and day. */

@@ -16,6 +16,7 @@ import {
   type Order,
   orderDayOf,
   type OrderLine,
+  splitRest,
 } from './orders';
 import { picksSchema } from './picks';
 import { quantitySchema } from './quantity';
@@ -62,11 +63,16 @@ export type CustomerLinkReply = z.infer<typeof customerLinkReplySchema>;
 export const TRACKED_STAGES = [
   'received',
   'waiting',
+  'waitingPart',
   'onTheWay',
+  'onTheWayPart',
   'carrier',
   'part',
   'delivered',
 ] as const;
+
+/** Where the rest of an order given in part stands, where a live note carries it: all of the rest, or `some`. */
+export const TRACKED_RESTS = ['waiting', 'someWaiting', 'onTheWay', 'someOnTheWay'] as const;
 
 export const trackedLineSchema = z.strictObject({
   name: nameSchema,
@@ -83,7 +89,8 @@ export const trackedOrderSchema = z.strictObject({
   /** The date the order was placed. */
   day: daySchema,
   stage: z.enum(TRACKED_STAGES),
-  /** The day it is to be delivered, none that is past; the day it was, for a delivered one. */
+  rest: z.enum(TRACKED_RESTS).optional(),
+  /** The day it is to be delivered (of one given in part, the rest), none that is past; the day it was, for a delivered one. */
   on: daySchema.optional(),
   carrier: z.string().max(CARRIER_MAX).optional(),
   code: z.string().max(CARRIER_CODE_MAX).optional(),
@@ -101,7 +108,7 @@ export type TrackedReply = z.infer<typeof trackedReplySchema>;
 
 /** How many days back a fulfilled order's note is still read: longer than a delivered order is shown, for a note
  * marked delivered after its day. */
-const NOTE_READ_DAYS = 7;
+const NOTE_READ_DAYS = 30;
 
 /** The delivery note an order's place is read from, or none: a confirmed order's, and a fulfilled one's only while it
  * may have just arrived. `today` is Vietnam's. */
@@ -149,7 +156,7 @@ function placeOf(
   order: Order,
   note: DeliveryRequest | undefined,
   today: string,
-): Pick<TrackedOrder, 'stage' | 'on' | 'carrier' | 'code'> | null {
+): Pick<TrackedOrder, 'stage' | 'rest' | 'on' | 'carrier' | 'code'> | null {
   const shown = asShown(order, note);
   const coming = (day: string | undefined) =>
     day !== undefined && day >= today ? { on: day } : {};
@@ -165,12 +172,19 @@ function placeOf(
     outside?.how === 'carrier'
       ? { carrier: outside.carrier, ...(outside.code ? { code: outside.code } : {}) }
       : {};
-  if (shown.delivered?.length) return { stage: 'part', ...carried };
+  const live = shown.request ? note : undefined;
+  const left = live?.status === 'left';
+  // whether the live note carries less than is still to deliver
+  const some = live !== undefined && splitRest(shown).heldBack.length > 0;
+  const due = live && !left ? coming(live.day) : {};
+  if (shown.delivered?.length) {
+    const rest = left ? (some ? 'someOnTheWay' : 'onTheWay') : some ? 'someWaiting' : 'waiting';
+    return { stage: 'part', ...carried, ...(live ? { rest, ...due } : {}) };
+  }
   if (outside?.how === 'carrier') return { stage: 'carrier', ...carried };
-  if (shown.request && note) {
-    return note.status === 'left'
-      ? { stage: 'onTheWay' }
-      : { stage: 'waiting', ...coming(note.day) };
+  if (live) {
+    if (left) return { stage: some ? 'onTheWayPart' : 'onTheWay' };
+    return { stage: some ? 'waitingPart' : 'waiting', ...due };
   }
   // one whose delivery failed or was cancelled came back: no day is promised again, and no reason is said
   return { stage: 'received', ...(order.request || order.dropped ? {} : coming(order.deliverOn)) };

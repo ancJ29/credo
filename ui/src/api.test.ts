@@ -23,6 +23,7 @@ import {
   newFiledId,
   countedPresses,
   stamped,
+  TRACKING_OFF,
 } from '@credo/shared';
 import { newId } from './ids';
 import {
@@ -1996,12 +1997,19 @@ describe('the API client', () => {
 
     it('gives and turns off a customer’s link at the customer’s address', async () => {
       const issued = { link: `/track?client-code=minh-phat#${id}.${link}`, endsAt: 5 };
-      const { calls, api } = fake(json(issued), json({}), json({}, 403), json({}, 403));
+      const { calls, api } = fake(
+        json(issued),
+        json({}),
+        json({}, 403),
+        json({}, 403),
+        json({ error: 'Bad request', details: TRACKING_OFF }, 400),
+      );
 
       expect(await api.giveTrackingLink(id)).toEqual(issued);
       await api.removeTrackingLink(id);
       await expect(api.giveTrackingLink(id)).rejects.toMatchObject({ status: 403 });
       await expect(api.removeTrackingLink(id)).rejects.toMatchObject({ status: 403 });
+      await expect(api.giveTrackingLink(id)).rejects.toMatchObject({ detail: TRACKING_OFF });
       expect(calls.slice(0, 2).map((call) => [call.init.method, call.path])).toEqual([
         ['POST', `/api/customers/${id}/link`],
         ['DELETE', `/api/customers/${id}/link`],

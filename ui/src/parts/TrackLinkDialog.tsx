@@ -1,8 +1,9 @@
-import { type Customer, type Language, vietnamDay } from '@credo/shared';
+import { type Customer, type Language, TRACKING_OFF, vietnamDay } from '@credo/shared';
 import { Box, Stack, Text, Textarea } from '@mantine/core';
 import { IconInfoCircle, IconLinkOff } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../api';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { Fold } from '../components/atoms/Fold';
 import { QrCode } from '../components/atoms/QrCode';
@@ -37,8 +38,14 @@ export function TrackLinkDialog({
   const given = useLoad(
     ['customer-link', customer.id],
     async () => {
-      const reply = await page.api.giveTrackingLink(customer.id);
-      return { link: new URL(reply.link, window.location.origin).href, endsAt: reply.endsAt };
+      try {
+        const reply = await page.api.giveTrackingLink(customer.id);
+        return { link: new URL(reply.link, window.location.origin).href, endsAt: reply.endsAt };
+      } catch (error) {
+        // the setting turned off since the page was drawn: an answer, which no retry changes
+        if (error instanceof ApiError && error.detail === TRACKING_OFF) return { link: null };
+        throw error;
+      }
     },
     page,
     // turned off, nothing asks again: an ask would make a new link
@@ -46,6 +53,7 @@ export function TrackLinkDialog({
   );
   const ending = useSave<undefined>(page);
   const link = given.data?.link ?? null;
+  const settingOff = given.data !== null && given.data.link === null;
   const sentence = t('track.sentence', { company: page.company! });
   const message = `${sentence}\n${link}`;
   const [shareFailed, setShareFailed] = useState(false);
@@ -97,7 +105,9 @@ export function TrackLinkDialog({
               main: { label: t('common.retry'), onClick: given.reload },
               others: [{ label: t('parts.cancel'), onClick: onClose }],
             }
-          : { main: shares ? sendAct : copyAct, others: shares ? [copyAct] : [] };
+          : settingOff
+            ? { main: { label: t('parts.close'), onClick: onClose } }
+            : { main: shares ? sendAct : copyAct, others: shares ? [copyAct] : [] };
 
   return (
     <Dialog
@@ -125,6 +135,8 @@ export function TrackLinkDialog({
           <Text>{t('track.offAsk')}</Text>
         ) : given.data === null ? (
           given.status === 'loading' && <PageState state="loading" />
+        ) : given.data.link === null ? (
+          <Text role="status">{t('track.settingOff')}</Text>
         ) : (
           <>
             <Textarea

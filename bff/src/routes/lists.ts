@@ -39,7 +39,9 @@ import { forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, rootOnly, whoOf } from '../guard';
 import { newId } from '../ids';
 import { counting, mustHoldCode } from '../records/codes';
+import { removeLink } from '../records/customer-link';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
+import type { TenantStorage } from '../records/records';
 import { change, type Doc, mustHold, type Whole, type WholeList, saveOver } from '../records/whole';
 import { readSettingOn } from '../records/config';
 import { registerListCopy } from './copies';
@@ -54,6 +56,8 @@ type ListKind<
 > = {
   copy: 'customers' | 'products';
   list: WholeList<Record>;
+  /** What else goes with a record deleted for good. */
+  gone?: (storage: TenantStorage, id: string) => Promise<void>;
   /** The actions the list's changes declare in the activity log. */
   audits: { save: ActionId; create: ActionId; import: ActionId; delete: ActionId };
   route: string;
@@ -105,6 +109,8 @@ const CUSTOMERS: ListKind<Customer, SaveCustomerRequest, AddCustomerRequest> = {
     delete: 'customers.canDelete',
   },
   record: customerSchema,
+  // so that the same id added again is not opened by the old link
+  gone: removeLink,
   row: addCustomerRequestSchema,
   addedAs: customerAddedAs,
   importRow: importCustomerRowSchema,
@@ -327,6 +333,10 @@ export function registerListRoutes(app: FastifyInstance) {
             numbering: counting(list.numbering, kind.numbering, answer.code),
             answer,
           };
+        });
+        // the record is deleted: nothing after it fails the delete
+        await kind.gone?.(request.storage, id).catch((error: unknown) => {
+          request.log.warn({ err: error }, 'what goes with a deleted record could not be removed');
         });
         entry.saved(done.answer, null);
         return { copy: done.copy };

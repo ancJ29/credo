@@ -1,10 +1,11 @@
+import { TRACKING_OFF } from '@credo/shared';
 import { DEMO_CONFIG, DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../tests/open';
 import { atWidth, hideByWidthNow } from '../../tests/width';
-import { type Api } from '../api';
+import { type Api, ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
 
 const words = DICTIONARIES.vi.track;
@@ -115,6 +116,22 @@ describe('the window of a customer’s link', () => {
     expect(await window_().findByText(words.failed)).toBeTruthy();
     await user.click(window_().getByRole('button', { name: all.common.retry }));
     expect(await message()).toBeTruthy();
+  });
+
+  it('says the company turned the links off since the page was drawn, with nothing to try again', async () => {
+    openApp(page, {
+      language: 'vi',
+      override: (spied, original) => {
+        tracking(spied, original);
+        spied.giveTrackingLink.mockRejectedValue(new ApiError(400, false, null, TRACKING_OFF));
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: words.send }));
+    expect(await window_().findByText(words.settingOff)).toBeTruthy();
+    expect(window_().queryByText(words.failed)).toBeNull();
+    expect(window_().queryByRole('button', { name: all.common.retry })).toBeNull();
+    await user.click(window_().getAllByRole('button', { name: all.parts.close }).at(-1)!);
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('says a link that could not be turned off, and closes', async () => {

@@ -2185,7 +2185,7 @@ export function createApi({
     /** A customer's private link to their own orders: the same one again while it holds, or a new one. */
     async giveTrackingLink(customerId: string): Promise<CustomerLinkReply> {
       const response = await send('POST', customerRoutes.link(customerId));
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return await read(response, customerLinkReplySchema);
     },
 
