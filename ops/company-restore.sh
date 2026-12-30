@@ -69,7 +69,7 @@ HELD=0
 AGAIN=''
 NEIGHBOUR=''
 BEFORE_NEIGHBOUR=''
-# live_cli <ridge_cli arguments...>: a command of the product's own on the live ridge, through the tunnel
+# live_cli <ridge_cli arguments...>: a command of the product's own on the live environment, through the tunnel
 live_cli() {
   INTERNAL_ACCESS_KEY=$INTERNAL_KEY SERVICE_CODE=$SERVICE_CODE SERVICE_ACCESS_KEY=$SERVICE_ACCESS_KEY C_STORAGE_URL=http://127.0.0.1:$LIVE_PORT \
     ridge_cli "$@"
@@ -113,7 +113,7 @@ CODE=$(sed -n 's/^checked: \([^ ]*\) is a company code$/\1/p' <<<"$checked")
 [ -n "$CODE" ] || die "the code was not read back"
 main_synced
 sha=$(git -C "$REPO_DIR" rev-parse HEAD)
-git -C "$REPO_DIR" merge-base --is-ancestor "$sha" origin/main || die "$sha is not a commit of main: only main's code is run on ridge"
+git -C "$REPO_DIR" merge-base --is-ancestor "$sha" origin/main || die "$sha is not a commit of main: only main's code is run on the shared environment"
 git -C "$REPO_DIR" diff --quiet HEAD || die "this tree differs from $sha: the copy would run code /health cannot name"
 command -v node >/dev/null || die "needs node on PATH, with pnpm install done"
 [ -d "$REPO_DIR/scripts/node_modules" ] || [ -n "${RIDGE_SCRIPTS_DIR:-}" ] || die "needs pnpm install done, for the copy's code"
