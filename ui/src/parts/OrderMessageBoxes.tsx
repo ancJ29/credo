@@ -41,8 +41,8 @@ const inTextBox = (target: EventTarget | null) =>
 /** The box the customer's words are typed or pasted into and their photos, with the presses that read the clipboard
  * (where the browser has one to read, a secure page alone), take a picture (a phone) and choose some. A picture pasted
  * anywhere on the page, or dropped on the block, is added while the block is open and the form is not closed. Words
- * that come with a picture are taken in its place (`clipboard.ts`): by the browser into the text box in hand, and
- * with none in hand into this box. */
+ * pasted, with a picture or without, go by the browser into the text box in hand, and with none in hand to the end of
+ * this box, on a line of their own; those that come with a picture are taken in its place (`clipboard.ts`). */
 export function MessageBox({
   state,
   labelled,
@@ -72,6 +72,11 @@ export function MessageBox({
     const node = box!;
     type(node.value.slice(0, node.selectionStart) + text + node.value.slice(node.selectionEnd));
   };
+  /** A text goes to the end of the box, on a new line where it holds something. */
+  const append = (text: string) => {
+    const gap = message === '' || message.endsWith('\n') ? '' : '\n';
+    type(message + gap + text);
+  };
   // listening anew at each draw, so that a paste is counted against the box as it stands
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
@@ -80,12 +85,14 @@ export function MessageBox({
       // a closed fold takes nothing, and a window over the form pastes into itself
       const fold = root.current!.closest('[data-fold-item]');
       const elsewhere = (event.target as Element | null)?.closest?.('[role="dialog"]');
-      if (files.length === 0 || (fold && !fold.hasAttribute('data-active')) || elsewhere) return;
-      if (isClosed(root.current!)) return;
-      const words = wordsWin(event.clipboardData!, files);
+      if ((fold && !fold.hasAttribute('data-active')) || elsewhere || isClosed(root.current!))
+        return;
+      // an event can come with no data at all
+      const words = !!event.clipboardData && wordsWin(event.clipboardData, files);
+      if (files.length === 0 && !words) return;
       if (words && inTextBox(event.target)) return;
       event.preventDefault();
-      if (words) insert(event.clipboardData!.getData('text/plain'));
+      if (words) append(event.clipboardData.getData('text/plain'));
       else void add(files);
     };
     window.addEventListener('paste', paste);
