@@ -210,12 +210,18 @@ else
   STACK_RES=$(aws cloudformation list-stack-resources --stack-name "$STACK" --output json)
   say "-- the stack's resources (type, logical name, physical name, status):"
   jq -r '.StackResourceSummaries[] | "   \(.ResourceType)  \(.LogicalResourceId)  \(.PhysicalResourceId // "-")  \(.ResourceStatus)"' <<<"$STACK_RES" | scrub
-  # The types env.yml declares, and no others. Anything else is not clearly $ENVNAME's. The list is read
-  # from origin/main's template by CloudFormation itself, the file stack.sh reads, so a lane that adds
-  # a type is allowed with no second list.
+  # The types env.yml declares, and no others. Anything else is not clearly $ENVNAME's. They are read from
+  # origin/main's template, the file stack.sh reads, so a lane that adds a type is allowed with no second list:
+  # the Type lines of its Resources section alone (a Parameter's type starts AWS:: too), a resource's four
+  # spaces in, and eight inside an Fn::ForEach loop. CloudFormation is not asked: on 2026-12-30
+  # get-template-summary's ResourceTypes came back null for this template, which has a Transform and such a loop.
   git -C "$REPO_DIR" show "origin/main:ops/env.yml" >"$WORK/env.yml" || fail "origin/main holds no ops/env.yml, so the allowed types are not known. Nothing was destroyed."
-  ALLOWED=$(aws cloudformation get-template-summary --template-body "file://$WORK/env.yml" --query ResourceTypes --output json) ||
-    fail "CloudFormation could not read origin/main's ops/env.yml for its resource types. Nothing was destroyed."
+  ALLOWED=$(awk '
+    /^[^ #]/ { res = /^Resources:/; loop = 0; next }
+    res && /^  [^ #]/ { loop = /^  Fn::ForEach::/; next }
+    res && $1 == "Type:" && $2 ~ /^AWS::[A-Za-z0-9]+::[A-Za-z0-9]+$/ { match($0, /^ */); if (RLENGTH == (loop ? 8 : 4)) print $2 }
+  ' "$WORK/env.yml" | jq -Rnc '[inputs] | unique') ||
+    fail "origin/main's ops/env.yml could not be read for its resource types. Nothing was destroyed."
   jq -e 'type == "array" and length > 0' <<<"$ALLOWED" >/dev/null || fail "origin/main's ops/env.yml gave no resource types. Nothing was destroyed."
   # A type an older env.yml declared and today's does not: a stack not updated since still holds it, and the
   # stack delete removes it.
@@ -305,7 +311,7 @@ else
       [ "$BTAG" = "$ENVNAME" ] || fail "bucket $BUCKET is tagged Env='$BTAG', not $ENVNAME."
       VERS=$(aws s3api get-bucket-versioning --bucket "$BUCKET" --query Status --output text 2>/dev/null || true)
       case "$VERS" in "" | None) ;; *) fail "bucket $BUCKET has versioning '$VERS'; the template has none. Emptying it would leave old versions behind. Tell the session." ;; esac
-      NOBJ=$(aws s3api list-objects-v2 --bucket "$BUCKET" --query 'length(Contents || `[]`)' --output text 2>"$WORK/count.err") ||
+      NOBJ=$(aws s3api list-objects-v2 --bucket "$BUCKET" --query 'length(Contents || `[]`)' --output json 2>"$WORK/count.err") ||
         fail "could not count the files in bucket $BUCKET; AWS said: $(cat "$WORK/count.err"). Nothing was destroyed."
       case "$NOBJ" in None | "") NOBJ=0 ;; esac
       say "-- the UI bucket: $BUCKET, tagged Env=$BTAG, versioning off, $NOBJ file(s) now (a stack delete does NOT empty a bucket; this script does, below)"
@@ -327,7 +333,7 @@ else
       [ "$OTAG" = "$ENVNAME" ] || fail "bucket $ORIGB is tagged Env='$OTAG', not $ENVNAME."
       OVERS=$(aws s3api get-bucket-versioning --bucket "$ORIGB" --query Status --output text 2>/dev/null || true)
       case "$OVERS" in "" | None) ;; *) fail "bucket $ORIGB has versioning '$OVERS'; the template has none. Emptying it would leave old versions behind. Tell the session." ;; esac
-      NORIG=$(aws s3api list-objects-v2 --bucket "$ORIGB" --query 'length(Contents || `[]`)' --output text 2>"$WORK/count.err") ||
+      NORIG=$(aws s3api list-objects-v2 --bucket "$ORIGB" --query 'length(Contents || `[]`)' --output json 2>"$WORK/count.err") ||
         fail "could not count the files in bucket $ORIGB; AWS said: $(cat "$WORK/count.err"). Nothing was destroyed."
       case "$NORIG" in None | "") NORIG=0 ;; esac
       say "-- the origins list's bucket: $ORIGB, tagged Env=$OTAG, versioning off, $NORIG file(s) now"
@@ -369,7 +375,7 @@ else
       [ "$CTAG" = "$ENVNAME" ] || fail "bucket $COPYB is tagged Env='$CTAG', not $ENVNAME."
       CVERS=$(aws s3api get-bucket-versioning --bucket "$COPYB" --query Status --output text 2>/dev/null || true)
       case "$CVERS" in "" | None) ;; *) fail "bucket $COPYB has versioning '$CVERS'; the template has none. Emptying it would leave old versions behind. Tell the session." ;; esac
-      NCOPY=$(aws s3api list-objects-v2 --bucket "$COPYB" --query 'length(Contents || `[]`)' --output text 2>"$WORK/count.err") ||
+      NCOPY=$(aws s3api list-objects-v2 --bucket "$COPYB" --query 'length(Contents || `[]`)' --output json 2>"$WORK/count.err") ||
         fail "could not count the files in bucket $COPYB; AWS said: $(cat "$WORK/count.err"). Nothing was destroyed."
       case "$NCOPY" in None | "") NCOPY=0 ;; esac
       say "-- the copy bucket: $COPYB, tagged Env=$CTAG, versioning off, $NCOPY file(s) now: the continuous copy of the records. A stack delete keeps it; this script empties and deletes it, below"
@@ -540,15 +546,17 @@ else
   fi
 
   # 6e. the files of the two buckets a stack delete takes only once empty
+  # Counts are asked as json: with text the query runs once a page, one number for every 1,000 files. A delete
+  # line can follow the CLI's progress line, which ends in a carriage return alone.
   empty_bucket() { # <bucket> <its logical id in lower case> <the files counted before>
     local bucket=$1 kind=$2 counted=$3 out deleted left
     case "$bucket" in "$ENVNAME-$kind"-*) ;; *) fail "bucket name '$bucket' lost its $ENVNAME prefix; not emptied." ;; esac
     say "-- 6e. empty bucket $bucket (the bucket itself goes with the stack)"
     out=$(aws s3 rm "s3://$bucket" --recursive 2>&1) || fail "emptying bucket $bucket failed; AWS said: $out"
-    deleted=$(printf '%s\n' "$out" | grep -c '^delete: ' || true)
+    deleted=$(printf '%s\n' "$out" | tr '\r' '\n' | grep -c '^delete: ' || true)
     say "   AWS reported $deleted delete(s); $counted file(s) were counted before"
     [ "$deleted" = "$counted" ] || fail "bucket $bucket: $deleted delete(s) reported against $counted file(s) counted before. The stack delete was not started."
-    left=$(aws s3api list-objects-v2 --bucket "$bucket" --query 'length(Contents || `[]`)' --output text 2>"$WORK/left.err") ||
+    left=$(aws s3api list-objects-v2 --bucket "$bucket" --query 'length(Contents || `[]`)' --output json 2>"$WORK/left.err") ||
       fail "could not read bucket $bucket after emptying it, so I cannot say it is empty; AWS said: $(cat "$WORK/left.err"). The stack delete was not started."
     case "$left" in None | "") left=0 ;; esac
     [ "$left" = 0 ] || fail "bucket $bucket still holds $left file(s) after the delete."
@@ -562,10 +570,10 @@ else
     case "$COPYB" in "$ENVNAME"-copybucket-*) ;; *) fail "bucket name '$COPYB' lost its $ENVNAME prefix; not emptied." ;; esac
     say "-- 6e2. empty and delete the copy bucket $COPYB"
     CRMOUT=$(aws s3 rm "s3://$COPYB" --recursive 2>&1) || fail "emptying bucket $COPYB failed; AWS said: $CRMOUT"
-    CDELETED=$(printf '%s\n' "$CRMOUT" | grep -c '^delete: ' || true)
+    CDELETED=$(printf '%s\n' "$CRMOUT" | tr '\r' '\n' | grep -c '^delete: ' || true)
     say "   AWS reported $CDELETED delete(s); $NCOPY file(s) were counted before"
     [ "$CDELETED" = "$NCOPY" ] || fail "bucket $COPYB: $CDELETED delete(s) reported against $NCOPY file(s) counted before. The bucket was not deleted and the stack delete was not started."
-    CLEFT=$(aws s3api list-objects-v2 --bucket "$COPYB" --query 'length(Contents || `[]`)' --output text 2>"$WORK/left.err") ||
+    CLEFT=$(aws s3api list-objects-v2 --bucket "$COPYB" --query 'length(Contents || `[]`)' --output json 2>"$WORK/left.err") ||
       fail "could not read bucket $COPYB after emptying it, so I cannot say it is empty; AWS said: $(cat "$WORK/left.err"). The stack delete was not started."
     case "$CLEFT" in None | "") CLEFT=0 ;; esac
     [ "$CLEFT" = 0 ] || fail "bucket $COPYB still holds $CLEFT file(s) after the delete."
