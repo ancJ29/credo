@@ -315,25 +315,45 @@ describe('Adding a passkey asks the current password of who holds one', () => {
     expect((await options(t, person.authId, STAFF_PASSWORD)).statusCode).toBe(429);
   });
 
-  it('SECURITY: a token earned with a password opens nothing once that password has changed', async () => {
-    const t = await staffTenant(cs);
-    const person = await t.staff('EMP-1');
-    const asked = await optionsFor(t, person.authId);
-    const body = {
-      token: asked.token,
-      response: new SoftwareAuthenticator(ORIGIN).register(asked.options as never),
-    };
-    const changed = await t.rootCall.send('PUT', employeeRoutes.password(person.employee.id), {
-      password: 'Changed-pass-2@',
-    });
-    expect(changed.statusCode).toBe(200);
-    const again = await signIn(t.app, { name: 'EMP-1', password: 'Changed-pass-2@' });
+  it.each([
+    ['a person’s, set anew by the root', false],
+    ['the root’s own, changed by her own act', true],
+  ])(
+    'SECURITY: a token earned with a password opens nothing once that password has changed: %s',
+    async (_, root) => {
+      const t = await staffTenant(cs);
+      const person = root ? null : await t.staff('EMP-1');
+      const authId = person?.authId ?? t.root;
+      const asked = await optionsFor(t, authId);
+      const body = {
+        token: asked.token,
+        response: new SoftwareAuthenticator(ORIGIN).register(asked.options as never),
+      };
+      /** The password changed, and a session opened with the new one. */
+      const after = async () => {
+        const next = 'Changed-pass-2@';
+        if (person) {
+          const url = employeeRoutes.password(person.employee.id);
+          const changed = await t.rootCall.send('PUT', url, { password: next });
+          expect(changed.statusCode).toBe(200);
+          return (await signIn(t.app, { name: 'EMP-1', password: next })).body.authId;
+        }
+        const changed = await t.app.inject({
+          method: 'PUT',
+          url: '/api/auth/password',
+          headers: withAuth(authId),
+          payload: { current: ROOT.password, password: next },
+        });
+        expect(changed.statusCode).toBe(200);
+        return changed.json<{ authId: string }>().authId;
+      };
 
-    const added = await send(t, signInRoutes.ownPasskeyAdd, again.body.authId, body);
+      const added = await send(t, signInRoutes.ownPasskeyAdd, await after(), body);
 
-    expect(added.statusCode).toBe(400);
-    expect(await heldBy(t, person.employee.id)).toBeNull();
-  });
+      expect(added.statusCode).toBe(400);
+      expect(await heldBy(t, person?.employee.id ?? t.id)).toBeNull();
+    },
+  );
 
   it('takes the right password from a session of any age', async () => {
     const t = await staffTenant(cs);

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { openApp, person } from '../../../tests/open';
 import { type Api } from '../../api';
+import { PasskeyNotGiven } from '../../passkeys';
 import { DICTIONARIES } from '../../i18n';
 import { type Spied } from '../../../tests/open';
 
@@ -68,7 +69,7 @@ describe('the add-a-passkey page', () => {
     await press();
 
     expect(await screen.findByText(words.ownPassword.currentEmpty)).toBeTruthy();
-    expect(screen.getByText(words.ownPasskey.noPassword)).toBeTruthy();
+    expect(screen.getByText(words.ownPasskey.forgot)).toBeTruthy();
   });
 
   it('The company’s owner, who has no one above to ask, is not told so', async () => {
@@ -76,7 +77,7 @@ describe('the add-a-passkey page', () => {
     await opened();
 
     expect(box()).toBeTruthy();
-    expect(screen.queryByText(words.ownPasskey.noPassword)).toBeNull();
+    expect(screen.queryByText(words.ownPasskey.forgot)).toBeNull();
   });
 
   it('SECURITY: a wrong password is said under the box, what was typed kept, and the device is never asked; typing takes the words away', async () => {
@@ -119,6 +120,22 @@ describe('the add-a-passkey page', () => {
     await press();
 
     expect(await screen.findByText(words.ownPasskey.added)).toBeTruthy();
+    expect(api.ownPasskeyOptions).toHaveBeenCalledOnce();
+  });
+
+  it('SECURITY: a password typed again after a passkey not given leaves the box at the next press, though the device gives none again', async () => {
+    const { api, passkeys } = openApp('/passkey');
+    const register = vi.spyOn(passkeys, 'register').mockRejectedValue(new PasskeyNotGiven());
+    await typed();
+    await press();
+    await screen.findByRole('alert');
+
+    await user.type(box(), 'Old-password-1!');
+    await press();
+
+    await vi.waitFor(() => expect(register).toHaveBeenCalledTimes(2));
+    expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.notGiven);
+    expect(box().value).toBe('');
     expect(api.ownPasskeyOptions).toHaveBeenCalledOnce();
   });
 
