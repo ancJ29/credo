@@ -7,6 +7,7 @@ import {
   type SavedOrder,
   type SaveOrderRequest,
 } from '@credo/shared';
+import { sendOrderPhotos } from '../orderPhotos';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -148,7 +149,12 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
       async () => {
         const first = await page.api.saveOrder(id, request);
         const over = first.kind === 'conflict' ? again(first.current) : null;
-        return over ? await page.api.saveOrder(id, { ...request, ...over }) : first;
+        const result = over ? await page.api.saveOrder(id, { ...request, ...over }) : first;
+        // the photos the save named go now; one that does not is said where the order is read, with its press
+        if (result.kind === 'done') {
+          await sendOrderPhotos(page, id, request.message?.photos ?? []);
+        }
+        return result;
       },
       // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
       {

@@ -32,6 +32,10 @@ import {
   proofIsValid,
   savePhotoRequestSchema,
   storedPhotoSchema,
+  MAX_ORDER_PHOTO_BYTES,
+  orderPhotoAddressRequestSchema,
+  orderPhotoIsValid,
+  orderPhotoSize,
 } from './photo';
 
 /** A data URL whose payload decodes to exactly `bytes` bytes. */
@@ -220,7 +224,7 @@ describe('a photo’s own record and the answer that reads it', () => {
       expect(photoRecordSchema.safeParse(bad).success).toBe(false);
     const written = stamped(PHOTO_RECORD_KIND, record);
     expect((written as { schemaVersion?: string }).schemaVersion).toBe(
-      PHOTO_RECORD_KIND.forms[0].version,
+      PHOTO_RECORD_KIND.forms.at(-1)!.version,
     );
     expect(storedPhotoRecordSchema.parse(written)).toMatchObject(record);
     // read loosely: a field a later form adds does not stop an older page
@@ -346,5 +350,28 @@ describe('how a photo was made and where', () => {
     expect(
       photoAddressRequestSchema.safeParse({ ...ask, place: { ...place, lat: 100 } }).success,
     ).toBe(false);
+  });
+});
+
+describe('a photo of what a customer sent', () => {
+  it('has its short side at most 1080 and its long at most 4096, never made larger', () => {
+    expect(orderPhotoSize(1170, 2532)).toEqual({ width: 1080, height: 2337 });
+    expect(orderPhotoSize(2532, 1170)).toEqual({ width: 2337, height: 1080 });
+    expect(orderPhotoSize(1000, 9000)).toEqual({ width: 455, height: 4096 });
+    expect(orderPhotoSize(600, 800)).toEqual({ width: 600, height: 800 });
+    expect(orderPhotoSize(1170, 2532, 0.8)).toEqual({ width: 864, height: 1870 });
+  });
+
+  it('is at most 600 KB, asked under the id its order names', () => {
+    const picture = (bytes: number) => `data:image/jpeg;base64,${'A'.repeat((bytes / 3) * 4)}`;
+    expect(orderPhotoIsValid(picture(MAX_ORDER_PHOTO_BYTES))).toBe(true);
+    expect(orderPhotoIsValid(picture(MAX_ORDER_PHOTO_BYTES + 3))).toBe(false);
+    expect(orderPhotoIsValid('data:image/gif;base64,AAAA')).toBe(false);
+    expect(orderPhotoIsValid('no picture')).toBe(false);
+    const ask = { id: demoId(1), type: 'image/jpeg', bytes: MAX_ORDER_PHOTO_BYTES };
+    expect(orderPhotoAddressRequestSchema.safeParse(ask).success).toBe(true);
+    expect(orderPhotoAddressRequestSchema.safeParse({ ...ask, bytes: ask.bytes + 1 }).success).toBe(
+      false,
+    );
   });
 });

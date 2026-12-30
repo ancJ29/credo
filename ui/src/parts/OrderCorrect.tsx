@@ -10,8 +10,6 @@ import {
 import { Stack, Textarea, Title } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionButton } from '../components/atoms/ActionButton';
-import { ActionRow } from '../components/atoms/ActionRow';
 import { AddLineBox } from './AddLineBox';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
@@ -24,14 +22,16 @@ import { plainNumberOf, quantityOf } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { useShownInHand } from '../useShownInHand';
-import { type FormBoxes, keptLines, type Lines, linesOf, rowInHand } from './orderFormState';
+import { type FormBoxes, keptLines, linesOf, rowInHand } from './orderFormState';
 import { NothingPicked } from './NothingPicked';
 import { PickingWindow } from './PickingWindow';
 import { usePicking } from './usePicking';
-import { OrderCorrectLines, type Row, rowsOf } from './OrderCorrectLines';
-import { RepackSays } from './RepackSays';
+import { askedOf, OrderCorrectLines, type Row, rowsOf } from './OrderCorrectLines';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
-import { restoredAddRow, restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
+import { OrderCorrectEnd } from './OrderCorrectEnd';
+import { CorrectMessage, inForm, useCorrectMessage } from './useCorrectMessage';
+import { restoredAddRow, restoredEdit } from './keptEdit';
+import { useKeepEdit, type useTypedEdit } from './useTypedOrder';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
 import { StepSays } from './StepSays';
@@ -40,8 +40,8 @@ const NO_CUSTOMERS: Customer[] = [];
 
 /**
  * "Sửa đơn" on a confirmed order whose goods are not yet set aside (`correctable`): one press opens the order's lines, each with
- * its quantity to change or its line to remove, a row to add a product (one the order holds takes the new quantity), and the
- * note. The save puts the order and its waiting delivery right together, and the one who acts next is told. A newer order
+ * its quantity to change or its line to remove, a row to add a product (one the order holds takes the new quantity), the
+ * note and, where the company takes such orders, what the customer sent. The save puts the order and its waiting delivery right together, and the one who acts next is told. A newer order
  * that lands under the open form is followed part by part (`useOrderFollow`): what was typed stays and what changed is
  * said. Once it can no longer be changed (`locked`) the form stays, its save closed.
  */
@@ -95,8 +95,14 @@ export function OrderCorrect({
     const one = quantityOf(row.text, language);
     return one.kind === 'quantity' ? one.value : Number.NaN;
   };
+  const customerSent = useCorrectMessage(page, doc, open);
+  /** The boxes of the form as it was drawn, with the message as the box holds it. */
+  const typedOver = () => {
+    const { message: _words, photos: _photos, ...was } = boxesOf(drawn);
+    return { ...was, ...customerSent.boxes };
+  };
   const boxes: FormBoxes = {
-    ...boxesOf(drawn),
+    ...typedOver(),
     lines: rows.map((row) => ({
       productId: row.productId,
       quantity: quantityIn(row),
@@ -121,6 +127,7 @@ export function OrderCorrect({
     draw: (next, newer) => {
       setDrawn(newer);
       setNote(next.note);
+      customerSent.fill(next);
       setRows(
         next.lines.map(
           (line) =>
@@ -170,6 +177,8 @@ export function OrderCorrect({
         : keptLines(back.boxes.lines, ofProducts.fields, doc);
     setRows(rowsOf(lines, language));
     setNote(back ? back.boxes.note : (doc.record.note ?? ''));
+    customerSent.fill(back ? back.boxes : boxesOf(doc));
+    customerSent.clear();
     const grid = back ? edit.kept?.grid : undefined;
     picking.set(grid && { ...grid, texts: rewritten(grid.texts, edit.kept!.language, language) });
     const added = back ? restoredAddRow(edit.kept!.addRow, lines, grid) : undefined;
@@ -178,8 +187,8 @@ export function OrderCorrect({
     setQuantityText(added?.quantityText ?? '');
     save.clear();
     inHandRows.clear();
-    // a correction holds the lines and the note alone
-    followed.start(back?.changes.filter(({ part }) => part === 'line' || part === 'note'));
+    // a correction holds the lines, the note and the message alone
+    followed.start(back?.changes.filter(inForm));
     setDrawn(doc);
     setOpen(true);
   }
@@ -193,34 +202,19 @@ export function OrderCorrect({
   };
   const typed = rows.map((row) => quantityOf(row.text, language));
   const bad = typed.some((one) => one.kind !== 'quantity');
-  const asked: Lines = rows.flatMap((row, at) => {
-    const one = typed[at];
-    return one.kind === 'quantity'
-      ? [
-          {
-            productId: row.productId,
-            quantity: one.value,
-            ...(row.cells ? { cells: row.cells } : {}),
-          },
-        ]
-      : [];
-  });
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(
     productId,
     productText,
     quantityOf(quantityText, language),
   );
   const held = Math.min(quantity, QUANTITY_MAX);
-  // The lines with the row in hand taken in: a product the order holds takes its quantity, any other is a new line.
-  const sent = !inHand
-    ? asked
-    : asked.some((line) => line.productId === productId)
-      ? asked.map((line) =>
-          line.productId === productId && !line.cells ? { ...line, quantity: held } : line,
-        )
-      : [...asked, { productId, quantity: held }];
+  const sent = askedOf(rows, typed, inHand ? { productId, quantity: held } : null);
   const noteText = note.trim();
-  const changed = noteText !== (drawn.record.note ?? '') || !sameValue(sent, linesOf(drawn));
+  const asks = customerSent.asks(drawn);
+  const changed =
+    noteText !== (drawn.record.note ?? '') ||
+    asks !== undefined ||
+    !sameValue(sent, linesOf(drawn));
   /** A product picked meanwhile (a colleague's save) takes no quantity from the box: its grid opens instead. */
   const picked = () =>
     rows.some((row) => row.productId === productId && row.cells) && picking.start(productId);
@@ -258,21 +252,24 @@ export function OrderCorrect({
     save.clear();
     edit.drop();
   };
-  /** The save takes the row in hand first, so that a save that fails keeps it as a line. Refused because the order
-   * moved, it goes again by itself where nothing of the form changed; else what changed is said. */
-  const press = () => {
+  /** The save takes the row in hand first, so that a save that fails keeps it as a line. The photos go before it, and
+   * one that does not go holds it. Refused because the order moved, it goes again by itself where nothing of the form
+   * changed; else what changed is said. */
+  const press = async () => {
     if (inHand && picked()) return;
     if (inHand) addRow();
     const request = {
       version: drawn.v,
       lines: sent,
+      // only an order with no products can be saved with none
+      ...(sent.length === 0 ? { noLines: true as const } : {}),
       ...(noteText === (drawn.record.note ?? '') ? {} : { note: noteText }),
+      ...(asks === undefined ? {} : { message: asks }),
     };
-    const mine: FormBoxes = { ...boxesOf(drawn), lines: sent, note: noteText };
+    const mine: FormBoxes = { ...typedOver(), lines: sent, note: noteText };
     const again = (theirs: OrderDoc | null) =>
-      theirs?.record.state === 'confirmed'
-        ? againOver(drawn, theirs, mine, (one) => one.part === 'line' || one.part === 'note')
-        : null;
+      theirs?.record.state === 'confirmed' ? againOver(drawn, theirs, mine, inForm) : null;
+    if (!(await customerSent.send(drawn))) return;
     void save
       .run(
         async () => {
@@ -291,6 +288,7 @@ export function OrderCorrect({
       )
       .then((done) => {
         if (!done) return;
+        customerSent.saved();
         close();
         onDone(done.doc);
       });
@@ -323,10 +321,15 @@ export function OrderCorrect({
           productFields={ofProducts.fields}
           locked={locked}
         />
+        {/* what the products are typed from, while the page under the form is not drawn: with no product it is what
+            is prepared, so it stands first */}
+        <CorrectMessage form={customerSent} drawn={drawn} above />
         <Stack gap="xs">
-          <Title order={4} {...TYPE.groupLabel}>
-            {t('orders.inOrder', { n: rows.length })}
-          </Title>
+          {rows.length > 0 && (
+            <Title order={4} {...TYPE.groupLabel}>
+              {t('orders.inOrder', { n: rows.length })}
+            </Title>
+          )}
           <OrderCorrectLines
             page={page}
             drawn={drawn}
@@ -378,6 +381,7 @@ export function OrderCorrect({
             if (!picked()) addRow();
           }}
         />
+        <CorrectMessage form={customerSent} drawn={drawn} above={false} />
         <Textarea
           label={t('orders.note')}
           rows={3}
@@ -385,23 +389,28 @@ export function OrderCorrect({
           value={note}
           onChange={(event) => setNote(event.currentTarget.value)}
         />
-        {/* nothing while a grid is open, whose figures are not the lines' yet */}
-        {!locked && !bad && !badProduct && !badQuantity && !picking.open && (
-          <RepackSays page={page} doc={doc} sent={sent} />
-        )}
-        <ActionRow>
-          <ActionButton
-            meaning="main"
-            busy={save.busy}
-            disabled={locked || bad || badProduct || badQuantity || !changed || rows.length === 0}
-            onClick={press}
-          >
-            {t('orders.correctSave')}
-          </ActionButton>
-          <ActionButton meaning="other" onClick={close}>
-            {t('person.stopEdit')}
-          </ActionButton>
-        </ActionRow>
+        {/* where it would go is said by nothing while a grid is open, whose figures are not the lines' yet */}
+        <OrderCorrectEnd
+          page={page}
+          doc={doc}
+          sent={sent}
+          message={asks}
+          repacks={!locked && !bad && !badProduct && !badQuantity && !picking.open}
+          unsent={customerSent.unsent}
+          sending={customerSent.sending}
+          busy={save.busy}
+          disabled={
+            locked ||
+            customerSent.state.making > 0 ||
+            bad ||
+            badProduct ||
+            badQuantity ||
+            !changed ||
+            (rows.length === 0 && drawn.record.lines.length > 0)
+          }
+          onSave={() => void press()}
+          onClose={close}
+        />
       </Stack>
       <PickingWindow picking={picking} picks={page.quantityPicks} locked={locked} />
     </SectionCard>

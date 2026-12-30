@@ -432,7 +432,8 @@ export function OrderStatusRow({
           busy={steps.sending.busy}
           outcome={steps.sending.outcome}
           choice={choice}
-          rest={rest}
+          // an order with no products is given whole: there is no line to take a part of
+          rest={rest.length > 0 ? rest : undefined}
           customer={order.customer}
           onSend={send(doc)}
           onTheirs={(current) => {

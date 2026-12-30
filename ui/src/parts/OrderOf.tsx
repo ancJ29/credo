@@ -30,7 +30,7 @@ import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
 import { UnsavedEdit } from './UnsavedOrders';
-import { linesAndNoteAlone } from './useTypedOrder';
+import { linesAndNoteAlone } from './keptEdit';
 import { PaymentTag } from './OrderPayments';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
 import { useWide } from '../useWide';
@@ -155,15 +155,17 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
 
   const navigate = useNavigate();
   // Whoever may create orders may copy this one: the new order's form opens filled from it.
-  const copyAct = can(page.user, 'orders.canCreate')
-    ? [
-        {
-          label: t('orders.copy'),
-          icon: <IconCopy size={ICON_SIZES.button} />,
-          onClick: () => void navigate(`/orders/new?copy=${encodeURIComponent(id)}`),
-        },
-      ]
-    : [];
+  // A copy takes the lines alone, so an order with none has nothing to copy.
+  const copyAct =
+    can(page.user, 'orders.canCreate') && doc?.record.lines.length !== 0
+      ? [
+          {
+            label: t('orders.copy'),
+            icon: <IconCopy size={ICON_SIZES.button} />,
+            onClick: () => void navigate(`/orders/new?copy=${encodeURIComponent(id)}`),
+          },
+        ]
+      : [];
   const mayCorrect = doc !== null && editor && correctable(doc.record, copy.live?.record);
   // An open correction goes when the order can no longer be changed: a delivery not read yet locks nothing.
   const correctLocked = !(
@@ -529,6 +531,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               </RecordSections>
             ) : correcting ? null : (
               <OrderView
+                onTypeProducts={
+                  correctActs.length > 0 ? () => setAskedCorrect((was) => was + 1) : undefined
+                }
                 doc={doc}
                 mayOpenRequest={can(page.user, 'deliveries.canView')}
                 sayMoved={phone && drafting}

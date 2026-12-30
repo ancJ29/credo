@@ -54,6 +54,7 @@ import { registerCopies } from './routes/copies';
 import { registerDeliveryRoutes } from './routes/deliveries';
 import { registerFirstSetupRoutes } from './routes/first-setup';
 import { registerDeliveryPhotoRoutes } from './routes/delivery-photo';
+import { registerOrderPhotoRoutes } from './routes/order-photo';
 import { registerListRoutes } from './routes/lists';
 import { registerManifestRoute } from './routes/manifest';
 import { registerOperatorAuth } from './routes/operator-auth';
@@ -513,6 +514,7 @@ export function buildApp({
   registerOrderHistory(app, { activity });
   registerDeliveryRoutes(app, { now, dateNow: today });
   registerDeliveryPhotoRoutes(app, { now, dateNow: today, photoStore, envName });
+  registerOrderPhotoRoutes(app, { now, dateNow: today, photoStore, envName });
   registerReconciliationRoutes(app, { now, dateNow: today });
   registerStockRoutes(app, { now, dateNow: today });
   registerRoundRoutes(app, { now, dateNow: today });

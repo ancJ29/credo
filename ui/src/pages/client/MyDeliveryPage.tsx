@@ -12,6 +12,7 @@ import {
   type DeliveryRequest,
   picksShown,
 } from '@credo/shared';
+import { MessagePhotos } from '../../parts/MessagePhotos';
 import { Group, Stack, Text } from '@mantine/core';
 import {
   IconAlertTriangle,
@@ -36,6 +37,7 @@ import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { deliveryReasons, useReason } from '../../parts/OrderParts';
+import { OrderMessage } from '../../parts/OrderMessage';
 import { ProofList } from '../../parts/ProofPhotos';
 import { CustomerCard, deliveredWords, NoteHead, StatusBox } from '../../parts/DeliveryNote';
 import { myDeliveriesBack } from './MyDeliveriesPage';
@@ -477,15 +479,28 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {!reasonsOpen && (
               <>
                 <h2 className={classes.goodsTitle}>{t('myDeliveries.goods')}</h2>
-                <LineRows
-                  rows={request.lines.map((line) => ({
-                    key: line.productId,
-                    name: line.name,
-                    line: codes('products', { id: line.productId, code: line.code }),
-                    figure: `${numberOf(line.quantity, language)} ${line.unit}`,
-                    picks: line.picks && picksShown(line.picks, language),
-                  }))}
-                />
+                <OrderMessage
+                  count={request.lines.length}
+                  message={request.message}
+                  whole
+                  photos={
+                    <MessagePhotos
+                      page={page}
+                      of={{ note: request.id }}
+                      ids={request.message?.photos}
+                    />
+                  }
+                >
+                  <LineRows
+                    rows={request.lines.map((line) => ({
+                      key: line.productId,
+                      name: line.name,
+                      line: codes('products', { id: line.productId, code: line.code }),
+                      figure: `${numberOf(line.quantity, language)} ${line.unit}`,
+                      picks: line.picks && picksShown(line.picks, language),
+                    }))}
+                  />
+                </OrderMessage>
                 {startAtFoot ? (
                   <>
                     <Group>

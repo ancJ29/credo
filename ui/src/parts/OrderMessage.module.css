@@ -1,0 +1,5 @@
+/* The customer's own words: the line breaks they sent, and a run with no space broken rather than cut off. */
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

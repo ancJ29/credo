@@ -331,5 +331,29 @@ describe('where a correction of the goods takes an order (repack)', () => {
     expect(
       repackTo(DEFAULT_FLOW, picked as unknown as Order, [{ ...line, cells: cells('L') }]),
     ).toBeUndefined();
+
+    // products typed on an order that had none are written down, not changed
+    expect(repackTo(DEFAULT_FLOW, { ...at('ready'), lines: [] }, other)).toBeUndefined();
+  });
+
+  it('a changed message goes back a step, on an order with no lines alone', () => {
+    const message = { text: '10 áo đen' };
+    const bare = { state: 'confirmed', status: 'ready', lines: [], message } as unknown as Order;
+    const back = { status: 'confirmed', rule: REPACK_RULE };
+    const lines = [{ productId: 'P1', quantity: 2 }] as unknown as Order['lines'];
+    expect(repackTo(DEFAULT_FLOW, bare, [], { text: '12 áo đen' })).toEqual(back);
+    expect(repackTo(DEFAULT_FLOW, bare, [], null)).toEqual(back);
+    // left out or sent as it is, it did not change
+    expect(repackTo(DEFAULT_FLOW, bare, [])).toBeUndefined();
+    expect(repackTo(DEFAULT_FLOW, bare, [], { ...message })).toBeUndefined();
+    expect(repackTo(DEFAULT_FLOW, bare, lines, message)).toBeUndefined();
+    // a photo alone changed is a change
+    const photo = { ...message, photos: ['p1'] };
+    expect(
+      repackTo(DEFAULT_FLOW, { ...bare, message: photo }, [], { ...message, photos: ['p2'] }),
+    ).toEqual(back);
+    expect(repackTo(DEFAULT_FLOW, { ...bare, message: photo }, [], { ...photo })).toBeUndefined();
+    // with lines, the lines are the order
+    expect(repackTo(DEFAULT_FLOW, { ...bare, lines }, lines, null)).toBeUndefined();
   });
 });

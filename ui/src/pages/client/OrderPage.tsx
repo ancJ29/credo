@@ -6,6 +6,7 @@ import {
   madeOn,
   newFiledId,
   type OrderDoc,
+  PHOTOS_UNSENT,
   type SavedOrder,
   type SaveOrderRequest,
   WRONG_DATE,
@@ -21,6 +22,7 @@ import { buyerOf, type CopyStart, Editor } from '../../parts/OrderForm';
 import { linesOf } from '../../parts/orderFormState';
 import { putDoc, putOrder } from '../../copies';
 import { ApiError } from '../../api';
+import { sendOrderPhotos } from '../../orderPhotos';
 import { PricesAsk } from '../../parts/PricesAsk';
 import { NotThere } from '../../parts/NotThere';
 import { beforeState, type NotMoved, useNotMoved } from '../../useBefore';
@@ -144,6 +146,11 @@ function NewOrder({
           throw error;
         });
         typed.handle?.done();
+        // The order's photos go before it is confirmed: the staff never get an order whose picture is missing.
+        const unsent =
+          result.kind === 'done'
+            ? await sendOrderPhotos(page, result.doc.record.id, request.message?.photos ?? [])
+            : 0;
         // Saved by an earlier press with other content: the order as it was saved, and the page says so.
         if (result.kind !== 'done')
           return {
@@ -155,6 +162,13 @@ function NewOrder({
         // "Lưu": the saved draft goes on at once to confirmed, as the order page's own press does; a move that is refused or fails leaves the draft.
         if (confirmNow === undefined)
           return { kind: 'done' as const, doc: result.doc, again: false, notMoved: null };
+        if (unsent > 0)
+          return {
+            kind: 'done' as const,
+            doc: result.doc,
+            again: false,
+            notMoved: 'photos' as const,
+          };
         try {
           const moved = await page.api.confirmOrder(result.doc.record.id, {
             version: result.doc.v,
@@ -176,9 +190,11 @@ function NewOrder({
             notMoved:
               how === 'forbidden'
                 ? ('forbidden' as const)
-                : error instanceof ApiError && error.detail?.startsWith('flow:')
-                  ? ('refused' as const)
-                  : ('failed' as const),
+                : error instanceof ApiError && error.detail === PHOTOS_UNSENT
+                  ? ('photos' as const)
+                  : error instanceof ApiError && error.detail?.startsWith('flow:')
+                    ? ('refused' as const)
+                    : ('failed' as const),
           };
         }
       },
@@ -240,6 +256,7 @@ const NOT_MOVED_WORDS = {
   refused: 'orders.statusMoveRefused',
   forbidden: 'orders.statusMoveForbidden',
   failed: 'orders.statusMoveFailed',
+  photos: 'orders.photosNotArrived',
 } as const;
 
 /** The order, with what a new order's "Lưu" left to say about it. The tree is chosen as the page opens and stays, so that

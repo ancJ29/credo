@@ -16,6 +16,17 @@ export type Held = {
 /** How long a photo never sent stays on the device. */
 export const HELD_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** A store that lasts as long as the page, for where the device keeps none. */
+export function memoryKeyValue(): KeyValue {
+  const kept = new Map<string, string>();
+  return {
+    get: (key) => Promise.resolve(kept.get(key)),
+    set: (key, value) => Promise.resolve(void kept.set(key, value)),
+    del: (key) => Promise.resolve(void kept.delete(key)),
+    keys: () => Promise.resolve([...kept.keys()]),
+  };
+}
+
 /** What every key of a held photo begins with. */
 const PREFIX = 'held';
 
@@ -110,13 +121,74 @@ export function heldPhotos(kv: KeyValue, scope: HeldScope, now: () => number = D
 }
 export type HeldPhotoStore = ReturnType<typeof heldPhotos>;
 
-/** At boot: the photos older than `HELD_MS` leave the device, whoever's they are. */
+/** How long a photo of what a customer sent stays on the device: as long as the order typed with it. */
+export const ORDER_HELD_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** What every key of such a photo begins with: one key a photo, by the id its order names. */
+const ORDER_PREFIX = 'held-order';
+
+/** The picture a key holds, while it is not too old; what does not read is none. */
+async function pictureAt(kv: KeyValue, key: string, now: number) {
+  const text = await kv.get(key);
+  if (text === undefined) return undefined;
+  try {
+    const { picture, at } = JSON.parse(text) as { picture?: unknown; at?: unknown };
+    return typeof picture === 'string' && typeof at === 'number' && at > now - ORDER_HELD_MS
+      ? picture
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** One person's photos of what customers sent, not yet sent with their order, kept on the device by the photo's id. */
+export function orderPhotos(kv: KeyValue, scope: HeldScope, now: () => number = Date.now) {
+  const prefix = scopeKey(ORDER_PREFIX, scope);
+  return {
+    put: (id: string, picture: string) =>
+      queued(
+        kv,
+        async () => void (await kv.set(prefix + id, JSON.stringify({ picture, at: now() }))),
+        undefined,
+      ),
+    /** The pictures the device holds of these ids, by id. */
+    read: (ids: readonly string[]) =>
+      queued<Record<string, string>>(
+        kv,
+        async () => {
+          const found: Record<string, string> = {};
+          for (const id of ids) {
+            const picture = await pictureAt(kv, prefix + id, now());
+            if (picture !== undefined) found[id] = picture;
+          }
+          return found;
+        },
+        {},
+      ),
+    remove: (id: string) => queued(kv, async () => void (await kv.del(prefix + id)), undefined),
+    /** A sign-out: this person's pictures leave the device. */
+    forget: () =>
+      queued(
+        kv,
+        async () => {
+          for (const key of await kv.keys()) if (key.startsWith(prefix)) await kv.del(key);
+        },
+        undefined,
+      ),
+  };
+}
+export type OrderPhotoStore = ReturnType<typeof orderPhotos>;
+
+/** At boot: the photos older than `HELD_MS`, and the orders' older than `ORDER_HELD_MS`, leave the device, whoever's
+ * they are. */
 export function sweepHeld(kv: KeyValue, now: number) {
   return queued(
     kv,
     async () => {
       for (const key of await kv.keys()) {
         if (key.startsWith(`${PREFIX}|`)) await keep(kv, key, await heldAt(kv, key, now));
+        if (key.startsWith(`${ORDER_PREFIX}|`) && (await pictureAt(kv, key, now)) === undefined)
+          await kv.del(key);
       }
     },
     undefined,

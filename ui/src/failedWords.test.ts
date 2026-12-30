@@ -1,5 +1,6 @@
 import {
   DAY_CLOSED,
+  PHOTOS_UNSENT,
   DELIVER_DATE_REFUSED,
   GONE_CUSTOMER,
   goneProduct,
@@ -35,6 +36,7 @@ describe('the words of a failed save', () => {
     expect(failedWords(t, 'general', ORDER_DATE_REFUSED)).toBe('orders.orderDateRefused');
     expect(failedWords(t, 'general', DELIVER_DATE_REFUSED)).toBe('orders.deliverDateRefused');
     expect(failedWords(t, 'general', DAY_CLOSED)).toBe('orders.moveClosed');
+    expect(failedWords(t, 'general', PHOTOS_UNSENT)).toBe('orders.photosNotArrived');
     expect(failedWords(t, 'general', null)).toBe('general');
     expect(failedWords(t, 'general', undefined)).toBe('general');
   });

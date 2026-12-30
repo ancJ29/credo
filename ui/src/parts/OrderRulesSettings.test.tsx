@@ -1,6 +1,6 @@
 import type { ConfigDoc, TenantConfig } from '@credo/shared';
 import { DEMO_CONFIG } from '@credo/shared/demo';
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -62,5 +62,29 @@ describe('the company’s rules of an order, ticked in Settings', () => {
     expect(save).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
     expect((await late()).checked).toBe(false);
+  });
+
+  it('says under the tick of orders with no products that they move no stock, where the company keeps stock', async () => {
+    for (const [stock, shown] of [
+      [true, 1],
+      [false, 0],
+    ] as const) {
+      const config = { ...DEMO_CONFIG, stock };
+      draw(
+        <OneSaveBar>
+          <OrderRulesSettings
+            {...ORDER_RULES}
+            readKey={['rules', String(stock)]}
+            read={() => Promise.resolve({ config, version: 'v1' } as ConfigDoc)}
+            save={() => new Promise(() => undefined)}
+            onSignedOut={() => undefined}
+          />
+        </OneSaveBar>,
+        'vi',
+      );
+      await screen.findByRole('checkbox', { name: words.orderRules.orderByMessage });
+      expect(screen.queryAllByText(words.orderRules.orderByMessageStock)).toHaveLength(shown);
+      cleanup();
+    }
   });
 });

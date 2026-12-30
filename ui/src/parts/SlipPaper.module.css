@@ -121,6 +121,17 @@
   break-inside: avoid;
 }
 
+/* the customer's words where the lines would stand, broken as they were sent */
+.message {
+  margin-top: 2mm;
+  white-space: pre-wrap;
+}
+
+/* a row to write in by hand */
+.blank td {
+  height: 7mm;
+}
+
 /* the row number whole, however many digits */
 .lines .at {
   width: 6mm;
