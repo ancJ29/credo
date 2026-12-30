@@ -1,5 +1,5 @@
 import type { Language } from './config';
-import { type Order, sameGoods } from './orders';
+import { type Order, type OrderMessage, sameGoods, sameMessage } from './orders';
 import { STAGE_LOOKS } from './status-colours';
 import type { FlowColour, FlowIcon, FlowConfig, FlowKinds, FlowRecord } from './flow-config';
 import { statusOf } from './flow';
@@ -12,13 +12,19 @@ export type FlowWho = PressWho;
 /** The rule a history line names for an order taken back because its goods changed (`repackTo`). */
 export const REPACK_RULE = 'repack-on-correct';
 
-/** Where a correction of a confirmed order's goods takes it, for a company that repacks (`repacksOnCorrect`): back to
- * its stage's own status from any step past it, to be packed again; none where the goods are the same or it stands
- * there, and none where products are typed on an order that had none: what was packed is written down, not changed. */
-export function repackTo(flow: FlowConfig, order: Order, lines: Parameters<typeof sameGoods>[1]) {
-  return order.lines.length === 0 ||
-    sameGoods(order.lines, lines) ||
-    statusOf(FLOW_KINDS, flow, 'order', order) === order.state
+/** Where a correction of a confirmed order takes it, for a company that repacks (`repacksOnCorrect`): back to its
+ * stage's own status from any step past it, to be packed again; none where what is to be packed is the same or it
+ * stands there. What is packed is the goods, and on an order that has none the customer's `message`: products typed on
+ * it write down what was packed, they change nothing. */
+export function repackTo(
+  flow: FlowConfig,
+  order: Order,
+  lines: Parameters<typeof sameGoods>[1],
+  message?: OrderMessage | null,
+) {
+  const same =
+    order.lines.length === 0 ? sameMessage(order.message, message) : sameGoods(order.lines, lines);
+  return same || statusOf(FLOW_KINDS, flow, 'order', order) === order.state
     ? undefined
     : { status: order.state, rule: REPACK_RULE };
 }

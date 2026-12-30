@@ -43,10 +43,11 @@ export function restoredEdit(
   );
 }
 
-/** Whether a kept edit changed nothing but the lines and the note, which is all a confirmed order takes. */
+/** Whether a kept edit changed nothing but the lines, the note and the message, which is all a confirmed order
+ * takes. */
 export const linesAndNoteAlone = ({ boxes, from }: TypedForm) => {
-  const rest = ({ customerId, walkInOn, buyer, orderedOn, deliverOn, message }: TypedBoxes) =>
-    JSON.stringify([customerId, walkInOn, buyer, orderedOn, deliverOn, message ?? '']);
+  const rest = ({ customerId, walkInOn, buyer, orderedOn, deliverOn }: TypedBoxes) =>
+    JSON.stringify([customerId, walkInOn, buyer, orderedOn, deliverOn]);
   return (
     !from ||
     (rest(boxes) === rest(from.boxes) &&

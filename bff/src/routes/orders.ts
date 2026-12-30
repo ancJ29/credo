@@ -158,9 +158,9 @@ async function priced(
 /** A save that asks for an order with no products, or sends the customer's message, is a 400 while the company has not
  * turned that on: but what the order `held` already holds is saved again, and a message may always be taken off. No
  * settings are read for a save that asks neither. */
-async function mustTakeMessage(
+export async function mustTakeMessage(
   storage: TenantStorage,
-  body: z.infer<typeof saveOrderRequestSchema>,
+  body: Pick<z.infer<typeof saveOrderRequestSchema>, 'noLines' | 'message'>,
   held?: Order,
 ) {
   const asksNone = body.noLines === true && !(held && held.lines.length === 0);

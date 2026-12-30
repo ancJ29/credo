@@ -1505,6 +1505,22 @@ describe('A customer’s return of a fulfilled order', () => {
     ).toBe(false);
   });
 
+  it('repeat-press: a correction with a message stands where the order holds that message', () => {
+    const lines = done.lines.map(({ productId, quantity }) => ({ productId, quantity }));
+    const message = { text: '10 áo đen' };
+    const held = { state: 'confirmed' as const, lines: done.lines, message };
+    expect(correctionStands(held, { lines })).toBe(true);
+    expect(correctionStands(held, { lines, message: { ...message } })).toBe(true);
+    expect(correctionStands(held, { lines, message: { text: '12 áo đen' } })).toBe(false);
+    expect(correctionStands(held, { lines, message: null })).toBe(false);
+    expect(correctionStands({ ...held, message: undefined }, { lines, message: null })).toBe(true);
+    const asked = { version: TAG, lines };
+    const read = (over: object) => correctOrderRequestSchema.safeParse({ ...asked, ...over });
+    expect(read({ message: { text: ' x ' } }).data?.message).toEqual({ text: 'x' });
+    expect(read({ message: null }).success).toBe(true);
+    expect(read({ message: { text: ' ' } }).success).toBe(false);
+  });
+
   it('repack: the same goods are the same products in the same quantities, in whatever order', () => {
     const lines = [
       { productId: 'P1', quantity: 2 },

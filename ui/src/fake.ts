@@ -1782,7 +1782,10 @@ export function createFakeApi({
   };
   /** A save that asks for an order with no products, or sends the customer's message, as the BFF holds it: a 400 while
    * the company has not turned that on, but what the order `held` already holds is saved again. */
-  const mustTakeMessage = (request: SaveOrderRequest, held?: Order) => {
+  const mustTakeMessage = (
+    request: Pick<SaveOrderRequest, 'noLines' | 'message'>,
+    held?: Order,
+  ) => {
     const asksNone = request.noLines === true && !(held && held.lines.length === 0);
     const asksWords =
       !!request.message &&
@@ -4575,6 +4578,7 @@ export function createFakeApi({
           const found = orderAt(day, id);
           const link = found.record.request;
           const live = link ? requestAt(link.id).record : undefined;
+          mustTakeMessage(request, found.record);
           if (found.v !== request.version && correctionStands(found.record, request)) {
             return { kind: 'done', doc: { ...standing(list, id), request: null } };
           }
@@ -4611,11 +4615,14 @@ export function createFakeApi({
           const { corrected: _read, ...rest } = withoutTotal(found.record);
           const held = total === undefined ? {} : { total };
           const next: Order = notedAs(
-            { ...rest, lines, ...held, ...(live ? {} : { corrected }) },
+            messagedAs(
+              { ...rest, lines, ...held, ...(live ? {} : { corrected }) },
+              request.message,
+            ),
             request.note,
           );
           const to = repacksOnCorrect(config)
-            ? repackTo(flowOf(DEMO_CODE), found.record, lines)
+            ? repackTo(flowOf(DEMO_CODE), found.record, lines, request.message)
             : undefined;
           const { docs, moved, passed } = flowing(
             [
@@ -4626,11 +4633,13 @@ export function createFakeApi({
                       kind: 'request' as const,
                       id: live.id,
                       // what is left to collect is worked out again from the new total
-                      // products typed reach the note, which loses the message
+                      // the note takes the message only while the order has no line
                       touch: notedAs(
                         withToCollect(
                           {
-                            ...withoutTotal(lines.length === 0 ? live : messagedAs(live, null)),
+                            ...withoutTotal(
+                              messagedAs(live, lines.length === 0 ? request.message : null),
+                            ),
                             lines,
                             ...held,
                             corrected,

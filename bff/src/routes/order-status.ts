@@ -48,6 +48,7 @@ import {
   saveOver,
   type Step,
 } from '../records/whole';
+import { mustTakeMessage } from './orders';
 import { pressOrder } from './press-order';
 import { filedIdOf, type Deps } from './request';
 
@@ -138,11 +139,11 @@ export function registerOrderStatusRoutes(
     },
   );
 
-  /** A confirmed order's lines and note put right over the version read (`orders.canEdit`), before its goods are set
+  /** A confirmed order's lines, note and message put right over the version read (`orders.canEdit`), before its goods are set
    * aside: the order and its live delivery are one write (the delivery carries the same lines, total and note), and
    * the one who acts next is told, by the mark `corrected` on the delivery or, with none live, on the order. A line
    * kept keeps its price; a line added takes today's. A press again after its answer was lost, the order already
-   * holding those lines and that note (`correctionStands`), is answered as it stands; a moved version otherwise, or
+   * holding those lines, that note and that message (`correctionStands`), is answered as it stands; a moved version otherwise, or
    * an order that may no longer be put right (`correctable`), is a 409 as it is now. */
   app.put(
     orderRoutes.correct(':id'),
@@ -162,6 +163,7 @@ export function registerOrderStatusRoutes(
         ? (await readListSetup(storage, 'products')).setup.customFields
         : [];
       const who = whoOf(request);
+      await mustTakeMessage(storage, body, held.record);
       return pressOrder(
         request,
         held.record,
@@ -204,10 +206,10 @@ export function registerOrderStatusRoutes(
           const { lines, total } = priced;
           const { corrected: _read, ...rest } = found.record;
           const next: Order = notedAs(
-            { ...rest, lines, total, ...(live ? {} : { corrected }) },
+            messagedAs({ ...rest, lines, total, ...(live ? {} : { corrected }) }, body.message),
             body.note,
           );
-          const to = repacks ? repackTo(flow, found.record, lines) : undefined;
+          const to = repacks ? repackTo(flow, found.record, lines, body.message) : undefined;
           return [
             { kind: 'order', id, touch: next, to },
             ...(live
@@ -216,11 +218,12 @@ export function registerOrderStatusRoutes(
                     kind: 'request' as const,
                     id: live.id,
                     // what is left to collect is worked out again from the new total: it has no earlier part
-                    // products typed reach the note, whose driver then has the goods: the message leaves it
+                    // the note takes the message only while the order has no line: with products typed the driver
+                    // has the goods, and the message leaves it
                     touch: notedAs(
                       withToCollect(
                         {
-                          ...(lines.length === 0 ? live : messagedAs(live, null)),
+                          ...messagedAs(live, lines.length === 0 ? body.message : null),
                           lines,
                           total,
                           corrected,

@@ -140,7 +140,7 @@ function picturesOf(data: DataTransfer | null) {
 /** The box the customer's words are typed or pasted into and their photos, with the presses that read the clipboard
  * (where the browser has one to read, a secure page alone), take a picture (a phone) and choose some. A picture pasted
  * anywhere on the page, or dropped on the block, is added while the block is open. */
-function MessageBox({
+export function MessageBox({
   state,
   labelled,
 }: {
