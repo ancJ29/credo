@@ -290,10 +290,10 @@ bd3a19bf4e3496c73ea4fe8eb1253c98c358f1761fa4c3c360f0f7a3f8df1075  walk/specs/ope
 af4c9e540cf3a0fa1cb51923d3dd0ec82888dae21a21a9bfc9ca612192e39f8f  walk/specs/operator-team.spec.ts-snapshots/tm-3-added-en-390-team-full-linux.png
 8431c780b1c4ca0f6d7605b8cfd58ae77d5d30ee71335cb1f6216a23303ac739  walk/specs/operator-team.spec.ts-snapshots/tm-3-added-en-768-team-full-linux.png
 2d73653d2c3c4d35340d6f80eb66ce7591f3141cc16e4db290d26f010854e168  walk/specs/operator-team.spec.ts-snapshots/tm-3-added-vi-1280-team-full-linux.png
-ae2f2660471a445d42a311f56e90398dd718392057ae0844845d20c3695da727  walk/specs/operator-team.spec.ts-snapshots/tm-3-added-vi-390-team-full-linux.png
+fc43ffc587f4828fadc4ae4d992a0470af645b6caf527dee7ecdda625d4c574f  walk/specs/operator-team.spec.ts-snapshots/tm-3-added-vi-390-team-full-linux.png
 6da5060e34f030ad6078452f6238b2512b560e13352c74e2bb0d581c2ab17d3f  walk/specs/operator-team.spec.ts-snapshots/tm-3-added-vi-768-team-full-linux.png
 6c605331150869d8fbe78d1d981ebfccd4fe03bdbcdb29427d4418e298051205  walk/specs/operator-team.spec.ts-snapshots/tm-4-link-en-1280-team-full-linux.png
-65c25b0c274d0adbbfabaa6a3821c6fcdb8ee319a287f1b091986aca33464be6  walk/specs/operator-team.spec.ts-snapshots/tm-4-link-en-390-team-full-linux.png
+f6da73688ab55a2908b335ffd649b7be735c1dab4ff4c9fa70308cf41b0ba817  walk/specs/operator-team.spec.ts-snapshots/tm-4-link-en-390-team-full-linux.png
 deed5437d539061fa5a0b85ef4a52513f625d0df1610beaa585050cadbd90310  walk/specs/operator-team.spec.ts-snapshots/tm-4-link-en-768-team-full-linux.png
 5b09942b4146a189fcf7f49736fd41acdbc739522c9846bacccef4cde80cf804  walk/specs/operator-team.spec.ts-snapshots/tm-4-link-vi-1280-team-full-linux.png
 1b5f2309956eb583e7ef9843d99777e410c429fb2e239997e4fd71070d2c8abd  walk/specs/operator-team.spec.ts-snapshots/tm-4-link-vi-390-team-full-linux.png
@@ -1176,10 +1176,10 @@ d37b27e2dd701e7790dd641279fc067c8e133c4e5ab7ce5ee7d095f11df0ef61  walk/specs/pie
 6b8d782dfd99b807b6140ffeee280e3125bed81f133006c223f9a0a7148b0a0c  walk/specs/piece-2.spec.ts-snapshots/staff-6-password-vi-1280-full-linux.png
 7d11918dcbe328d4fd581cecaa629885c97e0ca32049179843578fbb39296872  walk/specs/piece-2.spec.ts-snapshots/staff-6-password-vi-390-full-linux.png
 99e2e35fc6f2e87441fc9540988fe5760686b35df03cf401351863d02d58b9e8  walk/specs/piece-2.spec.ts-snapshots/staff-6-password-vi-768-full-linux.png
-36ffe491dc289a34989462f31638dacda7c154b0c97f499c6246c26ed54d63f1  walk/specs/piece-2.spec.ts-snapshots/staff-7-archive-en-1280-full-linux.png
+a465e09ed8d278913f1bc4f617a92706ddbe51ec85c490adcece93e2b91f4efe  walk/specs/piece-2.spec.ts-snapshots/staff-7-archive-en-1280-full-linux.png
 341032213e1bb0c01a5310b3921acc41fd723f1ef86c475be06b356421b39f2d  walk/specs/piece-2.spec.ts-snapshots/staff-7-archive-en-390-full-linux.png
 96f6c63a1e9da173e2d7460fa136d7b894b91ed02774eca4d779c28560bded2b  walk/specs/piece-2.spec.ts-snapshots/staff-7-archive-en-768-full-linux.png
-9c48c0481e9db53b7e597d211b53223a494bcb923900ca652d32f3f8f8f75c9c  walk/specs/piece-2.spec.ts-snapshots/staff-7-archive-vi-1280-full-linux.png
+c353fd759ead008fffd23327e93e22a12dc9609fcecac5993721353fb17b3bf6  walk/specs/piece-2.spec.ts-snapshots/staff-7-archive-vi-1280-full-linux.png
 1ab38ae66ceada4a199586bb274e20b992a1bf60ae7e84d8369ebeb5d7d34027  walk/specs/piece-2.spec.ts-snapshots/staff-7-archive-vi-390-full-linux.png
 a352294c49c280a7ec3b6f3c2af657c76bb9781d2e840126db9745d57ebcfec4  walk/specs/piece-2.spec.ts-snapshots/staff-7-archive-vi-768-full-linux.png
 564e869f417dab460888c08832f94e1f43a138f9f24324a03bd46760a0864d4c  walk/specs/piece-2.spec.ts-snapshots/staff-8-left-en-1280-full-linux.png
