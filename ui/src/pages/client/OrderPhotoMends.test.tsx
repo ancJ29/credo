@@ -556,6 +556,25 @@ describe('“Bỏ” lets the photos of the unsaved work go', () => {
   });
 });
 
+describe('words pasted with no box in hand', () => {
+  const cells = {
+    clipboardData: { files: [png('image.png')], items: [], getData: () => '10\táo đen' },
+  };
+
+  it('go into the message box, the picture of them not added', async () => {
+    atWidth('wide');
+    await drawn(`/orders/${ID}`);
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+    theBox().setSelectionRange(TEXT.length, TEXT.length);
+    expect(fireEvent.paste(document.body, cells)).toBe(false);
+    expect(theBox().value).toBe(`${TEXT}10\táo đen`);
+    expect(squares()).toHaveLength(0);
+    // a switch in hand is no text box either
+    fireEvent.paste(screen.getByRole('switch', { name: words.orders.noProducts }), cells);
+    expect(theBox().value).toBe(`${TEXT}10\táo đen10\táo đen`);
+  });
+});
+
 describe('the fake asks and refuses as the server does', () => {
   const ask = (api: Api, id = ID) =>
     api.askOrderPhotoAddress(id, { id: PHOTO, type: 'image/jpeg', bytes: 3 });

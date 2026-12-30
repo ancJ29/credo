@@ -33,10 +33,16 @@ export function heldMessage(t: TFunction, message: string, photos: number) {
   return said.length === 0 ? undefined : said.join(', ');
 }
 
+/** Where the browser's own paste puts words: a box that takes text, not a switch or a press. */
+const inTextBox = (target: EventTarget | null) =>
+  target instanceof Element &&
+  target.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="file"])');
+
 /** The box the customer's words are typed or pasted into and their photos, with the presses that read the clipboard
  * (where the browser has one to read, a secure page alone), take a picture (a phone) and choose some. A picture pasted
  * anywhere on the page, or dropped on the block, is added while the block is open and the form is not closed. Words
- * that come with a picture are taken in its place (`clipboard.ts`). */
+ * that come with a picture are taken in its place (`clipboard.ts`): by the browser into the text box in hand, and
+ * with none in hand into this box. */
 export function MessageBox({
   state,
   labelled,
@@ -61,6 +67,11 @@ export function MessageBox({
     setCut(text.length > MESSAGE_MAX);
     setMessage(text.slice(0, MESSAGE_MAX));
   };
+  /** A text goes into the box at the cursor, over what is chosen in it. */
+  const insert = (text: string) => {
+    const node = box!;
+    type(node.value.slice(0, node.selectionStart) + text + node.value.slice(node.selectionEnd));
+  };
   // listening anew at each draw, so that a paste is counted against the box as it stands
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
@@ -70,9 +81,12 @@ export function MessageBox({
       const fold = root.current!.closest('[data-fold-item]');
       const elsewhere = (event.target as Element | null)?.closest?.('[role="dialog"]');
       if (files.length === 0 || (fold && !fold.hasAttribute('data-active')) || elsewhere) return;
-      if (isClosed(root.current!) || wordsWin(event.clipboardData!, files)) return;
+      if (isClosed(root.current!)) return;
+      const words = wordsWin(event.clipboardData!, files);
+      if (words && inTextBox(event.target)) return;
       event.preventDefault();
-      void add(files);
+      if (words) insert(event.clipboardData!.getData('text/plain'));
+      else void add(files);
     };
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);
@@ -84,7 +98,7 @@ export function MessageBox({
     event.preventDefault();
     if (!isClosed(root.current!)) void add(files);
   };
-  /** A text goes into the box at the cursor, over what is chosen in it; a picture with no words is added. */
+  /** "Dán": words go into the box; a picture with no words is added. */
   const paste = () => {
     setSaid(null);
     // the read is asked at once in the press: a browser gives the clipboard to a press alone
@@ -104,12 +118,8 @@ export function MessageBox({
           }
         }
         if (files.length === 0 && text === '') return setSaid('orders.pasteNothing');
-        if (files.length === 0 || hasWords(text)) {
-          const node = box!;
-          type(
-            node.value.slice(0, node.selectionStart) + text + node.value.slice(node.selectionEnd),
-          );
-        } else await add(files);
+        if (files.length === 0 || hasWords(text)) insert(text);
+        else await add(files);
       })
       .catch((error: unknown) =>
         setSaid(
