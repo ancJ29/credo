@@ -43,7 +43,8 @@ export type OrderPhotoFiling = {
 
 /**
  * The record of a photo about to be sent, `pending` until the page says it arrived. One already there is written again
- * over what it was read as, under the key it has; one that arrived is never overwritten (409). `mayFile` is asked only
+ * over what it was read as, under the key it has; one that arrived is given no new address (409),
+ * though the one already given writes until it expires. `mayFile` is asked only
  * once the record is known to be this order's and not arrived, and throws where the order takes no photo of this id.
  * Gives the object's key.
  */

@@ -225,6 +225,25 @@ describe('the photos of an order by what the customer sent', () => {
     expect((await save({ message: { photos } })).statusCode).toBe(200);
   });
 
+  it('off, gives no first address to a confirmed order that holds no message', async () => {
+    const { w, ask } = await taking();
+    const made = await w.made();
+    expect(
+      (await w.office.call.send('POST', orderRoutes.confirm(made.record.id), { version: made.v }))
+        .statusCode,
+    ).toBe(200);
+    expect((await ask(made.record.id, newId())).statusCode).toBe(200);
+    await putPart(w.t.client, w.t.id, 'config', {
+      name: 'Shop',
+      colour: '#2f7d6d',
+      languages: ['vi'],
+      defaultLanguage: 'vi',
+    });
+    const refused = await ask(made.record.id, newId());
+    expect(refused.statusCode).toBe(400);
+    expect(detailsOf(refused)).toBe(NO_LINES_REFUSED);
+  });
+
   it('takes only a photo the draft names, never the eleventh, and never overwrites one that arrived', async () => {
     const { w, ask, sent, drafted, arrive } = await taking();
     const { id, photos } = await drafted(10);

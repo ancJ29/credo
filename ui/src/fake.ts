@@ -1201,19 +1201,28 @@ export function createFakeApi({
     if (found && found.order !== order) throw notFound();
     return found;
   };
-  /** Whether this person may send a photo of this order, as the BFF holds it. */
-  const mustSendPhoto = (record: Order, photo: string) => {
+  /** Whether this person may send a photo of this order, as the BFF holds it; answers what holds the photo's id to
+   * the order, asked once the right is. */
+  const mustSendPhoto = (record: Order) => {
     const user = signedInUser(device.authId()!);
     const edits = isRoot() || can(user, 'orders.canEdit');
     if (record.state === 'draft') {
       if (!edits && !(user.person && record.madeBy === user.person)) throw new ApiError(403);
-      if (!record.message?.photos?.includes(photo)) throw new ApiError(400);
-      return;
+      return (photo: string) => {
+        if (!record.message?.photos?.includes(photo)) throw new ApiError(400);
+      };
     }
     if (!edits) throw new ApiError(403);
     const link = record.request;
     if (!correctable(record, link ? requestAt(link.id).record : undefined)) throw new ApiError(400);
+    return () => undefined;
   };
+  /** A photo named by this order that has not arrived as one of its own. */
+  const unarrived = (order: string, photos: readonly string[] = []) =>
+    photos.some((photo) => {
+      const found = orderPhotos.get(photo);
+      return found?.order !== order || !found.sent;
+    });
   const arrivedOf = (order: string, ids: readonly string[]): MessagePhotosReply => ({
     photos: ids.flatMap((id) => {
       const found = orderPhotos.get(id);
@@ -1884,7 +1893,7 @@ export function createFakeApi({
     }
     if (v !== version || found.state !== 'draft') return metIn(ordersAt(day), id);
     mustStillHold(found);
-    if ((found.message?.photos ?? []).some((photo) => orderPhotos.get(photo)?.sent !== true)) {
+    if (unarrived(id, found.message?.photos)) {
       throw new ApiError(400, false, null, PHOTOS_UNSENT);
     }
     const { docs, moved, passed } = flowing(
@@ -4383,9 +4392,11 @@ export function createFakeApi({
       call<OrderPhotoAddressResult>('askOrderPhotoAddress', () => {
         if (!orderPhotoAddressRequestSchema.safeParse(request).success) throw new ApiError(400);
         const { record } = orderAt(dayOfOrder(id), id);
+        const mustName = mustSendPhoto(record);
+        if (!record.message) mustTakeMessage({ message: { photos: [request.id] } }, record);
         const held = orderPhotoOf(id, request.id);
         if (held?.sent) return { kind: 'arrived' };
-        mustSendPhoto(record, request.id);
+        mustName(request.id);
         orderPhotos.set(request.id, { order: id, picture: '', sent: false });
         enter('order.photo', id, null, { number: record.number, day: record.day });
         return { kind: 'address', url: `${PHOTO_STORE}/order/${request.id}` };
@@ -4415,7 +4426,7 @@ export function createFakeApi({
         const { record } = orderAt(dayOfOrder(id), id);
         const found = orderPhotoOf(id, request.id);
         if (!found) throw new ApiError(400);
-        mustSendPhoto(record, request.id);
+        mustSendPhoto(record)(request.id);
         found.sent = true;
       }),
 
@@ -4596,8 +4607,9 @@ export function createFakeApi({
           const link = found.record.request;
           const live = link ? requestAt(link.id).record : undefined;
           mustTakeMessage(request, found.record);
-          const unsent = request.message?.photos?.some((photo) => !orderPhotos.get(photo)?.sent);
-          if (unsent) throw new ApiError(400, false, null, PHOTOS_UNSENT);
+          if (unarrived(id, request.message?.photos)) {
+            throw new ApiError(400, false, null, PHOTOS_UNSENT);
+          }
           if (found.v !== request.version && correctionStands(found.record, request)) {
             return { kind: 'done', doc: { ...standing(list, id), request: null } };
           }

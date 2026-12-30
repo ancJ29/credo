@@ -1048,7 +1048,7 @@ export const NO_LINES_REFUSED = 'no-lines';
 
 /** What a refusal marks when an order naming a photo that has not arrived is confirmed. */
 export const PHOTOS_UNSENT = 'photos-unsent';
-/** What a refusal marks when an address is asked to send a photo that already arrived: it is never overwritten. */
+/** What a refusal marks when an address is asked to send a photo that already arrived: no new address writes over it. */
 export const PHOTO_ARRIVED = 'photo-arrived';
 
 /** Whether an empty list of lines is said to be one (`noLines`), and a list with lines is not. */

@@ -17,6 +17,7 @@ import { findRequest } from '../records/deliveries';
 import { findFiled } from '../records/filed';
 import { arrivedPhotos, filePhoto, markArrived } from '../records/order-photos';
 import type { TenantStorage } from '../records/records';
+import { mustTakeMessage } from './orders';
 import { codeOf, filedIdOf, type Deps } from './request';
 
 /** Whether this person may send a photo of this order, as it stands now: a draft's by whoever may edit orders or made
@@ -45,7 +46,7 @@ async function mustSendPhoto(request: FastifyRequest, order: Order) {
 /** The routes of the photos of what a customer sent: whoever writes an order asks where to send each one its draft or
  * its correction names and says once it arrived; whoever may read the order, or the note that carries its message, asks where to read them.
  * The back end signs after its own checks and never touches the picture. An address lives five minutes and is logged and
- * kept nowhere. */
+ * kept nowhere; whoever was given one may write over its object until it ends, the photo's arrival notwithstanding. */
 export function registerOrderPhotoRoutes(
   app: FastifyInstance,
   {
@@ -79,6 +80,10 @@ export function registerOrderPhotoRoutes(
       const id = filedIdOf(request, 'orders');
       const { record: order } = await findFiled(request.storage, 'orders', id);
       const mustName = await mustSendPhoto(request, order);
+      // An order that holds no message takes its first photo only where the company takes orders by one.
+      if (!order.message) {
+        await mustTakeMessage(request.storage, { message: { photos: [body.id] } }, order);
+      }
       if (!photoStore) throw new HttpError(503, 'Service unavailable');
       const name = await filePhoto(
         request.storage,
