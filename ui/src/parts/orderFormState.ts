@@ -27,6 +27,7 @@ import { shownDay } from '../day';
 import { textIn } from '../listSheet';
 import type { TypedQuantity } from '../number';
 import { pinOf } from '../pin';
+import type { useTypedEdit } from './useTypedOrder';
 
 /** The state machine of the order form: what its boxes hold, what is worked out from them, and the
  * request a save sends. Pure, so the form draws and this decides. */
@@ -67,6 +68,18 @@ export const choiceOf = (customer: OrderCustomer | undefined) =>
 /** Whether an order's buyer is a walk-in ("Khách lẻ"): the switch's start. */
 export const walkInOf = (customer: OrderCustomer | undefined) =>
   customer !== undefined && isWalkIn(customer);
+
+/** An order already saved, with what its page does when a step goes through and when someone's
+ * newer record is asked for. */
+export type Existing = {
+  doc: OrderDoc;
+  /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
+  onDirty: (dirty: boolean) => void;
+  /** The edit kept on the device (`useTypedEdit`): what the form starts from, and what keeps and lets go of it. */
+  edit?: ReturnType<typeof useTypedEdit>;
+  /** This person has "Sửa đơn" on the order as it stands: said where a draft's form is locked. */
+  mayCorrect?: boolean;
+};
 
 /** What a new order starts from when it is a copy: the original's customer and lines alone, and where it came from. */
 export type CopyStart = {

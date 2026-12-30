@@ -130,6 +130,7 @@ export function DeliverySheet({
           title: t('orders.lines'),
           body: (
             <OrderMessage
+              ruledAbove
               count={request.lines.length}
               message={request.message}
               photos={

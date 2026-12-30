@@ -4,7 +4,6 @@ import {
   type Customer,
   type CustomField,
   type Language,
-  type OrderDoc,
   phoneIsValid,
   NAME_MAX,
   NOTE_MAX,
@@ -23,6 +22,7 @@ import {
   buyerOf,
   type Buyer,
   type CopyStart,
+  type Existing,
   type FormBoxes,
   type Lines,
   heldBy,
@@ -72,26 +72,8 @@ import { pinOn } from '../pin';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
-import {
-  type TypedHandle,
-  useFormStart,
-  useKeepEdit,
-  useKeepTyped,
-  type useTypedEdit,
-} from './useTypedOrder';
+import { type TypedHandle, useFormStart, useKeepEdit, useKeepTyped } from './useTypedOrder';
 import { StartSays } from './UnsavedOrders';
-
-/** An order already saved, with what its page does when a step goes through and when someone's
- * newer record is asked for. */
-type Existing = {
-  doc: OrderDoc;
-  /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
-  onDirty: (dirty: boolean) => void;
-  /** The edit kept on the device (`useTypedEdit`): what the form starts from, and what keeps and lets go of it. */
-  edit?: ReturnType<typeof useTypedEdit>;
-  /** This person has "Sửa đơn" on the order as it stands: said where a draft's form is locked. */
-  mayCorrect?: boolean;
-};
 
 export { buyerOf, type CopyStart };
 
@@ -490,7 +472,14 @@ function FormFields({
     />
   );
   /** The products' part: the boxes, or where the company takes it, the switch and what the customer sent. */
-  const goodsPart = <OrderMessageBoxes state={byMessage}>{linesPart}</OrderMessageBoxes>;
+  const goodsPart = (
+    <OrderMessageBoxes
+      state={byMessage}
+      ruledAbove={lines.length > 0 && (phone || total !== undefined)}
+    >
+      {linesPart}
+    </OrderMessageBoxes>
+  );
   /** A day box's refusal, with the first and the last day it takes. */
   const range = (key: 'orders.orderDateRange' | 'orders.deliverDateRange') =>
     t(key, dayRange(key, madeDay, orderedOn, language));

@@ -341,9 +341,12 @@ export function MessageBox({
  * (`children`), which keep what was typed; off, the boxes and the message in a closed fold under them. */
 export function OrderMessageBoxes({
   state,
+  ruledAbove,
   children,
 }: {
   state: MessageState;
+  /** The products above end with a line at the width drawn, so the closed fold draws none of its own. */
+  ruledAbove: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -382,6 +385,7 @@ export function OrderMessageBoxes({
               title={t('orders.message')}
               titleProps={TYPE.rowTitle}
               line={heldMessage(t, message, photos.length)}
+              first={ruledAbove}
             >
               {block(false)}
             </Fold>
