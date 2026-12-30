@@ -13,6 +13,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Off with its form, faded as its box is. */
+.pick:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .pick[data-press='true'] {
   min-height: var(--credo-press);
 }

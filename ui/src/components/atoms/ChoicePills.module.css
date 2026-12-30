@@ -19,6 +19,12 @@
   cursor: pointer;
 }
 
+/* Off with its form, faded as its boxes are. */
+.choice:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* A department's dot: its badge's tone. */
 .dot {
   flex: none;
