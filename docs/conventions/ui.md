@@ -621,7 +621,7 @@ the words the box shows.
   "Lưu" and "Hoàn tác" share one row (`PageFoot`, `pinned` and `oneRow`).
   A window's foot stays in view at every width while its form scrolls.
 - **A form is closed while its photos are being sent** (2026-12-30): from the press until the save ends, where it has photos to
-  send, every box, picker, ✕ and paste is off, so nothing typed is dropped; a send that fails opens it with all of it. A save
+  send, every box, picker, ✕ and paste is off and faded, so nothing typed is dropped; a send that fails opens it with all of it. A save
   with no photo to send leaves it open.
 - **A form says its own refusals under its boxes**; the browser's own bubble is never shown (`noValidate`).
 - **A code is a box like the name** (2026-12-15): whoever may edit may change it in the same save; a code already taken is said at
