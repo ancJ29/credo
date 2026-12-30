@@ -98,7 +98,8 @@ describe('order-correct: a confirmed order put right', () => {
     await user.clear(rowBox);
     await user.type(rowBox, '3');
     expect(save().hasAttribute('disabled')).toBe(false);
-    // the only line cannot be removed
+    // the only line cannot be removed, and says why
+    expect(screen.getByText(words.orders.lineStays)).toBeTruthy();
     expect(
       screen.getByRole('button', { name: /^Xóa /, hidden: false }).hasAttribute('disabled'),
     ).toBe(true);
@@ -136,7 +137,8 @@ describe('order-correct: a confirmed order put right', () => {
       expect(screen.getAllByLabelText<HTMLInputElement>(words.orders.quantity)[0].value).toBe('9'),
     );
     expect(screen.getAllByLabelText(words.orders.quantity)).toHaveLength(order.lines.length + 2);
-    // now a row may be removed
+    // now a row may be removed, and nothing says it may not
+    expect(screen.queryByText(words.orders.lineStays)).toBeNull();
     const removes = screen.getAllByRole('button', { name: /^Xóa / });
     expect(removes.every((press) => !press.hasAttribute('disabled'))).toBe(true);
     await user.click(removes[0]);

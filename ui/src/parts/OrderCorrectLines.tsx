@@ -104,12 +104,13 @@ export function OrderCorrectLines({
             {named(row.productId)}
           </Text>
         );
+        // the last line stays, but on an order that had none: there it goes back to none
+        const stays = rows.length === 1 && drawn.record.lines.length > 0;
         const remove = (
           <ActionButton
             meaning="quiet"
             label={t('orders.removeLine', { name: named(row.productId) })}
-            // the last line stays, but on an order that had none: there it goes back to none
-            disabled={rows.length === 1 && drawn.record.lines.length > 0}
+            disabled={stays}
             onClick={() => setRows(rows.filter((_, was) => was !== at))}
           >
             {t('orders.remove')}
@@ -182,6 +183,11 @@ export function OrderCorrectLines({
                 end
                 act={remove}
               />
+            )}
+            {stays && (
+              <Text {...TYPE.caption} ta="right">
+                {t('orders.lineStays')}
+              </Text>
             )}
           </div>
         );
