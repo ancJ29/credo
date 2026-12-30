@@ -6351,6 +6351,11 @@ export const GUIDELINE: {
         { prop: 'whole', is: 'meaning', line: 'Read by who carries the goods: all of it at once.' },
         { prop: 'onType', is: 'content', line: 'Types the products, for who may.' },
         { prop: 'photos', is: 'content', line: 'The message’s photos, under its words.' },
+        {
+          prop: 'ruledAbove',
+          is: 'meaning',
+          line: 'Whether the goods above end with a line, so the closed fold under them draws none of its own.',
+        },
         { prop: 'children', is: 'content', line: 'The goods, where there are lines.' },
       ],
       decides: [

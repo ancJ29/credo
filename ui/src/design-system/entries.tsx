@@ -1168,7 +1168,7 @@ export const ENTRIES: Entry[] = [
     description:
       'Where an order’s or a delivery note’s goods are read. With lines, the goods as given and, where the customer sent something, that in a closed fold, “Nội dung khách đặt”. With none, “Không nhập sản phẩm” in grey, then the customer’s words whole at the reading size, their line breaks kept, the rest of a long one behind “Xem hết” unless `whole`, and the press that types the products where `onType` is given. With lines and nothing sent it draws the goods alone.',
     props:
-      'count: number · message: OrderMessage | undefined · whole?: boolean · onType?: () => void · photos?: ReactNode · children?: ReactNode',
+      'count: number · message: OrderMessage | undefined · whole?: boolean · onType?: () => void · photos?: ReactNode · /** The goods above end with a line at the width drawn: the closed fold under them draws none of its own. */ · ruledAbove?: boolean · children?: ReactNode',
     useWhen: ['An order or a delivery note shows its goods.'],
     dontUseWhen: ['The order form’s switch and box: those are typed, and this is read.'],
     instead: 'SectionCard',
