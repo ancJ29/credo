@@ -64,6 +64,17 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
   const busy = useRef(false);
   /** The text the camera last read that was refused or failed: not asked again while it stays in view. */
   const turnedAway = useRef<string | null>(null);
+  /** The page's own end. The service has signed the device in by the time the tick shows, so a page
+   * let go hands its session on at once, with no timer left behind to fire into an app that is gone. */
+  const left = useRef(false);
+  const handOn = useRef<() => void>(undefined);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      handOn.current?.();
+    };
+  }, []);
 
   /** Signs in by the text a code or a link carried; the camera stops and the tick shows. */
   async function enter(text: string) {
@@ -76,9 +87,15 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
     busy.current = true;
     try {
       const session = await api.signInQr(qr.id, qr.secret);
+      if (left.current) return onSession(session);
       setTold(null);
       setSignedIn(true);
-      setTimeout(() => onSession(session), TICK_MS);
+      const tick = setTimeout(() => handOn.current!(), TICK_MS);
+      handOn.current = () => {
+        clearTimeout(tick);
+        handOn.current = undefined;
+        onSession(session);
+      };
     } catch (error) {
       busy.current = false;
       turnedAway.current = text;

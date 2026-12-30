@@ -1,5 +1,5 @@
 import { DEMO_CODE, DEMO_QR_SECRET } from '@credo/shared/demo';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp, person } from '../../../tests/open';
@@ -15,6 +15,8 @@ const words = DICTIONARIES.en;
 const bao = person('EMP-0004');
 const LINK = `https://demo.example.test/login?client-code=${DEMO_CODE}&qr=${bao.id}.${DEMO_QR_SECRET}`;
 const READ = { timeout: 3000 };
+/** How long the page holds its green tick. */
+const TICK_MS = 700;
 /** Waits until the camera's loop has read `count` more frames: its own beat, never a time. */
 const frames = (count: number) => {
   const from = vi.mocked(readQr).mock.calls.length;
@@ -112,6 +114,48 @@ describe('the QR scan page', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: words.nav.home }, READ),
     ).toBeTruthy();
+  });
+
+  it('a page let go while the tick shows hands the session on at once, and no timer is left', async () => {
+    const { device, unmount } = scan();
+    await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
+    await user.type(await screen.findByRole('textbox', { name: words.qrScan.paste }), LINK);
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const cleared = vi.spyOn(globalThis, 'clearTimeout');
+    await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
+    expect(await screen.findByText(words.qrScan.signedIn)).toBeTruthy();
+    expect(device.authId()).toBeNull();
+
+    unmount();
+    expect(device.authId()).not.toBeNull();
+    const tick = set.mock.calls.findIndex(([, ms]) => ms === TICK_MS);
+    expect(cleared).toHaveBeenCalledWith(set.mock.results[tick].value);
+  });
+
+  it('an answer that comes after the page was left signs the person in at once', async () => {
+    let answer = () => {};
+    const { device } = openApp('/login/qr', {
+      out: true,
+      override: (api, original) => {
+        api.signInQr.mockImplementation(async (id, secret) => {
+          await new Promise<void>((resolve) => (answer = resolve));
+          return original.signInQr(id, secret);
+        });
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
+    await user.type(await screen.findByRole('textbox', { name: words.qrScan.paste }), LINK);
+    await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
+    await userEvent.click(screen.getByRole('link', { name: words.qrSignIn.password }));
+    await screen.findByRole('textbox', { name: new RegExp(words.auth.username) });
+
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    await act(() => {
+      answer();
+      return Promise.resolve();
+    });
+    await waitFor(() => expect(device.authId()).not.toBeNull());
+    expect(set).not.toHaveBeenCalledWith(expect.any(Function), TICK_MS);
   });
 
   it('a picture with a code signs in as the camera does, and a picture without one says so', async () => {
