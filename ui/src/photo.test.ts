@@ -9,6 +9,7 @@ import {
   PLACE_WAIT_MS,
   WORDS_WAIT_MS,
   wordsBy,
+  fitOrderPhoto,
 } from './photo';
 import type { PlaceReading } from './photoTypes';
 
@@ -85,5 +86,24 @@ describe('the place', () => {
     expect(await beganLookup(Promise.resolve({ missing: 'denied' }), look, 'vi')).toBeNull();
     expect(await beganLookup(Promise.resolve(fix), undefined, 'en')).toBeNull();
     expect(look).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a photo of an order', () => {
+  const jpeg = (bytes: number) => `data:image/jpeg;base64,${'A'.repeat(Math.ceil(bytes / 3) * 4)}`;
+
+  it('is kept at the first quality that fits, else once more smaller, else refused', () => {
+    const tried: string[] = [];
+    const drawing = (fits: (width: number, quality: number) => boolean) =>
+      fitOrderPhoto(1170, 2532, ({ width, height }) => (quality) => {
+        tried.push(`${width}x${height}@${quality}`);
+        return jpeg(fits(width, quality) ? 1000 : 700 * 1024);
+      });
+    expect(drawing((_width, quality) => quality === 0.6)).toBe(jpeg(1000));
+    expect(tried).toEqual(['1080x2337@0.8', '1080x2337@0.7', '1080x2337@0.6']);
+    tried.length = 0;
+    drawing((width) => width < 1080);
+    expect(tried.at(-1)).toBe('864x1870@0.8');
+    expect(() => drawing(() => false)).toThrow(/larger/);
   });
 });

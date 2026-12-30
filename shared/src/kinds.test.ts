@@ -26,6 +26,11 @@ const STAMP_ONLY = new Set([
   'request:20261220-1630-8e2a',
   'order:20261228-0004-3165',
   'request:20261228-0004-f426',
+  'order:20261230-0904-2f2c',
+  'order:20261230-1027-5bec',
+  'request:20261230-1045-df44',
+  'request:20261230-0904-6239',
+  'photo:20261230-0940-afed',
   'closedDay:20261220-1700-9c3e',
   'customer:20261228-1505-2b90',
 ]);

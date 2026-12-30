@@ -75,6 +75,15 @@ import {
   correctedLines,
   correctOrderRequestSchema,
   correctionStands,
+  handedNote,
+  markedNote,
+  messagedAs,
+  NO_LINES_REFUSED,
+  type MessagePhotosReply,
+  orderPhotoAddressRequestSchema,
+  orderPhotoIsValid,
+  PHOTOS_UNSENT,
+  ordersByMessage,
   PICKS_REFUSED,
   type OrderLine,
   confirmedAlone,
@@ -391,6 +400,7 @@ import {
   type DeliveryResult,
   type RoundResult,
   type PhotoAddressResult,
+  type OrderPhotoAddressResult,
   type OrderResult,
   type SaveClientSignInMethodsResult,
   type SaveFlowResult,
@@ -1182,6 +1192,43 @@ export function createFakeApi({
     { id: string; at: number; source: PhotoSource; pending?: boolean }[]
   >();
   const sent = new Map<string, string>();
+  /** The photos of what customers sent that an address was asked for, by their id: whose order each is, the picture
+   * once it came to the address and whether the page said it arrived. */
+  const orderPhotos = new Map<string, { order: string; picture: string; sent: boolean }>();
+  /** A photo asked under an id that is another order's is nobody's here. */
+  const orderPhotoOf = (order: string, photo: string) => {
+    const found = orderPhotos.get(photo);
+    if (found && found.order !== order) throw notFound();
+    return found;
+  };
+  /** Whether this person may send a photo of this order, as the BFF holds it; answers what holds the photo's id to
+   * the order, asked once the right is. */
+  const mustSendPhoto = (record: Order) => {
+    const user = signedInUser(device.authId()!);
+    const edits = isRoot() || can(user, 'orders.canEdit');
+    if (record.state === 'draft') {
+      if (!edits && !(user.person && record.madeBy === user.person)) throw new ApiError(403);
+      return (photo: string) => {
+        if (!record.message?.photos?.includes(photo)) throw new ApiError(400);
+      };
+    }
+    if (!edits) throw new ApiError(403);
+    const link = record.request;
+    if (!correctable(record, link ? requestAt(link.id).record : undefined)) throw new ApiError(400);
+    return () => undefined;
+  };
+  /** A photo named by this order that has not arrived as one of its own. */
+  const unarrived = (order: string, photos: readonly string[] = []) =>
+    photos.some((photo) => {
+      const found = orderPhotos.get(photo);
+      return found?.order !== order || !found.sent;
+    });
+  const arrivedOf = (order: string, ids: readonly string[]): MessagePhotosReply => ({
+    photos: ids.flatMap((id) => {
+      const found = orderPhotos.get(id);
+      return found?.order === order && found.sent ? [{ id, url: found.picture }] : [];
+    }),
+  });
   /** Refuses a photo past the most a request that no longer waits may hold, counting those that arrived. */
   const mustFitPhoto = ({ id, state }: DeliveryRequest, photo: string) => {
     if (state === 'waiting') return;
@@ -1757,6 +1804,21 @@ export function createFakeApi({
       ...total,
     };
   };
+  /** A save that asks for an order with no products, or sends the customer's message, as the BFF holds it: a 400 while
+   * the company has not turned that on, but what the order `held` already holds is saved again. */
+  const mustTakeMessage = (
+    request: Pick<SaveOrderRequest, 'noLines' | 'message'>,
+    held?: Order,
+  ) => {
+    const asksNone = request.noLines === true && !(held && held.lines.length === 0);
+    const asksWords =
+      !!request.message &&
+      ((request.message.text !== undefined && request.message.text !== held?.message?.text) ||
+        (request.message.photos ?? []).some((id) => !held?.message?.photos?.includes(id)));
+    if ((asksNone || asksWords) && !ordersByMessage(config)) {
+      throw new ApiError(400, false, null, NO_LINES_REFUSED);
+    }
+  };
   /** The office's cancel of an order over the version read: its request is cancelled first, then the
    * order, as the BFF writes them. One cancelled already as this act leaves it writes nothing. */
   const withdraw = (day: string, id: string, version: string, reason?: string): OrderResult => {
@@ -1831,6 +1893,9 @@ export function createFakeApi({
     }
     if (v !== version || found.state !== 'draft') return metIn(ordersAt(day), id);
     mustStillHold(found);
+    if (unarrived(id, found.message?.photos)) {
+      throw new ApiError(400, false, null, PHOTOS_UNSENT);
+    }
     const { docs, moved, passed } = flowing(
       [
         {
@@ -1896,6 +1961,8 @@ export function createFakeApi({
       ...(found.total === undefined ? {} : { total: totalOf(given)! }),
       madeAt: stamp(),
       ...(found.note === undefined ? {} : { note: found.note }),
+      // only a note with no lines carries the customer's words
+      ...(given.length > 0 || !found.message ? {} : { message: found.message }),
       ...(request.driverNote === undefined ? {} : { driverNote: request.driverNote }),
       extra: structuredClone(request.extra ?? {}),
     };
@@ -4033,6 +4100,8 @@ export function createFakeApi({
           !plannableOn(day, request.orderedOn ?? day, request.deliverOn)
         )
           throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
+        mustTakeMessage(request);
+        const madeBy = request.message?.photos ? signedInUser(device.authId()!).person : undefined;
         // Priced before a number is drawn: an order refused uses up none.
         const goods = priced(request);
         const made: Order = datedAs(
@@ -4050,6 +4119,8 @@ export function createFakeApi({
             madeAt: stamp(),
             extra: structuredClone(request.extra),
             ...(request.note ? { note: request.note } : {}),
+            ...(request.message ? { message: request.message } : {}),
+            ...(madeBy ? { madeBy } : {}),
             ...(request.urgent ? { urgent: true as const } : {}),
             ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
           },
@@ -4090,14 +4161,18 @@ export function createFakeApi({
             !plannableOn(day, request.orderedOn ?? orderDayOf(found.record), planned)
           )
             throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
+          mustTakeMessage(request, found.record);
           const next: Order = datedAs(
-            notedAs(
-              {
-                ...withoutTotal(found.record),
-                ...priced(request, found.record.lines),
-                extra: structuredClone(request.extra),
-              },
-              request.note,
+            messagedAs(
+              notedAs(
+                {
+                  ...withoutTotal(found.record),
+                  ...priced(request, found.record.lines),
+                  extra: structuredClone(request.extra),
+                },
+                request.note,
+              ),
+              request.message,
             ),
             request,
           );
@@ -4287,18 +4362,6 @@ export function createFakeApi({
         return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}/${photo}` };
       }),
 
-    putPhoto: (url, photo) =>
-      call('putPhoto', () => {
-        const [id, photoId] = url.slice(`${PHOTO_STORE}/upload/`.length).split('/');
-        if (
-          !url.startsWith(`${PHOTO_STORE}/upload/`) ||
-          !asked.get(id)?.some((one) => one.id === photoId)
-        )
-          throw new ApiError(403);
-        if (!proofIsValid(photo)) throw new ApiError(400);
-        sent.set(photoId, photo);
-      }),
-
     photoSent: (id, request) =>
       call('photoSent', () => {
         const driver = mayDeliver();
@@ -4323,6 +4386,60 @@ export function createFakeApi({
             source: entry.source,
           },
         ]);
+      }),
+
+    askOrderPhotoAddress: (id, request) =>
+      call<OrderPhotoAddressResult>('askOrderPhotoAddress', () => {
+        if (!orderPhotoAddressRequestSchema.safeParse(request).success) throw new ApiError(400);
+        const { record } = orderAt(dayOfOrder(id), id);
+        const mustName = mustSendPhoto(record);
+        if (!record.message) mustTakeMessage({ message: { photos: [request.id] } }, record);
+        const held = orderPhotoOf(id, request.id);
+        if (held?.sent) return { kind: 'arrived' };
+        mustName(request.id);
+        orderPhotos.set(request.id, { order: id, picture: '', sent: false });
+        enter('order.photo', id, null, { number: record.number, day: record.day });
+        return { kind: 'address', url: `${PHOTO_STORE}/order/${request.id}` };
+      }),
+
+    putPhoto: (url, photo) =>
+      call('putPhoto', () => {
+        if (url.startsWith(`${PHOTO_STORE}/order/`)) {
+          const found = orderPhotos.get(url.slice(`${PHOTO_STORE}/order/`.length));
+          if (!found) throw new ApiError(403);
+          if (!orderPhotoIsValid(photo)) throw new ApiError(400);
+          found.picture = photo;
+          return;
+        }
+        const [id, photoId] = url.slice(`${PHOTO_STORE}/upload/`.length).split('/');
+        if (
+          !url.startsWith(`${PHOTO_STORE}/upload/`) ||
+          !asked.get(id)?.some((one) => one.id === photoId)
+        )
+          throw new ApiError(403);
+        if (!proofIsValid(photo)) throw new ApiError(400);
+        sent.set(photoId, photo);
+      }),
+
+    orderPhotoSent: (id, request) =>
+      call('orderPhotoSent', () => {
+        const { record } = orderAt(dayOfOrder(id), id);
+        const found = orderPhotoOf(id, request.id);
+        if (!found) throw new ApiError(400);
+        mustSendPhoto(record)(request.id);
+        found.sent = true;
+      }),
+
+    getOrderPhotos: (id) =>
+      call('getOrderPhotos', () => {
+        const { record } = orderAt(dayOfOrder(id), id);
+        return arrivedOf(id, record.message?.photos ?? []);
+      }),
+
+    getNotePhotos: (id) =>
+      call('getNotePhotos', () => {
+        const { order, message } = readable(id);
+        return arrivedOf(order.id, message?.photos ?? []);
       }),
 
     getDeliveryPhoto: (id) =>
@@ -4489,11 +4606,19 @@ export function createFakeApi({
           const found = orderAt(day, id);
           const link = found.record.request;
           const live = link ? requestAt(link.id).record : undefined;
+          mustTakeMessage(request, found.record);
+          if (unarrived(id, request.message?.photos)) {
+            throw new ApiError(400, false, null, PHOTOS_UNSENT);
+          }
           if (found.v !== request.version && correctionStands(found.record, request)) {
             return { kind: 'done', doc: { ...standing(list, id), request: null } };
           }
           if (found.v !== request.version || !correctable(found.record, live)) {
             return metIn(list, id);
+          }
+          // an order never loses its products: an empty list is saved only on one that has none
+          if (request.lines.length === 0 && found.record.lines.length > 0) {
+            throw new ApiError(400, false, null, NO_LINES_REFUSED);
           }
           const priced = correctedLines(
             found.record.lines,
@@ -4521,11 +4646,14 @@ export function createFakeApi({
           const { corrected: _read, ...rest } = withoutTotal(found.record);
           const held = total === undefined ? {} : { total };
           const next: Order = notedAs(
-            { ...rest, lines, ...held, ...(live ? {} : { corrected }) },
+            messagedAs(
+              { ...rest, lines, ...held, ...(live ? {} : { corrected }) },
+              request.message,
+            ),
             request.note,
           );
           const to = repacksOnCorrect(config)
-            ? repackTo(flowOf(DEMO_CODE), found.record, lines)
+            ? repackTo(flowOf(DEMO_CODE), found.record, lines, request.message)
             : undefined;
           const { docs, moved, passed } = flowing(
             [
@@ -4536,13 +4664,25 @@ export function createFakeApi({
                       kind: 'request' as const,
                       id: live.id,
                       // what is left to collect is worked out again from the new total
-                      touch: notedAs(
-                        withToCollect(
-                          { ...withoutTotal(live), lines, ...held, corrected },
-                          // with no total nothing is kept, whatever the figure
-                          total! - freeOf(found.record, [], new Set()),
+                      // the note takes the message only while the order has no line
+                      touch: markedNote(
+                        live,
+                        notedAs(
+                          withToCollect(
+                            {
+                              ...withoutTotal(
+                                messagedAs(live, lines.length === 0 ? request.message : null),
+                              ),
+                              lines,
+                              ...held,
+                            },
+                            // with no total nothing is kept, whatever the figure
+                            total! - freeOf(found.record, [], new Set()),
+                          ),
+                          next.note ?? '',
                         ),
-                        next.note ?? '',
+                        corrected.at,
+                        corrected.by,
                       ),
                     },
                   ]
@@ -4998,7 +5138,12 @@ export function createFakeApi({
             list,
             record.day === request.day
               ? record
-              : { ...record, day: request.day, corrected: correctedNow() },
+              : markedNote(
+                  record,
+                  { ...record, day: request.day },
+                  correctedNow().at,
+                  correctedNow().by,
+                ),
           );
           enter(
             'delivery.day',
@@ -5027,7 +5172,7 @@ export function createFakeApi({
           }
           const driver = newDriver(request.driverId, record.day);
           if (found.v !== request.version) return metIn(list, id);
-          const after = { ...record, driver };
+          const after = handedNote(record, driver);
           const saved = putIn(list, after);
           enter('delivery.driver', id, record, after);
           return { kind: 'done', doc: { ...saved, order: null } };
@@ -5046,7 +5191,7 @@ export function createFakeApi({
           const record = list.at(id)?.record;
           if (record?.state !== 'waiting' || record.day !== day) continue;
           if (record.driver.id === request.driver) {
-            const after = { ...record, driver };
+            const after = handedNote(record, driver);
             putIn(list, after);
             enter('delivery.driver', id, record, after);
           } else if (record.driver.id !== driver.id) continue;

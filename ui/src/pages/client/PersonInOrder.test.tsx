@@ -12,9 +12,11 @@ import { changeSetup, openApp, person, type Spied } from '../../../tests/open';
 import { orderDocsOn } from '../../../tests/orders';
 import { answerPrices } from '../../../tests/pricesAsk';
 import { boxDay, typeDay } from '../../../tests/typeDay';
+import { dayPills } from '../../../tests/pickSheet';
 import { atWidth, type Width } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
 import { CHECK_EVERY_MS } from '../../copies';
+import { weekdayDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -576,19 +578,20 @@ describe.each(['phone', 'wide'] as const)('the whole way, at %s (390 and 1280)',
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     const drawn = await draft(width);
-    // a box typed into from 768; on a phone a press that opens the sheet, where "Ngày mai" answers whole
-    const dayBox = () =>
-      screen.getByLabelText<HTMLInputElement | HTMLButtonElement>(starting(words.orders.sendDay));
+    // a box typed into from 768; on a phone pills, where "Ngày mai" answers whole
+    const dayBox = () => screen.getByLabelText<HTMLInputElement>(starting(words.orders.sendDay));
     const later = addDays(DEMO_TODAY, width === 'phone' ? 1 : 2);
-    const dayShown = () =>
-      dayBox() instanceof HTMLInputElement
-        ? (dayBox() as HTMLInputElement).value
-        : dayBox().textContent;
+    const dayIsLater = async () => {
+      if (width === 'wide') return expect(dayBox().value).toBe(boxDay(later));
+      const day = await dayPills(words.orders.sendDay);
+      expect(day.filled()).toBe(words.fields.presetTomorrow);
+      expect(day.says()).toContain(weekdayDay(later, 'vi'));
+    };
     if (width === 'phone') {
-      await user.click(dayBox());
-      await user.click(await screen.findByRole('button', { name: words.fields.presetTomorrow }));
+      const day = await dayPills(words.orders.sendDay);
+      await user.click(day.getByRole('button', { name: words.fields.presetTomorrow }));
     } else typeDay(dayBox(), later);
-    await waitFor(() => expect(dayShown()).toContain(boxDay(later)));
+    await waitFor(dayIsLater);
 
     // the row with "Hùng" typed: the window starts with the name and the add is one press
     const adding = await openAdd('Hùng');
@@ -600,7 +603,7 @@ describe.each(['phone', 'wide'] as const)('the whole way, at %s (390 and 1280)',
     // back in the same order: Hùng chosen, the day kept, the focus on "Giao"
     await user.click(await screen.findByRole('button', { name: words.orders.toOrder }));
     await waitFor(async () => expect(await driver()).toBe('Hùng'));
-    expect(dayShown()).toContain(boxDay(later));
+    await dayIsLater();
     await waitFor(async () => expect(document.activeElement).toBe(await give()));
     expect(screen.queryByText(words.orders.mayNotDeliver.replace('{{name}}', 'Hùng'))).toBeNull();
 

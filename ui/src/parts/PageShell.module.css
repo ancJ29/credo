@@ -1,0 +1,21 @@
+/* A phone's record page whose last part is a red press (`data-last-press`: the danger zone, a cancel): what stands above that press fills at least the first view, so the page opens with none of it under the dock, and scrolled to its end it stands whole above the dock (2026-12-30). The page is at least the view, the press and the dock's room (`PageShell`'s `DOCK_FOOT`); every box from the shell down to the press grows as a column, and the press is pushed to its foot. A page with no such press, and a page with no dock, are not touched. */
+.docked:has([data-last-press]) {
+  min-height: calc(
+    100vh + 2 * var(--credo-press) + var(--credo-px-8) + 2 * var(--mantine-spacing-md) +
+      env(safe-area-inset-bottom)
+  );
+  min-height: calc(
+    100dvh + 2 * var(--credo-press) + var(--credo-px-8) + 2 * var(--mantine-spacing-md) +
+      env(safe-area-inset-bottom)
+  );
+}
+
+.docked :has([data-last-press]) {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.docked [data-last-press] {
+  margin-top: auto;
+}

@@ -12,6 +12,7 @@ import {
   type FormBoxes,
   type Lines,
   linesOf,
+  messageOf,
   noteOf,
   walkInOf,
 } from './parts/orderFormState';
@@ -41,7 +42,8 @@ export type LineValue = number | { quantity: number; cells: PickCell[] };
 export type Moved =
   | Change<'customer', CustomerPart>
   | Change<'line', LineValue | undefined>
-  | Change<'note' | 'orderedOn' | 'deliverOn', string>
+  | Change<'note' | 'message' | 'orderedOn' | 'deliverOn', string>
+  | Change<'photos', string[]>
   | Change<'own', unknown>;
 
 /** The boxes of a form drawn from an order. */
@@ -51,6 +53,7 @@ export const boxesOf = (doc: OrderDoc): FormBoxes => ({
   buyer: buyerOf(doc.record.customer),
   lines: linesOf(doc),
   note: noteOf(doc),
+  ...messageOf(doc),
   orderedOn: orderDayOf(doc.record),
   deliverOn: doc.record.deliverOn ?? '',
   extra: doc.record.extra,
@@ -72,7 +75,7 @@ const customerOf = ({ walkInOn, customerId, buyer }: CustomerPart) =>
 const equal = (part: Moved['part'], a: unknown, b: unknown) => {
   if (part === 'customer')
     return sameValue(customerOf(a as CustomerPart), customerOf(b as CustomerPart));
-  if (part === 'note') return (a as string).trim() === (b as string).trim();
+  if (part === 'note' || part === 'message') return (a as string).trim() === (b as string).trim();
   return Object.is(a, b) || sameValue(a, b);
 };
 
@@ -128,6 +131,12 @@ function followLines(was: Lines, now: Lines, mine: Lines) {
 export function followOrder(was: FormBoxes, now: FormBoxes, mine: FormBoxes) {
   const customer = change<'customer', CustomerPart>('customer', '', was, now, mine);
   const note = change('note', '', was.note, now.note, mine.note);
+  const message = change('message', '', was.message ?? '', now.message ?? '', mine.message ?? '');
+  // the switch is followed in silence, the lines say what changed: theirs where the person did not move it
+  const noLines = !!mine.noLines === !!was.noLines ? now.noLines : mine.noLines;
+  const words = taken(message) ? now.message : mine.message;
+  const pictured = change('photos', '', was.photos ?? [], now.photos ?? [], mine.photos ?? []);
+  const photos = taken(pictured) ? now.photos : mine.photos;
   const ordered = change('orderedOn', '', was.orderedOn, now.orderedOn, mine.orderedOn);
   const deliver = change('deliverOn', '', was.deliverOn, now.deliverOn, mine.deliverOn);
   const { lines, changes: lineChanges } = followLines(was.lines, now.lines, mine.lines);
@@ -149,11 +158,23 @@ export function followOrder(was: FormBoxes, now: FormBoxes, mine: FormBoxes) {
     buyer: from.buyer,
     lines,
     note: taken(note) ? now.note : mine.note,
+    ...(noLines ? { noLines } : {}),
+    ...(words ? { message: words } : {}),
+    ...(photos?.length ? { photos } : {}),
     orderedOn: taken(ordered) ? now.orderedOn : mine.orderedOn,
     deliverOn: taken(deliver) ? now.deliverOn : mine.deliverOn,
     ...(mine.extra === undefined ? {} : { extra }),
   };
-  const changes: Moved[] = [...customer, ...lineChanges, ...note, ...ordered, ...deliver, ...own];
+  const changes: Moved[] = [
+    ...customer,
+    ...lineChanges,
+    ...note,
+    ...message,
+    ...pictured,
+    ...ordered,
+    ...deliver,
+    ...own,
+  ];
   return { boxes, changes };
 }
 
@@ -189,6 +210,16 @@ export function boxesOfRequest(request: SaveOrderRequest, drawn: OrderDoc): Form
       : was.buyer,
     lines: request.lines,
     note: request.note ?? was.note,
+    ...(request.noLines ? { noLines: true } : {}),
+    ...(request.message === undefined
+      ? {
+          ...(was.message === undefined ? {} : { message: was.message }),
+          ...(was.photos === undefined ? {} : { photos: was.photos }),
+        }
+      : {
+          ...(request.message?.text === undefined ? {} : { message: request.message.text }),
+          ...(request.message?.photos === undefined ? {} : { photos: request.message.photos }),
+        }),
     orderedOn: request.orderedOn ?? drawn.record.day,
     deliverOn: request.deliverOn ?? was.deliverOn,
     extra: request.extra,

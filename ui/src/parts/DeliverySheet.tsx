@@ -1,4 +1,5 @@
 import type { DeliveryRequest, FlowColour, FlowIcon, Language } from '@credo/shared';
+import { MessagePhotos } from './MessagePhotos';
 import { isWalkIn } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -6,8 +7,11 @@ import { Sheet } from '../components/organisms/Sheet';
 import { dayOf, minuteOf, shownDay } from '../day';
 import { customerCodeNow, type CodesNow } from '../codeNow';
 import { Tag } from '../components/atoms/Tag';
+import { NoteMark } from '../components/atoms/NoteMark';
+import { useOpenedNote } from '../useChanged';
 import { customerFields } from './customerFields';
 import { LinesTable } from './OrderParts';
+import { OrderMessage } from './OrderMessage';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
 import { ownSection } from './ownFields';
@@ -29,9 +33,12 @@ export function DeliverySheet({
   collects = true,
   fields,
   user,
+  page,
   onClose,
   onOpen,
 }: {
+  /** For the photos of the note's message; left out, none are drawn. */
+  page?: PageProps | undefined;
   /** Who reads: the customer, the driver, the order and the goods are links for whoever may open them; left out, words. */
   user?: PageProps['user'] | undefined;
   request: DeliveryRequest;
@@ -54,6 +61,8 @@ export function DeliverySheet({
   // The driver's page is a phone's and a tablet's (its route's `phoneOnly`, the same `lg` break): a PC is offered no way to it.
   const refused = useWide() && own === true;
   const language = i18n.language as Language;
+  // Seen by the note's own driver alone, and marked as on their page.
+  const changed = useOpenedNote(own ? page : undefined, request);
   const { customer, deliveredAt } = request;
   /** A field's value: the words, or with a page to go to their link, which closes the view. */
   const linked = (name: string, to: string | undefined) =>
@@ -79,6 +88,12 @@ export function DeliverySheet({
             onClick={onClose}
           />
           {` · ${shownDay(request.day, language)}`}
+          {changed?.day && (
+            <>
+              {' '}
+              <NoteMark kind="changed" />
+            </>
+          )}
         </>
       }
       acts={[]}
@@ -123,18 +138,34 @@ export function DeliverySheet({
         ),
         {
           title: t('orders.lines'),
+          flag: changed?.goods ? <NoteMark kind="changed" /> : undefined,
           body: (
-            <LinesTable
-              lines={request.lines}
-              total={toCollectShown(request)}
-              totalLabel={t('orders.collectTotal')}
-              zero={t('myDeliveries.noCollect')}
-              codes={codes}
-              prices={prices}
-              totalShown={collects}
-              productTo={user && ((id) => productPathFor(user, id))}
-              rows
-            />
+            <OrderMessage
+              ruledAbove
+              count={request.lines.length}
+              message={request.message}
+              photos={
+                page && (
+                  <MessagePhotos
+                    page={page}
+                    of={{ note: request.id }}
+                    ids={request.message?.photos}
+                  />
+                )
+              }
+            >
+              <LinesTable
+                lines={request.lines}
+                total={toCollectShown(request)}
+                totalLabel={t('orders.collectTotal')}
+                zero={t('myDeliveries.noCollect')}
+                codes={codes}
+                prices={prices}
+                totalShown={collects}
+                productTo={user && ((id) => productPathFor(user, id))}
+                rows
+              />
+            </OrderMessage>
           ),
         },
       ]}

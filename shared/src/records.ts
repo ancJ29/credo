@@ -103,7 +103,7 @@ export const recordKeys = {
 export const kindOfKey = (key: string) => key.replace(/^tenant\.[^.]*\./, '').split('.')[0];
 
 /** The kinds of photo the app files on R2: a new kind is one word here, never a copy of the code. */
-export const PHOTO_KINDS = ['delivery'] as const;
+export const PHOTO_KINDS = ['delivery', 'order'] as const;
 export type PhotoKind = (typeof PHOTO_KINDS)[number];
 export const photoKindSchema = z.enum(PHOTO_KINDS);
 

@@ -9,6 +9,7 @@ import { recordKindOf } from '../nav';
 import { useRecordPage } from '../recordPage';
 import { usePhone } from '../usePhone';
 import { PageDock } from './PageDock';
+import classes from './PageShell.module.css';
 
 /** The room a record page keeps at its foot for the dock: the dock's height (a press and its pill's padding), the margin under it and the phone's home bar, so the last row is never under it. */
 const DOCK_FOOT =
@@ -71,6 +72,7 @@ export function PageShell({
       <Stack
         gap={head || (card && back && phone) ? 'xs' : 'lg'}
         pb={docked ? DOCK_FOOT : undefined}
+        className={docked ? classes.docked : undefined}
       >
         {head ?? (
           <PageHeader

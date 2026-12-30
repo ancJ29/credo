@@ -8,14 +8,15 @@ import {
 } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { recordsIn } from '../../../tests/lists';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
-import { addRow, pickRow, pressBox } from '../../../tests/pickSheet';
+import { addRow, dayPills, pickRow, pressBox } from '../../../tests/pickSheet';
 import { answerPrices } from '../../../tests/pricesAsk';
 import { orderDocsOn } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
+import { weekdayDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -219,6 +220,8 @@ describe('what is typed is looked for first', () => {
 });
 
 describe('the order form’s day', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('is a box with its label, "Ngày đặt", holding the day typed in, and "Ngày giao dự kiến" beside it left empty, from 768', async () => {
     atWidth('wide');
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
@@ -235,14 +238,19 @@ describe('the order form’s day', () => {
   });
 
   it('is a press on a phone, holding the day, with the planned day left empty', async () => {
+    // the pills count from the device's day: the data set's
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     atWidth('phone');
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
     // on a phone the day is the second stage: a customer is chosen first
     await pickRow(user, words.orders.customer, named(DEMO_CUSTOMERS[0].name));
     await next();
 
-    expect(await chosen(words.orders.day)).toContain(DEMO_TODAY.slice(0, 4));
-    expect(await chosen(words.orders.deliverOn)).toBe(words.fields.dayOrder);
+    const ordered = await dayPills(words.orders.day);
+    expect(ordered.filled()).toBe(words.fields.presetToday);
+    expect(ordered.says()).toContain(weekdayDay(DEMO_TODAY, 'vi'));
+    expect((await dayPills(words.orders.deliverOn)).filled()).toBeNull();
   });
 });
 

@@ -153,8 +153,11 @@ describe('the window that moves the delivery’s day', () => {
       const sheet = () => screen.queryByRole('dialog', { name: named(words.orders.moveDayLabel) });
       expect(sheet()).toBeNull();
 
-      await user.click(box);
-      // from 768 the box's own calendar; on a phone the days' sheet, which the press opens
+      // from 768 the box's own calendar; on a phone the days' sheet, which "Ngày khác" opens
+      expect(box.contains(document.activeElement)).toBe(false);
+      await user.click(
+        width === 'wide' ? box : within(box).getByRole('button', { name: words.fields.dayOther }),
+      );
       if (width === 'wide')
         expect(document.querySelector('.mantine-DateInput-calendarHeader')).not.toBeNull();
       else expect(sheet()).not.toBeNull();
