@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_OWN_STATUSES, DEMO_PREPARED } from './demo';
+import { DEMO_ORDERS, DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE } from './demo';
+import { flowKey, type FlowPress, run } from './flow';
 import { DEFAULT_FLOW } from './orders-flow';
+import { correctable, type Order } from './orders';
 import { GOODS, type GoodsWord } from './flow-config';
 import {
   goodsAt,
@@ -143,5 +145,100 @@ describe('the statuses while a company keeps no stock', () => {
 
   it('stock-steps#1: a config with no table is given as it is', () => {
     expect(withoutGoods(DEFAULT_FLOW)).toBe(DEFAULT_FLOW);
+  });
+});
+
+describe('an order with no products', () => {
+  const link = { id: 'note', number: 'GH-1', day: '2026-11-05', driver: { id: 'd', name: 'D' } };
+  const { goods: _word, ...base } = DEMO_ORDERS.find((one) => one.state === 'confirmed')!;
+  const line = { ...base.lines[0], quantity: 3 };
+  const order = (over: object = {}) => ({ ...base, lines: [], request: null, ...over }) as Order;
+  const note = { id: link.id, state: 'waiting', order: { id: base.id }, lines: [] };
+
+  /** A press on the order, or on its note, as stored: the order it leaves and what moved of each item. */
+  const pressed = (stored: Order, press: FlowPress) => {
+    const done = run(
+      FLOW_KINDS,
+      DEMO_WAREHOUSE,
+      new Map([
+        [flowKey('order', stored.id), { kind: 'order', record: stored }],
+        [flowKey('request', note.id), { kind: 'request', record: note }],
+      ]),
+      [press],
+    );
+    if ('refused' in done) throw new Error(done.refused.reason);
+    return {
+      order: done.writes.find(({ kind }) => kind === 'order')!.record,
+      goods: done.goods.map(({ from, to, items }) => ({ from, to, items })),
+    };
+  };
+  const typed = (stored: Order, lines: Order['lines']): FlowPress => ({
+    kind: 'order',
+    id: stored.id,
+    touch: { ...stored, lines },
+  });
+
+  it('order-goods#1: holds no goods at any status, and its products typed later are set aside once', () => {
+    const draft = order({ state: 'draft' });
+    const confirmed = pressed(draft, {
+      kind: 'order',
+      id: draft.id,
+      button: 'confirm',
+      next: draft,
+    });
+    expect(confirmed.order).not.toHaveProperty('goods');
+    expect(confirmed.goods).toEqual([]);
+    for (const status of ['prepared', 'on-the-way']) {
+      const moved = pressed(order({ status: status === 'prepared' ? undefined : 'prepared' }), {
+        kind: 'order',
+        id: draft.id,
+        move: status,
+      });
+      expect(moved.order, status).not.toHaveProperty('goods');
+      expect(moved.goods, status).toEqual([]);
+    }
+    const lined = pressed(order(), typed(order(), [line]));
+    expect(lined.order.goods).toBe('held');
+    expect(lined.goods).toEqual([
+      { from: 'free', to: 'held', items: [{ item: line.productId, hand: 0, held: 3000 }] },
+    ]);
+  });
+
+  it('order-goods#2: one stored with a word may be put right, and settles with no figure moved by what it never held', () => {
+    for (const goods of ['held', 'out'] as const) {
+      const stored = order({ goods });
+      expect(correctable(stored, undefined), goods).toBe(true);
+      expect(correctable(order({ goods, lines: [line] }), undefined), goods).toBe(false);
+      const lined = pressed(stored, typed(stored, [line]));
+      expect(lined.goods, goods).toEqual([
+        { from: 'free', to: 'held', items: [{ item: line.productId, hand: 0, held: 3000 }] },
+      ]);
+      const gone = pressed(stored, {
+        kind: 'order',
+        id: stored.id,
+        button: 'cancel',
+        next: stored,
+      });
+      expect(gone.order, goods).not.toHaveProperty('goods');
+      expect(gone.order, goods).not.toHaveProperty('returning');
+      expect(gone.goods, goods).toEqual([]);
+    }
+  });
+
+  it('order-goods#3: one stored as out, its delivery note cancelled, asks for nothing back', () => {
+    const stored = order({ goods: 'out', request: link });
+    const freed = pressed(stored, { kind: 'request', id: note.id, button: 'cancel', next: note });
+    expect(freed.order).not.toHaveProperty('returning');
+    expect(freed.order).not.toHaveProperty('goods');
+    expect(freed.goods).toEqual([]);
+  });
+
+  it('order-goods#4: an order whose last line is taken off gives back what it held', () => {
+    const stored = order({ lines: [line], goods: 'held' });
+    const emptied = pressed(stored, typed(stored, []));
+    expect(emptied.order).not.toHaveProperty('goods');
+    expect(emptied.goods).toEqual([
+      { from: 'held', to: 'free', items: [{ item: line.productId, hand: 0, held: -3000 }] },
+    ]);
   });
 });
