@@ -1029,14 +1029,22 @@ export type SavedDelivery = z.infer<typeof savedDeliverySchema>;
 export function correctable(
   order: Pick<
     Order,
-    'state' | 'goods' | 'restGoods' | 'goodsOut' | 'returning' | 'delivered' | 'request' | 'outside'
+    | 'state'
+    | 'lines'
+    | 'goods'
+    | 'restGoods'
+    | 'goodsOut'
+    | 'returning'
+    | 'delivered'
+    | 'request'
+    | 'outside'
   >,
   live: Pick<DeliveryRequest, 'state' | 'status'> | null | undefined,
 ): boolean {
   if (order.state !== 'confirmed' || order.outside !== undefined) return false;
-  if (order.goods !== undefined || order.restGoods !== undefined || order.returning === true) {
-    return false;
-  }
+  // an order with no products holds none, though one may be stored with a word
+  const holds = order.goods !== undefined && order.lines.length > 0;
+  if (holds || order.restGoods !== undefined || order.returning === true) return false;
   if ((order.goodsOut?.length ?? 0) > 0 || (order.delivered?.length ?? 0) > 0) return false;
   if (order.request === null) return true;
   if (order.request.part !== undefined) return false;

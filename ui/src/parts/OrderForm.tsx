@@ -36,17 +36,15 @@ import {
 } from './orderFormState';
 import { heldMessage, messageHold, OrderMessageBoxes } from './OrderMessageBoxes';
 import { useOrderMessage } from './useOrderMessage';
-import { OrderStages } from './OrderStages';
-import { Group, SimpleGrid, Stack, Textarea, TextInput } from '@mantine/core';
+import { OrderReadBack, OrderStages, type Stage } from './OrderStages';
+import { SimpleGrid, Stack, Textarea, TextInput } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
-import { NoteMark } from '../components/atoms/NoteMark';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
-import { DetailField } from '../components/molecules/DetailField';
 import { DayPick } from './DayPick';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
@@ -321,11 +319,6 @@ function FormFields({
     !urlAlone;
   const orderedReady = orderableOn(madeDay, orderedOn);
   const deliverReady = deliverOn === '' || plannableOn(madeDay, orderedOn || madeDay, deliverOn);
-  const complete =
-    (walkInOn ? buyerReady : customerId !== '') &&
-    orderedReady &&
-    deliverReady &&
-    (noLines || lines.length > 0 || inHand);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
   /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"), without a thousands mark. */
@@ -589,16 +582,74 @@ function FormFields({
       <OrderFormMore phone={phone} own={own} note={note} noteBox={noteBox} />
     </>
   );
+  /** The products as the save sends them, the row in hand with them: how many, their pieces where all are of one unit,
+   * and the total. */
+  const sentLine = () => {
+    if (noLines) return t('orders.noProducts');
+    const sent = inHand
+      ? pricedLines(joined(lines, productId, quantity), products, doc, productFields)
+      : priced;
+    const amount = totalOf(sent);
+    const [first] = sent;
+    const pieces =
+      first && sent.every(({ unit }) => unit === first.unit)
+        ? `${numberOf(
+            sent.reduce((sum, line) => addQuantities(sum, line.quantity), 0),
+            language,
+          )} ${first.unit}`
+        : null;
+    const said = [pieces, prices && amount !== undefined ? money(amount) : null].filter(Boolean);
+    return linesLine(t, sent.length, said.join(', ') || null);
+  };
+  const sentWords = heldMessage(t, byMessage.message, byMessage.photos.length);
+  /** A new order's stages on a phone. Each `ready` says its boxes are valid by the form's rules: "Tiếp" waits for its
+   * stage's, and a save, at any width, for all of them. */
+  const stages: Stage[] = [
+    {
+      key: 'customer',
+      name: t('orders.stage1'),
+      ready: walkInOn ? buyerReady : customerId !== '',
+      body: customerPart,
+    },
+    { key: 'day', name: t('orders.stage2'), ready: orderedReady && deliverReady, body: dayBoxes },
+    {
+      key: 'lines',
+      name: t('orders.stage3'),
+      ready:
+        (noLines || lines.length > 0 || inHand) &&
+        !badQuantity &&
+        !badProduct &&
+        byMessage.making === 0,
+      body: goodsPart,
+    },
+    {
+      key: 'note',
+      name: t('orders.stage4'),
+      ready: true,
+      body: (
+        <>
+          {noteBox}
+          <RecordOwn own={own} />
+          <OrderReadBack
+            customer={
+              walkInOn
+                ? buyer.name.trim()
+                : (customers.find((one) => one.id === customerId)?.name ?? '')
+            }
+            day={orderedReady ? shownDay(day, language) : ''}
+            deliverOn={deliverOn === '' ? '' : shownDay(deliverOn, language)}
+            urgent={urgent}
+            lines={sentLine()}
+            message={sentWords}
+          />
+        </>
+      ),
+    },
+  ];
   // A new order may be saved and confirmed at once where the order page's own press on a draft is the plain confirm (a company that confirms first), by whoever may make it.
   const confirmsAlone = useConfirmsAlone(page);
   const confirmNow = !existing && confirmsAlone;
-  const cannotSave =
-    locked ||
-    !complete ||
-    badQuantity ||
-    badProduct ||
-    byMessage.making > 0 ||
-    (doc !== null && !worthSaving);
+  const cannotSave = locked || stages.some(({ ready }) => !ready) || (doc !== null && !worthSaving);
   // A new order's way out, what was typed dropped; a draft's form has the page's own.
   const cancel = existing ? null : (
     <ActionButton
@@ -647,65 +698,6 @@ function FormFields({
   );
   // A new order on a phone is filled one stage at a time (`?step=N`); a draft's form and any width from 768 are one page.
   const staged = phone && !existing;
-  /** The stage's own boxes are valid by the form's rules: what "Tiếp" waits for. */
-  const stageReady = [
-    walkInOn ? buyerReady : customerId !== '',
-    orderedReady && deliverReady,
-    (noLines || lines.length > 0 || inHand) &&
-      !badQuantity &&
-      !badProduct &&
-      byMessage.making === 0,
-  ];
-  /** The products as the save sends them, the row in hand with them: how many, their pieces where all are of one unit,
-   * and the total. */
-  const sentLine = () => {
-    if (noLines) return t('orders.noProducts');
-    const sent = inHand
-      ? pricedLines(joined(lines, productId, quantity), products, doc, productFields)
-      : priced;
-    const amount = totalOf(sent);
-    const [first] = sent;
-    const pieces =
-      first && sent.every(({ unit }) => unit === first.unit)
-        ? `${numberOf(
-            sent.reduce((sum, line) => addQuantities(sum, line.quantity), 0),
-            language,
-          )} ${first.unit}`
-        : null;
-    const said = [pieces, prices && amount !== undefined ? money(amount) : null].filter(Boolean);
-    return linesLine(t, sent.length, said.join(', ') || null);
-  };
-  const sentWords = heldMessage(t, byMessage.message, byMessage.photos.length);
-  const stageBody = [
-    customerPart,
-    <Fragment key="day">{dayBoxes}</Fragment>,
-    goodsPart,
-    <>
-      {noteBox}
-      <RecordOwn own={own} />
-      <Stack gap="xs">
-        <DetailField
-          label={t('orders.customer')}
-          value={
-            walkInOn
-              ? buyer.name.trim()
-              : (customers.find((one) => one.id === customerId)?.name ?? '')
-          }
-        />
-        <DetailField label={t('orders.day')} value={orderedReady ? shownDay(day, language) : ''} />
-        {deliverOn !== '' && (
-          <DetailField label={t('orders.deliverOn')} value={shownDay(deliverOn, language)} />
-        )}
-        {urgent && (
-          <Group>
-            <NoteMark kind="urgent" />
-          </Group>
-        )}
-        <DetailField label={t('orders.lines')} value={sentLine()} />
-        {sentWords !== undefined && <DetailField label={t('orders.message')} value={sentWords} />}
-      </Stack>
-    </>,
-  ];
   const main = (
     <Stack gap="lg" data-open-form>
       <StartSays from={start.from} left={start.left} customerGone={start.customerGone} />
@@ -729,13 +721,7 @@ function FormFields({
         />
       )}
       {staged ? (
-        <OrderStages
-          ready={stageReady}
-          body={stageBody}
-          submit={submit}
-          cancel={cancel}
-          typed={kept}
-        />
+        <OrderStages stages={stages} submit={submit} cancel={cancel} typed={kept} />
       ) : (
         <>
           {phone ? <Stack gap={0}>{sections}</Stack> : sections}

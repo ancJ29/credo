@@ -894,6 +894,26 @@ describe('a new order on a phone, in four stages', () => {
     expect(quantity()!.value).toBe('abc');
   });
 
+  it('closes "Tiếp" and, on a computer, "Lưu nháp" alike for a quantity that is no number', async () => {
+    atWidth('phone');
+    openApp('/orders/new', { as: LAN, language: 'vi' });
+    await chooseCustomer(FIRST.name);
+    await user.click(await next());
+    await user.click(await next());
+    await chooseProduct(named(PRODUCT.name));
+    const quantity = () => screen.getByLabelText<HTMLInputElement>(vi.orders.quantity);
+    await user.type(quantity(), 'abc');
+    expect((await next()).disabled).toBe(true);
+
+    atWidth('wide');
+    const keep = () =>
+      screen.findByRole<HTMLButtonElement>('button', { name: vi.orders.saveDraft });
+    expect((await keep()).disabled).toBe(true);
+    await user.clear(quantity());
+    await user.type(quantity(), '3');
+    expect((await keep()).disabled).toBe(false);
+  });
+
   it('says back at the last step the planned day, the urgent mark and the pieces, the product in hand counted', async () => {
     vitest.useFakeTimers({ toFake: ['Date'] });
     vitest.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
