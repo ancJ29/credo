@@ -26,7 +26,7 @@ export function DayPills({
   return (
     <Input.Wrapper
       labelElement="div"
-      classNames={{ label: classes.label }}
+      classNames={{ root: classes.root, label: classes.label }}
       label={
         <span className={classes.head}>
           <span id={id} className={classes.name}>

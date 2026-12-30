@@ -1,3 +1,8 @@
+/* The whole width the parent gives, also where it aligns its children to the start: the day ends at that edge. */
+.root {
+  width: 100%;
+}
+
 /* The label at the line's start, the day at its end; where the two do not fit, the day goes whole to a line of its own. */
 .label {
   display: block;
