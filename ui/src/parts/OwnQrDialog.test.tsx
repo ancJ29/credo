@@ -70,34 +70,33 @@ describe('the root’s own QR code', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('draws the code with whose account it opens, and makes a new one without asking again', async () => {
+  it('draws the code with whose account it opens, and forgets the password as it does', async () => {
     const { issueOwnQr } = setup(
+      { kind: 'wrong' },
       issued('one'),
       issued('two', { replaced: true }),
-      new ApiError(null),
-      {
-        kind: 'wrong',
-      },
     );
 
     await type('secret');
+    expect(await screen.findByText(en.ownPassword.wrong)).toBeTruthy();
+    expect((box() as HTMLInputElement).value).toBe('secret');
+    await press(en.user.qrMake);
     expect(await screen.findByText(en.user.qrYours)).toBeTruthy();
     expect(screen.getByRole('img', { name: en.person.qrImage })).toBeTruthy();
 
-    // a new code while one is live is asked for first
+    // a new code while one is live is asked for first, then asks for the password anew, nothing made yet
     await press(en.person.qrNewConfirm);
     await press(en.person.qrNewConfirm);
-    expect(await screen.findByText(en.person.signInReplaced)).toBeTruthy();
-    await press(en.person.qrNewConfirm);
-    await press(en.person.qrNewConfirm);
-    expect(await screen.findByText(en.person.qrFailed)).toBeTruthy();
-    expect(issueOwnQr.mock.calls).toEqual([['secret'], ['secret'], ['secret']]);
+    expect((box() as HTMLInputElement).value).toBe('');
+    await press(en.user.qrMake);
+    expect(screen.getByText(en.ownPassword.currentEmpty)).toBeTruthy();
+    expect(issueOwnQr.mock.calls).toEqual([['secret'], ['secret']]);
 
-    // a password changed meanwhile asks for it again, the old one kept in the box
-    await press(en.person.qrNewConfirm);
-    await press(en.person.qrNewConfirm);
-    expect(await screen.findByText(en.ownPassword.wrong)).toBeTruthy();
-    expect((box() as HTMLInputElement).value).toBe('secret');
+    await type('again');
+    expect(await screen.findByText(en.user.qrYours)).toBeTruthy();
+    expect(issueOwnQr).toHaveBeenLastCalledWith('again');
+    // nothing was sent to anybody, so no word of the code this one took the place of
+    expect(screen.queryByText(en.person.signInReplaced)).toBeNull();
   });
 
   it('drops the line of whose account once the code’s time is up', async () => {

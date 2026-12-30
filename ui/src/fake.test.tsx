@@ -7698,6 +7698,19 @@ describe('the fake Api’s company whose owner is its first person', () => {
     expect(await cued.issueOwnQr('pw')).toEqual({ kind: 'wrong' });
   });
 
+  it('a passkey the root removes closes the code of their own still on a screen', async () => {
+    const api = fake('', BOTH);
+    await api.ownPasskeyAdd({ token: 'fake.token', response: CREDENTIAL });
+    const [key] = await api.ownPasskeys();
+    const issued = await api.issueOwnQr('pw');
+    if (issued.kind !== 'issued') throw new Error(issued.kind);
+    const [id = '', secret = ''] = issued.reply.link.split('qr=')[1].split('.');
+
+    await api.ownPasskeyRemove(key.id);
+
+    expect(await status(api.signInQr(id, secret))).toBe(401);
+  });
+
   it('a root with no person has a code of their own too, which the switch turned off closes', async () => {
     const api = fake('', BOTH);
     const issued = await api.issueOwnQr('pw');

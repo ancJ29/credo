@@ -8,8 +8,8 @@ import { useSave } from '../useSave';
 import { QrWindow, type ShownCode, shownCode } from './QrDialog';
 
 /** The root's own QR code, in one window: the current password first, then the code as the staff's
- * window draws it. The password is held in this state alone, for a new code of the same window, and is
- * gone with it. */
+ * window draws it. The password is forgotten as soon as a code is issued, so a window left open makes no
+ * other: a new code goes back to the empty box. */
 export function OwnQrDialog({
   page,
   name,
@@ -34,8 +34,11 @@ export function OwnQrDialog({
     setSaid(null);
     const result = await save.run(() => page.api.issueOwnQr(password));
     if (result === null) return;
-    if (result.kind === 'issued') return setIssued(shownCode(result.reply));
-    setIssued(null);
+    if (result.kind === 'issued') {
+      setPassword('');
+      // Nothing was sent to anybody, so the window says nothing of a code this one took the place of.
+      return setIssued({ ...shownCode(result.reply), replaced: undefined });
+    }
     setSaid(result.kind === 'wrong' ? 'wrong' : result.seconds);
   }
 
@@ -45,9 +48,8 @@ export function OwnQrDialog({
         subject={name}
         note={t('user.qrYours')}
         issued={issued}
-        loading={save.busy}
-        problem={failed}
-        again={() => void make()}
+        loading={false}
+        again={() => setIssued(null)}
         onClose={onClose}
       />
     );

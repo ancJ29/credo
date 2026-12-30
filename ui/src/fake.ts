@@ -1272,9 +1272,11 @@ export function createFakeApi({
   const closeInvite = (id: string) => {
     if (invites.delete(id)) qrs.delete(id);
   };
-  /** The person a session handle belongs to, for an act of their own. */
+  /** The person a session handle belongs to, for an act of their own that gives their sign-in a new
+   * generation: it closes their invitation, and for the root their own QR code. */
   const closeInviteOf = (handle: string) => {
     if (handle.startsWith(STAFF_HANDLE)) closeInvite(handle.slice(STAFF_HANDLE.length));
+    else qrs.delete(COMPANY_ID);
   };
 
   /** What the signed-in person is sent of the money in the records, as the BFF decides it; the whole where nobody is signed in. */
@@ -5465,8 +5467,6 @@ export function createFakeApi({
           // As the server: a person who holds no password has none to give as the current one.
           if (!passwordHeld(handle)) return { kind: 'wrong' as const };
           closeInviteOf(handle);
-          // Their new password closes a code of the root's own still on a screen.
-          if (isRoot()) qrs.delete(COMPANY_ID);
           passwordSetAt.set(handle, stamp());
           ownAct('employee.password');
           return {

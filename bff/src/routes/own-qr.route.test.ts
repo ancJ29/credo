@@ -4,12 +4,14 @@ import {
   parseQr,
   PERMISSIONS,
   QR_MINUTES,
+  rootPasswordRoute,
   sha256Hex,
   signInRoutes,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { joinedOperator, touchFor } from '../../tests/operator';
 import { staffTenant } from '../../tests/staff';
 import { OTHER_DEVICE, ROOT, seedEmployee, signIn, withAuth } from '../../tests/tenant';
 
@@ -176,6 +178,37 @@ describe('The root’s own QR code', () => {
     const link = new URL(last.json<{ link: string }>().link, 'http://x');
     await t.client.removeRecord(t.keys.user('root'), orphan!.tag);
     expect((await open(t, parseQr(link.searchParams.get('qr'))!)).statusCode).toBe(401);
+  });
+
+  it('SECURITY: a record under the company’s id that keeps no generation opens nothing', async () => {
+    const t = await staffTenant(cs);
+    const secret = 'a-secret-that-keeps-no-generation';
+    await t.client.putRecord(
+      t.keys.signInQr(t.id),
+      { hash: await sha256Hex(secret), expiresAt: t.time.now() + MINUTE },
+      null,
+    );
+
+    expect((await open(t, { id: t.id, secret })).statusCode).toBe(401);
+  });
+
+  it('SECURITY: credo’s reset of the root’s password closes a live code', async () => {
+    const t = await staffTenant(cs);
+    const code = await issued(t);
+    // The operator's calls name no company of their own: the app without the tests' client header.
+    const bare = { ...t, app: t.app.app };
+    const op = await joinedOperator(bare);
+    const confirm = await touchFor(bare, op.authId, op.authenticator, 'root-password', {}, t.code);
+
+    const reset = await bare.app.inject({
+      method: 'POST',
+      url: rootPasswordRoute(t.code),
+      headers: withAuth(op.authId),
+      payload: { password: NEW_PASSWORD, confirm },
+    });
+
+    expect(reset.statusCode).toBe(200);
+    expect((await open(t, code)).statusCode).toBe(401);
   });
 
   it('SECURITY: the log’s line is a QR code issued and holds neither the password nor the secret', async () => {
