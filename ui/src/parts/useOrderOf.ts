@@ -134,8 +134,8 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   if (asking === null && !outside.open && rowsAt !== version) setRowsAt(version);
   const ownFields = useListFields('orders', page).fields;
   const kept = useTypedEdit(page, id, editor);
-  /** A phone's "Hủy" of a draft's edit: what was typed goes, and the photos it added. While a save is under way they
-   * are its own. */
+  /** A phone's "Hủy" of a draft's edit, and "Bỏ" of a kept one: what was typed goes, and the photos it added. While a
+   * save is under way they are its own. */
   const letEditGo = () => {
     if (!record.saving) {
       letPhotosGo(page, kept.kept?.boxes.photos, doc?.record.message?.photos);
