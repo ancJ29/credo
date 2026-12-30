@@ -9,7 +9,7 @@
 #   (APP_ORIGIN is the app's address: a passkey is bound to it); then sends the bundle and compares the
 #   function's CodeSha256 with the one sent; only then sets the function's description to the commit;
 #   sends the UI's files, then the landing's pages (landing/*.html and landing/pages.json, kept no-cache), index.html last, with the commit in its metadata.
-#   The body encoding is on in every deployed environment, ridge as production (lib.sh's body_encoding_of), unless BODY_ENCODING=on|off
+#   The body encoding is on in every deployed environment, fjord as production (lib.sh's body_encoding_of), unless BODY_ENCODING=on|off
 #   is named in this run's own environment: the function is given it (bff_settings_set) and the index.html sent carries
 #   the page's meta exactly when it is on (the product's `ridge_cli page`), so the function and the page agree.
 #   In the job: APP_BUNDLE (the bundle's index.js) and APP_UI_DIR (the UI's built folder) name what the
@@ -84,7 +84,7 @@ fi
 ridge_cli page "$encoding" "$(cd "$ui" && pwd)/index.html" "$WORK/index.html" >/dev/null || die "index.html could not be written for body encoding $encoding"
 echo "body encoding: $encoding"
 # The Services status page compares the builds of the app, the BFF and c-storage: a bundle or a UI built
-# without the commit would read "dev" on ridge for good, on either path (the job's or build_app's).
+# without the commit would read "dev" on the environment for good, on either path (the job's or build_app's).
 grep -qF -- "$sha" "$bundle" || die "the bundle carries no $sha: it was built without CREDO_BUILD"
 grep -rqF --include='*.js' -- "$sha" "$ui" || die "the UI's scripts carry no $sha: it was built without CREDO_BUILD"
 rm -f "$WORK/bff.zip"
@@ -98,7 +98,7 @@ step "the tunnel to $ENVNAME's box, and what the function already runs"
 refuse_taken_port "$LOCAL_PORT" "free it, or set APP_LOCAL_PORT"
 box_open "$ENVNAME" "$LOCAL_PORT" || die "the box does not answer through the endpoint, or 127.0.0.1:$LOCAL_PORT could not be bound"
 echo "box: $BOX_ID"
-# ridge never moves backwards: a function that runs a commit with this one as a strict ancestor is left as it is
+# An environment never moves backwards: a function that runs a commit with this one as a strict ancestor is left as it is
 running_description() {
   printf '{"buildVersion":"%s"}' "$(aws lambda get-function-configuration --function-name "$BFF_NAME" --query Description --output text)"
 }
