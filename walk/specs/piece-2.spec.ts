@@ -797,13 +797,19 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       page.getByRole('banner').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
     ).toBeVisible();
 
-    // 25. A person adds a passkey from the user menu: the add press.
+    /** The current password of the person whose passkeys these steps make, typed: on the fake any one. */
+    const typePassword = (client: Seeded | null) =>
+      page
+        .getByLabel(exactly(words.ownPassword.current))
+        .fill(client?.people['EMP-0002'] ?? 'Old-password-1!');
+
+    // 25. A person adds a passkey from the user menu: the current password, then the add press.
     await open(page, language, { path: '/passkey', as: 'EMP-0002' });
     await expect(title(words.ownPasskey.title)).toBeVisible();
     await at('staff-25-add-passkey');
 
-    // 26. The press and the touch: the passkey is added, and how to use it next time.
-    await open(page, language, { path: '/passkey', as: 'EMP-0002' });
+    // 26. The password, the press and the touch: the passkey is added, and how to use it next time.
+    await typePassword(await open(page, language, { path: '/passkey', as: 'EMP-0002' }));
     await press(words.ownPasskey.submit);
     await expect(page.getByRole('status')).toHaveText(words.ownPasskey.added);
     await expect(page.getByText(words.ownPasskey.addedText)).toBeVisible();
@@ -812,7 +818,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 27. Signed out, the passkey button pressed: the person signed in again as themselves, nothing typed. The stack's
     // authenticator holds this person's passkey alone.
     await authenticator?.forget();
-    await open(page, language, { path: '/passkey', as: 'EMP-0002' });
+    await typePassword(await open(page, language, { path: '/passkey', as: 'EMP-0002' }));
     await press(words.ownPasskey.submit);
     await expect(page.getByRole('status')).toHaveText(words.ownPasskey.added);
     await ownMenu(words.user.signOut);

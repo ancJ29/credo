@@ -403,6 +403,10 @@ describe('the walk spec’s passkey scenes, replayed on the real router', () => 
     ).toBeTruthy();
     expect(await screen.findByRole('button', { name: words.ownPasskey.submit })).toBeTruthy();
 
+    await user.type(
+      screen.getByLabelText(new RegExp(`^${words.ownPassword.current}`)),
+      'Old-password-1!',
+    );
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskey.submit }));
     expect((await screen.findByRole('status')).textContent).toContain(words.ownPasskey.added);
     expect(screen.getByText(words.ownPasskey.addedText)).toBeTruthy();

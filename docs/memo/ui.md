@@ -144,8 +144,8 @@ nothing supplies that callback at all**, so a 403 there falls through to the pag
   their save-failed message (the `saveFailed` family, which says the inputs have been kept).
 - _The surprise:_ **two call sites read a 403 as something else entirely** — changing one's own
   password reads it as "the current password is wrong" (`ui/src/api.ts`'s `changePassword`), and
-  adding one's own passkey as "the sign-in is too old to add one" (`ui/src/pages/client/OwnPasskeyPage.tsx`'s
-  `add`). `ui/src/page.ts`'s `refusal` is the one home of the permission reading (it names a 403 `forbidden`), and its
+  adding one's own passkey, with no password sent, as "the sign-in is too old to add one" (`ui/src/pages/client/OwnPasskeyPage.tsx`'s
+  `add`; with one sent, `ui/src/api.ts`'s `ownPasskeyOptions` reads it as a wrong password). `ui/src/page.ts`'s `refusal` is the one home of the permission reading (it names a 403 `forbidden`), and its
   own comment admits what holds it: _a predicate is a value, so nothing but review stops another
   copy of this check._ `pnpm counts` counts the copies.
 - _Hazard no test catches:_ the re-read swallows every failure but a 401. A 503, a transport failure

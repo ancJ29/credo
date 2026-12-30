@@ -12,7 +12,7 @@ http:
   body:
     type: json
     data: |-
-      {}
+      { "current": "{{rootPassword}}" }
 
 settings:
   encodeUrl: true
@@ -22,4 +22,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  The browser makes this body (a passkey ceremony): Bruno cannot. Copy a body from devtools, or skip the request.
+  The options a passkey of one's own is made with (200), signed in as the root, the current password asked: its `token` goes into the add's body. A wrong password is a 403, counted with the sign-in's wrong tries; who holds no password sends `{}` and needs a sign-in of the last ten minutes, else a 403; with passkeys off it is a 404. Bruno makes no passkey, so the add's body is copied from devtools, or that request skipped.

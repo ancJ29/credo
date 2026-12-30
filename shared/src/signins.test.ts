@@ -8,6 +8,7 @@ import {
   ownPasswordReplySchema,
   ownPasskeyRemovedReplySchema,
   ownPasskeyAddRequestSchema,
+  ownPasskeyOptionsRequestSchema,
   INVITE_DAYS,
   inviteLink,
   parseQr,
@@ -203,6 +204,15 @@ describe('the ways to sign in', () => {
     expect(personPasskeysReplySchema.safeParse({ count: -1 }).success).toBe(false);
     expect(personPasskeysReplySchema.safeParse({ count: 1.5 }).success).toBe(false);
     expect(personPasskeysReplySchema.safeParse({ count: 1, ids: [] }).success).toBe(false);
+  });
+
+  it('takes the current password or nothing for a passkey’s options, and no key besides', () => {
+    for (const request of [{}, { current: 'Old-password-1!' }]) {
+      expect(ownPasskeyOptionsRequestSchema.safeParse(request).success).toBe(true);
+    }
+    for (const request of [{ current: '' }, { current: 'x'.repeat(1025) }, { password: 'x' }]) {
+      expect(ownPasskeyOptionsRequestSchema.safeParse(request).success).toBe(false);
+    }
   });
 
   it('C: A person’s own passkey add is the challenge’s token and the device’s answer, and nothing more', () => {

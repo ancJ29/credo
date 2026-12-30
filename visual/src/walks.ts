@@ -2073,7 +2073,11 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/passkey',
           as: 'EMP-0002',
-          steps: [{ press: 'ownPasskey.submit' }, { see: 'ownPasskey.title' }],
+          steps: [
+            { fill: 'ownPassword.current', text: 'Old-password-1!' },
+            { press: 'ownPasskey.submit' },
+            { see: 'ownPasskey.title' },
+          ],
         },
         sentence: {
           en: 'The passkey added, after the touch, and how to use it next time',
@@ -2089,6 +2093,7 @@ export const WALKS: Walk[] = [
           path: '/passkey',
           as: 'EMP-0002',
           steps: [
+            { fill: 'ownPassword.current', text: 'Old-password-1!' },
             { press: 'ownPasskey.submit' },
             { press: 'Trần Văn Hùng', text: true },
             { press: 'user.signOut' },

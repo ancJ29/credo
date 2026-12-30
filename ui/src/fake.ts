@@ -396,6 +396,7 @@ import {
   type SaveClientPressesResult,
   ApiError,
   type ChangePasswordResult,
+  type OwnPasskeyOptionsResult,
   type OwnQrResult,
   type CloseDayResult,
   type DeliveryResult,
@@ -2918,12 +2919,24 @@ export function createFakeApi({
         };
       }),
 
-    ownPasskeyOptions: () =>
-      call('ownPasskeyOptions', () => {
-        if (!device.authId()) throw signedOut();
-        if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
-        return OPTIONS;
-      }),
+    // As the server: who holds a password gives it, and one who holds none sends nothing (the fake keeps
+    // no time of a sign-in, so the server's ten minutes are its cue). Any password typed is the right
+    // one but to the cue, as at the password's change.
+    ownPasskeyOptions: (current) =>
+      call<OwnPasskeyOptionsResult>(
+        'ownPasskeyOptions',
+        () => {
+          const handle = device.authId();
+          if (!handle) throw signedOut();
+          if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
+          if (current === '') throw new ApiError(400);
+          if (passwordHeld(handle) && current === undefined) throw new ApiError(403);
+          return { kind: 'options' as const, reply: OPTIONS };
+        },
+        undefined,
+        // With nothing sent a 403 is a session too old, thrown as the app's own call throws it.
+        current === undefined ? undefined : () => ({ kind: 'wrong' as const }),
+      ),
 
     ownPasskeyAdd: ({ response }) =>
       call('ownPasskeyAdd', () => {

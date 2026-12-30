@@ -8,14 +8,17 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { SettingsSection } from '../../components/molecules/SettingsSection';
 import { WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { PasswordBox } from '../../components/atoms/PasswordBox';
+import { Panel } from '../../components/organisms/Panel';
+import { waitWords } from '../../waitWords';
 import { OwnHead } from '../../parts/OwnHead';
 import { Loaded } from '../../frame/Loaded';
 import { type PageProps, useLoad } from '../../page';
 import { PasskeyAlreadyHere, type Passkeys } from '../../passkeys';
 import { useSave } from '../../useSave';
 
-/** How long the page keeps the options it asked on opening: a challenge lives five minutes at the
- * BFF, so options older than four are asked again inside the press. */
+/** How long the page keeps the options it asked: a challenge lives five minutes at the BFF, so
+ * options older than four are asked again inside the press. */
 const OPTIONS_LIFE = 4 * 60_000;
 
 const FAILURE_WORDS = {
@@ -30,20 +33,27 @@ type Props = PageProps & {
   passkeys: Passkeys;
 };
 
-/** The options the page asked as it opened, with the time they were asked. */
+/** The options a press asked, with the time they were asked. */
 type Held = { reply: OptionsReply; at: number };
 
-/** One's own passkey, for anyone signed in: what a passkey is and that the password stays, and one
- * button that makes it on this device. The options are asked as the page opens and one ceremony
- * runs a press, so the touch still counts as the press's own. Where the company has passkeys
- * switched off the options come as a 404, and the page says so, with no button. */
-export function OwnPasskeyPage({ api, passkeys, onSignedOut }: Props) {
+/** What the call's own answer says: added, already on this device, or why the password was not
+ * taken (nothing typed, a wrong one, or the seconds to wait). */
+type Said = 'added' | 'alreadyHere' | 'empty' | 'wrong' | number;
+
+/** One's own passkey, for anyone signed in: whoever holds a password types it, and one button makes
+ * the passkey on this device. The options are asked inside the press, the password with them, so the
+ * device is asked nothing before the password is right; they are kept for the next press where the
+ * device gave none. Where the company has passkeys switched off the page's own list is a 404, and it
+ * says so, with no button. */
+export function OwnPasskeyPage({ api, user, passkeys, onSignedOut }: Props) {
   const { t } = useTranslation();
-  const loaded = useLoad<Held | null>(
-    ['own-passkey-options'],
+  /** Whether a password is held; null where passkeys are off. */
+  const loaded = useLoad<{ held: boolean } | null>(
+    ['own-passkey-add'],
     async () => {
       try {
-        return { reply: await api.ownPasskeyOptions(), at: Date.now() };
+        const [, password] = await Promise.all([api.ownPasskeys(), api.ownPassword()]);
+        return { held: password.held };
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
@@ -58,7 +68,13 @@ export function OwnPasskeyPage({ api, passkeys, onSignedOut }: Props) {
       <OwnHead title={t('ownPasskey.title')} parent="passkeys" />
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {loaded.data ? (
-          <Adder api={api} passkeys={passkeys} onSignedOut={onSignedOut} first={loaded.data} />
+          <Adder
+            api={api}
+            passkeys={passkeys}
+            onSignedOut={onSignedOut}
+            held={loaded.data.held}
+            root={user.root}
+          />
         ) : (
           <Box maw={WIDTHS.column}>
             <FormMessage kind="warning">{t('ownPasskey.off')}</FormMessage>
@@ -73,45 +89,85 @@ function Adder({
   api,
   passkeys,
   onSignedOut,
-  first,
-}: Pick<Props, 'api' | 'passkeys' | 'onSignedOut'> & { first: Held }) {
+  held,
+  root,
+}: Pick<Props, 'api' | 'passkeys' | 'onSignedOut'> & { held: boolean; root: boolean }) {
   const { t } = useTranslation();
   const save = useSave<never>({ onSignedOut });
-  /** The call's own answer; a call that failed is the save's outcome. */
-  const [said, setSaid] = useState<'added' | 'alreadyHere' | null>(null);
-  /** Set when the options may be spent (a try that reached the BFF failed): the next press asks again. */
-  const spent = useRef(false);
+  const [password, setPassword] = useState('');
+  const [said, setSaid] = useState<Said | null>(null);
+  /** The options asked and not yet sent with an add: a next press goes straight to the device on them. */
+  const asked = useRef<Held | null>(null);
   const failed = save.outcome;
   const outcome: 'added' | keyof typeof FAILURE_WORDS | null =
     failed === null
-      ? said
+      ? said === 'added' || said === 'alreadyHere'
+        ? said
+        : null
       : failed.kind === 'forbidden'
         ? 'tooOld'
         : failed.kind === 'failed' && failed.why === 'notGiven'
           ? 'notGiven'
           : 'failed';
+  /** What the password's box says under itself. */
+  const under =
+    typeof said === 'number'
+      ? waitWords(t, said)
+      : said === 'empty'
+        ? t('ownPassword.currentEmpty')
+        : said === 'wrong'
+          ? t('ownPassword.wrong')
+          : undefined;
 
   async function add() {
+    save.clear();
+    const kept =
+      asked.current && Date.now() - asked.current.at <= OPTIONS_LIFE ? asked.current : null;
+    if (!kept && held && password === '') return setSaid('empty');
     setSaid(null);
     const done = await save.run(async () => {
-      let { reply } = first;
-      if (spent.current || Date.now() - first.at > OPTIONS_LIFE) {
-        reply = await api.ownPasskeyOptions();
-        spent.current = false;
+      let options = kept;
+      if (!options) {
+        const result = await api.ownPasskeyOptions(held ? password : undefined);
+        if (result.kind !== 'options') return result;
+        options = asked.current = { reply: result.reply, at: Date.now() };
+        // The password is taken: a page left open holds none to show or to send again.
+        setPassword('');
       }
       let response;
       try {
-        response = await passkeys.register(reply.options);
+        response = await passkeys.register(options.reply.options);
       } catch (error) {
         if (error instanceof PasskeyAlreadyHere) return { kind: 'alreadyHere' as const };
         throw error;
       }
-      spent.current = true;
-      await api.ownPasskeyAdd({ token: reply.token, response });
+      // Dropped as the add is sent: whatever becomes of it, the next one asks anew, the password typed again.
+      asked.current = null;
+      await api.ownPasskeyAdd({ token: options.reply.token, response });
       return { kind: 'added' as const };
     });
-    if (done) setSaid(done.kind);
+    if (done === null) return;
+    if (done.kind === 'wait') return setSaid(done.seconds);
+    setSaid(done.kind);
   }
+
+  const problem = outcome !== null && outcome !== 'added' && (
+    <FormMessage kind="error">{t(FAILURE_WORDS[outcome])}</FormMessage>
+  );
+  const acts = (
+    <ActionRow>
+      <ActionButton
+        meaning="main"
+        busy={save.busy}
+        {...(held ? { submit: true } : { onClick: () => void add() })}
+      >
+        {t('ownPasskey.submit')}
+      </ActionButton>
+      <ActionButton meaning="other" to="/passkeys">
+        {t('ownPasskeys.title')}
+      </ActionButton>
+    </ActionRow>
+  );
 
   return outcome === 'added' ? (
     <Stack gap="md" maw={WIDTHS.column}>
@@ -126,15 +182,37 @@ function Adder({
   ) : (
     <SettingsSection split wide>
       <Stack gap="md" maw={WIDTHS.column}>
-        {outcome !== null && <FormMessage kind="error">{t(FAILURE_WORDS[outcome])}</FormMessage>}
-        <ActionRow>
-          <ActionButton meaning="main" busy={save.busy} onClick={() => void add()}>
-            {t('ownPasskey.submit')}
-          </ActionButton>
-          <ActionButton meaning="other" to="/passkeys">
-            {t('ownPasskeys.title')}
-          </ActionButton>
-        </ActionRow>
+        {problem}
+        {held ? (
+          <Panel>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void add();
+              }}
+              noValidate
+            >
+              <Stack gap="md">
+                <PasswordBox
+                  label={t('ownPassword.current')}
+                  required
+                  autoComplete="current-password"
+                  // The owner has no one above to ask.
+                  {...(root ? {} : { description: t('ownPasskey.noPassword') })}
+                  error={under}
+                  value={password}
+                  onChange={(event) => {
+                    setSaid(null);
+                    setPassword(event.currentTarget.value);
+                  }}
+                />
+                {acts}
+              </Stack>
+            </form>
+          </Panel>
+        ) : (
+          acts
+        )}
       </Stack>
     </SettingsSection>
   );

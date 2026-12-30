@@ -400,15 +400,22 @@ export function buildApp({
 
   /** The one ending of every way to sign in, once it is known good: the session the device still
    * keeps is ended, a new one is issued to the device the call names, and the person is answered as
-   * the app shows them. `passkey` is the id of the key that signed in, none for any other way. */
+   * the app shows them. `passkey` is the id of the key that signed in, none for any other way, and
+   * `issuedAt` the first issue of a session this one replaces (`renewed` alone hands it). */
   async function signInAs(
     request: FastifyRequest,
     device: string,
-    as: { name: string; generation: string; view: Who; passkey?: string | null },
+    as: {
+      name: string;
+      generation: string;
+      view: Who;
+      passkey?: string | null;
+      issuedAt?: number;
+    },
   ): Promise<SessionReplyBody> {
     await endKept(request);
     const sessions = sessionsOf(request.storage);
-    const issued = await sessions.issue(device, as.name, as.generation, as.passkey);
+    const issued = await sessions.issue(device, as.name, as.generation, as.passkey, as.issuedAt);
     if (as.view.neverSignedIn) await signedInOnce(request, as.view.employeeId as string);
     // Told to the owner alone, beside the user: the page opens on the setup from it.
     const firstSetup = await firstSetupTold(request, as.view);
@@ -416,7 +423,8 @@ export function buildApp({
   }
 
   /** The person's sign-in record written anew, its new generation ending every session issued
-   * before it; this device gets the session that replaces the one it held. A record that moved
+   * before it; this device gets the session that replaces the one it held, issued at the same time as
+   * the one it replaces, so an old session is never made new by its holder's own act. A record that moved
    * since the session read it has ended the session: a 401. */
   async function renewed(
     request: FastifyRequest,
@@ -434,6 +442,7 @@ export function buildApp({
       generation: changed.generation,
       view: who,
       passkey: who.passkey,
+      issuedAt: who.issuedAt,
     });
   }
 

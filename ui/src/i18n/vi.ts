@@ -1453,6 +1453,7 @@ export const vi: Dictionary = {
     submit: 'Thêm khóa truy cập',
     added: 'Đã thêm khóa truy cập.',
     addedText: 'Lần sau, bấm Đăng nhập bằng khóa truy cập.',
+    noPassword: 'Chưa có hoặc quên mật khẩu? Nhờ quản trị công ty cấp mật khẩu mới.',
     tooOld: 'Để an toàn, hãy đăng xuất và đăng nhập lại, rồi thêm khóa truy cập.',
     off: 'Công ty của bạn đã tắt khóa truy cập.',
   },

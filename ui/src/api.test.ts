@@ -2097,7 +2097,7 @@ describe('the API client', () => {
       };
       const { calls, api } = fake(json(offered), json({}, 404), json({}), json({}, 403));
 
-      expect(await api.ownPasskeyOptions()).toEqual(offered);
+      expect(await api.ownPasskeyOptions()).toEqual({ kind: 'options', reply: offered });
       await expect(api.ownPasskeyOptions()).rejects.toMatchObject({ status: 404 });
       await api.ownPasskeyAdd({ token: 't', response });
       await expect(api.ownPasskeyAdd({ token: 't', response })).rejects.toMatchObject({
@@ -2110,6 +2110,28 @@ describe('the API client', () => {
         ['POST', '/api/auth/passkey/add'],
       ]);
       expect(calls[2]?.init.body).toBe(JSON.stringify({ token: 't', response }));
+    });
+
+    it('C: sends the current password for one’s own passkey’s options: a 403 to it is a wrong one, a 429 the wait, and a 403 with none sent is a session too old', async () => {
+      const offered = { options: { challenge: 'c' }, token: 't' };
+      const { calls, api } = fake(
+        json(offered),
+        json({ error: 'Forbidden' }, 403),
+        json({ error: 'Wait', waitSeconds: 45 }, 429),
+        json({}, 429),
+        json({ error: 'Forbidden' }, 403),
+      );
+
+      expect(await api.ownPasskeyOptions('Old-password-1!')).toEqual({
+        kind: 'options',
+        reply: offered,
+      });
+      expect(await api.ownPasskeyOptions('wrong')).toEqual({ kind: 'wrong' });
+      expect(await api.ownPasskeyOptions('p')).toEqual({ kind: 'wait', seconds: 45 });
+      await expect(api.ownPasskeyOptions('p')).rejects.toMatchObject({ status: 429 });
+      await expect(api.ownPasskeyOptions()).rejects.toMatchObject({ status: 403 });
+      expect(calls[0]?.init.body).toBe(JSON.stringify({ current: 'Old-password-1!' }));
+      expect(calls[4]?.init.body).toBeNull();
     });
 
     it('C: lists one’s own passkeys, a 404 being passkeys switched off, and removes one by its id, the answer holding the session that replaces the one held', async () => {

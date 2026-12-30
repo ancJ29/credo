@@ -180,9 +180,9 @@ may not do this one thing. The two mean different things to the app: a 401 signs
 403 does not.
 
 - *The surprise for a caller:* **some 403s do not mean "this person may not".** Changing one's own
-  password answers 403 when the *current* password is wrong; the operator's new-passkey link and the
-  removal of an operator answer 403 for oneself; a passkey add on a session issued more than ten
-  minutes ago (`bff/src/routes/own-passkeys.ts`'s `ADD_FRESH_MS`) and an operator act without its
+  password, or asking for the options of one's own passkey, answers 403 when the *current* password is wrong; the operator's new-passkey link and the
+  removal of an operator answer 403 for oneself; a passkey add by a person who holds no password, on a session issued more than ten
+  minutes ago (`bff/src/routes/own-passkeys.ts`'s `ADD_FRESH_MS`), and an operator act without its
   fresh passkey touch (`bff/src/routes/operator-auth.ts`'s `confirmed`) answer 403 too. And a switch
   or group credo has off for the company is a 403 whatever the person holds: the staff setup save
   while the Staff group is hidden, the email and QR sign-in routes while those are off, the photo
@@ -193,7 +193,7 @@ may not do this one thing. The two mean different things to the app: a 401 signs
   the person is again: the callers of `newOperatorLink` and `ownPasskeyAdd` (`ui/src/api.ts`) pass the error through
   `refusal` that way (`ui/src/parts/OperatorLinkDialog.tsx`'s `give`,
   `ui/src/pages/client/OwnPasskeyPage.tsx`'s `add`, which reads `forbidden` as too old a sign-in), and
-  `changePassword` reads its own 403 itself, as `{ kind: 'wrong' }`.
+  `changePassword` and `ownPasskeyOptions` (to a password sent) read their own 403 themselves, as `{ kind: 'wrong' }`.
 - *Rejected:* one status for every refusal. The app must tell "sign in again" from "ask the person
   who runs the staff list", and only the status carries that.
 - *Price of the choice:* a sign-in answers one 401 for an unknown name, a wrong password and a
@@ -530,7 +530,7 @@ is `operator.<Domain>` while a company's is `<code>.<Domain>`. The sign-in answe
 refusal (passkeys off, a spent or foreign challenge, a person who left, a passkey not held, an
 answer the library refuses). The counter, the last use and the challenge's spend go in one write
 over the record's tag; a moved tag reads again, so the same answer sent twice signs in once. The
-add takes a session issued in the last ten minutes, else a 403. A removal, one's own or the root's, writes the passkeys first and then ends the person's other sessions, since a session does not know which passkey made it; the removing device keeps the session that replaces its own, and the root's stands.
+add's options take the current password of who holds one, whatever opened the session, and the token they mint is the add's proof; who holds none needs a session issued in the last ten minutes at both, else a 403, and a session that replaces one by its holder's own act keeps its first issue time. A removal, one's own or the root's, writes the passkeys first and then ends the person's other sessions, since a session does not know which passkey made it; the removing device keeps the session that replaces its own, and the root's stands.
 
 - *Held by:* `bff/src/routes/passkey-sign-in.route.test.ts` and `bff/src/routes/passkeys-kept.route.test.ts`.
 - *Rejected:* one relying party for every company. Item 291's fix needs the same address.

@@ -1462,6 +1462,7 @@ export const en = {
     submit: 'Add a passkey',
     added: 'Passkey added.',
     addedText: 'Next time, click Sign in with a passkey.',
+    noPassword: 'No password yet, or forgot it? Ask your company admin for a new one.',
     tooOld: 'For your security, please sign out, sign back in, and then add a passkey.',
     off: 'Passkeys are disabled for your company.',
   },
