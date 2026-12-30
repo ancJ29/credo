@@ -328,6 +328,7 @@ import {
   NO_DOCUMENT_SETUPS,
   PREFIX_TAKEN,
   firstSaveOrderRequestSchema,
+  resaveOrderRequestSchema,
   saveCustomerRequestSchema,
   saveEmployeeRequestSchema,
   saveProductRequestSchema,
@@ -4238,6 +4239,7 @@ export function createFakeApi({
       call(
         'saveOrder',
         () => {
+          if (!resaveOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
           const found = orderAt(day, id);

@@ -5251,6 +5251,23 @@ describe('the fake Api’s orders and delivery requests', () => {
     });
   });
 
+  it('A draft saved again with no line and no `noLines` is refused, as the BFF refuses its shape, and the draft stands', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const draft = (await weekOf(api, DEMO_TODAY)).find((one) => one.state === 'draft')!;
+    const before = await orderAt(api, draft.day, draft.id);
+    expect(
+      await status(
+        api.saveOrder(draft.id, {
+          customerId: DEMO_CUSTOMERS[0].id,
+          lines: [],
+          extra: {},
+          version: before.v,
+        }),
+      ),
+    ).toBe(400);
+    expect(await orderAt(api, draft.day, draft.id)).toEqual(before);
+  });
+
   it('A write over a moved version, or a step the state does not allow, is a conflict that carries the order as it is', async () => {
     const api = fake('', office);
     const confirmAs = { id: deliveryId(), driverId: driver.id, day: DEMO_TODAY };

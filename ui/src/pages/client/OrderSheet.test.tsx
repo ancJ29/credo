@@ -111,6 +111,23 @@ describe('the orders’ quick view', () => {
     expect(at(words.lists.columns.code)).toBeLessThan(at(words.lists.columns.phone));
   });
 
+  it('says goods held since four days, after “Gấp”, as the order’s row does', async () => {
+    if (!unsent) throw new Error('no such order in the data set');
+    const held = {
+      ...unsent,
+      urgent: true as const,
+      goods: 'held' as const,
+      confirmedOn: new Date(Date.parse(DEMO_TODAY) - 4 * 86_400_000).toISOString().slice(0, 10),
+    };
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(held) });
+    await user.click(await numberOf(held));
+
+    const sheet = await sheetOf(held);
+    const tag = sheet.getByText(words.orders.heldDays.replace('{{count}}', '4'));
+    const urgent = sheet.getAllByText(words.orders.urgent)[0];
+    expect(urgent.compareDocumentPosition(tag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('a person who sees no prices reads no total in the head', async () => {
     if (!unsent) throw new Error('no such order in the data set');
     openApp('/orders', {
