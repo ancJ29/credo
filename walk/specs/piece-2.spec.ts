@@ -806,6 +806,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 25. A person adds a passkey from the user menu: the current password, then the add press.
     await open(page, language, { path: '/passkey', as: 'EMP-0002' });
     await expect(title(words.ownPasskey.title)).toBeVisible();
+    await expect(page.getByLabel(exactly(words.ownPassword.current))).toBeVisible();
     await at('staff-25-add-passkey');
 
     // 26. The password, the press and the touch: the passkey is added, and how to use it next time.
@@ -827,6 +828,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       page.getByRole('banner').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
     ).toBeVisible();
     await expect(title(words.ownPasskey.title)).toBeVisible();
+    await expect(page.getByLabel(exactly(words.ownPassword.current))).toBeVisible();
     await at('staff-27-passkey-sign-in');
 
     // 28. The device gives no passkey: the fake is cued, the stack's authenticator cannot verify the user.

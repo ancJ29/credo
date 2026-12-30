@@ -131,9 +131,10 @@ function Adder({
         const result = await api.ownPasskeyOptions(held ? password : undefined);
         if (result.kind !== 'options') return result;
         options = asked.current = { reply: result.reply, at: Date.now() };
-        // The password is taken: a page left open holds none to show or to send again.
-        setPassword('');
       }
+      // Options in hand, the password is taken: a page left open holds none to show or to send again,
+      // one typed again before a press on the options kept included.
+      setPassword('');
       let response;
       try {
         response = await passkeys.register(options.reply.options);
@@ -198,7 +199,7 @@ function Adder({
                   required
                   autoComplete="current-password"
                   // The owner has no one above to ask.
-                  {...(root ? {} : { description: t('ownPasskey.noPassword') })}
+                  {...(root ? {} : { description: t('ownPasskey.forgot') })}
                   error={under}
                   value={password}
                   onChange={(event) => {
