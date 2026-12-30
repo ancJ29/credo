@@ -45,6 +45,11 @@ function urlOf(name: string, id: string) {
     .replace(':code', operator ? NOBODY : CODE);
 }
 
+/** A body of nothing, but for the one route that answers a 403 to who sends it, holding a password: an
+ * empty one is its 400, past the guard. */
+const bodyOf = (name: string) =>
+  name === 'POST /api/auth/passkey/add-options' ? { current: '' } : {};
+
 type Caller = { call: (name: string) => Promise<number> };
 
 let unsigned: Caller;
@@ -76,7 +81,7 @@ beforeAll(async () => {
         method: method,
         url: urlOf(name, gone),
         headers: authId === null ? {} : withAuth(authId),
-        ...(method === 'GET' ? {} : { payload: {} }),
+        ...(method === 'GET' ? {} : { payload: bodyOf(name) }),
       });
       return reply.statusCode;
     },

@@ -73,16 +73,24 @@ export function createSessions({
   return {
     /** A new session under a fresh id, which no other session holds: naming a device replaces
      * nothing. `passkey` is the id of the key that signed it in, none for a password, a QR code or
-     * an email. The write names no record, so a record found under the fresh id is a fault of the
-     * store. */
-    async issue(device: string, user: string, generation: string, passkey: string | null = null) {
+     * an email. `since` is the first issue of a session this one replaces by its holder's own act, kept as
+     * the new one's `issuedAt`; its end is counted from now all the same. The write names no record, so a
+     * record found under the fresh id is a fault of the store. */
+    async issue(
+      device: string,
+      user: string,
+      generation: string,
+      passkey: string | null = null,
+      since?: number,
+    ) {
       const id = randomUUID();
-      const issuedAt = now();
+      const at = now();
+      const issuedAt = since ?? at;
       const secret = randomBytes(32).toString('base64url');
       const session: StoredSession = {
         secretHash: await sha256Hex(secret),
         user,
-        expiresAt: sliding ? issuedAt + sliding.idleMs : issuedAt + SESSION_MS,
+        expiresAt: sliding ? at + sliding.idleMs : at + SESSION_MS,
         device,
         generation,
         issuedAt,

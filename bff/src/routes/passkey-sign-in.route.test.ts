@@ -2,6 +2,7 @@ import {
   DEVICE_HEADER,
   type CStorageClient,
   optionsReplySchema,
+  parseQr,
   ROOT_NAME,
   ROUTES,
   signInRoutes,
@@ -16,7 +17,7 @@ import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
-import { DEVICE, ORIGIN, signIn, withAuth } from '../../tests/tenant';
+import { DEVICE, ORIGIN, ROOT, seedEmployee, signIn, withAuth } from '../../tests/tenant';
 import { startingConfig } from '../records/clients';
 
 let cs: RunningCStorage;
@@ -30,6 +31,8 @@ afterAll(async () => {
 type Tenant = Awaited<ReturnType<typeof staffTenant>>;
 
 const MINUTE = 60 * 1000;
+/** The password the helpers give a company's person. */
+const STAFF_PASSWORD = 'Staff-pass-1!';
 /** A ridge-like address: the operators open `operator.<domain>`, a company `<code>.<domain>`. */
 const RIDGE_OPERATORS = 'https://operator.example.test';
 const RIDGE_COMPANY = 'https://acme-co.example.test';
@@ -49,12 +52,15 @@ const optionsFacts = z.looseObject({
   excludeCredentials: z.array(z.looseObject({ id: z.string() })).default([]),
 });
 
-async function optionsFor(t: Tenant, authId: string) {
-  const reply = await send(t, signInRoutes.ownPasskeyOptions, authId);
+async function optionsFor(t: Tenant, authId: string, current = passwordOf(t, authId)) {
+  const reply = await send(t, signInRoutes.ownPasskeyOptions, authId, { current });
   expect(reply.statusCode).toBe(200);
   const { options, token } = optionsReplySchema.parse(reply.json());
   return { options, token, facts: optionsFacts.parse(options) };
 }
+
+const passwordOf = (t: Tenant, authId: string) =>
+  authId === t.root ? ROOT.password : STAFF_PASSWORD;
 
 /** The add as a browser does it: the options, then the passkey `authenticator` makes for them. */
 async function addWith(
@@ -133,21 +139,6 @@ describe('A company’s person adds a passkey, checked against the company’s o
     }
   });
 
-  it('takes a session issued ten minutes ago and refuses one older, 403, writing no passkey', async () => {
-    const t = await staffTenant(cs);
-    const person = await t.staff('EMP-1');
-    const late = await t.staff('EMP-2');
-
-    t.time.advance(10 * MINUTE);
-    const onTime = await addWith(t, person.authId);
-    t.time.advance(1);
-    const tooLate = await addWith(t, late.authId);
-
-    expect(onTime.added.statusCode).toBe(201);
-    expect(tooLate.added.statusCode).toBe(403);
-    expect(await heldBy(t, late.employee.id)).toBeNull();
-  });
-
   it('answers 404 on both routes where passkeys are switched off, the root’s too, and writes nothing', async () => {
     const t = await staffTenant(cs);
     const person = await t.staff('EMP-1');
@@ -156,7 +147,7 @@ describe('A company’s person adds a passkey, checked against the company’s o
       token: asked.token,
       response: new SoftwareAuthenticator(ORIGIN).register(asked.options as never),
     };
-    expect((await send(t, signInRoutes.ownPasskeyOptions, t.root)).statusCode).toBe(200);
+    expect((await optionsFor(t, t.root)).token).toBeTruthy();
     await t.methods({ passkey: false });
 
     for (const authId of [person.authId, t.root]) {
@@ -252,6 +243,149 @@ describe('A company’s person adds a passkey, checked against the company’s o
   });
 });
 
+describe('Adding a passkey asks the current password of who holds one', () => {
+  /** A session opened by the code the root made for a person, or the root's own. */
+  async function byQr(t: Tenant, id: string | null) {
+    const issued = await t.rootCall.send(
+      'POST',
+      id === null ? signInRoutes.ownQr : signInRoutes.issueQr(id),
+      id === null ? { current: ROOT.password } : {},
+    );
+    const { link } = issued.json<{ link: string }>();
+    const code = parseQr(new URL(link, 'http://x').searchParams.get('qr'))!;
+    const opened = await send(t, signInRoutes.qr, '', code);
+    return z.object({ authId: z.string() }).parse(opened.json()).authId;
+  }
+  /** A person who has no password, and a session the root's code opened for them. */
+  async function without(t: Tenant, code: string) {
+    const { employee } = await seedEmployee(t.client, t.id, { code, password: null });
+    return { employee, authId: await byQr(t, employee.id) };
+  }
+  const options = (t: Tenant, authId: string, current?: string) =>
+    send(t, signInRoutes.ownPasskeyOptions, authId, current === undefined ? {} : { current });
+
+  it.each([
+    ['a person', false],
+    ['the root’s own', true],
+  ])(
+    'SECURITY: a session opened by a code, %s, gets no options without the password, and with it adds a passkey that signs in',
+    async (_, root) => {
+      const t = await staffTenant(cs);
+      const person = root ? null : await t.staff('EMP-1');
+      const authId = await byQr(t, person?.employee.id ?? null);
+      const handle = person?.employee.id ?? t.id;
+      const password = root ? ROOT.password : STAFF_PASSWORD;
+
+      const bare = await options(t, authId);
+      const empty = await send(t, signInRoutes.ownPasskeyOptions, authId);
+
+      expect([bare.statusCode, empty.statusCode]).toEqual([403, 403]);
+      expect(await heldBy(t, handle)).toBeNull();
+      const authenticator = new SoftwareAuthenticator(ORIGIN);
+      const asked = optionsReplySchema.parse((await options(t, authId, password)).json());
+      const added = await send(t, signInRoutes.ownPasskeyAdd, authId, {
+        token: asked.token,
+        response: authenticator.register(asked.options as never),
+      });
+      expect(added.statusCode).toBe(201);
+      const next = optionsReplySchema.parse(
+        (await send(t, signInRoutes.passkeyOptions, '')).json(),
+      );
+      const signedIn = await send(t, signInRoutes.passkeySignIn, '', {
+        token: next.token,
+        response: authenticator.authenticate(next.options),
+      });
+      expect(signedIn.statusCode).toBe(200);
+    },
+  );
+
+  it('SECURITY: a wrong password is a 403 that mints nothing, counted in the door’s one wait', async () => {
+    const t = await staffTenant(cs);
+    const person = await t.staff('EMP-1');
+
+    const answers: number[] = [];
+    for (let n = 0; n < 6; n++) {
+      answers.push((await options(t, person.authId, 'not the password')).statusCode);
+    }
+
+    expect(answers).toEqual([403, 403, 403, 403, 403, 429]);
+    const door = await signIn(t.app, { name: 'EMP-1', password: STAFF_PASSWORD });
+    expect(door.response.statusCode).toBe(429);
+    expect((await options(t, person.authId, STAFF_PASSWORD)).statusCode).toBe(429);
+    expect(await heldBy(t, person.employee.id)).toBeNull();
+  });
+
+  it('takes the right password from a session of any age', async () => {
+    const t = await staffTenant(cs);
+    const person = await t.staff('EMP-1');
+    t.time.advance(60 * MINUTE);
+
+    expect((await addWith(t, person.authId)).added.statusCode).toBe(201);
+  });
+
+  it('SECURITY: who holds no password adds within ten minutes of signing in and is refused later, at both routes', async () => {
+    const t = await staffTenant(cs);
+    const early = await without(t, 'EMP-1');
+    const late = await without(t, 'EMP-2');
+    const asked = optionsReplySchema.parse((await options(t, late.authId)).json());
+    const body = {
+      token: asked.token,
+      response: new SoftwareAuthenticator(ORIGIN).register(asked.options as never),
+    };
+
+    t.time.advance(10 * MINUTE);
+    const onTime = await options(t, early.authId);
+    t.time.advance(1);
+    const tooLate = await options(t, late.authId);
+    const tooLateAdd = await send(t, signInRoutes.ownPasskeyAdd, late.authId, body);
+
+    expect([onTime.statusCode, tooLate.statusCode, tooLateAdd.statusCode]).toEqual([200, 403, 403]);
+    expect(await heldBy(t, late.employee.id)).toBeNull();
+  });
+
+  it('SECURITY: an old session of who holds no password is still old after it removes a passkey', async () => {
+    const t = await staffTenant(cs);
+    const person = await without(t, 'EMP-1');
+    const authenticator = new SoftwareAuthenticator(ORIGIN);
+    const asked = optionsReplySchema.parse((await options(t, person.authId)).json());
+    await send(t, signInRoutes.ownPasskeyAdd, person.authId, {
+      token: asked.token,
+      response: authenticator.register(asked.options as never),
+    });
+    t.time.advance(11 * MINUTE);
+
+    const removed = await t.app.inject({
+      method: 'DELETE',
+      url: signInRoutes.ownPasskey(authenticator.id),
+      headers: withAuth(person.authId),
+    });
+    const { session } = removed.json<{ session: { authId: string; expiresAt: number } }>();
+
+    expect(session.expiresAt).toBe(t.time.now() + 7 * 24 * 60 * MINUTE);
+    expect((await options(t, session.authId)).statusCode).toBe(403);
+  });
+
+  it('SECURITY: no log line and no activity entry holds the password, right or wrong', async () => {
+    const lines: string[] = [];
+    const recorded = recordingActivity();
+    const t = await staffTenant(cs, {
+      activity: recorded.client,
+      logger: { stream: { write: (line: string) => void lines.push(line) } },
+    });
+    const person = await t.staff('EMP-1');
+    lines.length = 0;
+
+    await options(t, person.authId, 'Wrong-guess-9!');
+    await addWith(t, person.authId);
+
+    expect(lines.length).toBeGreaterThan(0);
+    for (const told of [lines.join(''), JSON.stringify(recorded.entries)]) {
+      expect(told).not.toContain('Wrong-guess-9!');
+      expect(told).not.toContain(STAFF_PASSWORD);
+    }
+  });
+});
+
 describe('The add meets a rival write to the same record, and a record that is not one', () => {
   const rivalPasskey: StoredPasskey = {
     id: 'rival-passkey',
@@ -323,7 +457,9 @@ describe('The add meets a rival write to the same record, and a record that is n
       token: asked.token,
       response: authenticator.register(asked.options as never),
     });
-    const options = await send(t, signInRoutes.ownPasskeyOptions, person.authId);
+    const options = await send(t, signInRoutes.ownPasskeyOptions, person.authId, {
+      current: STAFF_PASSWORD,
+    });
 
     expect([added.statusCode, options.statusCode]).toEqual([500, 500]);
     expect((await t.client.getRecord(t.keys.passkeys(person.employee.id)))?.data).toEqual({

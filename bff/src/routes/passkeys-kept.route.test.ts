@@ -16,7 +16,7 @@ import { recordingActivity } from '../../tests/audit';
 import { OFFICE_RIGHTS } from '../../tests/orders';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { staffTenant } from '../../tests/staff';
-import { DEVICE, ORIGIN, OTHER_DEVICE, signIn, withAuth } from '../../tests/tenant';
+import { DEVICE, ORIGIN, OTHER_DEVICE, signIn, withAuth, ROOT } from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -55,7 +55,11 @@ async function add(
   agent?: string,
 ) {
   const asked = optionsReplySchema.parse(
-    (await post(t, signInRoutes.ownPasskeyOptions, authId)).json(),
+    (
+      await post(t, signInRoutes.ownPasskeyOptions, authId, {
+        current: authId === t.root ? ROOT.password : 'Staff-pass-1!',
+      })
+    ).json(),
   );
   const body = { token: asked.token, response: authenticator.register(asked.options as never) };
   return (await post(t, signInRoutes.ownPasskeyAdd, authId, body, agent)).statusCode;

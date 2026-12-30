@@ -5,6 +5,7 @@ import {
   deviceNameOf,
   idSchema,
   ownPasskeyAddRequestSchema,
+  ownPasskeyOptionsRequestSchema,
   passkeyRenameRequestSchema,
   type OwnPasskeyListReply,
   type StoredPasskey,
@@ -40,17 +41,20 @@ import {
   spendOwnPasskey,
 } from '../records/passkeys';
 import { passkeyHandle, readOwnerId } from '../records/owner';
+import { waitKeyFrom } from '../records/sign-in-wait';
 import { readEmployee } from '../records/staff-list';
 import { readPersonSignIn, readRootSignIn, readSetup } from '../records/staff-records';
-import { codeOf, deviceOf, paramsOf } from './request';
+import { mustKnowPassword } from './current-password';
+import { codeOf, deviceOf, paramsOf, type SignedIn } from './request';
 import { BEFORE_SIGN_IN, type SignInDeps } from './sign-in';
 
 const ADDS_OWN =
-  'each person adds a passkey of their own, the session of the last `ADD_FRESH_MS` asked in the handler';
+  'each person adds a passkey of their own, the current password asked in the handler, or of who holds none a session of the last `ADD_FRESH_MS`';
 const KEEPS_OWN = 'each person keeps the passkeys they hold, and none else’s';
 
-/** How long after its issue a session may still add a passkey: a first passkey has nothing to
- * touch, so the sign-in itself must be recent. */
+/** How long after its issue the session of a person who holds no password may still add a passkey: a
+ * first passkey has nothing to touch and there is no password to ask, so the sign-in itself must be
+ * recent. */
 const ADD_FRESH_MS = 10 * 60 * 1000;
 
 /** A passkey as its owner is shown it: no secret, its name (none where the browser named no device:
@@ -65,8 +69,9 @@ const itemOf = (current: string | null) => (passkey: StoredPasskey) => ({
 
 /**
  * A company's person adds their own passkey: the options, then the add, both behind a session and
- * the company's switch (404 where passkeys are off, the root's too). The add takes a session issued
- * in the last `ADD_FRESH_MS`, else a 403. The ceremony is checked against the company's own address,
+ * the company's switch (404 where passkeys are off, the root's too). Whoever holds a password gives it
+ * to the options, whatever way they signed in, and the token minted there is the add's proof; whoever
+ * holds none needs a session issued in the last `ADD_FRESH_MS` at both, else a 403. The ceremony is checked against the company's own address,
  * made from `APP_ORIGIN` and the code the call names, never the request's host. A person's passkeys
  * are one record under their id (the company's own for the root).
  */
@@ -91,6 +96,13 @@ export function registerOwnPasskeyRoutes(
     relyingOn(
       new URL(clientAddress(origin, clientCodeSchema.parse(request.headers[CLIENT_HEADER]))).origin,
     );
+
+  const waitKey = waitKeyFrom(serviceKey);
+
+  /** A 403 for a session issued longer ago than `ADD_FRESH_MS`: asked of who holds no password. */
+  function mustBeFresh(who: SignedIn) {
+    if (now() - who.issuedAt > ADD_FRESH_MS) throw forbidden();
+  }
 
   /** A 404 where the company has passkeys switched off. */
   async function mustBeOn(request: FastifyRequest) {
@@ -180,6 +192,15 @@ export function registerOwnPasskeyRoutes(
     async (request) => {
       const who = whoOf(request);
       await mustBeOn(request);
+      const { current } = parse(ownPasskeyOptionsRequestSchema, request.body ?? {});
+      // Before the token, and so before the device makes anything: a refused add leaves no passkey
+      // behind on a person's phone.
+      if (who.signIn.user.passwordHash) {
+        if (current === undefined) throw forbidden();
+        await mustKnowPassword(request, who, current, { waitKey, now });
+      } else {
+        mustBeFresh(who);
+      }
       const handle = passkeyHandle(who, request.tenantId);
       const held = await readOwnPasskeys(request.storage, handle);
       const options = await registrationOptions(
@@ -202,7 +223,8 @@ export function registerOwnPasskeyRoutes(
       const who = whoOf(request);
       const entry = entryOf(request);
       await mustBeOn(request);
-      if (now() - who.issuedAt > ADD_FRESH_MS) throw forbidden();
+      // Who holds a password proved it for the token, which opens for this person alone.
+      if (!who.signIn.user.passwordHash) mustBeFresh(who);
       const handle = passkeyHandle(who, request.tenantId);
       const body = parse(ownPasskeyAddRequestSchema, request.body);
       const challenge = challenges.open(body.token, 'own-add', `${request.tenantId}.${handle}`);

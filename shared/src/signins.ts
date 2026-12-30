@@ -120,8 +120,15 @@ export const ownPasswordReplySchema = z.strictObject({
 });
 export type OwnPasswordReply = z.infer<typeof ownPasswordReplySchema>;
 
-/** A person adding their own passkey: the challenge's token and the device's answer. The session
- * itself is the guard (issued recently: the bff's `ADD_FRESH_MS` says how recently); no touch beside it. */
+/** Asking for the options one's own passkey is made with: the current password, for who holds one. One
+ * who holds none sends nothing. */
+export const ownPasskeyOptionsRequestSchema = z.strictObject({
+  current: currentPasswordSchema.optional(),
+});
+
+/** A person adding their own passkey: the token the options minted and the device's answer. The token is
+ * the proof that the options' guard was passed (the current password, or for who holds none a session
+ * issued recently: the bff's `ADD_FRESH_MS`); no touch beside it. */
 export const ownPasskeyAddRequestSchema = z.strictObject({
   token: passkeySignInRequestSchema.shape.token,
   response: registrationResponseSchema,
@@ -162,7 +169,7 @@ export const signInRoutes = {
   /** Asks for the options a sign-in by a company's passkey is made with; answers 404 where passkeys are off. */
   passkeyOptions: '/api/auth/passkey/options',
   passkeySignIn: '/api/auth/passkey/sign-in',
-  /** One's own passkey add, behind a session: its options, then the add. */
+  /** One's own passkey add, behind a session: its options, the current password asked of who holds one, then the add. */
   ownPasskeyOptions: '/api/auth/passkey/add-options',
   ownPasskeyAdd: '/api/auth/passkey/add',
   /** One's own passkeys: the list (GET), and one removed (DELETE) by its id. */

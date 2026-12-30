@@ -232,6 +232,7 @@ describe('Who is told of the first setup, and who is asked', () => {
       method: 'POST',
       url: signInRoutes.ownPasskeyOptions,
       headers: withAuth(t.own.body.authId),
+      payload: { current: t.password },
     });
     const asked = optionsReplySchema.parse(added.json());
     const stored = await t.door.inject({

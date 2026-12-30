@@ -335,7 +335,9 @@ describe('Her passkeys and sessions do not move', () => {
   it('SECURITY: her passkey sits under the company’s id, enters as her, and one under her person’s id opens nothing', async () => {
     const t = await ownerTenant();
     const authenticator = new SoftwareAuthenticator(ORIGIN);
-    const options = await t.herCall.send('POST', signInRoutes.ownPasskeyOptions);
+    const options = await t.herCall.send('POST', signInRoutes.ownPasskeyOptions, {
+      current: ROOT.password,
+    });
     const asked = optionsReplySchema.parse(options.json());
     expect(decoded((asked.options as unknown as { user: { id: string } }).user.id)).toBe(t.id);
     const added = await t.herCall.send('POST', signInRoutes.ownPasskeyAdd, {
