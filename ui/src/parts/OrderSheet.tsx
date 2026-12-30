@@ -21,6 +21,7 @@ import classes from './OrderSheet.module.css';
 import { PaymentTag } from './OrderPayments';
 import { ownSection } from './ownFields';
 import { ownHeld } from './RecordOwn';
+import { OrderMessage } from './OrderMessage';
 import { LiveNote } from './DeliveredOrder';
 
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
@@ -164,15 +165,17 @@ export function OrderSheet({
         {
           title: t('orders.lines'),
           body: (
-            <LinesTable
-              lines={order.lines}
-              total={order.total}
-              rows
-              notes={notes}
-              codes={codes}
-              prices={prices}
-              productTo={user && ((id) => productPathFor(user, id))}
-            />
+            <OrderMessage count={order.lines.length} message={order.message}>
+              <LinesTable
+                lines={order.lines}
+                total={order.total}
+                rows
+                notes={notes}
+                codes={codes}
+                prices={prices}
+                productTo={user && ((id) => productPathFor(user, id))}
+              />
+            </OrderMessage>
           ),
         },
         // a cancelled order that was never sent has no delivery to speak of

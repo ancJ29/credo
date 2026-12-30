@@ -2,7 +2,7 @@ import type { OrderDoc } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import type { TypedBoxes, TypedForm } from '../typedOrders';
-import { linesAndNoteAlone, restoredAddRow, restoredEdit } from './useTypedOrder';
+import { linesAndNoteAlone, restoredAddRow, restoredEdit } from './keptEdit';
 
 const boxes: TypedBoxes = {
   customerId: 'c1',

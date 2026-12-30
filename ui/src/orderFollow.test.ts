@@ -211,3 +211,30 @@ describe('a picked line followed', () => {
     ]);
   });
 });
+
+describe('the message and the switch followed', () => {
+  it('takes their words and their switch where the person moved neither, and keeps the person’s own', () => {
+    const theirs = boxes({ noLines: true, message: 'của họ' });
+    const taken = followOrder(WAS, theirs, WAS);
+    expect(taken.boxes).toMatchObject({ noLines: true, message: 'của họ' });
+    expect(taken.changes.map(({ part }) => part)).toContain('message');
+    const kept = followOrder(theirs, boxes({ message: 'mới' }), boxes({ message: 'tôi' }));
+    expect(kept.boxes.message).toBe('tôi');
+    expect(kept.boxes).not.toHaveProperty('noLines');
+  });
+
+  it('reads them from a save that sent them, left out or taking the message off', () => {
+    const drawn = doc('1', {
+      customer: { id: 'c', extra: {} },
+      day: '2026-12-20',
+      lines: [],
+      message: { text: 'cũ' },
+      extra: {},
+    });
+    const sent = { lines: [], noLines: true as const, extra: {} };
+    expect(boxesOfRequest(sent, drawn)).toMatchObject({ noLines: true, message: 'cũ' });
+    expect(boxesOfRequest({ ...sent, message: null }, drawn)).not.toHaveProperty('message');
+    expect(boxesOfRequest({ ...sent, message: { text: 'mới' } }, drawn).message).toBe('mới');
+    expect(boxesOf(drawn)).toMatchObject({ noLines: true, message: 'cũ' });
+  });
+});

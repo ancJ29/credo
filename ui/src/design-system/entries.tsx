@@ -124,6 +124,7 @@ import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
 import { LinesStates } from './LinesStates';
 import { OwnFieldStates } from './OwnFieldStates';
+import { OrderMessageStates } from './OrderMessageStates';
 import {
   FilterDrawerStates,
   SearchRowStates,
@@ -1162,6 +1163,19 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Pages',
+    name: 'OrderMessage',
+    kind: 'Text',
+    description:
+      'Where an order’s or a delivery note’s goods are read. With lines, the goods as given and, where the customer sent something, that in a closed fold, “Nội dung khách đặt”. With none, “Không nhập sản phẩm” in grey, then the customer’s words whole at the reading size, their line breaks kept, the rest of a long one behind “Xem hết” unless `whole`, and the press that types the products where `onType` is given. With lines and nothing sent it draws the goods alone.',
+    props:
+      'count: number · message: OrderMessage | undefined · whole?: boolean · onType?: () => void · children?: ReactNode',
+    useWhen: ['An order or a delivery note shows its goods.'],
+    dontUseWhen: ['The order form’s switch and box: those are typed, and this is read.'],
+    instead: 'SectionCard',
+    states: OrderMessageStates,
+  },
+  {
+    group: 'Pages',
     name: 'ProductStock',
     kind: 'Text',
     description:
@@ -1520,6 +1534,7 @@ export const ENTRIES: Entry[] = [
       'MenuRow',
       'Dialog',
       'RecordLines',
+      'OrderMessage',
       'PhoneText',
       'ActionButton',
       'ActionRow',

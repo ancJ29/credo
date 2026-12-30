@@ -296,6 +296,7 @@ describe('Gallery', () => {
       'StepSheet',
       'StockChoices',
       'RecordOwn',
+      'OrderMessage',
       'ProductStock',
       'MadeDays',
       'The list page',

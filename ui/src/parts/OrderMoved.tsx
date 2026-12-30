@@ -138,7 +138,10 @@ export function OrderMoved({
       case 'line':
         return part(product(one.id), (value: LineValue | undefined) => lineShown(one.id, value));
       case 'note':
-        return part(t('orders.note'), (value: string) => (value.trim() ? `“${value}”` : none));
+      case 'message':
+        return part(t(one.part === 'note' ? 'orders.note' : 'orders.message'), (value: string) =>
+          value.trim() ? `“${value}”` : none,
+        );
       case 'orderedOn':
         return part(t('orders.day'), day);
       case 'deliverOn':

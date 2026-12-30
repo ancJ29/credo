@@ -78,6 +78,9 @@ const isPin = (one: unknown) =>
 const isBoxes = (one: unknown) =>
   isObject(one) &&
   areStrings(one, ['customerId', 'note', 'deliverOn']) &&
+  // both left out by a form that holds neither, one kept before they were stored too
+  (one['noLines'] === undefined || typeof one['noLines'] === 'boolean') &&
+  (one['message'] === undefined || typeof one['message'] === 'string') &&
   typeof one['walkInOn'] === 'boolean' &&
   (one['orderedOn'] === null || typeof one['orderedOn'] === 'string') &&
   areStrings(one['buyer'], ['name', 'phone', 'address', 'mapUrl']) &&

@@ -108,6 +108,12 @@ export const rowInHand = (productId: string, productText: string, typed: TypedQu
 
 export const noteOf = (doc: OrderDoc | null) => doc?.record.note ?? '';
 
+/** What the switch "no products" and the message's box hold for an order, each left out where it is off or empty. */
+export const messageOf = (doc: OrderDoc | null): Pick<FormBoxes, 'noLines' | 'message'> => ({
+  ...(doc?.record.lines.length === 0 ? { noLines: true } : {}),
+  ...(doc?.record.message?.text === undefined ? {} : { message: doc.record.message.text }),
+});
+
 export const linesOf = (doc: OrderDoc | null): Lines =>
   doc?.record.lines.map(({ productId, quantity, picks }) => ({
     productId,
@@ -137,6 +143,10 @@ export type FormBoxes = {
   buyer: Buyer;
   lines: Lines;
   note: string;
+  /** The switch "no products": on, `lines` is kept and not sent. Left out, it is off. */
+  noLines?: boolean;
+  /** The customer's words; left out, none. */
+  message?: string;
   orderedOn: string;
   deliverOn: string;
   /** The order's `extra` as the boxes of its own fields would store it (`useOwnBoxes`); left out, the order's stays. */
@@ -158,7 +168,13 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
   const customer = (order: OrderDoc | null) =>
     boxes.walkInOn === walkInOf(order?.record.customer) &&
     (boxes.walkInOn ? buyerHeld(order) : boxes.customerId === choiceOf(order?.record.customer));
-  const lines = (order: OrderDoc | null) => sameValue(boxes.lines, linesOf(order));
+  // with the switch on the lines typed are not sent: what counts is that the order has none
+  const lines = (order: OrderDoc | null) =>
+    boxes.noLines
+      ? order !== null && order.record.lines.length === 0
+      : sameValue(boxes.lines, linesOf(order));
+  const message = (order: OrderDoc | null) =>
+    (boxes.message ?? '').trim() === (messageOf(order).message ?? '');
   const note = (order: OrderDoc | null) => boxes.note.trim() === noteOf(order);
   const ordered = (order: OrderDoc | null) =>
     boxes.orderedOn === (order ? orderDayOf(order.record) : madeDay);
@@ -169,10 +185,11 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
     customer(order) &&
     lines(order) &&
     note(order) &&
+    message(order) &&
     ordered(order) &&
     deliver(order) &&
     own(order);
-  return { customer, lines, note, ordered, deliver, own, all };
+  return { customer, lines, note, message, ordered, deliver, own, all };
 }
 
 /** The order's lines as drawn: a line already saved at the price it was saved at, a line added now at
@@ -258,6 +275,13 @@ export function saveOf(
           }
         : { customerId: boxes.customerId }),
       lines: sent,
+      ...(boxes.noLines ? { noLines: true as const } : {}),
+      // Sent only where it differs from the order's: emptied, it is taken off.
+      ...(held.message(doc)
+        ? {}
+        : {
+            message: boxes.message?.trim() ? { text: boxes.message.trim() } : null,
+          }),
       extra: boxes.extra ?? doc?.record.extra ?? {},
       ...(context.copyFrom ? { copiedFrom: context.copyFrom } : {}),
       ...(context.urgent ? { urgent: true as const } : {}),
@@ -271,7 +295,7 @@ export function saveOf(
     changed: [
       ...(held.customer(doc) && held.ordered(doc) && held.deliver(doc) ? [] : ['details']),
       ...(held.own(doc) ? [] : ['own']),
-      ...(sameValue(sent, linesOf(doc)) && !context.repriced ? [] : ['lines']),
+      ...(sameValue(sent, linesOf(doc)) && !context.repriced && held.message(doc) ? [] : ['lines']),
     ],
   };
 }

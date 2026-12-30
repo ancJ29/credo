@@ -79,7 +79,8 @@ export function OrderCorrectLines({
           <ActionButton
             meaning="quiet"
             label={t('orders.removeLine', { name: named(row.productId) })}
-            disabled={rows.length === 1}
+            // the last line stays, but on an order that had none: there it goes back to none
+            disabled={rows.length === 1 && drawn.record.lines.length > 0}
             onClick={() => setRows(rows.filter((_, was) => was !== at))}
           >
             {t('orders.remove')}

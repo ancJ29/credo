@@ -198,3 +198,21 @@ describe('a kept form read back', () => {
     expect(await typedOrders(kv, lan, at(NOW)).read(key)).toBeUndefined();
   });
 });
+
+describe('the switch and the message of a typed order', () => {
+  it('a form kept before the change still opens, and one with them is kept as typed', async () => {
+    const store = typedOrders(memory(), lan, at(NOW));
+    await store.write(key, draft('a'));
+    expect(await noteOf(store)).toBe('a');
+    const withThem = draft('b');
+    await store.write(key, {
+      ...withThem,
+      boxes: { ...withThem.boxes, noLines: true, message: 'm' },
+    });
+    expect((await store.read(key))?.boxes).toMatchObject({ noLines: true, message: 'm' });
+    for (const bad of [{ noLines: 'yes' }, { message: 1 }]) {
+      await store.write(key, { ...withThem, boxes: { ...withThem.boxes, ...bad } as never });
+      expect(await store.read(key)).toBeUndefined();
+    }
+  });
+});

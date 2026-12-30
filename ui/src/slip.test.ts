@@ -146,3 +146,18 @@ describe('what the paper says', () => {
     expect(filled('delivered')).toBe('');
   });
 });
+
+describe('the paper of a note with no lines', () => {
+  const bare = () => note({ lines: [], total: undefined, message: { text: '10 áo đen\n5 quần' } });
+
+  it('no lines, no total: the customer’s words stand where the lines would', () => {
+    expect(slipOf(bare(), sight())).toMatchObject({
+      lines: [],
+      totals: [],
+      total: undefined,
+      priced: false,
+      message: '10 áo đen\n5 quần',
+    });
+    expect(slipOf(note({ message: { text: 'x' } }), sight()).message).toBeUndefined();
+  });
+});

@@ -6340,6 +6340,40 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'OrderMessage',
+      takes: [
+        { prop: 'count', is: 'content', line: 'How many lines the record holds.' },
+        { prop: 'message', is: 'content', line: 'What the customer sent, where anything.' },
+        { prop: 'whole', is: 'meaning', line: 'Read by who carries the goods: all of it at once.' },
+        { prop: 'onType', is: 'content', line: 'Types the products, for who may.' },
+        { prop: 'children', is: 'content', line: 'The goods, where there are lines.' },
+      ],
+      decides: [
+        { what: 'The fold’s title.', from: [{ table: 'TYPE', key: 'rowTitle' }] },
+        {
+          what: 'The grey line that says there are none.',
+          from: [{ table: 'TYPE', key: 'caption' }],
+        },
+      ],
+      fixes: [
+        'The words are drawn at the reading size with their line breaks, never grey.',
+        'With lines and nothing sent, the goods are drawn as if this were not there.',
+      ],
+      states: [
+        { name: 'Nothing sent', line: 'The grey line alone.' },
+        {
+          name: 'A text, with the press that types the products',
+          line: 'The words whole, then the press.',
+        },
+        { name: 'A long text', line: 'Twelve lines, then “Xem hết”.' },
+        { name: 'Lines, the text in a fold', line: 'The goods, then a closed fold.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/pages/client/OrderByMessage.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'StockChoices',
       takes: [
         {

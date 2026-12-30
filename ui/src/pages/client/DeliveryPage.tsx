@@ -50,6 +50,7 @@ import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver, opensToDeliver } from '../../parts/OpenToDeliver';
 import { CancelAsk, deliveryReasons, LinesTable } from '../../parts/OrderParts';
+import { OrderMessage } from '../../parts/OrderMessage';
 import { OrderHistory } from '../../parts/OrderHistory';
 import { ProofList, ProofPhotos } from '../../parts/ProofPhotos';
 import { StepSays } from '../../parts/StepSays';
@@ -258,24 +259,28 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       value: 'lines',
       label: t('orders.lines'),
       // from 768 the goods are the order's table
-      panel: phone ? (
-        <NoteLines
-          request={one}
-          codes={codes}
-          prices={prices}
-          totalShown={collects}
-          user={page.user}
-        />
-      ) : (
-        <LinesTable
-          lines={one.lines}
-          total={one.total}
-          codes={codes}
-          prices={prices}
-          totalShown={collects}
-          productTo={(productId) => productPathFor(page.user, productId)}
-          unitUnder={!wide}
-        />
+      panel: (
+        <OrderMessage count={one.lines.length} message={one.message}>
+          {phone ? (
+            <NoteLines
+              request={one}
+              codes={codes}
+              prices={prices}
+              totalShown={collects}
+              user={page.user}
+            />
+          ) : (
+            <LinesTable
+              lines={one.lines}
+              total={one.total}
+              codes={codes}
+              prices={prices}
+              totalShown={collects}
+              productTo={(productId) => productPathFor(page.user, productId)}
+              unitUnder={!wide}
+            />
+          )}
+        </OrderMessage>
       ),
     };
     const photos: PageTab[] =

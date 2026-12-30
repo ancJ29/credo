@@ -21,6 +21,7 @@ import { OrderPayments, PaymentsSection, type PaymentsShown } from './OrderPayme
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { productPathFor, staffPathFor } from './personPaths';
 import { OrderCancelledBox } from './DeliveryNote';
+import { OrderMessage } from './OrderMessage';
 import {
   DeliveredBody,
   DeliveredParts,
@@ -131,7 +132,10 @@ export function OrderView({
   own,
   onMend,
   underBox,
+  onTypeProducts,
 }: {
+  /** Opens the correction of an order with no products, to type them: given to whom may, while it may be corrected. */
+  onTypeProducts?: (() => void) | undefined;
   /** Drawn under a cancelled order's box on a phone: the one act its menu would hold. */
   underBox?: ReactNode;
   doc: OrderDoc;
@@ -233,22 +237,32 @@ export function OrderView({
     ) : (
       rest
     );
-  const goods = phone ? (
-    sayMoved ? (
-      <DraftGoodsRow page={viewer} doc={doc} codes={codes} prices={prices} productTo={productTo} />
-    ) : (
-      <GoodsRow doc={doc} products={null} codes={codes} prices={prices} productTo={productTo} />
-    )
-  ) : (
-    <LinesTable
-      lines={order.lines}
-      total={order.total}
-      codes={codes}
-      notes={notes}
-      prices={prices}
-      productTo={productTo}
-      unitUnder={!wide}
-    />
+  const goods = (
+    <OrderMessage count={order.lines.length} message={order.message} onType={onTypeProducts}>
+      {phone ? (
+        sayMoved ? (
+          <DraftGoodsRow
+            page={viewer}
+            doc={doc}
+            codes={codes}
+            prices={prices}
+            productTo={productTo}
+          />
+        ) : (
+          <GoodsRow doc={doc} products={null} codes={codes} prices={prices} productTo={productTo} />
+        )
+      ) : (
+        <LinesTable
+          lines={order.lines}
+          total={order.total}
+          codes={codes}
+          notes={notes}
+          prices={prices}
+          productTo={productTo}
+          unitUnder={!wide}
+        />
+      )}
+    </OrderMessage>
   );
   // The delivery's grey line, folded on a phone: who delivers and for which day.
   const sentLine = outside

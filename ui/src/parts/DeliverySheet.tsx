@@ -8,6 +8,7 @@ import { customerCodeNow, type CodesNow } from '../codeNow';
 import { Tag } from '../components/atoms/Tag';
 import { customerFields } from './customerFields';
 import { LinesTable } from './OrderParts';
+import { OrderMessage } from './OrderMessage';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
 import { ownSection } from './ownFields';
@@ -124,17 +125,19 @@ export function DeliverySheet({
         {
           title: t('orders.lines'),
           body: (
-            <LinesTable
-              lines={request.lines}
-              total={toCollectShown(request)}
-              totalLabel={t('orders.collectTotal')}
-              zero={t('myDeliveries.noCollect')}
-              codes={codes}
-              prices={prices}
-              totalShown={collects}
-              productTo={user && ((id) => productPathFor(user, id))}
-              rows
-            />
+            <OrderMessage count={request.lines.length} message={request.message}>
+              <LinesTable
+                lines={request.lines}
+                total={toCollectShown(request)}
+                totalLabel={t('orders.collectTotal')}
+                zero={t('myDeliveries.noCollect')}
+                codes={codes}
+                prices={prices}
+                totalShown={collects}
+                productTo={user && ((id) => productPathFor(user, id))}
+                rows
+              />
+            </OrderMessage>
           ),
         },
       ]}

@@ -32,13 +32,12 @@ import {
   dayRange,
   pricedLines,
   saveOf,
-  STAGES,
-  stepOf,
 } from './orderFormState';
-import { Group, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { heldMessage, OrderMessageBoxes, useOrderMessage } from './OrderMessageBoxes';
+import { OrderStages } from './OrderStages';
+import { Group, SimpleGrid, Stack, Textarea, TextInput } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { NoteMark } from '../components/atoms/NoteMark';
-import { useNavigate, useSearchParams } from 'react-router';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -64,7 +63,7 @@ import { useConfirmsAlone } from './OrderSteps';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
-import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
+import { ICON_SIZES, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { OrderFormMore } from './OrderFormMore';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
@@ -183,6 +182,9 @@ function FormFields({
   const nameBox = useRef<HTMLInputElement>(null);
   const [lines, setLines] = useState<Lines>(start.lines);
   const [note, setNote] = useState(start.note);
+  /** The switch "no products" and what the customer sent: the lines typed are kept while it is on, never sent. */
+  const byMessage = useOrderMessage(page, doc, start);
+  const { noLines } = byMessage;
   const [productId, setProductId] = useState(start.productId);
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
   const [quantityText, setQuantityText] = useState(start.quantityText);
@@ -218,7 +220,7 @@ function FormFields({
   if (stillTaken.some((line, at) => line !== lines[at])) setLines(stillTaken);
   const priced = pricedLines(lines, products, doc, productFields);
   // a line the form dropped no longer asks to be saved at its new price
-  const repriced = priced.some((line) => moved.has(line.productId));
+  const repriced = !noLines && priced.some((line) => moved.has(line.productId));
   // The total is drawn only where every line holds a price.
   const total = totalOf(priced);
   const picking = usePicking({
@@ -242,9 +244,10 @@ function FormFields({
    * counts for nothing. */
   const quantityHidden = phone && productId === '';
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(
-    productId,
-    productText,
-    quantityHidden ? quantityOf('', language) : typedQuantity,
+    // with no products the add row is not drawn: what it holds counts for nothing
+    noLines ? '' : productId,
+    noLines ? '' : productText,
+    quantityHidden || noLines ? quantityOf('', language) : typedQuantity,
   );
   const { pickableCustomers, pickableProducts } = usePickables(customers, products, prices);
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
@@ -262,6 +265,8 @@ function FormFields({
     note,
     orderedOn,
     deliverOn,
+    ...(noLines ? { noLines } : {}),
+    ...(byMessage.message ? { message: byMessage.message } : {}),
     extra: own.stored,
   };
   const addRowTyped = { productId, productText, quantityText };
@@ -280,7 +285,7 @@ function FormFields({
   // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
   // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
   // step would drop without a word, and a person who chose one by mistake can empty the box.
-  const typedInAddRow = productId !== '' || productText !== '' || quantityText !== '';
+  const typedInAddRow = !noLines && (productId !== '' || productText !== '' || quantityText !== '');
   const holding = dirty || typedInAddRow || picking.open !== null;
   const onDirty = existing?.onDirty;
   useEffect(() => {
@@ -301,6 +306,8 @@ function FormFields({
       setBuyer(next.buyer);
       setLines(next.lines);
       setNote(next.note);
+      byMessage.setNoLines(next.noLines === true);
+      byMessage.setMessage(next.message ?? '');
       setOrderedOn(next.orderedOn);
       setDeliverOn(next.deliverOn);
     },
@@ -328,7 +335,7 @@ function FormFields({
     (walkInOn ? buyerReady : customerId !== '') &&
     orderedReady &&
     deliverReady &&
-    (lines.length > 0 || inHand);
+    (noLines || lines.length > 0 || inHand);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
   /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"), without a thousands mark. */
@@ -354,7 +361,7 @@ function FormFields({
     // a refused box, or values too long together, holds the save and is said at the boxes
     if (own.take() === null) return;
     if (inHand && picked()) return;
-    const sent = inHand ? joined(lines, productId, quantity) : lines;
+    const sent = noLines ? [] : inHand ? joined(lines, productId, quantity) : lines;
     if (inHand) addLine();
     const { request, changed } = saveOf(boxes, sent, {
       doc,
@@ -480,6 +487,8 @@ function FormFields({
       inHand={inHand}
     />
   );
+  /** The products' part: the boxes, or where the company takes it, the switch and what the customer sent. */
+  const goodsPart = <OrderMessageBoxes state={byMessage}>{linesPart}</OrderMessageBoxes>;
   /** A day box's refusal, with the first and the last day it takes. */
   const range = (key: 'orders.orderDateRange' | 'orders.deliverDateRange') =>
     t(key, dayRange(key, madeDay, orderedOn, language));
@@ -571,10 +580,14 @@ function FormFields({
         record={!existing}
         icon={<IconPackage size={ICON_SIZES.inline} />}
         title={t('orders.lines')}
-        line={linesLine(t, priced.length, prices && total !== undefined ? money(total) : null)}
+        line={
+          noLines
+            ? t('orders.noProducts')
+            : linesLine(t, priced.length, prices && total !== undefined ? money(total) : null)
+        }
         failed={badQuantity || badProduct}
       >
-        {linesPart}
+        {goodsPart}
       </SectionCard>
       <OrderFormMore phone={phone} own={own} note={note} noteBox={noteBox} />
     </>
@@ -630,34 +643,18 @@ function FormFields({
       {confirmPress}
     </>
   );
-  // A new order on a phone is filled one stage at a time (`?step=N`, one history entry each); a draft's form and any width from 768 are one page.
+  // A new order on a phone is filled one stage at a time (`?step=N`); a draft's form and any width from 768 are one page.
   const staged = phone && !existing;
-  const [params, setParams] = useSearchParams();
   /** The stage's own boxes are valid by the form's rules: what "Tiếp" waits for. */
   const stageReady = [
     walkInOn ? buyerReady : customerId !== '',
     orderedReady && deliverReady,
-    (lines.length > 0 || inHand) && !badQuantity && !badProduct,
-  ];
-  const step = stepOf(Number(params.get('step')), stageReady);
-  /** The stages this visit went forward through, so that "Quay lại" can take the history back one. */
-  const forward = useRef(0);
-  const navigate = useNavigate();
-  const goTo = (next: number) => {
-    // named in the entry left and in the one pushed, typed or not: an entry without the name starts another visit
-    const to = new URLSearchParams(kept?.name() ?? params);
-    to.set('step', String(next));
-    setParams(to);
-  };
-  const stageName = [
-    t('orders.stage1'),
-    t('orders.stage2'),
-    t('orders.stage3'),
-    t('orders.stage4'),
+    (noLines || lines.length > 0 || inHand) && !badQuantity && !badProduct,
   ];
   /** The products as the save sends them, the row in hand with them: how many, their pieces where all are of one unit,
    * and the total. */
   const sentLine = () => {
+    if (noLines) return t('orders.noProducts');
     const sent = inHand
       ? pricedLines(joined(lines, productId, quantity), products, doc, productFields)
       : priced;
@@ -673,10 +670,11 @@ function FormFields({
     const said = [pieces, prices && amount !== undefined ? money(amount) : null].filter(Boolean);
     return linesLine(t, sent.length, said.join(', ') || null);
   };
+  const sentWords = heldMessage(t, byMessage.message);
   const stageBody = [
     customerPart,
     <Fragment key="day">{dayBoxes}</Fragment>,
-    linesPart,
+    goodsPart,
     <>
       {noteBox}
       <RecordOwn own={own} />
@@ -699,50 +697,10 @@ function FormFields({
           </Group>
         )}
         <DetailField label={t('orders.lines')} value={sentLine()} />
+        {sentWords !== undefined && <DetailField label={t('orders.message')} value={sentWords} />}
       </Stack>
     </>,
   ];
-  const stages = (
-    <Stack gap="md">
-      <Stack gap={2}>
-        <Text {...TYPE.caption}>{t('orders.stepHead', { n: step, count: STAGES })}</Text>
-        <Title order={2} {...TYPE.rowTitle}>
-          {stageName[step - 1]}
-        </Title>
-      </Stack>
-      <Stack gap="md">{stageBody[step - 1]}</Stack>
-      {step === STAGES ? (
-        submit
-      ) : (
-        <ActionButton
-          meaning="main"
-          wide
-          disabled={!stageReady[step - 1]}
-          onClick={() => {
-            forward.current += 1;
-            goTo(step + 1);
-          }}
-        >
-          {t('orders.stepNext')}
-        </ActionButton>
-      )}
-      {step > 1 && (
-        <ActionButton
-          meaning="other"
-          wide
-          onClick={() => {
-            if (forward.current > 0) {
-              forward.current -= 1;
-              void navigate(-1);
-            } else goTo(step - 1);
-          }}
-        >
-          {t('orders.stepBack')}
-        </ActionButton>
-      )}
-      {cancel}
-    </Stack>
-  );
   const main = (
     <Stack gap="lg" data-open-form>
       <StartSays from={start.from} left={start.left} customerGone={start.customerGone} />
@@ -766,7 +724,13 @@ function FormFields({
         />
       )}
       {staged ? (
-        stages
+        <OrderStages
+          ready={stageReady}
+          body={stageBody}
+          submit={submit}
+          cancel={cancel}
+          typed={kept}
+        />
       ) : (
         <>
           {phone ? <Stack gap={0}>{sections}</Stack> : sections}

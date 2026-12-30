@@ -31,7 +31,9 @@ import { usePicking } from './usePicking';
 import { OrderCorrectLines, type Row, rowsOf } from './OrderCorrectLines';
 import { RepackSays } from './RepackSays';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
-import { restoredAddRow, restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
+import { MessageContent } from './OrderMessage';
+import { restoredAddRow, restoredEdit } from './keptEdit';
+import { useKeepEdit, type useTypedEdit } from './useTypedOrder';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
 import { StepSays } from './StepSays';
@@ -266,6 +268,8 @@ export function OrderCorrect({
     const request = {
       version: drawn.v,
       lines: sent,
+      // only an order with no products can be saved with none
+      ...(sent.length === 0 ? { noLines: true as const } : {}),
       ...(noteText === (drawn.record.note ?? '') ? {} : { note: noteText }),
     };
     const mine: FormBoxes = { ...boxesOf(drawn), lines: sent, note: noteText };
@@ -323,10 +327,14 @@ export function OrderCorrect({
           productFields={ofProducts.fields}
           locked={locked}
         />
+        {/* what the products are typed from, while the page under the form is not drawn */}
+        {drawn.record.message && <MessageContent message={drawn.record.message} />}
         <Stack gap="xs">
-          <Title order={4} {...TYPE.groupLabel}>
-            {t('orders.inOrder', { n: rows.length })}
-          </Title>
+          {rows.length > 0 && (
+            <Title order={4} {...TYPE.groupLabel}>
+              {t('orders.inOrder', { n: rows.length })}
+            </Title>
+          )}
           <OrderCorrectLines
             page={page}
             drawn={drawn}
@@ -393,7 +401,14 @@ export function OrderCorrect({
           <ActionButton
             meaning="main"
             busy={save.busy}
-            disabled={locked || bad || badProduct || badQuantity || !changed || rows.length === 0}
+            disabled={
+              locked ||
+              bad ||
+              badProduct ||
+              badQuantity ||
+              !changed ||
+              (rows.length === 0 && drawn.record.lines.length > 0)
+            }
             onClick={press}
           >
             {t('orders.correctSave')}
