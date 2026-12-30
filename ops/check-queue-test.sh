@@ -370,18 +370,41 @@ case "$1 $2" in
         *" --log "*)
           [ "$mode" != nolog ] || exit 1
           printf 'build\tPrepare the site\t2026-01-01T00:00:00Z channel review: a line of run %s\n' "$id"
+          # said <job> <text>: a line of the run's log, as `gh run view --log` gives it
+          said() { printf '%s\tA step\t2026-01-01T00:00:00.1234567Z %s\n' "$1" "$2"; }
           case $mode in
             notsetup) printf 'build\tPrepare the site\t2026-01-01T00:00:00Z %s\n' "$why" ;;
             otherjob) printf 'publish\tPublish\t2026-01-01T00:00:00Z %s\n' "$why" ;;
+            saidquick | saidsilent | saidrefasked | saidrefgreen)
+              # first, what is not read: another job's lines, and words that do not start a line
+              said publish 'check: not this job'
+              said publish 'refused: not this job'
+              said build '  echo "refused: not at the start"'
+              said build 'check: quick, against the server of deploy/fjord'
+              said build "server: fjord runs 1cabb1147, the same server code"
+              case $mode in
+                saidsilent) said asked 'asked: the page is this build; fjord did not answer (503), so whether it allows the page is not known' ;;
+                saidrefasked) said asked 'refused: fjord does not allow https://review--x.netlify.app: ops/origins.sh fjord --add https://review--x.netlify.app' ;;
+                saidrefgreen) said build 'refused: said in a run that ended green' ;;
+                *) said asked 'asked: the page is this build, and fjord allows it' ;;
+              esac
+              ;;
+            saidlook) said build 'check: look (no environment for this channel)' ;;
+            saidother) said build "server: fjord runs 1cabb1147, other server code $(printf '\033') $(printf 'x%.0s' $(seq 1 300))" ;;
+            saidrefbuild)
+              said build 'check: quick, against the server of deploy/fjord'
+              said build "refused: the screens hold newer forms of order than fjord's server (1cabb1147): deploy the server first"
+              ;;
           esac
           exit 0
           ;;
       esac
-      status=completed conc=success build=success pub=success steps='[{}]'
+      status=completed conc=success build=success pub=success ask='' steps='[{}]'
       case $mode in
         notsetup | nolog | otherjob) pub=skipped ;;
-        buildred) conc=failure build=failure pub=skipped ;;
+        buildred | saidrefbuild) conc=failure build=failure pub=skipped ;;
         pubred) conc=failure pub=failure ;;
+        saidrefasked) conc=failure ask=failure ;;
         replaced) conc=cancelled pub=cancelled; echo 0123456789012345678901234567890123456789 >"$T/remote-screens" ;;
         scancel) conc=cancelled pub=cancelled ;;
         nostep) conc=failure pub=failure steps='[]' ;;
@@ -390,8 +413,12 @@ case "$1 $2" in
       esac
       pubsteps=$steps
       [ "$pub" != skipped ] || pubsteps='[]'
-      printf '{"databaseId":%s,"headSha":"%s","headBranch":"screens/review","status":"%s","conclusion":"%s","url":"https://github.com/o/r/actions/runs/%s","jobs":[%s,%s]}\n' \
-        "$id" "$sha" "$status" "$conc" "$id" "$(job build "$build" "$steps")" "$(job publish "$pub" "$pubsteps")"
+      # the job `asked` runs after a publish that succeeded; `oldflow` is a workflow that has none
+      [ -n "$ask" ] || { ask=success; [ "$pub" = success ] || ask=skipped; }
+      asked=",$(job asked "$ask" "$steps")"
+      [ "$mode" != oldflow ] || asked=''
+      printf '{"databaseId":%s,"headSha":"%s","headBranch":"screens/review","status":"%s","conclusion":"%s","url":"https://github.com/o/r/actions/runs/%s","jobs":[%s,%s%s]}\n' \
+        "$id" "$sha" "$status" "$conc" "$id" "$(job build "$build" "$steps")" "$(job publish "$pub" "$pubsteps")" "$asked"
       exit 0
     fi
     case " $* " in *" --log-failed "*) echo "the failed step of $id"; exit 0 ;; esac
@@ -1268,6 +1295,39 @@ screens_case otherhead red "a run of another commit" '^no: ' 'is not of this com
 screens_case nolog red "skipped and the reason unread: red" '^no: ' 'could not be read from its log'
 screens_case otherjob red "the reason printed by another job than build is not read" '^no: ' 'could not be read from its log'
 screens_case replaced replaced "a run cancelled by a newer push: replaced" '^no: replaced by a newer push$' '^a newer push moved screens/review to 0123456789012345678901234567890123456789'
+
+echo "== screens-review: what the run said of itself: which check, which server code, what the page and the server answered"
+# said_case <mode> <name> <verdict|published> <browser> <server> <asked>
+said_case() {
+  gh_mode "$1"
+  fresh "$1"
+  sask "$WZ"
+  check "$2" "$3|$4|$5|$6" \
+    "$(field "$ID" verdict) $(field "$ID" published)|$(field "$ID" browser)|$(field "$ID" server)|$(field "$ID" asked)"
+}
+quick='quick, against the server of deploy/fjord'
+same='fjord runs 1cabb1147, the same server code'
+said_case saidquick "quick, the same server code, allowed; another job's lines and words inside a line not read" \
+  "green yes" "$quick" "$same" "the page is this build, and fjord allows it"
+check "  and nothing is refused" 0 "$(grep -c '^why:' "$(vf "$ID")")"
+said_case saidlook "look: no server and nothing asked in the log" "green yes" "look (no environment for this channel)" "not read" "not read"
+said_case saidsilent "a server that did not answer is said, and the verdict green" "green yes" "$quick" "$same" \
+  "the page is this build; fjord did not answer (503), so whether it allows the page is not known"
+gh_mode saidother
+fresh saidother
+sask "$WZ"
+check "other server code: said, its control character replaced and the line cut at 200" "green 192 1 1" \
+  "$(field "$ID" verdict) $(v=$(field "$ID" server); echo "${#v}") $(field "$ID" server | grep -c '^fjord runs 1cabb1147, other server code ? x') $(field "$ID" browser | grep -c '^not read$')"
+said_case saidrefbuild "refused by the build job: red, published no" "red no: screens: run $(($(wc -l <"$T/screens-runs") + 301)), failure, 12 min; jobs not green: build, publish, asked" \
+  "$quick" "not read" "not read"
+check "  the refusal is first in why, before the red jobs" "1" \
+  "$(field "$ID" why | grep -c "^refused: the screens hold newer forms of order than fjord's server (1cabb1147): deploy the server first; screens: run [0-9]*, failure, 12 min; jobs not green: build, publish, asked\$")"
+said_case saidrefasked "refused after the publish: red, and the page is still out" "red yes" "$quick" "$same" "not read"
+check "  and why says what is wrong with it" "1" \
+  "$(field "$ID" why | grep -c '^refused: fjord does not allow https://review--x.netlify.app: ops/origins.sh fjord --add https://review--x.netlify.app; screens: run [0-9]*, failure, 12 min; jobs not green: asked$')"
+said_case saidrefgreen "a refused line is a red also where the run ended green" "red yes" "$quick" "$same" "not read"
+check "  its why is that line alone" "refused: said in a run that ended green" "$(field "$ID" why)"
+said_case oldflow "an older commit's workflow, with none of the lines: not read, its colour kept" "green yes" "not read" "not read" "not read"
 gh_mode green
 : >"$T/push-fail"
 fresh pushfail
