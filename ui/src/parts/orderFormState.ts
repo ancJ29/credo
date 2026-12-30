@@ -26,7 +26,9 @@ import {
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
 import { quantityOf, type TypedQuantity } from '../number';
+import type { Moved } from '../orderFollow';
 import { pinOf } from '../pin';
+import { sameCustomer, sameWords } from './orderBoxes';
 import type { useTypedEdit } from './useTypedOrder';
 
 /** The state machine of the order form: what its boxes hold, what is worked out from them, and the
@@ -173,41 +175,38 @@ export type FormBoxes = {
 
 /** The form's boxes against an order: whether each part holds what the order holds (a null order holds nothing). */
 export function heldBy(boxes: FormBoxes, madeDay: string) {
-  const buyerHeld = (order: OrderDoc | null) => {
-    const kept = buyerOf(order?.record.customer);
-    return (
-      boxes.buyer.name.trim() === kept.name &&
-      boxes.buyer.phone === kept.phone &&
-      boxes.buyer.address.trim() === kept.address &&
-      boxes.buyer.mapUrl.trim() === kept.mapUrl &&
-      sameValue(pinnedAt(boxes.buyer.pin, boxes.buyer.address), pinnedAt(kept.pin, kept.address))
-    );
+  const customer = (order: OrderDoc | null) => {
+    const copy = order?.record.customer;
+    const kept = { walkInOn: walkInOf(copy), customerId: choiceOf(copy), buyer: buyerOf(copy) };
+    return boxes.walkInOn === kept.walkInOn && sameCustomer(boxes, kept, 'held');
   };
-  const customer = (order: OrderDoc | null) =>
-    boxes.walkInOn === walkInOf(order?.record.customer) &&
-    (boxes.walkInOn ? buyerHeld(order) : boxes.customerId === choiceOf(order?.record.customer));
   // with the switch on the lines typed are not sent: what counts is that the order has none
   const lines = (order: OrderDoc | null) =>
     boxes.noLines
       ? order !== null && order.record.lines.length === 0
       : sameValue(boxes.lines, linesOf(order));
-  const message = (order: OrderDoc | null) =>
-    (boxes.message ?? '').trim() === (messageOf(order).message ?? '') &&
+  const photos = (order: OrderDoc | null) =>
     sameValue(boxes.photos ?? [], messageOf(order).photos ?? []);
-  const note = (order: OrderDoc | null) => boxes.note.trim() === noteOf(order);
+  const message = (order: OrderDoc | null) =>
+    sameWords(boxes.message ?? '', messageOf(order).message ?? '') && photos(order);
+  const note = (order: OrderDoc | null) => sameWords(boxes.note, noteOf(order));
   const ordered = (order: OrderDoc | null) =>
     boxes.orderedOn === (order ? orderDayOf(order.record) : madeDay);
   const deliver = (order: OrderDoc | null) => boxes.deliverOn === (order?.record.deliverOn ?? '');
   const own = (order: OrderDoc | null) =>
     boxes.extra === undefined || sameValue(boxes.extra, order?.record.extra ?? {});
-  const all = (order: OrderDoc | null) =>
-    customer(order) &&
-    lines(order) &&
-    note(order) &&
-    message(order) &&
-    ordered(order) &&
-    deliver(order) &&
-    own(order);
+  // a part that can move under the form and has no check here does not compile
+  const parts: Record<Moved['part'], (order: OrderDoc | null) => boolean> = {
+    customer,
+    line: lines,
+    note,
+    message,
+    photos,
+    orderedOn: ordered,
+    deliverOn: deliver,
+    own,
+  };
+  const all = (order: OrderDoc | null) => Object.values(parts).every((held) => held(order));
   return { customer, lines, note, message, ordered, deliver, own, all };
 }
 

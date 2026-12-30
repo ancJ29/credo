@@ -2,6 +2,7 @@ import { type CustomField, type OrderDoc } from '@credo/shared';
 import { boxesOf, followOrder, type Moved } from '../orderFollow';
 import { mergeExtra, ownStored, type OwnTexts, ownTextsOf } from '../ownTexts';
 import type { OpenGrid, TypedBoxes, TypedForm } from '../typedOrders';
+import { correctionAlone } from './orderBoxes';
 import type { FormBoxes, Lines } from './orderFormState';
 
 /** An edit of a saved order kept on the device, as it comes back over the order as it is now. */
@@ -58,15 +59,8 @@ export function restoredEdit(
 
 /** Whether a kept edit changed nothing but the lines, the note and the message, which is all a confirmed order
  * takes. */
-export const linesAndNoteAlone = ({ boxes, from }: TypedForm) => {
-  const rest = ({ customerId, walkInOn, buyer, orderedOn, deliverOn }: TypedBoxes) =>
-    JSON.stringify([customerId, walkInOn, buyer, orderedOn, deliverOn]);
-  return (
-    !from ||
-    (rest(boxes) === rest(from.boxes) &&
-      Object.entries(boxes.own).every(([key, value]) => from.boxes.own[key] === value))
-  );
-};
+export const linesAndNoteAlone = ({ boxes, from }: TypedForm) =>
+  !from || correctionAlone(boxes, from.boxes);
 
 /** The add row as it comes back: none where its product's line is picked and its grid is closed, since the quantity
  * box never adds to a picked line. */

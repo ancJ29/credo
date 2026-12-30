@@ -26,6 +26,7 @@ import {
   walkInOf,
 } from './orderFormState';
 import { restoredAddRow, restoredEdit, typedBoxesOf } from './keptEdit';
+import { boxesEmpty, typedOf } from './orderBoxes';
 
 /** A device that does not answer within this draws the form, or sends the save, without what it holds. */
 const WAIT_MS = 1000;
@@ -205,25 +206,11 @@ export function useKeepEdit({
   differs: boolean;
 }) {
   const { i18n } = useTranslation();
-  const { customerId, walkInOn, buyer, note, noLines, message, photos, orderedOn, deliverOn } =
-    boxes;
   // a quantity that reads as no number is kept as none, its box empty on the way back
   const lines = boxes.lines.map((line) =>
     Number.isNaN(line.quantity) ? { ...line, quantity: 0 } : line,
   );
-  const typed = {
-    customerId,
-    walkInOn,
-    buyer,
-    lines,
-    note,
-    ...(noLines ? { noLines } : {}),
-    ...(message ? { message } : {}),
-    ...(photos ? { photos } : {}),
-    orderedOn,
-    deliverOn,
-    own,
-  };
+  const typed = typedOf({ ...boxes, lines }, boxes.orderedOn, own);
   const text = drawn && JSON.stringify([typed, addRow, differs, grid]);
   const last = useRef(text);
   useEffect(() => {
@@ -356,21 +343,7 @@ export function useFormStart({
 
 /** Whether nothing is typed; a planned day left as the app filled it (`filledDay`) is not typed. */
 const isBlank = ({ boxes, addRow, urgent }: Omit<TypedDraft, 'language'>, filledDay: string) =>
-  boxes.customerId === '' &&
-  !boxes.walkInOn &&
-  [boxes.buyer.name, boxes.buyer.phone, boxes.buyer.address, boxes.buyer.mapUrl].every(
-    (text) => text === '',
-  ) &&
-  boxes.lines.length === 0 &&
-  !boxes.noLines &&
-  !boxes.message &&
-  !boxes.photos?.length &&
-  boxes.note === '' &&
-  boxes.orderedOn === null &&
-  (boxes.deliverOn === '' || boxes.deliverOn === filledDay) &&
-  Object.keys(boxes.own).length === 0 &&
-  Object.values(addRow).every((text) => text === '') &&
-  !urgent;
+  boxesEmpty(boxes, filledDay) && Object.values(addRow).every((text) => text === '') && !urgent;
 
 /** Keeps a new order's boxes on the device at every change; true where they differ from the start. */
 export function useKeepTyped(
@@ -389,22 +362,9 @@ export function useKeepTyped(
   },
 ): boolean {
   const { i18n } = useTranslation();
-  const { customerId, walkInOn, buyer, lines, note, noLines, message, photos, deliverOn } = boxes;
   const { orderedPick: orderedOn, filledDay, own, urgent, copy, grid } = more;
   const draft: TypedDraft = {
-    boxes: {
-      customerId,
-      walkInOn,
-      buyer,
-      lines,
-      note,
-      ...(noLines ? { noLines } : {}),
-      ...(message ? { message } : {}),
-      ...(photos ? { photos } : {}),
-      orderedOn,
-      deliverOn,
-      own,
-    },
+    boxes: typedOf(boxes, orderedOn, own),
     addRow,
     urgent,
     language: i18n.language,
