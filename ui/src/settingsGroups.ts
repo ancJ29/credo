@@ -67,6 +67,7 @@ export const FIELD_WORDS = {
   orderByMessage: 'orderRules.orderByMessage',
   changedMark: 'changedMark.setting',
   deliverySlip: 'slip.setting',
+  customerTracking: 'track.setting',
 } as const satisfies Record<keyof TenantConfig, string>;
 
 /** How long the "Saved" mark stays by a page's title after a save. */

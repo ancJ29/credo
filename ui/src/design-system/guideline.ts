@@ -1091,6 +1091,11 @@ export const GUIDELINE: {
       part: 'PageHeader',
       takes: [
         { prop: 'title', is: 'content', line: 'The page’s title.' },
+        {
+          prop: 'heading',
+          is: 'content',
+          line: 'Drawn in the page’s heading in place of the title’s words.',
+        },
         { prop: 'actions', is: 'content', line: 'What acts on the whole page, beside its title.' },
         {
           prop: 'status',
@@ -3456,6 +3461,11 @@ export const GUIDELINE: {
       part: 'Fold',
       takes: [
         { prop: 'title', is: 'content', line: 'The fold’s name, shown on its press.' },
+        {
+          prop: 'heading',
+          is: 'content',
+          line: 'Drawn on the closed head in place of the name’s words, which still name the press.',
+        },
         {
           prop: 'line',
           is: 'content',

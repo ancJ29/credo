@@ -31,6 +31,7 @@ import { guardRoutes } from './guard';
 import { HttpError, replyFor, unauthorized } from './errors';
 import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
+import { customerOfLink, linkKeyFrom } from './records/customer-link';
 import { firstSetupTold } from './records/first-setup';
 import { readPresses } from './records/presses';
 import { readOwnerPerson } from './records/owner';
@@ -91,6 +92,7 @@ import { registerStaffCopy } from './routes/staff-copy';
 import { registerStaffSignIns } from './routes/staff-sign-ins';
 import { registerStaffSwitchesRoutes } from './routes/staff-switches';
 import { makeTunnel, registerTunnelRoutes } from './routes/tunnel';
+import { registerTrackingRoutes } from './routes/tracking';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -447,11 +449,22 @@ export function buildApp({
   }
 
   const operatorSessions = createOperatorSessions({ storage, now });
+  const linkKey = linkKeyFrom(serviceKey);
   guardRoutes(app, {
     resolveTenant,
     gate: tunnel.gate,
     signedIn,
     operatorSignedIn: operatorSessions.operatorSignedIn,
+    linkedCustomer: async (request) => {
+      const customer = await customerOfLink(
+        request.storage,
+        linkKey,
+        request.headers[AUTH_HEADER],
+        now(),
+      );
+      if (!customer) throw unauthorized();
+      return customer;
+    },
     limitsSteps: async (request) => limitsPresses((await readPresses(request.storage)).presses),
   });
 
@@ -514,6 +527,7 @@ export function buildApp({
   registerCopies(app, { build });
   registerPersonHistory(app, { activity });
   registerListRoutes(app);
+  registerTrackingRoutes(app, { now, dateNow: today, linkKey });
   registerOrderRoutes(app, { now, dateNow: today });
   registerOrderStatusRoutes(app, { now, dateNow: today });
   registerOrderOutsideRoutes(app, { now, dateNow: today });

@@ -1,3 +1,4 @@
+import { TRACK_PATH } from '@credo/shared';
 import { Center } from '@mantine/core';
 import { lazy, Suspense } from 'react';
 import { useLocation } from 'react-router';
@@ -68,6 +69,10 @@ const isOperatorPath = (pathname: string) =>
 export const SIGN_UP_PATH = '/sign-up';
 const isSignUpPath = (pathname: string) => pathname === SIGN_UP_PATH;
 
+/** A customer's page of their own orders is `/track` at any address: the link names the company, and no one
+ * signs in, so it is drawn before any company's boot, and the device's session is never touched. */
+const isTrackPath = (pathname: string) => pathname === TRACK_PATH;
+
 /** The design system's gallery sits at `/48b74d079/gallery` and below it; like the operator's door
  * it is drawn outside the client's boot and asks nobody to sign in. */
 export const GALLERY_PATH = '/48b74d079/gallery';
@@ -76,6 +81,9 @@ const isGalleryPath = (pathname: string) =>
 
 /** The gallery's code, samples and words are a chunk of their own: a client's phone never fetches it. */
 const Gallery = lazy(() => import('./design-system/Gallery').then((m) => ({ default: m.Gallery })));
+
+/** The customer's page is a chunk of its own: a company's people never fetch it. */
+const TrackPage = lazyPage(() => import('./pages/TrackPage'), 'TrackPage');
 
 /** The operator's console, its pages and its sign-in are a chunk of their own: a company's people never fetch it. */
 const OperatorApp = lazyPage(() => import('./OperatorApp'), 'OperatorApp');
@@ -95,6 +103,13 @@ export function App(props: Props) {
     return (
       <Suspense fallback={null}>
         <Gallery />
+      </Suspense>
+    );
+  }
+  if (isTrackPath(pathname)) {
+    return (
+      <Suspense fallback={null}>
+        <TrackPage api={props.api} test={props.test} look={props.look} />
       </Suspense>
     );
   }

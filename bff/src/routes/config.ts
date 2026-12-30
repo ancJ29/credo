@@ -5,6 +5,7 @@ import {
   settingsShownOf,
   slipOn,
   type TenantConfig,
+  trackingOn,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { conflict, forbidden, HttpError, parse } from '../errors';
@@ -12,19 +13,27 @@ import { readConfig, writeConfig } from '../records/config';
 import { entryOf, type GuardDeps, guarded, openInCompany, right } from '../guard';
 import { codeOf } from './request';
 
-/** A save that turns the slip off with no phone keeps the one stored: whoever read the settings before signing
- * in was not told it, and a page saves back the settings it read. */
+/** The settings that hold a phone behind a tick, with whether the tick is on. */
+const PHONED = [
+  ['deliverySlip', slipOn],
+  ['customerTracking', trackingOn],
+] as const;
+
+/** A save that turns such a setting off with no phone keeps the one stored: whoever read the settings before
+ * signing in was not told it, and a page saves back the settings it read. */
 function withPhoneKept(next: TenantConfig, stored: TenantConfig | undefined): TenantConfig {
-  const phone = stored?.deliverySlip?.phone;
-  const slip = next.deliverySlip;
-  return phone && slip && !slip.on && !slip.phone
-    ? { ...next, deliverySlip: { ...slip, phone } }
-    : next;
+  return PHONED.reduce((config, [field]) => {
+    const phone = stored?.[field]?.phone;
+    const setting = config[field];
+    return phone && setting && !setting.on && !setting.phone
+      ? { ...config, [field]: { ...setting, phone } }
+      : config;
+  }, next);
 }
 
 /** The company's own settings: read by whoever names the company, since the sign-in page is drawn by
- * them, and saved by whoever holds the settings right. The phone of a slip that is off is told to
- * whoever is signed in alone. */
+ * them, and saved by whoever holds the settings right. The phone of a setting that is off (the slip's, the
+ * customers' link's) is told to whoever is signed in alone. */
 export function registerConfigRoutes(
   app: FastifyInstance,
   { signedIn }: Pick<GuardDeps, 'signedIn'>,
@@ -44,9 +53,10 @@ export function registerConfigRoutes(
     async (request) => {
       const doc = await readConfig(request.storage, codeOf(request));
       if (!doc) throw new HttpError(404, 'Not set up');
-      const slip = doc.config.deliverySlip;
-      if (!slip?.phone || slipOn(doc.config) || (await isSignedIn(request))) return doc;
-      return { ...doc, config: { ...doc.config, deliverySlip: { on: false } } };
+      const hidden = PHONED.filter(([field, on]) => doc.config[field]?.phone && !on(doc.config));
+      if (hidden.length === 0 || (await isSignedIn(request))) return doc;
+      const off = Object.fromEntries(hidden.map(([field]) => [field, { on: false }]));
+      return { ...doc, config: { ...doc.config, ...off } };
     },
   );
 

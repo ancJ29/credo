@@ -1,0 +1,14 @@
+info:
+  name: A customer's link
+  type: folder
+  seq: 10
+
+request:
+  headers:
+    - name: X-Auth-Id
+      value: "{{authId}}"
+
+docs:
+  content: |-
+    A customer's private link to their own orders. "Give a link" keeps what follows `#` in the address, which "The customer's orders" sends as its handle. The company must have "Khách xem đơn chưa xong bằng một link" ticked in its settings of orders.
+  type: text/markdown

@@ -20,6 +20,7 @@ import {
   stockOn,
   settingsShownOf,
   slipOn,
+  trackingOn,
   type SessionReply,
   type UserView,
 } from '@credo/shared';
@@ -526,6 +527,7 @@ function ClientAppBody({
     usualPlaces: keepsUsualPlaces(config),
     deliverTomorrow: deliversTomorrow(config),
     byMessage: ordersByMessage(config),
+    tracks: trackingOn(config),
     seen: marksChanged(config) ? seenBy(who) : undefined,
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.
     ...(config.prices === undefined && pricesShown && can(who, 'settings.canEdit')

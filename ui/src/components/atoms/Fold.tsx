@@ -8,6 +8,7 @@ const LINE = '1px solid var(--credo-border)';
 /** See its gallery entry. */
 export function Fold({
   title,
+  heading,
   line,
   lineEmpty,
   titleProps,
@@ -22,6 +23,8 @@ export function Fold({
   children,
 }: {
   title: string;
+  /** Drawn on the closed head in place of the title's words, which stay the press's name. */
+  heading?: ReactNode;
   line?: string;
   lineEmpty?: boolean;
   titleProps?: TextProps;
@@ -86,7 +89,7 @@ export function Fold({
           >
             <Stack gap={0}>
               <Text c={tone} {...style}>
-                {title}
+                {heading ?? title}
               </Text>
               {lineShown && (
                 <Text

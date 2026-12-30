@@ -103,6 +103,25 @@ export async function readWhole<R extends { id: string }>(
   return now.list;
 }
 
+/** The records of every one of these lists that exists, in the lists' order: their versions are asked together
+ * (the store's client asks them as many at a time as the store takes), and only the lists that exist and that this
+ * process does not hold at that version are read, {@link READ_TOGETHER} side by side. */
+export async function readThere<R extends { id: string }>(
+  storage: TenantStorage,
+  lists: readonly WholeList<R>[],
+): Promise<R[]> {
+  const tags = await storage.tags(lists.map((list) => list.key(storage.tenantId)));
+  const there = lists.flatMap((list, n) => (tags[n] === '' ? [] : [{ list, tag: tags[n] }]));
+  const records: R[] = [];
+  for (let at = 0; at < there.length; at += READ_TOGETHER) {
+    const read = await Promise.all(
+      there.slice(at, at + READ_TOGETHER).map(({ list, tag }) => readWhole(storage, list, tag)),
+    );
+    records.push(...read.flatMap((list) => list.records.map(({ record }) => record)));
+  }
+  return records;
+}
+
 /** The record of an id with its version; gone, a 404 that says so. */
 export function mustFind<R extends { id: string }>(list: Whole<R>, id: string) {
   const found = list.records.find(({ record }) => record.id === id);

@@ -63,6 +63,8 @@ export const ROUTES = {
   orders: '/api/orders',
   deliveries: '/api/deliveries',
   reconciliations: '/api/reconciliations',
+  /** A customer's own unfinished orders: `GET`, by the private link alone, which the handle header carries. No id. */
+  track: '/api/track',
   /** The drivers' stored orders (`roundRoutes`). */
   rounds: '/api/rounds',
 } as const;
@@ -85,6 +87,8 @@ export const employeeRoutes = {
 /** A customer's own route, under `ROUTES.customers`. */
 export const customerRoutes = {
   one: (id: string) => `${ROUTES.customers}/${id}`,
+  /** The customer's private link to their orders: `POST` gives it, `DELETE` turns it off. */
+  link: (id: string) => `${ROUTES.customers}/${id}/link`,
 };
 
 /** A product's own route, under `ROUTES.products`. */

@@ -20,7 +20,7 @@ const config = {
 };
 
 describe('a settings file read for a company yet to be made', () => {
-  it('takes the settings but the name, the texts, the mark’s letters, the shop’s place and the slip’s phone, and no picture', () => {
+  it('takes the settings but the name, the texts, the mark’s letters, the shop’s place and the printed and called phones, and no picture', () => {
     const read = readCompanyFile(
       settingsFileOf(
         {
@@ -28,6 +28,7 @@ describe('a settings file read for a company yet to be made', () => {
             ...config,
             shopPlace: { address: '12 Lê Lợi', lat: 10.77, lng: 106.7 },
             deliverySlip: { on: true, phone: '0907500001' },
+            customerTracking: { on: true, phone: '0907500001' },
           },
           pictures: { logo: null },
         },
@@ -47,6 +48,7 @@ describe('a settings file read for a company yet to be made', () => {
           defaultLanguage: 'vi',
           stock: true,
           deliverySlip: { on: true },
+          customerTracking: { on: true },
         },
         shown: {},
         staff: { departments: [], positions: [], extra: {} },
