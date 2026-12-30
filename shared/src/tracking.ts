@@ -31,6 +31,9 @@ import { vietnamDay } from './vietnam';
 export const trackingOn = (config: Pick<TenantConfig, 'customerTracking'>) =>
   config.customerTracking?.on === true;
 
+/** What a refusal to make a link marks while the company has not ticked it. */
+export const TRACKING_OFF = 'tracking-off';
+
 /** The page a link opens. */
 export const TRACK_PATH = '/track';
 /** How long a link holds from the last time it was given. */

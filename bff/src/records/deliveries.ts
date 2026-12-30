@@ -12,7 +12,7 @@ import {
 } from '@credo/shared';
 import { closedDayOf } from './closed-days';
 import type { TenantStorage } from './records';
-import { READ_TOGETHER, readWhole, type Whole, type WholeList } from './whole';
+import { readThere, readWhole, type Whole, type WholeList } from './whole';
 
 /** The delivery requests made on one day, kept whole (`whole.ts`): the day they were made, not the day they are
  * for. A delivery is found from its id alone, which says that day. */
@@ -56,20 +56,9 @@ export const latestMadeDay = (now: number) => addDays(serverDay(now), 1);
 
 /** Every delivery request for a delivery day, read now: the deliveries are filed by the day they were made,
  * so those for this day are in the lists of `madeDaysFor` (`today` being the latest made-day,
- * `latestMadeDay`). The versions of the lists are asked together (the store's client asks them as many at
- * a time as the store takes), and only the lists that exist and that this process does not hold at that
- * version are read, {@link READ_TOGETHER} side by side (`readWhole`). */
+ * `latestMadeDay`), read as `readThere` says. */
 export async function deliveriesFor(storage: TenantStorage, day: string, today: string) {
-  const lists = madeDaysFor(day, today).map(deliveriesOf);
-  const tags = await storage.tags(lists.map((list) => list.key(storage.tenantId)));
-  const there = lists.flatMap((list, n) => (tags[n] === '' ? [] : [{ list, tag: tags[n] }]));
-  const requests: DeliveryRequest[] = [];
-  for (let at = 0; at < there.length; at += READ_TOGETHER) {
-    const read = await Promise.all(
-      there.slice(at, at + READ_TOGETHER).map(({ list, tag }) => readWhole(storage, list, tag)),
-    );
-    requests.push(...read.flatMap(({ records }) => records.map(({ record }) => record)));
-  }
+  const requests = await readThere(storage, madeDaysFor(day, today).map(deliveriesOf));
   return requests.filter((one) => one.day === day);
 }
 

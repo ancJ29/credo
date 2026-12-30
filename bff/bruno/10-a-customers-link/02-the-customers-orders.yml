@@ -1,0 +1,24 @@
+info:
+  name: The customer's orders
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/track"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        req.setHeader("x-auth-id", bru.getVar("trackHandle"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  By the link alone: the handle is the link, not a session, and there is no id in the address.

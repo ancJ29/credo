@@ -1,7 +1,14 @@
-import { PERMISSIONS, type PermissionId, SWITCHES, type StaffSwitches } from '@credo/shared';
+import {
+  customerRoutes,
+  PERMISSIONS,
+  type PermissionId,
+  SWITCHES,
+  type StaffSwitches,
+} from '@credo/shared';
 import { putPart } from './settings';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
+import { startingConfig } from '../src/records/clients';
 import { newId } from '../src/ids';
 import { GUARDS, type Rule } from './guards';
 import { memoryStorage } from './memory-storage';
@@ -25,10 +32,15 @@ const NOW = Date.UTC(2026, 9, 28, 9, 0, 0);
 const NOBODY = 'nobody-co';
 const DAY = '2026-10-28';
 
+/** A rule that asks every one of its rights (a list of rights asks any one of them). */
+const asksEvery = (rule: Rule): rule is Extract<Rule, { every: readonly PermissionId[] }> =>
+  typeof rule === 'object' && !Array.isArray(rule) && 'every' in rule;
+
 const rightsOf = (rule: Rule): readonly PermissionId[] => {
   if (typeof rule === 'string') {
     return PERMISSIONS.includes(rule as PermissionId) ? [rule as PermissionId] : [];
   }
+  if (asksEvery(rule)) return [];
   // a step's route of a company with no list asks its right alone
   return 'step' in rule ? [rule.step].flat() : rule;
 };
@@ -57,6 +69,10 @@ let root: Caller;
 let noRight: Caller;
 let all: Caller;
 let operator: Caller;
+/** The operator's handle sent with the company's code, as no page sends it. */
+let operatorInCompany: Caller;
+let linked: Caller;
+let both: Caller;
 const holders = new Map<PermissionId, Caller>();
 
 beforeAll(async () => {
@@ -92,8 +108,22 @@ beforeAll(async () => {
     return as(company, session.body.authId);
   };
   unsigned = as(company, null);
-  root = as(company, (await signIn(company)).body.authId);
+  const rootAuth = (await signIn(company)).body.authId;
+  root = as(company, rootAuth);
+  // A customer's link, given by the root to a customer of a company that gives links.
+  await putPart(storage, id, 'config', {
+    ...startingConfig('Acme'),
+    customerTracking: { on: true },
+  });
+  const send = async (url: string, payload?: object) =>
+    await company.inject({ method: 'POST', url, headers: withAuth(rootAuth), payload });
+  const customer = (await send('/api/customers', { name: 'Khách', extra: {} })).json<{
+    record: { id: string };
+  }>().record;
+  const { link } = (await send(customerRoutes.link(customer.id))).json<{ link: string }>();
+  linked = as(company, link.split('#')[1]!);
   noRight = await person('NO-RIGHT', {});
+  both = await person('BOTH', { 'customers.canEdit': true, 'orders.canView': true });
   all = await person('EVERY-RIGHT', Object.fromEntries(PERMISSIONS.map((one) => [one, true])));
   for (const [index, one] of PERMISSIONS.entries()) {
     holders.set(one, await person(`ONLY-${index}`, { [one]: true }));
@@ -105,6 +135,7 @@ beforeAll(async () => {
     time: { now: () => NOW },
   } as never);
   operator = as(app, joined.authId);
+  operatorInCompany = as(company, joined.authId);
 }, 30_000);
 
 const refused = (status: number) => status === 401 || status === 403;
@@ -112,8 +143,8 @@ const refused = (status: number) => status === 401 || status === 403;
 describe('Who may call each route, by the table of routes', () => {
   const routes = Object.entries(GUARDS);
 
-  it('holds the table of 177 routes', () => {
-    expect(routes).toHaveLength(177);
+  it('holds the table of 180 routes', () => {
+    expect(routes).toHaveLength(180);
   });
 
   it('tells whoever is not signed in 401 on every route that is not open', async () => {
@@ -129,7 +160,7 @@ describe('Who may call each route, by the table of routes', () => {
       // A route that asks for no one is called unsigned: a sign-out would end the session.
       if (rule === 'open' || rule === 'company') continue;
       const status = await root.call(name);
-      if (rule === 'operator') expect(status, name).toBe(401);
+      if (rule === 'operator' || rule === 'link') expect(status, name).toBe(401);
       // The root names no person: the driver's own routes and the first setup are a person's alone.
       else if (
         [
@@ -151,7 +182,8 @@ describe('Who may call each route, by the table of routes', () => {
     for (const [name, rule] of routes) {
       if (rule === 'open' || rule === 'company' || rule === 'operator') continue;
       const status = await noRight.call(name);
-      if (rule === 'person') expect(refused(status), name).toBe(false);
+      if (rule === 'link') expect(status, name).toBe(401);
+      else if (rule === 'person') expect(refused(status), name).toBe(false);
       else expect(status, name).toBe(403);
     }
   }, 30_000);
@@ -172,6 +204,32 @@ describe('Who may call each route, by the table of routes', () => {
     for (const [name, rule] of routes) {
       if (rule !== 'root') continue;
       expect(await all.call(name), name).toBe(403);
+    }
+  }, 30_000);
+
+  it('asks every right of a route that asks several: one of them alone, or none, is a 403', async () => {
+    const several = routes.filter(([, rule]) => asksEvery(rule));
+    expect(several).toHaveLength(2);
+    for (const [name, rule] of several) {
+      for (const right of PERMISSIONS) {
+        expect(await holders.get(right)!.call(name), `${name} for ${right}`).toBe(403);
+      }
+      expect(refused(await both.call(name)), `${name} for ${JSON.stringify(rule)}`).toBe(false);
+    }
+  }, 30_000);
+
+  it('opens the link’s one route to a customer’s link, and no other: a link is no one’s session', async () => {
+    for (const [name, rule] of routes) {
+      if (rule === 'open' || rule === 'company') continue;
+      const status = await linked.call(name);
+      if (rule === 'link') expect(status, name).toBe(200);
+      else expect(status, name).toBe(401);
+    }
+  }, 30_000);
+
+  it('tells a person, the root and an operator 401 on the link’s route', async () => {
+    for (const caller of [unsigned, noRight, all, both, root, operatorInCompany]) {
+      expect(await caller.call('GET /api/track')).toBe(401);
     }
   }, 30_000);
 

@@ -1,0 +1,22 @@
+info:
+  name: Turn the link off
+  type: http
+  seq: 3
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/customers/:id/link"
+  params:
+    - name: id
+      value: "{{customerId}}"
+      type: path
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Nothing opens with it after. The next press makes another link.

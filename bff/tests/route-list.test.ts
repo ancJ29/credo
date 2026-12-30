@@ -22,6 +22,10 @@ function ruleOf(guard: Guard): Rule {
       return 'operator';
     case 'right':
       return guard.rights.length === 1 ? guard.rights[0] : guard.rights;
+    case 'everyRight':
+      return { every: guard.rights };
+    case 'customerLink':
+      return 'link';
     case 'step':
       return {
         step: guard.rights.length === 1 ? guard.rights[0] : guard.rights,
@@ -78,9 +82,9 @@ describe('The route list: every route names who may call it, and every route tha
     const exempt = changing.filter((one) => one.exempt);
     expect(declared.length + exempt.length).toBe(changing.length);
     expect({ declared: declared.length, exempt: exempt.length, total: changing.length }).toEqual({
-      declared: 94,
+      declared: 96,
       exempt: 27,
-      total: 121,
+      total: 123,
     });
   });
 

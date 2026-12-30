@@ -71,6 +71,7 @@ function appWith() {
       const who = PEOPLE[asked(request)];
       return who ? Promise.resolve(who as unknown as SignedIn) : Promise.reject(unauthorized());
     },
+    linkedCustomer: () => Promise.reject(unauthorized()),
     limitsSteps: (request) => {
       order.push('lists');
       return Promise.resolve(Boolean(request.headers['x-lists']));
