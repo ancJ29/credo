@@ -70,6 +70,13 @@ button.face {
   inset: calc(-1 * var(--credo-px-8));
 }
 
+/* Off with their form, faded as its boxes are. */
+.remove:disabled,
+button.face:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* A photo opened: as wide as its window, scrolled down, never fitted into its height. */
 .full {
   display: block;

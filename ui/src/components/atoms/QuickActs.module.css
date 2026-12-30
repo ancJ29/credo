@@ -27,6 +27,12 @@
   cursor: pointer;
 }
 
+/* Off with its form: the icon and its words fade as the box above does. */
+.act:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .icon {
   display: flex;
   color: var(--credo-brand-text);
