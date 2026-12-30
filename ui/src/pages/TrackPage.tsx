@@ -168,7 +168,8 @@ function Orders({
         drawn={drawnLogos(config.name, config.colour, code, config.markLetters).logo}
       />
       {pulling}
-      <Stack gap="md" p="md" maw={WIDTHS.column} mx="auto">
+      {/* a carrier's code is one long word: it breaks rather than widening the phone's page */}
+      <Stack gap="md" p="md" maw={WIDTHS.column} mx="auto" style={{ overflowWrap: 'anywhere' }}>
         {refused ? (
           <Refused />
         ) : data === null ? (
