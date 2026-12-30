@@ -156,9 +156,7 @@ describe('the window that moves the delivery’s day', () => {
       // from 768 the box's own calendar; on a phone the days' sheet, which "Ngày khác" opens
       expect(box.contains(document.activeElement)).toBe(false);
       await user.click(
-        width === 'wide'
-          ? box
-          : within(box).getByRole('button', { name: words.fields.dayOther }),
+        width === 'wide' ? box : within(box).getByRole('button', { name: words.fields.dayOther }),
       );
       if (width === 'wide')
         expect(document.querySelector('.mantine-DateInput-calendarHeader')).not.toBeNull();
