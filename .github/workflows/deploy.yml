@@ -1,7 +1,9 @@
 # An environment's deploy: a push of its branch deploy/<environment>, or a press of this workflow on it. The job
 # `gate`, with no environment and no role, refuses every ref but such a branch of an environment ops/lib.sh's
-# DEPLOY_ENVS lists, a commit main does not hold, and a commit on which ci is not green (ops/deploy-gate.sh). The job
-# `deploy` then releases c-storage, ships the BFF and the UI, and checks the environment: it never moves it backwards
+# DEPLOY_ENVS lists, a commit main does not hold, and a commit on which ci is not green (ops/deploy-gate.sh). Where the
+# commit has one parent and differs from it by walk/pictures.sha256 alone (modified), and its own ci has ended neither red
+# nor green, a parent on which ci is green passes it too. The
+# job `deploy` then releases c-storage, ships the BFF and the UI, and checks the environment: it never moves it backwards
 # (an older commit arriving late ends green, "superseded"), and a deploy shown cancelled was replaced by a newer push or
 # press. A next environment is its name in that list and its GitHub environment: no job is copied.
 # A red here is a defect to fix, never a run to repeat.
