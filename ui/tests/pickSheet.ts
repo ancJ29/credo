@@ -24,3 +24,16 @@ export async function addRow(user: UserEvent, label: string, words: string) {
   await user.click(await pressBox(label));
   await user.click((await sheetOf(label)).getByRole('button', { name: words }));
 }
+
+/** A phone's day box: the group of pills the box's label names. */
+export const dayPills = async (label: string) => {
+  const group = await screen.findByRole('group', { name: label });
+  return {
+    ...within(group),
+    group,
+    /** The filled pill's words; null while no day is chosen. */
+    filled: () => within(group).queryByRole('button', { pressed: true })?.textContent ?? null,
+    /** The whole box: its label, the chosen day in words and the pills. */
+    says: () => group.parentElement!.parentElement!.textContent,
+  };
+};

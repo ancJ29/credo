@@ -9,9 +9,10 @@ import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/reac
 import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
 import type { ColumnWidths, ShownColumns } from './device';
-import type { HeldPhotoStore } from './heldPhotos';
+import type { HeldPhotoStore, OrderPhotoStore } from './heldPhotos';
 import type { ListKeep } from './listKeep';
 import type { TypedOrderStore } from './typedOrders';
+import type { SeenChangeStore } from './seenChanges';
 import type { Found } from './placeHits';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 
@@ -74,6 +75,12 @@ export type PageProps = {
   repackOnCorrect?: boolean;
   /** Whether a customer may have a usual delivery address (`keepsUsualPlaces` of the settings); none as off. */
   usualPlaces?: boolean;
+  /** Whether a new order's form opens with delivery set to tomorrow (`deliversTomorrow` of the settings); none as off. */
+  deliverTomorrow?: boolean;
+  /** Which changes of their notes this person has opened on this device, where the company marks a changed note for its driver (`marksChanged` of the settings); none while off, or where the page is shown without the app (no mark). */
+  seen?: SeenChangeStore | undefined;
+  /** Whether an order may be written with no products (`ordersByMessage` of the settings); none as off. */
+  byMessage?: boolean;
   /** What the paper slip says of the shop, where the company prints one (`slipOn` of the settings); none while off, or where the page is shown without the app. */
   slip?: SlipShop | undefined;
   /** The shop's own point (`shopPlace` of the settings), where a driver's round starts: none where the company saved none, and then no note is put in order or numbered. */
@@ -98,6 +105,10 @@ export type PageProps = {
   place?: PlaceReader;
   /** The way to the words of a place (the phone's lookup, once its fix has come); none where the page is shown without one (a photo then shows the coordinates). */
   placeWords?: PlaceWords;
+  /** Makes a picture of what a customer sent small enough to send and large enough to read. */
+  shrinkOrderPhoto?: (file: File) => Promise<string>;
+  /** This person's photos of what customers sent, not sent yet: kept on the device, or as long as the page. */
+  orderPhotos?: OrderPhotoStore;
   /** This person's delivery photos not sent yet, kept on the device; none where the page is shown without a store (the photos then last as long as the page). */
   held?: HeldPhotoStore;
   /** What this person typed on orders and has not saved, kept on the device; none where the page is shown without a store (it then lasts as long as the page). */
@@ -203,6 +214,8 @@ export function useLoad<T>(
   data: T | null;
   /** The last read failed and the data drawn is the one before it. */
   checkFailed: boolean;
+  /** The read is held back until the device is online again. */
+  paused: boolean;
   /** Keeps a record a write answered under the read's own key, where the next visit reads it. */
   put: (doc: T) => void;
   reload: () => void;
@@ -240,6 +253,7 @@ export function useLoad<T>(
     status,
     data: status === 'ready' ? (query.data as T) : null,
     checkFailed: query.isError && status === 'ready',
+    paused: query.fetchStatus === 'paused',
     // A read already on its way would overwrite the record, so it is cancelled first.
     put: (doc: T) => {
       void client.cancelQueries({ queryKey: key, exact: true }).then(() => {

@@ -34,7 +34,7 @@ export function useBefore(): { before: Before | null; drop: () => void } {
 export const beforeState = (before: Before) => ({ state: { before } });
 
 /** Why a new order's "Lưu" saved the draft and did not move it on. */
-export type NotMoved = 'refused' | 'forbidden' | 'failed';
+export type NotMoved = 'refused' | 'forbidden' | 'failed' | 'photos';
 
 /**
  * The reason a new order's page hands the order's own page in the address's state (`{ notMoved }`). It is taken once, as
@@ -47,7 +47,9 @@ export function useNotMoved(): NotMoved | null {
   const state = location.state as Record<string, unknown> | null;
   const sent = state?.['notMoved'];
   const [notMoved] = useState<NotMoved | null>(
-    sent === 'refused' || sent === 'forbidden' || sent === 'failed' ? sent : null,
+    sent === 'refused' || sent === 'forbidden' || sent === 'failed' || sent === 'photos'
+      ? sent
+      : null,
   );
   const { pathname, search, hash } = location;
   useEffect(() => {

@@ -143,6 +143,7 @@ export function DeliveriesPage(page: PageProps) {
   const iconOf = (request: DeliveryRequest) => words.iconOf('request', request);
   const noteFields = useNoteFields(page);
   const quick = useDeliveryQuick(rows, codes, {
+    page,
     user: page.user,
     fields: noteFields,
     word: wordOf,

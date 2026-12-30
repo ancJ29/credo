@@ -1,0 +1,32 @@
+import { changedSince, type DeliveryRequest } from '@credo/shared';
+import { useEffect, useRef, useState } from 'react';
+import type { PageProps } from './page';
+
+/** What of each of a driver's notes changed since they last opened it on this device, for a list of them: none before
+ * the device has answered, and none where the company marks none (`page.seen`). Read as the list opens, and again as
+ * `open` changes: a quick view over the list, shut. */
+export function useChangedNotes(page: PageProps, open = false) {
+  const store = useRef(page.seen);
+  const [seen, setSeen] = useState<Record<string, number>>();
+  useEffect(() => {
+    void store.current?.read().then(setSeen);
+  }, [open]);
+  return (request: DeliveryRequest) => seen && changedSince(request, seen[request.id] ?? 0);
+}
+
+/** The same of the one note in front of its driver, on its page or quick view, which is then seen. It is held against
+ * what was seen as it was opened, so the mark stays until it is left. `page` is left out for anybody else. */
+export function useOpenedNote(page: PageProps | undefined, request: DeliveryRequest | undefined) {
+  const store = useRef(page?.seen);
+  const first = useRef<{ id: string; seen: Promise<number> }>(undefined);
+  const [before, setBefore] = useState<{ id: string; seen: number }>();
+  const id = request?.id;
+  const change = request?.corrected?.at;
+  useEffect(() => {
+    if (!store.current || id === undefined) return;
+    const held = store.current.open(id, change);
+    if (first.current?.id !== id) first.current = { id, seen: held };
+    void first.current.seen.then((seen) => setBefore({ id, seen }));
+  }, [id, change]);
+  return request && before?.id === request.id ? changedSince(request, before.seen) : undefined;
+}

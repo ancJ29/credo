@@ -44,7 +44,9 @@ export function UnsavedOrders({ page, open }: { page: PageProps; open: string })
         <Stack gap={0}>
           <Text fw={WEIGHTS.emphasis}>{nameOf(typed)}</Text>
           <Text {...TYPE.caption}>
-            {t(count === 1 ? 'orders.linesCountOne' : 'orders.linesCount', { count })}
+            {typed.boxes.noLines
+              ? t('orders.noProducts')
+              : t(count === 1 ? 'orders.linesCountOne' : 'orders.linesCount', { count })}
             {' · '}
             {timeOn(typed.at, page.today(), language)}
           </Text>

@@ -2,6 +2,10 @@ import {
   type Language,
   photoIsValid,
   photoPlaceSchema,
+  ORDER_PHOTO_AGAIN,
+  ORDER_PHOTO_QUALITIES,
+  orderPhotoIsValid,
+  orderPhotoSize,
   PHOTO_SIDE,
   type PlaceMissing,
   proofIsValid,
@@ -109,6 +113,23 @@ export async function wordsBy(
   }
 }
 
+/** A photo of what a customer sent, by the rule of `shared`'s `orderPhotoSize`: `drawn` gives the picture at a size and
+ * a quality; the first that fits is kept, at the rule's size and else once more smaller. Throws when none fits. */
+export function fitOrderPhoto(
+  width: number,
+  height: number,
+  drawn: (size: { width: number; height: number }) => (quality: number) => string,
+): string {
+  for (const part of [1, ORDER_PHOTO_AGAIN]) {
+    const at = drawn(orderPhotoSize(width, height, part));
+    for (const quality of ORDER_PHOTO_QUALITIES) {
+      const photo = at(quality);
+      if (orderPhotoIsValid(photo)) return photo;
+    }
+  }
+  throw new Error('the picture stays larger than a photo of an order may be');
+}
+
 /* v8 ignore start -- untested: they draw on a canvas, which jsdom does not have, and the walks page and the page's tests put a stand-in for them; the walk's browser and the human's phone hold them */
 /**
  * The middle square of a picture, made `PHOTO_SIDE` pixels wide and kept as a JPEG within the
@@ -167,6 +188,23 @@ export async function shrinkToProof(picture: Picture, stamp?: Promise<Stamp>): P
     if (proofIsValid(photo)) return photo;
   }
   throw new Error('the picture stays larger than a delivery’s photo may be');
+}
+
+/** A screenshot or a photo of a list, upright by its own orientation, made small enough to send and large enough to
+ * read. Throws when the file is no picture the browser reads. */
+export async function shrinkToOrderPhoto(file: File): Promise<string> {
+  const source = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  return fitOrderPhoto(source.width, source.height, ({ width, height }) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d')!;
+    // a transparent picture would turn black as a JPEG
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, width, height);
+    context.drawImage(source, 0, 0, width, height);
+    return (quality) => canvas.toDataURL('image/jpeg', quality);
+  });
 }
 
 /** The frame with its stamp's band added beneath it. */

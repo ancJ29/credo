@@ -145,6 +145,19 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
     right: 'deliveries.canDeliver',
   },
   photoSent: { routes: ['POST /deliveries/:id/photo-sent'], right: 'deliveries.canDeliver' },
+  askOrderPhotoAddress: {
+    routes: ['POST /orders/:id/photo-address'],
+    right: ['orders.canCreate', 'orders.canEdit'],
+  },
+  orderPhotoSent: {
+    routes: ['POST /orders/:id/photo-sent'],
+    right: ['orders.canCreate', 'orders.canEdit'],
+  },
+  getOrderPhotos: { routes: ['GET /orders/:id/photos'], right: 'orders.canView' },
+  getNotePhotos: {
+    routes: ['GET /deliveries/:id/message-photos'],
+    right: ['deliveries.canView', 'deliveries.canDeliver'],
+  },
   cancelDelivery: {
     routes: ['POST /deliveries/:id/cancel'],
     right: 'deliveries.canDelete',

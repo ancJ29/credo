@@ -25,6 +25,8 @@ import {
   withheldFrom,
   CUSTOMER_KIND,
   newestOf,
+  NO_LINES_REFUSED,
+  savedOrderSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId, newVersion } from '../ids';
@@ -1931,5 +1933,187 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
     const { extra } = (await w.requestDoc(sent.record.request!.id)).record.customer;
     expect(extra).not.toHaveProperty('addresses');
     expect(extra).not.toHaveProperty('usualPlace');
+  });
+});
+
+describe('an order with no products, by what the customer sent (`orderByMessage`)', () => {
+  const words = { text: '10 áo đen\n5 quần' };
+  const none = { lines: [], noLines: true, message: words };
+  /** A tenant whose company takes such orders, or not. */
+  async function taking(orderByMessage = true) {
+    const w = await ordersTenant(cs);
+    const tick = (on: boolean) =>
+      putPart(w.t.client, w.t.id, 'config', {
+        name: 'Shop',
+        colour: '#2f7d6d',
+        languages: ['vi'],
+        defaultLanguage: 'vi',
+        orderByMessage: on,
+      });
+    await tick(orderByMessage);
+    return { w, tick };
+  }
+  const refusedFor = (reply: { statusCode: number; json: () => unknown }) => {
+    expect(reply.statusCode).toBe(400);
+    expect((reply.json() as { details: string }).details).toBe(NO_LINES_REFUSED);
+  };
+
+  it('is stored with no line, no total and the words, and answered again to the same press', async () => {
+    const { w } = await taking();
+    const sent = w.body(none);
+    const first = await w.office.call.send('POST', ROUTES.orders, sent);
+    expect(first.statusCode).toBe(201);
+    const stored = await w.storedOrder(sent.id);
+    expect(stored).toMatchObject({ lines: [], message: words, state: 'draft' });
+    expect(stored).not.toHaveProperty('total');
+    expect((await w.office.call.send('POST', ROUTES.orders, sent)).statusCode).toBe(201);
+    const other = await w.office.call.send('POST', ROUTES.orders, {
+      ...sent,
+      message: { text: 'khác' },
+    });
+    expect(other.statusCode).toBe(409);
+  });
+
+  it('off, `noLines` and `message` are refused, and an order that holds one is still saved', async () => {
+    const { w, tick } = await taking(false);
+    refusedFor(await w.office.call.send('POST', ROUTES.orders, w.body(none)));
+    refusedFor(await w.office.call.send('POST', ROUTES.orders, w.body({ message: words })));
+    // a company with no record of settings has not turned it on either
+    const bare = await ordersTenant(cs);
+    refusedFor(await bare.office.call.send('POST', ROUTES.orders, bare.body(none)));
+
+    await tick(true);
+    const draft = await w.made(none);
+    const plain = await w.made();
+    await tick(false);
+    const save = (id: string, version: string, over: object) =>
+      w.office.call.send('PUT', orderRoutes.one(id), { ...w.resaveBody(over), version });
+    refusedFor(await save(plain.record.id, plain.v, { lines: [], noLines: true }));
+    refusedFor(await save(plain.record.id, plain.v, { message: words }));
+    refusedFor(await save(draft.record.id, draft.v, { ...none, message: { text: 'khác' } }));
+    const kept = await save(draft.record.id, draft.v, none);
+    expect(kept.statusCode).toBe(200);
+    const taken = await save(draft.record.id, savedOrderSchema.parse(kept.json()).v, {
+      lines: [],
+      noLines: true,
+      message: null,
+    });
+    expect(taken.statusCode).toBe(200);
+    expect(await w.storedOrder(draft.record.id)).not.toHaveProperty('message');
+  });
+
+  it('the give copies the message only with no lines', async () => {
+    const { w } = await taking();
+    const bare = await w.confirmed(await w.made(none));
+    const note = (await w.requestDoc(bare.record.request!.id)).record;
+    expect(note).toMatchObject({ lines: [], message: words });
+    expect(note).not.toHaveProperty('total');
+    const typed = await w.confirmed(await w.made({ message: words }));
+    expect((await w.requestDoc(typed.record.request!.id)).record).not.toHaveProperty('message');
+    expect((await w.storedOrder(typed.record.id)).message).toEqual(words);
+  });
+
+  it('a confirmed order never loses its products, and typed lines reach the waiting note and take its message off', async () => {
+    const { w } = await taking();
+    const bare = await w.confirmed(await w.made(none));
+    const id = bare.record.id;
+    const correct = async (body: object) =>
+      w.office.call.send('PUT', orderRoutes.correct(id), {
+        version: (await w.read(DAY, id)).v,
+        ...body,
+      });
+    const noted = await correct({ lines: [], noLines: true, note: 'gọi trước' });
+    expect(noted.statusCode).toBe(200);
+    expect((await w.requestDoc(bare.record.request!.id)).record).toMatchObject({
+      lines: [],
+      message: words,
+      note: 'gọi trước',
+    });
+    const typed = await correct({ lines: [{ productId: w.ids.cement, quantity: 2 }] });
+    expect(typed.statusCode).toBe(200);
+    const note = (await w.requestDoc(bare.record.request!.id)).record;
+    expect(note.lines).toHaveLength(1);
+    expect(note).not.toHaveProperty('message');
+    expect(await w.storedOrder(id)).toMatchObject({ message: words, total: 190000 });
+    refusedFor(await correct({ lines: [], noLines: true }));
+  });
+
+  /** An order given to a driver and pressed two steps on, in a company that repacks, with its correction. */
+  async function packed(over: object) {
+    const { w } = await taking();
+    await putPart(w.t.client, w.t.id, 'config', {
+      name: 'Shop',
+      colour: '#2f7d6d',
+      languages: ['vi'],
+      defaultLanguage: 'vi',
+      orderByMessage: true,
+      repackOnCorrect: true,
+    });
+    const sent = await w.confirmed(await w.made(over));
+    const id = sent.record.id;
+    for (const status of ['accepted', 'ready']) {
+      const pressed = await w.office.call.send('POST', orderRoutes.status(id), {
+        version: (await w.read(DAY, id)).v,
+        status,
+      });
+      expect(pressed.statusCode).toBe(200);
+    }
+    const note = async () => (await w.requestDoc(sent.record.request!.id)).record;
+    const correct = async (body: object, version?: string) =>
+      w.office.call.send('PUT', orderRoutes.correct(id), {
+        version: version ?? (await w.read(DAY, id)).v,
+        ...body,
+      });
+    return { w, id, note, correct };
+  }
+
+  it('a changed message on an order with no lines reaches the waiting note and takes a packed order back, once', async () => {
+    const { w, id, note, correct } = await packed(none);
+    const version = (await w.read(DAY, id)).v;
+    const changed = { lines: [], noLines: true, message: { text: '12 áo đen' } };
+    const saved = await correct(changed, version);
+    expect(saved.statusCode).toBe(200);
+    expect(await w.storedOrder(id)).toMatchObject({ message: changed.message });
+    expect(await w.storedOrder(id)).not.toHaveProperty('status');
+    const delivery = await note();
+    expect(delivery).toMatchObject({ lines: [], message: changed.message });
+    expect(delivery.corrected?.what).toEqual({ goods: expect.any(Number) as number });
+    expect((await correct(changed, version)).statusCode).toBe(200);
+    expect(await note()).toEqual(delivery);
+    expect((await correct({ ...changed, message: words }, version)).statusCode).toBe(409);
+    expect((await correct({ ...changed, message: null })).statusCode).toBe(200);
+    expect(await note()).not.toHaveProperty('message');
+    expect(await w.storedOrder(id)).not.toHaveProperty('message');
+  });
+
+  it('with lines, a changed message alone takes no step back and never reaches the note', async () => {
+    const { w, id, note, correct } = await packed({ message: words });
+    const lines = (await w.storedOrder(id)).lines.map(({ productId, quantity }) => ({
+      productId,
+      quantity,
+    }));
+    const saved = await correct({ lines, message: { text: 'khác' } });
+    expect(saved.statusCode).toBe(200);
+    expect(await w.storedOrder(id)).toMatchObject({ message: { text: 'khác' }, status: 'ready' });
+    expect(await note()).not.toHaveProperty('message');
+    expect(await note()).not.toHaveProperty('corrected');
+  });
+
+  it('off, an order that holds one is still corrected, and takes no new words', async () => {
+    const { w, tick } = await taking();
+    const bare = await w.confirmed(await w.made(none));
+    const id = bare.record.id;
+    await tick(false);
+    const correct = async (body: object) =>
+      w.office.call.send('PUT', orderRoutes.correct(id), {
+        version: (await w.read(DAY, id)).v,
+        lines: [],
+        noLines: true,
+        ...body,
+      });
+    refusedFor(await correct({ message: { text: 'khác' } }));
+    expect((await correct({ note: 'gọi trước', message: words })).statusCode).toBe(200);
+    expect((await correct({ message: null })).statusCode).toBe(200);
+    expect(await w.storedOrder(id)).not.toHaveProperty('message');
   });
 });

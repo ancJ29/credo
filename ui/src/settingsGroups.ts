@@ -63,6 +63,9 @@ export const FIELD_WORDS = {
   owedLate: 'orderRules.owedLate',
   repackOnCorrect: 'orderRules.repackOnCorrect',
   usualPlaces: 'orderRules.usualPlaces',
+  deliverTomorrow: 'orderRules.deliverTomorrow',
+  orderByMessage: 'orderRules.orderByMessage',
+  changedMark: 'changedMark.setting',
   deliverySlip: 'slip.setting',
 } as const satisfies Record<keyof TenantConfig, string>;
 

@@ -1,9 +1,10 @@
 import { Drawer, Select } from '@mantine/core';
 import { IconFilter2 } from '@tabler/icons-react';
-import { useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { BottomSheet } from '../atoms/BottomSheet';
+import { ChoicePills } from '../atoms/ChoicePills';
 import { SearchRow } from '../atoms/SearchRow';
-import { deptColour, TYPE } from '../../design-system/tokens';
+import { TYPE } from '../../design-system/tokens';
 import classes from './FilterDrawer.module.css';
 import { useIconSizes } from '../../iconSizes';
 
@@ -182,37 +183,13 @@ function Draft({
                   onChange={(value) => setDraft({ ...draft, [key]: value })}
                 />
               ) : (
-                <div
-                  role={several === true ? 'group' : 'radiogroup'}
-                  aria-labelledby={`${id}-${key}`}
-                  className={classes.choices}
-                >
-                  {choices.map(({ value, label: text, slot }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role={several === true ? 'checkbox' : 'radio'}
-                      aria-checked={isOn(key, value)}
-                      className={
-                        isOn(key, value) ? `${classes.choice} ${classes.chosen}` : classes.choice
-                      }
-                      onClick={() => setDraft(pressed(key, value))}
-                    >
-                      {slot !== undefined && (
-                        <span
-                          className={classes.dot}
-                          style={
-                            {
-                              '--dot': deptColour(slot),
-                            } as CSSProperties
-                          }
-                          aria-hidden
-                        />
-                      )}
-                      {text}
-                    </button>
-                  ))}
-                </div>
+                <ChoicePills
+                  mode={several === true ? 'several' : 'one'}
+                  labelledBy={`${id}-${key}`}
+                  pills={choices}
+                  isOn={(value) => isOn(key, value)}
+                  onPress={(value) => setDraft(pressed(key, value))}
+                />
               )}
               {group.kind === 'range' && (
                 <div className={classes.range}>

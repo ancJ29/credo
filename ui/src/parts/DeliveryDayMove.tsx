@@ -17,7 +17,7 @@ import { WIDTHS } from '../design-system/tokens';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { useOpenedOn } from '../useOpenedOn';
-import { DayBox } from './DayBox';
+import { DayPick } from './DayPick';
 import { StepSays } from './StepSays';
 
 /**
@@ -89,7 +89,8 @@ export function useDayMove(
           others: [{ label: t('parts.cancel'), onClick: () => show(false) }],
         }}
       >
-        <DayBox
+        <DayPick
+          offer="delivery"
           label={t('orders.moveDayLabel')}
           w="100%"
           maw={WIDTHS.field}
