@@ -68,7 +68,8 @@ const HEADERS_FILE = [
 
 /**
  * Makes the folder a channel publishes from the built UI: the page told of its server and links, with
- * the body encoding on as every deployed page's is, and Netlify's two files. Answers the channel and
+ * the body encoding on as every deployed page's is, and Netlify's two files. Answers the channel, the
+ * page's script (the build's name for it, empty where the page has none) and
  * whether it can be published: it can where its line holds both a site and a server.
  */
 async function prepareScreens(args: string[]) {
@@ -81,7 +82,8 @@ async function prepareScreens(args: string[]) {
   await writeFile(index, pageWithLinks(pageWithServer(page, channel.server), { walks, docs }));
   await writeFile(join(out, '_redirects'), redirectsFile(channel.server));
   await writeFile(join(out, '_headers'), HEADERS_FILE);
-  return { channel, ready: channel.site !== null && channel.server !== null };
+  const script = /\ssrc="(\/assets\/index-[\w-]+\.js)"/.exec(page)?.[1] ?? '';
+  return { channel, script, ready: channel.site !== null && channel.server !== null };
 }
 
 /** `pnpm screens`: the folder made, and what the workflow reads next written to `outputs`. Returns the
@@ -91,8 +93,17 @@ export async function screensCommand(
   io: { out: (line: string) => void; outputs: (lines: string) => Promise<void> },
 ) {
   try {
-    const { channel, ready } = await prepareScreens(args);
-    await io.outputs(`ready=${ready}\nsite=${channel.site ?? ''}\n`);
+    const { channel, script, ready } = await prepareScreens(args);
+    await io.outputs(
+      [
+        `ready=${ready}`,
+        `site=${channel.site ?? ''}`,
+        `server=${channel.server ?? ''}`,
+        `env=${channel.env ?? ''}`,
+        `script=${script}`,
+        '',
+      ].join('\n'),
+    );
     io.out(
       ready
         ? `channel ${channel.name}: ready for the site ${channel.site}`

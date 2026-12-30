@@ -3,21 +3,25 @@ import { randomBytes } from 'node:crypto';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import type { buildBff } from '../../bff/src/server';
-import { FRONT_DOOR_HEADER, ROUTES, STACK_ENV } from '@credo/shared';
+import { FRONT_DOOR_HEADER, KINDS, ROUTES, STACK_ENV } from '@credo/shared';
 import type { readLambdaEnv } from '@credo/bff/env';
 import { screensCommand } from './screens';
 import type { ActivityTarget } from './stack';
 import {
   APP_ORIGIN,
+  formsOf,
   frontHandler,
+  inStepCommand,
   passedOn,
   planCommand,
   questionOf,
   refusalOf,
+  SERVER_CODE,
+  servedCommit,
   SERVER_HOST,
   serverEnvironment,
   SITE_HOST,
@@ -33,15 +37,47 @@ const given = (name: string) => {
   return value;
 };
 
-/** Exit 2 is git's word for no such branch; any other failure is one, never "not there". */
+/** The tip of deploy/<env> on GitHub. Exit 2 is git's word for no such branch; any other failure is
+ * one, never "not there". */
 const onGitHub = (env: string) =>
   run('git', ['ls-remote', '--exit-code', '--heads', 'origin', `refs/heads/deploy/${env}`]).then(
-    () => true,
+    ({ stdout }) => stdout.split('\t')[0],
     (error: { code?: number }) => {
-      if (error.code === 2) return false;
+      if (error.code === 2) return null;
       throw error;
     },
   );
+
+const served = (server: string) =>
+  servedCommit(
+    server,
+    (url) => fetch(url, { signal: AbortSignal.timeout(10_000) }),
+    () => new Promise((resolve) => setTimeout(resolve, 5_000)),
+  );
+
+/** This checkout's root: where `in-step`'s own side is read, whatever folder pnpm runs it from. */
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const git = async (checkout: string, ...args: string[]) =>
+  (await run('git', ['-C', checkout, ...args])).stdout.trim();
+const inStep = {
+  head: (checkout: string) => git(checkout, 'rev-parse', 'HEAD'),
+  theirs: async (checkout: string) => {
+    const kinds = (await import(pathToFileURL(resolve(checkout, 'shared/src/kinds.ts')).href)) as {
+      KINDS: typeof KINDS;
+    };
+    return formsOf(kinds.KINDS);
+  },
+  trees: async (checkout: string | null) =>
+    Object.fromEntries(
+      (await git(checkout ?? root, 'ls-tree', 'HEAD', ...SERVER_CODE))
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => {
+          const [held, path] = line.split('\t');
+          return [path, held.split(' ')[2]];
+        }),
+    ),
+};
 
 /** `server <older checkout> <port>`: the older commit's own BFF, built as its Lambda builds it, so
  * it judges callers; the listener's variables would leave the allowed addresses out. */
@@ -149,12 +185,20 @@ else if (command === 'plan') {
       if (outputs) await appendFile(outputs, lines);
     },
     onGitHub,
+    served,
+  });
+} else if (command === 'in-step') {
+  process.exitCode = await inStepCommand(args, {
+    out: console.log,
+    env: process.env.SERVER_ENV,
+    ours: formsOf(KINDS),
+    ...inStep,
   });
 } else if (command === 'run' && args.length === 3) {
   process.exitCode = await check(args[0], args[1], args[2]);
 } else {
   console.log(
-    'usage: screens-quick plan <channel> <channels> | run <built UI> <older> <red folder>',
+    'usage: screens-quick plan <channel> <channels> | in-step <older> <server commit> | run <built UI> <older> <red folder>',
   );
   process.exitCode = 2;
 }
