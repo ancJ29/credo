@@ -1,14 +1,25 @@
 import { useTranslation } from 'react-i18next';
-import { shortBuild } from '../build';
+import { builtAtOf, shortBuild } from '../build';
 import { BuildVersion } from '../components/atoms/BuildVersion';
+import { momentOf } from '../day';
+import type { Language } from '@credo/shared';
 
-/** The running version at the foot of the user's menu and of More: "Phiên bản" and the commit's first seven characters, a press copying the whole commit. */
-export function FrameVersion({ build }: { build: string }) {
-  const { t } = useTranslation();
+/** The running version at the foot of the user's menu and of More: "Phiên bản", the commit's first seven characters and, where the page says one, when it was built; a press copies the whole commit. `builtAt` is the page's own unless it is given. */
+export function FrameVersion({
+  build,
+  builtAt = builtAtOf(document),
+}: {
+  build: string;
+  builtAt?: number | null;
+}) {
+  const { t, i18n } = useTranslation();
+  const version = t('user.version', { commit: shortBuild(build) });
   return (
     <BuildVersion
       value={build}
-      label={t('user.version', { commit: shortBuild(build) })}
+      label={
+        builtAt === null ? version : `${version} · ${momentOf(builtAt, i18n.language as Language)}`
+      }
       copied={t('operator.copied')}
     />
   );

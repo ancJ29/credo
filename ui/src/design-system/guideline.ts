@@ -4467,7 +4467,7 @@ export const GUIDELINE: {
         {
           prop: 'label',
           is: 'content',
-          line: 'The words shown, in the language shown: the version and the commit’s first seven characters.',
+          line: 'The words shown, in the language shown: the version, the commit’s first seven characters and, where the page says one, when it was built.',
         },
         { prop: 'copied', is: 'content', line: 'The word said for a moment after the copy.' },
       ],
@@ -4478,6 +4478,10 @@ export const GUIDELINE: {
       ],
       states: [
         { name: 'A commit', line: 'The version with the commit’s first seven characters.' },
+        {
+          name: 'A commit and its time',
+          line: 'The same, then the time and the day it was built; the year only where it is not this one.',
+        },
         { name: 'No stamp', line: 'The version with the word dev.' },
       ],
       serves: 'A screen picks parts, never a style',
