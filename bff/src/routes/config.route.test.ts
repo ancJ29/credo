@@ -649,7 +649,6 @@ describe('A change to a group the company is not shown is refused, whoever sends
     ['usualPlaces', true],
     ['deliverTomorrow', true],
     ['orderByMessage', true],
-    ['changedMark', true],
     ['quantityPicks', [5, 10]],
   ] as const)(
     'refuses a changed %s while the section of the orders is hidden, and saves it where it is shown',
@@ -666,6 +665,18 @@ describe('A change to a group the company is not shown is refused, whoever sends
       expect(configDocSchema.parse(saved.json()).config[field]).toEqual(value);
     },
   );
+
+  it('refuses a changed changedMark while the delivery notes’ section is hidden, and saves it where it is shown', async () => {
+    const t = await hidden({ deliveries: false });
+
+    const refused = await t.save({ ...company, changedMark: true }, t.first.version);
+
+    expect(refused.statusCode).toBe(403);
+    const opened = await hidden({ deliveries: true });
+    const saved = await opened.save({ ...company, changedMark: true }, opened.first.version);
+    expect(saved.statusCode).toBe(200);
+    expect(configDocSchema.parse(saved.json()).config.changedMark).toBe(true);
+  });
 
   it('refuses a changed language while Languages is hidden, and still serves everything to read', async () => {
     const t = await hidden({ languages: false });
