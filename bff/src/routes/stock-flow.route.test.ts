@@ -290,6 +290,81 @@ describe('An order’s goods under a company’s table', () => {
   });
 });
 
+describe('An order by message in a company that sets goods aside at the confirm', () => {
+  /** A company that takes such orders, and one confirmed: nothing set aside, no change filed. */
+  async function spoken() {
+    const s = await stockTenant(DEMO_WAREHOUSE_LINE);
+    await putPart(s.w.t.client, s.w.t.id, 'config', {
+      ...startingConfig('Acme'),
+      stock: true,
+      orderByMessage: true,
+    });
+    const draft = await s.w.made({ lines: [], noLines: true, message: { text: '3 bao' } });
+    const id = draft.record.id;
+    const confirmed = await s.w.office.call.send('POST', orderRoutes.confirm(id), {
+      version: draft.v,
+    });
+    expect(confirmed.statusCode).toBe(200);
+    expect(await s.figures()).toEqual([10, 0]);
+    expect(await s.moves()).toEqual([]);
+    const press = async (route: string, body: object = {}) => {
+      const reply = await s.w.office.call.send('POST', route, {
+        version: await s.orderV(id),
+        ...body,
+      });
+      expect(reply.statusCode).toBe(200);
+    };
+    const type = async () => {
+      const reply = await s.w.office.call.send('PUT', orderRoutes.correct(id), {
+        version: await s.orderV(id),
+        lines: [{ productId: s.w.ids.cement, quantity: OWN_STOCK_QUANTITY }],
+      });
+      expect(reply.statusCode).toBe(200);
+    };
+    return { s, id, press, type };
+  }
+
+  it('order-goods#1: holds nothing until its products are typed, then sets them aside once, takes them out as they leave and keeps them out as delivered', async () => {
+    const { s, id, press, type } = await spoken();
+    expect(await s.w.storedOrder(id)).not.toHaveProperty('goods');
+    await type();
+    expect(await s.figures()).toEqual([10, 3]);
+    await press(orderRoutes.status(id), { status: 'prepared' });
+    expect(await s.figures()).toEqual([10, 3]);
+    const sent = await s.w.office.call.send(
+      'POST',
+      orderRoutes.send(id),
+      s.w.sendBody({ v: await s.orderV(id), record: { day: DAY } }, s.driver),
+    );
+    expect(sent.statusCode).toBe(200);
+    expect(await s.figures()).toEqual([10, 3]);
+    const note = (await s.w.storedOrder(id)).request!.id;
+    const left = await s.driver.call.send('POST', deliveryRoutes.status(note), {
+      version: (await s.w.requestDoc(note)).v,
+      status: 'left',
+    });
+    expect(left.statusCode).toBe(200);
+    expect(await s.figures()).toEqual([7, 0]);
+    expect((await s.deliver(note)).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([7, 0]);
+    expect(await s.moves()).toHaveLength(2);
+  });
+
+  it('order-goods#2: one stored as holding goods has its products typed, and is taken back to draft and cancelled with the figures whole', async () => {
+    const { s, id, press, type } = await spoken();
+    await s.w.alterOrder(id, { goods: 'held' });
+    await type();
+    expect(await s.figures()).toEqual([10, 3]);
+    expect((await s.moves()).at(-1)).toMatchObject({ from: 'free', to: 'held' });
+    await press(orderRoutes.reopen(id));
+    expect(await s.figures()).toEqual([10, 0]);
+    await press(orderRoutes.confirm(id));
+    expect(await s.figures()).toEqual([10, 3]);
+    await press(orderRoutes.cancel(id));
+    expect(await s.figures()).toEqual([10, 0]);
+  });
+});
+
 describe('An order’s goods while the company keeps no stock', () => {
   const setStock = async (s: Awaited<ReturnType<typeof stockTenant>>, stock: boolean) =>
     await putPart(s.w.t.client, s.w.t.id, 'config', { ...startingConfig('Acme'), stock });
