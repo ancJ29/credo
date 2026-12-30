@@ -13,6 +13,7 @@ import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { App } from '../../App';
 import { type Api, ApiError } from '../../api';
 import type { KeyValue } from '../../copies';
+import { orderPhotos } from '../../heldPhotos';
 import { DICTIONARIES } from '../../i18n';
 import type { PageProps } from '../../page';
 import { useMessagePhotos } from '../../parts/useMessagePhotos';
@@ -395,6 +396,62 @@ describe('the small ones beside them', () => {
       return Promise.resolve();
     });
     expect(result.current.photos).toHaveLength(10);
+  });
+});
+
+/** The message's hooks over a device that can be read, its photos made when the test says. */
+function making() {
+  const kv = memory();
+  const done: ((picture: string) => void)[] = [];
+  const shrink = vi.fn(() => new Promise<string>((resolve) => done.push(resolve)));
+  const page = {
+    api: {},
+    byMessage: true,
+    shrinkOrderPhoto: shrink,
+    orderPhotos: orderPhotos(kv, { company: 'c', person: 'p' }),
+  } as unknown as PageProps;
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client }, children);
+  /** Each photo asked for is made, the ones asked as it goes too, and what follows it has run. */
+  const finish = async () => {
+    for (let at = 0; at < done.length; at += 1) {
+      await act(async () => {
+        done[at]('data:image/jpeg;base64,AAAA');
+        for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
+      });
+    }
+  };
+  const message = () =>
+    renderHook(() => useOrderMessage(page, null, { noLines: true, message: '', photos: [] }), {
+      wrapper,
+    });
+  return { kv, page, shrink, wrapper, finish, message };
+}
+const theirs = (count: number) => Array.from({ length: count }, (_, n) => demoId(920 + n));
+
+describe('the ten-photo limit with a colleague’s photos', () => {
+  it('takes none beside ten of theirs and one being made, and lets that one go', async () => {
+    const { kv, shrink, finish, message } = making();
+    const { result } = message();
+    act(() => void result.current.add([png()]));
+    act(() => result.current.follow(theirs(10)));
+    await act(() => result.current.add([png(), png(), png()]));
+    expect(shrink).toHaveBeenCalledOnce();
+    await finish();
+    expect(result.current.photos).toEqual(theirs(10));
+    expect(result.current.making).toBe(0);
+    expect(photoKeys(kv)).toEqual([]);
+  });
+
+  it('keeps of two being made the one that still fits', async () => {
+    const { kv, finish, message } = making();
+    const { result } = message();
+    act(() => void result.current.add([png(), png()]));
+    act(() => result.current.follow(theirs(9)));
+    await finish();
+    expect(result.current.photos).toHaveLength(10);
+    expect(photoKeys(kv)).toHaveLength(1);
   });
 });
 

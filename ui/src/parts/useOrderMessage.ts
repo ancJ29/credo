@@ -40,7 +40,7 @@ export function useOrderMessage(
 
   /** Pictures taken, chosen, pasted or dropped: each made small and kept on the device, up to the limit. */
   const add = async (files: readonly File[]) => {
-    const taken = files.slice(0, MESSAGE_PHOTOS_MAX - count.current);
+    const taken = files.slice(0, Math.max(0, MESSAGE_PHOTOS_MAX - count.current));
     if (taken.length === 0) return;
     setUnusable(false);
     count.current += taken.length;
@@ -52,7 +52,13 @@ export function useOrderMessage(
         const picture = await shrinkOf(page)(file);
         const id = newId();
         await photoStoreOf(page).put(id, picture);
-        setPhotos((held) => [...held, id]);
+        // a colleague's photos may have filled the box meanwhile
+        if (count.current - inMaking.current < MESSAGE_PHOTOS_MAX) {
+          setPhotos((held) => [...held, id]);
+        } else {
+          count.current -= 1;
+          void photoStoreOf(page).remove(id);
+        }
       } catch {
         count.current -= 1;
         setUnusable(true);
