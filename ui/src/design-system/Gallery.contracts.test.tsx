@@ -296,6 +296,7 @@ describe('Gallery', () => {
       'StepSheet',
       'StockChoices',
       'RecordOwn',
+      'OrderMessage',
       'ProductStock',
       'MadeDays',
       'The list page',
@@ -1602,6 +1603,34 @@ describe('Gallery', () => {
     const was = box.checked;
     await user.click(box);
     expect(box.checked).toBe(!was);
+  });
+
+  it('the choice pills and the day pills answer a press in their plates, as a screen’s would', async () => {
+    const { dayOther } = DICTIONARIES.vi.fields;
+    /** Presses the pill of another day: whether it is on, before and after. */
+    const press = async (plate: ReturnType<typeof framed>) => {
+      const other = () => plate.getByText(dayOther).closest('button')!;
+      const on = () => other().getAttribute('aria-checked') ?? other().getAttribute('aria-pressed');
+      const was = on();
+      await user.click(other());
+      return [was, on()];
+    };
+
+    open(`${BASE}/atoms/choice-pills`);
+    const several = () => within(part().getByRole('figure', { name: 'Several at once' }));
+    for (const name of ['One of a group', 'Several at once', 'Presses']) {
+      const plate = within(part().getByRole('figure', { name }));
+      expect(await press(plate)).toEqual(['false', 'true']);
+    }
+    // several at once: the same pill pressed again is taken off
+    expect(await press(several())).toEqual(['true', 'false']);
+    cleanup();
+
+    open(`${BASE}/molecules/day-pills`);
+    for (const name of ['A near day', 'No day', 'Refused']) {
+      const plate = framed(`${name}, on a phone, at the phone’s width`, 'phone');
+      expect(await press(plate)).toEqual(['false', 'true']);
+    }
   });
 
   describe('the search box over the side list', () => {

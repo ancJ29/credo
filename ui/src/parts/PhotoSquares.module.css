@@ -1,0 +1,78 @@
+/* The photos of what a customer sent: squares, two or three a row, four from 768. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: var(--credo-px-10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.square {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--credo-px-4);
+  border: var(--credo-px-1) solid var(--credo-border);
+  border-radius: var(--credo-px-10);
+  overflow: hidden;
+  background: transparent;
+  color: var(--credo-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  text-align: center;
+}
+
+/* The mark of a picture that could not be read. */
+.unread {
+  color: var(--credo-text-muted);
+}
+
+button.face {
+  cursor: pointer;
+}
+
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--credo-px-6);
+}
+
+/* A hit area of 44 around the small mark. */
+.remove {
+  position: absolute;
+  top: calc(-1 * var(--credo-px-8));
+  right: calc(-1 * var(--credo-px-8));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--credo-px-28);
+  height: var(--credo-px-28);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--credo-day-deep);
+  color: var(--credo-day-white);
+  cursor: pointer;
+}
+
+.remove::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--credo-px-8));
+}
+
+/* A photo opened: as wide as its window, scrolled down, never fitted into its height. */
+.full {
+  display: block;
+  width: 100%;
+  height: auto;
+}

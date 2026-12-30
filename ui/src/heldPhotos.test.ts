@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { KeyValue } from './copies';
-import { type Held, HELD_MS, heldPhotos, sweepHeld } from './heldPhotos';
+import {
+  type Held,
+  HELD_MS,
+  heldPhotos,
+  memoryKeyValue,
+  ORDER_HELD_MS,
+  orderPhotos,
+  sweepHeld,
+} from './heldPhotos';
 
 const NOW = 1_800_000_000_000;
 const lan = { company: 'demo', person: 'lan' };
@@ -88,5 +96,36 @@ describe('the photos held on the device', () => {
     await sweepHeld(kv, NOW);
     expect(await store.read('d1')).toEqual([]);
     expect(await store.deliveries()).toEqual([]);
+  });
+});
+
+describe('the photos of orders held on the device', () => {
+  it('keeps a picture by its id until it is removed, and another person reads none', async () => {
+    const kv = memoryKeyValue();
+    const mine = orderPhotos(kv, lan, () => NOW);
+    const hers = orderPhotos(kv, { company: 'demo', person: 'mai' }, () => NOW);
+    await mine.put('a', 'data:a');
+    await mine.put('b', 'data:b');
+    expect(await mine.read(['a', 'b', 'c'])).toEqual({ a: 'data:a', b: 'data:b' });
+    expect(await hers.read(['a'])).toEqual({});
+    await mine.remove('a');
+    expect(await mine.read(['a', 'b'])).toEqual({ b: 'data:b' });
+    await hers.put('c', 'data:c');
+    await mine.forget();
+    expect(await kv.keys()).toHaveLength(1);
+  });
+
+  it('lets one go after three days, and drops what does not read', async () => {
+    const kv = memoryKeyValue();
+    await orderPhotos(kv, lan, () => NOW).put('a', 'data:a');
+    await orderPhotos(kv, lan, () => NOW + 1000).put('b', 'data:b');
+    await kv.set('held-order|demo|lan|bad', 'not json');
+    await kv.set('held-order|demo|lan|odd', '{}');
+    const later = NOW + ORDER_HELD_MS;
+    expect(await orderPhotos(kv, lan, () => later).read(['a', 'b', 'bad', 'odd'])).toEqual({
+      b: 'data:b',
+    });
+    await sweepHeld(kv, later);
+    expect(await kv.keys()).toEqual(['held-order|demo|lan|b']);
   });
 });

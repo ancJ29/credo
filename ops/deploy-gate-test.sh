@@ -28,10 +28,12 @@ trap 'exit 129' HUP
 
 SHA=0123456789abcdef0123456789abcdef01234567
 OTHER=89abcdef0123456789abcdef0123456789abcdef
+PARENT=fedcba9876543210fedcba9876543210fedcba98
 mkdir -p "$T/bin"
-# The stand-in answers from $FAKE: compare (the file compare.json), ci's runs (runs.<n>.json for the nth call, else
-# runs.json); a missing file is GitHub not answering, and so is a call while fail.compare or fail.runs holds a count of
-# failures still to come. It takes exactly the two requests the gate makes.
+# The stand-in answers from $FAKE: compare (the file compare.json), the commit (commit.json), ci's runs of it
+# (runs.<n>.json for the nth call, else runs.json) and of its parent (parent.json); a missing file is GitHub not
+# answering, and so is a call while fail.compare or fail.runs holds a count of failures still to come. It takes exactly
+# the four requests the gate makes.
 cat >"$T/bin/gh" <<'STANDIN'
 #!/bin/bash
 echo "gh $*" >>"$FAKE/calls"
@@ -46,6 +48,12 @@ case $2 in
   "repos/owner/name/compare/main...$FAKE_SHA")
     ! failing "$FAKE/fail.compare" || exit 1
     cat "$FAKE/compare.json" 2>/dev/null || exit 1
+    ;;
+  "repos/owner/name/commits/$FAKE_SHA")
+    cat "$FAKE/commit.json" 2>/dev/null || exit 1
+    ;;
+  "repos/owner/name/actions/workflows/ci.yml/runs?head_sha=$FAKE_PARENT&per_page=100")
+    cat "$FAKE/parent.json" 2>/dev/null || exit 1
     ;;
   "repos/owner/name/actions/workflows/ci.yml/runs?head_sha=$FAKE_SHA&per_page=100")
     ! failing "$FAKE/fail.runs" || exit 1
@@ -68,12 +76,32 @@ runs() {
   printf '{"total_count":%s,"workflow_runs":[%s]}' "$#" "$list"
 }
 GREEN=$(runs push:completed:success)
-# fresh: main holds the commit and ci is green
+# commit <parents> <filename:status>…: the commit's answer, its first parent PARENT
+commit() {
+  local n=$1 f name status parents="{\"sha\":\"$PARENT\"}" files=''
+  shift
+  [ "$n" = 1 ] || parents="$parents,{\"sha\":\"$OTHER\"}"
+  for f in "$@"; do
+    IFS=: read -r name status <<<"$f"
+    files="$files${files:+,}{\"filename\":\"$name\",\"status\":\"$status\"}"
+  done
+  printf '{"parents":[%s],"files":[%s]}' "$parents" "$files"
+}
+LIST=walk/pictures.sha256:modified
+# fresh: main holds the commit, which changes code, and ci is green
 fresh() {
   rm -rf "$T/fake"
   mkdir -p "$T/fake"
   echo '{"status":"behind"}' >"$T/fake/compare.json"
   printf '%s' "$GREEN" >"$T/fake/runs.json"
+  commit 1 ops/lib.sh:modified >"$T/fake/commit.json"
+}
+# pictures: the commit is the pictures' list alone, its own ci running and its parent's green
+pictures() {
+  fresh
+  commit 1 "$LIST" >"$T/fake/commit.json"
+  runs push:in_progress: >"$T/fake/runs.json"
+  runs "push:completed:success:$PARENT" >"$T/fake/parent.json"
 }
 # gate <ref> [VAR=value…]: the gate of $GATE_OPS on the stand-in; RC, OUT and GOT (what it gave the workflow)
 GATE_OPS=$OPS_DIR
@@ -83,7 +111,7 @@ gate() {
   : >"$T/output"
   rm -f "$T/fake/n" "$T/fake/calls"
   RC=0
-  OUT=$(env PATH="$T/bin:$PATH" FAKE="$T/fake" FAKE_SHA="$SHA" GITHUB_REF="$ref" GITHUB_SHA="$SHA" GITHUB_REPOSITORY=owner/name \
+  OUT=$(env PATH="$T/bin:$PATH" FAKE="$T/fake" FAKE_SHA="$SHA" FAKE_PARENT="$PARENT" GITHUB_REF="$ref" GITHUB_SHA="$SHA" GITHUB_REPOSITORY=owner/name \
     GITHUB_OUTPUT="$T/output" DEPLOY_GATE_TICK=0 "$@" bash "$GATE_OPS/deploy-gate.sh" 2>&1) || RC=$?
   GOT=$(tr '\n' ' ' <"$T/output" | sed 's/ $//')
 }
@@ -192,6 +220,51 @@ echo '{"message":"Not Found"}' >"$T/fake/runs.json"
 refused "an unread answer refuses at once" "could not be read" "$REF"
 check "  asked once" 1 "$(grep -c 'actions/workflows' "$T/fake/calls")"
 
+echo "== the pictures' list alone: the parent's green passes"
+pictures
+passed "the parent green and the commit's own ci running passes" "$RIDGE" "$REF" DEPLOY_GATE_LIMIT_S=0
+check "  after a line that says whose green it is" 1 "$(grep -cxF "ok   ci is green on $PARENT, and $SHA differs from it by walk/pictures.sha256 alone; its own ci goes on beside the deploy" <<<"$OUT")"
+runs >"$T/fake/runs.json"
+passed "  the same with none listed yet" "$RIDGE" "$REF" DEPLOY_GATE_NONE_S=0 DEPLOY_GATE_LIMIT_S=0
+pictures
+printf '%s' "$GREEN" >"$T/fake/runs.json"
+passed "the commit's own green passes" "$RIDGE" "$REF"
+check "  said as its own, the parent not asked" "1 0" "$(grep -cxF "ok   ci is green on $SHA" <<<"$OUT") $(grep -c "head_sha=$PARENT" "$T/fake/calls")"
+pictures
+runs push:completed:failure >"$T/fake/runs.json"
+refused "the commit's own ci red beside a green parent is refused" "ci is red" "$REF"
+# waits <name>: the commit's own ci running, the gate does not take the parent's word and runs to its limit
+waits() { refused "$1" "ci is not green on" "$REF" DEPLOY_GATE_LIMIT_S=0; }
+pictures
+runs "push:completed:failure:$PARENT" >"$T/fake/parent.json"
+waits "a red parent is waited past"
+runs "push:in_progress::$PARENT" >"$T/fake/parent.json"
+waits "a running parent is waited past"
+runs "pull_request:completed:success:$PARENT" >"$T/fake/parent.json"
+waits "a parent green from a pull request alone is not counted"
+runs push:completed:success >"$T/fake/parent.json"
+waits "a green of another commit in the parent's answer is not counted"
+rm "$T/fake/parent.json"
+waits "the parent's runs unanswered leave the wait"
+pictures
+commit 2 "$LIST" >"$T/fake/commit.json"
+waits "two parents wait"
+commit 1 "$LIST" ops/lib.sh:modified >"$T/fake/commit.json"
+waits "a second file waits"
+commit 1 ops/lib.sh:modified >"$T/fake/commit.json"
+waits "another file waits"
+for st in renamed removed; do
+  commit 1 "walk/pictures.sha256:$st" >"$T/fake/commit.json"
+  waits "the list $st waits"
+done
+echo '{"message":"Not Found"}' >"$T/fake/commit.json"
+waits "an answer with no parents and no files waits"
+echo 'not json' >"$T/fake/commit.json"
+waits "an answer that is not JSON waits"
+rm "$T/fake/commit.json"
+waits "the commit's answer unread waits"
+check "  after one line that says its own ci alone counts" 1 "$(grep -c '^note: .*its own ci alone counts$' <<<"$OUT")"
+
 echo "== each refusal is the work of its line: without it, on a copy, the case goes through"
 # without <text of the one line> <file of ops/> [<what stands there>]: a copy of the gate with that line gone, as GATE_OPS
 without() {
@@ -250,6 +323,26 @@ fresh
     gate "$REF"
     check "  and with no retry at all two failures of it refuse" "1 none" "$RC ${GOT:-none}"
   done
+  # the parent's green: each condition's line gone, what it held back goes through
+  only() { # <name> <text of the line> [<what stands there>]: the fixture is already laid
+    without "$2" deploy-gate.sh "${3:-    | .}"
+    passed "$1" "$RIDGE" "$REF" DEPLOY_GATE_LIMIT_S=0
+  }
+  pictures
+  commit 2 "$LIST" >"$T/fake/commit.json"
+  only "one parent" 'select((.parents | length) == 1)'
+  commit 1 "$LIST" ops/lib.sh:modified >"$T/fake/commit.json"
+  only "one file" 'select((.files | length) == 1)'
+  commit 1 ops/lib.sh:modified >"$T/fake/commit.json"
+  only "that file the pictures' list" 'select(.files[0].filename =='
+  commit 1 walk/pictures.sha256:renamed >"$T/fake/commit.json"
+  only "modified" 'select(.files[0].status =='
+  pictures
+  runs "push:in_progress::$PARENT" >"$T/fake/parent.json"
+  only "the parent's green" '[ "$(runs_say "$runs" "$parent")" = green ]; then' '    true; then'
+  pictures
+  runs push:completed:failure >"$T/fake/runs.json"
+  only "the commit's own red before the parent's green" 'red) die "ci is red' '    red) ;;'
 }
 GATE_OPS=$OPS_DIR
 

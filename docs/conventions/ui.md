@@ -145,8 +145,8 @@ told it is not supported; no design is made for it.
 A page made only for a computer (the import) shows a short note and the way back on the other two, and a page made only for a phone (the driver's delivery; a route marked as a phone's alone in `ui/src/nav.ts`) says on a computer that its address is a phone's, with the way back; a tablet draws it (`ui/src/frame/ViewOnly.tsx`; 2026-12-26). A computer is offered no way to the driver's page: a press that only leads there is not drawn, and a row's words stay, no link (2026-12-28).
 **A day is never typed on a phone** (the human, 2026-12-28: "plz help me fix the date selector on mobile, don't display
 keyboard, just datetime selector"; "for date-range selector, select 2 times"; "switch between mobile and PC inside the
-component so that we consumer can use only one component for both UI"). `DayBox` and `DaysBox` are the app's only date
-boxes: a screen uses them and never asks the width for a date (section 4.5).
+component so that we consumer can use only one component for both UI"). `DayBox`, `DayPick` and `DaysBox` are the app's only
+date parts: a screen uses them and never asks the width for a date (section 4.5).
 
 **A choice is never typed on a phone, and no keyboard opens by itself** (the human, 2026-12-28: "for select box on mobile
 can we have a wrapper too"; "on mobile, I think it's more user-friendly to use drawer as selector"; "in case we allow to
@@ -420,6 +420,8 @@ From the top:
 6. **The danger zone** (`DangerZone`), last: its title is "Khu vực nguy hiểm"; from 768 a card with each act in red with its
    words (today a pink box with icon-only acts, held for the partners; the drift list); on a phone the register's last row in red, folding. A cancel on a phone is that red row at the page's end, asked once in
    a sheet (2026-12-07). A step with boxes to fill is a full-screen dialog from a quick act.
+   **A phone's last red press is never half under the dock:** what stands above it fills at least the first view, so the page opens
+   with nothing covered and the press stands whole above the dock at the end (`data-last-press`, held by `PageShell`, 2026-12-30).
 
 **The customer's card** (`CustomerCard` in `ui/src/parts/DeliveryNote.tsx`) is the one look of the customer a record goes to: on
 an order, on a delivery note and on the driver's delivery (question 3 of 1.1). It holds the circle of letters, the name (bold, a
@@ -578,6 +580,18 @@ the words the box shows.
   day: a value no allowed day holds is paler, and the other wheels move to hold the one chosen. An empty birth date opens
   thirty years back. A range is two steps, "Từ ngày" with "Tiếp" (the given presets above the wheels), then "Đến ngày" with
   "Xong" and "Quay lại". From 768 the boxes are typed and picked on the calendar.
+- **A day of an order and of its delivery is pills on a phone** (`DayPick`, `ui/src/parts/DayPick.tsx`; 2026-12-30: "for
+  order date, delivery date, plz refactor it like this sample"): the label with the day and its weekday at the line's end,
+  under it "Hôm nay", "Hôm qua", "Ngày khác" for the order's day and "Ngày mai", "Hôm nay", "Ngày khác" for a delivery's,
+  the chosen one filled; a day the bounds refuse has no pill. "Ngày khác" opens the wheels; a day that may be empty is
+  emptied by the filled pill again, or by "Xóa ngày" in the wheels. It stands on a new order, a draft, the give's window
+  and the window that moves a note's day. The box above stays for every other day (a payment's, a person's, a company's own
+  field), for a list's range, and from 768.
+- **On a phone an order's quantity, its ready numbers and "Thêm" are drawn only once a product is chosen**
+  (2026-12-30).
+- **A new order's last step says what was typed and the step does not show** (2026-12-30): the customer, the order's day,
+  the planned day where given, the urgent mark where on, and the products as the save sends them, with their pieces where
+  all are of one unit.
 - **The pin's window says how sure the lookup is** (2026-12-28), and what it found stands in grey under the address, in the
   map's own words. The house number found: "Kéo bản đồ để ghim đúng cửa.", "Xong" open. The street alone, or several doors
   far apart: "Chỉ tìm thấy đường, chưa thấy số nhà. Kéo bản đồ đến đúng cửa.". Nothing: the map opens near the area written.
@@ -593,7 +607,7 @@ the words the box shows.
   of one's own (a field of kind words) are typed. From 768 the boxes are Mantine's.
 - **The label sits above its box,** dark and semibold; a hint sits under the box only where it is a must (rule 4). An error stands
   under its box with an icon, in red, and replaces nothing; it goes as soon as the box is typed in. A box on a computer's settings page is the width of what it holds, never page wide; a phone's forms are full width. A switch has its
-  sentence beside it. An input's text is large enough that a phone does not zoom the page on focus.
+  sentence beside it; one at its row's end, its words before it, wears a box's label's weight (2026-12-30). An input's text is large enough that a phone does not zoom the page on focus.
 - **The save bar** (`ui/src/components/organisms/SaveBar.tsx`) appears at the first change and stays at the foot, above a phone's
   bar: "N thay đổi chưa lưu", "Hoàn tác", "Lưu thay đổi". No page explains it in advance. A computer's bar starts at the side
   menu's edge, its buttons at the end. A settings page gives a number only where each change is one box or one tick (a
@@ -606,6 +620,9 @@ the words the box shows.
   foot is an exception: it stays at the screen's foot at every width, since a long day's end is out of view, and on a phone
   "Lưu" and "Hoàn tác" share one row (`PageFoot`, `pinned` and `oneRow`).
   A window's foot stays in view at every width while its form scrolls.
+- **A form is closed while its photos are being sent** (2026-12-30): from the press until the save ends, where it has photos to
+  send, every box, picker, ✕ and paste is off, so nothing typed is dropped; a send that fails opens it with all of it. A save
+  with no photo to send leaves it open.
 - **A form says its own refusals under its boxes**; the browser's own bubble is never shown (`noValidate`).
 - **A code is a box like the name** (2026-12-15): whoever may edit may change it in the same save; a code already taken is said at
   its box with whose it is.
@@ -702,6 +719,11 @@ An empty tab, day or range is a centred state too. A list read by weeks says sin
 thấy từ {{day}}."). A save that fails or is refused is said where the person can see it: the
 message is brought into view, on a page as in a window. A message that tells a person to copy or pick something shows that thing.
 
+**A photo's square says one of four things** (2026-12-30): being made small ("Đang xử lý ảnh"); its address being read
+("Đang tải ảnh"); not read, a grey picture mark, with "Không tải được ảnh." and "Thử lại" once under the squares; not arrived
+("Ảnh chưa gửi xong"), only where the addresses were read, and under them the way on where neither the server nor this
+device has it.
+
 **How fresh the data is.** A list people open all day (staff, customers, products) is kept on the device: it is drawn at once
 with a quiet check beside it, the rows change in place, and nothing refreshes under a person's hands while editing. **For a new
 feature decide one thing:** a list the size of a company's staff, read all day, is kept and checked; one that grows without end
@@ -767,6 +789,11 @@ note, a held photo's too. A row that wraps never starts its next line with the d
   ảnh" is pressed. A delivered note takes its driver's photos the same way until that day is closed for them, its press quiet
   beside the back square (nothing is left to do, so no filled press); once closed it offers none and its foot is the way back
   to the list. The office reads them all in the note's tab "Ảnh", on a note it marked delivered too.
+- **A note changed since its driver last opened it says "Vừa đổi"** (2026-12-30), where the company marks it: on the list and
+  the home beside its other marks; on the note's page, and its quick view from 768, beside the day where the day changed and
+  beside the goods where they did (lines, or what the customer sent where there are none). It is a mark in an information's
+  blue, no sentence and no press. Opening the note is seeing it, on that device alone; the mark stays until the page or view
+  is left. A waiting note alone, never once the driver has set off, and never on an office screen.
 - **No photo is lost** (2026-12-26). A photo is kept on the device, for this company and person, until it is sent or removed
   (a sign-out and seven days let it go). A held photo is counted with the ones already sent. A report that did not go is
   said as not reported, before anything about its photos. One not sent on a note that no longer waits stays in view over the foot, "Chưa gửi
@@ -873,6 +900,9 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | Codes' format (prefix and digits per kind of record)                                                                                                 | how a code reads, in the settings and on every screen                                                                                                                            | `ui/src/parts/DocumentSetupPage.tsx`                                  |
 | The shop's place (`shopPlace`) and the sorting right                                                                                                 | "Xếp thứ tự giao" and the right's tick; with no place, no automatic order                                                                                                        | `ui/src/pages/client/DeliverySortPage.tsx`                            |
 | Order rules (`owedLate`, `repackOnCorrect`, `usualPlaces`), each off                                                                                 | late with no driver; a correction goes back to the first step; a customer's usual delivery address                                                                               | `ui/src/parts/OrderRulesSettings.tsx`                                 |
+| A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
+| Orders with no products (`orderByMessage`), off (2026-12-30)                                                                                          | the switch "Không nhập sản phẩm" at the top of the products' step, the box of what the customer sent, and that content wherever the products are read; an order that holds one is read with the setting off too | `ui/src/parts/OrderMessage.tsx`                                       |
+| A mark on a changed note (`changedMark`), off (2026-12-30) | the driver's "Vừa đổi" on their list and home, and on the note beside the day or the goods that changed | `ui/src/useChanged.ts` |
 | Ready quantities (`quantityPicks`), none saved                                                                                                       | the presses under the line in hand                                                                                                                                               | `ui/src/parts/QuantityBox.tsx`                                        |
 | A product's own field picked on the order (`pickedOnOrder`)                                                                                          | the grid of boxes and the line's picks, on the order, the note and the give                                                                                                      | `ui/src/parts/PickGrid.tsx`                                           |
 | Changing a note's driver (`changeDriver`), off                                                                                                       | the driver's pencil and the day's press on a driver's card                                                                                                                       | `ui/src/pages/client/DeliveryPage.tsx`                                |

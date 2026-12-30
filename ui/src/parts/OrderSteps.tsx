@@ -404,11 +404,14 @@ export function OrderStatusRow({
         </div>
       );
     return (
-      <Stack gap={8} mt="md" align="stretch">
-        {press}
-        {said}
-        {cancelling}
-      </Stack>
+      // a phone's last red press: the page's shell keeps it off the dock (`PageShell.module.css`)
+      <div data-last-press>
+        <Stack gap={8} mt="md" align="stretch">
+          {press}
+          {said}
+          {cancelling}
+        </Stack>
+      </div>
     );
   }
   // From 768 a closed window still draws an element of no size, which would take a gap of the acts' row: the windows stand
@@ -429,7 +432,8 @@ export function OrderStatusRow({
           busy={steps.sending.busy}
           outcome={steps.sending.outcome}
           choice={choice}
-          rest={rest}
+          // an order with no products is given whole: there is no line to take a part of
+          rest={rest.length > 0 ? rest : undefined}
           customer={order.customer}
           onSend={send(doc)}
           onTheirs={(current) => {

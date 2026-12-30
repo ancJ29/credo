@@ -53,6 +53,9 @@ import {
   freeOf,
   withToCollect,
   pricesOn,
+  messagedAs,
+  NO_LINES_REFUSED,
+  ordersByMessage,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -66,10 +69,12 @@ import { readDocumentSetup } from '../records/document-setup';
 import { driverOf } from '../records/drivers';
 import { readListSetup } from '../records/list-setup';
 import { readSettingOn } from '../records/config';
+import { readSettings } from '../records/settings';
 import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
+import { mustHaveArrived } from '../records/order-photos';
 import { ordersOf } from '../records/orders';
 import type { TenantStorage } from '../records/records';
 import {
@@ -148,6 +153,27 @@ async function priced(
   if (isWalkIn(customer)) return { customer, lines: lines.lines, total: lines.total };
   const { addresses: _book, usualPlace: _usual, ...extra } = customer.extra;
   return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
+}
+
+/** A save that asks for an order with no products, or sends the customer's message, is a 400 while the company has not
+ * turned that on: but what the order `held` already holds is saved again or less of it, and a message may always be
+ * taken off. No settings are read for a save that asks neither. */
+export async function mustTakeMessage(
+  storage: TenantStorage,
+  body: Pick<z.infer<typeof saveOrderRequestSchema>, 'noLines' | 'message'>,
+  held?: Order,
+) {
+  const asksNone = body.noLines === true && !(held && held.lines.length === 0);
+  const asksWords =
+    !!body.message &&
+    ((body.message.text !== undefined && body.message.text !== held?.message?.text) ||
+      (body.message.photos ?? []).some((id) => !held?.message?.photos?.includes(id)));
+  if (!asksNone && !asksWords) return;
+  // Off unless ticked, so no record of settings is off too.
+  const config = (await readSettings(storage))?.part('config')?.record;
+  if (!config || !ordersByMessage(config)) {
+    throw new HttpError(400, 'Bad request', { details: NO_LINES_REFUSED });
+  }
 }
 
 /** A draft's customer and each product of its lines are still in the lists, else a 400 that names the first one gone. */
@@ -239,6 +265,8 @@ export function registerOrderRoutes(
       mustBeToday(id, dateNow());
       mustBeOrderable(day, body.orderedOn);
       mustBePlannable(day, body.orderedOn ?? day, body.deliverOn);
+      await mustTakeMessage(storage, body);
+      const madeBy = body.message?.photos ? whoOf(request).employeeId : null;
       const { customer, lines, total } = await priced(storage, body);
       // The order it is copied from is one of this company's, else a bad link; its number is kept beside its id as a memo.
       const original = body.copiedFrom
@@ -270,6 +298,8 @@ export function registerOrderRoutes(
             madeAt: now(),
             extra: body.extra,
             ...(body.note ? { note: body.note } : {}),
+            ...(body.message ? { message: body.message } : {}),
+            ...(madeBy ? { madeBy } : {}),
             ...(body.urgent ? { urgent: true as const } : {}),
             ...(original ? { copiedFrom: { id: original.id, number: original.number } } : {}),
           },
@@ -302,12 +332,16 @@ export function registerOrderRoutes(
         body.orderedOn ?? orderDayOf(held.record),
         body.deliverOn ?? held.record.deliverOn,
       );
+      await mustTakeMessage(request.storage, body, held.record);
       const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
       const saved = await change(request, listOf('orders', id), (list) => {
         mustBeDraft(mustFind(list, id));
         return saveOver(list, id, body.version, (found) =>
           datedAs(
-            notedAs({ ...found, customer, lines, total, extra: body.extra }, body.note),
+            messagedAs(
+              notedAs({ ...found, customer, lines, total, extra: body.extra }, body.note),
+              body.message,
+            ),
             body,
           ),
         );
@@ -332,6 +366,7 @@ export function registerOrderRoutes(
     if (held.v === version || !confirmedAlone(order)) {
       if (held.v !== version || order.state !== 'draft') throw conflict(held);
       await mustStillHold(storage, order);
+      await mustHaveArrived(storage, order);
     }
     const asked = passing(held.v === version ? order : undefined);
     return pressOrder(
@@ -465,6 +500,8 @@ export function registerOrderRoutes(
           ...(order.total === undefined ? {} : { total: totalOf(given)! }),
           madeAt: now(),
           ...(order.note === undefined ? {} : { note: order.note }),
+          // with lines the driver has the goods already: the customer's words go no further than they must
+          ...(given.length > 0 || !order.message ? {} : { message: order.message }),
           ...(body.driverNote === undefined ? {} : { driverNote: body.driverNote }),
           extra: body.extra ?? {},
         };

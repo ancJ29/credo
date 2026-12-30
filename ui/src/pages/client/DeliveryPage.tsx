@@ -7,6 +7,7 @@ import {
   type Language,
   madeOn,
 } from '@credo/shared';
+import { MessagePhotos } from '../../parts/MessagePhotos';
 import { Stack } from '@mantine/core';
 import { IconCopy, IconPhone, IconPrinter } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -50,6 +51,7 @@ import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver, opensToDeliver } from '../../parts/OpenToDeliver';
 import { CancelAsk, deliveryReasons, LinesTable } from '../../parts/OrderParts';
+import { OrderMessage } from '../../parts/OrderMessage';
 import { OrderHistory } from '../../parts/OrderHistory';
 import { ProofList, ProofPhotos } from '../../parts/ProofPhotos';
 import { StepSays } from '../../parts/StepSays';
@@ -258,24 +260,33 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       value: 'lines',
       label: t('orders.lines'),
       // from 768 the goods are the order's table
-      panel: phone ? (
-        <NoteLines
-          request={one}
-          codes={codes}
-          prices={prices}
-          totalShown={collects}
-          user={page.user}
-        />
-      ) : (
-        <LinesTable
-          lines={one.lines}
-          total={one.total}
-          codes={codes}
-          prices={prices}
-          totalShown={collects}
-          productTo={(productId) => productPathFor(page.user, productId)}
-          unitUnder={!wide}
-        />
+      panel: (
+        <OrderMessage
+          ruledAbove={!phone && collects && one.total !== undefined}
+          count={one.lines.length}
+          message={one.message}
+          photos={<MessagePhotos page={page} of={{ note: one.id }} ids={one.message?.photos} />}
+        >
+          {phone ? (
+            <NoteLines
+              request={one}
+              codes={codes}
+              prices={prices}
+              totalShown={collects}
+              user={page.user}
+            />
+          ) : (
+            <LinesTable
+              lines={one.lines}
+              total={one.total}
+              codes={codes}
+              prices={prices}
+              totalShown={collects}
+              productTo={(productId) => productPathFor(page.user, productId)}
+              unitUnder={!wide}
+            />
+          )}
+        </OrderMessage>
       ),
     };
     const photos: PageTab[] =
@@ -402,7 +413,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           <OpenToDeliver page={page} request={one} />
           {says}
           {tabbed}
-          {cancelPress}
+          {/* the page's last red press: its shell keeps it off the dock */}
+          {cancelPress && <div data-last-press>{cancelPress}</div>}
           {cancelAsk}
         </Stack>
       );

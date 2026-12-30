@@ -433,6 +433,9 @@ async function up(io: LocalIo, flags: string[]) {
     return 2;
   }
   if (!(await takeLock(io))) return 2;
+  // The local copy has no commit stamped into it: its screens say when they were built, and each
+  // watched rebuild anew (`ui/builtAt.ts`).
+  io.env['CREDO_BUILD_TIME'] = 'on';
   const release = () => releaseLock(io.paths.lock);
   const forget = io.beforeSignalEnds(release);
   let result: number | { watch: string };

@@ -158,6 +158,7 @@ export function sceneParts({
     now: () => SCENE_NOW,
     /** What makes a delivery's photo small: the file itself, as chosen. */
     shrink: asChosen,
+    shrinkOrderPhoto: asChosen as (file: File) => Promise<string>,
     /** The camera is a still picture of the data set's: it opens at once and gives the same frame each time. */
     camera: standInCamera,
     /** The place is a fixed point, read at once. */

@@ -133,6 +133,12 @@ export const orderRoutes = {
   receivedBack: (id: string) => `${ROUTES.orders}/${id}/received-back`,
   /** A customer's return of a fulfilled order. */
   return: (id: string) => `${ROUTES.orders}/${id}/return`,
+  /** Asking where one photo of the order's message may be sent. */
+  photoAddress: (id: string) => `${ROUTES.orders}/${id}/photo-address`,
+  /** Saying that an asked photo's picture arrived. */
+  photoSent: (id: string) => `${ROUTES.orders}/${id}/photo-sent`,
+  /** The addresses the order's photos are read from. */
+  photos: (id: string) => `${ROUTES.orders}/${id}/photos`,
   /** Who acted on the order, and when: names only. */
   history: (id: string) => `${ROUTES.orders}/${id}/history`,
 };
@@ -163,6 +169,8 @@ export const deliveryRoutes = {
   photoAddress: (id: string) => `${ROUTES.deliveries}/${id}/photo-address`,
   /** Saying that an asked photo's picture arrived. */
   photoSent: (id: string) => `${ROUTES.deliveries}/${id}/photo-sent`,
+  /** The addresses the photos of the note's message are read from. */
+  messagePhotos: (id: string) => `${ROUTES.deliveries}/${id}/message-photos`,
 };
 
 /** The drivers' stored orders of a delivery day, under `ROUTES.rounds`: they are read in the copy `rounds`. */

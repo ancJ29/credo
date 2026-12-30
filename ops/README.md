@@ -297,8 +297,10 @@ deploy/ridge`); a press on any other branch is refused.
 The job `gate` runs first, with no environment and no role (`ops/deploy-gate.sh`). It refuses a ref that is not
 `deploy/<name>`, a name `DEPLOY_ENVS` does not list or `ENV_REGIONS` gives no Region, a commit `main` on GitHub does not
 hold, and a commit on which `ci` is not green: a red or timed-out run of `ci` on that very commit refuses; else one
-success passes (a pull request's run does not count); else it waits, 30 minutes at most. With no run listed after 3
-minutes it refuses: press `ci` on `main` while `main`'s tip is that commit, then `deploy` on `deploy/<env>`.
+success passes (a pull request's run does not count); else it waits, 30 minutes at most. Where the commit has one parent
+and differs from it by `walk/pictures.sha256` alone (modified), and its own `ci` has ended neither red nor green, a
+parent on which `ci` is green passes it too. With no run listed after 3 minutes it refuses: press `ci` on `main` while
+`main`'s tip is that commit, then `deploy` on `deploy/<env>`.
 
 The job `deploy` then builds the binary, the BFF's bundle and the UI (before it holds the
 role, since those run third-party code), takes the deploy role (environment `ridge`, secret

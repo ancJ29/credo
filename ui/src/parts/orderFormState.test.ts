@@ -230,3 +230,38 @@ describe('a picked line in the form', () => {
     expect(sent.changed).toContain('lines');
   });
 });
+
+describe('an order with no products in the form', () => {
+  const context = {
+    doc: null,
+    madeDay: '2026-12-20',
+    copyFrom: undefined,
+    urgent: false,
+    repriced: false,
+  };
+  const none = doc({
+    customer: { id: 'C1', extra: {} },
+    day: '2026-12-20',
+    lines: [],
+    message: { text: 'áo' },
+    extra: {},
+  });
+
+  it('is sent with `noLines` and the words trimmed, and emptied words are taken off', () => {
+    const typed = { ...boxes, noLines: true, message: ' áo ' };
+    expect(saveOf(typed, [], context).request).toMatchObject({
+      lines: [],
+      noLines: true,
+      message: { text: 'áo' },
+    });
+    const emptied = saveOf({ ...typed, message: ' ' }, [], { ...context, doc: none });
+    expect(emptied.request.message).toBeNull();
+    expect(emptied.changed).toContain('lines');
+    expect(saveOf(typed, [], { ...context, doc: none }).request).not.toHaveProperty('message');
+  });
+
+  it('holds the order’s lines only where the order has none', () => {
+    expect(heldBy({ ...boxes, noLines: true }, '2026-12-20').lines(none)).toBe(true);
+    expect(heldBy({ ...boxes, noLines: true }, '2026-12-20').lines(null)).toBe(false);
+  });
+});

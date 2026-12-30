@@ -1,0 +1,83 @@
+import type { KeyValue } from './copies';
+import { type HeldScope, queued, scopeKey } from './heldPhotos';
+
+/** How long after a driver last opened a changed note the device remembers it. */
+export const SEEN_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** What every key of a seen change begins with: one key a note. */
+const PREFIX = 'seen';
+
+/** What a key holds, where it still reads and is not older than `SEEN_MS`: the time of the change last opened. */
+async function seenAt(kv: KeyValue, key: string, now: number) {
+  const text = await kv.get(key);
+  if (text === undefined) return undefined;
+  try {
+    const { change, at } = JSON.parse(text) as { change?: unknown; at?: unknown };
+    return typeof change === 'number' && typeof at === 'number' && at > now - SEEN_MS
+      ? change
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Which changes of their notes one person has opened, kept on the device by the note's id; nothing is sent. */
+export function seenChanges(kv: KeyValue, scope: HeldScope, now: () => number = Date.now) {
+  const prefix = scopeKey(PREFIX, scope);
+  return {
+    /** The time of the change last opened of each note, by id. */
+    read: () =>
+      queued<Record<string, number>>(
+        kv,
+        async () => {
+          const found: Record<string, number> = {};
+          for (const key of await kv.keys()) {
+            if (!key.startsWith(prefix)) continue;
+            const change = await seenAt(kv, key, now());
+            if (change !== undefined) found[key.slice(prefix.length)] = change;
+          }
+          return found;
+        },
+        {},
+      ),
+    /** A note opened with its change of `change` (none for a note never changed): kept, and answered with the change
+     * opened before, 0 for none. */
+    open: (id: string, change: number | undefined) =>
+      queued(
+        kv,
+        async () => {
+          const before = await seenAt(kv, prefix + id, now());
+          if (change !== undefined) {
+            await kv.set(prefix + id, JSON.stringify({ change, at: now() }));
+          }
+          return before ?? 0;
+        },
+        0,
+      ),
+    /** A sign-out: what this person opened leaves the device. */
+    forget: () =>
+      queued(
+        kv,
+        async () => {
+          for (const key of await kv.keys()) if (key.startsWith(prefix)) await kv.del(key);
+        },
+        undefined,
+      ),
+  };
+}
+export type SeenChangeStore = ReturnType<typeof seenChanges>;
+
+/** At boot: what was opened longer than `SEEN_MS` ago, and what no longer reads, leaves the device, whoever's. */
+export function sweepSeen(kv: KeyValue, now: number) {
+  return queued(
+    kv,
+    async () => {
+      for (const key of await kv.keys()) {
+        if (key.startsWith(`${PREFIX}|`) && (await seenAt(kv, key, now)) === undefined) {
+          await kv.del(key);
+        }
+      }
+    },
+    undefined,
+  );
+}

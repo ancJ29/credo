@@ -1,0 +1,29 @@
+info:
+  name: Ask where to put an order's photo
+  type: http
+  seq: 26
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/photo-address"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "id": "01JFQ0000000000000000000A2", "type": "image/jpeg", "bytes": 1000 }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  For a photo the draft's message names, by whoever writes orders. One that arrived already is a 409; another order's a 404.

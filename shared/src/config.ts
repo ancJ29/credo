@@ -48,6 +48,12 @@ export type TenantConfig = {
   repackOnCorrect?: boolean;
   /** Whether a customer may have a usual delivery address (`true`). Read through `keepsUsualPlaces`. */
   usualPlaces?: boolean;
+  /** Whether a new order's form, and a copy's, opens with the planned delivery day set to the day after it is opened (`true`); absent or `false`, the box opens empty. Read through `deliversTomorrow`. */
+  deliverTomorrow?: boolean;
+  /** Whether a driver is shown which of their notes changed since they last opened it (`true`); absent or `false`, no mark. Read through `marksChanged`. */
+  changedMark?: boolean;
+  /** Whether an order may be written with no products, by what the customer sent (`true`); absent or `false`, an order holds at least one line. Read through `ordersByMessage`. */
+  orderByMessage?: boolean;
   /** Whether a delivery note can be printed as the slip that goes with the goods (`on`), with the phone printed on it, kept while the tick is off; absent, no slip anywhere. Read through `slipOn`. */
   deliverySlip?: DeliverySlip;
   /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
@@ -103,6 +109,18 @@ export const repacksOnCorrect = (config: Pick<TenantConfig, 'repackOnCorrect'>) 
 /** Whether a customer may have a usual delivery address: on only where the company ticked it. The one reader of `usualPlaces`. */
 export const keepsUsualPlaces = (config: Pick<TenantConfig, 'usualPlaces'>) =>
   config.usualPlaces === true;
+
+/** Whether a new order opens with delivery set to tomorrow: on only where the company ticked it. The one reader of `deliverTomorrow`. */
+export const deliversTomorrow = (config: Pick<TenantConfig, 'deliverTomorrow'>) =>
+  config.deliverTomorrow === true;
+
+/** Whether a driver is shown that a note changed since they last opened it: on only where the company ticked it. The one reader of `changedMark`. */
+export const marksChanged = (config: Pick<TenantConfig, 'changedMark'>) =>
+  config.changedMark === true;
+
+/** Whether an order may be written with no products: on only where the company ticked it. The one reader of `orderByMessage`. */
+export const ordersByMessage = (config: Pick<TenantConfig, 'orderByMessage'>) =>
+  config.orderByMessage === true;
 
 /** Whether delivery slips can be printed: on only where the company ticked it. The one reader of `deliverySlip.on`. */
 export const slipOn = (config: Pick<TenantConfig, 'deliverySlip'>) =>
@@ -245,6 +263,9 @@ const configShape = {
   owedLate: z.boolean().optional(),
   repackOnCorrect: z.boolean().optional(),
   usualPlaces: z.boolean().optional(),
+  deliverTomorrow: z.boolean().optional(),
+  orderByMessage: z.boolean().optional(),
+  changedMark: z.boolean().optional(),
   deliverySlip: deliverySlipSchema.optional(),
 };
 const languagesRule = {
@@ -354,6 +375,9 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   owedLate: 'orders',
   repackOnCorrect: 'orders',
   usualPlaces: 'orders',
+  deliverTomorrow: 'orders',
+  orderByMessage: 'orders',
+  changedMark: 'deliveries',
   deliverySlip: 'deliveries',
 };
 

@@ -2,6 +2,7 @@ import { BREAK_QUERIES } from '../shared/src/widths.ts';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { breakNames } from './breakNames.mjs';
+import { builtAtPlugin } from './builtAt.ts';
 import { en } from './src/i18n/en.ts';
 import { vi } from './src/i18n/vi.ts';
 import { landingPagesPlugin } from './landingPages.ts';
@@ -29,6 +30,7 @@ export default defineConfig(({ mode }) => ({
     breakNames(BREAK_QUERIES),
     unsupportedPagePlugin(vi, en, TARGET),
     landingPagesPlugin(),
+    builtAtPlugin(),
     react(),
   ],
   // The commit the build was made from (`ops/app.sh` gives it), `dev` for any other build: the
