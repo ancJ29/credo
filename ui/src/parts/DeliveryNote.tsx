@@ -65,6 +65,7 @@ export function NoteHead({
   loneAct,
   order,
   dayWords,
+  dayChanged,
   delivered,
 }: {
   request: DeliveryRequest;
@@ -77,6 +78,8 @@ export function NoteHead({
   order?: ReactNode;
   /** The day line of the driver's own page, in their words ("Ngày giao: hôm nay"): the office's page says the day in its information. */
   dayWords?: string;
+  /** The day changed since the driver last opened the note: "Vừa đổi" stands beside the day line. */
+  dayChanged?: boolean | undefined;
   /** When a delivered note was delivered, after the badge (`deliveredWords`). */
   delivered?: ReactNode;
 }) {
@@ -107,7 +110,16 @@ export function NoteHead({
         {badge}
         {isLate(request, today) && <NoteMark kind="late" />}
         {isUrgent(request) && <NoteMark kind="urgent" />}
-        {dayWords !== undefined && <Text {...TYPE.caption}>{dayWords}</Text>}
+        {dayWords !== undefined &&
+          (dayChanged ? (
+            // held together, so that the mark never takes a line away from its day
+            <Group gap="xs" wrap="nowrap">
+              <Text {...TYPE.caption}>{dayWords}</Text>
+              <NoteMark kind="changed" />
+            </Group>
+          ) : (
+            <Text {...TYPE.caption}>{dayWords}</Text>
+          ))}
         {delivered !== undefined && <Text {...TYPE.caption}>{delivered}</Text>}
       </Group>
       {order !== undefined && <Text {...TYPE.caption}>{order}</Text>}

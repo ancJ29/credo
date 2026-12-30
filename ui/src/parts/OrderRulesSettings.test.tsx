@@ -1,6 +1,6 @@
 import type { ConfigDoc, TenantConfig } from '@credo/shared';
 import { DEMO_CONFIG } from '@credo/shared/demo';
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -37,14 +37,21 @@ describe('the company’s rules of an order, ticked in Settings', () => {
       screen.findByRole<HTMLInputElement>('checkbox', { name: words.orderRules.owedLate });
     const press = () => user.click(screen.getByRole('button', { name: words.settings.save }));
 
+    const tomorrow = () =>
+      screen.getByRole<HTMLInputElement>('checkbox', { name: words.orderRules.deliverTomorrow });
     expect((await late()).checked).toBe(false);
+    expect(tomorrow().checked).toBe(false);
     await user.click(await late());
     await user.click(screen.getByRole('button', { name: words.settings.undo }));
     expect((await late()).checked).toBe(false);
     await user.click(await late());
+    await user.click(tomorrow());
     await press();
     expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
-    expect(save.mock.calls).toEqual([[{ ...DEMO_CONFIG, owedLate: true }, 'v1']]);
+    expect(save.mock.calls).toEqual([
+      [{ ...DEMO_CONFIG, owedLate: true, deliverTomorrow: true }, 'v1'],
+    ]);
+    expect(tomorrow().checked).toBe(true);
     expect(onSaved).toHaveBeenCalledTimes(1);
 
     // someone else moved the same rule meanwhile
@@ -55,5 +62,29 @@ describe('the company’s rules of an order, ticked in Settings', () => {
     expect(save).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
     expect((await late()).checked).toBe(false);
+  });
+
+  it('says under the tick of orders with no products that they move no stock, where the company keeps stock', async () => {
+    for (const [stock, shown] of [
+      [true, 1],
+      [false, 0],
+    ] as const) {
+      const config = { ...DEMO_CONFIG, stock };
+      draw(
+        <OneSaveBar>
+          <OrderRulesSettings
+            {...ORDER_RULES}
+            readKey={['rules', String(stock)]}
+            read={() => Promise.resolve({ config, version: 'v1' } as ConfigDoc)}
+            save={() => new Promise(() => undefined)}
+            onSignedOut={() => undefined}
+          />
+        </OneSaveBar>,
+        'vi',
+      );
+      await screen.findByRole('checkbox', { name: words.orderRules.orderByMessage });
+      expect(screen.queryAllByText(words.orderRules.orderByMessageStock)).toHaveLength(shown);
+      cleanup();
+    }
   });
 });

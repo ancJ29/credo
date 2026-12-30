@@ -83,8 +83,6 @@ const MAIN_MORE_THAN_ONCE: Record<string, number> = {
   // The done state's rest, the preview's add, and the pick's read: three steps of one import, one drawn at a time.
   'parts/ExcelImport.tsx': 3,
   // The send's press and a company that confirms first's one press (the delivery day's move is main on a delivery's page, plain on an order's): cards of an order's page and of a delivery's, each drawn alone.
-  // The phone's form: the next stage's press at each of its first stages, and the draft's save at the last: one drawn at a time.
-  'parts/OrderForm.tsx': 2,
   // The empty list's add, and the page head's where the list holds something: two states of one page, never drawn together.
   'pages/client/OrdersPage.tsx': 2,
   // The same two states on the customers' and the products' page.

@@ -78,6 +78,29 @@ async function changingTenant({ on = true } = {}) {
 }
 
 describe('A waiting delivery given to another driver', () => {
+  it('takes the mark of a change off, one note or a driver’s day: all of it is new to them', async () => {
+    const d = await changingTenant();
+    for (const give of [
+      (id: string, v: string) => d.change(id, v, d.nam.employee.id),
+      (id: string) => d.changeDay([id], NEXT),
+    ]) {
+      const todo = await d.sentFor();
+      const { id } = todo.request.record;
+      await d.w.office.call.send('POST', deliveryRoutes.day(id), {
+        version: todo.request.v,
+        day: NEXT,
+      });
+      const marked = await d.w.requestDoc(id);
+      expect(marked.record).toHaveProperty('corrected');
+
+      expect((await give(id, marked.v)).statusCode).toBe(200);
+
+      const after = (await d.w.requestDoc(id)).record;
+      expect(after.driver.id).toBe(d.nam.employee.id);
+      expect(after).not.toHaveProperty('corrected');
+    }
+  });
+
   it('changes the driver alone, set off or not, is entered with the new name, and the same driver again writes nothing', async () => {
     const d = await changingTenant();
     const todo = await d.sentFor();

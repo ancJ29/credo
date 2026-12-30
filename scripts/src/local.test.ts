@@ -1318,11 +1318,13 @@ describe('local up', () => {
 
   it('drops the note again at each rebuild of a watcher, though one was written since it started', async () => {
     await left({});
+    const env: Record<string, string | undefined> = {};
     let report!: Parameters<LocalIo['watchUi']>[1];
     let ctrlC!: () => void;
     const run = runLocal(
       ['up', '--watch'],
       baseIo(lines(), {
+        env,
         listProcesses: standingProcesses,
         watchUi: (_, told) => {
           report = told;
@@ -1339,6 +1341,8 @@ describe('local up', () => {
     await vi.waitFor(() => expect(note()).rejects.toThrow('ENOENT'));
     ctrlC();
     expect(await run).toBe(0);
+    // What the watched builds read, so the local copy's screens say when they were built.
+    expect(env['CREDO_BUILD_TIME']).toBe('on');
   });
 
   it('keeps the data when a stopped environment has lost its build: stop says the next up builds it', async () => {

@@ -81,6 +81,7 @@ import {
   sessionReplySchema,
   signInRequestSchema,
   tokenOfFragment,
+  orderRoutes,
 } from './wire';
 
 const config = {
@@ -121,6 +122,10 @@ describe('the wire contract', () => {
     expect(employeeRoutes.delete('i')).toBe('/api/employees/i/delete');
     expect(employeeRoutes.password('i')).toBe('/api/employees/i/password');
     expect(employeeRoutes.history('i')).toBe('/api/employees/i/history');
+    expect(orderRoutes.photoAddress('i')).toBe('/api/orders/i/photo-address');
+    expect(orderRoutes.photoSent('i')).toBe('/api/orders/i/photo-sent');
+    expect(orderRoutes.photos('i')).toBe('/api/orders/i/photos');
+    expect(deliveryRoutes.messagePhotos('i')).toBe('/api/deliveries/i/message-photos');
     expect(employeeRoutes.historyBy('i')).toBe('/api/employees/i/history/by');
     expect(employeeRoutes.photo('i')).toBe('/api/employees/i/photo');
   });

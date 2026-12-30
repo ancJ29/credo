@@ -2,10 +2,10 @@ import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/s
 import { addDays, isWalkIn, normalisePhone, type OrderDoc, phoneShown } from '@credo/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi as vitest } from 'vitest';
 import { named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
-import { pickRow, pressBox } from '../../../tests/pickSheet';
+import { dayPills, pickRow, pressBox } from '../../../tests/pickSheet';
 import { changeOrders, holdOrders, orderDaysRead } from '../../../tests/orders';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import type { Api } from '../../api';
@@ -13,6 +13,7 @@ import { shownDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const vi = DICTIONARIES.vi;
+afterEach(() => vitest.useRealTimers());
 const priceMoved = new RegExp(`^${DICTIONARIES.vi.orders.priceMoved.split('{{')[0]}`);
 const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
@@ -540,9 +541,13 @@ describe('a draft on a phone', () => {
     expect(await pressBox(vi.orders.customer)).toBeTruthy();
     // the product's press, not the fold of the same word
     expect(await productBox()).toBeTruthy();
-    expect(
-      screen.getByRole('textbox', { name: new RegExp(`^${vi.orders.quantity}`) }),
-    ).toBeTruthy();
+    // the quantity and the add stand only once a product is chosen
+    const quantity = () =>
+      screen.queryByRole('textbox', { name: new RegExp(`^${vi.orders.quantity}`) });
+    expect(quantity()).toBeNull();
+    expect(screen.queryByRole('button', { name: vi.orders.addLine })).toBeNull();
+    await chooseProduct(new RegExp(DEMO_PRODUCTS[1].name));
+    await waitFor(() => expect(quantity()).toBeTruthy());
     expect(screen.getByRole('button', { name: vi.orders.addLine })).toBeTruthy();
     expect(
       screen.getByRole('button', {
@@ -732,6 +737,9 @@ const textBox = (name: string) =>
 
 describe('a new order on a phone, in four stages', () => {
   it('goes a stage at a time, "Tiếp" waiting for what its stage needs, "Quay lại" going back with what was typed kept', async () => {
+    // the pills count from the device's day: the data set's
+    vitest.useFakeTimers({ toFake: ['Date'] });
+    vitest.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     atWidth('phone');
     const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
 
@@ -747,13 +755,14 @@ describe('a new order on a phone, in four stages', () => {
     // the day: both boxes are valid as they start
     expect(await screen.findByText(stage(2))).toBeTruthy();
     expect(screen.getByRole('heading', { name: vi.orders.stage2 })).toBeTruthy();
-    expect(await pressBox(vi.orders.day)).toBeTruthy();
-    expect((await pressBox(vi.orders.deliverOn)).textContent).toBe(vi.fields.dayOrder);
+    expect((await dayPills(vi.orders.day)).filled()).toBe(vi.fields.presetToday);
+    expect((await dayPills(vi.orders.deliverOn)).filled()).toBeNull();
     await user.click(await next());
 
     // the products: nothing to go on with until a line or a product in hand, and none while the quantity is no number
     expect(await screen.findByText(stage(3))).toBeTruthy();
     expect((await next()).disabled).toBe(true);
+    expect(screen.queryByLabelText(vi.orders.quantity)).toBeNull();
     await chooseProduct(named(PRODUCT.name));
     await waitFor(async () => expect((await next()).disabled).toBe(false));
     const quantity = screen.getByLabelText<HTMLInputElement>(vi.orders.quantity);
@@ -861,5 +870,56 @@ describe('a new order on a phone, in four stages', () => {
       lines: [{ productId: PRODUCT.id, quantity: 1 }],
     });
     expect(drawn.api.createOrder.mock.calls[0]?.[0]).not.toHaveProperty('customerId');
+  });
+
+  it('draws no quantity with no product chosen: what was typed counts for nothing until a product is chosen again', async () => {
+    atWidth('phone');
+    openApp('/orders/new', { as: LAN, language: 'vi' });
+    await chooseCustomer(FIRST.name);
+    await user.click(await next());
+    await user.click(await next());
+    await chooseProduct(named(PRODUCT.name));
+    await user.click(screen.getByRole('button', { name: vi.orders.addLine }));
+    const quantity = () => screen.queryByLabelText<HTMLInputElement>(vi.orders.quantity);
+    expect(quantity()).toBeNull();
+
+    await chooseProduct(named(DEMO_PRODUCTS[1].name));
+    await user.type(quantity()!, 'abc');
+    expect((await next()).disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: vi.parts.unpick }));
+
+    expect(quantity()).toBeNull();
+    expect((await next()).disabled).toBe(false);
+    await chooseProduct(named(DEMO_PRODUCTS[1].name));
+    expect(quantity()!.value).toBe('abc');
+  });
+
+  it('says back at the last step the planned day, the urgent mark and the pieces, the product in hand counted', async () => {
+    vitest.useFakeTimers({ toFake: ['Date'] });
+    vitest.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
+    atWidth('phone');
+    const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
+    await chooseCustomer(FIRST.name);
+    await user.click(await next());
+    const planned = await dayPills(vi.orders.deliverOn);
+    await user.click(planned.getByRole('button', { name: vi.fields.presetTomorrow }));
+    await user.click(screen.getByRole('switch', { name: vi.orders.urgentSwitch }));
+    await user.click(await next());
+    await chooseProduct(named(PRODUCT.name));
+    await user.type(screen.getByLabelText(vi.orders.quantity), '3');
+    await user.click(await next());
+
+    const summary = () => screen.getByRole('main').textContent;
+    expect(await screen.findByText(stage(4))).toBeTruthy();
+    expect(summary()).toContain(shownDay(addDays(DEMO_TODAY, 1), 'vi'));
+    expect(screen.getByText(vi.orders.urgent)).toBeTruthy();
+    expect(summary()).toContain(`3 ${PRODUCT.unit}`);
+    await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder.mock.calls[0]?.[0]).toMatchObject({
+      deliverOn: addDays(DEMO_TODAY, 1),
+      urgent: true,
+      lines: [{ productId: PRODUCT.id, quantity: 3 }],
+    });
   });
 });

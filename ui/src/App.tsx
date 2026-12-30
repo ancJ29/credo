@@ -38,6 +38,7 @@ type Props = {
   now?: () => number;
   /** Makes a delivery's photo small enough to send; the browser's own when none is given. */
   shrink?: (picture: Picture, stamp?: Promise<Stamp>) => Promise<string>;
+  shrinkOrderPhoto?: (file: File) => Promise<string>;
   /** The way to the device's camera; the browser's own by default. */
   camera?: Camera;
   /** The way to the device's place; the browser's own by default. */

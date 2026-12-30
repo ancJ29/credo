@@ -106,6 +106,9 @@ export type DemoKind = {
       | 'owedLate'
       | 'repackOnCorrect'
       | 'usualPlaces'
+      | 'deliverTomorrow'
+      | 'orderByMessage'
+      | 'changedMark'
       | 'deliverySlip'
     >;
   staff: {
@@ -2617,6 +2620,7 @@ const SPORTSWEAR_FLOW: DemoFlow = {
         word: { vi: 'Có hàng', en: 'Ready' },
         act: { vi: 'Soạn', en: 'Prepare' },
         colour: 'hue-6',
+        icon: 'package',
       },
     ],
     given: {
@@ -2627,8 +2631,9 @@ const SPORTSWEAR_FLOW: DemoFlow = {
         word: ON_ITS_WAY,
         act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
         colour: 'hue-3',
+        icon: 'truck-delivery',
       },
-      order: { word: ON_ITS_WAY, colour: 'hue-3' },
+      order: { word: ON_ITS_WAY, colour: 'hue-3', icon: 'truck-delivery' },
     },
     delivered: {
       note: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
@@ -2678,6 +2683,12 @@ const SPORTSWEAR: DemoKind = {
     owedLate: true,
     repackOnCorrect: true,
     usualPlaces: true,
+    // most orders are typed for the next day
+    deliverTomorrow: true,
+    // a customer's list comes by Zalo or the phone, and is forwarded to whoever packs it
+    orderByMessage: true,
+    // a driver on the road learns which note the office changed
+    changedMark: true,
     deliverySlip: { on: true, phone: '0907500001' },
     shopPlace: {
       address: '411/70 Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',

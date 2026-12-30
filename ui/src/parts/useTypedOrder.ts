@@ -10,22 +10,22 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { newId } from '../ids';
 import { plainNumberOf, quantityOf } from '../number';
-import { boxesOf, followOrder, type Moved } from '../orderFollow';
-import { mergeExtra, ownStored, type OwnTexts, ownTextsOf } from '../ownTexts';
+import type { OwnTexts } from '../ownTexts';
 import type { PageProps } from '../page';
 import { rewritten } from '../pickGrid';
-import type { OpenGrid, TypedBoxes, TypedDraft, TypedForm, TypedKey } from '../typedOrders';
+import type { OpenGrid, TypedDraft, TypedForm, TypedKey } from '../typedOrders';
 import {
   buyerOf,
   choiceOf,
   type CopyStart,
   type FormBoxes,
   keptLines,
-  type Lines,
   linesOf,
+  messageOf,
   noteOf,
   walkInOf,
 } from './orderFormState';
+import { restoredAddRow, restoredEdit, typedBoxesOf } from './keptEdit';
 
 /** A device that does not answer within this draws the form, or sends the save, without what it holds. */
 const WAIT_MS = 1000;
@@ -182,12 +182,6 @@ export function useTypedEdit(page: PageProps, id: string, may: boolean) {
   };
 }
 
-/** The boxes of a saved order as an edit is kept from them: every own field as its box would show it. */
-function typedBoxesOf(doc: OrderDoc, fields: readonly CustomField[], language: string): TypedBoxes {
-  const { extra: _stored, ...boxes } = boxesOf(doc);
-  return { ...boxes, own: ownTextsOf(language, fields, doc.record.extra) };
-}
-
 /** An open edit kept at every change: `drawn` is the version the boxes stand on, none while no form is open. */
 export function useKeepEdit({
   keep,
@@ -211,12 +205,25 @@ export function useKeepEdit({
   differs: boolean;
 }) {
   const { i18n } = useTranslation();
-  const { customerId, walkInOn, buyer, note, orderedOn, deliverOn } = boxes;
+  const { customerId, walkInOn, buyer, note, noLines, message, photos, orderedOn, deliverOn } =
+    boxes;
   // a quantity that reads as no number is kept as none, its box empty on the way back
   const lines = boxes.lines.map((line) =>
     Number.isNaN(line.quantity) ? { ...line, quantity: 0 } : line,
   );
-  const typed = { customerId, walkInOn, buyer, lines, note, orderedOn, deliverOn, own };
+  const typed = {
+    customerId,
+    walkInOn,
+    buyer,
+    lines,
+    note,
+    ...(noLines ? { noLines } : {}),
+    ...(message ? { message } : {}),
+    ...(photos ? { photos } : {}),
+    orderedOn,
+    deliverOn,
+    own,
+  };
   const text = drawn && JSON.stringify([typed, addRow, differs, grid]);
   const last = useRef(text);
   useEffect(() => {
@@ -237,56 +244,6 @@ export function useKeepEdit({
   });
 }
 
-/** A kept edit put over the order as it is now (`followOrder`, from the version it was typed on): the boxes it comes
- * back with, and what changed meanwhile. */
-export function restoredEdit(
-  found: TypedForm,
-  doc: OrderDoc,
-  fields: readonly CustomField[],
-  language: string,
-): { boxes: FormBoxes; changes: Moved[] } {
-  const from = found.from!;
-  const values = (texts: OwnTexts, typedIn: string) =>
-    mergeExtra({}, ownStored(typedIn, fields, texts) as Parameters<typeof mergeExtra>[1]) as Record<
-      string,
-      unknown
-    >;
-  const formBoxes = ({ own, orderedOn, ...boxes }: TypedBoxes): FormBoxes => ({
-    ...boxes,
-    orderedOn: orderedOn ?? from.boxes.orderedOn ?? '',
-    extra: values({ ...from.boxes.own, ...own }, found.language),
-  });
-  const now = boxesOf(doc);
-  return followOrder(
-    formBoxes(from.boxes),
-    { ...now, extra: values(ownTextsOf(language, fields, doc.record.extra), language) },
-    formBoxes(found.boxes),
-  );
-}
-
-/** Whether a kept edit changed nothing but the lines and the note, which is all a confirmed order takes. */
-export const linesAndNoteAlone = ({ boxes, from }: TypedForm) => {
-  const rest = ({ customerId, walkInOn, buyer, orderedOn, deliverOn }: TypedBoxes) =>
-    JSON.stringify([customerId, walkInOn, buyer, orderedOn, deliverOn]);
-  return (
-    !from ||
-    (rest(boxes) === rest(from.boxes) &&
-      Object.entries(boxes.own).every(([key, value]) => from.boxes.own[key] === value))
-  );
-};
-
-/** The add row as it comes back: none where its product's line is picked and its grid is closed, since the quantity
- * box never adds to a picked line. */
-export const restoredAddRow = (
-  addRow: TypedForm['addRow'],
-  lines: Lines,
-  grid: OpenGrid | undefined,
-) =>
-  grid?.productId !== addRow.productId &&
-  lines.some((line) => line.productId === addRow.productId && line.cells)
-    ? undefined
-    : addRow;
-
 /** What a new order's form starts from: what came back from the device, else the copy's original, else the
  * draft's own, else nothing. A customer or a product the lists no longer hold is left out, and said. */
 export function useFormStart({
@@ -298,6 +255,7 @@ export function useFormStart({
   fields,
   productFields,
   judged,
+  tomorrow,
 }: {
   doc: OrderDoc | null;
   found: TypedForm | undefined;
@@ -309,6 +267,8 @@ export function useFormStart({
   productFields: readonly CustomField[];
   /** The products' fields were read: ones that could not be say nothing against a cell. */
   judged: boolean;
+  /** The planned day a new order or a copy opens with, where the company's setting asks for it; '' for none. */
+  tomorrow: string;
 }) {
   const { i18n } = useTranslation();
   // Read once: the form is the person's from then on.
@@ -357,9 +317,16 @@ export function useFormStart({
       buyer: boxes?.buyer ?? copy?.walkIn ?? buyerOf(doc?.record.customer),
       lines,
       note: boxes?.note ?? noteOf(doc),
+      // a form kept before these were stored holds neither: off and empty
+      noLines: (boxes ?? messageOf(doc)).noLines === true,
+      message: (boxes ?? messageOf(doc)).message ?? '',
+      photos: (boxes ?? messageOf(doc)).photos ?? [],
       /** The order's own day as chosen; none while nobody chose one. */
       orderedPick: boxes ? boxes.orderedOn : doc ? orderDayOf(doc.record) : null,
-      deliverOn: boxes?.deliverOn ?? doc?.record.deliverOn ?? '',
+      // what was kept or saved stands, an emptied day too
+      deliverOn: boxes?.deliverOn ?? (doc ? (doc.record.deliverOn ?? '') : tomorrow),
+      /** The day the app filled by itself: not typed work. */
+      filledDay: tomorrow,
       urgent: found?.urgent ?? false,
       own: found && { texts: found.boxes.own, language: found.language },
       grid,
@@ -387,17 +354,20 @@ export function useFormStart({
   return start;
 }
 
-/** Whether nothing is typed. */
-const isBlank = ({ boxes, addRow, urgent }: Omit<TypedDraft, 'language'>) =>
+/** Whether nothing is typed; a planned day left as the app filled it (`filledDay`) is not typed. */
+const isBlank = ({ boxes, addRow, urgent }: Omit<TypedDraft, 'language'>, filledDay: string) =>
   boxes.customerId === '' &&
   !boxes.walkInOn &&
   [boxes.buyer.name, boxes.buyer.phone, boxes.buyer.address, boxes.buyer.mapUrl].every(
     (text) => text === '',
   ) &&
   boxes.lines.length === 0 &&
+  !boxes.noLines &&
+  !boxes.message &&
+  !boxes.photos?.length &&
   boxes.note === '' &&
   boxes.orderedOn === null &&
-  boxes.deliverOn === '' &&
+  (boxes.deliverOn === '' || boxes.deliverOn === filledDay) &&
   Object.keys(boxes.own).length === 0 &&
   Object.values(addRow).every((text) => text === '') &&
   !urgent;
@@ -410,6 +380,8 @@ export function useKeepTyped(
   more: {
     /** The order's day as chosen, none while untouched. */
     orderedPick: string | null;
+    /** The planned day the form filled by itself, '' for none. */
+    filledDay: string;
     own: OwnTexts;
     urgent: boolean;
     copy: CopyStart['from'] | undefined;
@@ -417,10 +389,22 @@ export function useKeepTyped(
   },
 ): boolean {
   const { i18n } = useTranslation();
-  const { customerId, walkInOn, buyer, lines, note, deliverOn } = boxes;
-  const { orderedPick: orderedOn, own, urgent, copy, grid } = more;
+  const { customerId, walkInOn, buyer, lines, note, noLines, message, photos, deliverOn } = boxes;
+  const { orderedPick: orderedOn, filledDay, own, urgent, copy, grid } = more;
   const draft: TypedDraft = {
-    boxes: { customerId, walkInOn, buyer, lines, note, orderedOn, deliverOn, own },
+    boxes: {
+      customerId,
+      walkInOn,
+      buyer,
+      lines,
+      note,
+      ...(noLines ? { noLines } : {}),
+      ...(message ? { message } : {}),
+      ...(photos ? { photos } : {}),
+      orderedOn,
+      deliverOn,
+      own,
+    },
     addRow,
     urgent,
     language: i18n.language,
@@ -430,7 +414,7 @@ export function useKeepTyped(
   const text = JSON.stringify({ boxes: draft.boxes, addRow, urgent, grid });
   const [first] = useState(text);
   const last = useRef(first);
-  const differs = typed?.found ? copy !== undefined || !isBlank(draft) : text !== first;
+  const differs = typed?.found ? copy !== undefined || !isBlank(draft, filledDay) : text !== first;
   useEffect(() => {
     const changed = text !== last.current;
     last.current = text;

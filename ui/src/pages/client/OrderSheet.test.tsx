@@ -197,6 +197,15 @@ describe('the orders’ quick view', () => {
       { order: planned, said: true },
       { order: { ...planned, delivered: [part] }, said: false },
       { order: { ...planned, state: 'fulfilled' as const }, said: false },
+      // with a carrier no day is planned any more, as on the order's page
+      {
+        order: {
+          ...planned,
+          state: 'confirmed' as const,
+          outside: { how: 'carrier' as const, carrier: 'Xe Phương Trang' },
+        },
+        said: false,
+      },
     ];
     for (const { order, said } of cases) {
       const { unmount } = openApp('/orders', { as: LAN, language: 'vi', override: listing(order) });

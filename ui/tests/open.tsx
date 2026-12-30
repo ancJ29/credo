@@ -180,6 +180,7 @@ export function openApp(
           today={today}
           now={now}
           shrink={shrink ?? parts.shrink}
+          shrinkOrderPhoto={parts.shrinkOrderPhoto}
           camera={camera ?? parts.camera}
           place={place ?? parts.place}
           placeWords={placeWords === null ? undefined : (placeWords ?? parts.placeWords)}

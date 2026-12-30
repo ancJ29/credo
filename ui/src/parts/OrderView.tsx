@@ -1,5 +1,14 @@
-import { type Language, type OrderDoc, type Product, orderDayOf, owedDayOf } from '@credo/shared';
+import {
+  can,
+  type Language,
+  type OrderDoc,
+  type Product,
+  orderDayOf,
+  owedDayOf,
+} from '@credo/shared';
+import { MessagePhotos } from './MessagePhotos';
 import { useFirstRows } from '../useFirstRows';
+import { dayAwaited } from './dayAwaited';
 import { Box, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +30,7 @@ import { OrderPayments, PaymentsSection, type PaymentsShown } from './OrderPayme
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { productPathFor, staffPathFor } from './personPaths';
 import { OrderCancelledBox } from './DeliveryNote';
+import { OrderMessage } from './OrderMessage';
 import {
   DeliveredBody,
   DeliveredParts,
@@ -131,7 +141,10 @@ export function OrderView({
   own,
   onMend,
   underBox,
+  onTypeProducts,
 }: {
+  /** Opens the correction of an order with no products, to type them: given to whom may, while it may be corrected. */
+  onTypeProducts?: (() => void) | undefined;
   /** Drawn under a cancelled order's box on a phone: the one act its menu would hold. */
   underBox?: ReactNode;
   doc: OrderDoc;
@@ -167,21 +180,14 @@ export function OrderView({
   // Where the company counts what it owes, the day of a note since lost is the last one said, and it is the one shown.
   const said = viewer.owedLate ? owedDayOf(order) : order.deliverOn;
   const planned =
-    order.outside === undefined &&
-    said !== undefined &&
-    request === null &&
-    !hasParts(order) &&
-    order.state !== 'fulfilled'
+    said !== undefined && request === null && dayAwaited(order)
       ? shownDay(said, language)
       : request
         ? shownDay(request.day, language)
         : t('orders.deliverOnNone');
   // Its row is for an order sent for a day, or one that may still be: not an outside delivery, nor one delivered in parts or whole with no live delivery.
   const cancelled = order.state === 'cancelled';
-  const dayAsked =
-    !cancelled &&
-    outside === undefined &&
-    (request !== null || (!hasParts(order) && order.state !== 'fulfilled'));
+  const dayAsked = !cancelled && outside === undefined && (request !== null || dayAwaited(order));
   const returned = (order.returns ?? []).reduce((sum, { lines }) => sum + lines.length, 0);
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. Why an order was cancelled stands in its box under the head.
@@ -233,22 +239,50 @@ export function OrderView({
     ) : (
       rest
     );
-  const goods = phone ? (
-    sayMoved ? (
-      <DraftGoodsRow page={viewer} doc={doc} codes={codes} prices={prices} productTo={productTo} />
-    ) : (
-      <GoodsRow doc={doc} products={null} codes={codes} prices={prices} productTo={productTo} />
-    )
-  ) : (
-    <LinesTable
-      lines={order.lines}
-      total={order.total}
-      codes={codes}
-      notes={notes}
-      prices={prices}
-      productTo={productTo}
-      unitUnder={!wide}
-    />
+  const goods = (
+    <OrderMessage
+      ruledAbove={!phone && prices && order.total !== undefined}
+      count={order.lines.length}
+      message={order.message}
+      onType={onTypeProducts}
+      photos={
+        <MessagePhotos
+          page={viewer}
+          of={{ order: order.id }}
+          ids={order.message?.photos}
+          send={
+            order.state === 'draft' &&
+            (can(viewer.user, 'orders.canEdit') || can(viewer.user, 'orders.canCreate'))
+              ? order.id
+              : undefined
+          }
+        />
+      }
+    >
+      {phone ? (
+        sayMoved ? (
+          <DraftGoodsRow
+            page={viewer}
+            doc={doc}
+            codes={codes}
+            prices={prices}
+            productTo={productTo}
+          />
+        ) : (
+          <GoodsRow doc={doc} products={null} codes={codes} prices={prices} productTo={productTo} />
+        )
+      ) : (
+        <LinesTable
+          lines={order.lines}
+          total={order.total}
+          codes={codes}
+          notes={notes}
+          prices={prices}
+          productTo={productTo}
+          unitUnder={!wide}
+        />
+      )}
+    </OrderMessage>
   );
   // The delivery's grey line, folded on a phone: who delivers and for which day.
   const sentLine = outside

@@ -584,10 +584,20 @@ describe('the kinds of company a seed fills', () => {
         owedLate: true,
         repackOnCorrect: true,
         usualPlaces: true,
+        deliverTomorrow: true,
+        orderByMessage: true,
+        changedMark: true,
         deliverySlip: { on: true, phone: '0907500001' },
       });
       // no other kind turns on a rule of orders
-      for (const rule of ['owedLate', 'repackOnCorrect', 'usualPlaces'] as const) {
+      for (const rule of [
+        'owedLate',
+        'repackOnCorrect',
+        'usualPlaces',
+        'deliverTomorrow',
+        'orderByMessage',
+        'changedMark',
+      ] as const) {
         expect(DEMO_KINDS.filter((kind) => kind.settings[rule] !== undefined)).toEqual([
           sportswear,
         ]);

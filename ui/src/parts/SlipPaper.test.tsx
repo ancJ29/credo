@@ -101,4 +101,34 @@ describe('the paper slip', () => {
     const cells = screen.getAllByRole('cell').map((cell) => cell.textContent);
     expect(cells.slice(-2)).toEqual(['', '']);
   });
+
+  it('writes a note with no lines as the customer’s words over empty rows, with no total', () => {
+    const bare = { ...note, lines: [], total: undefined, collect: undefined };
+    for (const [message, rows] of [
+      [{ text: 'mười áo' }, 6],
+      [undefined, 8],
+    ] as const) {
+      const slip = slipOf(
+        { ...bare, ...(message && { message }) },
+        {
+          fields: { order: [], note: [] },
+          codeOf: (line) => line.code,
+          language: 'vi',
+          prices: true,
+          collects: true,
+        },
+      );
+      const drawn = draw(
+        <SlipPaper
+          shop={{ name: 'Shop', logo: null, address: undefined, phone: undefined, language: 'vi' }}
+          slips={[slip]}
+        />,
+      );
+      // the head's row and the empty ones
+      expect(drawn.container.querySelectorAll('tr')).toHaveLength(rows + 1);
+      expect(drawn.container.textContent).not.toContain(words.slip.total);
+      expect(screen.queryByText('mười áo') === null).toBe(message === undefined);
+      drawn.unmount();
+    }
+  });
 });

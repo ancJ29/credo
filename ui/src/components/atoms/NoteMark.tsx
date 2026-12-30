@@ -1,4 +1,4 @@
-import { IconBolt, IconClockExclamation, IconCloudOff } from '@tabler/icons-react';
+import { IconBolt, IconClockExclamation, IconCloudOff, IconPencil } from '@tabler/icons-react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flowTone, NOTE_MARKS, scaledPx } from '../../design-system/tokens';
@@ -9,6 +9,7 @@ const MARKS = {
   late: { icon: IconClockExclamation, word: 'orders.late' },
   urgent: { icon: IconBolt, word: 'orders.urgent' },
   unsent: { icon: IconCloudOff, word: 'myDeliveries.notSentMark' },
+  changed: { icon: IconPencil, word: 'myDeliveries.changedMark' },
 } as const;
 
 /** See its gallery entry. */

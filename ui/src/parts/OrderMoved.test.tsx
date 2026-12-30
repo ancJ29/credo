@@ -45,6 +45,13 @@ describe('what changed under the person', () => {
     expect(screen.getByText(part(words.movedNone, words.movedNone, words.movedNone))).toBeTruthy();
   });
 
+  it('says the customer’s words as they were and as they are, "none" for words taken off', () => {
+    const base = { ...boxesOf(doc), message: 'áo đen' };
+    const { changes } = followOrder(base, { ...base, message: '' }, base);
+    draw(<OrderMoved changes={changes} docs={[doc]} products={[]} />, 'vi');
+    expect(screen.getByText(part(words.message, '“áo đen”', words.movedNone))).toBeTruthy();
+  });
+
   it('says a picked line by its quantity where the fields no longer name its figures', () => {
     const base = { ...boxesOf(doc), lines: [{ productId: line.productId, quantity: 2 }] };
     const theirs = {
