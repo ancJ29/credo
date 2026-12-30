@@ -8159,7 +8159,6 @@ jq -nc --arg acct "$ACCT" '{StackResourceSummaries: [
   {ResourceType: "AWS::CloudFront::OriginAccessControl", LogicalResourceId: "UiAccess", PhysicalResourceId: "oac0", ResourceStatus: "CREATE_COMPLETE"},
   {ResourceType: "AWS::CloudFront::Function", LogicalResourceId: "UiRewrite", PhysicalResourceId: "credo-ridge-rewrite", ResourceStatus: "CREATE_COMPLETE"},
   {ResourceType: "AWS::CloudFront::Distribution", LogicalResourceId: "Distribution", PhysicalResourceId: "E0DIST", ResourceStatus: "CREATE_COMPLETE"}]}' >"$FX/res.json"
-jq -nc '["AWS::EC2::Subnet", "AWS::EC2::Instance", "AWS::EC2::SecurityGroup", "AWS::Logs::LogGroup", "AWS::S3::Bucket", "AWS::IAM::Role", "AWS::Lambda::Function", "AWS::ApiGatewayV2::Api", "AWS::CloudFront::OriginAccessControl", "AWS::CloudFront::Function", "AWS::CloudFront::Distribution"]' >"$FX/types.json"
 jq -nc '{State: {Name: "running"}, InstanceType: "t4g.nano", SubnetId: "subnet-0aaa", Tags: [{Key: "Env", Value: "ridge"}, {Key: "Name", Value: "credo-ridge"}], BlockDeviceMappings: [{DeviceName: "/dev/xvda", Ebs: {VolumeId: "vol-0root", DeleteOnTermination: false}}]} | {Reservations: [{Instances: [.]}]}' >"$FX/box.json"
 jq -nc '[{id: "eni-1", d: "box interface", i: "i-0box"}, {id: "eni-2", d: "AWS Lambda VPC ENI-credo-ridge-bff", i: null}]' >"$FX/enis.json"
 jq -nc '{Volumes: [{VolumeId: "vol-0root", State: "available", Attachments: []}]}' >"$FX/vol.json"
@@ -8188,7 +8187,6 @@ case "$*" in
   *"cloudformation describe-stacks"*"--query"*) [ ! -e "$FAKE_STATE/stack.gone" ] || gone; echo UPDATE_COMPLETE ;;
   *"cloudformation describe-stacks"*) [ ! -e "$FAKE_STATE/stack.gone" ] || { echo "An error occurred (ValidationError): Stack with id ridge does not exist" >&2; exit 254; }; cat "$FX/desc.json" ;;
   *"list-stack-resources"*) cat "$FX/res.json" ;;
-  *"get-template-summary"*) cat "$FX/types.json" ;;
   *"ec2 describe-instances"*"--filters"*) [ -e "$FAKE_STATE/box.gone" ] || echo i-0box ;;
   *"describe-instances --instance-ids"*"Tags[?Key"*) printf 'ridge\tsubnet-0aaa\n' ;;
   *"describe-instances --instance-ids"*"State.Name"*) if [ -e "$FAKE_STATE/box.gone" ]; then echo terminated; else echo running; fi ;;
@@ -8207,7 +8205,7 @@ case "$*" in
       [ -z "${FAKE_LIST_FAIL:-}" ] || { echo "An error occurred (AccessDenied) when calling the ListObjectsV2 operation: denied for arn:aws:iam::123456789012:role/x" >&2; exit 255; }
       echo 0
     else echo 3; fi ;;
-  *"s3 rm"*) touch "$FAKE_STATE/rm.done"; printf 'delete: s3://ridge-uibucket-abc/f%s\n' 1 2; [ -n "${FAKE_RM_SHORT:-}" ] || echo 'delete: s3://ridge-uibucket-abc/f3' ;;
+  *"s3 rm"*) touch "$FAKE_STATE/rm.done"; printf 'delete: s3://ridge-uibucket-abc/f1\nCompleted 1 file(s) with 2 file(s) remaining\rdelete: s3://ridge-uibucket-abc/f2\n'; [ -n "${FAKE_RM_SHORT:-}" ] || echo 'delete: s3://ridge-uibucket-abc/f3' ;;
   *"logs describe-log-groups"*"length(@)"*) if [ -e "$FAKE_STATE/stack.gone" ]; then echo 0; else echo 1; fi ;;
   *"logs describe-log-groups"*"/aws/lambda/credo-ridge"*) echo /aws/lambda/credo-ridge-bff ;;
   *"logs describe-log-groups"*) echo /aws/apigateway/credo-ridge ;;
@@ -8431,7 +8429,6 @@ check "  and a template with one more retained bucket and one more snapshotted v
 FXC=$CYC/fx-copy
 cp -R "$FX" "$FXC"
 jq -c '.StackResourceSummaries += [{ResourceType: "AWS::S3::Bucket", LogicalResourceId: "CopyBucket", PhysicalResourceId: "ridge-copybucket-xyz", ResourceStatus: "CREATE_COMPLETE"}, {ResourceType: "AWS::EC2::Volume", LogicalResourceId: "RecordsVolume", PhysicalResourceId: "vol-0rec", ResourceStatus: "CREATE_COMPLETE"}]' "$FX/res.json" >"$FXC/res.json"
-jq -c '. += ["AWS::EC2::Volume"]' "$FX/types.json" >"$FXC/types.json"
 jq -c '.Reservations[0].Instances[0].BlockDeviceMappings += [{DeviceName: "/dev/sdf", Ebs: {VolumeId: "vol-0rec", DeleteOnTermination: false}}]' "$FX/box.json" >"$FXC/box.json"
 CASE_FX=$FXC cycle_case destroy-copy active ridge destroy.sh ridge
 check "8b: the destroy on a ridge that holds the copy: exit 0, then the order: the box, the root disk, the UI bucket's files, the copy bucket's files and the bucket, the stack" "0 wait instance-terminated,ec2 delete-volume,s3 rm,s3 rm,s3api delete-bucket,cloudformation delete-stack," \
@@ -8440,6 +8437,8 @@ check "  the records disk is never deleted by hand: only the root disk is, and t
   "$(grep -c 'delete-volume --volume-id vol-0root' "$S/aws.calls" || true) $(grep -c 'delete-volume --volume-id vol-0rec' "$S/aws.calls" || true) $(grep -c '^   read back: the snapshot(s) of the records disk, kept until you delete them: snap-0stack$' "$S/out" || true)"
 check "  the copy bucket's two deletes were counted against its two files, and it is read back as gone (after its delete, and again at the last read)" "1 2" \
   "$(grep -c '^   AWS reported 2 delete(s); 2 file(s) were counted before$' "$S/out" || true) $(grep -c '^   read back: bucket ridge-copybucket-xyz is gone$' "$S/out" || true)"
+check "  every count of a bucket's files is asked as json, so a bucket of more than one page is one number" "0" \
+  "$(grep 'list-objects-v2' "$S/aws.calls" | grep -c -- '--output text' || true)"
 check "  and the words no longer say the records are one file on the root disk with no copy" "0 0" \
   "$(grep -c 'one SQLite file on the box.s root disk' "$S/out" || true) $(grep -c 'holds no backup and no copy job' "$S/out" || true)"
 FXO=$CYC/fx-origins
@@ -8460,6 +8459,77 @@ jq -c '(.StackResourceSummaries[] | select(.LogicalResourceId == "CopyBucket") |
 CASE_FX=$FXE cycle_case destroy-copyname active ridge destroy.sh ridge
 check "  a copy bucket not named as ridge's stack names it is refused before the name is asked, nothing destroyed" "1 1 0 0" \
   "$RC $(grep -c "^== STOPPED: the copy bucket is named 'someone-elses-bucket', not ridge-copybucket-<random>" "$S/out" || true) $(grep -c '^   > ' "$S/out" || true) $(grep -cE 'terminate-instances|delete-volume|s3 rm|delete-bucket|delete-stack' "$S/aws.calls" || true)"
+
+# The allowed types are read from origin/main's ops/env.yml. env_clone <name> <template>: a clone as repo's, under the
+# same owner/name, whose origin holds that template. This one is written as env.yml is, with a type (VolumeAttachment)
+# that the loop alone declares and a parameter whose type starts AWS::, which no resource has.
+env_clone() {
+  git init -q --bare "$E2E/$1/github.com/test-owner/cycle-repo.git"
+  cp -R "$CYC/repo" "$CYC/$1"
+  rm -rf "$CYC/$1/.git"
+  cp "$2" "$CYC/$1/ops/env.yml"
+  git -C "$CYC/$1" init -q
+  git -C "$CYC/$1" remote add origin "$E2E/$1/github.com/test-owner/cycle-repo.git"
+  git -C "$CYC/$1" add -A
+  git -C "$CYC/$1" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m main
+  git -C "$CYC/$1" push -q origin HEAD:refs/heads/main
+}
+cat >"$CYC/env-loop.yml" <<'TEMPLATE'
+Transform: AWS::LanguageExtensions
+Parameters:
+  ImageId:
+    Type: AWS::EC2::Image::Id
+Resources:
+  Subnet:
+    Type: AWS::EC2::Subnet
+  BoxGroup:
+    Type: AWS::EC2::SecurityGroup
+# a comment at the margin does not end the section
+  BffLogs:
+    Type: AWS::Logs::LogGroup
+  UiBucket:
+    Type: AWS::S3::Bucket
+  Fn::ForEach::Boxes:
+    - Name
+    - !Ref MoreBoxes
+    - MoreBox${Name}:
+        Condition: HasMoreBoxes
+        Type: AWS::EC2::Instance
+      MoreRecordsAttachment${Name}:
+        Type: AWS::EC2::VolumeAttachment
+  BffRole:
+    Type: AWS::IAM::Role
+  Bff:
+    Type: AWS::Lambda::Function
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+  UiAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+  UiRewrite:
+    Type: AWS::CloudFront::Function
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+Outputs:
+  Env:
+    Value: !Ref Env
+TEMPLATE
+printf '%s\n' 'Transform: AWS::LanguageExtensions' 'Parameters:' '  ImageId:' '    Type: AWS::EC2::Image::Id' 'Resources: {}' >"$CYC/env-bare.yml"
+env_clone env-loop "$CYC/env-loop.yml"
+env_clone env-bare "$CYC/env-bare.yml"
+FXL=$CYC/fx-loop
+cp -R "$FX" "$FXL"
+jq -c '.StackResourceSummaries += [{ResourceType: "AWS::EC2::VolumeAttachment", LogicalResourceId: "RecordsAttachment", PhysicalResourceId: "att0", ResourceStatus: "CREATE_COMPLETE"}]' "$FX/res.json" >"$FXL/res.json"
+CASE_FX=$FXL CASE_REPO=env-loop cycle_case destroy-loop active ridge destroy.sh ridge
+check "  a type the template's loop alone declares is allowed: the stack is destroyed whole" "0 1" "$RC $(grep -c '^== verdict: ridge is destroyed' "$S/out" || true)"
+FXP=$CYC/fx-param
+cp -R "$FX" "$FXP"
+jq -c '.StackResourceSummaries += [{ResourceType: "AWS::EC2::Image::Id", LogicalResourceId: "Odd", PhysicalResourceId: "odd", ResourceStatus: "CREATE_COMPLETE"}]' "$FX/res.json" >"$FXP/res.json"
+CASE_FX=$FXP CASE_REPO=env-loop cycle_case destroy-param active ridge destroy.sh ridge
+check "  a parameter's type is no resource's: a stack holding it is refused, nothing destroyed" "1 1 0 active active active" \
+  "$RC $(grep -c '^== STOPPED: the stack holds resources of a type env.yml does not declare: AWS::EC2::Image::Id Odd' "$S/out" || true) $(destroy_calls) $(wf_states)"
+CASE_REPO=env-bare cycle_case destroy-bare active ridge destroy.sh ridge
+check "  a template that gives no resource type is refused, nothing destroyed" "1 1 0 active active active" \
+  "$RC $(grep -c "^== STOPPED: origin/main's ops/env.yml gave no resource types. Nothing was destroyed\.$" "$S/out" || true) $(destroy_calls) $(wf_states)"
 
 cycle_run remake-whole disabled_manually '' remake.sh ridge
 check "18: the remake on a stack that is down: exit 0, ending == green then == exit 0" "0 == green == exit 0" \
