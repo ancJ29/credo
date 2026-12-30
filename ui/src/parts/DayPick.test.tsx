@@ -18,9 +18,11 @@ const LABEL = 'Ngày';
 function Pick({
   onChange,
   clearable = false,
+  needed,
 }: {
   onChange: (day: string | null) => void;
   clearable?: boolean;
+  needed?: string;
 }) {
   const [day, setDay] = useState<string | null>(null);
   return (
@@ -29,6 +31,7 @@ function Pick({
       label={LABEL}
       value={day}
       clearable={clearable}
+      {...(needed ? { needed } : {})}
       onChange={(next) => {
         onChange(next);
         setDay(next);
@@ -97,6 +100,18 @@ describe('a day picked by pills on a phone', () => {
     await user.click((await sheet()).getByRole('button', { name: words.fields.dayClear }));
     await shut();
     expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('says under the pills that a day is needed until one is chosen', async () => {
+    draw(<Pick onChange={vi.fn()} needed="Chọn ngày" />, 'vi');
+    const pills = await dayPills(LABEL);
+    const said = () => pills.group.getAttribute('aria-describedby');
+    expect(document.getElementById(said()!)!.textContent).toBe('Chọn ngày');
+
+    await user.click(pills.getByRole('button', { name: words.fields.presetToday }));
+
+    expect(said()).toBeNull();
+    expect(screen.queryByText('Chọn ngày')).toBeNull();
   });
 
   it('a day that must be given is emptied by neither', async () => {
