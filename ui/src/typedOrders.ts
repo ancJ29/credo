@@ -1,7 +1,7 @@
 import type { KeyValue } from './copies';
-import { pickCellsSchema, pointOf } from '@credo/shared';
 import { type HeldScope, orderPhotos, queued, scopeKey, visitOf } from './heldPhotos';
 import type { OwnTexts } from './ownTexts';
+import { areStrings, isBoxes, isObject } from './parts/orderBoxes';
 import type { FormBoxes } from './parts/orderFormState';
 
 /** How long after its last change what was typed on an order stays on the device: an order typed on a Friday evening is
@@ -62,40 +62,6 @@ function besideOf(kv: KeyValue) {
   }
   return beside;
 }
-
-const isObject = (one: unknown): one is Record<string, unknown> =>
-  typeof one === 'object' && one !== null && !Array.isArray(one);
-
-const areStrings = (one: unknown, keys: readonly string[]) =>
-  isObject(one) && keys.every((key) => typeof one[key] === 'string');
-
-/** A buyer's pin as kept: none, or a whole one. */
-const isPin = (one: unknown) =>
-  one === undefined ||
-  (isObject(one) && typeof one['address'] === 'string' && pointOf(one) !== undefined);
-
-const isBoxes = (one: unknown) =>
-  isObject(one) &&
-  areStrings(one, ['customerId', 'note', 'deliverOn']) &&
-  // both left out by a form that holds neither, one kept before they were stored too
-  (one['noLines'] === undefined || typeof one['noLines'] === 'boolean') &&
-  (one['message'] === undefined || typeof one['message'] === 'string') &&
-  (one['photos'] === undefined ||
-    (Array.isArray(one['photos']) && one['photos'].every((id) => typeof id === 'string'))) &&
-  typeof one['walkInOn'] === 'boolean' &&
-  (one['orderedOn'] === null || typeof one['orderedOn'] === 'string') &&
-  areStrings(one['buyer'], ['name', 'phone', 'address', 'mapUrl']) &&
-  isPin((one['buyer'] as Record<string, unknown>)['pin']) &&
-  isObject(one['own']) &&
-  Object.values(one['own']).every((text) => typeof text === 'string') &&
-  Array.isArray(one['lines']) &&
-  one['lines'].every(
-    (line) =>
-      isObject(line) &&
-      typeof line['productId'] === 'string' &&
-      typeof line['quantity'] === 'number' &&
-      (line['cells'] === undefined || pickCellsSchema.safeParse(line['cells']).success),
-  );
 
 /** A grid as kept: none, or a whole one. */
 const isGrid = (one: unknown) =>

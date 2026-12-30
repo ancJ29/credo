@@ -274,6 +274,21 @@ function FormFields({
     onDirty?.(holding);
     return () => onDirty?.(false);
   }, [holding, onDirty]);
+  /** What puts each box back: a box with no line here does not compile. */
+  const setBox: { [Key in keyof Required<FormBoxes>]: (value: FormBoxes[Key]) => void } = {
+    customerId: setCustomerId,
+    walkInOn: setWalkInOn,
+    buyer: setBuyer,
+    lines: setLines,
+    note: setNote,
+    noLines: (on) => byMessage.setNoLines(on === true),
+    message: (words) => byMessage.setMessage(words ?? ''),
+    photos: (ids) => byMessage.follow(ids ?? []),
+    orderedOn: setOrderedOn,
+    deliverOn: setDeliverOn,
+    // the own fields' boxes follow by themselves (`useOrderFollow`)
+    extra: () => {},
+  };
   // A newer order is followed part by part: what was typed stays, what changed is said.
   const { changes } = useOrderFollow({
     drawn: doc,
@@ -283,16 +298,8 @@ function FormFields({
     initial: start.changes,
     draw: (next, newer) => {
       setDoc(newer);
-      setCustomerId(next.customerId);
-      setWalkInOn(next.walkInOn);
-      setBuyer(next.buyer);
-      setLines(next.lines);
-      setNote(next.note);
-      byMessage.setNoLines(next.noLines === true);
-      byMessage.setMessage(next.message ?? '');
-      byMessage.follow(next.photos ?? []);
-      setOrderedOn(next.orderedOn);
-      setDeliverOn(next.deliverOn);
+      const put = <Key extends keyof FormBoxes>(key: Key) => setBox[key](next[key]);
+      (Object.keys(setBox) as (keyof FormBoxes)[]).forEach(put);
     },
   });
   const edited = {
