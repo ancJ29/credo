@@ -10,7 +10,6 @@ import {
   pricedLines,
   saveOf,
   stepOf,
-  STAGES,
   type FormBoxes,
 } from './orderFormState';
 
@@ -76,13 +75,14 @@ describe('the order form state', () => {
   });
 
   it('reads which step shows', () => {
-    expect(stepOf(NaN, [true, true, true])).toBe(1);
-    expect(stepOf(2.5, [true, true, true])).toBe(1);
-    expect(stepOf(0, [true, true, true])).toBe(1);
-    expect(stepOf(STAGES + 1, [true, true, true])).toBe(1);
-    expect(stepOf(3, [true, true, true])).toBe(3);
-    expect(stepOf(3, [true, false, true])).toBe(2);
-    expect(stepOf(STAGES, [true, true, true])).toBe(STAGES);
+    const all = [true, true, true, true];
+    expect(stepOf(NaN, all)).toBe(1);
+    expect(stepOf(2.5, all)).toBe(1);
+    expect(stepOf(0, all)).toBe(1);
+    expect(stepOf(5, all)).toBe(1);
+    expect(stepOf(3, all)).toBe(3);
+    expect(stepOf(3, [true, false, true, true])).toBe(2);
+    expect(stepOf(4, all)).toBe(4);
   });
 
   it('holds a walk-in buyer, trimmed, against the order', () => {

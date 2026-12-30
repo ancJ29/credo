@@ -34,9 +34,6 @@ import type { useTypedEdit } from './useTypedOrder';
 /** The state machine of the order form: what its boxes hold, what is worked out from them, and the
  * request a save sends. Pure, so the form draws and this decides. */
 
-/** The stages a new order's form has on a phone: customer, day, products, note. */
-export const STAGES = 4;
-
 export type Lines = { productId: string; quantity: number; cells?: PickCell[] }[];
 
 /** A walk-in buyer as the four boxes hold them: the phone as its digits; and the pin of the address, where one was
@@ -257,8 +254,8 @@ export function dayRange(
 
 /** The stage a phone's new order shows: the one asked for (`?step=N`), or the first unfinished one if an earlier one is not valid. */
 export function stepOf(asked: number, ready: boolean[]): number {
-  const wanted = Number.isInteger(asked) && asked >= 1 && asked <= STAGES ? asked : 1;
-  return Math.min(wanted, ready.findIndex((one) => !one) + 1 || STAGES);
+  const wanted = Number.isInteger(asked) && asked >= 1 && asked <= ready.length ? asked : 1;
+  return Math.min(wanted, ready.findIndex((one) => !one) + 1 || ready.length);
 }
 
 /** The message as a save asks it, its words and its photos' ids; `null`, which takes it off, for neither. */
