@@ -14,7 +14,7 @@ import { type SignInMethods } from './sign-in-methods';
 import { baseSetup, type SaveStaffSetupRequest } from './staff';
 
 /** What a new company takes from a group's settings file. Not the settings that are the source company's own
- * (its name, its other texts, its mark's letters, its shop's place, the phone printed on its paper slip), not
+ * (its name, its other texts, its mark's letters, its shop's place, the phone printed on its paper slip or the one its customers call), not
  * the pictures and no person. A part the file does not
  * hold is left out, and the company starts as one made without a file does. */
 export type CompanyFile = {
@@ -54,6 +54,7 @@ export function readCompanyFile(text: string): CompanyFileRead {
     markLetters: _markLetters,
     shopPlace: _shopPlace,
     deliverySlip,
+    customerTracking,
     ...settings
   } = parts.settings ?? ({} as Partial<TenantConfig>);
   const { setup } = mergeStaff(parts, baseSetup());
@@ -73,6 +74,7 @@ export function readCompanyFile(text: string): CompanyFileRead {
       settings: {
         ...settings,
         ...(deliverySlip ? { deliverySlip: { on: deliverySlip.on } } : {}),
+        ...(customerTracking ? { customerTracking: { on: customerTracking.on } } : {}),
       },
       shown: shown ?? {},
       staff: setup,

@@ -56,6 +56,8 @@ export type TenantConfig = {
   orderByMessage?: boolean;
   /** Whether a delivery note can be printed as the slip that goes with the goods (`on`), with the phone printed on it, kept while the tick is off; absent, no slip anywhere. Read through `slipOn`. */
   deliverySlip?: DeliverySlip;
+  /** Whether a customer may follow their own unfinished orders by a private link (`on`), with the phone customers call, kept while the tick is off; absent, no link anywhere. Read through `trackingOn` (`tracking.ts`). */
+  customerTracking?: CustomerTracking;
   /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
   markLetters?: string;
 };
@@ -73,6 +75,13 @@ export const deliverySlipSchema = z.strictObject({
   phone: z.string().refine(phoneIsValid, 'a phone').optional(),
 });
 export type DeliverySlip = z.infer<typeof deliverySlipSchema>;
+
+/** The customer's link to their orders: whether the company gives one, and the phone customers call. */
+export const customerTrackingSchema = z.strictObject({
+  on: z.boolean(),
+  phone: z.string().refine(phoneIsValid, 'a phone').optional(),
+});
+export type CustomerTracking = z.infer<typeof customerTrackingSchema>;
 
 /** Whether a company's mark letters are one or two characters, each one the icon drawer holds (`ICON_LETTERS` of `icons.ts`: capitals A to Z, `Đ` and digits, as stored; a test holds the two together). Written here, not read from the drawer, since the drawer's module reads this one. */
 export const markLettersAreDrawn = (letters: string): boolean => /^[A-ZĐ0-9]{1,2}$/u.test(letters);
@@ -267,6 +276,7 @@ const configShape = {
   orderByMessage: z.boolean().optional(),
   changedMark: z.boolean().optional(),
   deliverySlip: deliverySlipSchema.optional(),
+  customerTracking: customerTrackingSchema.optional(),
 };
 const languagesRule = {
   path: ['languages'],
@@ -379,6 +389,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   orderByMessage: 'orders',
   changedMark: 'deliveries',
   deliverySlip: 'deliveries',
+  customerTracking: 'orders',
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);

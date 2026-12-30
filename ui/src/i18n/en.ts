@@ -1364,6 +1364,8 @@ export const en = {
       customerCreate: 'Add customer',
       customerImport: 'Import customers from a file',
       customerDelete: 'Delete customer',
+      customerLink: 'Send tracking link',
+      customerLinkOff: 'Turn tracking link off',
       productSave: 'Edit product',
       productCreate: 'Add product',
       productImport: 'Import products from a file',

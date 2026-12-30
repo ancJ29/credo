@@ -28,6 +28,8 @@ const BY = {
   'customer.create': 'history.by.customerCreate',
   'customer.import': 'history.by.customerImport',
   'customer.delete': 'history.by.customerDelete',
+  'customer.link': 'history.by.customerLink',
+  'customer.linkOff': 'history.by.customerLinkOff',
   'product.save': 'history.by.productSave',
   'product.create': 'history.by.productCreate',
   'product.import': 'history.by.productImport',

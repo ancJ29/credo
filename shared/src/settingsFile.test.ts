@@ -254,6 +254,13 @@ describe('the settings file', () => {
     expect(Object.keys(written.settings)).not.toContain('deliverySlip');
   });
 
+  it('leaves the company’s link for its customers where a file names none, and copies no key where it has none', () => {
+    const held = { ...config, customerTracking: { on: true, phone: '0907500001' } };
+    expect(settingsAfterFile(config, held)).toEqual(held);
+    const written = JSON.parse(settingsFileOf({ settings: config }, 'minh-phat')) as Parsed;
+    expect(Object.keys(written.settings)).not.toContain('customerTracking');
+  });
+
   it('leaves the company’s ready numbers where a file names none, and copies no key where it has none', () => {
     const held = { ...config, quantityPicks: [10, 20] };
     expect(settingsAfterFile(config, held)).toEqual(held);

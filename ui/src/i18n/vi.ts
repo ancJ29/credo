@@ -1355,6 +1355,8 @@ export const vi: Dictionary = {
       customerCreate: 'Thêm khách hàng',
       customerImport: 'Nhập khách hàng từ tệp',
       customerDelete: 'Xóa khách hàng',
+      customerLink: 'Gửi link theo dõi',
+      customerLinkOff: 'Tắt link theo dõi',
       productSave: 'Sửa sản phẩm',
       productCreate: 'Thêm sản phẩm',
       productImport: 'Nhập sản phẩm từ tệp',
