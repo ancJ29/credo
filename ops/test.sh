@@ -3032,8 +3032,10 @@ refuses "  and a red written elsewhere" "elsewhere than the kept folder" screens
 sed 's/^    timeout-minutes: 10$/    timeout-minutes: 30/' "$SCREENS_WF" >"$WORK/sc-long.yml"
 refuses "  and a job with no hold on its minutes" "minutes are not held" screens_quick_guards "$WORK/sc-long.yml"
 # screens_step_guards <screens.yml>: the page and the server are compared before any browser, whenever the check is quick;
-# the job `asked` holds no environment and no secret and waits for the publish; the job beside the token runs no more
-# code than its five steps and two commands
+# the job `asked` holds no environment and no secret and waits for the publish; a whole run started again overwrites its
+# artifacts, and only the build of this attempt is published; the job beside the token runs no more code than its five
+# steps and two commands, and is as written here to the last key, with no env or defaults over the whole workflow (a
+# pin that moves, moves here too)
 screens_step_guards() {
   tojson "$1" >"$WORK/screens-step.json"
   # shellcheck disable=SC2016 # jq's own variable and the workflow's literal text
@@ -3048,6 +3050,58 @@ screens_step_guards() {
   # shellcheck disable=SC2016 # the workflow's literal text
   must "$WORK/screens-step.json" "the publishing job runs other commands than its two" \
     '[.jobs.publish.steps[].run // empty] == ["npm install -g --ignore-scripts netlify-cli@27.33.0","netlify deploy --no-build --dir=site --alias=\"${GITHUB_REF_NAME#screens/}\" --site=\"$SITE\""]'
+  must "$WORK/screens-step.json" "an upload does not overwrite the artifact of the first try" \
+    '[.jobs[].steps[] | select((.uses // "") | startswith("actions/upload-artifact@")) | .with.overwrite] == [true,true,true]'
+  # shellcheck disable=SC2016 # the workflow's literal text
+  must "$WORK/screens-step.json" "an earlier try's build can be published" \
+    '.jobs.build.outputs.attempt == "${{ github.run_attempt }}" and .jobs.publish.if == "needs.build.outputs.ready == '"'"'true'"'"' && needs.build.outputs.attempt == github.run_attempt"'
+  must "$WORK/screens-step.json" "the workflow sets an env or defaults over its jobs" '(has("env") or has("defaults")) | not'
+  cat >"$WORK/screens-publish.json" <<'JSON'
+{
+  "needs": ["build"],
+  "if": "needs.build.outputs.ready == 'true' && needs.build.outputs.attempt == github.run_attempt",
+  "runs-on": "ubuntu-24.04",
+  "timeout-minutes": 5,
+  "environment": "screens-review",
+  "permissions": { "contents": "read" },
+  "steps": [
+    {
+      "name": "Check out the Node version",
+      "if": "${{ !env.ACT }}",
+      "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "with": { "sparse-checkout": ".node-version", "sparse-checkout-cone-mode": false, "persist-credentials": false }
+    },
+    {
+      "name": "Fetch the site",
+      "if": "${{ !env.ACT }}",
+      "uses": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+      "with": { "name": "screens-site", "path": "site" }
+    },
+    {
+      "uses": "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+      "if": "${{ !env.ACT }}",
+      "with": { "node-version-file": ".node-version" }
+    },
+    {
+      "name": "The Netlify CLI",
+      "if": "${{ !env.ACT }}",
+      "timeout-minutes": 3,
+      "run": "npm install -g --ignore-scripts netlify-cli@27.33.0"
+    },
+    {
+      "name": "Publish",
+      "if": "${{ !env.ACT }}",
+      "env": {
+        "NETLIFY_AUTH_TOKEN": "${{ secrets.NETLIFY_AUTH_TOKEN }}",
+        "SITE": "${{ needs.build.outputs.site }}"
+      },
+      "run": "netlify deploy --no-build --dir=site --alias=\"${GITHUB_REF_NAME#screens/}\" --site=\"$SITE\""
+    }
+  ]
+}
+JSON
+  jq -e --slurpfile want "$WORK/screens-publish.json" '.jobs.publish == $want[0]' "$WORK/screens-step.json" >/dev/null ||
+    die "the publishing job is not as written"
 }
 passes "screens.yml compares the page and the server before the browser, asks after the publish with no secret, and keeps the publishing job's steps" screens_step_guards "$SCREENS_WF"
 sed 's/screens-quick in-step/screens-quick in-stop/' "$SCREENS_WF" >"$WORK/sc-nostep.yml"
@@ -3064,6 +3118,24 @@ awk '$0 == "      - name: Publish" {print "      - name: One more"; print "     
 refuses "  a step more beside the token" "steps are not its five" screens_step_guards "$WORK/sc-more.yml"
 sed 's/netlify-cli@27\.33\.0$/netlify-cli@27.33.0 \&\& echo/' "$SCREENS_WF" >"$WORK/sc-run.yml"
 refuses "  and more code in a step beside it" "other commands than its two" screens_step_guards "$WORK/sc-run.yml"
+awk '$0 == "          name: screens-site" {print; getline; if ($0 != "          overwrite: true") print; next} 1' "$SCREENS_WF" >"$WORK/sc-over.yml"
+refuses "  and an upload that keeps the first try's artifact" "does not overwrite" screens_step_guards "$WORK/sc-over.yml"
+sed 's/ \&\& needs\.build\.outputs\.attempt == github\.run_attempt$//' "$SCREENS_WF" >"$WORK/sc-any-try.yml"
+refuses "  and a publish of an earlier try's build" "an earlier try" screens_step_guards "$WORK/sc-any-try.yml"
+sed '/^      attempt: \${{ github\.run_attempt }}$/d' "$SCREENS_WF" >"$WORK/sc-no-try.yml"
+refuses "  and a build that does not say its try" "an earlier try" screens_step_guards "$WORK/sc-no-try.yml"
+awk '$0 == "jobs:" {print "env:"; print "  NODE_OPTIONS: --require=./x.js"} 1' "$SCREENS_WF" >"$WORK/sc-wf-env.yml"
+refuses "  and an env over the whole workflow" "over its jobs" screens_step_guards "$WORK/sc-wf-env.yml"
+sed 's|actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333|actions/download-artifact@main|' "$SCREENS_WF" >"$WORK/sc-uses.yml"
+refuses "  and another action beside the token" "not as written" screens_step_guards "$WORK/sc-uses.yml"
+sed 's/^          path: site$/          path: elsewhere/' "$SCREENS_WF" >"$WORK/sc-with.yml"
+refuses "  and another input to one" "not as written" screens_step_guards "$WORK/sc-with.yml"
+awk '$0 == "      - name: The Netlify CLI" {print; print "        env:"; print "          NODE_OPTIONS: --require=./x.js"; next} 1' "$SCREENS_WF" >"$WORK/sc-step-env.yml"
+refuses "  and an env on a step there" "not as written" screens_step_guards "$WORK/sc-step-env.yml"
+awk '$0 == "  publish:" {print; print "    container: node:26"; next} 1' "$SCREENS_WF" >"$WORK/sc-container.yml"
+refuses "  and a container around that job" "not as written" screens_step_guards "$WORK/sc-container.yml"
+awk '$0 == "  publish:" {print; print "    services:"; print "      side:"; print "        image: alpine"; next} 1' "$SCREENS_WF" >"$WORK/sc-services.yml"
+refuses "  and a service beside it" "not as written" screens_step_guards "$WORK/sc-services.yml"
 echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there), deploy/**'s and screens/**'s"
 # candidate_walk_guard <walk.yml>: its pushes and permissions; one environment, `pictures`, on the last job (verdict) alone;
 # the pictures' three secrets, in the env of that job's fetch and send steps alone, comment lines aside; and the fetch before

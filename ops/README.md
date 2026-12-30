@@ -467,7 +467,9 @@ Use this when new screens are to be seen on the Netlify page without a deploy of
 
 **How.** The session asks the check runner `screens-review` on a clean worktree's tip that holds `main`; the runner pushes it to `screens/review`, and `.github/workflows/screens.yml` builds it, checks it in a browser, publishes it to the channel's site (`ops/screens-channels`) and then asks the published page and the server once each (`ops/screens-asked.sh`). A commit that only changes screens takes a few minutes.
 
-**When.** The server first, then the screens: a page whose records the server would refuse is never published. No publish from a push of `deploy/<env>` until its deploy ends green. After a green deploy the human's push script publishes the page again from the deployed commit, which may take the page back to an older commit than it showed; a deploy pressed by hand is followed by a `screens-review` of its commit.
+**When.** The server first, then the screens: a page whose records the server would refuse is never published. No publish while the environment's page (`<server>/index.html`) names another commit than the tip of `deploy/<env>`. That is not quite until the deploy ends green: the page names the new commit before the deploy's last step, `Check`, so a publish passes during and after a red `Check`, and the screens still match the server's code. An app shipped by hand ahead of `deploy/<env>` also refuses a publish. After a green deploy the human's push script publishes the page again from the deployed commit, which may take the page back to an older commit than it showed; a deploy pressed by hand is followed by a `screens-review` of its commit.
+
+**A run started again.** GitHub's "Re-run failed jobs" publishes nothing where the build is not among them: its build and comparison are an earlier attempt's, so the publishing job is skipped, and the run may read green. Re-run all jobs, or ask at a new commit.
 
 **What is refused, and what to do.** Each is one line starting `refused:` in the run's log, and nothing is published by it unless it says the page is out.
 

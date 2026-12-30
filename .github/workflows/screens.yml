@@ -36,6 +36,7 @@ jobs:
       server: ${{ steps.prepare.outputs.server }}
       env: ${{ steps.prepare.outputs.env }}
       script: ${{ steps.prepare.outputs.script }}
+      attempt: ${{ github.run_attempt }}
     steps:
       - name: Check out
         if: ${{ !env.ACT }}
@@ -132,6 +133,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-build
+          overwrite: true
           path: ui/dist/app
           if-no-files-found: error
           retention-days: 90
@@ -158,6 +160,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-red
+          overwrite: true
           path: |
             ${{ runner.temp }}/red/screen.png
             ${{ runner.temp }}/red/console.txt
@@ -168,13 +171,16 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-site
+          overwrite: true
           path: ${{ runner.temp }}/site
           if-no-files-found: error
           retention-days: 1
 
+  # Only the build of this attempt is published: "Re-run failed jobs" keeps an earlier build with its comparison, so it
+  # skips this job.
   publish:
     needs: [build]
-    if: needs.build.outputs.ready == 'true'
+    if: needs.build.outputs.ready == 'true' && needs.build.outputs.attempt == github.run_attempt
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: screens-review
