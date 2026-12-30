@@ -1,13 +1,15 @@
 import { addDays } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
+import { dayPills, pickRow } from '../../../tests/pickSheet';
 import { pressMenuAct } from '../../../tests/orderMenu';
 import { boxDay, typeDay } from '../../../tests/typeDay';
 import { SLOW } from '../../../tests/wait';
-import { hideByWidthNow } from '../../../tests/width';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
 import type { Api } from '../../api';
 import type { KeyValue } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
@@ -64,6 +66,7 @@ const keptOf = (kv: ReturnType<typeof memory>) => {
 };
 
 beforeEach(hideByWidthNow);
+afterEach(() => vi.useRealTimers());
 
 describe('a company that starts a new order on tomorrow', () => {
   it.each([
@@ -81,6 +84,17 @@ describe('a company that starts a new order on tomorrow', () => {
     );
     expect(kv.held.size).toBe(0);
     expect(screen.queryByText(words.orders.unsaved)).toBeNull();
+  });
+
+  it('on a phone fills "Ngày mai" as the form opens, counted from the data set’s day', async () => {
+    atWidth('phone');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
+    open('/orders/new', memory());
+    await pickRow(user, words.orders.customer, named(DEMO_CUSTOMERS[0].name));
+    await user.click(screen.getByRole('button', { name: words.orders.stepNext }));
+
+    expect((await dayPills(words.orders.deliverOn)).filled()).toBe(words.fields.presetTomorrow);
   });
 
   it('a company that did not tick it opens with the box empty', async () => {
