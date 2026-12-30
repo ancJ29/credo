@@ -190,7 +190,7 @@ Near its end the log says `shipped` and the commit: the app's server code and it
 ### Go back to the last good version
 
 Revert the bad commit on `main`, push `main`, then push `deploy/fjord`: the deploy that follows ships the reverted tree onto fjord, as in
-[Deploy a change](#deploy-a-change). Once, on `fjord`, the first shared environment, a revert took 65 minutes 58 seconds
+[Deploy a change](#deploy-a-change). Once, on `ridge`, the first shared environment, a revert took 65 minutes 58 seconds
 from being written to the environment running the code from before. A deploy that stopped half way leaves a mixed version until then.
 
 Only while GitHub Actions is down, do the same by hand, these two in order:
@@ -324,7 +324,7 @@ answer that was no good (or no answer to a question in 5 minutes) and nothing wa
 
 ### Give a demo copy's root a new password
 
-**Nothing to act on:** the six demo copies were on `fjord`, the first shared environment, and went with it on
+**Nothing to act on:** the six demo copies were on `ridge`, the first shared environment, and went with it on
 30 December 2026. `ops/root-password.sh` reaches their codes alone.
 
 ### Read a partner's returned words in
@@ -592,7 +592,7 @@ Pages previews are a developer's, in [`ops/README.md`](../ops/README.md).
 What runs on fjord is [`products.md`](products.md)'s first lines; this list is only what this runbook
 treats as untried.
 
-- The restore, the drill, the box commands, and the take-down and bring-back are recorded as run on `fjord`, the
+- The restore, the drill, the box commands, and the take-down and bring-back are recorded as run on `ridge`, the
   first shared environment, and not yet on fjord.
 - A restore onto a box named with `--box` ran only on stand-ins, and no recap records one onto a blank
   disk.

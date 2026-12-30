@@ -34,7 +34,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | the delivery photos' bucket and its key put on an environment's box (it asks four values and shows none) | `ops/photo-store.sh <env>` ([the photo store's file](#the-photo-stores-file)) | under a minute |
 | fjord's box put to sleep or woken at any hour, by hand | `ops/night.sh fjord stop`, then `ops/night.sh fjord start` ([fjord asleep at night](#fjord-asleep-at-night)) | about 2 minutes each |
 | the nightly sleep switched on or off for fjord (22:00 to 9:00 +07) | `ops/stack.sh env fjord --night on` (or `off`), then a release ([fjord asleep at night](#fjord-asleep-at-night)) | about 5 minutes, then a press of `deploy` |
-| a demo copy's root, given a new password (no copy is left since `fjord` went) | `ops/root-password.sh <env> <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
+| a demo copy's root, given a new password (no copy is left since `ridge` went) | `ops/root-password.sh <env> <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
 | the password of the walks page and the docs site, set or changed (run in `pre-merge`'s worktree; it writes only `ops/site-password.sha256`, which the machine then commits there, checks, moves `main` over and hands you the push for; the push publishes the two pages and runs no app checks) | `cd <the credo root>/pre-merge && bash ops/site-password.sh` ([the site's password](#the-sites-password)) | under a minute, plus the typing |
 | your own preview of a walks page built here | `ops/walks-preview.sh [<built folder>]` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
 | your own preview of a committed folder (such as the app frame's mock) | `ops/pages-preview.sh --worktree … --sub … --branch …` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
@@ -591,7 +591,7 @@ stop working until a stack run sets them. The certificate, outside the stack, su
 
 Use this when a demo copy's main user needs a new password: it asks twice, never shows it and ends every session of that user.
 
-**The six demo copies were on `fjord` and went with it on 30 December 2026, so there is none to run this on.**
+**The six demo copies were on `ridge` and went with it on 30 December 2026, so there is none to run this on.**
 
 `ops/root-password.sh <env> <code>…` gives the root of each named demo copy a new password: typed
 here twice, never shown, never in the log and never kept. Every session of that root ends at its next
@@ -617,7 +617,7 @@ client's own stack is the console's. The why is
 ## The demo copies
 
 The six demo copies (two invented companies, three copies each, the codes in `scripts/src/demo/mapping.ts`) were on
-`fjord`, the first shared environment, and went with it on 30 December 2026; nothing makes them again. The operator
+`ridge`, the first shared environment, and went with it on 30 December 2026; nothing makes them again. The operator
 makes empty clients at `/operator`. The demo's dated data (stock, orders,
 deliveries, day closes) is made on a local stack alone (`pnpm local up`, `DEMO_FILL=around-today pnpm stack`), never on fjord: each
 builds its own stack on this Mac and writes straight into that stack's storage, so it cannot reach fjord. What reaches a fjord
