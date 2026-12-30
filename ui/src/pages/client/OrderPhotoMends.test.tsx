@@ -307,11 +307,7 @@ describe('the small ones beside them', () => {
     await waitFor(() => expect([...kv.held.values()].join()).toContain(DEMO_PRODUCTS[0].id), SLOW);
     await api.root(() => api.reopenOrder(ID, { version: api.version }));
     api.again();
-    await user.click(
-      await screen
-        .findByRole('button', { name: words.orders.editGoOn }, SLOW)
-        .catch(() => document.body),
-    );
+    // from 768 a draft's form is open, and takes up what was kept by itself
     const off = await screen.findByRole('switch', { name: words.orders.noProducts }, SLOW);
     expect((off as HTMLInputElement).checked).toBe(false);
     expect(screen.getAllByText(new RegExp(DEMO_PRODUCTS[0].name)).length).toBeGreaterThan(0);
