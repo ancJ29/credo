@@ -73,7 +73,7 @@ lean way.** What it changes is in short in [section 8 of the first-change page](
 
    **An act on production, a stack that holds a real tenant's data, sits at the latest point its
    done-when needs it**, its price said in days ("up to N days"), never moved earlier to save calendar time. A
-   script that changes a box, ridge's included, reads the box's disk and memory first and refuses
+   script that changes a box, the shared environment's included, reads the box's disk and memory first and refuses
    below a floor, never only printing them. *Why:* an early act on production takes its risk
    before it buys anything. It is no reason to wait otherwise: a finished change with nothing to
    consume takes the first free slot, as hand-off 1 says.
@@ -205,7 +205,7 @@ A piece too big to walk at the end of a day is cut again, never stretched.
 | 1 | the cheap build, end to end, on invented data wherever that is cheaper | 🤖 its own check |
 | 2 | verified locally: the touched package's gate and tests, the log read whole | 🤖 the log |
 | 3 | a visual a non-coder judges: the walk, a picture page or a diagram | 👤 one yes or no |
-| 4 | ridge, the shared pre-production environment, where others check it without reading the code | 👤 and others |
+| 4 | `fjord`, the shared pre-production environment, where others check it without reading the code | 👤 and others |
 
 **A plan that leaves out a stage names the gap and says why.** Stage 4 is stood up only for a
 piece that changes what ships (hand-off 3); for every other piece stage 2 stands in its place, and

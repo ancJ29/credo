@@ -62,7 +62,7 @@ BRUNO_DIR=$REPO_DIR/services/c-storage/bruno
 log_start check "$ENVNAME$([ "$BOX_WANTED" = home ] || echo "-$BOX_WANTED")"
 mkwork
 real_ok "$ENVNAME" "it only reads there: no key off the box, no collection, no client made"
-# The mode: a real environment is always read-only (real_ok set REAL); --reads-only gives ridge the same run.
+# The mode: a real environment is always read-only (real_ok set REAL); --reads-only gives the shared environment the same run.
 if [ "${REAL:-0}" = 1 ]; then READS_ONLY=1; fi
 
 # The client the check makes (set before it is made) is deleted here, which runs on every end of the
@@ -207,7 +207,7 @@ else
     ok "the copy holds the last write within ${COPY_LAG_S}s, a full copy under six days old, and the records disk is above its floor: $(jq -c . <<<"$copy_state")"
   elif [ -z "$copy_faults" ]; then
     # c-storage keeps the time of its last write in memory, so right after a restart (every release is one) there
-    # is none to compare with: the copy is not claimed current. The drill on ridge reads the copy for real.
+    # is none to compare with: the copy is not claimed current. The drill on the shared environment reads the copy for real.
     ok "a copy and a full copy under six days old exist and the records disk is above its floor, but the lag was NOT read: c-storage has seen no write since it started, so this does not say the copy holds the last write: $(jq -c . <<<"$copy_state")"
   else
     while IFS= read -r fault; do red "$fault"; done <<<"$copy_faults"

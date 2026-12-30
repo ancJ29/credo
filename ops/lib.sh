@@ -2041,7 +2041,7 @@ bff_vpc() {
 # bff_settings_set <the door's key or keys, comma-separated>: the function's environment, set from the keys
 # this run holds (INTERNAL_KEY, SERVICE_CODE, SERVICE_ACCESS_KEY, read from the box) and the one it is given,
 # BODY_ENCODING, which body_encoding_of answers for ENVNAME (the Lambda refuses to start without it named), and
-# ENV_NAME, the environment's own name (ridge), the first part of every photo's key (the Lambda refuses to start without it).
+# ENV_NAME, the environment's own name (fjord), the first part of every photo's key (the Lambda refuses to start without it).
 # The deploy and a key run write it alike. The environment goes in from a 0600 file, never a command line;
 # the file is deleted at once, then the update is waited for. APP_ORIGIN is the app's own address, which every
 # passkey is checked against: CloudFront's name, kept for good.
@@ -2107,8 +2107,8 @@ store_status() {
 # empty before layer four> <c-storage's port> <the activity log's writing port> → yes, or no. Ssh from a
 # group of the endpoint, and with layer four c-storage's port and the activity log's writing port from
 # BffGroup, each a single tcp port from one group: no address range, list or other group, no other port
-# and no further rule. A ridge without the log's rule reads red: the stack run that adds it comes before
-# the code that uses it, and a ridge that never had it, or lost it, must not read green. The port is
+# and no further rule. A stack without the log's rule reads red: the stack run that adds it comes before
+# the code that uses it, and a stack that never had it, or lost it, must not read green. The port is
 # required: without it nothing but ssh before layer four is accepted.
 box_rules_verdict() {
   jq -r --argjson eg "$2" --arg bff "$3" --argjson port "$4" --argjson audit "${5:-null}" '
@@ -2201,7 +2201,7 @@ audit_entry_problems() {
 # shellcheck disable=SC2034,SC2016 # check.sh reads it; the backticks are JMESPath's literal, not a substitution
 BFF_FN_QUERY='{VpcConfig: VpcConfig, Description: Description, Names: keys(Environment.Variables || `{}`), AppOrigin: Environment.Variables.APP_ORIGIN, Url: Environment.Variables.C_STORAGE_URL, BodyEncoding: Environment.Variables.BODY_ENCODING}'
 
-# function_network_verdict <the function, read by BFF_FN_QUERY> <subnet> <group> → yes, or no: in ridge's
+# function_network_verdict <the function, read by BFF_FN_QUERY> <subnet> <group> → yes, or no: in the stack's
 # subnet, under the BFF's group alone
 function_network_verdict() {
   jq -r --arg s "$2" --arg g "$3" \
@@ -2470,7 +2470,7 @@ edge_reads_client() {
   expect "  and the handle is refused after" 401 "$EDGE_STATUS"
 }
 
-# edge_reads <base address> <a client code> <its root's password> <the company's name>: ridge as a
+# edge_reads <base address> <a client code> <its root's password> <the company's name>: the environment as a
 # partner reaches it: the reads that need the check's client, then the six that need none.
 edge_reads() {
   edge_reads_client "$@"
