@@ -2,6 +2,7 @@ import {
   addDays,
   changeDayDriverRequestSchema,
   type DeliveryRequest,
+  handedNote,
   handedRound,
   madeOn,
   mayArrange,
@@ -135,7 +136,7 @@ export function registerRoundRoutes(
                 }
                 if (record.driver.id === driver.id) theirs.push(record.id);
                 else if (record.driver.id === body.driver) {
-                  const after = { ...record, driver };
+                  const after = handedNote(record, driver);
                   put.push(after);
                   made.push({ id: record.id, before: record, after });
                 }

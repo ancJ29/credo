@@ -804,6 +804,10 @@ export const en = {
     orderByMessage: 'An order may be created without typing its products',
     orderByMessageStock: 'An order with no products takes nothing out of stock.',
   },
+  changedMark: {
+    setting: 'Changed notes',
+    tick: 'Mark for the driver a note just changed',
+  },
   driverChange: {
     setting: 'Change driver',
     tick: 'The driver of a note not delivered can be changed',
@@ -2363,6 +2367,7 @@ export const en = {
     notSent: 'Photos not sent: {{count}}',
     notReported: 'Delivery not reported',
     notSentMark: 'Photo not sent',
+    changedMark: 'Just changed',
     unsentAgain: 'Press Send again.',
     send: 'Mark as delivered',
     back: 'My deliveries',

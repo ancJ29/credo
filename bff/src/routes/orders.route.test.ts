@@ -2077,7 +2077,7 @@ describe('an order with no products, by what the customer sent (`orderByMessage`
     expect(await w.storedOrder(id)).not.toHaveProperty('status');
     const delivery = await note();
     expect(delivery).toMatchObject({ lines: [], message: changed.message });
-    expect(delivery).toHaveProperty('corrected');
+    expect(delivery.corrected?.what).toEqual({ goods: expect.any(Number) as number });
     expect((await correct(changed, version)).statusCode).toBe(200);
     expect(await note()).toEqual(delivery);
     expect((await correct({ ...changed, message: words }, version)).statusCode).toBe(409);
@@ -2096,6 +2096,7 @@ describe('an order with no products, by what the customer sent (`orderByMessage`
     expect(saved.statusCode).toBe(200);
     expect(await w.storedOrder(id)).toMatchObject({ message: { text: 'khác' }, status: 'ready' });
     expect(await note()).not.toHaveProperty('message');
+    expect(await note()).not.toHaveProperty('corrected');
   });
 
   it('off, an order that holds one is still corrected, and takes no new words', async () => {

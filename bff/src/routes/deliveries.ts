@@ -10,6 +10,8 @@ import {
   deliveryRoutes,
   driverNotedAs,
   driverNoteRequestSchema,
+  handedNote,
+  markedNote,
   pointedAs,
   pointRequestSchema,
   customerIdOf,
@@ -193,7 +195,7 @@ export function registerDeliveryRoutes(
         return saveOver(list, id, body.version, (was) =>
           was.day === body.day
             ? was
-            : { ...was, day: body.day, corrected: { at: now(), by: whoOf(request).name } },
+            : markedNote(was, { ...was, day: body.day }, now(), whoOf(request).name),
         );
       });
       return { ...saved, order: null };
@@ -224,7 +226,7 @@ export function registerDeliveryRoutes(
         const found = mustFind(list, id);
         // one settled meanwhile holds another version, which `saveOver` meets with a 409
         if (found.record.driver.id === driver.id) return { answer: found };
-        return saveOver(list, id, body.version, (was) => ({ ...was, driver }));
+        return saveOver(list, id, body.version, (was) => handedNote(was, driver));
       });
       return { ...saved, order: null };
     },

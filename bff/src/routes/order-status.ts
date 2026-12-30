@@ -10,6 +10,7 @@ import {
   goneProduct,
   unpricedProduct,
   moveStatusRequestSchema,
+  markedNote,
   notedAs,
   type Order,
   orderOpen,
@@ -142,7 +143,8 @@ export function registerOrderStatusRoutes(
 
   /** A confirmed order's lines, note and message put right over the version read (`orders.canEdit`), before its goods are set
    * aside: the order and its live delivery are one write (the delivery carries the same lines, total and note), and
-   * the one who acts next is told, by the mark `corrected` on the delivery or, with none live, on the order. A line
+   * the one who acts next is told, by the mark `corrected` on the delivery (`markedNote`: only where what its driver
+   * reads changed) or, with none live, on the order. A line
    * kept keeps its price; a line added takes today's. A press again after its answer was lost, the order already
    * holding those lines, that note and that message (`correctionStands`), is answered as it stands; a moved version otherwise, or
    * an order that may no longer be put right (`correctable`), is a 409 as it is now. */
@@ -223,18 +225,22 @@ export function registerOrderStatusRoutes(
                     // what is left to collect is worked out again from the new total: it has no earlier part
                     // the note takes the message only while the order has no line: with products typed the driver
                     // has the goods, and the message leaves it
-                    touch: notedAs(
-                      withToCollect(
-                        {
-                          ...messagedAs(live, lines.length === 0 ? body.message : null),
-                          lines,
-                          total,
-                          corrected,
-                        },
-                        // with no total nothing is kept, whatever the figure
-                        total! - freeOf(found.record, [], new Set()),
+                    touch: markedNote(
+                      live,
+                      notedAs(
+                        withToCollect(
+                          {
+                            ...messagedAs(live, lines.length === 0 ? body.message : null),
+                            lines,
+                            total,
+                          },
+                          // with no total nothing is kept, whatever the figure
+                          total! - freeOf(found.record, [], new Set()),
+                        ),
+                        next.note ?? '',
                       ),
-                      next.note ?? '',
+                      corrected.at,
+                      corrected.by,
                     ),
                   },
                 ]

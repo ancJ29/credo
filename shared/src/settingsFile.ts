@@ -91,6 +91,9 @@ export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): Tenan
     ...(file.orderByMessage === undefined && held.orderByMessage !== undefined
       ? { orderByMessage: held.orderByMessage }
       : {}),
+    ...(file.changedMark === undefined && held.changedMark !== undefined
+      ? { changedMark: held.changedMark }
+      : {}),
     ...(file.deliverySlip === undefined && held.deliverySlip !== undefined
       ? { deliverySlip: held.deliverySlip }
       : {}),

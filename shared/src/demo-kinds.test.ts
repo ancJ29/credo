@@ -586,6 +586,7 @@ describe('the kinds of company a seed fills', () => {
         usualPlaces: true,
         deliverTomorrow: true,
         orderByMessage: true,
+        changedMark: true,
         deliverySlip: { on: true, phone: '0907500001' },
       });
       // no other kind turns on a rule of orders
@@ -595,6 +596,7 @@ describe('the kinds of company a seed fills', () => {
         'usualPlaces',
         'deliverTomorrow',
         'orderByMessage',
+        'changedMark',
       ] as const) {
         expect(DEMO_KINDS.filter((kind) => kind.settings[rule] !== undefined)).toEqual([
           sportswear,

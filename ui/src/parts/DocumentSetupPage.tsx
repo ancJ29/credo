@@ -10,7 +10,7 @@ import { SETUP_CALLS } from '../setupCalls';
 import { DeliveryDrivers } from './DeliveryDrivers';
 import { OneSaveBar } from './OneSaveBar';
 import { OwnFieldsSettings } from './OwnFieldsSettings';
-import { DRIVER_RULES, ORDER_RULES, OrderRulesSettings } from './OrderRulesSettings';
+import { CHANGED_RULES, DRIVER_RULES, ORDER_RULES, OrderRulesSettings } from './OrderRulesSettings';
 import { QuantityPicksSettings } from './QuantityPicksSettings';
 import { ReasonSettings } from './ReasonSettings';
 import { ShopPlaceSettings } from './ShopPlaceSettings';
@@ -140,6 +140,11 @@ export const DeliverySettings = (page: PageProps) => (
       <OrderRulesSettings
         {...DRIVER_RULES}
         readKey={['change-driver-doc']}
+        {...ownSettings(page)}
+      />
+      <OrderRulesSettings
+        {...CHANGED_RULES}
+        readKey={['changed-mark-doc']}
         {...ownSettings(page)}
       />
       {/* The drivers' departments are saved with the staff setup, which is Staff's section: drawn only where it is open too. */}

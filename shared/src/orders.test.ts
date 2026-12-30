@@ -32,6 +32,9 @@ import {
   returnRequestSchema,
   correctionStands,
   sameGoods,
+  changedSince,
+  handedNote,
+  markedNote,
   confirmedAlone,
   RETURNS_MAX,
   withReturn,
@@ -333,6 +336,62 @@ describe('a note', () => {
     expect(notedAs(held, 'mới')).toEqual({ id: 'a', note: 'mới' });
     expect(notedAs(held, '')).toEqual({ id: 'a' });
     expect(notedAs(bare, 'mới')).toEqual({ id: 'a', note: 'mới' });
+  });
+});
+
+describe('the mark of a changed note', () => {
+  const was = DEMO_DELIVERIES.find((one) => one.state === 'waiting' && one.status === undefined)!;
+  const [first, ...rest] = was.lines;
+  const more = [{ ...first, quantity: first.quantity + 1 }, ...rest];
+
+  it('says the goods for other lines and the day for another day, and two changes add up', () => {
+    const goods = markedNote(was, { ...was, lines: more }, 10, 'An');
+    expect(goods.corrected).toEqual({ at: 10, by: 'An', what: { goods: 10 } });
+    const both = markedNote(goods, { ...goods, day: '2027-01-02' }, 20, 'Bình');
+    expect(both.corrected).toEqual({ at: 20, by: 'Bình', what: { goods: 10, day: 20 } });
+    expect(deliveryRequestSchema.safeParse(both).success).toBe(true);
+  });
+
+  it('says the goods for a message on a note with no lines, its words or its photos, and nothing beside lines', () => {
+    const bare = { ...was, lines: [], message: { text: 'ba áo' } };
+    expect(markedNote(bare, { ...bare, message: { text: 'bốn áo' } }, 10, 'An').corrected).toEqual({
+      at: 10,
+      by: 'An',
+      what: { goods: 10 },
+    });
+    const photo = { ...bare, message: { ...bare.message, photos: [demoId(1)] } };
+    expect(markedNote(bare, photo, 10, 'An').corrected?.what).toEqual({ goods: 10 });
+    const { message: _sent, ...silent } = bare;
+    expect(markedNote(bare, silent, 10, 'An').corrected?.what).toEqual({ goods: 10 });
+    const beside = { ...was, message: { text: 'ba áo' } };
+    expect(markedNote(was, beside, 10, 'An')).toBe(beside);
+  });
+
+  it('writes none for a note’s words alone, and keeps the one the note had', () => {
+    const noted = { ...was, note: 'gọi trước' };
+    expect(markedNote(was, noted, 10, 'An')).toBe(noted);
+    const marked = markedNote(was, { ...was, lines: more }, 10, 'An');
+    expect(markedNote(marked, { ...marked, note: 'x' }, 20, 'An').corrected).toEqual(
+      marked.corrected,
+    );
+  });
+
+  it('is gone as the note goes to another driver', () => {
+    const marked = markedNote(was, { ...was, lines: more }, 10, 'An');
+    const driver = { ...was.driver, id: demoId(9999) };
+    expect(handedNote(marked, driver)).toEqual({ ...was, lines: more, driver });
+  });
+
+  it('shows what changed after the change last opened, while the note waits and its driver has not set off', () => {
+    const marked = markedNote(was, { ...was, lines: more }, 10, 'An');
+    expect(changedSince(marked, 0)).toEqual({ day: false, goods: true });
+    expect(changedSince(marked, 10)).toBeUndefined();
+    const again = markedNote(marked, { ...marked, day: '2027-01-02' }, 20, 'An');
+    expect(changedSince(again, 10)).toEqual({ day: true, goods: false });
+    expect(changedSince({ ...marked, status: 'out' }, 0)).toBeUndefined();
+    expect(changedSince({ ...marked, state: 'delivered' }, 0)).toBeUndefined();
+    expect(changedSince({ ...marked, corrected: { at: 10, by: 'An' } }, 0)).toBeUndefined();
+    expect(changedSince(was, 0)).toBeUndefined();
   });
 });
 

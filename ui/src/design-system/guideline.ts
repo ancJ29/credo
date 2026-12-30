@@ -2746,7 +2746,7 @@ export const GUIDELINE: {
         {
           prop: 'kind',
           is: 'meaning',
-          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt) or `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device). Its words are the dictionary’s.',
+          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt), `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device) or `changed` (“Vừa đổi”, an information’s blue with white words, a pencil: changed since its driver last opened it). Its words are the dictionary’s.',
         },
         {
           prop: 'words',
@@ -2756,7 +2756,7 @@ export const GUIDELINE: {
       ],
       decides: [
         {
-          what: 'Its ground: the late mark’s amber, of the warning’s hue (dark words), or the danger’s solid (white words).',
+          what: 'Its ground: the late mark’s amber, of the warning’s hue (dark words), the danger’s solid or an information’s blue (white words).',
           from: [
             { table: 'TONES', key: 'warning' },
             { table: 'TONES', key: 'danger' },

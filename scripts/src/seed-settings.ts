@@ -97,6 +97,13 @@ const NAMED = [
     'as the company chose it',
     'off: the root may not set it',
   ],
+  [
+    'changedMark',
+    'deliveries',
+    'the mark on a changed note for its driver',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
 ] as const satisfies readonly (readonly [keyof TenantConfig, ShownGroup, string, string, string])[];
 
 /**
