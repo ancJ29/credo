@@ -250,7 +250,7 @@ export function stepOf(asked: number, ready: boolean[]): number {
 }
 
 /** The message as a save asks it, its words and its photos' ids; `null`, which takes it off, for neither. */
-const askedMessage = ({ message, photos = [] }: FormBoxes) => {
+export const askedMessage = ({ message, photos = [] }: Pick<FormBoxes, 'message' | 'photos'>) => {
   const text = message?.trim();
   if (!text && photos.length === 0) return null;
   return { ...(text ? { text } : {}), ...(photos.length > 0 ? { photos } : {}) };

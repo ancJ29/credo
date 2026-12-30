@@ -14,7 +14,8 @@ import { photoStoreOf, shrinkOf } from '../orderPhotos';
 import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
-import { UnsentPhotos } from './MessagePhotos';
+import { MessagePhotos, UnsentPhotos } from './MessagePhotos';
+import { MessageContent } from './OrderMessage';
 import { PhotoSquares } from './PhotoSquares';
 import { useMessagePhotos } from './useMessagePhotos';
 
@@ -26,11 +27,16 @@ export function useOrderMessage(
   doc: OrderDoc | null,
   start: { noLines: boolean; message: string; photos: readonly string[] },
 ) {
+  /** A company that takes no orders by message reads what the order holds, so what was typed on the device while it
+   * did is left. */
+  const given = page.byMessage === true;
   const [noLines, setNoLines] = useState(start.noLines);
-  const [message, setMessage] = useState(start.message);
-  const [photos, setPhotos] = useState(start.photos);
+  const [message, setMessage] = useState(given ? start.message : (doc?.record.message?.text ?? ''));
+  const [photos, setPhotos] = useState<readonly string[]>(
+    given ? start.photos : (doc?.record.message?.photos ?? []),
+  );
   /** How many photos the box holds or is making: what the next one is counted against. */
-  const count = useRef(start.photos.length);
+  const count = useRef(photos.length);
   /** The photos being made small. */
   const [making, setMaking] = useState(0);
   const [unusable, setUnusable] = useState(false);
@@ -41,12 +47,7 @@ export function useOrderMessage(
     photos,
   );
   const offered =
-    page.byMessage === true ||
-    doc?.record.lines.length === 0 ||
-    doc?.record.message !== undefined ||
-    start.noLines ||
-    start.message !== '' ||
-    start.photos.length > 0;
+    given || doc?.record.lines.length === 0 || doc?.record.message !== undefined || start.noLines;
 
   /** Pictures taken, chosen, pasted or dropped: each made small and kept on the device, up to the limit. */
   const add = async (files: readonly File[]) => {
@@ -78,6 +79,7 @@ export function useOrderMessage(
   /** The photos of a newer version of the order, taken into the box. */
   const follow = (next: readonly string[]) => {
     count.current = next.length;
+    setUnusable(false);
     setPhotos(next);
   };
 
@@ -102,8 +104,12 @@ export function useOrderMessage(
     ],
     again: sent.again,
     page,
-    /** The saved draft these are of, and how many of its photos did not go from this device. */
-    orderId: doc?.record.id,
+    /** The saved draft these are of, and how many of its photos did not go from this device: a confirmed order names
+     * none that did not. */
+    orderId: doc?.record.state === 'draft' ? doc.record.id : undefined,
+    /** What the order itself holds. */
+    held: doc?.record.message,
+    id: doc?.record.id,
     saved,
     unsent: sent.reading
       ? 0
@@ -342,8 +348,22 @@ export function OrderMessageBoxes({
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
-  const { noLines, setNoLines, message, photos, offered } = state;
+  const { noLines, setNoLines, message, photos, offered, held, page, orderId } = state;
   if (!offered) return children;
+  /** The box, or where the company takes no such orders what the order holds, to read; none for neither. */
+  const block = (labelled: boolean) => {
+    if (page.byMessage === true) return <MessageBox state={state} labelled={labelled} />;
+    return (
+      held && (
+        <MessageContent
+          message={held}
+          photos={
+            <MessagePhotos page={page} of={{ order: state.id! }} ids={held.photos} send={orderId} />
+          }
+        />
+      )
+    );
+  };
   return (
     <Stack gap="md">
       <SettingSwitch
@@ -353,17 +373,19 @@ export function OrderMessageBoxes({
         onChange={setNoLines}
       />
       {noLines ? (
-        <MessageBox state={state} labelled />
+        block(true)
       ) : (
         <>
           {children}
-          <Fold
-            title={t('orders.message')}
-            titleProps={TYPE.rowTitle}
-            line={heldMessage(t, message, photos.length)}
-          >
-            <MessageBox state={state} labelled={false} />
-          </Fold>
+          {(page.byMessage === true || held) && (
+            <Fold
+              title={t('orders.message')}
+              titleProps={TYPE.rowTitle}
+              line={heldMessage(t, message, photos.length)}
+            >
+              {block(false)}
+            </Fold>
+          )}
         </>
       )}
     </Stack>

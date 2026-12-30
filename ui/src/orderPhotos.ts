@@ -16,13 +16,15 @@ export const shrinkOf = (page: Pick<PageProps, 'shrinkOrderPhoto'>) =>
 
 /**
  * Sends the photos of an order's message that this device still holds: an address for each, the picture to it, then the
- * word that it arrived, and the device lets it go. A photo the device does not hold arrived already or was made on
+ * word that it arrived, and the device lets it go, unless it is to `keep` it: a correction's photo is named by no
+ * order until the save, so only the device has a picture of it till then. A photo the device does not hold arrived already or was made on
  * another. It stops at the first failure and answers how many are still on the device; the order stays as it is.
  */
 export async function sendOrderPhotos(
   page: Pick<PageProps, 'api' | 'orderPhotos'>,
   orderId: string,
   ids: readonly string[],
+  { keep = false }: { keep?: boolean } = {},
 ): Promise<number> {
   const store = photoStoreOf(page);
   const held = await store.read(ids);
@@ -35,7 +37,7 @@ export async function sendOrderPhotos(
         await page.api.putPhoto(asked.url, held[id]);
         await page.api.orderPhotoSent(orderId, { id });
       }
-      await store.remove(id);
+      if (!keep) await store.remove(id);
     } catch {
       return waiting.length - at;
     }

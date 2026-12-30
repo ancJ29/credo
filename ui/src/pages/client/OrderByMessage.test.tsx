@@ -15,6 +15,7 @@ import { byRoot, openApp, type Spied } from '../../../tests/open';
 import { menuAct } from '../../../tests/orderMenu';
 import { draw, drawApp } from '../../../tests/render';
 import { SLOW } from '../../../tests/wait';
+import { personOf } from '../../../tests/staff';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { App } from '../../App';
 import { type Api, ApiError } from '../../api';
@@ -591,6 +592,192 @@ describe('the photos where they are read', () => {
     await user.click(await screen.findByRole('link', { name: new RegExp(numbers[of]) }, SLOW));
     await screen.findByRole('dialog', undefined, SLOW);
     await waitFor(() => expect(squares().length).toBeGreaterThan(0), SLOW);
+  });
+});
+
+/** The id of a photo a colleague adds. */
+const THEIRS = demoId(904);
+
+/** A photo sent to a confirmed order, as a colleague's page does before it names it. */
+async function sentPhoto(api: Api, id: string) {
+  const asked = await api.askOrderPhotoAddress(ID, { id, type: 'image/jpeg', bytes: 3 });
+  if (asked.kind !== 'address') throw new Error('not asked');
+  await api.putPhoto(asked.url, 'data:image/jpeg;base64,BBBB');
+  await api.orderPhotoSent(ID, { id });
+}
+
+/** The correction's form of an order with no products, open. */
+const correcting = async () =>
+  user.click(await screen.findByRole('button', { name: words.orders.typeProducts }, SLOW));
+const correctPress = () =>
+  user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+
+describe('a correction of what a customer sent', () => {
+  it('keeps the photos under new words and the words under new photos, sent before the save', async () => {
+    const api = await held(`/orders/${ID}`, { confirm: true, pictured: true });
+    const correct = vi.spyOn(api, 'correctOrder');
+    const put = vi.spyOn(api, 'putPhoto');
+    const said = () => correct.mock.lastCall![1].message;
+    const again = async (calls: number) => {
+      await waitFor(() => expect(correct).toHaveBeenCalledTimes(calls), SLOW);
+      await correcting();
+      await waitFor(() => expect(squares().length).toBeGreaterThan(0), SLOW);
+    };
+    await correcting();
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    await user.type(theBox(), 'thêm');
+    await correctPress();
+    await waitFor(() => expect(correct).toHaveBeenCalledOnce(), SLOW);
+    expect(said()).toEqual({ text: 'thêm', photos: [demoId(903)] });
+    expect(put).not.toHaveBeenCalled();
+
+    await again(1);
+    choosing([png('new')]);
+    await waitFor(() => expect(squares()).toHaveLength(2), SLOW);
+    put.mockRejectedValueOnce(new ApiError(null));
+    await correctPress();
+    expect(await screen.findByText(words.orders.correctPhotosUnsent, undefined, SLOW)).toBeTruthy();
+    expect(correct).toHaveBeenCalledOnce();
+    expect(squares()).toHaveLength(2);
+    await correctPress();
+    await waitFor(() => expect(correct).toHaveBeenCalledTimes(2), SLOW);
+    expect(said()?.text).toBe('thêm');
+    expect(said()?.photos).toHaveLength(2);
+
+    await again(2);
+    await user.clear(theBox());
+    await correctPress();
+    await waitFor(() => expect(correct).toHaveBeenCalledTimes(3), SLOW);
+    expect(said()).toEqual({ photos: expect.any(Array) as unknown });
+    expect(said()?.photos).toHaveLength(2);
+  });
+
+  it.each([
+    ['other pictures, as many', [THEIRS], () => words.orders.movedPhotos],
+    ['more', [demoId(903), THEIRS], () => '1 ảnh → 2 ảnh'],
+    ['none', [], () => `1 ảnh → ${words.orders.movedNone}`],
+  ])('says a colleague’s photos: %s', async (_name, photos, sentence) => {
+    const api = await held(`/orders/${ID}`, { confirm: true, pictured: true });
+    const correct = api.correctOrder.bind(api);
+    vi.spyOn(api, 'correctOrder').mockImplementationOnce(async (id, request) => {
+      if (photos.includes(THEIRS)) await sentPhoto(api, THEIRS);
+      await correct(id, {
+        version: request.version,
+        lines: [],
+        noLines: true,
+        message: photos.length > 0 ? { photos } : { text: 'x' },
+      });
+      return correct(id, request);
+    });
+    await correcting();
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    // theirs typed too where the box is to hold what was chosen here
+    if (photos.length === 0) {
+      choosing([png('mine')]);
+      await waitFor(() => expect(squares()).toHaveLength(2), SLOW);
+    } else await user.type(screen.getByRole('textbox', { name: words.orders.note }), 'gọi');
+    await correctPress();
+    expect(await screen.findByText(new RegExp(sentence()), undefined, SLOW)).toBeTruthy();
+    if (photos.length === 0)
+      expect(
+        screen.getByText(new RegExp(words.orders.movedYourPhotos.replace('{{mine}}', '2 ảnh'))),
+      ).toBeTruthy();
+  });
+
+  it('with the setting off since, draws the photos to read', async () => {
+    await held(`/orders/${ID}`, { confirm: true, pictured: true, off: true });
+    await correcting();
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    expect(screen.queryByRole('button', { name: words.orders.photoChoose })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: words.orders.message })).toBeNull();
+  });
+
+  it.each([
+    ['words', false],
+    ['photos', true],
+  ])('leaves a draft’s %s to read with the setting off', async (_name, pictured) => {
+    atWidth('wide');
+    await held(`/orders/${ID}`, { pictured, off: true });
+    const drawn = () =>
+      pictured ? expect(squares()).toHaveLength(1) : screen.getByText(/10 áo đen/);
+    await theSwitch();
+    await waitFor(drawn, SLOW);
+    expect(screen.queryByRole('textbox', { name: words.orders.message })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.photoChoose })).toBeNull();
+    // the switch off: the same in its fold under the products
+    await user.click(await theSwitch());
+    await user.click(screen.getByRole('button', { name: words.orders.message }));
+    await waitFor(drawn, SLOW);
+    expect(screen.queryByRole('textbox', { name: words.orders.message })).toBeNull();
+  });
+
+  it('is sent a photo by the fake as by the server: by its maker on a draft, by whoever edits after', async () => {
+    const { api, device } = sceneParts({ as: OFFICE, language: 'vi' });
+    await byRoot(device, () => api.saveConfig(ticked, 'v1'));
+    const ask = () =>
+      api.askOrderPhotoAddress(ID, { id: THEIRS, type: 'image/jpeg' as const, bytes: 3 });
+    const made = await api.createOrder({ ...order, message: { photos: [THEIRS] } });
+    if (made.kind !== 'done') throw new Error('not made');
+    expect((await ask()).kind).toBe('address');
+    await api.orderPhotoSent(ID, { id: THEIRS });
+    const confirmed = await api.confirmOrder(ID, { version: made.doc.v });
+    if (confirmed.kind !== 'done') throw new Error('not confirmed');
+    const other = () =>
+      api.askOrderPhotoAddress(ID, { id: demoId(905), type: 'image/jpeg' as const, bytes: 3 });
+    expect((await other()).kind).toBe('address');
+    await expect(
+      api.correctOrder(ID, {
+        version: confirmed.doc.v,
+        lines: [],
+        noLines: true,
+        message: { photos: [demoId(905)] },
+      }),
+    ).rejects.toMatchObject({ detail: PHOTOS_UNSENT });
+    const sent = await api.sendOrder(ID, {
+      id: NOTE_ID,
+      version: confirmed.doc.v,
+      driverId: DRIVER.id,
+      day: DEMO_TODAY,
+    });
+    if (sent.kind !== 'done') throw new Error('not sent');
+    expect((await other()).kind).toBe('address');
+    await api.cancelOrder(ID, { version: sent.doc.v });
+    await expect(other()).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('is refused by the fake as by the server to whoever may only create, on another’s draft or a confirmed one', async () => {
+    const { api, device } = sceneParts({ as: DRIVER.code, language: 'vi' });
+    const mine = device.authId()!;
+    const staffIs = async (...rights: string[]) => {
+      device.setAuthId('fake.session');
+      const found = await personOf(api, DRIVER.id);
+      await api.saveEmployee(DRIVER.id, {
+        version: found.version,
+        name: found.employee.name,
+        extra: {},
+        permissions: Object.fromEntries(rights.map((one) => [one, true])),
+      });
+      device.setAuthId(mine);
+    };
+    await byRoot(device, () => api.saveConfig(ticked, 'v1'));
+    const made = await byRoot(device, () =>
+      api.createOrder({ ...order, message: { photos: [THEIRS] } }),
+    );
+    if (made.kind !== 'done') throw new Error('not made');
+    const ask = (id: string, photo = THEIRS) =>
+      api.askOrderPhotoAddress(id, { id: photo, type: 'image/jpeg' as const, bytes: 3 });
+    await staffIs('orders.canView', 'orders.canCreate');
+    await expect(ask(ID)).rejects.toMatchObject({ status: 403 });
+    const own = newFiledId('orders', DEMO_TODAY, demoId(906));
+    await api.createOrder({ ...order, id: own, message: { photos: [demoId(907)] } });
+    expect((await ask(own, demoId(907))).kind).toBe('address');
+    await expect(ask(own, demoId(908))).rejects.toMatchObject({ status: 400 });
+    // arrived and confirmed by the root, then asked by whoever may only create: refused
+    device.setAuthId('fake.session');
+    await sentPhoto(api, THEIRS);
+    await api.confirmOrder(ID, { version: made.doc.v });
+    device.setAuthId(mine);
+    await expect(ask(ID, demoId(908))).rejects.toMatchObject({ status: 403 });
   });
 });
 

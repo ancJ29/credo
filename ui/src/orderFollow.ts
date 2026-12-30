@@ -43,6 +43,7 @@ export type Moved =
   | Change<'customer', CustomerPart>
   | Change<'line', LineValue | undefined>
   | Change<'note' | 'message' | 'orderedOn' | 'deliverOn', string>
+  | Change<'photos', string[]>
   | Change<'own', unknown>;
 
 /** The boxes of a form drawn from an order. */
@@ -134,8 +135,8 @@ export function followOrder(was: FormBoxes, now: FormBoxes, mine: FormBoxes) {
   // the switch is followed in silence, the lines say what changed: theirs where the person did not move it
   const noLines = !!mine.noLines === !!was.noLines ? now.noLines : mine.noLines;
   const words = taken(message) ? now.message : mine.message;
-  // the photos are followed in silence: theirs where the person did not move them
-  const photos = sameValue(mine.photos ?? [], was.photos ?? []) ? now.photos : mine.photos;
+  const pictured = change('photos', '', was.photos ?? [], now.photos ?? [], mine.photos ?? []);
+  const photos = taken(pictured) ? now.photos : mine.photos;
   const ordered = change('orderedOn', '', was.orderedOn, now.orderedOn, mine.orderedOn);
   const deliver = change('deliverOn', '', was.deliverOn, now.deliverOn, mine.deliverOn);
   const { lines, changes: lineChanges } = followLines(was.lines, now.lines, mine.lines);
@@ -169,6 +170,7 @@ export function followOrder(was: FormBoxes, now: FormBoxes, mine: FormBoxes) {
     ...lineChanges,
     ...note,
     ...message,
+    ...pictured,
     ...ordered,
     ...deliver,
     ...own,

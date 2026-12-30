@@ -143,7 +143,7 @@ describe('the photos of an order by what the customer sent', () => {
   });
 
   it('changed alone by a correction take a packed order back, reach a note with no lines and no other', async () => {
-    const { w, ask, sent, drafted, arrive, confirm, listed } = await taking();
+    const { w, ask, sent, drafted, arrive, listed } = await taking();
     await putPart(w.t.client, w.t.id, 'config', {
       name: 'Shop',
       colour: '#2f7d6d',
@@ -200,9 +200,9 @@ describe('the photos of an order by what the customer sent', () => {
     const moved = await correct(lined.id, { lines: kept, message: { photos: [...lined.photos] } });
     expect(moved.statusCode).toBe(200);
     expect((await w.read(DAY, lined.id)).record).toHaveProperty('status', 'ready');
-    expect((await correct(lined.id, { lines: kept, message: { photos: [swapped] } })).statusCode).toBe(
-      400,
-    );
+    expect(
+      (await correct(lined.id, { lines: kept, message: { photos: [swapped] } })).statusCode,
+    ).toBe(400);
   });
 
   it('off, a save may name no photo the order does not hold already', async () => {

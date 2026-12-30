@@ -118,6 +118,10 @@ export function OrderMoved({
     const quantity = typeof value === 'object' ? value.quantity : value;
     return quantity === undefined || Number.isNaN(quantity) ? none : numberOf(quantity, language);
   };
+  const photoCount = (ids: readonly string[]) =>
+    ids.length === 0
+      ? none
+      : t(ids.length === 1 ? 'orders.photosCountOne' : 'orders.photosCount', { count: ids.length });
   const said = changes.flatMap((one) => {
     const part = (name: string, shown: (value: never) => string) => [
       {
@@ -142,6 +146,23 @@ export function OrderMoved({
         return part(t(one.part === 'note' ? 'orders.note' : 'orders.message'), (value: string) =>
           value.trim() ? `“${value}”` : none,
         );
+      case 'photos':
+        // the same number of other pictures is said as changed, never "2, now 2"
+        return [
+          {
+            key: `${one.part}:${one.id}`,
+            text: [
+              one.was.length === one.now.length
+                ? t('orders.movedPhotos')
+                : t('orders.movedPart', {
+                    part: t('orders.message'),
+                    was: photoCount(one.was),
+                    now: photoCount(one.now),
+                  }),
+              ...(one.typed ? [t('orders.movedYourPhotos', { mine: photoCount(one.mine) })] : []),
+            ].join('. '),
+          },
+        ];
       case 'orderedOn':
         return part(t('orders.day'), day);
       case 'deliverOn':

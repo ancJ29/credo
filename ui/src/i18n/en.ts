@@ -2047,6 +2047,8 @@ export const en = {
     moved: 'The order has just changed:',
     movedPart: '{{part}}: {{was}} → {{now}}',
     movedYours: 'You typed {{mine}}.',
+    movedPhotos: 'What the customer asked for: the photos were changed',
+    movedYourPhotos: 'Yours are kept: {{mine}}.',
     movedNone: 'none',
     locked: 'This order can no longer be changed.',
     backToDraft: 'The order is a draft again. Press Cancel, then edit it.',
@@ -2156,6 +2158,8 @@ export const en = {
     correctSave: 'Save the changes',
     correctReturns: 'Once saved, the order goes back to “{{status}}”.',
     correctFailed: 'Could not correct the order. Please try again.',
+    correctPhotosUnsent:
+      'The photos did not go, so the order is not changed. Press “Save the changes” to send them again.',
     correctForbidden: 'You may not correct orders.',
     moveDay: 'Change delivery day',
     moveDayLabel: 'New delivery date',

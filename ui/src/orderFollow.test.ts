@@ -249,6 +249,16 @@ describe('the photos of a message followed', () => {
     ).toEqual(['c']);
   });
 
+  it('are said where the other person changed them, and kept where this one did', () => {
+    const was = boxes({ photos: ['a'] });
+    const theirs = boxes({ photos: ['b'] });
+    expect(followOrder(was, theirs, was).changes).toEqual([
+      { part: 'photos', id: '', was: ['a'], now: ['b'], mine: ['a'], typed: false, same: false },
+    ]);
+    expect(followOrder(was, theirs, boxes({ photos: ['c'] })).changes[0].typed).toBe(true);
+    expect(followOrder(was, was, theirs).changes).toEqual([]);
+  });
+
   it('is what a draft’s save sent: the order’s where it sent no message, else what it sent', () => {
     const drawn = doc('1', { lines: [], message: { text: 'x', photos: ['a'] } });
     const sent = { customerId: 'c1', lines: [], extra: {} };

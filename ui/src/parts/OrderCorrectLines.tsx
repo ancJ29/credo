@@ -34,6 +34,35 @@ export const rowsOf = (lines: Lines, language: string): Row[] =>
     ...(cells ? { cells } : {}),
   }));
 
+/** The lines a save asks: the rows whose figure reads (`typed`, one a row), with the row in hand taken in (`hand`):
+ * a product the order holds takes its quantity, any other is a new line. */
+export function askedOf(
+  rows: readonly Row[],
+  typed: readonly ReturnType<typeof quantityOf>[],
+  hand: { productId: string; quantity: number } | null,
+): Lines {
+  const asked: Lines = rows.flatMap((row, at) => {
+    const one = typed[at];
+    return one.kind === 'quantity'
+      ? [
+          {
+            productId: row.productId,
+            quantity: one.value,
+            ...(row.cells ? { cells: row.cells } : {}),
+          },
+        ]
+      : [];
+  });
+  if (!hand) return asked;
+  return asked.some((line) => line.productId === hand.productId)
+    ? asked.map((line) =>
+        line.productId === hand.productId && !line.cells
+          ? { ...line, quantity: hand.quantity }
+          : line,
+      )
+    : [...asked, hand];
+}
+
 /** The lines of a correction: each with its quantity to change, or where it is picked its figures and the press that
  * opens its grid; and the press that removes it. */
 export function OrderCorrectLines({
