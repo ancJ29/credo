@@ -1,7 +1,6 @@
 import {
   orderDayOf,
   type OrderDoc,
-  pinnedAt,
   type PickCell,
   sameValue,
   type SaveOrderRequest,
@@ -16,6 +15,7 @@ import {
   noteOf,
   walkInOf,
 } from './parts/orderFormState';
+import { sameCustomer, sameWords } from './parts/orderBoxes';
 import { pinOf } from './pin';
 
 /** An order changed under the person who types on it: what of theirs is taken into the boxes, and what is said.
@@ -59,23 +59,10 @@ export const boxesOf = (doc: OrderDoc): FormBoxes => ({
   extra: doc.record.extra,
 });
 
-const customerOf = ({ walkInOn, customerId, buyer }: CustomerPart) =>
-  walkInOn
-    ? [
-        true,
-        buyer.name.trim(),
-        buyer.phone,
-        buyer.address.trim(),
-        buyer.mapUrl.trim(),
-        pinnedAt(buyer.pin, buyer.address) ?? null,
-      ]
-    : [false, customerId];
-
 /** Whether two values of a part are one. A quantity that is no number (a box's bad text) is nobody else's value. */
 const equal = (part: Moved['part'], a: unknown, b: unknown) => {
-  if (part === 'customer')
-    return sameValue(customerOf(a as CustomerPart), customerOf(b as CustomerPart));
-  if (part === 'note' || part === 'message') return (a as string).trim() === (b as string).trim();
+  if (part === 'customer') return sameCustomer(a as CustomerPart, b as CustomerPart);
+  if (part === 'note' || part === 'message') return sameWords(a as string, (b as string).trim());
   return Object.is(a, b) || sameValue(a, b);
 };
 
