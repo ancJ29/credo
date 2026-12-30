@@ -43,6 +43,8 @@ export const recordKeys = {
     user: (owner: string) => `tenant.${id}.user.${owner}`,
     /** Every sign-in of the tenant: the staff copy lists them once to tell who can sign in. */
     userPrefix: `tenant.${id}.user.`,
+    /** A customer's private link to their orders, by the customer's id (`storedCustomerLinkSchema`). */
+    customerLink: (customerId: string) => `tenant.${id}.customer-link.${customerId}`,
     /** By the session's minted id; the device it was issued to is beside it in the record. */
     session: (sessionId: string) => `tenant.${id}.session.${sessionId}`,
     /** The staff, the customers and the products, each list whole in one record (`storedListOf`). */
@@ -142,6 +144,15 @@ export function photoObjectKey(parts: {
   const ext = PHOTO_EXT[z.enum(PHOTO_MIME_TYPES).parse(parts.type)];
   return `${env}/${code}/${kind}/${day}/${id}.${ext}`;
 }
+
+/** What a customer's link is made from and when it ends, in milliseconds since the epoch. The link's secret is an
+ * HMAC under a key of the BFF's (`bff/src/records/customer-link.ts`), never stored: a copy of the store gives no
+ * link. `generation` is random: a link turned off and made again is another one. */
+export const storedCustomerLinkSchema = z.strictObject({
+  generation: z.string(),
+  endsAt: z.number(),
+});
+export type StoredCustomerLink = z.infer<typeof storedCustomerLinkSchema>;
 
 /** The most characters a name holds. */
 export const NAME_MAX = 200;

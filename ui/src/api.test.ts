@@ -23,6 +23,7 @@ import {
   newFiledId,
   countedPresses,
   stamped,
+  TRACKING_OFF,
 } from '@credo/shared';
 import { newId } from './ids';
 import {
@@ -1992,6 +1993,45 @@ describe('the API client', () => {
         ['POST', `/api/employees/${id}/invite`],
         ['POST', `/api/employees/${id}/invite`],
       ]);
+    });
+
+    it('gives and turns off a customer’s link at the customer’s address', async () => {
+      const issued = { link: `/track?client-code=minh-phat#${id}.${link}`, endsAt: 5 };
+      const { calls, api } = fake(
+        json(issued),
+        json({}),
+        json({}, 403),
+        json({}, 403),
+        json({ error: 'Bad request', details: TRACKING_OFF }, 400),
+      );
+
+      expect(await api.giveTrackingLink(id)).toEqual(issued);
+      await api.removeTrackingLink(id);
+      await expect(api.giveTrackingLink(id)).rejects.toMatchObject({ status: 403 });
+      await expect(api.removeTrackingLink(id)).rejects.toMatchObject({ status: 403 });
+      await expect(api.giveTrackingLink(id)).rejects.toMatchObject({ detail: TRACKING_OFF });
+      expect(calls.slice(0, 2).map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/customers/${id}/link`],
+        ['DELETE', `/api/customers/${id}/link`],
+      ]);
+    });
+
+    it('asks for a customer’s orders by the link alone: nothing the device holds is sent', async () => {
+      const shown = { customer: 'A', orders: [] };
+      const { calls, api } = fake(json(doc), json(shown), json({}, 404), json({}, 401));
+
+      await api.getTrackedShop('an-sport');
+      expect(await api.getTracked('an-sport', `${id}.${link}`)).toEqual(shown);
+      await expect(api.getTrackedShop('nobody')).rejects.toMatchObject({ status: 404 });
+      await expect(api.getTracked('an-sport', 'gone')).rejects.toMatchObject({ status: 401 });
+      // beside the company and the link, the page's forms header alone: no device id and no kept handle
+      const sent = calls.slice(0, 2).map((call) => {
+        const { 'x-page-forms': _forms, ...rest } = Object.fromEntries(headersOf(call));
+        return rest;
+      });
+      expect(calls.slice(0, 2).map((call) => call.path)).toEqual(['/api/config', '/api/track']);
+      expect(sent[0]).toEqual({ 'x-client-code': 'an-sport' });
+      expect(sent[1]).toEqual({ 'x-client-code': 'an-sport', 'x-auth-id': `${id}.${link}` });
     });
 
     it('C: asks for a QR code for one person and reads its link and end; signs a phone in by it, a refusal being a 401 for the page to say', async () => {

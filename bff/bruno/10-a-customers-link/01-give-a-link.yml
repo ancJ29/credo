@@ -1,0 +1,28 @@
+info:
+  name: Give a link
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/customers/:id/link"
+  params:
+    - name: id
+      value: "{{customerId}}"
+      type: path
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("trackHandle", String(res.body.link || "").split("#")[1] || "");
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Keep the customer id from "The customers copy" first. Sent again, the same link, good for 90 more days.

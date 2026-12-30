@@ -709,6 +709,7 @@ describe('a client’s settings as a file, for the operator', () => {
                 cancelReasons: ['Hết hàng', 'Đổi ý'],
                 quantityPicks: [10, 20],
                 deliverySlip: slip,
+                customerTracking: { on: true, phone: '0907500001' },
               },
               productFields: [renamed],
               line: { ...DEFAULT_LINE, confirmed: { word: { vi: 'Đã nhận', en: 'Taken' } } },
@@ -722,6 +723,7 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(table.textContent).toContain('Hết hàng, Đổi ý');
       expect(table.textContent).toContain('10, 20');
       expect(table.textContent).toContain(`${words.lists.yes}, ${phoneShown(slip.phone)}`);
+      expect(table.textContent).toContain(`${words.lists.yes}, ${phoneShown('0907500001')}`);
       expect(table.textContent).toContain('size › s');
       // a step renamed alone is said by itself, with no line for the rest
       expect(table.textContent).toContain('Taken');

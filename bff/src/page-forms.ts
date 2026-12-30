@@ -18,6 +18,8 @@ export const ACT_KINDS: Record<ActionId, KindName | null> = {
   'customer.create': 'customer',
   'customer.import': 'customer',
   'customer.delete': 'customer',
+  'customer.link': null,
+  'customer.linkOff': null,
   'product.save': 'product',
   'product.create': 'product',
   'product.import': 'product',

@@ -3,13 +3,16 @@ import type { PermissionId } from '@credo/shared';
 /** Who may call a route: `open` anybody, `company` anybody who names a company, `person` whoever
  * is signed in to the company, `root` the company's root, `operator` a signed-in operator, or the
  * right (or any one of the rights) a person holds, the root always; `step` a press a company's list may
- * give to somebody else: that right, or, where the company has a list, whoever holds `sees` and is named. */
+ * give to somebody else: that right, or, where the company has a list, whoever holds `sees` and is named;
+ * `link` whoever holds a customer's private link and nobody else; `every` the rights a person holds all of. */
 export type Rule =
   | 'open'
   | 'company'
   | 'person'
   | 'root'
   | 'operator'
+  | 'link'
+  | { every: readonly PermissionId[] }
   | PermissionId
   | readonly PermissionId[]
   | { step: PermissionId | readonly PermissionId[]; sees: PermissionId };
@@ -200,4 +203,7 @@ export const GUARDS: Record<string, Rule> = {
   'DELETE /api/operator/clients/:code': 'operator',
   'POST /api/operator/clients/:code/move': 'operator',
   'POST /api/operator/clients/:code/root-password': 'operator',
+  'GET /api/track': 'link',
+  'POST /api/customers/:id/link': { every: ['customers.canEdit', 'orders.canView'] },
+  'DELETE /api/customers/:id/link': { every: ['customers.canEdit', 'orders.canView'] },
 };

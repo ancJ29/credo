@@ -355,6 +355,7 @@ describe('A save that changes a group the company is not shown', () => {
       'usualPlaces',
       'deliverTomorrow',
       'orderByMessage',
+      'customerTracking',
     ]);
     expect(GROUP_FIELDS.deliveries).toEqual([
       'failReasons',
@@ -400,6 +401,7 @@ describe('A save that changes a group the company is not shown', () => {
       'orderByMessage',
       'changedMark',
       'deliverySlip',
+      'customerTracking',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
     expect(

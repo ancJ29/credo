@@ -355,6 +355,16 @@ import {
   withKeptPeople,
   savePressesRequestSchema,
   stepsOf,
+  LINK_MS,
+  TRACKING_OFF,
+  trackingAddress,
+  trackingHandle,
+  trackingOn,
+  trackedNoteId,
+  trackedOrder,
+  trackedNewestFirst,
+  type Customer,
+  type TrackedReply,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -1164,6 +1174,25 @@ export function createFakeApi({
     deliveryDays.set(day, held);
     return held;
   };
+  /** How many times each customer's link has been turned off, and whose is off now. The secret is no secret here:
+   * it says the turn alone, so that an address opened afresh shows the data set's customer. */
+  const linkTurns = new Map<string, number>();
+  const linksOff = new Set<string>();
+  const linkHandle = (customerId: string) =>
+    `${customerId}.${`fake-link-${linkTurns.get(customerId) ?? 0}-`.padEnd(43, 'a')}`;
+  /** A customer's unfinished orders, by the BFF's own rule, on the data set's day. */
+  const trackedOf = (customer: Customer): TrackedReply => {
+    const days = new Set([...seededOrders.map((one) => one.day), ...orderDays.keys()]);
+    const orders = [...days]
+      .flatMap((day) => ordersAt(day).records())
+      .filter((order) => customerIdOf(order.customer) === customer.id)
+      .flatMap((order) => {
+        const noteId = trackedNoteId(order, DEMO_TODAY);
+        const note = noteId === null ? undefined : dayAt(madeOn(noteId)!).at(noteId)?.record;
+        return trackedOrder(order, note, DEMO_TODAY) ?? [];
+      });
+    return { customer: customer.name, orders: trackedNewestFirst(orders) };
+  };
   /** Each delivery day's closed days kept whole, apart from its deliveries, one a driver under the driver's id. */
   const closedDays = new Map<string, WholeList<Reconciliation>>();
   const closedAt = (day: string) => {
@@ -1321,7 +1350,8 @@ export function createFakeApi({
   ): Promise<Awaited<T>> {
     // Refused before anything is read, as the server's guard refuses it.
     const guard = (CALL_RIGHTS as Partial<Record<string, CallGuard>>)[name];
-    if (guard) mustMay(guard.right, guard.sees);
+    if (guard?.every) for (const one of [guard.right].flat()) mustMay(one);
+    else if (guard) mustMay(guard.right, guard.sees);
     if (pending?.call === name && pending.status !== NOT_GIVEN) {
       const { status } = pending;
       pending = null;
@@ -3887,6 +3917,46 @@ export function createFakeApi({
         },
         () => metIn(customers, id),
       ),
+
+    giveTrackingLink: (customerId) =>
+      call('giveTrackingLink', () => {
+        if (!trackingOn(config)) throw new ApiError(400, false, null, TRACKING_OFF);
+        if (!customers.at(customerId)) throw notFound();
+        linksOff.delete(customerId);
+        enter('customer.link', customerId);
+        return {
+          link: trackingAddress(DEMO_CODE, linkHandle(customerId)),
+          endsAt: stamp() + LINK_MS,
+        };
+      }),
+
+    removeTrackingLink: (customerId) =>
+      call('removeTrackingLink', () => {
+        if (!customers.at(customerId)) throw notFound();
+        // the next link is another one
+        linkTurns.set(customerId, (linkTurns.get(customerId) ?? 0) + 1);
+        linksOff.add(customerId);
+        enter('customer.linkOff', customerId);
+      }),
+
+    // The customer's page names its company itself and signs in as nobody: neither call reads the device.
+    getTrackedShop: () =>
+      call('getTrackedShop', () => {
+        const doc = docNow();
+        const off = doc.config.customerTracking;
+        return off && !off.on
+          ? { ...doc, config: { ...doc.config, customerTracking: { on: false } } }
+          : doc;
+      }),
+
+    getTracked: (_code, handle) =>
+      call('getTracked', () => {
+        const id = trackingHandle(handle)?.customerId;
+        const customer = id === undefined ? undefined : customers.at(id)?.record;
+        if (!trackingOn(config) || !customer || linksOff.has(customer.id)) throw signedOut();
+        if (handle !== linkHandle(customer.id)) throw signedOut();
+        return trackedOf(customer);
+      }),
 
     deleteCustomer: (id, version) =>
       call(

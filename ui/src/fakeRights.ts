@@ -10,6 +10,8 @@ export type CallRight = 'root' | PermissionId | readonly PermissionId[];
 export type CallGuard = {
   routes: readonly string[];
   right: CallRight;
+  /** Set where the server asks every one of `right`'s rights, not any one. */
+  every?: true;
   /** A step's press: where the company has a list, whoever holds this is let past too, and the list is asked
    * once the call says which step. */
   sees?: PermissionId;
@@ -61,6 +63,16 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
   restoreEmployee: { routes: ['POST /employees/:id/restore'], right: 'staff.canDelete' },
   addCustomer: { routes: ['POST /customers'], right: 'customers.canCreate' },
   saveCustomer: { routes: ['PUT /customers/:id'], right: 'customers.canEdit' },
+  giveTrackingLink: {
+    routes: ['POST /customers/:id/link'],
+    right: ['customers.canEdit', 'orders.canView'],
+    every: true,
+  },
+  removeTrackingLink: {
+    routes: ['DELETE /customers/:id/link'],
+    right: ['customers.canEdit', 'orders.canView'],
+    every: true,
+  },
   deleteCustomer: { routes: ['DELETE /customers/:id'], right: 'customers.canDelete' },
   addProduct: { routes: ['POST /products'], right: 'products.canCreate' },
   getStock: { routes: ['GET /products/:id/stock'], right: 'products.canView' },

@@ -60,6 +60,8 @@ describe('a client’s code format of orders, set by the operator in its root’
     expect(api.getClientDocumentSetup).toHaveBeenCalledWith(DEMO_CODE, 'orders');
     // the drivers are the delivery requests' alone
     expect(screen.queryByText(words.drivers.title)).toBeNull();
+    // the customers' link is the orders' section
+    expect(await screen.findByRole('checkbox', { name: words.track.tick })).toBeTruthy();
   });
 
   it(

@@ -19,6 +19,7 @@ import classes from './PageHeader.module.css';
 /** See its gallery entry. */
 export function PageHeader({
   title,
+  heading: drawnTitle,
   actions,
   status,
   statusWord,
@@ -37,6 +38,8 @@ export function PageHeader({
   tag,
 }: {
   title: string;
+  /** Drawn in the page's own heading in place of the title's words. */
+  heading?: ReactNode;
   actions?: ReactNode;
   status?: Status;
   statusWord?: string | undefined;
@@ -214,7 +217,7 @@ export function PageHeader({
     // A phone's record: the title and its chip (the chip after the title where it fits, under it where the title is long) and, at the line's end and its top, the edit.
     <div className={classes.headRow} data-lead={lead ? '' : undefined}>
       <div className={classes.headTitle}>
-        <Title {...titleStyle}>{title}</Title>
+        <Title {...titleStyle}>{drawnTitle ?? title}</Title>
         {status && (
           <StatusBadge
             status={status}
@@ -228,7 +231,7 @@ export function PageHeader({
     </div>
   ) : status ? (
     <Group gap="xs" align="center">
-      <Title {...titleStyle}>{title}</Title>
+      <Title {...titleStyle}>{drawnTitle ?? title}</Title>
       <StatusBadge
         status={status}
         word={statusWord}
@@ -238,11 +241,11 @@ export function PageHeader({
     </Group>
   ) : tag ? (
     <Group gap="xs" align="center">
-      <Title {...titleStyle}>{title}</Title>
+      <Title {...titleStyle}>{drawnTitle ?? title}</Title>
       <Tag>{tag}</Tag>
     </Group>
   ) : (
-    <Title {...titleStyle}>{title}</Title>
+    <Title {...titleStyle}>{drawnTitle ?? title}</Title>
   );
   const text = (
     <Stack gap="xs" className={classes.text}>

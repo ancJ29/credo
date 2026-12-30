@@ -1,6 +1,6 @@
 import { can, CODE_TAKEN } from '@credo/shared';
 import { Stack, Text, Title } from '@mantine/core';
-import { IconPencil, IconTrash } from '@tabler/icons-react';
+import { IconLink, IconPencil, IconTrash } from '@tabler/icons-react';
 import { PageState } from '../../components/organisms/PageState';
 import { type ReactNode, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -29,6 +29,7 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { BackLink } from '../../components/atoms/BackLink';
 import headClasses from '../../parts/OrderHead.module.css';
 import { RecordHead } from '../../parts/RecordHead';
+import { TrackLinkDialog } from '../../parts/TrackLinkDialog';
 import { PageShell } from '../../parts/PageShell';
 import { CUSTOMER, PRODUCT, type Spec } from './recordSpecs';
 import { pinOn } from '../../pin';
@@ -90,6 +91,7 @@ function Record<D extends { v: string }, V>({
   const client = useQueryClient();
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
+  const [linking, setLinking] = useState(false);
   const copy = useCopy(kind, page);
   // The record is read from the copy, so a page that has the record has the copy it came from.
   const seen = copy.data ? { data: copy.data, doc: spec.find(copy.data, id) } : null;
@@ -108,6 +110,12 @@ function Record<D extends { v: string }, V>({
   const onPhone = usePhone();
   const editable = can(user, `${kind}.canEdit`);
   const deletable = can(user, `${kind}.canDelete`);
+  // Who makes a link can open it, so it takes both rights, as the server asks; off, nothing is drawn.
+  const linkable =
+    spec.linked &&
+    page.tracks === true &&
+    can(user, 'customers.canEdit') &&
+    can(user, 'orders.canView');
   // The edit asks no width: a record is read until "Sửa", at every width.
   const editing = editable && record.editing;
   // A pull from the page's top checks the list's copy while the record is read, never over typed boxes.
@@ -184,6 +192,14 @@ function Record<D extends { v: string }, V>({
       }}
     />
   );
+  const linkWindow = linking && (
+    <TrackLinkDialog
+      page={page}
+      customer={{ id, name: head.name, code: head.code }}
+      onClose={() => setLinking(false)}
+    />
+  );
+  const linkIcon = <IconLink size={ICON_SIZES.button} />;
   // Read from 768: the head, its one row of acts and the card, with no form.
   if (!onPhone && !editing) {
     return (
@@ -214,6 +230,13 @@ function Record<D extends { v: string }, V>({
                 </ActionButton>
               </div>
             )}
+            {linkable && (
+              <div data-act="press">
+                <ActionButton meaning="other" tall icon={linkIcon} onClick={() => setLinking(true)}>
+                  {t('track.send')}
+                </ActionButton>
+              </div>
+            )}
             {deletable && (
               <div data-act="take">
                 <ActionButton
@@ -230,6 +253,7 @@ function Record<D extends { v: string }, V>({
           {said}
           {spec.facts(page, doc, own.fields)}
           {asked}
+          {linkWindow}
         </Stack>
       </Loaded>
     );
@@ -265,6 +289,11 @@ function Record<D extends { v: string }, V>({
       >
         {pulling}
         {said}
+        {linkable && onPhone && !editing && (
+          <ActionButton meaning="other" tall wide icon={linkIcon} onClick={() => setLinking(true)}>
+            {t('track.send')}
+          </ActionButton>
+        )}
         <RecordSections
           editing={editing}
           foldEditing={onPhone}
@@ -303,6 +332,7 @@ function Record<D extends { v: string }, V>({
           })}
         </RecordSections>
         {asked}
+        {linkWindow}
       </PageShell>
     </Loaded>
   );

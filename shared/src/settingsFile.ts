@@ -97,6 +97,9 @@ export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): Tenan
     ...(file.deliverySlip === undefined && held.deliverySlip !== undefined
       ? { deliverySlip: held.deliverySlip }
       : {}),
+    ...(file.customerTracking === undefined && held.customerTracking !== undefined
+      ? { customerTracking: held.customerTracking }
+      : {}),
     ...(file.markLetters === undefined && held.markLetters !== undefined
       ? { markLetters: held.markLetters }
       : {}),

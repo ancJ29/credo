@@ -1,0 +1,25 @@
+/* Each part brings the dot before it, in its own padding; the row is pulled back by that padding and clipped there, so
+   a dot that would start a line is outside the box. */
+.clip {
+  display: block;
+  overflow-x: clip;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: -0.9em;
+}
+
+.part {
+  position: relative;
+  min-width: 0;
+  padding-inline-start: 0.9em;
+}
+
+.dot {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 0.9em;
+  text-align: center;
+}

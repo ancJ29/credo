@@ -1,4 +1,4 @@
-import { type ActionId, can, type PermissionId } from '@credo/shared';
+import { type ActionId, can, type Customer, type PermissionId } from '@credo/shared';
 import type { FastifyContextConfig, FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { declare, type Entry, personOf } from './audit';
 import type { OperatorOn } from './calling/operator-sessions';
@@ -14,7 +14,9 @@ export type Guard =
   | { kind: 'right'; rights: readonly [PermissionId, ...PermissionId[]] }
   | { kind: 'step'; rights: readonly [PermissionId, ...PermissionId[]]; sees: PermissionId }
   | { kind: 'rootOnly' }
-  | { kind: 'operatorOnly' };
+  | { kind: 'operatorOnly' }
+  | { kind: 'everyRight'; rights: readonly [PermissionId, ...PermissionId[]] }
+  | { kind: 'customerLink'; why: string };
 
 /** Anybody: the route reads no company and no session. `why` says what makes it safe. */
 export const open = (why: string): Guard => ({ kind: 'open', why });
@@ -36,6 +38,14 @@ export const right = (...rights: [PermissionId, ...PermissionId[]]): Guard => ({
   kind: 'right',
   rights,
 });
+/** Whoever holds every one of these rights, and the root. */
+export const everyRight = (...rights: [PermissionId, ...PermissionId[]]): Guard => ({
+  kind: 'everyRight',
+  rights,
+});
+/** Whoever holds a customer's private link, in the handle header: no person, root or operator, and no other
+ * route reads a link. `why` says what the route gives such a caller. */
+export const customerLink = (why: string): Guard => ({ kind: 'customerLink', why });
 /** A press that moves a record to a step, which a company's list may give to somebody else: whoever holds
  * the right, as `right` lets; else whoever holds `sees`, and only where the company has a list at all.
  * Who the step's list lets is asked once the body says which step (`mustPress`). */
@@ -67,6 +77,8 @@ declare module 'fastify' {
     who: SignedIn | null;
     /** The operator calling, read by `operatorOn`. */
     operator: OperatorOn | null;
+    /** The customer whose link the call carries, read by `linkedOn`. */
+    linked: Customer | null;
     /** The entry the guard declared for the route, read by `entryOf`. */
     entry: Entry | null;
   }
@@ -88,6 +100,8 @@ export type GuardDeps = {
   signedIn: (request: FastifyRequest, options?: { renew?: boolean }) => Promise<SignedIn>;
   /** The operator the handle names, or a 401. */
   operatorSignedIn: (request: FastifyRequest) => Promise<OperatorOn>;
+  /** The customer whose link the handle is, or a 401. */
+  linkedCustomer: (request: FastifyRequest) => Promise<Customer>;
   /** Whether the company has a list of who presses any step. */
   limitsSteps: (request: FastifyRequest) => Promise<boolean>;
 };
@@ -121,6 +135,7 @@ function targetOf(target: string | undefined, request: FastifyRequest, who: Sign
 export function guardRoutes(app: FastifyInstance, deps: GuardDeps) {
   app.decorateRequest('who', null);
   app.decorateRequest('operator', null);
+  app.decorateRequest('linked', null);
   app.decorateRequest('entry', null);
 
   app.addHook('onRoute', (route: RouteOptions) => {
@@ -190,6 +205,23 @@ export function guardRoutes(app: FastifyInstance, deps: GuardDeps) {
         before = [...company, asked(() => true), ...entered, mayAsk, ...current];
         break;
       }
+      case 'everyRight':
+        before = [
+          ...company,
+          asked(() => true),
+          ...entered,
+          must((who) => guard.rights.every((one) => can(who, one))),
+          ...current,
+        ];
+        break;
+      case 'customerLink':
+        before = [
+          ...company,
+          async (request) => {
+            request.linked = await deps.linkedCustomer(request);
+          },
+        ];
+        break;
       case 'rootOnly':
         before = [...company, asked(() => true), ...entered, must((who) => who.root), ...current];
         break;
@@ -217,6 +249,12 @@ export function whoOf(request: FastifyRequest): SignedIn {
 export function operatorOn(request: FastifyRequest): OperatorOn {
   if (!request.operator) throw new Error('this route’s guard names no operator');
   return request.operator;
+}
+
+/** The customer whose link a call carries: a plain fault where the route's guard asks for none. */
+export function linkedOn(request: FastifyRequest): Customer {
+  if (!request.linked) throw new Error('this route’s guard names no link');
+  return request.linked;
 }
 
 /** The entry the guard declared for a company's change: a plain fault where it declared none. */
