@@ -247,6 +247,16 @@ describe('MoveRow, the page’s own presses', () => {
     expect(onMove).toHaveBeenCalledWith('b');
   });
 
+  it('arranged, draws on the filled press made from an act the give’s icon, and none unasked', () => {
+    const give = { key: 'give', word: 'Giao', main: true, onPress: vi.fn() };
+    const drawn = () => screen.getByRole('button', { name: 'Giao' }).querySelector('svg');
+    const { rerender } = draw(row({ arranged: true, acts: [{ ...give, uiIcon: true }] }));
+    expect(drawn()).not.toBeNull();
+
+    rerender(row({ arranged: true, acts: [give] }));
+    expect(drawn()).toBeNull();
+  });
+
   it('arranged, with a main move given: it leads, and the marked act is drawn among the others', async () => {
     draw(row({ arranged: true, main: { key: 'a', word: 'Chốt đơn' } }));
 
