@@ -396,6 +396,7 @@ import {
   type SaveClientPressesResult,
   ApiError,
   type ChangePasswordResult,
+  type OwnQrResult,
   type CloseDayResult,
   type DeliveryResult,
   type RoundResult,
@@ -524,6 +525,8 @@ const JOINED_PASSKEY = 'fake-passkey-first';
 const ROOT: UserView = { name: DEMO_ROOT_NAME, root: true, permissions: {} };
 /** The owner of a company's first day: its first person, whom the root's record links. Her id is fixed so a scene reads the same each time. */
 const OWNER_ID = demoId(109);
+/** The company's own id, which the root's own QR code is kept under. */
+const COMPANY_ID = demoId(901);
 const OWNER_NAME = 'Nguyễn Thị Hoa';
 /** Her phone as digits, which the operator typed as the company was made: kept on her person, and her sign-in name. */
 const OWNER_PHONE = '0909123456';
@@ -2526,10 +2529,12 @@ export function createFakeApi({
     at: Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000,
     by: actor()?.name ?? ROOT.name,
   });
-  /** One's own act, entered under one's own person: the root has none. */
-  const ownAct = (action: ActionId) => {
+  /** One's own act, entered under one's own person. A root with no person has none, so the act is
+   * left out unless `unlinked` says what it is entered on. */
+  const ownAct = (action: ActionId, unlinked?: null) => {
     const by = actor();
     if (by) enter(action, by.id);
+    else if (unlinked === null) enter(action, unlinked);
   };
   /** What a reply carries of the first setup: nothing for who is not told. */
   const told = (view: FirstSetupView | undefined) => (view ? { firstSetup: view } : {});
@@ -5397,8 +5402,38 @@ export function createFakeApi({
         };
       }),
 
+    issueOwnQr: (current) =>
+      call<OwnQrResult>(
+        'issueOwnQr',
+        () => {
+          if (current === '') throw new ApiError(400);
+          if (!staffConfig(servedSetup()).fields.qr) throw new ApiError(403);
+          const secret = `fake-qr-minted-${++minted}`;
+          const replaced = wasGiven(COMPANY_ID);
+          qrs.set(COMPANY_ID, secret);
+          ownAct('employee.qr', null);
+          return {
+            kind: 'issued' as const,
+            reply: {
+              link: qrLink(DEMO_CODE, COMPANY_ID, secret),
+              expiresAt: Date.now() + QR_MINUTES * 60_000,
+              ...(replaced ? { replaced: true as const } : {}),
+            },
+          };
+        },
+        undefined,
+        () => ({ kind: 'wrong' as const }),
+      ),
+
     signInQr: (id, secret) =>
       call('signInQr', () => {
+        // A code under the company's id is the root's own: her account, no person asked for.
+        if (id === COMPANY_ID) {
+          if (!staffConfig(servedSetup()).fields.qr || qrs.get(id) !== secret) throw signedOut();
+          qrs.delete(id);
+          inUse.delete('fake.session');
+          return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: rootView() };
+        }
         const opened = staff.at(id)?.record;
         if (
           !staffConfig(servedSetup()).fields.qr ||
@@ -5430,6 +5465,8 @@ export function createFakeApi({
           // As the server: a person who holds no password has none to give as the current one.
           if (!passwordHeld(handle)) return { kind: 'wrong' as const };
           closeInviteOf(handle);
+          // Their new password closes a code of the root's own still on a screen.
+          if (isRoot()) qrs.delete(COMPANY_ID);
           passwordSetAt.set(handle, stamp());
           ownAct('employee.password');
           return {

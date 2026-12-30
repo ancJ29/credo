@@ -2420,6 +2420,30 @@ describe('the API client', () => {
       expect(calls[0]?.path).toBe('/api/auth/password');
     });
 
+    it('asks for one’s own QR code giving the current password: a 403 is a wrong one, but the switch’s marked one and any other failure errors', async () => {
+      const issued = { link: '/login?client-code=minh-phat&qr=a.b', expiresAt: 5 };
+      const { calls, api } = fake(
+        json(issued),
+        json({ error: 'Forbidden' }, 403),
+        json({ error: 'Forbidden', details: 'qr-off' }, 403),
+        json({ error: 'Wait', waitSeconds: 45 }, 429),
+        json({}, 429),
+        json({}, 503),
+      );
+
+      expect(await api.issueOwnQr('Old-password-1!')).toEqual({ kind: 'issued', reply: issued });
+      expect(await api.issueOwnQr('wrong')).toEqual({ kind: 'wrong' });
+      await expect(api.issueOwnQr('p')).rejects.toMatchObject({ status: 403 });
+      expect(await api.issueOwnQr('p')).toEqual({ kind: 'wait', seconds: 45 });
+      await expect(api.issueOwnQr('p')).rejects.toMatchObject({ status: 429 });
+      await expect(api.issueOwnQr('p')).rejects.toMatchObject({ status: 503 });
+      expect(calls[0]?.init).toMatchObject({
+        method: 'POST',
+        body: JSON.stringify({ current: 'Old-password-1!' }),
+      });
+      expect(calls[0]?.path).toBe('/api/auth/qr');
+    });
+
     it('reads a person’s photo with its version and saves one over the version read, a moved version being a conflict', async () => {
       const photo = 'data:image/png;base64,AAAA';
       const { calls, api } = fake(

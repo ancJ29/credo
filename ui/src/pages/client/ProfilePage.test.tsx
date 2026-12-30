@@ -144,6 +144,47 @@ describe('the profile page on a PC', () => {
     expect(main().getAllByRole('button', { name: words.user.password }).length).toBeGreaterThan(0);
   });
 
+  it('draws the QR code act for the root where the company has the QR sign-in on, and opens its window', async () => {
+    atWidth('phone');
+    openApp('/me');
+
+    await userEvent.click(await screen.findByRole('button', { name: words.user.qr }));
+
+    const window = await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) });
+    expect(within(window).getByRole('button', { name: words.user.qrMake })).toBeTruthy();
+    await userEvent.click(within(window).getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it.each([
+    ['for a person who is not the root', { as: lan.code }],
+    [
+      'where the company has the QR sign-in off',
+      {
+        override: (spied: Spied, original: Spied) =>
+          changeSetup(spied, original, (setup) => ({
+            ...setup,
+            fields: { ...setup.fields!, qr: false },
+          })),
+      },
+    ],
+    [
+      'for a root who holds no password',
+      {
+        override: (spied: Spied) => {
+          spied.ownPassword.mockResolvedValue({ held: false, setAt: null });
+        },
+      },
+    ],
+  ])('draws no QR code act %s', async (_, options) => {
+    atWidth('phone');
+    openApp('/me', options as Parameters<typeof openApp>[1]);
+
+    // the acts are drawn once the password's read has answered
+    await screen.findByText(words.person.passkeysCount);
+    await waitFor(() => expect(screen.queryByRole('button', { name: words.user.qr })).toBeNull());
+  });
+
   it('draws no passkeys act where the company has the passkey off', async () => {
     openApp('/me', {
       as: lan.code,

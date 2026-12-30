@@ -5,7 +5,7 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
-import { waitWords } from '../waitWords';
+import { waitWords } from '../../waitWords';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { SettingsSection } from '../../components/molecules/SettingsSection';
 import { FormMessage } from '../../components/molecules/FormMessage';
