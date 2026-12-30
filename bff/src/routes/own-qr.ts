@@ -77,8 +77,11 @@ export async function openRootQr(
   const found = await readRootSignIn(storage);
   if (!found || held.qr.generation !== found.user.generation) throw unauthorized();
   const person = await readOwnerPerson(storage, found.user.employeeId);
-  const view = await viewOf(storage, ROOT_NAME, found.user, { setup, ...(person && { person }) });
-  if (!view) throw unauthorized();
+  // The root's record always names someone: its person, or the root alone.
+  const view = (await viewOf(storage, ROOT_NAME, found.user, {
+    setup,
+    ...(person && { person }),
+  }))!;
   if ((await spendQr(storage, body.id, held.tag)) === 'moved') throw unauthorized();
   return await signInAs(request, device, {
     name: ROOT_NAME,

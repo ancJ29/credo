@@ -74,8 +74,11 @@ describe('The root’s own QR code', () => {
     const person = linked ? await withPerson(t) : null;
 
     const code = await issued(t);
-    const reply = await open(t, code);
+    // Two phones at once: one is signed in.
+    const both = await Promise.all([open(t, code), open(t, code)]);
+    const [reply, other] = both.sort((a, b) => a.statusCode - b.statusCode);
 
+    expect(other.statusCode).toBe(401);
     expect(code.id).toBe(t.id);
     expect(code.expiresAt).toBe(t.time.now() + QR_MINUTES * MINUTE);
     expect(reply.statusCode).toBe(200);
@@ -86,7 +89,7 @@ describe('The root’s own QR code', () => {
     expect([user.root, user.person]).toEqual([true, person?.id]);
     expect((await me(t, authId, OTHER_DEVICE)).statusCode).toBe(200);
     expect((await me(t, t.root)).statusCode).toBe(200);
-    // Spent: the second opening of one code is refused.
+    // Spent: a later opening of the code is refused.
     expect((await open(t, code)).statusCode).toBe(401);
   });
 
@@ -166,6 +169,13 @@ describe('The root’s own QR code', () => {
       held.tag,
     );
     expect((await open(t, { id: t.id, secret })).statusCode).toBe(401);
+
+    // A store that holds no root record is not this company's: the code names no one.
+    const orphan = await t.client.getRecord(t.keys.user('root'));
+    const last = await t.as(authId).send('POST', signInRoutes.ownQr, { current: NEW_PASSWORD });
+    const link = new URL(last.json<{ link: string }>().link, 'http://x');
+    await t.client.removeRecord(t.keys.user('root'), orphan!.tag);
+    expect((await open(t, parseQr(link.searchParams.get('qr'))!)).statusCode).toBe(401);
   });
 
   it('SECURITY: the log’s line is a QR code issued and holds neither the password nor the secret', async () => {
