@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ops/night.sh <env> stop|start
-# Ridge asleep from 22:00 to 9:00 by one command each way (docs/plans/2026-11-18-ridge-night-stop.md). The box stops itself
+# An environment asleep from 22:00 to 9:00 by one command each way (docs/plans/2026-11-18-ridge-night-stop.md). The box stops itself
 # at 22:00 (night-stop.timer) and AWS starts it at 9:00 (the stack's start schedule); these two do the same at any hour,
 # and the deploy job's first act on the box is `start`, so a push that finds the box asleep wakes it before it releases.
 #   stop:  the proof first, over the tunnel (ops/night-stop.sh, sent from here, so it works before any release ships it):
@@ -12,7 +12,7 @@
 # Every box of the stack (the home box, then each box added) in turn. On any environment: real_ok. `start` works anywhere. On an
 # environment that may hold real data `stop` is refused, box by box, while that box's records hold a company, one being deleted or a
 # waiting sign-up (lib.sh's store_holdings, read on the box, no key leaving it), so a real company is never put to sleep by it;
-# an empty store (production before its first client) is stopped, and its box is the parked one. Ridge is stopped as before.
+# an empty store (production before its first client) is stopped, and its box is the parked one. The shared environment is stopped with no such refusal.
 # While the box sleeps the BFF answers 503 and the app shows its unavailable screen (nothing here changes a screen).
 # Run from a worktree whose ops/ is origin/main's. Expected length: stop about 2 minutes, start about 2 to 3 minutes.
 # NIGHT_TRIES and NIGHT_PAUSE (the waits for the tunnel and /health after a start) are the tests'.

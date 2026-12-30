@@ -458,7 +458,7 @@ say ""
 
 if [ "$HAVE_STACK" = 0 ]; then
   say "== nothing to destroy on AWS (no stack, no box). Nothing was read back as gone, because nothing was deleted. No name was asked for and no workflow was changed."
-  say "-- looking for an orphaned disk: unattached (available) volumes in this region. A retained box's root disk has no tags, so these are CANDIDATES, not proven $ENVNAME's. A box's root disk here is 8 GB gp3, encrypted."
+  say "-- looking for an orphaned disk: unattached (available) volumes in this region. One tagged Name=$ROOT_NAME is $ENVNAME's root disk; only one with no tags is a CANDIDATE, not proven $ENVNAME's. A box's root disk here is 8 GB gp3, encrypted."
   ORPHANS=$(aws ec2 describe-volumes --filters Name=status,Values=available --output json |
     jq -r '.Volumes[] | "   \(.VolumeId)  \(.Size) GB  \(.VolumeType)  encrypted=\(.Encrypted)  made \(.CreateTime)  tags=\([.Tags[]? | "\(.Key)=\(.Value)"] | join(","))"')
   if [ -n "$ORPHANS" ]; then printf '%s\n' "$ORPHANS" | scrub; else say "   none found"; fi

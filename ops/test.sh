@@ -6047,7 +6047,7 @@ refused_untouched() { # <name> <text the refusal names> <command run already>: R
 calls_before=$(rp_calls)
 export OPS_LOG_DIR=$E2E/logs-rp-other-env
 rp_run "$NEWPW"$'\n'"$NEWPW" other "$c1"
-refused_untouched "another environment than ridge is refused before any aws call, naming why" "root-password.sh holds ridge's demo copies alone"
+refused_untouched "another environment than ridge is refused before any aws call, naming why" "root-password.sh holds the shared environment's demo copies alone"
 export OPS_LOG_DIR=$E2E/logs-rp-job
 GITHUB_ACTIONS=true rp_run "$NEWPW"$'\n'"$NEWPW" ridge "$c1"
 refused_untouched "in GitHub's job it refuses before anything else" "typed on a terminal, never in a job"
@@ -6059,7 +6059,7 @@ rp_run "$NEWPW"$'\n'"$NEWPW" ridge
 refused_untouched "no code named is refused" "name at least one demo copy's code"
 rc=0
 out=$(bash "$E2E/repo/ops/root-password.sh" 2>&1) || rc=$?
-check "no environment at all prints the usage and exits 2" "2 usage: ops/root-password.sh ridge <code>…" "$rc $out"
+check "no environment at all prints the usage and exits 2" "2 usage: ops/root-password.sh fjord <code>…" "$rc $out"
 export OPS_LOG_DIR=$E2E/logs-rp-ops
 printf '# touched\n' >>"$E2E/repo/ops/README.md"
 rp_run "$NEWPW"$'\n'"$NEWPW" ridge "$c1"
@@ -8060,7 +8060,7 @@ check "3: the drill on an unlisted environment refuses, naming why" "1 1" "$RC $
 check "  before any aws or box call" "gone gone" "$(file_state "$S/aws.calls") $(file_state "$S/ssh.calls")"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
 check "4: the tunnel and the root password keep their words, now through refuse_real (their whole runs are the cases above)" "1 1" \
-  "$(grep -c 'refuse_real "\$ENVNAME" "tunnel.sh holds the environments that keep invented data alone (\$INVENTED_ENVS): another stack' "$OPS_DIR/tunnel.sh" || true) $(grep -c "refuse_real \"\\\$ENVNAME\" \"root-password.sh holds ridge's demo copies alone" "$OPS_DIR/root-password.sh" || true)"
+  "$(grep -c 'refuse_real "\$ENVNAME" "tunnel.sh holds the environments that keep invented data alone (\$INVENTED_ENVS): another stack' "$OPS_DIR/tunnel.sh" || true) $(grep -c "refuse_real \"\\\$ENVNAME\" \"root-password.sh holds the shared environment's demo copies alone" "$OPS_DIR/root-password.sh" || true)"
 stack_other() { # <state name> <env> <args…>: stack.sh env <env> in the stack clone, its terminal output in the state's out file
   e2e_fresh "$1"
   local env=$2

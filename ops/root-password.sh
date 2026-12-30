@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# ops/root-password.sh ridge <code>…
-# Gives the root of each named demo copy on ridge a new password: typed here twice, never shown, never
+# ops/root-password.sh fjord <code>…
+# Gives the root of each named demo copy on the shared environment a new password: typed here twice, never shown, never
 # logged and never kept. Every session of that root ends at its next click (the product's own write of
 # a password mints a new generation, scripts/src/root-password.ts by ridge_cli root-password), nothing
 # else of the copy changes, and each root is read back by a real sign-in, then signed out. The six
 # demo copies only (scripts/src/demo/mapping.ts); a client's own stack is the console's, never this.
-#   In order: ridge alone, main and this commit, a terminal, at least one code; the password typed
+#   In order: the shared environment alone, main and this commit, a terminal, at least one code; the password typed
 #   twice and checked against the product's rule and the codes against the mapping (no connection);
 #   the stack and the tunnel; the box's disk, memory and swap, and /health naming a commit of main;
 #   then each root. Nothing is written before they have passed. The password reaches node on a pipe from
@@ -21,7 +21,7 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 [ $# -ge 1 ] || {
-  echo "usage: ops/root-password.sh ridge <code>…" >&2
+  echo "usage: ops/root-password.sh fjord <code>…" >&2
   exit 2
 }
 ENVNAME=$1
@@ -75,16 +75,16 @@ search_extra() {
 log_start root-password "$ENVNAME"
 mkwork
 
-step "ridge alone, a terminal, main, and this commit"
-refuse_real "$ENVNAME" "root-password.sh holds ridge's demo copies alone: a client's own stack is the console's (docs/plans/2026-11-01-console-root-password.md)"
+step "the shared environment alone, a terminal, main, and this commit"
+refuse_real "$ENVNAME" "root-password.sh holds the shared environment's demo copies alone: a client's own stack is the console's (docs/plans/2026-11-01-console-root-password.md)"
 [ "${GITHUB_ACTIONS:-}" != true ] || die "the password is typed on a terminal, never in a job: run this by hand"
 # fd 3 is the terminal (log_start keeps it past the log). OPS_TEST_NO_TTY is ops/test.sh's alone, on a
 # machine that cannot open a pseudo-terminal: the two typings then come from a pipe.
 { [ -t 0 ] && [ -t 3 ]; } || [ "${OPS_TEST_NO_TTY:-}" = 1 ] || die "needs a terminal to type the password on"
-[ ${#CODES[@]} -ge 1 ] || die "name at least one demo copy's code: ops/root-password.sh ridge <code>…"
+[ ${#CODES[@]} -ge 1 ] || die "name at least one demo copy's code: ops/root-password.sh fjord <code>…"
 main_synced
 sha=$(git -C "$REPO_DIR" rev-parse HEAD)
-git -C "$REPO_DIR" merge-base --is-ancestor "$sha" origin/main || die "$sha is not a commit of main: only main's code is run on ridge"
+git -C "$REPO_DIR" merge-base --is-ancestor "$sha" origin/main || die "$sha is not a commit of main: only main's code is run on the shared environment"
 # The write runs the code in this tree, so this tree must be the commit /health is asked to name.
 git -C "$REPO_DIR" diff --quiet HEAD || die "this tree differs from $sha: the write would run code /health cannot name"
 command -v node >/dev/null || die "needs node on PATH, with pnpm install done"

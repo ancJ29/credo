@@ -8,7 +8,7 @@
 #   In the job: RELEASE_BINARY names the binary `make box` built from the commit the job runs on.
 #   On an environment that may hold real data (production) it ships a commit a shared environment (INVENTED_ENVS) already runs, and a hand-made binary
 #   (RELEASE_BINARY, RELEASE_AUDIT_BINARY) is refused outside the GitHub job: lib.sh's real_release_guard.
-#   ridge never moves backwards: when <env> already runs a commit that has this one as a strict
+#   An environment never moves backwards: when <env> already runs a commit that has this one as a strict
 #   ancestor, the log ends "superseded: <env> runs <sha>", the exit is 0, and nothing changed. The
 #   deploy job's gates finish in any order, so an older push can arrive after a newer one. In the job a
 #   superseded run also writes superseded=true to GITHUB_OUTPUT, and the job's later steps skip.
