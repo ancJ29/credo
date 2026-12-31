@@ -1,11 +1,12 @@
 import { ADDRESS_MAX, type ConfigDoc, pointOf, sameValue, type ShopPlace } from '@credo/shared';
-import { Stack, TextInput } from '@mantine/core';
+import { Stack, Textarea } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Caption } from '../components/atoms/Caption';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import type { RecordOutcome } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
+import { oneLineBox } from '../oneLineBox';
 import type { Maps } from '../page';
 import { pinAlone, type PinOn } from '../pin';
 import { saveSetting } from '../saveSetting';
@@ -61,13 +62,20 @@ function ShopPlaceForm({ maps, words, saved, saving, outcome, onSave, onReload }
         <Stack gap="sm">
           <SetupSays outcome={outcome} onReload={onReload} />
           <Caption>{t('shop.hint')}</Caption>
-          <TextInput
+          <Textarea
             label={t('shop.box')}
             maxLength={ADDRESS_MAX}
             autoComplete="off"
-            value={address}
-            error={refused && unpinned ? t('shop.needsPin') : undefined}
-            onChange={(event) => setAddress(event.currentTarget.value)}
+            error={
+              !refused
+                ? undefined
+                : unpinned
+                  ? t('shop.needsPin')
+                  : alone
+                    ? t('pin.needsAddress')
+                    : undefined
+            }
+            {...oneLineBox(address, setAddress)}
           />
           {/* with no shop's point to open around: this is where it is set */}
           <PinPlace
@@ -77,7 +85,6 @@ function ShopPlaceForm({ maps, words, saved, saving, outcome, onSave, onReload }
             onPin={setPin}
             onAddress={setAddress}
             saved={saved}
-            tried={refused}
             noMap={t('pin.noMapRetry')}
           />
         </Stack>

@@ -69,6 +69,7 @@ import { OrderFormMore } from './OrderFormMore';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { PinPlace } from './PinPlace';
 import { pinAlone, pinOn } from '../pin';
+import { oneLineBox } from '../oneLineBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
@@ -404,11 +405,13 @@ function FormFields({
             value={buyer.phone}
             onChange={(phoneText) => setBuyer({ ...buyer, phone: phoneText })}
           />
-          <TextInput
+          <Textarea
             label={t('lists.columns.address')}
             maxLength={ADDRESS_MAX}
-            value={buyer.address}
-            onChange={(event) => setBuyer({ ...buyer, address: event.currentTarget.value })}
+            error={
+              pinOn(page) && pinAlone(buyer.address, buyer.pin) ? t('pin.needsAddress') : undefined
+            }
+            {...oneLineBox(buyer.address, (address) => setBuyer({ ...buyer, address }))}
           />
           <PinPlace
             on={pinOn(page)}
@@ -417,7 +420,6 @@ function FormFields({
             onPin={(pin) => setBuyer({ ...buyer, pin })}
             onAddress={(address) => setBuyer((was) => ({ ...was, address }))}
             saved={buyerOf(doc?.record.customer).pin}
-            tried
           />
           <MapBox
             value={buyer.mapUrl}

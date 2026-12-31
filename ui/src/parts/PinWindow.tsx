@@ -234,6 +234,7 @@ export function PinWindow({
           <Stack gap="xs">
             <TextInput
               ref={queryBox}
+              className={classes.search}
               aria-label={t('pin.search')}
               placeholder={t('pin.search')}
               enterKeyHint="search"
