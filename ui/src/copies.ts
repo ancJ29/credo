@@ -49,6 +49,9 @@ import {
   unscramble,
   type UserView,
   versionAfter,
+  WITHHELD_MARK,
+  COPY_RIGHTS,
+  copySentTo,
   madeDaysFor,
   madeOn,
   numberOrder,
@@ -888,14 +891,28 @@ function deserializerOf(schema: (typeof COPIES)[CopyKind]['schema']) {
  * other may hold them: one from before the mark, one whose version a write of the page's own left blank. */
 const withoutItems = (version: string) => version.endsWith(`.${PERSONAL_MARK}`);
 
-/** The same of a staff copy as it is kept; one that does not read so far is not known to be without. */
-function keptWithoutItems(stored: string) {
+/** The version of a copy as it is kept; blank for one that does not read so far. */
+function keptVersion(stored: string) {
   try {
     const { state } = JSON.parse(stored) as { state: { data: { version: string } } };
-    return withoutItems(state.data.version);
+    return state.data.version;
   } catch {
-    return false;
+    return '';
   }
+}
+
+/** The lists a right may keep from a person (`COPY_RIGHTS`). */
+const BY_RIGHT = Object.keys(COPY_RIGHTS) as CopyName[];
+
+/** Whether a kept copy may stay for this person, and be read. The staff's, for one not sent the personal items,
+ * only without them. A list a right may keep from a person (`COPY_RIGHTS`), only for one it is sent to, and never one
+ * kept while it was read to them as empty: a right given back would draw a list with no record. */
+function mayStay(name: CopyName, user: UserView, stored: string) {
+  if (name === 'staff') return personalSentTo(user) || withoutItems(keptVersion(stored));
+  return (
+    copySentTo(name, user) &&
+    !(name in COPY_RIGHTS && keptVersion(stored).endsWith(`.${WITHHELD_MARK}`))
+  );
 }
 
 /** One copy kept for one company and one session, under its name in their `home`, the one place the
@@ -907,6 +924,7 @@ function copyPersister(
   name: CopyName,
   mayKeep: () => Promise<boolean>,
   mayHold: (stored: string) => boolean,
+  mayWrite: () => boolean,
 ) {
   const { schema } = COPIES[copyPartsOf(name).kind];
   const place = async () => `${await home()}${name}`;
@@ -921,7 +939,7 @@ function copyPersister(
     storage: {
       getItem,
       setItem: async (_key, value) => {
-        if (await mayKeep()) await kv.set(await place(), value);
+        if ((await mayKeep()) && mayWrite()) await kv.set(await place(), value);
       },
       removeItem: async () => {
         await kv.del(await place());
@@ -955,10 +973,12 @@ function copyPersister(
 export function copyPersisters(store: KeyValue, code: string, handle: string) {
   const kv = tolerant(store);
   const session = { ended: false };
-  /** Whether the person is sent the personal items of the company's people, as last said (`sends`). */
-  let sent = true;
+  /** Who the person is, as last said (`sends`); null while nobody is known, when all held stays. */
+  let viewer: UserView | null = null;
   const mayHold = (name: CopyName) => (stored: string) =>
-    name !== 'staff' || sent || keptWithoutItems(stored);
+    viewer === null || mayStay(name, viewer, stored);
+  /** Nothing is written of a list the person is not sent. */
+  const mayWrite = (name: CopyName) => () => viewer === null || copySentTo(name, viewer);
   /** The last of the days drawn being written down. */
   let last = Promise.resolve();
   /** The days of each list that stay in the browser, once a page has drawn one. */
@@ -974,7 +994,9 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
   const home = async () => `${STORED}${code}/${(await sha256Hex(handle)).slice(0, 16)}/`;
   const made = new Map<CopyName, ReturnType<typeof copyPersister>>();
   const of = (name: CopyName) => {
-    const one = made.get(name) ?? copyPersister(kv, home, name, () => mayKeep(name), mayHold(name));
+    const one =
+      made.get(name) ??
+      copyPersister(kv, home, name, () => mayKeep(name), mayHold(name), mayWrite(name));
     made.set(name, one);
     return one;
   };
@@ -993,10 +1015,9 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
   }
   return {
     of,
-    /** Says whether the person is sent the personal items: from now on no kept staff copy that may hold
-     * them is read for one who is not. */
-    sends: (personal: boolean) => {
-      sent = personal;
+    /** Says who the person is: from now on no kept copy they may not keep (`mayStay`) is read for them. */
+    sends: (user: UserView | null) => {
+      viewer = user;
     },
     /** The copies of these days of a list, as the device keeps them, put into the app's memory in one go, each with
      * the time it was last checked: all are read together first, and put in with no wait between, so that no
@@ -1082,12 +1103,19 @@ export function persistCopies(client: QueryClient, kept: CopyPersisters) {
 /** A person who is not sent the personal items keeps no staff copy that may hold them, from before a
  * release or before the right was taken away: it leaves the browser as soon as who they are is known,
  * with no page reading the staff, and one held in memory too, so that no write of the page's own keeps it
- * again. The next page that needs the staff reads it anew. A copy already without the items stays. */
+ * again. The next page that needs the staff reads it anew. A copy already without the items stays.
+ * A list a right keeps from them (`COPY_RIGHTS`) leaves both the same way, whatever it holds. */
 export function usePersonalKept(kept: CopyPersisters | null, user: UserView | null) {
   const client = useQueryClient();
   const sent = !user || personalSentTo(user);
+  /** The lists not sent to the person, as words, so that an answer naming the same rights drops nothing again. */
+  const withheld = user ? BY_RIGHT.filter((name) => !copySentTo(name, user)).join(' ') : '';
   // Said while drawing, as the persisters are set: a page's own read starts before any effect here.
-  kept?.sends(sent);
+  kept?.sends(user);
+  useEffect(() => {
+    if (!kept || withheld === '') return;
+    for (const name of withheld.split(' ') as CopyName[]) void dropCopy(client, name);
+  }, [client, kept, withheld]);
   useEffect(() => {
     if (!kept || sent) return;
     const held = client.getQueryData<CopyData['staff']>(COPIES.staff.key);

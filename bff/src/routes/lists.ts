@@ -167,7 +167,8 @@ type Result<Record extends { id: string }> =
   | { kind: 'again'; found: Doc<Record>; same: boolean }
   | { kind: 'refused'; reason: 'taken' | 'invalid' };
 
-/** The customers' and the products' routes: everybody of the company is sent a list's copy, whoever may
+/** The customers' and the products' routes: a list's copy is sent to everybody of the company it is not kept
+ * from (`COPY_RIGHTS`), whoever may
  * add, change or delete its records does, and the company's root alone imports into it, checked on the
  * server. A list is one record, and every write to it goes through `change` (`records/whole.ts`). */
 export function registerListRoutes(app: FastifyInstance) {

@@ -136,9 +136,9 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
       changed: true,
       version: bare.version,
     });
-    const asked = (await api.checkCopies({ stock: '', customers: '' })).moved;
+    const asked = (await api.checkCopies({ stock: '', products: '' })).moved;
     expect(asked['stock']).toEqual({ version: bare.version, data: { records: [] } });
-    expect(asked['customers']).toBeDefined();
+    expect(asked['products']).toBeDefined();
     expect((await api.checkCopies({ stock: bare.version })).moved).toEqual({});
     expect(Object.keys((await api.checkCopies({ stock: whole.version })).moved)).toEqual(['stock']);
 
@@ -151,6 +151,37 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
     expect((await api.checkCopies({ stock: bare.version })).moved['stock']?.version).toBe(
       whole.version,
     );
+  });
+
+  it('sends the customers’ copy to who may see customers or orders and the list read as empty to a driver, by the copy and by the minute’s check', async () => {
+    const { api, as } = shop();
+    const whole = await api.customersCopy('');
+    if (!whole.changed) throw new Error('whole');
+    expect(whole.data.records.length).toBeGreaterThan(0);
+    // the warehouse sees orders and not customers
+    as(warehouse);
+    expect(await api.customersCopy(whole.version)).toEqual({
+      changed: false,
+      version: whole.version,
+    });
+
+    as(driver);
+    const bare = await api.customersCopy('');
+    if (!bare.changed) throw new Error('whole');
+    expect(bare.version).toBe(`${whole.version}.w`);
+    expect(bare.data.records).toEqual([]);
+    expect(await api.customersCopy(bare.version)).toEqual({
+      changed: false,
+      version: bare.version,
+    });
+    const asked = (await api.checkCopies({ customers: whole.version })).moved['customers'];
+    expect(asked).toEqual({ version: bare.version, data: { records: [] } });
+
+    as(office);
+    expect(await api.customersCopy(bare.version)).toMatchObject({
+      changed: true,
+      version: whole.version,
+    });
   });
 
   it('sends the staff’s personal items to the root and to who may see them, and to a driver none, their own among them, under a version that says so', async () => {

@@ -124,11 +124,13 @@ describe.each(LISTS)(
       expect((await copy(list, t.rootCall, version)).changed).toBe(true);
     });
 
-    it('is the same for everybody signed in to the company, whatever they may do, and a 401 to no one signed in', async () => {
+    it('is the same for everybody signed in to the company who is sent it, and a 401 to no one signed in', async () => {
       const t = await staffTenant(cs);
       await hold(t, list);
-      const plain = await t.staff('PLAIN');
-      const priced = await t.staff('PRICED', { own: { 'prices.canView': true } });
+      // the right to see customers, which their list asks and the products' does not
+      const seeing = { 'customers.canView': true };
+      const plain = await t.staff('PLAIN', { own: seeing });
+      const priced = await t.staff('PRICED', { own: { ...seeing, 'prices.canView': true } });
 
       const stored = await copy(list, t.rootCall);
       expect(await copy(list, priced.call)).toEqual(stored);

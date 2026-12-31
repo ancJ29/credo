@@ -23,4 +23,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  The whole list, as every device of the company keeps it. Keeps the first customer's id as `customerId` and its version as `version`, for the saves after it.
+  The whole list, as a device keeps it. A person who may neither see customers nor see or change orders is answered the list read as empty, under a version ending in `.w`. Keeps the first customer's id as `customerId` and its version as `version`, for the saves after it.

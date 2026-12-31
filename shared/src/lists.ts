@@ -177,7 +177,7 @@ export const saveCustomerRequestSchema = z.strictObject({
 });
 export type SaveCustomerRequest = z.infer<typeof saveCustomerRequestSchema>;
 
-/** Each list's copy: the list as it is stored, the same for everybody of the company. */
+/** Each list's copy: the list as it is stored, for whoever it is sent to (`COPY_RIGHTS`). */
 export const customersCopySchema = copyReplyOf(storedCustomersSchema);
 export type CustomersCopy = z.infer<typeof customersCopySchema>;
 export const productsCopySchema = copyReplyOf(storedProductsSchema);

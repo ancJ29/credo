@@ -1663,3 +1663,124 @@ describe('a copy of a list whose record has had a second form', () => {
     expect((held?.records as Record<string, unknown>[])[0]).toMatchObject({ beside: 2 });
   });
 });
+
+describe('a kept list a right keeps from a person', () => {
+  const NOT: UserView = { name: 'Mai', root: false, permissions: {} };
+  const SEES: UserView = { name: 'Mai', root: false, permissions: { 'orders.canView': true } };
+  const card: CustomerDoc = {
+    v: 'c1',
+    record: { id: demoId(1), code: 'KH-1', name: 'Anh Hùng', extra: {} },
+  };
+  type Answer = Awaited<ReturnType<Api['customersCopy']>>;
+  const listed = (version: string, ...records: CustomerDoc[]): Answer => ({
+    changed: true,
+    version,
+    data: { records },
+  });
+  const full = () => listed(VERSION, card);
+  const empty = () => listed(`${VERSION}.w`);
+
+  /** A visit over `kv` by `user`; a page that reads the list is opened by `open`. */
+  function visit(kv: KeyValue, user: UserView | null, answer: () => Answer = full) {
+    const client = makeQueryClient();
+    const customersCopy = vi.fn(() => Promise.resolve(answer()));
+    const page = {
+      api: { customersCopy },
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+    } as unknown as PageProps;
+    const persisters = copyPersisters(kv, 'acme', 'handle.secret');
+    persistCopies(client, persisters);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who), {
+      wrapper,
+      initialProps: user,
+    });
+    const open = () => renderHook(() => useCopy('customers', page), { wrapper });
+    const held = () => client.getQueryData<CopyData['customers']>(COPIES.customers.key);
+    return { client, customersCopy, view, open, held };
+  }
+
+  /** The browser's store as an earlier visit left it, reading the list as `answer` gave it. */
+  async function left(answer: () => Answer) {
+    const kv = memory();
+    visit(kv, null, answer).open();
+    await waitFor(() => expect(kv.held.size).toBe(1));
+    return kv;
+  }
+
+  it('leaves the browser of a person without the right though no page reads it', async () => {
+    const kv = await left(full);
+    const { customersCopy } = visit(kv, NOT);
+    await waitFor(() => expect(kv.held.size).toBe(0));
+    expect(customersCopy).not.toHaveBeenCalled();
+  });
+
+  it('is not read from the browser for a person said not to be sent it, before anything is swept', async () => {
+    const kv = await left(full);
+    const client = makeQueryClient();
+    const customersCopy = vi.fn(() => Promise.resolve(empty()));
+    const page = { api: { customersCopy } } as unknown as PageProps;
+    const persisters = copyPersisters(kv, 'acme', 'handle.secret');
+    persistCopies(client, persisters);
+    persisters.sends(NOT);
+    const drawn: number[] = [];
+    const { result } = renderHook(
+      () => {
+        const copy = useCopy('customers', page);
+        drawn.push(copy.data?.records.length ?? 0);
+        return copy;
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(drawn).not.toContain(1);
+  });
+
+  it('a right taken away while the app is open removes it from memory and the browser, and nothing is written of it after', async () => {
+    const kv = await left(full);
+    const { view, open, held, client } = visit(kv, SEES);
+    const page = open();
+    await waitFor(() => expect(page.result.current.status).toBe('ready'));
+    page.unmount();
+
+    view.rerender(NOT);
+
+    await waitFor(() => expect(kv.held.size).toBe(0));
+    expect(held()).toBeUndefined();
+    // what a late answer brings a person not sent the list is not written
+    const late = open();
+    await waitFor(() => expect(late.result.current.status).toBe('ready'));
+    act(() => putDoc(client, 'customers', card));
+    await turns(3);
+    expect(kv.held.size).toBe(0);
+  });
+
+  it('a list kept while it was read as empty is not drawn once the right is back', async () => {
+    const kv = await left(empty);
+    const { open, customersCopy } = visit(kv, SEES);
+    const drawn = open();
+    await waitFor(() => expect(drawn.result.current.status).toBe('ready'));
+    expect(customersCopy).toHaveBeenCalledExactlyOnceWith('');
+    expect(drawn.result.current.data?.records).toMatchObject([card]);
+  });
+
+  it('stays for a person with the right, and before anyone is known, and is drawn with no read', async () => {
+    for (const user of [SEES, null]) {
+      const kv = await left(full);
+      const { open, customersCopy } = visit(kv, user);
+      await turns(3);
+      const drawn = open();
+      await waitFor(() => expect(drawn.result.current.status).toBe('ready'));
+      expect(drawn.result.current.data?.records).toMatchObject([card]);
+      expect(customersCopy).not.toHaveBeenCalled();
+      expect(kv.held.size).toBe(1);
+    }
+  });
+});

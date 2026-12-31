@@ -3105,7 +3105,7 @@ describe('the fake Api’s customers and products', () => {
     expect(await status(fake('addCustomer:403', root).addCustomer(product))).toBe(403);
   });
 
-  it('Each list’s copy is the same for everybody of the company, whatever they may see, and the two imports answer 403 to anyone but the root; a cue’s 403, 409 or 503 comes once, the call then answering as the data set does', async () => {
+  it('Each list’s copy is the same for everybody it is sent to, the customers’ empty to a driver, and the two imports answer 403 to anyone but the root; a cue’s 403, 409 or 503 comes once, the call then answering as the data set does', async () => {
     // the driver's department holds only the right to deliver; the warehouse sees products and not customers; the office both
     const staff = fake('', { client: `fake.session.${DEMO_EMPLOYEES[4]?.id}` });
     const store = fake('', { client: `fake.session.${DEMO_EMPLOYEES[3]?.id}` });
@@ -3121,7 +3121,8 @@ describe('the fake Api’s customers and products', () => {
     };
 
     for (const person of [staff, store, office]) {
-      expect(await recordsIn(person, 'customers')).toEqual(DEMO_CUSTOMERS);
+      // the driver neither sees customers nor orders
+      expect(await recordsIn(person, 'customers')).toEqual(person === staff ? [] : DEMO_CUSTOMERS);
       // the products come without a price to who holds no right to prices (the office does)
       expect(await recordsIn(person, 'products')).toEqual(
         withheldFrom(DEMO_PRODUCTS, priceSightOf((await person.me()).user)),
@@ -5731,6 +5732,8 @@ describe('the fake Api’s deliveries', () => {
       photos: [address.kind === 'address' ? address.url.split('/').at(-1)! : ''],
     });
 
+    // a driver is sent no customers: the root reads what was written
+    held.client = 'fake.session';
     const copy = await api.customersCopy('');
     if (!copy.changed) throw new Error('a copy held at no version is sent');
     const customer = copy.data.records.find(

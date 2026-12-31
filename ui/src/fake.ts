@@ -1356,6 +1356,21 @@ export function createFakeApi({
       orderFieldsNow(),
     );
 
+  /** A list's copy as the person is sent it: where a right keeps it from them (`COPY_RIGHTS`), the list read as
+   * empty, under a version that says so. */
+  function sentByRight<Held extends { id: string }>(
+    name: 'customers' | 'stock',
+    list: WholeList<Held>,
+    held: string,
+  ) {
+    const handle = device.authId();
+    if (!handle || copySentTo(name, signedInUser(handle))) return list.copy(held);
+    const version = withheldVersion(list.version());
+    return held !== '' && held === version
+      ? { changed: false as const, version }
+      : { changed: true as const, version, data: structuredClone(WITHHELD_DATA) };
+  }
+
   /** Runs `answer`, unless the cue names `call` and has not fired: then its status instead, as
    * the real call's own answer for it, or as the error every other call raises. What it answers
    * is what the BFF sends the person: the money their sight does not hold, and a person's personal items
@@ -3861,20 +3876,11 @@ export function createFakeApi({
         if (!first.quiet.includes(word)) first = { ...first, quiet: [...first.quiet, word] };
       }),
 
-    customersCopy: (held) => call('customersCopy', () => customers.copy(held)),
+    customersCopy: (held) => call('customersCopy', () => sentByRight('customers', customers, held)),
 
     productsCopy: (held) => call('productsCopy', () => sentFor(held, (tag) => products.copy(tag))),
 
-    stockCopy: (held) =>
-      call('stockCopy', () => {
-        const handle = device.authId();
-        // Kept from a person who may not see products: the list read as empty, under a version that says so.
-        if (!handle || copySentTo('stock', signedInUser(handle))) return stock.copy(held);
-        const version = withheldVersion(stock.version());
-        return held !== '' && held === version
-          ? { changed: false as const, version }
-          : { changed: true as const, version, data: structuredClone(WITHHELD_DATA) };
-      }),
+    stockCopy: (held) => call('stockCopy', () => sentByRight('stock', stock, held)),
 
     listFieldsCopy: (held) => call('listFieldsCopy', () => listFields.copy(held)),
 
