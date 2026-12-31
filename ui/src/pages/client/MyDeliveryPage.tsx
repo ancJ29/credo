@@ -31,7 +31,7 @@ import { Link, useParams } from 'react-router';
 import { putDelivery, showDelivery } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct, useNextAct } from '../../parts/StatusMoves';
-import { dayOf, minuteOf, shortDay, shownDay } from '../../day';
+import { dayOf, minuteOf, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
@@ -254,7 +254,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
 
   const today = page.today();
   const dayWords = (day: string) => {
-    const date = shortDay(day);
+    const date = shownDay(day, language);
     return day === today
       ? t('myDeliveries.forToday', { date })
       : day === addDays(today, 1)
