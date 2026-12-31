@@ -40,6 +40,8 @@ import {
   usualPlaceOf,
   vietnamAt,
   vietnamDay,
+  dayCopy,
+  type StoredOrders,
 } from '@credo/shared';
 import type { DaysAt } from './days-pace';
 import {
@@ -367,10 +369,16 @@ export async function makeDays({
             at: failed.at,
             run: async () => {
               const { reason } = failed;
-              const reply = await pressNote(deliveryRoutes.fail(note.id), driver.authId, {
-                reason,
-              });
-              saved = { ...saved, v: reply.order!.v };
+              await pressNote(deliveryRoutes.fail(note.id), driver.authId, { reason });
+              // a driver is answered no order: its version is read as the office reads it
+              const { records } = (
+                await call<{ data: StoredOrders }>(
+                  'GET',
+                  copyRoute(dayCopy('orders', order.day)),
+                  writer,
+                )
+              ).data;
+              saved = { ...saved, v: records.find(({ record }) => record.id === id())!.v };
             },
           },
           give(failed.again, failed.sentFor),
