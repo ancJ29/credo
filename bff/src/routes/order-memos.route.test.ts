@@ -2,6 +2,8 @@ import {
   type ActivityEntry,
   AUTH_HEADER,
   CLIENT_HEADER,
+  CStorageError,
+  type CStorageClient,
   customerRoutes,
   deliveryRoutes,
   MEMO_DELETE_MS,
@@ -34,12 +36,13 @@ afterAll(async () => {
 const WORDS = 'Thiếu áo đen, kho báo chiều có';
 
 /** A company that keeps memos, with every line its log writes and every entry it sends kept. */
-async function shop() {
+async function shop(wrap?: (client: CStorageClient) => CStorageClient) {
   const lines: string[] = [];
   const logged: ActivityEntry[] = [];
   const o = await ordersTenant(cs, {
     logger: { level: 'trace', stream: { write: (line: string) => void lines.push(line) } },
     activity: logTo(logged),
+    ...(wrap ? { wrap } : {}),
   });
   const set = (on: boolean) =>
     putPart(o.t.client, o.t.id, 'config', {
@@ -165,6 +168,64 @@ describe('A memo written on an order', () => {
 
     expect((await other.write(order)).statusCode).toBe(404);
     expect((await other.remove(order, newId())).statusCode).toBe(404);
+  });
+});
+
+describe('A memo whose answer from the store is lost', () => {
+  /** A shop whose next write of orders lands and is not answered, `meanwhile` made before it is looked for. */
+  async function losing() {
+    let next: (() => Promise<unknown>) | null = null;
+    const s = await shop((client) => ({
+      ...client,
+      async putRecord(key, data, ifTag) {
+        const put = await client.putRecord(key, data, ifTag);
+        const meanwhile = next;
+        if (!meanwhile || !key.includes('.orders.')) return put;
+        next = null;
+        await meanwhile();
+        throw new CStorageError(null, 'c-storage did not answer');
+      },
+    }));
+    return { ...s, lose: (meanwhile: () => Promise<unknown>) => void (next = meanwhile) };
+  }
+  const entered = (logged: ActivityEntry[], action: string) =>
+    logged.filter((one) => one.action === action).map(({ memo }) => memo.outcome);
+
+  it('is known as written by its own id where a colleague’s has landed meanwhile', async () => {
+    const s = await losing();
+    const order = await s.made();
+    s.lose(async () => doc(await s.write(order, { text: 'của bạn' }, s.viewer.call)));
+
+    doc(await s.write(order, { text: 'của tôi' }));
+
+    expect((await s.texts(order.record.id)).sort()).toEqual(['của bạn', 'của tôi']);
+    expect(entered(s.logged, 'order.memo')).toEqual(['saved', 'saved']);
+  });
+
+  it('is known as deleted where it was the order’s only one', async () => {
+    const s = await losing();
+    const order = await s.made();
+    const id = newId();
+    doc(await s.write(order, { id }));
+    s.lose(() => Promise.resolve());
+
+    doc(await s.remove(order, id));
+
+    expect(await s.texts(order.record.id)).toEqual([]);
+    expect(entered(s.logged, 'order.memoDelete')).toEqual(['saved']);
+  });
+
+  it('is known as deleted by its own id gone where a colleague’s has landed meanwhile', async () => {
+    const s = await losing();
+    const order = await s.made();
+    const id = newId();
+    doc(await s.write(order, { id }));
+    s.lose(async () => doc(await s.write(order, { text: 'của bạn' }, s.viewer.call)));
+
+    doc(await s.remove(order, id));
+
+    expect(await s.texts(order.record.id)).toEqual(['của bạn']);
+    expect(entered(s.logged, 'order.memoDelete')).toEqual(['saved']);
   });
 });
 

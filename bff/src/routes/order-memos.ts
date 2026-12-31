@@ -22,19 +22,26 @@ import { type Deps, filedIdOf, paramsOf } from './request';
 
 /** A write of an order's memos, beside its record: the order's version stays, so no press on the order made
  * from a page that has not read the memo is refused. `next` gives the memos as they stand after, or none where
- * nothing is written. The entry names the order's record and never a word of a memo. */
+ * nothing is written. `own` tells by this act's memo alone whether the memos read after a lost answer hold its
+ * change, since a colleague may have written one meanwhile. The entry names the order's record and never a word
+ * of a memo. */
 async function memoWrite(
   request: FastifyRequest,
   entry: Entry,
   id: string,
   next: (memos: OrderMemo[]) => OrderMemo[] | undefined,
+  own: (memos: OrderMemo[]) => boolean,
 ) {
   const saved = await change(request, listOf('orders', id), (list) => {
     const found: OrderDoc = mustFind(list, id);
     const memos = next(found.memos ?? []);
     if (memos === undefined) return { answer: { doc: found, wrote: false } };
     const fields = { memos: memos.length === 0 ? undefined : memos };
-    return { beside: { id, fields }, answer: { doc: { ...found, ...fields }, wrote: true } };
+    const landed = (held: object) => own((held as OrderDoc).memos ?? []);
+    return {
+      beside: { id, fields, landed },
+      answer: { doc: { ...found, ...fields }, wrote: true },
+    };
   });
   const { doc, wrote } = saved.answer;
   if (wrote) entry.saved(doc.record, doc.record);
@@ -57,8 +64,9 @@ export function registerOrderMemoRoutes(app: FastifyInstance, { now }: Pick<Deps
       const at = now();
       // Off unless ticked, so no record of settings is off too.
       const config = (await readSettings(request.storage))?.part('config')?.record;
-      return await memoWrite(request, entry, id, (memos) => {
-        if (memos.some((one) => one.id === body.id)) return undefined;
+      const written = (memos: OrderMemo[]) => memos.some((one) => one.id === body.id);
+      const next = (memos: OrderMemo[]) => {
+        if (written(memos)) return undefined;
         if (!config || !keepsMemos(config)) {
           throw new HttpError(400, 'Bad request', { details: MEMOS_OFF });
         }
@@ -66,7 +74,8 @@ export function registerOrderMemoRoutes(app: FastifyInstance, { now }: Pick<Deps
           throw new HttpError(400, 'Bad request', { details: MEMOS_FULL });
         }
         return [...memos, { id: body.id, at, by, text: body.text }];
-      });
+      };
+      return await memoWrite(request, entry, id, next, written);
     },
   );
 
@@ -81,7 +90,8 @@ export function registerOrderMemoRoutes(app: FastifyInstance, { now }: Pick<Deps
       const { memoId } = paramsOf(request);
       const by = await actorOf(request);
       const at = now();
-      return await memoWrite(request, entry, id, (memos) => {
+      const gone = (memos: OrderMemo[]) => !memos.some((one) => one.id === memoId);
+      const next = (memos: OrderMemo[]) => {
         const held = memos.find((one) => one.id === memoId);
         if (!held) return undefined;
         if (held.by.id !== by.id) throw new HttpError(403, 'Forbidden');
@@ -89,7 +99,8 @@ export function registerOrderMemoRoutes(app: FastifyInstance, { now }: Pick<Deps
           throw new HttpError(400, 'Bad request', { details: MEMO_LATE });
         }
         return memos.filter((one) => one !== held);
-      });
+      };
+      return await memoWrite(request, entry, id, next, gone);
     },
   );
 }

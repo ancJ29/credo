@@ -151,8 +151,10 @@ export type Lookup = <S extends { id: string }>(of: WholeList<S>) => Whole<S>;
  * it has drawn one; and what the act answers. With nothing of the first three, nothing is written. */
 export type Step<R, A> = {
   put?: R[];
-  /** Fields written beside the record of the id, in its entry, whose version stays. */
-  beside?: { id: string; fields: object };
+  /** Fields written beside the record of the id, in its entry, whose version stays. `landed` tells from that
+   * entry, read after the store's answer was lost, that the act's own change stands, where another may have
+   * changed the fields since; without it they must be as written. */
+  beside?: { id: string; fields: object; landed?: (entry: object) => boolean };
   out?: string;
   numbering?: Record<string, number>;
   answer: A;
@@ -231,7 +233,8 @@ function planned<R extends { id: string }, A>(
 }
 
 /** Whether a write of the plan landed, read from the list as it stands: it holds a version made for it, or
- * no longer the record taken out, or the fields written beside one as they were written. */
+ * no longer the record taken out, or beside one what was written there, as the step tells it (`landed`) or
+ * field for field. */
 const landed = <R extends { id: string }>(
   { out, beside, made }: { out?: string; beside?: Step<R, unknown>['beside']; made: string[] },
   now: Whole<R>,
@@ -241,9 +244,10 @@ const landed = <R extends { id: string }>(
   const found: Record<string, unknown> | undefined = now.records.find(
     ({ record }) => record.id === beside.id,
   );
-  return (
-    found !== undefined &&
-    Object.entries(beside.fields).every(([name, value]) => isDeepStrictEqual(found[name], value))
+  if (found === undefined) return false;
+  if (beside.landed) return beside.landed(found);
+  return Object.entries(beside.fields).every(([name, value]) =>
+    isDeepStrictEqual(found[name], value),
   );
 };
 
