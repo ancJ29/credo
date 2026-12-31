@@ -6143,7 +6143,7 @@ export const GUIDELINE: {
         { what: 'The button’s words.', from: [{ table: 'TYPE', key: 'filterButton' }] },
       ],
       fixes: [
-        'The button: a filter icon (16) and its words (15), 44 px, a plain line; with filters set, the brand’s tint and line with their number (12) beside its words, never red: the list has no chip row or count line, so the tint is the narrowing’s sign.',
+        'The button: a filter icon (16) and its words (15), 44 px, a plain line, on a phone the search box’s grey with no edge, drawn 40 high; with filters set, the brand’s tint (from 768 its line too) with their number (12) beside its words, never red: the list has no chip row or count line, so the tint is the narrowing’s sign.',
         'The drawer: from the bottom, as tall as its sections and never over nine tenths of the screen, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes it.',
         'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one filled with the company’s colour and its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the department words’ and the avatars’; no counts on them. The section’s name is small and grey: 14, at semibold.',
         'A section of kind select is a searchable select with “All” first, for a list too long for chips (the customers); one of kind range is its chips, “All” first, and under them the range box, which a chip sets and the box lights the chip of; a section of no kind is drawn as it was.',
@@ -6813,7 +6813,7 @@ export const GUIDELINE: {
       fixes: [
         'A magnifier at its start, and the hint while it is empty.',
         'It keeps a Vietnamese syllable whole: a search is said only once the letter is composed.',
-        'On a phone its words and hint are at 16, its edge the strong border at rest, its magnifier and its x (light, small) the placeholder’s grey.',
+        'On a phone its words and hint are at 16 on the sunken grey with no edge at rest, drawn 40 high in a press of 44, its hint, magnifier and x (light, small) the muted grey; focused, the brand’s ring runs round the grey.',
       ],
       states: [
         { name: 'Empty', line: 'The hint and the magnifier.' },

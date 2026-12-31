@@ -53,6 +53,13 @@
   font-weight: var(--credo-weight-title);
 }
 
+/* A phone's way to the person's own menu: one icon in a press of 44, no ground of its own. */
+.account {
+  width: var(--credo-press);
+  height: var(--credo-press);
+  padding: 0;
+}
+
 /* The tag is never shrunk or cut: its words stay whole where the brand's name is long (a phone at the largest text size does not draw it, in `Shell`). */
 .badge {
   background: var(--credo-header-badge);
@@ -126,10 +133,12 @@
 }
 
 .barLink {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
+  align-self: stretch;
   justify-content: center;
   gap: 2px;
   min-width: 0;
@@ -144,7 +153,6 @@
   justify-content: center;
   width: calc(40px * var(--credo-scale, 1));
   height: calc(32px * var(--credo-scale, 1));
-  border-radius: 12px;
 }
 
 /* The word under an icon: short, one line, the page's own colour. */
@@ -164,8 +172,18 @@
   font-weight: var(--credo-weight-emphasis);
 }
 
-/* The open page on the brand's shade 0, flat. */
+/* The open page: a line of the brand over it, its icon and word in the brand's text, no ground. */
+.barLink[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(40px * var(--credo-scale, 1));
+  height: 2px;
+  transform: translateX(-50%);
+  background: var(--credo-brand-text);
+}
+
 .barLink[aria-current='page'] .barIcon {
-  background: var(--credo-brand-tint);
   color: var(--credo-brand-text);
 }
