@@ -1058,6 +1058,36 @@ describe('a product deleted while a new order is typed', () => {
   });
 });
 
+describe('a draft’s line whose figures are all erased', () => {
+  // the save drops it: the card says nothing is chosen before that
+  it.each([
+    ['two sizes and two colours', { size: ['M', 'L'], colour: ['Đen', 'Trắng'] }],
+    ['one of each left, its table still there', { size: ['M'], colour: ['Đen'] }],
+  ])('says so on its card, %s', async (_name, extra) => {
+    const order = DEMO_ORDERS.find((one) => one.state === 'draft' && one.lines.length > 0)!;
+    atWidth('wide');
+    openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: (api, original) => {
+        linesOf(order, (held) => [pickedLine(held[0], [cell('M', 6)])])(api, original);
+        api.productsCopy.mockImplementation(async (version) => {
+          const read = await original.productsCopy(version);
+          if (read.changed) for (const { record } of read.data.records) record.extra = extra;
+          return read;
+        });
+      },
+    });
+    const figure = await box('Đen, M');
+    expect(figure.value).toBe('6');
+    expect(screen.queryByText(nothing)).toBeNull();
+    await user.clear(figure);
+    expect(screen.getByText(nothing)).toBeTruthy();
+    expect((await box('Đen, M')).value).toBe('');
+  });
+});
+
 describe('what a card says of its price', () => {
   it.each([
     ['says a product has no price where prices are required', true],

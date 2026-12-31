@@ -39,8 +39,10 @@ function tableOf(
   if (!product) return null;
   const held = drawn?.record.lines.find((one) => one.productId === productId)?.picks;
   const cells = line?.cells;
-  if (!pickGrid(product.extra, fields, language, held, cells)) return null;
-  const base = pickGrid(product.extra, fields, language, held, cells, true)!;
+  // a line with no figure was a card: it stays one, though its figures were all that was left to choose
+  if (line?.quantity !== 0 && !pickGrid(product.extra, fields, language, held, cells)) return null;
+  const base = pickGrid(product.extra, fields, language, held, cells, true);
+  if (!base) return null;
   const named = namedIn(base.keys, texts);
   const extra = Object.fromEntries(
     base.keys.map((key) => [key, [...(added[key] ?? []), ...(named[key] ?? [])]]),
