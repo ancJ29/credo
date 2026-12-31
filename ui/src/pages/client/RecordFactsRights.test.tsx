@@ -86,9 +86,7 @@ describe('a delivery note’s card from 768', () => {
     await open(driversChange());
 
     expect(await screen.findByRole('button', { name: words.orders.moveDay })).toBeTruthy();
-    expect(
-      await screen.findByRole('button', { name: words.driverChange.change }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('button', { name: words.driverChange.change })).toBeTruthy();
     expect(
       press(note.driverNote ? words.orders.editDriverNote : words.orders.addDriverNote),
     ).toBeTruthy();

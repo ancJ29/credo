@@ -179,7 +179,9 @@ describe('a save still on its way while another day is chosen', () => {
       );
       return was;
     };
-    const saving = await chooseDay((days) => days.findIndex((one) => one.getAttribute('aria-checked') !== 'true'));
+    const saving = await chooseDay((days) =>
+      days.findIndex((one) => one.getAttribute('aria-checked') !== 'true'),
+    );
     send();
     await answered;
     await turns(20);
