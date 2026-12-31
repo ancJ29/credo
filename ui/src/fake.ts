@@ -376,6 +376,10 @@ import {
   trackingAddress,
   trackingHandle,
   trackingOn,
+  slipOn,
+  sendOrderRequestSchema,
+  cancelRequestSchema,
+  moveDeliveryRequestSchema,
   trackedNoteId,
   trackedOrder,
   trackedNewestFirst,
@@ -473,6 +477,29 @@ const SILENT = 'silent';
 /** Where the fake's photo store would be: a name no one answers, so a picture that was not sent
  * leads nowhere. The pictures that were sent are their own data URLs. */
 const PHOTO_STORE = 'https://photos.invalid';
+
+/** A save that turns the slip's or the customers' link's setting off with no phone keeps the one stored, as the BFF
+ * does: whoever read the settings before signing in was not told it, and a page saves back what it read. */
+function withPhoneKept(next: TenantConfig, stored: TenantConfig): TenantConfig {
+  const config = { ...next };
+  for (const field of ['deliverySlip', 'customerTracking'] as const) {
+    const phone = stored[field]?.phone;
+    const setting = config[field];
+    if (phone && setting && !setting.on && !setting.phone) config[field] = { ...setting, phone };
+  }
+  return config;
+}
+
+/** The phone of a setting that is off is told to whoever is signed in alone. */
+function withoutOffPhones(config: TenantConfig): TenantConfig {
+  return {
+    ...config,
+    ...(config.deliverySlip?.phone && !slipOn(config) ? { deliverySlip: { on: false } } : {}),
+    ...(config.customerTracking?.phone && !trackingOn(config)
+      ? { customerTracking: { on: false } }
+      : {}),
+  };
+}
 
 /** The phone another person's save gives a person when the cue `saveEmployee:409` makes the next save lose. */
 const SOMEONE_FIRST_PHONE = '0903 111 999';
@@ -1405,6 +1432,21 @@ export function createFakeApi({
       : { changed: true as const, version, data: structuredClone(WITHHELD_DATA) };
   }
 
+  /** The acts whose answer is an order alone, and those on a note that answer its order beside it. */
+  const ORDER_ACTS = ['receiveOrderBack', 'recordPayment', 'cancelPayment'];
+  const NOTE_ACTS = ['deliver', 'failDelivery', 'cancelDelivery', 'moveDeliveryStatus'];
+  /** An act's answer holds its order only for who is sent orders (`copySentTo`), as the BFF's does. */
+  const orderByRight = <T>(name: string, answered: T): T => {
+    if (!ORDER_ACTS.includes(name) && !NOTE_ACTS.includes(name)) return answered;
+    const handle = device.authId();
+    const done = answered as { kind: string; doc: object };
+    if (done.kind !== 'done' || !handle || copySentTo('orders', signedInUser(handle))) {
+      return answered;
+    }
+    if (ORDER_ACTS.includes(name)) return { ...done, doc: null } as T;
+    return { ...done, doc: { ...done.doc, order: null } } as T;
+  };
+
   /** Runs `answer`, unless the cue names `call` and has not fired: then its status instead, as
    * the real call's own answer for it, or as the error every other call raises. What it answers
    * is what the BFF sends the person: the money their sight does not hold, and a person's personal items
@@ -1430,7 +1472,7 @@ export function createFakeApi({
       // The fake's BFF answered, in its own error shape.
       throw new ApiError(status, true);
     }
-    return asSentNow(await answer());
+    return orderByRight(name, asSentNow(await answer()));
   }
 
   /** A copy of a list that holds money, as the BFF sends it: asked for by the tag the device's version names where
@@ -2841,7 +2883,8 @@ export function createFakeApi({
           throw new ApiError(404, true, null, SIGN_UP_WAITING);
         }
         if (code && refusedCodes.has(code)) throw new ApiError(404, true);
-        return docNow();
+        const doc = docNow();
+        return device.authId() ? doc : { ...doc, config: withoutOffPhones(doc.config) };
       }),
 
     listSignUps: () =>
@@ -2979,14 +3022,19 @@ export function createFakeApi({
       call(
         'saveConfig',
         () => {
+          // (the config alone: the fake's own versions are no tags)
+          if (!saveConfigRequestSchema.shape.config.safeParse(next).success) {
+            throw new ApiError(400);
+          }
           // A moved version is a conflict before anything else, as the back end answers it.
           if (readAt !== `v${version}`) return { kind: 'conflict' as const };
+          const kept = withPhoneKept(structuredClone(next), config);
           // A group credo does not show the company is refused, as the back end refuses it.
-          if (changesHiddenGroup(settingsShownOf(shownNow()), config, next))
+          if (changesHiddenGroup(settingsShownOf(shownNow()), config, kept))
             throw new ApiError(403);
           // The back end trims the name and the description as the shared schema does.
           config = {
-            ...structuredClone(next),
+            ...kept,
             name: next.name.trim(),
             description: next.description.trim(),
           };
@@ -4391,6 +4439,7 @@ export function createFakeApi({
       call(
         'sendOrder',
         () => {
+          if (!sendOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
           mustPass({ press: 'send' }, id, request.version);
           return issue(dayOfOrder(id), id, request);
         },
@@ -4401,6 +4450,7 @@ export function createFakeApi({
       call(
         'cancelOrder',
         (): OrderResult => {
+          if (!cancelRequestSchema.safeParse(request).success) throw new ApiError(400);
           mustPress({ press: 'cancel' });
           return withdraw(dayOfOrder(id), id, request.version, request.reason);
         },
@@ -4465,6 +4515,10 @@ export function createFakeApi({
           const driver = mayDeliver();
           const { v, record: found } = requestAt(id);
           if (found.driver.id !== driver.id) throw new ApiError(403);
+          // a waiting note of a day closed for its driver is delivered by nobody
+          if (found.state === 'waiting' && closedFor(found.day, driver.id)) {
+            throw new ApiError(400, true, null, DAY_CLOSED);
+          }
           // No address asked for, or a photo kept that was never asked for: no photo was meant to be sent,
           // so nothing is delivered.
           if (!deliverSentRequestSchema.shape.photos.safeParse(request.photos).success)
@@ -4727,6 +4781,7 @@ export function createFakeApi({
       call<DeliveryResult>(
         'cancelDelivery',
         () => {
+          if (!cancelRequestSchema.safeParse(request).success) throw new ApiError(400);
           mustPress({ press: 'cancelNote' });
           return settle(
             'delivery.cancel',
@@ -5214,6 +5269,11 @@ export function createFakeApi({
           const link = found.record.request;
           if (!link) return metIn(ordersAt(day), id);
           const note = requestAt(link.id);
+          const { state, day: noteDay, driver: carrier } = note.record;
+          // a day closed for the driver is delivered by nobody
+          if (state === 'waiting' && closedFor(noteDay, carrier.id)) {
+            throw new ApiError(400, true, null, DAY_CLOSED);
+          }
           // over a version that moved: a note already marked delivered so is answered as it stands, any other is a conflict
           if (found.v !== request.version) {
             return note.record.state === 'delivered' && note.record.markedBy !== undefined
@@ -5350,6 +5410,7 @@ export function createFakeApi({
       call<DeliveryResult>(
         'moveDelivery',
         () => {
+          if (!moveDeliveryRequestSchema.safeParse(request).success) throw new ApiError(400);
           const list = dayAt(madeOn(id)!);
           const found = requestAt(id);
           const { record } = found;

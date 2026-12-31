@@ -10,8 +10,9 @@ import { readPicture } from './pictures';
 import { readSettings, writePart } from './settings';
 import type { TenantStorage } from './records';
 
-/** A yes-or-no setting of the company, as `on` reads it (`pricesOn`, `stockOn`, `reconcileOn`), from the settings record
- * already read. A company holding no settings is read as one that has it on. */
+/** A yes-or-no setting that is on until unticked, as `on` reads it (`pricesOn`, `stockOn`, `reconcileOn`), from the
+ * settings record already read. A company holding no settings is read as one that has it on; a setting off until
+ * ticked is {@link readTicked}'s. */
 export function settingOn(
   settings: Awaited<ReturnType<typeof readSettings>>,
   on: (config: TenantConfig) => boolean,
@@ -26,6 +27,16 @@ export async function readSettingOn(
   on: (config: TenantConfig) => boolean,
 ): Promise<boolean> {
   return settingOn(await readSettings(storage), on);
+}
+
+/** A yes-or-no setting that is off until ticked, as `on` reads it, by one read of the settings record: a company
+ * holding no settings has it off. */
+export async function readTicked(
+  storage: TenantStorage,
+  on: (config: TenantConfig) => boolean,
+): Promise<boolean> {
+  const config = (await readSettings(storage))?.part('config')?.record;
+  return config !== undefined && on(config);
 }
 
 /** The settings as they stand, with each picture named: one read of the settings record gives the

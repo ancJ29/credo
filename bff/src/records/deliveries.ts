@@ -63,7 +63,8 @@ export async function deliveriesFor(storage: TenantStorage, day: string, today: 
 }
 
 /** The driver's waiting requests of a made-day's list that the page named, each only if it still waits for
- * this day and driver, as a cancel leaves them: what another act settled meanwhile stays as that act left it. */
+ * this day and driver, as a close's cancel leaves them, marked as the close's: what another act settled meanwhile
+ * stays as that act left it. */
 export const waitingToCancel = (
   { records }: Whole<DeliveryRequest>,
   day: string,
@@ -79,7 +80,7 @@ export const waitingToCancel = (
         one.day === day &&
         one.driver.id === driverId,
     )
-    .map((one) => cancelledRequest(one));
+    .map((one) => ({ ...cancelledRequest(one), byClose: true as const }));
 
 /** A waiting request as a cancel leaves it, whoever cancels it: the office, its order's own cancel or the
  * close of its driver's day. Its order is freed with it, by the flow's rules and the link dropped. */

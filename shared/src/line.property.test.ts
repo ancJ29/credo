@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_OWN_LINE, DEMO_PREPARED_LINE, DEMO_TURNS_LINE } from './demo';
 import { flowKey, run, statusOf } from './flow';
-import { checkFlow, type FlowConfig, type FlowRecord } from './flow-config';
+import { checkFlow, type FlowConfig, type FlowRecord, LINE_STEPS_MAX } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { givesNow } from './orders-flow';
 import { checkLine, DEFAULT_LINE, flowOfLine, type Line } from './line';
@@ -362,5 +362,23 @@ describe('the config a line makes', () => {
     for (const line of [DEFAULT_LINE, DEMO_PREPARED_LINE, DEMO_OWN_LINE, DEMO_TURNS_LINE]) {
       expect(checkFlow(FLOW_KINDS, flowOfLine(line))).toHaveProperty('flow');
     }
+  });
+
+  it('passes the check for the longest line a shop may save, every other step given a look', () => {
+    const line: Line = {
+      draft: look('draft'),
+      confirmed: look('confirmed'),
+      steps: Array.from({ length: LINE_STEPS_MAX }, (_, at) => ({
+        key: `s${at}`,
+        ...look(`s${at}`),
+      })),
+      given: { note: look('waiting'), order: look('given') },
+      left: { note: look('left'), order: look('gone') },
+      delivered: { note: look('delivered'), order: look('done') },
+      cancelled: { note: look('cancelled'), order: look('dropped') },
+      stock: { hold: 'confirmed', out: 'left' },
+    };
+    expect(checkLine(line)).toHaveProperty('line');
+    expect(checkFlow(FLOW_KINDS, flowOfLine(line))).toHaveProperty('flow');
   });
 });

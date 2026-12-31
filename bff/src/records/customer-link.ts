@@ -12,7 +12,7 @@ import {
 import { constantTimeEqual } from '../calling/constant-time';
 import { CUSTOMER_LIST } from './lists';
 import { parsed, rewrite, type TenantStorage } from './records';
-import { readSettings } from './settings';
+import { readTicked } from './config';
 import { readWhole } from './whole';
 
 /** The key a customer's link is made under, derived from the BFF's own service key with a purpose of its own. */
@@ -81,8 +81,7 @@ export async function customerOfLink(
   const secret = secretOf(storage, key, given.customerId, link.generation);
   if (!constantTimeEqual(Buffer.from(given.secret), Buffer.from(secret)) || link.endsAt <= now)
     return null;
-  const config = (await readSettings(storage))?.part('config')?.record;
-  if (!config || !trackingOn(config)) return null;
+  if (!(await readTicked(storage, trackingOn))) return null;
   const { records } = await readWhole(storage, CUSTOMER_LIST);
   return records.find(({ record }) => record.id === given.customerId)?.record ?? null;
 }

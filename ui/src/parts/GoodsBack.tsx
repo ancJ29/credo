@@ -45,7 +45,7 @@ export function GoodsBack({
               onClick={() =>
                 void save
                   .run(() => page.api.receiveOrderBack(doc.record.id, { version: doc.v }))
-                  .then((done) => done && onDone(done.doc))
+                  .then((done) => done?.doc && onDone(done.doc))
               }
             >
               {t('orders.receivedBack')}

@@ -10,6 +10,9 @@ import { ButtonPopover } from '../atoms/ButtonPopover';
 import { IconAction } from '../atoms/IconAction';
 import classes from './FilterBar.module.css';
 
+/** The clear button's width from a PC's width (`IconAction` at `input-sm`), the one width where a filter gives way. */
+const CLEAR_WIDTH = 36;
+
 /** See its gallery entry. */
 export function FilterBar({
   search,
@@ -35,6 +38,7 @@ export function FilterBar({
   const count = inMore.filter(({ set }) => set).length;
   // Below a PC everything that is not `always` is left over; from a PC only `never` is, so with none of those the button is not drawn there.
   const onlyBelow = !filters.some(({ row }) => row === 'never');
+  const moreHidden = onlyBelow && !filters.some(gone);
   // Ranges stand in a column of their own: the popover is then two columns.
   const ranges = left.filter(({ look }) => look === 'range');
   const field = (one: BarFilter) => {
@@ -73,12 +77,10 @@ export function FilterBar({
           </Box>
         ))}
       {left.length > 0 && (
-        <Box
-          className={classes.more}
-          data-more
-          hiddenFrom={onlyBelow && !filters.some(gone) ? 'lg' : undefined}
-        >
+        <Box className={classes.more} data-more hiddenFrom={moreHidden ? 'lg' : undefined}>
           <ButtonPopover
+            // Drawn anew, and so shut, as its button goes or comes: it never comes back open by itself.
+            key={String(wide && moreHidden)}
             wide={ranges.length > 0}
             button={(opened) => (
               <Indicator label={count} color={TONES.danger} size={16} disabled={count === 0} inline>
@@ -115,7 +117,7 @@ export function FilterBar({
         </Box>
       )}
       {clear && (
-        <Box className={classes.clear}>
+        <Box className={classes.clear} data-clear>
           <IconAction
             framed
             label={t('staff.filtersClear')}
@@ -148,7 +150,8 @@ function useSqueezed(gives: boolean) {
   return { row, squeezed: gives && squeezed };
 }
 
-/** Whether the controls drawn in the row, the search counted at its least and “More” not counted, are wider than the row.
+/** Whether the controls drawn in the row, the search counted at its least, the clear button's room counted drawn or not (the
+ * first choice made draws it, and must move no filter) and “More” not counted, are wider than the row.
  * A row not yet laid out has no width, and nothing is said to overflow it. */
 function overflows(row: HTMLDivElement) {
   // the search is first
@@ -158,7 +161,8 @@ function overflows(row: HTMLDivElement) {
     .map((one) => one.offsetWidth)
     .filter((width) => width > 0);
   const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
-  const need = widths.reduce((sum, width) => sum + width + gap, SIZES.searchLeast);
+  const room = row.querySelector(':scope > [data-clear]') ? 0 : CLEAR_WIDTH + gap;
+  const need = widths.reduce((sum, width) => sum + width + gap, SIZES.searchLeast + room);
   return row.clientWidth > 0 && need > row.clientWidth;
 }
 

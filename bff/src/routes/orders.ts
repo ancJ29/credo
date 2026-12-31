@@ -1,5 +1,4 @@
 import {
-  asksByMessage,
   asShown,
   mayCancel,
   mayCancelRest,
@@ -59,8 +58,6 @@ import {
   withToCollect,
   pricesOn,
   messagedAs,
-  NO_LINES_REFUSED,
-  ordersByMessage,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -74,13 +71,12 @@ import { readDocumentSetup } from '../records/document-setup';
 import { driverOf } from '../records/drivers';
 import { readListSetup } from '../records/list-setup';
 import { readSettingOn } from '../records/config';
-import { readSettings } from '../records/settings';
 import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
 import { mustHaveArrived } from '../records/order-photos';
-import { ordersOf } from '../records/orders';
+import { mustTakeMessage, ordersOf } from '../records/orders';
 import type { TenantStorage } from '../records/records';
 import {
   change,
@@ -158,22 +154,6 @@ async function priced(
   if (isWalkIn(customer)) return { customer, lines: lines.lines, total: lines.total };
   const { addresses: _book, usualPlace: _usual, photoPins: _pins, ...extra } = customer.extra;
   return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
-}
-
-/** A save that asks for an order with no products, or sends the customer's message, is a 400 while the company has not
- * turned that on: but what the order `held` already holds is saved again or less of it, and a message may always be
- * taken off. No settings are read for a save that asks neither. */
-export async function mustTakeMessage(
-  storage: TenantStorage,
-  body: Pick<z.infer<typeof saveOrderRequestSchema>, 'noLines' | 'message'>,
-  held?: Order,
-) {
-  if (!asksByMessage(body, held)) return;
-  // Off unless ticked, so no record of settings is off too.
-  const config = (await readSettings(storage))?.part('config')?.record;
-  if (!config || !ordersByMessage(config)) {
-    throw new HttpError(400, 'Bad request', { details: NO_LINES_REFUSED });
-  }
 }
 
 /** A draft's customer and each product of its lines are still in the lists, else a 400 that names the first one gone. */

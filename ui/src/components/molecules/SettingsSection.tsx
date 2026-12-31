@@ -7,7 +7,7 @@ import { Fold } from '../atoms/Fold';
 import classes from './SettingsSection.module.css';
 
 /** How a section folds on a phone: the grey line of what it holds, and whether it is opened. */
-type Folded = { line?: string | undefined; opens?: boolean };
+type Folded = { line?: string | undefined; opens?: boolean | number };
 
 /** See its gallery entry. */
 export function SettingsSection({

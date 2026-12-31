@@ -41,6 +41,8 @@ import {
   vietnamAt,
   vietnamDay,
   addDays,
+  dayCopy,
+  type StoredOrders,
 } from '@credo/shared';
 import type { DaysAt } from './days-pace';
 import {
@@ -69,7 +71,7 @@ export const pictures = () =>
 
 /** The calls of one company's own people on the app in this process: each as the signed-in person named by `authId`
  * (none for the sign-in), and `signIn`, which answers that id. A refusal throws, with the call. */
-export function companyCalls(app: ReturnType<typeof buildApp>, code: string) {
+export function companyCalls(app: ReturnType<typeof buildApp>, code: string, device = DEVICE) {
   const call = async <T>(
     method: 'GET' | 'POST' | 'PUT',
     url: string,
@@ -81,7 +83,7 @@ export function companyCalls(app: ReturnType<typeof buildApp>, code: string) {
       url,
       headers: {
         [CLIENT_HEADER]: code,
-        [DEVICE_HEADER]: DEVICE,
+        [DEVICE_HEADER]: device,
         ...(authId ? { [AUTH_HEADER]: authId } : {}),
       },
       payload,
@@ -393,10 +395,16 @@ export async function makeDays({
             at: failed.at,
             run: async () => {
               const { reason } = failed;
-              const reply = await pressNote(deliveryRoutes.fail(note.id), driver.authId, {
-                reason,
-              });
-              saved = { ...saved, v: reply.order!.v };
+              await pressNote(deliveryRoutes.fail(note.id), driver.authId, { reason });
+              // a driver is answered no order: its version is read as the office reads it
+              const { records } = (
+                await call<{ data: StoredOrders }>(
+                  'GET',
+                  copyRoute(dayCopy('orders', order.day)),
+                  writer,
+                )
+              ).data;
+              saved = { ...saved, v: records.find(({ record }) => record.id === id())!.v };
             },
           },
           give(failed.again, failed.sentFor),

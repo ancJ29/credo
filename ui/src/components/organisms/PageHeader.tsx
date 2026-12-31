@@ -1,6 +1,6 @@
 import { Group, Stack, Text, Title } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { FlowColour, FlowIcon } from '@credo/shared';
 import { useMatches } from '../../useMatches';
 import { BackLink } from '../atoms/BackLink';
@@ -60,6 +60,15 @@ export function PageHeader({
   // `phoneBack`: the way back a phone's title row draws where the page has no `back` of its own (More's, for a page a row of the More page opened), the page's title at its side. `level`: the title's size, the page's own: `'list'` (a tab page's or a list's) draws the list title's size on a phone, `'page'` (a form's or a record's, the default) the page title's, with a way back before it or not. `card`: a record's head on a phone (with `back`): the title row (the way back named by `card.parent`, the edit's pencil or its cancel at its end) over the lead block, which keeps the title, the chip of a status other than `'active'`, and the line of words, code and unit (a locked record's chip stands on the unit's line, not beside the title); without `card` every form is as before. `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name always drawn, the title taking a second line where it is long). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
   const [node, watch] = useState<HTMLDivElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
+  // A phone's record head: the press that starts or stops the edit is gone with it, so the focus goes to the act in its place.
+  const actsBox = useRef<HTMLSpanElement>(null);
+  const pressed = useRef(false);
+  const editing = card?.edit?.editing;
+  useEffect(() => {
+    if (!pressed.current) return;
+    pressed.current = false;
+    actsBox.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [editing]);
   if (back && card && phone && !titleless) {
     // A record's head on a phone: the title row (the way back, the edit's pencil or its cancel) over the card, drawn as its own lead block.
     // A record named by its number has no code: its line is its words alone, no code face and no dot.
@@ -103,7 +112,7 @@ export function PageHeader({
       </Stack>
     );
     const { edit } = card;
-    const acts = edit?.editing ? (
+    const drawn = edit?.editing ? (
       <ActionButton meaning="quiet" onClick={edit.onStop}>
         {edit.stop}
       </ActionButton>
@@ -132,6 +141,18 @@ export function PageHeader({
         onClick={edit.onEdit}
       />
     ) : undefined;
+    // A press in a menu's sheet reaches this too.
+    const acts = drawn && (
+      <span
+        ref={actsBox}
+        className={classes.swapped}
+        onClickCapture={() => {
+          pressed.current = true;
+        }}
+      >
+        {drawn}
+      </span>
+    );
     return (
       <>
         {/* A docked record's way back is the dock's, and its edit (the pencil, the "⋯" or the cancel) stands at the end of the title's own line, so no row holds it alone. */}
@@ -143,6 +164,7 @@ export function PageHeader({
         )}
         <PageHeader
           title={title}
+          heading={drawnTitle}
           status={status === 'active' || status === 'inactive' ? undefined : status}
           statusWord={statusWord}
           statusColour={statusColour}
@@ -167,6 +189,7 @@ export function PageHeader({
               : phoneBack
           }
           title={title}
+          heading={drawnTitle}
           level={level}
           acts={phoneAct}
         />
@@ -191,6 +214,7 @@ export function PageHeader({
         <BackLink {...back} />
         <PageHeader
           title={title}
+          heading={drawnTitle}
           lead={lead}
           actions={actions}
           status={status}

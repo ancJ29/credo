@@ -1,7 +1,8 @@
 import { Group, List, Paper, Text, VisuallyHidden } from '@mantine/core';
 import { IconCheck, IconSquareDashed } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { ICON_SIZES, TONES } from '../../design-system/tokens';
+import { TONES } from '../../design-system/tokens';
+import { useIconSizes } from '../../iconSizes';
 
 // One rule, in words, and whether it is met now.
 export type CheckLine = { text: string; met: boolean };
@@ -9,6 +10,7 @@ export type CheckLine = { text: string; met: boolean };
 /** See its gallery entry. */
 export function CheckList({ lines }: { lines: CheckLine[] }) {
   const { t } = useTranslation();
+  const icons = useIconSizes();
   return (
     <Paper withBorder p="sm">
       <List spacing="xs" listStyleType="none">
@@ -16,9 +18,9 @@ export function CheckList({ lines }: { lines: CheckLine[] }) {
           <List.Item key={text} data-met={met}>
             <Group gap="xs" wrap="nowrap" c={met ? TONES.success : 'dimmed'}>
               {met ? (
-                <IconCheck size={ICON_SIZES.field} aria-hidden />
+                <IconCheck size={icons.field} aria-hidden />
               ) : (
-                <IconSquareDashed size={ICON_SIZES.field} aria-hidden />
+                <IconSquareDashed size={icons.field} aria-hidden />
               )}
               <Text span inherit>
                 {text}

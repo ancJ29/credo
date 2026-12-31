@@ -11,8 +11,9 @@ import {
 } from '@tabler/icons-react';
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ICON_SIZES, PHONE_QUERY, PRESS, ROLES, TYPE } from '../../design-system/tokens';
+import { PHONE_QUERY, PRESS, ROLES, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
+import { useIconSizes } from '../../iconSizes';
 
 // The kinds of act, one icon each.
 export type ActKind = 'order' | 'delivery' | 'customer' | 'product' | 'person' | 'key' | 'setting';
@@ -44,6 +45,7 @@ export type ActLine = {
 /** See its gallery entry. */
 export function ActList({ acts }: { acts: ActLine[] }) {
   const phone = useMatches(null, PHONE_QUERY);
+  const icons = useIconSizes();
   const grouped = acts.some((act) => act.day !== undefined);
   const level = phone ? 3 : 4;
   return (
@@ -92,7 +94,7 @@ export function ActList({ acts }: { acts: ActLine[] }) {
               }}
               aria-hidden
             >
-              <Icon size={ICON_SIZES.field} />
+              <Icon size={icons.field} />
             </Box>
             <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
               {phone ? (
@@ -113,7 +115,7 @@ export function ActList({ acts }: { acts: ActLine[] }) {
             </Stack>
             {target !== undefined && (
               <Box c="dimmed" style={{ flex: 'none', alignSelf: 'center' }} aria-hidden>
-                <IconChevronRight size={ICON_SIZES.field} />
+                <IconChevronRight size={icons.field} />
               </Box>
             )}
           </Group>

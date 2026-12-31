@@ -9,8 +9,6 @@ import {
   HOME_BOX,
   layersOf,
   limitsPresses,
-  personalSentTo,
-  priceSightOf,
   recordKeys,
   resolvePermissions,
   type SessionReplyBody,
@@ -18,8 +16,6 @@ import {
   storedClientSchema,
   type StoredUser,
   withheldFrom,
-  orderFieldsSentTo,
-  can,
   withoutMemos,
   withoutOrderFields,
   withoutPersonal,
@@ -33,6 +29,7 @@ import { guardRoutes } from './guard';
 import { HttpError, replyFor, unauthorized } from './errors';
 import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
+import { sentTo } from './records/copies';
 import { customerOfLink, linkKeyFrom } from './records/customer-link';
 import { firstSetupTold } from './records/first-setup';
 import { readPresses } from './records/presses';
@@ -478,16 +475,15 @@ export function buildApp({
   // order's own fields go the same way for who holds no right to orders, and its memos for who may not see
   // orders.
   app.addHook('preSerialization', async (request, _reply, payload) => {
-    const { who } = request;
-    return who
-      ? withoutMemos(
-          withoutOrderFields(
-            withoutPersonal(withheldFrom(payload, priceSightOf(who)), personalSentTo(who)),
-            orderFieldsSentTo(who),
-          ),
-          can(who, 'orders.canView'),
-        )
-      : payload;
+    if (!request.who) return payload;
+    const sent = sentTo(request.who);
+    return withoutMemos(
+      withoutOrderFields(
+        withoutPersonal(withheldFrom(payload, sent.sight), sent.personal),
+        sent.fields,
+      ),
+      sent.copy('orders'),
+    );
   });
 
   registerConfigRoutes(app, { signedIn });

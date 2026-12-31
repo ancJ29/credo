@@ -1,7 +1,6 @@
-import { personalSentTo, priceSightOf } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { whoOf } from '../guard';
-import { copyNow, toldVersion } from '../records/copies';
+import { copyNow, sentTo, toldVersion } from '../records/copies';
 import { registerCopy } from './copies';
 
 /**
@@ -17,12 +16,7 @@ export function registerStaffCopy(app: FastifyInstance, { build }: { build: stri
   registerCopy(app, 'staff', async (request) => {
     const who = whoOf(request);
     const now = await copyNow(request.storage, 'staff', build, who.setup);
-    const { version } = toldVersion(now.version, {
-      personal: true,
-      sight: priceSightOf(who),
-      sent: true,
-      personalSent: personalSentTo(who),
-    });
+    const { version } = toldVersion(now.version, { name: 'staff', personal: true }, sentTo(who));
     return { ...now, version };
   });
 }

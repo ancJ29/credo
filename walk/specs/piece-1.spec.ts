@@ -26,6 +26,7 @@ import {
   leaveStep,
   unfold,
   unfoldRights,
+  CLOCK,
 } from '../support';
 
 /**
@@ -240,11 +241,6 @@ async function openGroup(
     }),
   ).toBeVisible();
 }
-
-/** The data set's today at ten in the morning, in this Mac's time zone: where the page's clock is held from the order's
- * code settings on, so their example line holds one day on every run. */
-const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
-const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
 
 /** The example line of a code's first number of today, as the page words it for a prefix: the six digits are the held clock's day. */
 const documentExample = (words: (typeof DICTIONARIES)[Language], prefix: string) =>

@@ -305,6 +305,9 @@ export function StaffForm({
   const [departments, setDepartments] = useState(first.departments);
   const [positions, setPositions] = useState(first.positions);
   const [fields, setFields] = useState<FieldsDraft>(first.fields);
+  /** Raised at each refused press, so that the second is answered as the first. */
+  const [refusals, setRefusals] = useState(0);
+  const refusedAt = (of: Outcome) => (outcome === of ? refusals + 1 : 0);
   const [open, setOpen] = useState<string | null>(null);
   const [counter, setCounter] = useState(3000);
   const nextKey = () => {
@@ -348,6 +351,7 @@ export function StaffForm({
     if (problem !== null) return;
     const kept = savedFrom(fields);
     if ('refused' in kept) {
+      setRefusals((times) => times + 1);
       return onRefused(kept.refused === 'fields' ? 'invalidFields' : 'invalidNumbering');
     }
     onSave({
@@ -395,7 +399,7 @@ export function StaffForm({
           </FormMessage>
         )}
         {outcome === 'invalidFields' && !ownSaidByBoxes(fields.own) && (
-          <FormMessage reveal kind="error">
+          <FormMessage reveal={refusedAt('invalidFields')} kind="error">
             {t('setup.ownInvalid')}
           </FormMessage>
         )}
@@ -504,12 +508,12 @@ export function StaffForm({
                   : t(fields.own.length === 1 ? 'setup.foldFieldsOne' : 'setup.foldFields', {
                       count: fields.own.length,
                     }),
-              opens: outcome === 'invalidFields',
+              opens: refusedAt('invalidFields'),
             }}
           >
             <OwnFieldsEditor
               fields={fields.own}
-              refused={outcome === 'invalidFields'}
+              refused={refusedAt('invalidFields')}
               kinds={STAFF_FIELD_KINDS}
               onChange={(own) => setFields({ ...fields, own })}
               nextKey={nextKey}
@@ -524,11 +528,11 @@ export function StaffForm({
               line: typed.success
                 ? t('setup.numberingExample', { code: nextCode(typed.data, []) })
                 : '',
-              opens: outcome === 'invalidNumbering',
+              opens: refusedAt('invalidNumbering'),
             }}
           >
             <NumberingFields
-              refused={outcome === 'invalidNumbering'}
+              refused={refusedAt('invalidNumbering')}
               value={fields}
               onChange={({ prefix, digits }) => setFields({ ...fields, prefix, digits })}
               example={(numbering) =>

@@ -59,11 +59,17 @@ export function ListSettings({
     return counter;
   };
   const changed = sameWhateverTheKeyOrder(own, first) ? [] : [t('lists.ownTitle')];
+  /** Raised at each refused press, so that the second is answered as the first. */
+  const [refusals, setRefusals] = useState(0);
+  const refused = outcome === 'invalidFields' ? refusals + 1 : 0;
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     const kept = ownFieldsFrom(own);
-    if (!kept.success) return onRefused('invalidFields');
+    if (!kept.success) {
+      setRefusals((times) => times + 1);
+      return onRefused('invalidFields');
+    }
     onSave({ customFields: kept.data });
   };
 
@@ -84,8 +90,8 @@ export function ListSettings({
           }}
           onReload={onReload}
         />
-        {outcome === 'invalidFields' && !ownSaidByBoxes(own) && (
-          <FormMessage reveal kind="error">
+        {refused > 0 && !ownSaidByBoxes(own) && (
+          <FormMessage reveal={refused} kind="error">
             {t('setup.ownInvalid')}
           </FormMessage>
         )}
@@ -93,7 +99,7 @@ export function ListSettings({
           <SettingsSection title={t('lists.ownTitle')} id="own" split>
             <OwnFieldsEditor
               fields={own}
-              refused={outcome === 'invalidFields'}
+              refused={refused}
               onChange={setOwn}
               nextKey={nextKey}
               open={open}

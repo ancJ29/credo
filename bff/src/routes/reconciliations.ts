@@ -319,7 +319,8 @@ export function registerReconciliationRoutes(
       }
       // 2. Count, from a read made after the cancels; what was taken by hand is read before it.
       const sums = await byHandBy(storage, seen.figures.delivered);
-      const counted = figuresOf(await deliveriesFor(storage, day, latestMadeDay(dateNow())));
+      const read = await deliveriesFor(storage, day, latestMadeDay(dateNow()));
+      const counted = figuresOf(read);
       const movedSince = () => conflict({ ...counted.shown, reconciliation: null });
       if (
         !sameIds(body.delivered, counted.shown.delivered) ||
@@ -356,7 +357,10 @@ export function registerReconciliationRoutes(
           total,
           collect,
         })),
-        cancelled: cancelled.map(({ id }) => id),
+        // every note a close cancelled for this driver's day, a press that stopped before it closed included
+        cancelled: read
+          .filter((one) => one.driver.id === driverId && one.byClose)
+          .map(({ id }) => id),
         ...cash,
         closedBy: closer,
         closedAt: now(),

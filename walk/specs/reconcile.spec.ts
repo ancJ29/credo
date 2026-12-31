@@ -10,7 +10,16 @@ import {
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { allDaysRead, deliveriesOf, required, shot, staffOf, steadyLine, WIDTHS } from '../support';
+import {
+  allDaysRead,
+  deliveriesOf,
+  required,
+  shot,
+  staffOf,
+  steadyLine,
+  WIDTHS,
+  CLOCK,
+} from '../support';
 
 /**
  * Each driver's day settled: the office's walk of nine screens, each in Vietnamese and in English at
@@ -33,10 +42,6 @@ const DAY_PATH = `/deliveries/${DEMO_TODAY}/drivers/${driver.id}`;
 const YESTERDAY = addDays(DEMO_TODAY, -1);
 /** The first day of the week the last screen draws: seven days to today, each with requests. */
 const WEEK_START = addDays(DEMO_TODAY, -6);
-/** The data set's today at ten in the morning, in this Mac's time zone. */
-const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
-const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
-
 /** What the stack's seed door answers: a client made from the data set, with its first passwords. */
 type Seeded = { code: string; rootPassword: string; people: Record<string, string> };
 

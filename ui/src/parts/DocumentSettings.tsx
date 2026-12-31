@@ -70,6 +70,9 @@ export function DocumentSettings({
   /** The prefix the last save sent, which a refusal for being the other's belongs to. */
   const [sent, setSent] = useState<string | null>(null);
   const title = t(`documents.${kind}Title`);
+  /** Raised at each refused press, so that the second is answered as the first. */
+  const [refusals, setRefusals] = useState(0);
+  const refused = outcome === 'invalidNumbering' ? refusals + 1 : 0;
   const changed = typed.prefix !== first.prefix || typed.digits !== first.digits;
   /** The fold's grey line, the first code of today; none while what is typed makes no code. */
   const made = numberingTyped(typed);
@@ -79,7 +82,10 @@ export function DocumentSettings({
     busy: saving,
     save: () => {
       const numbering = numberingTyped(typed);
-      if (!numbering.success) return onRefused('invalidNumbering');
+      if (!numbering.success) {
+        setRefusals((times) => times + 1);
+        return onRefused('invalidNumbering');
+      }
       setSent(numbering.data.prefix);
       return onSave({ numbering: numbering.data });
     },
@@ -97,7 +103,7 @@ export function DocumentSettings({
             split
             fold={{
               line: made.success ? dayCode(made.data, today, 1) : '',
-              opens: taken || outcome !== null,
+              opens: refused || taken || outcome !== null,
             }}
           >
             <Stack gap="sm">
@@ -114,7 +120,7 @@ export function DocumentSettings({
                 onReload={onReload}
               />
               <NumberingFields
-                refused={outcome === 'invalidNumbering'}
+                refused={refused}
                 value={typed}
                 onChange={setTyped}
                 error={

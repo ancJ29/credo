@@ -214,13 +214,13 @@ export async function writePhoto(storage: TenantStorage, filing: PhotoFiling) {
     ...how
   } = filing;
   const id = photoId ?? newId();
-  const key = photoObjectKey({ env, code, kind: 'delivery', day, id, type });
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const { link, entries } = await entriesOf(storage, requestId);
     const held = await storage.getRecord(keys.photo(id));
-    if (held && parsed(storedPhotoRecordSchema, 'a photo', held).of.id !== requestId) {
-      throw new HttpError(409, 'Conflict');
-    }
+    const filed = held ? parsed(storedPhotoRecordSchema, 'a photo', held) : null;
+    if (filed && filed.of.id !== requestId) throw new HttpError(409, 'Conflict');
+    // a photo already filed keeps the name it was first filed by, whatever the day it is asked again
+    const key = filed?.key ?? photoObjectKey({ env, code, kind: 'delivery', day, id, type });
     const at = entries.findIndex((one) => one.photo === id);
     if (at < 0 && entries.length >= PROOF_ASKS_MAX) {
       throw new HttpError(400, 'Bad request', { details: 'photo: too many' });
