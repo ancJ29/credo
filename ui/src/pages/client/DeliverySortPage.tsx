@@ -138,6 +138,8 @@ function Sort(page: PageProps) {
   const made = useMadeDays('deliveries', today, page, today);
   const rounds = useCopy('rounds', page, { every: true });
   const write = useSave<undefined>(page);
+  /** The driver's day the last save was for: what it left is said over that day alone. */
+  const [savedFor, setSavedFor] = useState<string>();
   // A reload draws the orders the device keeps, unchecked where they are under a minute old: they are checked once, so
   // that another's save is said.
   const [opened] = useState(() => Date.now());
@@ -220,7 +222,6 @@ function Sort(page: PageProps) {
   }, [takenDriver, takenDay, driver, day, setParams]);
 
   const choose = (key: string, value: string) => {
-    write.clear();
     setSaved(undefined);
     setParams(
       (before) => {
@@ -273,9 +274,9 @@ function Sort(page: PageProps) {
       const view = dayView(notes, order, draft?.stops ?? order?.stops ?? []);
       const past = history[key] ?? [];
       const at = order?.at ?? null;
+      const outcome = savedFor === key ? write.outcome : null;
       // Somebody else saved since this draft was begun.
-      const stale =
-        (draft !== undefined && draft.seen !== at) || write.outcome?.kind === 'conflict';
+      const stale = (draft !== undefined && draft.seen !== at) || outcome?.kind === 'conflict';
       const pointed = [...view.placed, ...view.unplaced].some(
         (note) => pointOf(note.customer.extra) !== undefined,
       );
@@ -307,6 +308,7 @@ function Sort(page: PageProps) {
       };
       const save = async () => {
         const stops = placedIds(view);
+        setSavedFor(key);
         const done = await write.run(() =>
           page.api.orderRound(day, { driver: driver.id, stops, seen: at }),
         );
@@ -336,9 +338,9 @@ function Sort(page: PageProps) {
         >
           {t('stops.changed')}
         </FormMessage>
-      ) : write.outcome ? (
+      ) : outcome ? (
         <FormMessage kind="error">
-          {write.outcome.kind === 'forbidden'
+          {outcome.kind === 'forbidden'
             ? t('stops.forbidden')
             : failedWords(t, t('stops.failed'), write.detail)}
         </FormMessage>
