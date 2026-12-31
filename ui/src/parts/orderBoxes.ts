@@ -11,9 +11,9 @@ type Box<Value> = {
   leftOut?: true;
   /** Nothing typed in it; `filledDay` is the planned day the app filled by itself. */
   empty: (value: Value, filledDay: string) => boolean;
-  /** `true`: a confirmed order's correction takes a change of it. Else whether it stands as it was typed on, which a
-   * kept edit must, to go on over a confirmed order. */
-  corrected: true | ((now: Value, from: Value) => boolean);
+  /** What a confirmed order's correction makes of a change of it. `'taken'`: the correction takes it. Else the box must
+   * stand as it was typed on for a kept edit to go on over a confirmed order, and `unmoved` says whether it does. */
+  corrected: 'taken' | { unmoved: (now: Value, from: Value) => boolean };
   /** Whether a value read back from the device is one. */
   reads: (value: unknown) => boolean;
 };
@@ -38,17 +38,21 @@ const BUYER_TEXTS = ['name', 'phone', 'address', 'mapUrl'] as const;
 
 /** In the order the device's text holds them. */
 const BOXES: { [Key in keyof Required<TypedBoxes>]: Box<TypedBoxes[Key]> } = {
-  customerId: { empty: (id) => id === '', corrected: unmoved, reads: isString },
-  walkInOn: { empty: (on) => !on, corrected: unmoved, reads: (one) => typeof one === 'boolean' },
+  customerId: { empty: (id) => id === '', corrected: { unmoved }, reads: isString },
+  walkInOn: {
+    empty: (on) => !on,
+    corrected: { unmoved },
+    reads: (one) => typeof one === 'boolean',
+  },
   buyer: {
     // the pin alone is not typed work: its address is written with it
     empty: (buyer) => BUYER_TEXTS.every((key) => buyer[key] === ''),
-    corrected: unmoved,
+    corrected: { unmoved },
     reads: (one) => areStrings(one, BUYER_TEXTS) && isPin((one as Record<string, unknown>)['pin']),
   },
   lines: {
     empty: (lines) => lines.length === 0,
-    corrected: true,
+    corrected: 'taken',
     reads: (lines) =>
       Array.isArray(lines) &&
       lines.every(
@@ -59,43 +63,45 @@ const BOXES: { [Key in keyof Required<TypedBoxes>]: Box<TypedBoxes[Key]> } = {
           (line['cells'] === undefined || pickCellsSchema.safeParse(line['cells']).success),
       ),
   },
-  note: { empty: (note) => note === '', corrected: true, reads: isString },
+  note: { empty: (note) => note === '', corrected: 'taken', reads: isString },
   // the three below are left out by a form that holds none, one kept before they were stored too
   noLines: {
     leftOut: true,
     empty: (on) => !on,
     // not a box of a correction, which sends the lines it shows: it never holds a kept edit back
-    corrected: true,
+    corrected: 'taken',
     reads: (one) => one === undefined || typeof one === 'boolean',
   },
   message: {
     leftOut: true,
     empty: (words) => !words,
-    corrected: true,
+    corrected: 'taken',
     reads: (one) => one === undefined || isString(one),
   },
   photos: {
     leftOut: true,
     empty: (ids) => !ids?.length,
-    corrected: true,
+    corrected: 'taken',
     reads: (one) => one === undefined || (Array.isArray(one) && one.every(isString)),
   },
   // none while nobody chose a day
   orderedOn: {
     empty: (day) => day === null,
-    corrected: unmoved,
+    corrected: { unmoved },
     reads: (one) => one === null || isString(one),
   },
   deliverOn: {
     // the day the app filled is not typed work
     empty: (day, filledDay) => day === '' || day === filledDay,
-    corrected: unmoved,
+    corrected: { unmoved },
     reads: isString,
   },
   own: {
     empty: (texts) => Object.keys(texts).length === 0,
     // the fields typed alone are asked: one the edit no longer holds stands
-    corrected: (now, from) => Object.entries(now).every(([key, text]) => from[key] === text),
+    corrected: {
+      unmoved: (now, from) => Object.entries(now).every(([key, text]) => from[key] === text),
+    },
     reads: (one) => isObject(one) && Object.values(one).every(isString),
   },
 };
@@ -125,7 +131,7 @@ export const boxesEmpty = (boxes: TypedBoxes, filledDay: string) =>
 export const correctionAlone = (now: TypedBoxes, from: TypedBoxes) =>
   KEYS.every((key) => {
     const { corrected } = ask(key);
-    return corrected === true || corrected(now[key], from[key]);
+    return corrected === 'taken' || corrected.unmoved(now[key], from[key]);
   });
 
 /** Whether a value read back from the device holds the boxes. */
