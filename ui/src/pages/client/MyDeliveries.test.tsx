@@ -1005,6 +1005,27 @@ describe('Delivered, when it goes wrong', () => {
     await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledOnce());
   });
 
+  it('A report that met a newer note says it only until that note is shown', async () => {
+    const later = addDays(waiting.day, 2);
+    openApp(at(waiting), {
+      as: TUNG,
+      override: (spied) =>
+        spied.failDelivery.mockResolvedValue({
+          kind: 'conflict',
+          current: { v: demoId(9000), record: { ...waiting, day: later } },
+        }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: words.myDeliveries.fail }));
+    await userEvent.click(screen.getAllByRole('radio')[0]);
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.failMain }));
+
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
+
+    expect(await screen.findByText(dayWords(later))).toBeTruthy();
+    expect(screen.queryByText(words.orders.conflict)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.showTheirs })).toBeNull();
+  });
+
   it('A move met while no photo is held names no press to report: the foot offers none', async () => {
     const later = addDays(waiting.day, 2);
     let office = false;

@@ -36,6 +36,7 @@ import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
+import { StepSays } from '../../parts/StepSays';
 import { deliveryReasons, useReason } from '../../parts/OrderParts';
 import { OrderMessage } from '../../parts/OrderMessage';
 import { ProofList } from '../../parts/ProofPhotos';
@@ -62,7 +63,6 @@ import { useOpenedNote } from '../../useChanged';
 import { LineRows } from '../../components/atoms/LineRows';
 import { CameraView } from '../../components/organisms/CameraView';
 import { BottomBar } from '../../components/organisms/BottomBar';
-import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { useCodesNow } from '../../codeNow';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -561,19 +561,11 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   {t('myDeliveries.fail')}
                 </OpenPress>
                 {reasonsOpen && why.form}
-                <SaveMessage
-                  outcome={failing.outcome?.kind ?? null}
-                  words={{
-                    failed: t('myDeliveries.failFailed'),
-                    forbidden: t('myDeliveries.failForbidden'),
-                    conflict: t('orders.conflict'),
-                    reload: t('orders.showTheirs'),
-                  }}
-                  onReload={() =>
-                    failing.outcome?.kind === 'conflict' &&
-                    failing.outcome.current &&
-                    showDelivery(client, failing.outcome.current)
-                  }
+                <StepSays
+                  save={failing}
+                  failed={t('myDeliveries.failFailed')}
+                  forbidden={t('myDeliveries.failForbidden')}
+                  onTheirs={theirs}
                 />
               </>
             )}
