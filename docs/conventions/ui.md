@@ -212,7 +212,7 @@ A sheet's own length is one screen, and it scrolls inside.
   became 2 lines"; the wrapping kept on 2026-12-19 is replaced). Tabs credo names keep short names, so that four fit with room
   at "Rất lớn" ("Ảnh", not "Bằng chứng giao hàng"). Tabs a company names (its own steps, on the driver's list) are a tally: one
   row of equal columns, each count large over its name, a long name breaking inside its own column (`PageTabs` with `tally`,
-  `ui/src/components/organisms/PageTabs.tsx`), since no row of words holds names nobody at credo chose (question 1 of 1.1). In a row of words a count gives its row 6 px
+  `ui/src/components/organisms/PageTabs.tsx`), since no row of words holds names nobody at credo chose (question 1 of 1.1). In a row of words a count gives its row 3 px
   a side on a phone.
 
 | Kind of screen                                      | First view, no scroll                                                                                                                                                       | Behind a fold                                                                                                                                        | Tabs                                                                                                                                      | Sheets                                                                 | Parts                                                                                                                                       |
@@ -471,7 +471,8 @@ why in one box under its head, as a cancelled note does, never inside the delive
 **An order sent outside and not yet delivered** has a pencil on the carrier and on the code; a code not there yet reads "Chưa có"
 with its pencil for whoever may add it, and is left out for others and once delivered.
 **Where the company keeps memos (`orderMemos`), a tab "Nội bộ" with its count stands before "Lịch sử"**: a box, then the
-memos, newest first; its writer alone may delete one, for 5 minutes, and the bin goes by itself. A draft whose form is
+memos, newest first, each who and when and then the words, a thin line between two; its writer alone may delete one, for 5
+minutes, the bin at the end of the first line, and it goes by itself. A draft whose form is
 open from 768 has them in a card under it. With the setting off, the memos already written are read, with no box. No other
 page but the quick view shows them, and never the driver, the customer or the paper (the human, 2026-12-31).
 
