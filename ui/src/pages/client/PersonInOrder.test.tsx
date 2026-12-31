@@ -68,7 +68,7 @@ type Options = { override?: (spied: Spied, original: Api) => void };
 const next = () =>
   user.click(
     screen.getByRole('button', {
-      name: new RegExp(`^(${words.orders.stepNext}|${words.orders.toPreview})$`),
+      name: new RegExp(`^(${words.orders.stepNext}$|${words.orders.toPreview}( · |$))`),
     }),
   );
 

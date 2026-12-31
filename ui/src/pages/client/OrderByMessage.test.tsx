@@ -156,7 +156,7 @@ const theBox = () =>
 /** The step's way on: at step 2 it opens the preview, whose presses make the order. */
 const next = () =>
   screen.getByRole('button', {
-    name: new RegExp(`^(${words.orders.stepNext}|${words.orders.toPreview})$`),
+    name: new RegExp(`^(${words.orders.stepNext}$|${words.orders.toPreview}( · |$))`),
   });
 const tab = async (name: string) => user.click(await screen.findByRole('tab', { name }, SLOW));
 

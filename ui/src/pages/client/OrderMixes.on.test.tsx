@@ -92,7 +92,7 @@ async function theOrder({ api }: Shop, id: string) {
 const next = () =>
   user.click(
     screen.getByRole('button', {
-      name: new RegExp(`^(${words.orders.stepNext}|${words.orders.toPreview})$`),
+      name: new RegExp(`^(${words.orders.stepNext}$|${words.orders.toPreview}( · |$))`),
     }),
   );
 
@@ -133,7 +133,7 @@ async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
     expect(document.body.textContent).toContain('285.000');
   }
   if (phone) await next();
-  await user.click(await screen.findByRole('button', { name: 'Lưu' }));
+  await user.click(await screen.findByRole('button', { name: /^Lưu( · |$)/ }));
   await screen.findByRole('button', { name: 'Tạo phiếu giao' }, SLOW);
   return { id: create.mock.calls[0][0].id, drawn };
 }

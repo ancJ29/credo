@@ -69,7 +69,9 @@ const open = (
   });
 };
 
-const press = async (name: string) => {
+// "Tiếp" to the preview goes on to say what the order holds
+const toPreview = new RegExp(`^${words.orders.toPreview}( · |$)`);
+const press = async (name: string | RegExp) => {
   const button = await screen.findByRole<HTMLButtonElement>('button', { name }, SLOW);
   await waitFor(() => expect(button.disabled).toBe(false), SLOW);
   await user.click(button);
@@ -108,10 +110,10 @@ const travel = async (how: 'back' | 'forward', arrivals: number) => {
   await waitFor(() => expect(seen).toBe(arrivals), SLOW);
   window.removeEventListener('popstate', arrived);
 };
+// "Lưu" goes on to say what the order holds
+const saveOrder = new RegExp(`^${words.orders.saveOrder}( · |$)`);
 const saves = () =>
-  [words.orders.saveOrder, words.orders.saveDraft].flatMap((name) =>
-    screen.queryAllByRole('button', { name }),
-  );
+  [saveOrder, words.orders.saveDraft].flatMap((name) => screen.queryAllByRole('button', { name }));
 
 beforeEach(hideByWidthNow);
 afterEach(() => {
@@ -150,7 +152,7 @@ describe('an order saved, then gone back from', () => {
       if (width === 'phone') await press(words.orders.stepNext);
       await user.type(await message(), '10 bao');
     }
-    if (width === 'phone') await press(words.orders.toPreview);
+    if (width === 'phone') await press(toPreview);
   }
 
   it.each([
@@ -169,7 +171,7 @@ describe('an order saved, then gone back from', () => {
     });
     await (copy ? titled(source.number) : list());
     await filled(copy, width);
-    await press(words.orders[button]);
+    await press(button === 'saveOrder' ? saveOrder : words.orders[button]);
     await waitFor(() => expect(api.createOrder).toHaveBeenCalledOnce(), SLOW);
     await waitFor(() => expect(window.location.pathname).toMatch(/^\/orders\/O/), SLOW);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), SLOW);
@@ -188,7 +190,7 @@ describe('an order saved, then gone back from', () => {
       await (copy ? titled(source.number) : list());
     }
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryAllByRole('button', { name: words.orders.toPreview })).toEqual([]);
+    expect(screen.queryAllByRole('button', { name: toPreview })).toEqual([]);
     expect(saves()).toEqual([]);
     expect(api.createOrder).toHaveBeenCalledOnce();
   });
@@ -200,7 +202,7 @@ describe('an order saved, then gone back from', () => {
     await press(words.orders.stepNext);
     await user.type(await message(), '10 bao');
     const address = window.location.search;
-    await press(words.orders.toPreview);
+    await press(toPreview);
     await press(words.orders.saveDraft);
     await waitFor(() => expect(window.location.pathname).toMatch(/^\/orders\/O/), SLOW);
     cleanup();
@@ -263,7 +265,7 @@ describe('a turn of the phone while the order is typed', () => {
     await pickCustomer();
     await press(words.orders.stepNext);
     await user.type(await message(), '10 bao');
-    await press(words.orders.toPreview);
+    await press(toPreview);
     const sheet = await screen.findByRole('dialog', { name: words.orders.preview });
     act(() => atWidth('sideways'));
     expect(screen.getByRole('dialog', { name: words.orders.preview })).toBeTruthy();

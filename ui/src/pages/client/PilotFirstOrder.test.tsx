@@ -35,7 +35,7 @@ const chosen = async (label: string) => (await pressBox(label)).textContent;
 const next = () =>
   user.click(
     screen.getByRole('button', {
-      name: new RegExp(`^(${words.orders.stepNext}|${words.orders.toPreview})$`),
+      name: new RegExp(`^(${words.orders.stepNext}$|${words.orders.toPreview}( · |$))`),
     }),
   );
 const dialogOf = async (title: string) =>
