@@ -8,10 +8,11 @@ import { IconAction } from '../components/atoms/IconAction';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { PageState } from '../components/organisms/PageState';
-import { ICON_SIZES, PRESS } from '../design-system/tokens';
+import { ICON_SIZES, PHONE_QUERY, PRESS } from '../design-system/tokens';
 import { linkOfNumbers, pointInLink } from '../linkPoint';
 import type { Maps } from '../page';
 import type { PinOn } from '../pin';
+import { useMatches } from '../useMatches';
 import classes from './PinWindow.module.css';
 
 /** How close the map stands: at an address found or pinned, at the shop's own place, over the whole country. */
@@ -69,7 +70,8 @@ type Seen = {
  * pin the address holds, else on what the lookup finds for it (`findPlace.ts`): the door, the street or only its area,
  * else on the shop (else the country). The box, which holds the address as the window opened, is searched at Enter or its
  * press alone, as often as wanted; a Google Maps link that holds its place, or two numbers, moves the map there with no
- * lookup. The main press is open at once on a door alone; elsewhere it waits until the person has moved the map and
+ * lookup. While a search runs its press shows it and the main press is held; on a phone the box lets the focus go, so
+ * that no keyboard covers the map. The address the window opened on stands under the title. The main press is open at once on a door alone; elsewhere it waits until the person has moved the map and
  * stands close enough, so that no point but the door's is saved. A map that cannot be drawn says so and offers another
  * try; the form behind keeps all it holds.
  */
@@ -104,6 +106,10 @@ export function PinWindow({
   const [seen, setSeen] = useState<Seen | null>(null);
   const [drawn, setDrawn] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** The last search has no answer yet. */
+  const [searching, setSearching] = useState(false);
+  const phone = useMatches(null, PHONE_QUERY);
+  const queryBox = useRef<HTMLInputElement>(null);
   /** The map as drawn, none before it and once it is taken down. */
   const map = useRef<Awaited<ReturnType<Maps['draw']>>>(null);
   /** The number of the last search: an answer to an earlier one changes nothing. */
@@ -155,9 +161,12 @@ export function PinWindow({
   const search = async () => {
     if (!map.current || query.trim() === '') return;
     const mine = ++last.current;
+    setSearching(true);
+    if (phone) queryBox.current?.blur();
     const { maps, near } = asked.on;
     const { point, ...found } = await searched(query, maps, near, asked.language);
     if (mine !== last.current || !map.current) return;
+    setSearching(false);
     // a short link says so and leaves all else as it stood
     if (found.says === 'pin.shortLink')
       return setSeen((was) => was && { ...was, says: found.says });
@@ -183,12 +192,15 @@ export function PinWindow({
     if (!event.nativeEvent.isComposing) void search();
   };
 
-  const ready = drawn && seen !== null && (seen.sure || (seen.moved && seen.zoom >= ZOOM.street));
+  // no place is taken while another is on its way
+  const ready =
+    drawn && !searching && seen !== null && (seen.sure || (seen.moved && seen.zoom >= ZOOM.street));
   const cancel = { label: t('parts.cancel'), onClick: onClose };
   const retry = () => {
     setSeen(null);
     setDrawn(false);
     setFailed(false);
+    setSearching(false);
   };
   return (
     // Outside the form it was opened from: a window of its own, never a form inside a form.
@@ -198,6 +210,7 @@ export function PinWindow({
         quiet
         onClose={onClose}
         title={t('pin.title')}
+        subject={asked.address || undefined}
         acts={
           failed
             ? { main: { label: t('common.retry'), onClick: retry }, others: [cancel] }
@@ -220,6 +233,7 @@ export function PinWindow({
         ) : (
           <Stack gap="xs">
             <TextInput
+              ref={queryBox}
               aria-label={t('pin.search')}
               placeholder={t('pin.search')}
               enterKeyHint="search"
@@ -234,6 +248,7 @@ export function PinWindow({
                   label={t('pin.searchPress')}
                   icon={<IconSearch size={ICON_SIZES.button} aria-hidden />}
                   onClick={() => void search()}
+                  busy={searching}
                 />
               }
             />

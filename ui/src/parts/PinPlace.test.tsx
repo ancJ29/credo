@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import type { Maps } from '../page';
 import { type PinOn, pinOf } from '../pin';
@@ -279,7 +280,11 @@ describe('an address pinned on the map', () => {
     expect(maps.find).not.toHaveBeenCalled();
     expect(lookUp).toHaveBeenCalledTimes(1);
     expect(lookUp.mock.calls[0][0]).toEqual({ lat: 10.111111, lng: 105.222222 });
-    expect(told).toHaveBeenLastCalledWith({ lat: 10.111111, lng: 105.222222, address: '' });
+    expect(told).toHaveBeenLastCalledWith({
+      lat: 10.111111,
+      lng: 105.222222,
+      address: '10.11111, 105.22222',
+    });
 
     // a text already typed is never touched
     await user.click(screen.getByRole('button', { name: words.pin.change }));
@@ -298,53 +303,102 @@ describe('an address pinned on the map', () => {
     await drawnOpen(maps);
     await moveTo(maps, 10.1234567, 105.7);
     await user.click(done());
-    await waitFor(() => expect(addressBox().value).toBe('10.12346, 105.70000'));
+    expect(addressBox().value).toBe('10.12346, 105.70000');
+    await shut();
   });
 
-  it('drops words that come after the person typed, erased again or not, or took the place back', async () => {
+  /** A line with a pin and no address, its lookups answered when the test likes. */
+  const awaited = () => {
     const maps = mapOf(null);
-    const answer = later<string | null>();
-    const lookUp = vi.fn<NonNullable<PinOn['words']>>(() => answer.promise);
-    const held = { ...SHOP, address: '' };
-    const on = { maps, near: SHOP, words: lookUp };
-    const taken = async () => {
-      await user.click(screen.getByRole('button', { name: words.pin.change }));
-      await waitFor(() => expect(done().disabled).toBe(false));
+    const answers: ((words: string) => Promise<void>)[] = [];
+    const lookUp = vi.fn<NonNullable<PinOn['words']>>(() => {
+      const { promise, give } = later<string | null>();
+      answers.push(give);
+      return promise;
+    });
+    const told = vi.fn<(pin: Pin | undefined) => void>();
+    const drawn = draw(<Line on={{ maps, words: lookUp }} told={told} first="" />);
+    const take = async (lat: number) => {
+      await waitFor(() => expect(maps.draw).toHaveBeenCalled());
+      await moveTo(maps, lat, 106);
       await user.click(done());
       await shut();
     };
-    draw(<Line on={on} told={() => {}} first="" held={held} tried />);
-    expect(screen.getByText(words.pin.needsAddress)).toBeTruthy();
-    await taken();
-    // nothing is said to be missing while the words are on their way
-    expect(screen.queryByText(words.pin.needsAddress)).toBeNull();
-    await user.type(addressBox(), 'a');
-    await user.clear(addressBox());
-    expect(screen.getByText(words.pin.needsAddress)).toBeTruthy();
-    await answer.give('late');
-    expect(addressBox().value).toBe('');
+    const choose = async (lat: number) => {
+      await open();
+      await take(lat);
+    };
+    const change = async (lat: number) => {
+      await user.click(screen.getByRole('button', { name: words.pin.change }));
+      await take(lat);
+    };
+    return { drawn, told, answers, choose, change, lookUp };
+  };
 
-    const second = later<string | null>();
-    lookUp.mockImplementationOnce(() => second.promise);
-    await taken();
-    await user.click(screen.getByRole('button', { name: 'undo' }));
-    await second.give('late');
-    expect(addressBox().value).toBe('');
+  it('holds the numbers from the press itself, and takes the words over them as they come', async () => {
+    const { choose, answers, told } = awaited();
+    await choose(10);
+    expect(addressBox().value).toBe('10.00000, 106.00000');
+    expect(told).toHaveBeenLastCalledWith({ lat: 10, lng: 106, address: '10.00000, 106.00000' });
+    await answers[0]('12 Cai Rang');
+    expect(addressBox().value).toBe('12 Cai Rang');
   });
 
-  it('drops words that come after the pin is taken off', async () => {
+  it('keeps what was typed over the numbers before the words came', async () => {
+    const { choose, answers } = awaited();
+    await choose(10);
+    await user.type(addressBox(), ' cổng sau');
+    await answers[0]('late');
+    expect(addressBox().value).toBe('10.00000, 106.00000 cổng sau');
+  });
+
+  it('takes no words for a place the pin has left', async () => {
+    const { choose, change, answers, lookUp } = awaited();
+    await choose(10);
+    await change(11);
+    expect(lookUp).toHaveBeenCalledTimes(1);
+    await answers[0]('late');
+    expect(addressBox().value).toBe('10.00000, 106.00000');
+  });
+
+  it('takes no words once the pin is taken back, the numbers left as typed words are', async () => {
+    const { choose, answers } = awaited();
+    await choose(10);
+    await user.click(screen.getByRole('button', { name: 'undo' }));
+    await answers[0]('late');
+    expect(addressBox().value).toBe('10.00000, 106.00000');
+  });
+
+  it('writes nothing once the line is taken away', async () => {
     const maps = mapOf(null);
     const answer = later<string | null>();
-    draw(
-      <Line on={{ maps, words: () => answer.promise }} told={() => {}} first="" tried={false} />,
+    const onAddress = vi.fn();
+    const held = { ...SHOP, address: '' };
+    const line = (address: string, pin: Pin) => (
+      <PinPlace
+        on={{ maps, words: () => answer.promise }}
+        address={address}
+        pin={pin}
+        onPin={() => {}}
+        onAddress={onAddress}
+      />
     );
-    await drawnOpen(maps);
-    await moveTo(maps, 10, 106);
-    await user.click(done());
+    const { rerender, unmount } = draw(line('', held));
     await user.click(screen.getByRole('button', { name: words.pin.change }));
-    await user.click(await screen.findByRole('button', { name: words.pin.remove }));
+    await waitFor(() => expect(done().disabled).toBe(false));
+    await user.click(done());
+    await shut();
+    expect(onAddress).toHaveBeenCalledTimes(1);
+    rerender(line(String(onAddress.mock.calls[0][0]), held));
+    unmount();
     await answer.give('late');
-    expect(addressBox().value).toBe('');
+    expect(onAddress).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a pin left with no address, once tried', () => {
+    const held = { ...SHOP, address: '' };
+    draw(<Line on={{ maps: mapOf(null) }} told={() => {}} first="" held={held} tried />);
+    expect(screen.getByText(words.pin.needsAddress)).toBeTruthy();
   });
 
   it('says beside a saved pin that it stays once the address is changed, and only there', async () => {
@@ -463,6 +517,59 @@ describe('the search box over the map', () => {
     await shut();
     await last.give(STREET);
     expect(maps.move).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a search running until the last one answers, the place not to be taken meanwhile', async () => {
+    const maps = mapOf(DOOR);
+    lineOf(maps, SHOP);
+    await drawnOpen(maps);
+    await waitFor(() => expect(done().disabled).toBe(false));
+    const press = () =>
+      screen.getByRole<HTMLButtonElement>('button', { name: words.pin.searchPress });
+    const busy = () => press().getAttribute('data-loading') === 'true';
+    const first = later<Found | null>();
+    const second = later<Found | null>();
+    maps.find.mockImplementationOnce(() => first.promise);
+    maps.find.mockImplementationOnce(() => second.promise);
+    await searchFor('one');
+    expect(busy()).toBe(true);
+    expect(done().disabled).toBe(true);
+    await searchFor('two');
+    await first.give(STREET);
+    expect(busy()).toBe(true);
+    expect(done().disabled).toBe(true);
+    await second.give(DOOR);
+    expect(busy()).toBe(false);
+    expect(done().disabled).toBe(false);
+    // none found ends it too
+    maps.find.mockResolvedValueOnce(null);
+    await searchFor('none');
+    expect(busy()).toBe(false);
+  });
+
+  it.each([
+    ['phone', false],
+    ['wide', true],
+  ] as const)('at a %s width the box keeps the focus after a search: %s', async (width, kept) => {
+    atWidth(width);
+    const maps = mapOf(DOOR);
+    lineOf(maps, SHOP);
+    await drawnOpen(maps);
+    await searchFor('one');
+    expect(document.activeElement === searchBox()).toBe(kept);
+    atWidth('wide');
+  });
+
+  it('keeps the address it opened on under the title, none where it opened on none', async () => {
+    const maps = mapOf(DOOR);
+    const { unmount } = lineOf(maps, SHOP);
+    await open();
+    const titled = () => screen.getByRole('dialog').querySelector('h2')!.textContent;
+    expect(titled()).toBe(`${words.pin.title}${ADDRESS}`);
+    unmount();
+    draw(<Line on={{ maps: mapOf(null), near: SHOP }} told={() => {}} first="" />);
+    await open();
+    expect(titled()).toBe(words.pin.title);
   });
 
   it('waits for the map before it searches', async () => {

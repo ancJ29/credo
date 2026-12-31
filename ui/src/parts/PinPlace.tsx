@@ -19,9 +19,10 @@ const numbersOf = ({ lat, lng }: Point) => `${lat.toFixed(5)}, ${lng.toFixed(5)}
 /**
  * The line under an address box: "Ghim trên bản đồ", or, once a place is chosen, "Đã ghim vị trí" with the way to see it
  * and its pencil. Nothing where there is no map to pin on (`pinOn`). The place stands whatever the address says. Taken
- * beside an empty box, the address is written for it (`onAddress`): the map's words for the point, else its two numbers;
- * an answer that comes after anything was typed, or after the place was changed, is dropped. Beside a saved pin
- * (`saved`) whose address is changed, one line says the pin stays. A place left with no address says so once `tried`.
+ * beside an empty box, the address is written for it (`onAddress`) in the same press, the point's two numbers, so that it
+ * is never empty after a choice; the map's words replace them as they come, only while the box holds those numbers and
+ * the pin is that point. Beside a saved pin (`saved`) whose address is changed, one line says the pin stays. A place left
+ * with no address says so once `tried`.
  */
 export function PinPlace({
   on,
@@ -51,8 +52,6 @@ export function PinPlace({
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
-  /** The words for the pin are on their way: nothing is said to be missing meanwhile. */
-  const [waiting, setWaiting] = useState(false);
   // said as the window stands, so that one taken away with its line leaves nothing held
   useEffect(() => {
     if (!open) return;
@@ -61,41 +60,33 @@ export function PinPlace({
   }, [open, onWindow]);
   const text = address.trim();
   const point = pin && pointOf(pin);
-  if (waiting && text !== '') setWaiting(false);
-  /** The lookup whose answer is still wanted. */
-  const wanted = useRef<object | null>(null);
-  /** The form as it stands when an answer comes. */
-  const now = useRef({ point, onAddress });
+  /** The form as it stands when an answer comes; none once the line is taken away. */
+  const now = useRef<{ text: string; point: Point | undefined; onAddress: typeof onAddress }>(null);
   useEffect(() => {
-    now.current = { point, onAddress };
-    if (text !== '') wanted.current = null;
+    now.current = { text, point, onAddress };
   });
   useEffect(
     () => () => {
-      wanted.current = null;
+      now.current = null;
     },
     [],
   );
   if (!on) return null;
 
-  const fill = async (taken: Point) => {
-    const mine = {};
-    wanted.current = mine;
-    setWaiting(true);
+  const fill = async (taken: Point, numbers: string) => {
+    onAddress(numbers);
     const words = await on.words?.(taken, i18n.language as Language);
-    if (wanted.current !== mine) return;
-    setWaiting(false);
-    const held = now.current.point;
-    // taken back meanwhile: a form's undo
-    if (held?.lat !== taken.lat || held.lng !== taken.lng) return;
-    now.current.onAddress(words ?? numbersOf(taken));
+    const held = now.current;
+    // typed over, another place chosen or the line gone meanwhile: the answer changes nothing
+    if (!words || held?.text !== numbers) return;
+    if (held.point?.lat !== taken.lat || held.point.lng !== taken.lng) return;
+    held.onAddress(words);
   };
   const keep = (next: Point | undefined) => {
-    wanted.current = null;
-    setWaiting(false);
-    onPin(next && { ...next, address: text });
+    onPin(next && { ...next, address: text || numbersOf(next) });
     setOpen(false);
-    if (next && text === '') void fill(next);
+    // after the pin, so that a form holding both in one object keeps both
+    if (next && text === '') void fill(next, numbersOf(next));
   };
   const stays =
     saved !== undefined &&
@@ -131,7 +122,7 @@ export function PinPlace({
         )}
         {stays && <Caption>{t('pin.moved')}</Caption>}
       </Stack>
-      {tried && point && text === '' && !waiting && (
+      {tried && point && text === '' && (
         <FormMessage kind="error">{t('pin.needsAddress')}</FormMessage>
       )}
       {open && (
