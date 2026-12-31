@@ -64,9 +64,15 @@ const CONFIRMS = new RegExp(`^(${words.orders.confirmAlone}|Chốt đơn)$`);
 
 type Options = { override?: (spied: Spied, original: Api) => void };
 
-const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
+/** The step's way on: at step 2 it opens the preview. */
+const next = () =>
+  user.click(
+    screen.getByRole('button', {
+      name: new RegExp(`^(${words.orders.stepNext}|${words.orders.toPreview})$`),
+    }),
+  );
 
-/** A new owner who went straight to her first order and saved it as a draft: alone in her company, her order read. At every width she confirms it and "Giao đơn này" opens the window that asks the driver. On a phone the new order is filled a stage at a time. */
+/** A new owner who went straight to her first order and saved it as a draft: alone in her company, her order read. At every width she confirms it and "Giao đơn này" opens the window that asks the driver. On a phone the new order is filled in two steps. */
 async function draft(width: Width, { override }: Options = {}) {
   atWidth(width);
   const drawn = openApp('/orders', {
@@ -102,10 +108,7 @@ async function draft(width: Width, { override }: Options = {}) {
   await nameOnPhone(customer, 'Hưng Thịnh');
   await user.click(customer.getByRole('button', { name: words.lists.customers.create }));
   await waitFor(async () => expect(held(await boxOf(words.orders.customer))).toBe('Hưng Thịnh'));
-  if (width === 'phone') {
-    await next();
-    await next();
-  }
+  if (width === 'phone') await next();
   await addFrom(words.orders.product, 'Xi măng', words.lists.products.newButton);
   const product = await dialogOf(words.lists.products.newTitle);
   await nameOnPhone(product, 'Xi măng');

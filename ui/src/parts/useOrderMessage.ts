@@ -6,18 +6,17 @@ import type { PageProps } from '../page';
 import { isMissing, type Square } from './PhotoSquares';
 import { useMessagePhotos } from './useMessagePhotos';
 
-/** The switch "no products" and what the customer sent, their words and their photos, as the order form holds them.
+/** What the customer sent, their words and their photos, as the order form holds them.
  * Offered where the company takes such orders, or the order already is one or holds a message: everyone else's form is
  * as it was. */
 export function useOrderMessage(
   page: PageProps,
   doc: OrderDoc | null,
-  start: { noLines: boolean; message: string; photos: readonly string[] },
+  start: { message: string; photos: readonly string[] },
 ) {
   /** A company that takes no orders by message reads what the order holds, so what was typed on the device while it
    * did is left. */
   const given = page.byMessage === true;
-  const [noLines, setNoLines] = useState(start.noLines);
   const [message, setMessage] = useState(given ? start.message : (doc?.record.message?.text ?? ''));
   const [photos, setPhotos] = useState<readonly string[]>(
     given ? start.photos : (doc?.record.message?.photos ?? []),
@@ -43,7 +42,7 @@ export function useOrderMessage(
     doc && saved.length > 0 ? { order: doc.record.id } : null,
     photos,
   );
-  /** The switch is offered where the company takes such orders, or the order already is one: anywhere else its save
+  /** An order may have no products where the company takes such orders, or it already is one: anywhere else its save
    * would be refused. */
   const switches = given || !asksByMessage({ noLines: true }, doc?.record);
 
@@ -110,8 +109,6 @@ export function useOrderMessage(
   ];
 
   return {
-    noLines: switches && noLines,
-    setNoLines,
     message,
     setMessage,
     photos,
@@ -142,7 +139,7 @@ export function useOrderMessage(
         ? 0
         : saved.filter((id) => photos.includes(id) && sent.local[id] && !sent.urls[id]).length,
     switches,
-    /** The part is drawn: the switch, or what the order holds. */
+    /** The part is drawn: the message's box, or what the order holds. */
     offered: switches || doc?.record.message !== undefined,
   };
 }

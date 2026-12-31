@@ -53,7 +53,7 @@ type Row = {
   picks: string[];
   /** What a new order's delivery day opens with. */
   delivery: string;
-  /** The fold of what the customer sent, closed, under the products. */
+  /** The box of what the customer sent, open over the products. */
   message: boolean;
   /** A line of a product with no price: whether it says so, under a price column. */
   priceAsked: boolean;
@@ -84,7 +84,7 @@ const KINDS: Record<string, Row> = {
   flowers: { ...BARE, priceAsked: true },
   hardware: { ...BARE, priceAsked: true },
   sportswear: {
-    switches: [...PLAIN, 'Không nhập sản phẩm'],
+    switches: PLAIN,
     picks: ['10', '20', '50', '100', '1000'],
     delivery: '05/11/2026',
     message: true,
@@ -128,14 +128,13 @@ describe.each(DEMO_KINDS)('the settings of the $key shop', ({ key, settings }) =
     expect(namesOf('textbox')).toEqual([
       'Ngày đặt',
       'Ngày giao dự kiến',
+      ...(row.message ? [words.orders.message] : []),
       'Số lượng',
       'Ghi chú đơn hàng',
     ]);
     expect(deliveryBox()).toBe(row.delivery);
     expect(readyNumbers()).toEqual(row.picks);
-    expect(screen.queryAllByRole('button', { name: words.orders.message })).toHaveLength(
-      row.message ? 1 : 0,
-    );
+    expect(screen.queryAllByRole('button', { name: words.orders.message })).toHaveLength(0);
     expect(buttons(['Lưu nháp', 'Lưu'])).toEqual(['Lưu nháp', 'Lưu']);
     await addProductLine('Hàng chưa giá');
     expect(headings().includes(PRICE)).toBe(row.priceAsked);

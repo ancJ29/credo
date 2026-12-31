@@ -119,7 +119,7 @@ export const rowInHand = (productId: string, productText: string, typed: TypedQu
 
 export const noteOf = (doc: OrderDoc | null) => doc?.record.note ?? '';
 
-/** What the switch "no products" and the message's box hold for an order, each left out where it is off or empty. */
+/** What an order says of no products and of the message's box, each left out where it is off or empty. */
 export const messageOf = (
   doc: OrderDoc | null,
 ): Pick<FormBoxes, 'noLines' | 'message' | 'photos'> => ({
@@ -157,7 +157,7 @@ export type FormBoxes = {
   buyer: Buyer;
   lines: Lines;
   note: string;
-  /** The switch "no products": on, `lines` is kept and not sent. Left out, it is off. */
+  /** The order has no products (`hasNoProducts`); left out, it has some or nothing yet. */
   noLines?: boolean;
   /** The customer's words; left out, none. */
   message?: string;
@@ -176,7 +176,7 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
     const kept = { walkInOn: walkInOf(copy), customerId: choiceOf(copy), buyer: buyerOf(copy) };
     return boxes.walkInOn === kept.walkInOn && sameCustomer(boxes, kept, 'held');
   };
-  // with the switch on the lines typed are not sent: what counts is that the order has none
+  // an order with no products: what counts is that the saved one has none either
   const lines = (order: OrderDoc | null) =>
     boxes.noLines
       ? order !== null && order.record.lines.length === 0
@@ -251,9 +251,25 @@ export function dayRange(
   return { first: shownDay(first, language), last: shownDay(last, language) };
 }
 
-/** The stage a phone's new order shows: the one asked for (`?step=N`), or the first unfinished one if an earlier one is not valid. */
+/** The one rule of "no products": no line, none chosen, and the customer's words or a photo of theirs in their place,
+ * or a saved order that was made with nothing at all. */
+export const hasNoProducts = (
+  doc: OrderDoc | null,
+  lines: Lines,
+  productId: string,
+  message: string,
+  photos: readonly string[],
+) =>
+  lines.length === 0 &&
+  productId === '' &&
+  (message.trim() !== '' ||
+    photos.length > 0 ||
+    (doc !== null && doc.record.lines.length === 0 && !doc.record.message));
+
+/** The step a phone's new order shows: the one asked for (`?step=N`, a number past the last being the last, none the
+ * first), or the first unfinished one if an earlier one is not valid. */
 export function stepOf(asked: number, ready: boolean[]): number {
-  const wanted = Number.isInteger(asked) && asked >= 1 && asked <= ready.length ? asked : 1;
+  const wanted = Number.isInteger(asked) && asked >= 1 ? Math.min(asked, ready.length) : 1;
   return Math.min(wanted, ready.findIndex((one) => !one) + 1 || ready.length);
 }
 

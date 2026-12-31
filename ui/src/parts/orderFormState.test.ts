@@ -10,6 +10,7 @@ import {
   pricedLines,
   saveOf,
   stepOf,
+  hasNoProducts,
   type FormBoxes,
 } from './orderFormState';
 
@@ -92,12 +93,31 @@ describe('the order form state', () => {
     );
   });
 
+  it('says an order has no products only with a word or a photo and no product, or as it was saved', () => {
+    const lined = doc({ lines: [{ productId: 'a', quantity: 1 }] });
+    const nothing = doc({ lines: [] });
+    const spoken = doc({ lines: [], message: { text: 'áo' } });
+    expect(hasNoProducts(null, [], '', '', [])).toBe(false);
+    expect(hasNoProducts(null, [], '', '  ', [])).toBe(false);
+    expect(hasNoProducts(null, [], '', 'áo', [])).toBe(true);
+    expect(hasNoProducts(null, [], '', '', ['p'])).toBe(true);
+    expect(hasNoProducts(null, [], 'a', 'áo', [])).toBe(false);
+    expect(hasNoProducts(null, [{ productId: 'a', quantity: 1 }], '', 'áo', [])).toBe(false);
+    expect(hasNoProducts(lined, [], '', '', [])).toBe(false);
+    expect(hasNoProducts(spoken, [], '', '', [])).toBe(false);
+    // saved with nothing before: it still saves as it did
+    expect(hasNoProducts(nothing, [], '', '', [])).toBe(true);
+  });
+
   it('reads which step shows', () => {
     const all = [true, true, true, true];
     expect(stepOf(NaN, all)).toBe(1);
     expect(stepOf(2.5, all)).toBe(1);
     expect(stepOf(0, all)).toBe(1);
-    expect(stepOf(5, all)).toBe(1);
+    // a number past the last is the last: an old address's third or fourth stage of two
+    expect(stepOf(5, all)).toBe(4);
+    expect(stepOf(3, [true, true])).toBe(2);
+    expect(stepOf(4, [false, true])).toBe(1);
     expect(stepOf(3, all)).toBe(3);
     expect(stepOf(3, [true, false, true, true])).toBe(2);
     expect(stepOf(4, all)).toBe(4);

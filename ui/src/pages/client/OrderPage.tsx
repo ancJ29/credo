@@ -20,6 +20,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { buyerOf, type CopyStart, Editor } from '../../parts/OrderForm';
 import { linesOf } from '../../parts/orderFormState';
+import { StepsHead } from '../../parts/OrderStages';
 import { putDoc, putOrder } from '../../copies';
 import { ApiError } from '../../api';
 import { sendOrderPhotos } from '../../orderPhotos';
@@ -62,7 +63,14 @@ function NewVisit({
   const [params] = useSearchParams();
   const [from] = useState(() => params.get('copy'));
   const typed = useTypedNew(page, asked, fresh);
-  if (!typed.ready) return <PageState state="loading" />;
+  const phone = usePhone();
+  if (!typed.ready)
+    return (
+      <>
+        {phone && <StepsHead />}
+        <PageState state="loading" />
+      </>
+    );
   const copied =
     !typed.found && from !== null && filedKindOf(from) === 'orders' && madeOn(from) !== null;
   return copied ? (
@@ -86,8 +94,10 @@ const startOf = (doc: OrderDoc): CopyStart => ({
 function CopyOrderPage({ page, id, typed }: { page: PageProps; id: string; typed: Typed }) {
   const { t } = useTranslation();
   const copy = useOrder(page, id);
+  const phone = usePhone();
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
+      {phone && copy.status !== 'ready' && <StepsHead />}
       {copy.doc === null ? (
         <NotThere back={{ href: '/orders', children: t('orders.back') }}>
           {t('orders.orderNotThere')}
@@ -115,7 +125,6 @@ function NewOrder({
   useRereadOnRefused(record.detail);
   const presses = usePresses(page);
   const phone = usePhone();
-  const [params] = useSearchParams();
   /** The add's own id, made at the first press from the form's id and this device's date, kept on the device before the
    * call, and sent at every press after it: a press again after a lost answer or a reload, midnight between, is the same
    * order, found on its first day. Dropped when the BFF refuses it, so the next press makes it anew from the date as it
@@ -214,13 +223,14 @@ function NewOrder({
         },
       },
     );
+  const says = <SaveSays outcome={record.outcome} detail={record.detail} onReload={record.clear} />;
+  const unsaved = <UnsavedOrders page={page} open={typed.id} />;
+  // On a phone the title and what is said stand in the form, under its head.
   return (
     <Stack gap="lg">
-      <PageHeader title={t('orders.newTitle')} />
-      <SaveSays outcome={record.outcome} detail={record.detail} onReload={record.clear} />
-      {(!phone || (params.get('step') ?? '1') === '1') && (
-        <UnsavedOrders page={page} open={typed.id} />
-      )}
+      {!phone && <PageHeader title={t('orders.newTitle')} />}
+      {!phone && says}
+      {!phone && unsaved}
       <Editor
         page={page}
         existing={null}
@@ -228,6 +238,15 @@ function NewOrder({
         onSave={create}
         copy={start}
         typed={typed.handle}
+        notices={
+          phone
+            ? {
+                says,
+                first: unsaved,
+                failed: record.outcome !== null && record.outcome !== 'saved',
+              }
+            : undefined
+        }
       />
     </Stack>
   );

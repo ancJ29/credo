@@ -43,7 +43,7 @@ class Heard implements Recognizer {
 
 function Held({ first, speaks }: { first: string; speaks: boolean | undefined }) {
   const page = { byMessage: true, speaksMessage: speaks } as PageProps;
-  const state = useOrderMessage(page, null, { noLines: false, message: first, photos: [] });
+  const state = useOrderMessage(page, null, { message: first, photos: [] });
   return <MessageBox state={state} labelled />;
 }
 

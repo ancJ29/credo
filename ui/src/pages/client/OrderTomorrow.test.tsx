@@ -92,7 +92,6 @@ describe('a company that starts a new order on tomorrow', () => {
     vi.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     open('/orders/new', memory());
     await pickRow(user, words.orders.customer, named(DEMO_CUSTOMERS[0].name));
-    await user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 
     expect((await dayPills(words.orders.deliverOn)).filled()).toBe(words.fields.presetTomorrow);
   });

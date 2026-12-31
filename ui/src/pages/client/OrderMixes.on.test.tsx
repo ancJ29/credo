@@ -57,6 +57,7 @@ const ALL_ON = {
   deliverTomorrow: true,
   orderByMessage: true,
   speakMessage: true,
+  orderMemos: true,
   customerTracking: { on: true, phone: '0907500001' },
 } satisfies Partial<TenantConfig>;
 const WITH = { ...ALL_ON, prices: true, stock: true };
@@ -87,7 +88,13 @@ async function theOrder({ api }: Shop, id: string) {
   return read.data.records.find(({ record }) => record.id === id)!;
 }
 
-const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
+/** The step's way on: at step 2 it opens the preview. */
+const next = () =>
+  user.click(
+    screen.getByRole('button', {
+      name: new RegExp(`^(${words.orders.stepNext}|${words.orders.toPreview})$`),
+    }),
+  );
 
 /** A new order filled and saved by the form's "Lưu", which confirms it at once. */
 async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
@@ -97,7 +104,6 @@ async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
   const drawn = shop.draw('/orders/new');
   if (phone) await pickRow(user, words.orders.customer, named(BUYER.name));
   else await choose(user, await customerBox(), named(BUYER.name));
-  if (phone) await next();
   // tomorrow is filled in: a box from 768, a chosen pill on a phone
   // (a phone's pills name the days by the device's clock, so the chosen day is read in words)
   if (phone) expect((await dayPills(words.orders.deliverOn)).says()).toContain('05/11');
@@ -107,10 +113,7 @@ async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
     ).toBe('05/11/2026');
   if (phone) await next();
   if (byMessage) {
-    await user.click(screen.getByRole('switch', { name: words.orders.noProducts }));
     await user.type(screen.getByRole('textbox', { name: words.orders.message }), '10 bao');
-    expect(readyNumbers()).toEqual([]);
-    expect(screen.queryByRole('combobox', { name: words.orders.product })).toBeNull();
   } else {
     if (phone) await pickRow(user, words.orders.product, named(CEMENT.name));
     else
@@ -384,7 +387,7 @@ it('a private link: its press stands on the customer’s page until turned off, 
     drawn.unmount();
     drawn = shop.draw('/orders/new');
     await customerBox();
-    await screen.findByRole('switch', { name: words.orders.noProducts }, SLOW);
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
     const form = screen.getAllByRole('button').map((button) => button.textContent);
     drawn.unmount();
     cleanup();

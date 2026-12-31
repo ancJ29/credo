@@ -40,7 +40,8 @@ function Back() {
 
 const stage = (n: number) =>
   screen.findByText(
-    words.orders.stepHead.replace('{{n}}', String(n)).replace('{{count}}', '4'),
+    // the copy's number follows the step at step 1
+    new RegExp(`^${words.orders.stepHead.replace('{{n}}', String(n)).replace('{{count}}', '2')}`),
     {},
     SLOW,
   );
@@ -70,24 +71,22 @@ const open = (path: string, kv: KeyValue) => {
 beforeEach(hideByWidthNow);
 
 const ways = [
-  ['“Quay lại”', () => screen.getByRole('button', { name: words.orders.stepBack })],
+  ['“‹”', () => screen.getByRole('button', { name: words.dock.back })],
   ['the browser’s Back', () => screen.getByRole('button', { name: 'browser back' })],
 ] as const;
 
-describe.each(ways)('an order in stages on a phone, gone back with %s', (_way, back) => {
-  it('keeps what was changed of a copy at stage 3', async () => {
+describe.each(ways)('an order in steps on a phone, gone back with %s', (_way, back) => {
+  it('keeps what was changed of a copy at step 2', async () => {
     const kv = memory();
     open(`/orders/new?copy=${source.id}`, kv);
     await stage(1);
     await next();
     await stage(2);
-    await next();
-    await stage(3);
     await user.click(screen.getByRole('button', { name: removed }));
     await user.click(back());
-    await stage(2);
+    await stage(1);
     await next();
-    await stage(3);
+    await stage(2);
     expect(line()).toBeNull();
   });
 
@@ -98,14 +97,12 @@ describe.each(ways)('an order in stages on a phone, gone back with %s', (_way, b
     await pick(words.orders.customer, DEMO_CUSTOMERS[0].name);
     await next();
     await stage(2);
-    await next();
-    await stage(3);
     await pick(words.orders.product, DEMO_PRODUCTS[0].name);
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
     await user.click(back());
-    await stage(2);
+    await stage(1);
     await next();
-    await stage(3);
+    await stage(2);
     expect(
       screen.getByRole('button', {
         name: words.orders.removeLine.replace('{{name}}', DEMO_PRODUCTS[0].name),
@@ -118,10 +115,6 @@ describe.each(ways)('an order in stages on a phone, gone back with %s', (_way, b
     open(`/orders/new?copy=${source.id}`, kv);
     await stage(1);
     await next();
-    await stage(2);
-    await next();
-    await stage(3);
-    await user.click(back());
     await stage(2);
     await user.click(back());
     await stage(1);

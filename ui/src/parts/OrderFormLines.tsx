@@ -45,6 +45,7 @@ export function OrderFormLines({
   addDisabled,
   onAdd,
   inHand,
+  empty,
 }: {
   page: PageProps;
   doc: OrderDoc | null;
@@ -78,6 +79,8 @@ export function OrderFormLines({
   addDisabled: boolean;
   onAdd: () => void;
   inHand: boolean;
+  /** What is said with no line and none chosen, where not "no products yet"; `null` says nothing. */
+  empty?: string | null;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -182,8 +185,8 @@ export function OrderFormLines({
         onAdd={onAdd}
       />
       {rows.length === 0 ? (
-        inHand ? null : (
-          <Text {...TYPE.caption}>{t('orders.noLines')}</Text>
+        inHand || empty === null ? null : (
+          <Text {...TYPE.caption}>{empty ?? t('orders.noLines')}</Text>
         )
       ) : (
         <Stack gap="xs">

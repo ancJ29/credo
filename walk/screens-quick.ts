@@ -73,12 +73,11 @@ async function quick() {
   await first.goto(`https://${site}/orders`);
   await first.getByRole('link', { name: words.orders.new }).first().click();
 
-  // the office's walk's own steps of a new order on a phone, a stage at a time
+  // the office's walk's own steps of a new order on a phone: two steps, then the preview, whose press saves
   await choose(first, words.orders.customer, customerChoice('KH-001'));
   await button(words.orders.stepNext).click();
-  await button(words.orders.stepNext).click();
   await addOrderLine(first, words, productChoice('VT-001'), '2');
-  await button(words.orders.stepNext).click();
+  await button(words.orders.toPreview).click();
   await button(words.orders.saveDraft).click();
   await first.waitForURL((url) => /^\/orders\/(?!new)[^/]+$/.test(url.pathname), slow);
   const saved = new URL(first.url()).pathname;

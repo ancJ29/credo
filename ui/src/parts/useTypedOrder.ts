@@ -304,8 +304,7 @@ export function useFormStart({
       buyer: boxes?.buyer ?? copy?.walkIn ?? buyerOf(doc?.record.customer),
       lines,
       note: boxes?.note ?? noteOf(doc),
-      // a form kept before these were stored holds neither: off and empty
-      noLines: (boxes ?? messageOf(doc)).noLines === true,
+      // a form kept before these were stored holds neither: empty
       message: (boxes ?? messageOf(doc)).message ?? '',
       photos: (boxes ?? messageOf(doc)).photos ?? [],
       /** The order's own day as chosen; none while nobody chose one. */

@@ -358,11 +358,8 @@ async function walk(page: Page, language: Language, width: number) {
     }),
   ).toBeVisible();
   await pick(words.orders.customer, customerChoice('KH-001'));
-  // A new order on a phone is filled one stage at a time (customer, day, products, note): the two presses of "Tiếp" reach the products.
-  if (width < WIDTHS.tablet) {
-    await press(words.orders.stepNext);
-    await press(words.orders.stepNext);
-  }
+  // A new order on a phone is filled in two steps (customer and days, then what is ordered): one press reaches the products.
+  if (width < WIDTHS.tablet) await press(words.orders.stepNext);
   await line(productChoice('VT-001'), '40');
   await line(productChoice('VT-002'), '3');
   // The lines are drawn by the goods' part: a table's rows from 768, a ruled list on a phone; the line is found by its name.
