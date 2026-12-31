@@ -1,7 +1,7 @@
 import { type Language, type Pin, type Point, pointOf, samePlace } from '@credo/shared';
 import { Group, Stack, Text } from '@mantine/core';
 import { IconMapPin, IconPencil } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { Caption } from '../components/atoms/Caption';
@@ -34,6 +34,7 @@ export function PinPlace({
   saved,
   onWindow,
   noMap,
+  under,
 }: {
   on: PinOn | undefined;
   address: string;
@@ -47,6 +48,9 @@ export function PinPlace({
   onWindow?: ((open: boolean) => void) | undefined;
   /** The window's words for a map that cannot be drawn, where not its own. */
   noMap?: string | undefined;
+  /** The caller's own line about the pin, under its row and before the one that says the pin stays; drawn where there is
+   * no map to pin on too. */
+  under?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -78,7 +82,7 @@ export function PinPlace({
     },
     [],
   );
-  if (!on) return null;
+  if (!on) return under;
 
   const fill = async (taken: Point, numbers: string) => {
     written.current = { text: numbers, point: taken };
@@ -132,6 +136,7 @@ export function PinPlace({
             {t('pin.press')}
           </ActionButton>
         )}
+        {under}
         {stays && <Caption>{t('pin.moved')}</Caption>}
       </Stack>
       {open && (
