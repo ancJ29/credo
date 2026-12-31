@@ -272,6 +272,8 @@ export const en = {
         'Custom fields: with this file the company would have {{count}}, and the most is {{max}}.',
       fieldsMostIn:
         '{{part}}: with this file the company would have {{count}}, and the most is {{max}}.',
+      picksMost:
+        '{{part}}: with this file {{count}} fields are “Picked on orders”, the most is {{max}}. Untick some, then choose the file again.',
       absent: 'Not there yet',
       allowed: 'Allowed: {{items}}',
       denied: 'Denied: {{items}}',

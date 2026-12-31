@@ -1181,8 +1181,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.companyTitle', with: { name: 'Minh Phát', code: 'demo' } }],
         },
         sentence: {
-          en: 'A company’s page in three blocks, its groups two columns on a computer and one on a phone: what its root may set (the count, then the eleven sections in four groups, “Admin” on the ones ticked while not all eleven are), the operator’s own rows, and the delete last in red',
-          vi: 'Trang của một công ty có ba khối, các nhóm xếp hai cột trên máy tính và một cột trên điện thoại: những gì tài khoản quản trị được phép cài đặt (số lượng, rồi mười một mục trong bốn nhóm, mục nào được phép thì có nhãn “Quản trị” khi chưa đủ cả mười một), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
+          en: 'A company’s page in three blocks, its groups two columns on a computer and one on a phone: what its root may set (the count, then the sections in four groups, “Admin” on the ones ticked while not all are), the operator’s own rows, and the delete last in red',
+          vi: 'Trang của một công ty có ba khối, các nhóm xếp hai cột trên máy tính và một cột trên điện thoại: những gì tài khoản quản trị được phép cài đặt (số lượng, rồi các mục trong bốn nhóm, mục nào được phép thì có nhãn “Quản trị” khi chưa được phép đủ cả), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
         },
         question:
           'Does it read as one list, what the root may set first, then the operator’s own rows, with the delete last and in red?',
@@ -1294,8 +1294,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.shown' }],
         },
         sentence: {
-          en: 'Which of its eleven Settings sections a company’s root may set, in the same four groups as the company’s page (two columns on a computer, one on a phone), each ticked or not; credo sees them all',
-          vi: 'Mười một mục trong Cài đặt mà tài khoản quản trị của công ty được phép cài đặt, trong cùng bốn nhóm như trang của công ty (hai cột trên máy tính, một cột trên điện thoại), mỗi mục có chọn hoặc không; Credo thấy tất cả',
+          en: 'Which of its Settings sections a company’s root may set, in the same four groups as the company’s page (two columns on a computer, one on a phone), each ticked or not; credo sees them all',
+          vi: 'Những mục trong Cài đặt mà tài khoản quản trị của công ty được phép cài đặt, trong cùng bốn nhóm như trang của công ty (hai cột trên máy tính, một cột trên điện thoại), mỗi mục có chọn hoặc không; Credo thấy tất cả',
         },
         question: 'Would you know unticking a group hides it from the company and not from credo?',
       },
