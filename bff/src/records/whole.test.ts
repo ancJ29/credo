@@ -848,3 +848,77 @@ describe('a list whose kind has a second form', () => {
     ).rejects.toThrow('no part of the write');
   });
 });
+
+describe('what stands beside a record', () => {
+  async function held() {
+    const c = company();
+    await c.theirs(thing('a'));
+    await c.theirs(thing('b'));
+    const beside = (note: string) =>
+      change(c.asking, THINGS, (list) => {
+        const found = list.records[0] as { memos?: string[] };
+        return {
+          beside: { id: 'a', fields: { memos: [...(found.memos ?? []), note] } },
+          answer: null,
+        };
+      });
+    const raw = async () => (await c.store.getRecord(THINGS.key(c.id)))!.data;
+    return { ...c, beside, raw };
+  }
+
+  it('is written with the record’s version as it was, and a save of the record keeps it and answers it', async () => {
+    const c = await held();
+    const [before] = (await readWhole(c.storage, THINGS)).records;
+
+    const written = await c.beside('n');
+
+    expect(written.put).toEqual([]);
+    expect(written.copy.after).not.toBe(written.copy.before);
+    expect((await readWhole(c.storage, THINGS)).records[0]).toEqual({ ...before, memos: ['n'] });
+    const saved = await change(c.asking, THINGS, () => ({ put: [thing('a', 'A2')], answer: null }));
+    expect(saved.put).toMatchObject([{ record: { id: 'a', text: 'A2' }, memos: ['n'] }]);
+    expect((await readWhole(c.storage, THINGS)).records[0]).toEqual(saved.put[0]);
+  });
+
+  it('writes a list that holds nothing beside its records as before, byte for byte', async () => {
+    const c = await held();
+    const before = JSON.stringify(await c.raw());
+    const { records } = await readWhole(c.storage, THINGS);
+
+    const saved = await change(c.asking, THINGS, () => ({ put: [thing('a', 'A2')], answer: null }));
+
+    expect(JSON.stringify(await c.raw())).toBe(
+      before.replace(
+        JSON.stringify(records[0]),
+        JSON.stringify({ v: saved.put[0].v, record: saved.put[0].record }),
+      ),
+    );
+  });
+
+  it('lands both of two written at once', async () => {
+    const c = await held();
+
+    await Promise.all([c.beside('một'), c.beside('hai')]);
+
+    const [first] = (await readWhole(c.storage, THINGS)).records as { memos?: string[] }[];
+    expect([...first.memos!].sort()).toEqual(['hai', 'một']);
+  });
+
+  it('is found written where the store’s answer was lost, and one taken off too', async () => {
+    const c = await held();
+    c.at.put = async (store, ...put) => {
+      await store.putRecord(...put);
+      return lost();
+    };
+
+    await expect(c.beside('n')).resolves.toMatchObject({ answer: null });
+    await expect(
+      change(c.asking, THINGS, () => ({
+        beside: { id: 'a', fields: { memos: undefined } },
+        answer: null,
+      })),
+    ).resolves.toMatchObject({ answer: null });
+    const [first] = (await readWhole(c.storage, THINGS)).records as { memos?: string[] }[];
+    expect(first.memos).toBeUndefined();
+  });
+});

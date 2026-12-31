@@ -32,6 +32,9 @@ export const ACT_KINDS: Record<ActionId, KindName | null> = {
   'order.confirm': 'order',
   'order.send': 'order',
   'order.photo': 'order',
+  // a memo stands beside the record, whose form it does not touch
+  'order.memo': null,
+  'order.memoDelete': null,
   'order.cancel': 'order',
   'order.reopen': 'order',
   'order.status': 'order',

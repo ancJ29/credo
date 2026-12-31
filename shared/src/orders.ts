@@ -382,6 +382,19 @@ export const paymentSchema = z.strictObject({
 });
 export type Payment = z.infer<typeof paymentSchema>;
 
+/** The most memos an order keeps. */
+export const MEMOS_MAX = 50;
+
+/** A memo staff left on an order: its id is the page's, so a press again is the same memo, its writer and when
+ * (on the server's clock). It stands beside the order's record, never inside it (`order-memos.ts`). */
+export const orderMemoSchema = z.strictObject({
+  id: idSchema,
+  at: z.number(),
+  by: paymentPersonSchema,
+  text: z.string().trim().min(1).max(500),
+});
+export type OrderMemo = z.infer<typeof orderMemoSchema>;
+
 /** Why an order or a delivery was cancelled, as the person gave it in their own words. */
 export const cancelReasonSchema = z.string().trim().min(1).max(CANCEL_REASON_MAX);
 
@@ -998,7 +1011,9 @@ export const owedDayOf = ({
   request?.day ?? dropped?.day ?? deliverOn;
 
 /** An order as its day's list keeps it. */
-export const orderDocSchema = recordDocOf(storedRecordOf(ORDER_KIND, orderSchema));
+export const orderDocSchema = recordDocOf(storedRecordOf(ORDER_KIND, orderSchema)).extend({
+  memos: z.array(orderMemoSchema).max(MEMOS_MAX).optional(),
+});
 export type OrderDoc = z.infer<typeof orderDocSchema>;
 /** A day's orders as they are stored, one record a day, and as a browser's copy holds them. */
 export const storedOrdersSchema = storedOf(storedListOf(orderDocSchema));

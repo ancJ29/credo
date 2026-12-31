@@ -1,0 +1,29 @@
+info:
+  name: Write a memo on an order
+  type: http
+  seq: 29
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/memos"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "id": "01JABCDEFGHJKMNPQRSTVWXYZ1", "text": "Thiếu 2 áo đen size L, chiều nay kho có" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A memo staff leave on an order, by whoever holds "orders.canView", in every state of the order; the order's version does not move. The id is the page's own, so a press again is answered as it stands. With "orderMemos" off, or past 50 memos, a 400.
