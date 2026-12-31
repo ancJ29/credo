@@ -64,6 +64,7 @@ export const FIELD_WORDS = {
   owedLate: 'orderRules.owedLate',
   repackOnCorrect: 'orderRules.repackOnCorrect',
   usualPlaces: 'orderRules.usualPlaces',
+  orderMemos: 'orderRules.orderMemos',
   deliverTomorrow: 'orderRules.deliverTomorrow',
   orderByMessage: 'orderRules.orderByMessage',
   changedMark: 'changedMark.setting',

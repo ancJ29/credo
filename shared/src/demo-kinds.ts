@@ -108,6 +108,7 @@ export type DemoKind = {
       | 'owedLate'
       | 'repackOnCorrect'
       | 'usualPlaces'
+      | 'orderMemos'
       | 'deliverTomorrow'
       | 'orderByMessage'
       | 'changedMark'
@@ -2685,6 +2686,8 @@ const SPORTSWEAR: DemoKind = {
     owedLate: true,
     repackOnCorrect: true,
     usualPlaces: true,
+    // whoever packs an order writes what is missing for the next one to read
+    orderMemos: true,
     // most orders are typed for the next day
     deliverTomorrow: true,
     // a customer's list comes by Zalo or the phone, and is forwarded to whoever packs it

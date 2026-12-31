@@ -801,6 +801,7 @@ export const vi: Dictionary = {
     owedLate: 'Đơn qua ngày giao dự kiến mà chưa có tài xế là quá hạn',
     repackOnCorrect: 'Sửa sản phẩm thì đơn về bước đầu sau khi xác nhận',
     usualPlaces: 'Khách có thể có một địa chỉ giao thường dùng',
+    orderMemos: 'Nhân viên ghi chú nội bộ trên đơn hàng',
     deliverTomorrow: 'Đơn mới chọn sẵn ngày giao là ngày mai',
     orderByMessage: 'Cho phép tạo đơn không cần nhập sản phẩm',
     orderByMessageStock: 'Đơn không nhập sản phẩm thì không trừ tồn kho.',

@@ -91,6 +91,13 @@ const NAMED = [
     'off: the root may not set it',
   ],
   [
+    'orderMemos',
+    'orders',
+    'memos on orders',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+  [
     'deliverTomorrow',
     'orders',
     'new orders set to deliver tomorrow',

@@ -3,6 +3,7 @@ import {
   marksChanged,
   type ConfigDoc,
   deliversTomorrow,
+  keepsMemos,
   keepsUsualPlaces,
   ordersByMessage,
   owesLate,
@@ -29,6 +30,7 @@ const READ = {
   owedLate: owesLate,
   repackOnCorrect: repacksOnCorrect,
   usualPlaces: keepsUsualPlaces,
+  orderMemos: keepsMemos,
   deliverTomorrow: deliversTomorrow,
   orderByMessage: ordersByMessage,
   changeDriver: changesDriver,
@@ -55,6 +57,7 @@ export const ORDER_RULES: Section = {
     { key: 'usualPlaces', label: 'orderRules.usualPlaces' },
     { key: 'deliverTomorrow', label: 'orderRules.deliverTomorrow' },
     { key: 'orderByMessage', label: 'orderRules.orderByMessage' },
+    { key: 'orderMemos', label: 'orderRules.orderMemos' },
   ],
 };
 

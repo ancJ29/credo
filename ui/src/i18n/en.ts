@@ -804,6 +804,7 @@ export const en = {
     repackOnCorrect:
       'Changing an order’s products takes it back to the first step after confirming',
     usualPlaces: 'A customer may have a usual delivery address',
+    orderMemos: 'Staff can write memos on an order',
     deliverTomorrow: 'A new order starts with delivery set to tomorrow',
     orderByMessage: 'An order may be created without typing its products',
     orderByMessageStock: 'An order with no products takes nothing out of stock.',

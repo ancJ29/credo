@@ -217,6 +217,7 @@ describe('seed: the settings area', () => {
     ['owedLate', 'late orders with no driver'],
     ['repackOnCorrect', 'the first step again after a change of products'],
     ['usualPlaces', 'usual delivery addresses'],
+    ['orderMemos', 'memos on orders'],
     ['deliverTomorrow', 'new orders set to deliver tomorrow'],
     ['orderByMessage', 'orders with no products'],
     ['changedMark', 'the mark on a changed note for its driver'],

@@ -75,6 +75,8 @@ export type PageProps = {
   repackOnCorrect?: boolean;
   /** Whether a customer may have a usual delivery address (`keepsUsualPlaces` of the settings); none as off. */
   usualPlaces?: boolean;
+  /** Whether staff may write memos on an order (`keepsMemos` of the settings); none as off. */
+  memos?: boolean;
   /** Whether a new order's form opens with delivery set to tomorrow (`deliversTomorrow` of the settings); none as off. */
   deliverTomorrow?: boolean;
   /** Which changes of their notes this person has opened on this device, where the company marks a changed note for its driver (`marksChanged` of the settings); none while off, or where the page is shown without the app (no mark). */
