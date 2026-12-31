@@ -594,7 +594,8 @@ the words the box shows.
   the planned day where given, the urgent mark where on, and the products as the save sends them, with their pieces where
   all are of one unit.
 - **A place is chosen on the map, and it wins over the address's words** (2026-12-31): "Ghim trên bản đồ" stands under an
-  address box, empty or not; taken beside an empty one, the address is written for it. The place stays over any change of the
+  address box, empty or not; taken beside an empty one, the address is written for it, and written anew for another
+  place while not one letter of it is changed. The place stays over any change of the
   words (a saved pin says so), an emptied address beside it holds the save, and no "+ Đường dẫn Google Maps" is offered beside it.
 - **The pin's window says how sure the lookup is** (2026-12-28), what it found standing in grey under its search box, which is
   searched at Enter or its press alone. The house number found, or a pasted link or two numbers that hold their place: "Kéo

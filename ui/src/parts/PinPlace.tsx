@@ -21,7 +21,9 @@ const numbersOf = ({ lat, lng }: Point) => `${lat.toFixed(5)}, ${lng.toFixed(5)}
  * and its pencil. Nothing where there is no map to pin on (`pinOn`). The place stands whatever the address says. Taken
  * beside an empty box, the address is written for it (`onAddress`) in the same press, the point's two numbers, so that it
  * is never empty after a choice; the map's words replace them as they come, only while the box holds those numbers and
- * the pin is that point. Beside a saved pin (`saved`) whose address is changed, one line says the pin stays. A place left
+ * the pin is that point. What was written so is the app's while it stands letter for letter: another place chosen writes
+ * it anew, as beside an empty box. One letter changed makes it the person's, as is any text the row did not write itself
+ * (the row drawn anew forgets). Beside a saved pin (`saved`) whose address is changed, one line says the pin stays. A place left
  * with no address says so once `tried`.
  */
 export function PinPlace({
@@ -61,10 +63,19 @@ export function PinPlace({
   const text = address.trim();
   const point = pin && pointOf(pin);
   /** The form as it stands when an answer comes; none once the line is taken away. */
-  const now = useRef<{ text: string; point: Point | undefined; onAddress: typeof onAddress }>(null);
+  const now = useRef<{
+    address: string;
+    point: Point | undefined;
+    onAddress: typeof onAddress;
+  }>(null);
   useEffect(() => {
-    now.current = { text, point, onAddress };
+    now.current = { address, point, onAddress };
   });
+  /** What this row wrote in the box and the place it wrote it for; forgotten once the box holds anything else. */
+  const written = useRef<{ text: string; point: Point }>(undefined);
+  useEffect(() => {
+    if (address !== written.current?.text) written.current = undefined;
+  }, [address]);
   useEffect(
     () => () => {
       now.current = null;
@@ -74,19 +85,26 @@ export function PinPlace({
   if (!on) return null;
 
   const fill = async (taken: Point, numbers: string) => {
+    written.current = { text: numbers, point: taken };
     onAddress(numbers);
     const words = await on.words?.(taken, i18n.language as Language);
     const held = now.current;
     // typed over, another place chosen or the line gone meanwhile: the answer changes nothing
-    if (!words || held?.text !== numbers) return;
+    if (!words || held?.address !== numbers || written.current?.text !== numbers) return;
     if (held.point?.lat !== taken.lat || held.point.lng !== taken.lng) return;
+    written.current = { text: words, point: taken };
     held.onAddress(words);
   };
   const keep = (next: Point | undefined) => {
-    onPin(next && { ...next, address: text || numbersOf(next) });
+    const ours = written.current?.text === address ? written.current.point : undefined;
+    // the box is written for a new place where it is empty, or holds what was written for another
+    const anew =
+      next !== undefined &&
+      (text === '' || (ours !== undefined && (ours.lat !== next.lat || ours.lng !== next.lng)));
+    onPin(next && { ...next, address: anew ? numbersOf(next) : text });
     setOpen(false);
     // after the pin, so that a form holding both in one object keeps both
-    if (next && text === '') void fill(next, numbersOf(next));
+    if (anew) void fill(next, numbersOf(next));
   };
   const stays =
     saved !== undefined &&
