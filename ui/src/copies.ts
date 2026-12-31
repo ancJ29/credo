@@ -896,19 +896,8 @@ function cutFor<Copy extends { version: string }>(
   user: UserView | null,
   copy: Copy,
 ): Copy {
-  return inPart(name, user) ? cutTo(name, user.person, copy) : copy;
-}
-/** A copy cut to this person's part, unless it was read to them so already. */
-function cutTo<Copy extends { version: string }>(
-  name: CopyName | CopyKind,
-  person: string | undefined,
-  copy: Copy,
-): Copy {
-  if (readAsEmpty(copy.version)) return copy;
-  return {
-    ...partSent(name, copy, person),
-    version: withheldVersion(copy.version),
-  };
+  if (!inPart(name, user) || readAsEmpty(copy.version)) return copy;
+  return { ...partSent(name, copy, user), version: withheldVersion(copy.version) };
 }
 
 /** How a copy kept as text is read back: by the shared schema of its kind, one that does not read is an error, which
@@ -1112,6 +1101,9 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
       const prefix = `${await home()}${kind}/`;
       for (const key of await kv.keys()) if (key.startsWith(prefix)) await kv.del(key);
     },
+    /** A copy held, as far as the person said last (`sends`) is sent it (`cutFor`). */
+    cut: <Copy extends { version: string }>(name: CopyName | CopyKind, copy: Copy) =>
+      cutFor(name, viewer, copy),
     /** Every day of one list this session keeps is cut to the person's part (`cutFor`), whether or not a page reads
      * it; one that does not read leaves. */
     cutDays: async (kind: DayCopy) => {
@@ -1196,7 +1188,6 @@ export function usePersonalKept(kept: CopyPersisters | null, user: UserView | nu
     : '';
   /** The lists sent to the person in part. */
   const parted = user ? BY_RIGHT.filter((kind) => inPart(kind, user)).join(' ') : '';
-  const person = user?.person;
   /** The lists kept by day that a right could keep from them and does not. */
   const sentDays = user
     ? BY_RIGHT.filter((kind) => byDay(kind) && copySentTo(kind, user)).join(' ')
@@ -1211,8 +1202,8 @@ export function usePersonalKept(kept: CopyPersisters | null, user: UserView | nu
   }, [client, kept, withheld]);
   useEffect(() => {
     if (!kept || parted === '') return;
-    for (const kind of parted.split(' ') as DayCopy[]) cutDays(client, kind, person);
-  }, [client, kept, parted, person]);
+    for (const kind of parted.split(' ') as DayCopy[]) cutDays(client, kept, kind);
+  }, [client, kept, parted]);
   useEffect(() => {
     if (!kept || sentDays === '') return;
     for (const kind of sentDays.split(' ') as DayCopy[]) {
@@ -1239,12 +1230,12 @@ async function dropDays(client: QueryClient, kind: DayCopy) {
 }
 
 /** Every day of a list cut to the person's part, here and in the browser, each as checked when it was. */
-function cutDays(client: QueryClient, kind: DayCopy, person: string | undefined) {
-  void persisters.get(client)?.cutDays(kind);
+function cutDays(client: QueryClient, kept: CopyPersisters, kind: DayCopy) {
+  void kept.cutDays(kind);
   for (const query of client.getQueryCache().findAll({ queryKey: COPIES[kind].key })) {
     const held = query.state.data as CopyData[DayCopy] | undefined;
     if (held === undefined) continue;
-    const cut = cutTo(kind, person, held);
+    const cut = kept.cut(kind, held);
     if (cut !== held) {
       client.setQueryData(query.queryKey, cut, { updatedAt: query.state.dataUpdatedAt });
     }

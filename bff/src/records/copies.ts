@@ -224,7 +224,7 @@ export async function movedOf(
               const read = async () => await versioned.data(storage, tags, setup, reader);
               if (!told.withheld) return await read();
               const list = sentInPart(name) ? await read() : WITHHELD_DATA;
-              return partSent(name, list, reader?.employeeId);
+              return partSent(name, list, { person: reader?.employeeId });
             },
           },
         ];

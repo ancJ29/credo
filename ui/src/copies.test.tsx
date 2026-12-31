@@ -2012,6 +2012,25 @@ describe('a day of notes a person is sent only their own part of', () => {
     expect(client.getQueryState([...COPIES.deliveries.key, DAYS[0]])!.dataUpdatedAt).toBe(checked);
   });
 
+  it('a right taken away leaves a day that could not be read, and one cut already, as they are', async () => {
+    let answer: () => Answer = () => {
+      throw new ApiError(500);
+    };
+    const { view, open, held, client } = visit(memory(), SEES, () => answer());
+    const failed = open(DAYS[0]);
+    await waitFor(() => expect(failed.result.current.status).toBe('failed'));
+    answer = part;
+    const already = open(DAYS[1]);
+    await waitFor(() => expect(already.result.current.status).toBe('ready'));
+    const before = held(DAYS[1]);
+
+    view.rerender(DRIVER);
+    await turns(3);
+
+    expect(held(DAYS[1])).toBe(before);
+    expect(client.getQueryState([...COPIES.deliveries.key, DAYS[0]])!.status).toBe('error');
+  });
+
   it('a driver’s own days stay kept over a reload, drawn with no read', async () => {
     const kv = memory();
     const before = visit(kv, DRIVER, part);

@@ -60,7 +60,7 @@ type Notes = {
 export function partSent<List>(
   name: CopyName | CopyKind,
   list: List,
-  person: string | null | undefined,
+  { person }: { person?: string | null },
 ): List {
   if (!sentInPart(name)) return WITHHELD_DATA as List;
   const { records, othersWait } = list as Notes;

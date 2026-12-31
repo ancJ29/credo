@@ -74,7 +74,9 @@ export function registerListCopy<R extends { id: string }>(
     if (!withheld) return { version, data: read };
     // a list of which no part is sent is not read
     const part = async () =>
-      partSent(name, sentInPart(name) ? await read() : WITHHELD_DATA, who.employeeId);
+      partSent(name, sentInPart(name) ? await read() : WITHHELD_DATA, {
+        person: who.employeeId,
+      });
     return { version, data: part };
   });
 }

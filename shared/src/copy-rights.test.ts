@@ -86,18 +86,19 @@ describe('Who each kind of copy is sent to', () => {
     const mine = [note('me', 'waiting'), note('me', 'delivered'), note('me', 'cancelled')];
     const settled = [note('you', 'delivered'), note('you', 'cancelled')];
     const numbering = { deliveries: 9 };
-    expect(partSent(name, { numbering, records: [...mine, ...settled] }, 'me')).toEqual({
+    const me = { person: 'me' };
+    expect(partSent(name, { numbering, records: [...mine, ...settled] }, me)).toEqual({
       records: mine,
     });
     const waiting = { numbering, records: [...mine, note('you', 'waiting')] };
-    const part = partSent(name, waiting, 'me');
+    const part = partSent(name, waiting, me);
     expect(part).toEqual({ records: mine, othersWait: true });
     // the same list gives the same part, and a part cut again is that part
-    expect(partSent(name, waiting, 'me')).toEqual(part);
-    expect(partSent(name, part, 'me')).toEqual(part);
+    expect(partSent(name, waiting, me)).toEqual(part);
+    expect(partSent(name, part, me)).toEqual(part);
     // a person with no record of their own holds none of them
-    expect(partSent(name, waiting, undefined)).toEqual({ records: [], othersWait: true });
-    expect(partSent('customers', waiting, 'me')).toEqual(WITHHELD_DATA);
+    expect(partSent(name, waiting, {})).toEqual({ records: [], othersWait: true });
+    expect(partSent('customers', waiting, me)).toEqual(WITHHELD_DATA);
   });
 
   it('marks the version of a copy read as empty, leaves a list no write has made, and the mark is a version the wire reads', () => {

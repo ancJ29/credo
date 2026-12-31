@@ -199,9 +199,11 @@ describe('A day’s notes are sent in part to who may see neither notes nor orde
 
     await d.give(d.theirs, driverOne);
     const given = await d.ask(driverOne.call, held);
-    expect(partOf(given).records.map(({ record }) => record.id).sort()).toEqual(
-      [d.mine.record.request!.id, d.theirs.record.request!.id].sort(),
-    );
+    expect(
+      partOf(given)
+        .records.map(({ record }) => record.id)
+        .sort(),
+    ).toEqual([d.mine.record.request!.id, d.theirs.record.request!.id].sort());
     expect(partOf(given)).not.toHaveProperty('othersWait');
 
     await d.give(d.theirs, driverTwo);

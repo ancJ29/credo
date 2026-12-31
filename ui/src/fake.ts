@@ -1375,7 +1375,7 @@ export function createFakeApi({
     const part = partSent(
       name,
       sentInPart(name) ? (all.data as typeof WITHHELD_DATA) : WITHHELD_DATA,
-      signedInUser(handle).person,
+      signedInUser(handle),
     );
     return { changed: true as const, version, data: structuredClone(part) };
   }
@@ -3659,10 +3659,8 @@ export function createFakeApi({
           const kept = !copySentTo(name, signedInUser(handle));
           const version = kept ? withheldVersion(marked) : marked;
           if (held[name] !== version) {
-            const data = kept
-              ? partSent(name, read.data, signedInUser(handle).person)
-              : read.data;
-            moved[name] = { version, data: data as object };
+            const data = kept ? partSent(name, read.data, signedInUser(handle)) : read.data;
+            moved[name] = { version, data };
           }
         }
         return { moved, user: signedInUser(handle) };
