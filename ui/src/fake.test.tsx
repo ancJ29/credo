@@ -1055,6 +1055,8 @@ describe('the fake Api', () => {
         'cancelOrder',
         'reopenOrder',
         'markOrderUrgent',
+        'addOrderMemo',
+        'deleteOrderMemo',
         'recordPayment',
         'cancelPayment',
         'sendOrderOutside',
@@ -5537,6 +5539,8 @@ describe('the fake Api’s orders and delivery requests', () => {
       cancelOrder: (api) => api.cancelOrder(order.id, { version: OLD }),
       reopenOrder: (api) => api.reopenOrder(sent.id, { version: OLD }),
       markOrderUrgent: (api) => api.markOrderUrgent(order.id, { version: OLD, urgent: true }),
+      addOrderMemo: (api) => api.addOrderMemo(order.id, { id: newId(), text: 'x' }),
+      deleteOrderMemo: (api) => api.deleteOrderMemo(order.id, newId()),
       recordPayment: (api) =>
         api.recordPayment(sent.id, { id: newId(), amount: 1, day: DEMO_TODAY, method: 'cash' }),
       cancelPayment: async (api) => {

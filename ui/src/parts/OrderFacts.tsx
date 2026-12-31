@@ -42,6 +42,8 @@ export type OrderFactsProps = {
   onMend?: ((field: 'carrier' | 'code') => void) | undefined;
   goods: ReactNode;
   history: ReactNode;
+  /** The tab of the memos, where the order has one. */
+  memos?: PageTab | undefined;
   tab: string;
   onTab: (tab: string) => void;
 };
@@ -62,6 +64,7 @@ export function OrderFacts({
   onMend,
   goods,
   history,
+  memos,
   tab,
   onTab,
 }: OrderFactsProps) {
@@ -233,6 +236,7 @@ export function OrderFacts({
           },
         ]
       : []),
+    ...(memos ? [memos] : []),
     { value: 'history', label: t('history.title'), panel: history },
   ];
   return (
