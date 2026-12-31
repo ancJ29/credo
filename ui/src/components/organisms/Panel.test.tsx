@@ -23,21 +23,4 @@ describe('Panel', () => {
     expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
   });
-
-  it('a label names the block; with none the block has no name', () => {
-    const { rerender } = draw(
-      <Panel label="Storage">
-        <p>Inside</p>
-      </Panel>,
-    );
-    expect(screen.getByLabelText('Storage').textContent).toBe('Inside');
-
-    rerender(
-      <Panel>
-        <p>Inside</p>
-      </Panel>,
-    );
-    expect(screen.queryByLabelText('Storage')).toBeNull();
-    expect(screen.getByText('Inside').closest('[aria-label]')).toBeNull();
-  });
 });

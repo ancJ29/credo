@@ -8,18 +8,15 @@ export function SettingSwitch({
   checked,
   onChange,
   start,
-  named,
 }: {
   label: string;
   checked: boolean;
   onChange: (on: boolean) => void;
   start?: boolean;
-  named?: boolean;
 }) {
   return (
     <Switch
-      label={named ? undefined : label}
-      aria-label={named ? label : undefined}
+      label={label}
       labelPosition={start ? 'left' : undefined}
       classNames={start ? { body: classes.row } : undefined}
       // at a row's end the words stand among boxes' labels, and are drawn as one (the theme's `InputWrapper` label)

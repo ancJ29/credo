@@ -1968,14 +1968,7 @@ export const GUIDELINE: {
     },
     {
       part: 'Panel',
-      takes: [
-        {
-          prop: 'label',
-          is: 'content',
-          line: 'The name the block carries for a screen reader and for a walk; none leaves it unnamed.',
-        },
-        { prop: 'children', is: 'content', line: 'What the panel holds.' },
-      ],
+      takes: [{ prop: 'children', is: 'content', line: 'What the panel holds.' }],
       decides: [
         { what: 'Its edge.', from: [{ table: 'ROLES', key: 'border' }] },
         { what: 'Its padding.', from: [{ table: 'SPACING', key: 'md' }] },
@@ -1984,11 +1977,8 @@ export const GUIDELINE: {
           from: [{ table: 'SPACING', key: 'md' }],
         },
       ],
-      fixes: ['Its name: given a label, the block is named by it.'],
-      states: [
-        { name: 'No title', line: 'What the panel holds, with no heading.' },
-        { name: 'Named', line: 'A block with no title that carries a name of its own.' },
-      ],
+      fixes: ['Its shape: one framed block, what it holds stacked in one column.'],
+      states: [{ name: 'No title', line: 'What the panel holds, with no heading.' }],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/Panel.test.tsx' },
       followed: { item: 651 },
@@ -3624,11 +3614,6 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That it is a phone title row’s main act: the bare icon in the brand’s colour, never filled.',
         },
-        {
-          prop: 'expanded',
-          is: 'meaning',
-          line: 'That a press opens a part in place, and whether it is open now, which a reader of the screen is told.',
-        },
         { prop: 'disabled', is: 'meaning', line: 'That the act is held: drawn, and no press.' },
         {
           prop: 'busy',
@@ -3647,7 +3632,6 @@ export const GUIDELINE: {
         { name: 'A call', line: 'A framed icon that follows a `tel:` address.' },
         { name: 'A held act', line: 'A framed icon drawn dimmed, which no press acts on.' },
         { name: 'A busy act', line: 'A bare icon replaced by a spinner while the act is at work.' },
-        { name: 'An open act', line: 'A bare icon that says the part it opens is open.' },
         { name: 'A main act', line: 'A filled icon: the record’s main act.' },
         {
           name: 'A title row’s add',
@@ -3971,11 +3955,6 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That the word stands at the start of its row and the switch at the far end, the whole width.',
         },
-        {
-          prop: 'named',
-          is: 'meaning',
-          line: 'That the word is for a reader of the screen only, the title above saying it.',
-        },
       ],
       decides: [],
       fixes: [
@@ -3988,7 +3967,6 @@ export const GUIDELINE: {
           name: 'At the row’s end',
           line: 'The word at the start, the switch at the far end of the row.',
         },
-        { name: 'Named only', line: 'The switch alone, named for a reader of the screen.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/SettingSwitch.test.tsx' },
@@ -5741,14 +5719,9 @@ export const GUIDELINE: {
           line: 'The record’s edit: whether it is on, the words that start and stop it and what each press does; none draws none.',
         },
         {
-          prop: 'menu',
-          is: 'content',
-          line: 'The “⋯” menu: its name and its acts; none, or no act, draws none.',
-        },
-        {
           prop: 'keepPlace',
           is: 'meaning',
-          line: 'That the record is being edited: the acts and the menu keep their place unseen and unpressable, so “stop” stands where the edit stood.',
+          line: 'That the record is being edited: the acts keep their place unseen and unpressable, so “stop” stands where the edit stood.',
         },
       ],
       decides: [
@@ -5756,14 +5729,14 @@ export const GUIDELINE: {
         { what: 'The icons’ size.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
       ],
       fixes: [
-        'The order: the acts as listed, then the edit, then the menu, on one line that does not wrap.',
+        'The order: the acts as listed, then the edit, on one line that does not wrap.',
         'The edit is the main act with its pencil, or a quiet “stop” while editing.',
         'A `tight` act is a framed button with words from 1200, and below it the same act as a framed icon named by them.',
       ],
       states: [
         {
           name: 'A person’s acts',
-          line: 'Two tight acts, the edit, then the menu of the invitation and the email’s change.',
+          line: 'Two tight acts, then the edit.',
         },
         {
           name: 'Editing',

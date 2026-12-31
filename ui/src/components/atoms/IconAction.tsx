@@ -18,7 +18,6 @@ export function IconAction({
   accent,
   danger,
   describedBy,
-  expanded,
   disabled,
   busy,
 }: {
@@ -33,7 +32,6 @@ export function IconAction({
   /** An act that takes away: drawn red. */
   danger?: boolean;
   describedBy?: string;
-  expanded?: boolean;
   disabled?: boolean;
   busy?: boolean;
 }) {
@@ -47,7 +45,6 @@ export function IconAction({
     size: phone ? PRESS : 'input-sm',
     'aria-label': label,
     'aria-describedby': describedBy,
-    'aria-expanded': expanded,
     disabled,
     loading: busy,
     c: danger ? TONES.danger : accent && !main ? 'var(--credo-brand-text)' : undefined,

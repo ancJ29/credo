@@ -2435,9 +2435,9 @@ export const ENTRIES: Entry[] = [
     name: 'IconAction',
     kind: 'Buttons',
     description:
-      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. One that opens a part in place says whether it is open (`expanded`); it may be held (`disabled`) or busy (`busy`, a spinner in place of the icon). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
+      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. It may be held (`disabled`) or busy (`busy`, a spinner in place of the icon). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
     props:
-      'label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · /** An act that takes away: drawn red. */ · danger?: boolean · describedBy?: string · expanded?: boolean · disabled?: boolean · busy?: boolean',
+      'label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · /** An act that takes away: drawn red. */ · danger?: boolean · describedBy?: string · disabled?: boolean · busy?: boolean',
     useWhen: [
       'A row’s quick act, where the icon says it and the table has no room for words: the QR code, the password, a call.',
     ],
@@ -2553,9 +2553,8 @@ export const ENTRIES: Entry[] = [
     name: 'SettingSwitch',
     kind: 'Forms',
     description:
-      'A switch for a setting or a choice, with its word beside it: after the switch, or, given `start`, before it with the switch at the far end of the row, the whole width and a press high. Given `named`, the word is for a reader of the screen only, the title above it saying it. It never keeps its own state: it shows what it is given and says the new state.',
-    props:
-      'label: string · checked: boolean · onChange: (on: boolean) => void · start?: boolean · named?: boolean',
+      'A switch for a setting or a choice, with its word beside it: after the switch, or, given `start`, before it with the switch at the far end of the row, the whole width and a press high. It never keeps its own state: it shows what it is given and says the new state.',
+    props: 'label: string · checked: boolean · onChange: (on: boolean) => void · start?: boolean',
     useWhen: [
       'A setting or a choice that is on or off and is saved with its page: the prices switch, a filter’s switch, a form’s “walk-in customer”.',
     ],
@@ -3318,8 +3317,8 @@ export const ENTRIES: Entry[] = [
     name: 'Panel',
     kind: 'Cards',
     description:
-      'A framed block: what it holds, at the edge, padding and gap the design system decides; given a label, the block carries it as its name.',
-    props: 'label?: string · children: ReactNode',
+      'A framed block: what it holds, at the edge, padding and gap the design system decides.',
+    props: 'children: ReactNode',
     useWhen: ['A page frames a few lines or fields.'],
     dontUseWhen: [
       'A block with a section title and its icon: that is SectionCard’s.',
@@ -3569,9 +3568,8 @@ export const ENTRIES: Entry[] = [
     name: 'RecordActs',
     kind: 'Buttons',
     description:
-      'A record\'s acts in the head from 768, one row: each act of the list (the ones that are not `only` a phone\'s) as a framed button with its icon and words, a `tight` one as `TightAct` is; then the edit, the main act, or "stop" in a quiet button while editing; then the "⋯" menu, where it holds acts. Given `keepPlace` (a record being edited), the acts and the menu keep their place unseen and unpressable, so "stop" stands in the acts\' row where the edit stood.',
-    props:
-      'acts: QuickAct[] · edit?: EditAct · menu?: { label: string · acts: MenuAct[] } · keepPlace?: boolean',
+      'A record\'s acts in the head from 768, one row: each act of the list (the ones that are not `only` a phone\'s) as a framed button with its icon and words, a `tight` one as `TightAct` is; then the edit, the main act, or "stop" in a quiet button while editing. Given `keepPlace` (a record being edited), the acts keep their place unseen and unpressable, so "stop" stands in the acts\' row where the edit stood.',
+    props: 'acts: QuickAct[] · edit?: EditAct · keepPlace?: boolean',
     useWhen: ['A record’s page lists its acts in its head, from 768, beside the title.'],
     dontUseWhen: [
       'A phone’s acts: that is QuickActs’, drawn from the same list.',
