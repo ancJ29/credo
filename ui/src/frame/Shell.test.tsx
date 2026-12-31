@@ -1029,3 +1029,44 @@ describe('a page with a foot of its own', () => {
     expect(bars()).toBe(2);
   });
 });
+
+describe('the company’s bar on a phone', () => {
+  const at = (path: string) =>
+    draw(
+      <Shell brand={brand} user="root" languages={['en']} onLanguage={vi.fn()} onSignOut={vi.fn()}>
+        <p>the page</p>
+      </Shell>,
+      'en',
+      path,
+    );
+  /** The header as drawn, and the height the frame tells a page's sticky head. */
+  const held = () => ({
+    header: document.querySelector('header') !== null,
+    height: /--app-shell-header-height:\s*([^;]+);/.exec(
+      [...document.querySelectorAll('style')].map((style) => style.textContent).join(''),
+    )?.[1],
+  });
+
+  it('stands on the menu’s own pages, `/` and More, and takes no height anywhere else, the bottom bar staying', () => {
+    atWidth('phone');
+    for (const path of ['/', '/more', ...PAGES.map((page) => page.path)]) {
+      const { unmount } = at(path);
+      expect(held().header, path).toBe(true);
+      expect(held().height, path).toContain('3.5rem');
+      unmount();
+    }
+    for (const path of ['/orders/new', '/customers/1', '/settings/orders', '/me', '/password']) {
+      const { unmount } = at(path);
+      expect(held().header, path).toBe(false);
+      expect(held().height, path).toContain('0rem');
+      expect(screen.getAllByRole('navigation', { name: words.nav.menu }), path).toHaveLength(2);
+      unmount();
+    }
+  });
+
+  it('is on every page from a tablet’s width', () => {
+    atWidth('rows');
+    at('/orders/new');
+    expect(held().header).toBe(true);
+  });
+});

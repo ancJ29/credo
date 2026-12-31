@@ -53,6 +53,8 @@ type Props = {
   icon?: ReactNode;
   /** In a window, which focuses its first box by itself: the list then opens at a press or a letter alone. */
   inWindow?: boolean;
+  /** A phone's sheet alone: the ids that stand first in it (`PickSheet`); none draws it as before. */
+  recent?: (() => readonly string[]) | undefined;
 };
 
 /** The box from 768: typed in, its list under it. */
@@ -200,6 +202,7 @@ function PressedPicker({
   onText,
   text,
   icon,
+  recent,
 }: Props) {
   const { t } = useTranslation();
   const sheet = useSheetBox();
@@ -251,6 +254,7 @@ function PressedPicker({
           chosen={value}
           seed={chosen ? '' : held}
           none={noMatch}
+          recent={recent}
           onClose={sheet.close}
           onPick={(id) => {
             sheet.close();

@@ -23,6 +23,17 @@
   color: var(--credo-text-muted);
 }
 
+/* The heading over the rows that stand first, and the line that ends them once the others are drawn. */
+.recent {
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md) 0;
+  color: var(--credo-text-muted);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.rest {
+  border-top: var(--credo-px-1) solid var(--credo-border);
+}
+
 .more {
   display: flex;
   justify-content: center;

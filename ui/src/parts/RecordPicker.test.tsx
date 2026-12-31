@@ -99,6 +99,28 @@ describe('a picker pressed on a phone', () => {
     await user.click(screen.getByRole('button', { name: /Sản phẩm/ }));
     expect(await sheetOf('Sản phẩm')).toBeTruthy();
   });
+
+  it('opens its sheet on the records that stand first, where it is given them', async () => {
+    atWidth('phone');
+    const onChange = vi.fn();
+    draw(
+      <RecordPicker
+        label="Sản phẩm"
+        placeholder="Chọn"
+        records={RECORDS}
+        value=""
+        onChange={onChange}
+        noMatch="Không có"
+        recent={() => ['id-30']}
+      />,
+      'vi',
+    );
+    await user.click(screen.getByRole('button', { name: /Sản phẩm/ }));
+    const sheet = await sheetOf('Sản phẩm');
+    expect(sheet.getAllByRole('radio')).toHaveLength(1);
+    await user.click(sheet.getByRole('radio', { name: /VT-031/ }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('id-30');
+  });
 });
 
 describe('where a picker draws its list', () => {

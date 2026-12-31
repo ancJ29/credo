@@ -1997,6 +1997,7 @@ export const vi: Dictionary = {
     address: 'Địa chỉ: {{address}}',
     details: 'Chi tiết đơn hàng',
     chooseCustomer: 'Tên hoặc số điện thoại',
+    recent: 'Gần đây',
     lines: 'Sản phẩm',
     product: 'Sản phẩm',
     chooseProduct: 'Tên sản phẩm',
