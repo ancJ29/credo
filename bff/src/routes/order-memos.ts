@@ -16,7 +16,7 @@ import { HttpError, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
 import { actorOf } from '../records/actor';
 import { listOf } from '../records/filed';
-import { readSettings } from '../records/settings';
+import { readTicked } from '../records/config';
 import { change, mustFind } from '../records/whole';
 import { type Deps, filedIdOf, paramsOf } from './request';
 
@@ -62,12 +62,11 @@ export function registerOrderMemoRoutes(app: FastifyInstance, { now }: Pick<Deps
       const id = filedIdOf(request, 'orders');
       const by = await actorOf(request);
       const at = now();
-      // Off unless ticked, so no record of settings is off too.
-      const config = (await readSettings(request.storage))?.part('config')?.record;
+      const keeps = await readTicked(request.storage, keepsMemos);
       const written = (memos: OrderMemo[]) => memos.some((one) => one.id === body.id);
       const next = (memos: OrderMemo[]) => {
         if (written(memos)) return undefined;
-        if (!config || !keepsMemos(config)) {
+        if (!keeps) {
           throw new HttpError(400, 'Bad request', { details: MEMOS_OFF });
         }
         if (memos.length >= MEMOS_MAX) {

@@ -1431,6 +1431,21 @@ export function createFakeApi({
       : { changed: true as const, version, data: structuredClone(WITHHELD_DATA) };
   }
 
+  /** The acts whose answer is an order alone, and those on a note that answer its order beside it. */
+  const ORDER_ACTS = ['receiveOrderBack', 'recordPayment', 'cancelPayment'];
+  const NOTE_ACTS = ['deliver', 'failDelivery', 'cancelDelivery', 'moveDeliveryStatus'];
+  /** An act's answer holds its order only for who is sent orders (`copySentTo`), as the BFF's does. */
+  const orderByRight = <T>(name: string, answered: T): T => {
+    if (!ORDER_ACTS.includes(name) && !NOTE_ACTS.includes(name)) return answered;
+    const handle = device.authId();
+    const done = answered as { kind: string; doc: object };
+    if (done.kind !== 'done' || !handle || copySentTo('orders', signedInUser(handle))) {
+      return answered;
+    }
+    if (ORDER_ACTS.includes(name)) return { ...done, doc: null } as T;
+    return { ...done, doc: { ...done.doc, order: null } } as T;
+  };
+
   /** Runs `answer`, unless the cue names `call` and has not fired: then its status instead, as
    * the real call's own answer for it, or as the error every other call raises. What it answers
    * is what the BFF sends the person: the money their sight does not hold, and a person's personal items
@@ -1456,7 +1471,7 @@ export function createFakeApi({
       // The fake's BFF answered, in its own error shape.
       throw new ApiError(status, true);
     }
-    return asSentNow(await answer());
+    return orderByRight(name, asSentNow(await answer()));
   }
 
   /** A copy of a list that holds money, as the BFF sends it: asked for by the tag the device's version names where

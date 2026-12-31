@@ -489,3 +489,48 @@ describe('What a payment leaves a driver to collect', () => {
     expect(await d.w.storedOrder(order.record.id)).not.toHaveProperty('payments');
   });
 });
+
+describe('An act on an order by somebody who may not see orders', () => {
+  it('records and cancels their payment and answers no order, not even in a conflict', async () => {
+    const { w, pay } = await cashTenant();
+    const sent = await w.confirmed(await w.made());
+    const { id } = sent.record;
+    const till = await w.t.staff('TILL', { own: { 'payments.canEdit': true } });
+
+    const paid = await pay(sent, {}, till.call);
+
+    expect(paid.statusCode).toBe(200);
+    expect(paid.json()).toBeNull();
+    const [payment] = (await w.storedOrder(id)).payments!;
+    const cancelled = await till.call.send('POST', orderRoutes.paymentCancel(id, payment.id), {});
+    expect(cancelled.statusCode).toBe(200);
+    expect(cancelled.json()).toBeNull();
+    expect((await w.storedOrder(id)).payments?.[0]).toHaveProperty('cancelled');
+    const draft = await w.made();
+    const refused = await pay(draft, {}, till.call);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ current: null });
+    // a refusal that holds no record stays what it was
+    expect((await pay(sent, { amount: 1_000_000_000 }, till.call)).statusCode).toBe(400);
+  });
+
+  it('receives goods back and answers no order, not even in a conflict', async () => {
+    const { w } = await cashTenant();
+    const sent = await w.confirmed(await w.made());
+    const { id } = sent.record;
+    const counter = await w.t.staff('COUNT', { own: { 'products.canEdit': true } });
+    const receive = (version: string) =>
+      counter.call.send('POST', orderRoutes.receivedBack(id), { version });
+    const nothing = await receive(sent.v);
+    expect(nothing.statusCode).toBe(409);
+    expect(nothing.json()).toMatchObject({ current: null });
+    await w.alterOrder(id, { returning: true });
+    const { v } = await w.read(DAY, id);
+
+    const received = await receive(v);
+
+    expect(received.statusCode).toBe(200);
+    expect(received.json()).toBeNull();
+    expect(await w.storedOrder(id)).not.toHaveProperty('returning');
+  });
+});

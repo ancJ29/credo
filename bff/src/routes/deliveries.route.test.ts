@@ -85,10 +85,15 @@ function flaky() {
 }
 
 /** A tenant with its office, two drivers who may sign in and deliver, and the calls a delivery makes. */
-async function deliveryTenant(options: Parameters<typeof ordersTenant>[1] = {}) {
+async function deliveryTenant(
+  options: Parameters<typeof ordersTenant>[1] = {},
+  /** What the drivers hold beside delivering. */
+  more: Record<string, boolean> = {},
+) {
   const w = await ordersTenant(cs, options);
-  const tung = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
-  const nam = await w.t.staff('DRV-T', { department: { 'deliveries.canDeliver': true } });
+  const rights = { 'deliveries.canDeliver': true, ...more };
+  const tung = await w.t.staff('DRV-S', { department: rights });
+  const nam = await w.t.staff('DRV-T', { department: rights });
   /** An order confirmed to a driver, and its request as the office reads it (a driver is sent no price of its lines). */
   const sentTo = async (driver = tung, over: object = {}) => {
     const sent = await w.confirmed(await w.made(over), driver);
@@ -198,7 +203,7 @@ describe('A day’s copy', () => {
 
 describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
   it('Asking the photo’s address writes its record, then Delivered marks the request delivered with deliveredAt, then the order fulfilled; the office reads both, and an address for the photo', async () => {
-    const d = await deliveryTenant();
+    const d = await deliveryTenant({}, { 'orders.canView': true });
 
     const done = await d.delivered();
 
@@ -602,7 +607,7 @@ describe('Moves inside a stage, under the second config', () => {
 
   /** A delivery waiting on its driver, under the second config. */
   async function moving(logged: ActivityEntry[] = []) {
-    const d = await deliveryTenant({ activity: logTo(logged) });
+    const d = await deliveryTenant({ activity: logTo(logged) }, { 'orders.canView': true });
     await putPart(d.w.t.client, d.w.t.id, 'line', DEMO_OWN_LINE);
     return { d, todo: await d.sentTo() };
   }
@@ -1438,7 +1443,7 @@ describe('A delivery’s photo is filed with its own record', () => {
     expect(await takenOf(now - 1000)).toBe(now - 1000);
   });
 
-  it('keeps the photo’s id on a retry of the same day, and files a new photo under the new day on another, the earlier object left unreferenced', async () => {
+  it('keeps the photo’s id and name on a retry, on another day too, and files a new photo under the day it is first asked', async () => {
     const d = await deliveryTenant();
     const id = (await d.sentTo()).request.record.id;
     const t0 = d.w.t.time.now();
@@ -1456,15 +1461,31 @@ describe('A delivery’s photo is filed with its own record', () => {
     const next = await recordOf(d, id);
     expect(next.id).not.toBe(first.id);
     expect(next.key).toContain('/2026-10-29/');
-    // the same id on the new day overwrites that photo in its place, filed under the new day
+    // the same id on the new day overwrites that photo in its place, under the name it was first filed by
     await d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId });
     expect((await recordOf(d, id)).id).toBe(next.id);
     const link = await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id));
     const entries = (link?.data as { photos: { name: string; photo: string }[] }).photos;
     expect(entries.map(({ photo }) => photo)).toEqual([photoId, next.id]);
-    expect(entries[0].name).toContain('/2026-10-29/');
-    // the first record stays, unreferenced
-    expect(await d.w.t.client.getRecord(d.w.t.keys.photo(first.id))).not.toBeNull();
+    expect(entries[0].name).toBe(first.key);
+    expect(entries[0].name).not.toContain('/2026-10-29/');
+  });
+
+  it('keeps the name of a photo that arrived, asked again the next day, so that it stays shown while it is sent again', async () => {
+    const d = await deliveryTenant();
+    const id = (await d.sentTo()).request.record.id;
+    const photoId = newId();
+    const ask = () => d.ask(d.tung, id, { ...PHOTO_ASK, id: photoId, confirm: true });
+    await ask();
+    await d.tung.call.send('POST', deliveryRoutes.photoSent(id), { id: photoId });
+    const first = await objectOf(d, id);
+
+    d.w.t.time.advance(DAY_MS);
+    expect((await ask()).statusCode).toBe(200);
+
+    expect(await objectOf(d, id)).toBe(first);
+    const stored = await d.w.t.client.getRecord(d.w.t.keys.photo(photoId));
+    expect(stored?.data).toMatchObject({ key: first });
   });
 
   it('files by the day in Vietnam: a photo sent at 01:00 there is that day’s, though it is the day before in UTC', async () => {

@@ -568,6 +568,8 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /photo-address (POST)',
         '│       ├── /photo-sent (POST)',
         '│       ├── /photos (GET, HEAD)',
+        '│       ├── /memos (POST)',
+        '│       │   └── /:memoId (DELETE)',
         '│       └── /history (GET, HEAD)',
         '├── /api/sign-up (POST)',
         '├── /api/staff-setup (GET, HEAD, PUT)',

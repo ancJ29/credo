@@ -1,6 +1,4 @@
 import {
-  ATTEMPTS,
-  CStorageError,
   type Order,
   PHOTO_ARRIVED,
   PHOTO_RECORD_KIND,
@@ -14,7 +12,7 @@ import {
 } from '@credo/shared';
 import { HttpError } from '../errors';
 import type { Actor } from './actor';
-import { parsed, type TenantStorage } from './records';
+import { type Change, parsed, rewrite, type TenantStorage } from './records';
 
 /** A photo's record as it stands, with its tag; none where no address was ever asked under the id. A record of anything
  * but `orderId` is a 404: one order's photo is never another's. */
@@ -54,56 +52,50 @@ export async function filePhoto(
   mayFile: () => void,
 ) {
   const { orderId, id, env, code, day, type, bytes, by, receivedAt } = filing;
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const { tag, record } = await photoOf(storage, orderId, id);
-    if (record && !record.pending) {
-      throw new HttpError(409, 'Conflict', { details: PHOTO_ARRIVED });
-    }
-    mayFile();
-    const key = record?.key ?? photoObjectKey({ env, code, kind: 'order', day, id, type });
-    const next: PhotoRecord = {
-      id,
-      kind: 'order',
-      of: { kind: 'orders', id: orderId },
-      key,
-      type,
-      bytes,
-      by,
-      takenAt: receivedAt,
-      receivedAt,
-      pending: true,
-    };
-    const put = await storage.putRecords([
-      {
-        key: recordKeys.tenant(storage.tenantId).photo(id),
-        data: stamped(PHOTO_RECORD_KIND, next),
-        ifTag: tag,
-      },
-    ]);
-    if (put !== 'moved') return key;
-  }
-  throw new CStorageError(412, 'the photo record moved on each of its tries');
+  return rewrite(
+    storage,
+    recordKeys.tenant(storage.tenantId).photo(id),
+    () => photoOf(storage, orderId, id),
+    ({ record }): Change<string> => {
+      if (record && !record.pending) {
+        throw new HttpError(409, 'Conflict', { details: PHOTO_ARRIVED });
+      }
+      mayFile();
+      const key = record?.key ?? photoObjectKey({ env, code, kind: 'order', day, id, type });
+      const next: PhotoRecord = {
+        id,
+        kind: 'order',
+        of: { kind: 'orders', id: orderId },
+        key,
+        type,
+        bytes,
+        by,
+        takenAt: receivedAt,
+        receivedAt,
+        pending: true,
+      };
+      return { next: stamped(PHOTO_RECORD_KIND, next), answer: key };
+    },
+    'the photo record moved on each of its tries',
+  );
 }
 
 /** Marks an asked photo's picture as arrived; said again, nothing is written. One nobody asked for is a 400. */
 export async function markArrived(storage: TenantStorage, orderId: string, id: string) {
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const { tag, record } = await photoOf(storage, orderId, id);
-    if (!record) {
-      throw new HttpError(400, 'Bad request', { details: 'photo: no address was asked for' });
-    }
-    if (!record.pending) return;
-    const { pending: _was, ...arrived } = record;
-    const put = await storage.putRecords([
-      {
-        key: recordKeys.tenant(storage.tenantId).photo(id),
-        data: stamped(PHOTO_RECORD_KIND, arrived),
-        ifTag: tag,
-      },
-    ]);
-    if (put !== 'moved') return;
-  }
-  throw new CStorageError(412, 'the photo record moved on each of its tries');
+  await rewrite(
+    storage,
+    recordKeys.tenant(storage.tenantId).photo(id),
+    () => photoOf(storage, orderId, id),
+    ({ record }): Change<null> => {
+      if (!record) {
+        throw new HttpError(400, 'Bad request', { details: 'photo: no address was asked for' });
+      }
+      if (!record.pending) return { answer: null };
+      const { pending: _was, ...arrived } = record;
+      return { next: stamped(PHOTO_RECORD_KIND, arrived), answer: null };
+    },
+    'the photo record moved on each of its tries',
+  );
 }
 
 /** Those of `ids` that arrived and are photos of this order, each with its object's key, in the order named. */

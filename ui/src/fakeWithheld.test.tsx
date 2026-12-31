@@ -6,6 +6,7 @@ import { docsIn } from '../tests/lists';
 import { personOf } from '../tests/staff';
 import { ApiError } from './api';
 import { createFakeApi } from './fake';
+import { newId } from './ids';
 
 const handleOf = (code: string) =>
   `fake.session.${DEMO_EMPLOYEES.find((one) => one.code === code)!.id}`;
@@ -273,5 +274,52 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
 
     as(office);
     expect((await personOf(api, target.id)).employee.personal).toEqual(stored);
+  });
+});
+
+describe('the fake Api answers an order only to who is sent orders, as the back end does', () => {
+  it('a driver’s report of a delivery is answered with no order, and the office’s act with it', async () => {
+    const { api, as } = shop();
+    const waiting = async () =>
+      (await dayOf(api, DEMO_TODAY)).records.filter(({ record }) => record.state === 'waiting');
+    const [note] = await waiting();
+    as(`fake.session.${note.record.driver.id}`);
+
+    const failed = await api.failDelivery(note.record.id, { version: note.v, reason: 'closed' });
+
+    expect(failed).toMatchObject({ kind: 'done', doc: { order: null } });
+    as(office);
+    const [other] = await waiting();
+    const gone = await api.cancelDelivery(other.record.id, { version: other.v });
+    expect(gone.kind === 'done' && gone.doc.order).toBeTruthy();
+  });
+});
+
+describe('the fake Api answers a payment with no order to who may not see orders, as the back end does', () => {
+  it('records it all the same', async () => {
+    const { api, as } = shop('fake.session');
+    const till = driver.replace('fake.session.', '');
+    const { version, employee } = await personOf(api, till);
+    await api.saveEmployee(till, {
+      version,
+      name: employee.name,
+      extra: employee.extra,
+      permissions: { 'payments.canEdit': true, 'orders.canView': false },
+    });
+    const copy = await api.ordersCopy(DEMO_TODAY, '');
+    const order = (copy.changed ? copy.data.records : []).find(
+      ({ record }) =>
+        record.state === 'confirmed' && record.total !== undefined && !record.payments,
+    )!.record;
+    as(driver);
+
+    const paid = await api.recordPayment(order.id, {
+      id: newId(),
+      amount: 1,
+      day: DEMO_TODAY,
+      method: 'cash',
+    });
+
+    expect(paid).toEqual({ kind: 'done', doc: null });
   });
 });
