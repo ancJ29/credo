@@ -8,7 +8,7 @@ import {
 import { DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { changeRequests, holdRequests } from '../../../tests/deliveries';
 import { changeOrders, holdOrders } from '../../../tests/orders';
 import { type Api, ApiError } from '../../api';
@@ -286,14 +286,16 @@ describe('the driver’s home', () => {
 
   it('a next note whose customer has no phone and no address says so, and whoever may change customers adds them from the home', async () => {
     atWidth('phone');
+    // the person's rights in the data too, so that the server sends them the customers
+    const tung = person(TUNG);
+    const held = tung.permissions;
+    onTestFinished(() => {
+      tung.permissions = held;
+    });
+    tung.permissions = { ...held, 'customers.canView': true, 'customers.canEdit': true };
     openApp('/home', {
       as: TUNG,
       override: (spied, original) => {
-        spied.me.mockImplementation(async () => {
-          const { user } = await original.me();
-          const rights = { 'customers.canView': true, 'customers.canEdit': true };
-          return { user: { ...user, permissions: { ...user.permissions, ...rights } } };
-        });
         notesOf((note) => ({ ...note, customer: { ...note.customer, extra: {} } }))(
           spied,
           original,

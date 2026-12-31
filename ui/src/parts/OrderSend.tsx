@@ -199,8 +199,8 @@ export function useSendBoxes(
   const customerId = customer ? customerIdOf(customer) : null;
   const customers = useCopy('customers', page, {
     every: true,
-    // whoever may give is offered the customer's saved addresses: a list of records is read by everybody of its company, and
-    // the right to see customers is the right to their page
+    // whoever may give is offered the customer's saved addresses: the list is sent to who sees or changes orders too
+    // (`COPY_RIGHTS`), and the right to see customers is the right to their page
     enabled: customerId !== null,
   });
   const { i18n } = useTranslation();

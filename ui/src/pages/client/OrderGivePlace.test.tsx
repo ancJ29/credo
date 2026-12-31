@@ -197,6 +197,38 @@ describe('the give window’s address', () => {
     ).toBeTruthy();
   });
 
+  it('leads with the customer’s usual address for a person who only sees orders and is named to give them', async () => {
+    // the department gives the right to change orders too, so it is taken off the person
+    office.permissions = { ...rights, 'customers.canView': false, 'orders.canEdit': false };
+    atWidth('wide');
+    const known = knowing(OWN, [{ id: newId(), address: SECOND }], '', 'confirmed');
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      plain: true,
+      override: (spied, original, device) => {
+        known(spied, original);
+        void byRoot(device, () =>
+          original.savePresses({
+            presses: { 'request/waiting': { departments: [], people: [office.id], without: [] } },
+            version: null,
+          }),
+        );
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    expect(
+      await dialog.findByRole('radio', { name: (name) => name.startsWith(SECOND) }),
+    ).toBeTruthy();
+    expect(
+      dialog
+        .getByRole('radio', { name: (name) => name.startsWith(OWN) })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
   it('with none known, the boxes are there at once, and what is typed goes with the give', async () => {
     const { drawn, dialog } = await opened(knowing('', []));
 
