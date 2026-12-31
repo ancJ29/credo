@@ -5365,6 +5365,11 @@ export const GUIDELINE: {
           line: 'The page’s title; none draws no heading (a record’s row starts with its way back).',
         },
         {
+          prop: 'heading',
+          is: 'content',
+          line: 'What the heading draws in place of the title’s words; the row still needs its title.',
+        },
+        {
           prop: 'whole',
           is: 'content',
           line: 'A piece of the title never broken across two lines (a record’s number); none leaves the title as it is.',

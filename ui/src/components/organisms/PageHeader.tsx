@@ -164,6 +164,7 @@ export function PageHeader({
         )}
         <PageHeader
           title={title}
+          heading={drawnTitle}
           status={status === 'active' || status === 'inactive' ? undefined : status}
           statusWord={statusWord}
           statusColour={statusColour}
@@ -188,6 +189,7 @@ export function PageHeader({
               : phoneBack
           }
           title={title}
+          heading={drawnTitle}
           level={level}
           acts={phoneAct}
         />
@@ -212,6 +214,7 @@ export function PageHeader({
         <BackLink {...back} />
         <PageHeader
           title={title}
+          heading={drawnTitle}
           lead={lead}
           actions={actions}
           status={status}
