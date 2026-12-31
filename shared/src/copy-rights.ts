@@ -12,13 +12,15 @@ type WholeCopy = Exclude<CopyKind, 'staff' | 'list-fields'>;
  * page asks. The customers go to who sees them, and to who sees or changes orders: an order's form, its give window and
  * a note's pin read the list. A day's orders go to who sees orders. A day's deliveries go whole to who sees delivery
  * notes, and to who sees orders, since an order's page and list say from the note where it stands; anybody else is sent
- * the notes they carry.
+ * the notes they carry. A day's closed days, which hold each driver's cash, go by the notes' rule: whole to the same,
+ * anybody else the one that names them as its driver.
  */
 export const COPY_RIGHTS: Readonly<Partial<Record<WholeCopy, readonly PermissionId[]>>> = {
   stock: ['products.canView'],
   customers: ['customers.canView', 'orders.canView', 'orders.canEdit'],
   orders: ['orders.canView'],
   deliveries: ['deliveries.canView', 'orders.canView'],
+  'closed-days': ['deliveries.canView', 'orders.canView'],
 };
 
 /** What decides it: the root, and the rights a person holds. */
@@ -42,29 +44,35 @@ export const withheldVersion = (version: string) =>
 /** What a copy not sent to a person holds instead: a list with no record. */
 export const WITHHELD_DATA: { records: never[] } = { records: [] };
 
-/** Whether a person not sent a copy whole is sent a part of it: of a day's deliveries, their own. Of any other, none. */
-export const sentInPart = (name: CopyName | CopyKind) =>
-  copyPartsOf(name as CopyName).kind === 'deliveries';
+/** Whether a person not sent a copy whole is sent a part of it: of a day's deliveries and of its closed days, their
+ * own. Of any other, none. */
+export const sentInPart = (name: CopyName | CopyKind) => {
+  const { kind } = copyPartsOf(name as CopyName);
+  return kind === 'deliveries' || kind === 'closed-days';
+};
 
-/** A list of delivery notes as far as its part asks of it. */
-type Notes = {
-  records: readonly { record: { driver: { id: string }; state: string } }[];
-  /** In a part alone: a note somebody else carries still waits, so the day may yet change. No name and no number. */
+/** A list kept by day of records that each name their driver, as far as its part asks of it. */
+type Driven = {
+  records: readonly { record: { driver: { id: string }; state?: string } }[];
+  /** In a part of the notes alone: a note somebody else carries still waits, so the day may yet change. No name and
+   * no number. */
   othersWait?: boolean;
 };
 
-/** What a person not sent a copy whole is sent in its place (`COPY_RIGHTS`). Of a day's deliveries, the notes they
- * carry, with no numbering, which counts the day's notes, and `othersWait` where somebody else's still waits: one may
- * be given to them, so their device asks about the day again. A part cut again is the same part. Of any other kind the
- * list read as empty. One rule for the back end, the fake and the device, which cuts a day it kept whole. */
+/** What a person not sent a copy whole is sent in its place (`COPY_RIGHTS`). Of a day's deliveries and of its closed
+ * days, the records that name them as the driver, and nothing else of the list: the notes' numbering counts the day's.
+ * Of the notes, `othersWait` too where somebody else's still waits: one may be given to them, so their device asks
+ * about the day again. A part cut again is the same part. Of any other kind the list read as empty. One rule for the
+ * back end, the fake and the device, which cuts a day it kept whole. */
 export function partSent<List>(
   name: CopyName | CopyKind,
   list: List,
   { person }: { person?: string | null },
 ): List {
   if (!sentInPart(name)) return WITHHELD_DATA as List;
-  const { records, othersWait } = list as Notes;
-  const theirs = ({ record }: Notes['records'][number]) => record.driver.id === person;
+  const { records, othersWait } = list as Driven;
+  const theirs = ({ record }: Driven['records'][number]) => record.driver.id === person;
+  // a closed day has no state: none of them waits
   const waits =
     othersWait === true || records.some((one) => !theirs(one) && one.record.state === 'waiting');
   return { records: records.filter(theirs), ...(waits ? { othersWait: true } : {}) } as List;

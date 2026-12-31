@@ -18,7 +18,6 @@ import {
   type StoredDeliveries,
   TOTAL_MAX,
   WRITES_PER_CALL,
-  withheldFrom,
 } from '@credo/shared';
 import { CStorageError, type CStorageClient } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
@@ -141,18 +140,20 @@ async function dayEnd(options: Parameters<typeof ordersTenant>[1] = {}) {
 }
 
 describe('the closed days', () => {
-  it('A delivery day’s closed days are their own copy, each as it was closed, the same for everybody of the company whatever they may do, and the day’s deliveries hold none', async () => {
+  it('A delivery day’s closed days are their own copy, each as it was closed, whole to who may see notes and a driver’s own to the driver, and the day’s deliveries hold none', async () => {
     const d = await dayEnd();
     await d.deliver(d.nam);
     const first = await d.closed(d.nam, 1);
     await d.deliver(d.tung);
     const closed = [first, await d.closed(d.tung, 2)];
 
-    // who delivers closes a day and is sent its sums; who may neither is sent none of them
-    for (const reader of [d.w.office, d.tung, d.nam, { call: d.w.t.rootCall }]) {
+    // a driver is sent the sums of their own day alone, and who carries none and may not see notes none
+    for (const reader of [d.w.office, { call: d.w.t.rootCall }]) {
       expect(await d.listed(reader.call)).toEqual(closed);
     }
-    expect(await d.listed(d.w.someone.call)).toEqual(withheldFrom(closed, 'none'));
+    expect(await d.listed(d.nam.call)).toEqual([closed[0]]);
+    expect(await d.listed(d.tung.call)).toEqual([closed[1]]);
+    expect(await d.listed(d.w.someone.call)).toEqual([]);
     expect(await d.requests()).toHaveLength(2);
     expect(Object.keys(await d.w.deliveriesOn(DAY))).toEqual(['numbering', 'records']);
     expect(closed.map(({ id }) => id)).toEqual([d.nam.employee.id, d.tung.employee.id]);

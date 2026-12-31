@@ -16,7 +16,7 @@ import {
   type UserView,
   stamped,
 } from '@credo/shared';
-import { DEMO_DELIVERIES, demoId } from '@credo/shared/demo';
+import { DEMO_DELIVERIES, DEMO_RECONCILIATIONS, demoId } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode } from 'react';
@@ -2064,5 +2064,51 @@ describe('a day of notes a person is sent only their own part of', () => {
     kv.held.set(first, 'not a copy');
     visit(kv, DRIVER);
     await waitFor(() => expect(storedData(kv)).toMatchObject([cut]));
+  });
+});
+
+describe('a day of closed days a driver kept whole', () => {
+  it('is cut to the driver’s own, in the browser’s store and as it is read, under the part’s version', async () => {
+    const DAY = '2026-12-14';
+    const me = demoId(5);
+    const closed = (id: string) => ({
+      v: id,
+      record: { ...DEMO_RECONCILIATIONS[0], id, driver: { ...DEMO_RECONCILIATIONS[0].driver, id } },
+    });
+    const kv = memory();
+    const answer: Awaited<ReturnType<Api['closedDaysCopy']>> = {
+      changed: true,
+      version: VERSION,
+      data: { records: [closed(me), closed(demoId(6))] },
+    };
+    const visit = (user: UserView | null) => {
+      const client = makeQueryClient();
+      const closedDaysCopy = vi.fn(() => Promise.resolve(answer));
+      const page = { api: { closedDaysCopy } } as unknown as PageProps;
+      const persisters = copyPersisters(kv, 'acme', 'handle.secret');
+      persistCopies(client, persisters);
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+      renderHook(() => usePersonalKept(persisters, user), { wrapper });
+      const open = () => renderHook(() => useCopy(dayCopy('closed-days', DAY), page), { wrapper });
+      return { open, closedDaysCopy };
+    };
+    const stored = () => [...kv.held].find(([key]) => key.endsWith(`/closed-days/${DAY}`))?.[1];
+    visit(null).open();
+    await waitFor(() => expect(stored()).toBeDefined());
+
+    const driver = visit({
+      name: 'Tung',
+      root: false,
+      person: me,
+      permissions: { 'deliveries.canDeliver': true },
+    });
+    await waitFor(() => expect(stored()).toContain(`${VERSION}.w`));
+    expect(stored()).not.toContain(demoId(6));
+    const page = driver.open();
+    await waitFor(() => expect(page.result.current.status).toBe('ready'));
+    expect(page.result.current.data?.records.map(({ record }) => record.id)).toEqual([me]);
+    expect(driver.closedDaysCopy).not.toHaveBeenCalled();
   });
 });

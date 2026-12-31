@@ -5809,7 +5809,9 @@ describe('the fake Api’s deliveries', () => {
       );
       expect(await closedOn(fake('', held), yesterday)).toEqual(
         withheldFrom(
-          DEMO_RECONCILIATIONS.filter((one) => one.day === yesterday),
+          DEMO_RECONCILIATIONS.filter(
+            (one) => one.day === yesterday && (whole || one.driver.id === user.person),
+          ),
           sight,
         ),
       );

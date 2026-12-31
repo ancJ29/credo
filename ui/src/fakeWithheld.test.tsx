@@ -1,5 +1,10 @@
 import { addDays, dayCopy, heldTagFor } from '@credo/shared';
-import { DEMO_EMPLOYEES, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
+import {
+  DEMO_EMPLOYEES,
+  DEMO_PRODUCTS,
+  DEMO_RECONCILIATIONS,
+  DEMO_TODAY,
+} from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { closedOn, dayOf } from '../tests/deliveries';
 import { docsIn } from '../tests/lists';
@@ -49,7 +54,10 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
     const sent = (await dayOf(api, DEMO_TODAY)).records;
     expect(sent.some(({ record }) => record.total !== undefined)).toBe(true);
     expect(sent.some(({ record }) => hasMoney(record.lines))).toBe(false);
-    expect((await closedOn(api, yesterday)).some((one) => one.toCollect !== undefined)).toBe(true);
+    const own = DEMO_RECONCILIATIONS.find(
+      (one) => handleOf('EMP-0005').endsWith(one.driver.id) && one.toCollect !== undefined,
+    )!;
+    expect((await closedOn(api, own.day)).map((one) => one.toCollect)).toEqual([own.toCollect]);
     expect(hasMoney(await docsIn(api, 'products'))).toBe(false);
     expect(await api.ordersCopy(DEMO_TODAY, '')).toMatchObject({ data: { records: [] } });
   });

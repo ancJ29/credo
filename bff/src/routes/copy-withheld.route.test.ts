@@ -1,4 +1,9 @@
 import {
+  closedDaysCopySchema,
+  closeRequestFor,
+  driverDay,
+  reconciliationRoutes,
+  storedClosedDaysSchema,
   COPIES_ROUTE,
   type CopiesReply,
   copyRoute,
@@ -14,7 +19,7 @@ import {
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { DAY, OFFICE_RIGHTS, ordersTenant } from '../../tests/orders';
+import { DAY, OFFICE_RIGHTS, ordersTenant, deliverWithPhoto } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
 
 let cs: RunningCStorage;
@@ -230,6 +235,64 @@ describe('A day’s notes are sent in part to who may see neither notes nor orde
       version: '',
       data: { records: [] },
     });
+  });
+});
+
+describe('A day’s closed days are sent in part to who may see neither notes nor orders', () => {
+  const name = dayCopy('closed-days', DAY);
+  const url = copyRoute(name);
+
+  /** Two drivers, each with a delivered note whose day the office has closed. */
+  async function tenant() {
+    const w = await ordersTenant(cs);
+    const mine = await w.t.staff('DRV-3', { department: DRIVER });
+    const theirs = await w.t.staff('DRV-4', { department: DRIVER });
+    for (const driver of [mine, theirs]) {
+      const sent = await w.confirmed(await w.made(), driver);
+      const note = await w.requestDoc(sent.record.request!.id);
+      const done = await deliverWithPhoto(driver.call, note.record.id, note.v);
+      expect(done.statusCode).toBe(200);
+      const notes = (await w.dueOn(DAY)).map((one) => one.record);
+      const figures = driverDay(notes, driver.employee.id);
+      const closed = await w.office.call.send(
+        'POST',
+        reconciliationRoutes.close(DAY, driver.employee.id),
+        closeRequestFor(figures, figures.toCollect),
+      );
+      expect(closed.statusCode).toBe(200);
+    }
+    const driversIn = (data: unknown) =>
+      storedClosedDaysSchema.parse(data).records.map(({ record }) => record.driver.id);
+    return { w, mine, theirs, driversIn };
+  }
+
+  it('a driver is sent their own closed day and no other driver’s sums, by the route and by the ask', async () => {
+    const d = await tenant();
+    const sent = closedDaysCopySchema.parse((await d.mine.call.get(url)).json());
+    if (!sent.changed) throw new Error('whole');
+    const { moved } = (
+      await d.mine.call.send('POST', COPIES_ROUTE, { held: { [name]: '' } })
+    ).json<CopiesReply>();
+    for (const data of [sent.data, moved[name]!.data]) {
+      expect(d.driversIn(data)).toEqual([d.mine.employee.id]);
+      expect(JSON.stringify(data)).not.toContain(d.theirs.employee.id);
+      expect(data).not.toHaveProperty('othersWait');
+    }
+    expect(sent.version).toMatch(/\.c\.w$/);
+    expect(moved[name]?.version).toBe(sent.version);
+  });
+
+  it('each right to see notes or orders, alone, is sent every driver’s', async () => {
+    const d = await tenant();
+    for (const [at, right] of ['deliveries.canView', 'orders.canView'].entries()) {
+      const seer = await d.w.t.staff(`SEER-${at}`, { department: { [right]: true } });
+      const sent = closedDaysCopySchema.parse((await seer.call.get(url)).json());
+      if (!sent.changed) throw new Error('whole');
+      expect(d.driversIn(sent.data).sort()).toEqual(
+        [d.mine.employee.id, d.theirs.employee.id].sort(),
+      );
+      expect(sent.version).not.toContain('w');
+    }
   });
 });
 

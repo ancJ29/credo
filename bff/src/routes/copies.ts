@@ -49,7 +49,7 @@ export function registerCopy<Data>(
 /** The copy of a list kept whole: the list as it is stored, at its record's tag; to a person it is not sent to
  * (`COPY_RIGHTS`: the stock's goes with the right to see products, the customers' with the right to see them or to
  * see or change orders, a day's orders with the right to see orders) the list read as empty, or, of a day's deliveries
- * (the right to see notes or orders), the notes the person carries (`partSent`), under a version that says so, so a right given or taken away brings the list at the next ask. A list that holds money
+ * and closed days (the right to see notes or orders), the person's own (`partSent`), under a version that says so, so a right given or taken away brings the list at the next ask. A list that holds money
  * (`priced`) is told, to a person who is not sent every price, by a version that names their sight, so
  * a right given or taken away brings the whole list at the next ask; its prices are taken off on the way out. */
 export function registerListCopy<R extends { id: string }>(

@@ -52,6 +52,7 @@ describe('Who each kind of copy is sent to', () => {
       customers: ['customers.canView', 'orders.canView', 'orders.canEdit'],
       orders: ['orders.canView'],
       deliveries: ['deliveries.canView', 'orders.canView'],
+      'closed-days': ['deliveries.canView', 'orders.canView'],
     });
     expect(copySentTo('stock', seeing)).toBe(true);
     expect(copySentTo('stock', root)).toBe(true);
@@ -99,6 +100,25 @@ describe('Who each kind of copy is sent to', () => {
     // a person with no record of their own holds none of them
     expect(partSent(name, waiting, {})).toEqual({ records: [], othersWait: true });
     expect(partSent('customers', waiting, me)).toEqual(WITHHELD_DATA);
+  });
+
+  it('sends each day of closed days whole to who holds the right to see notes or to see orders, and to anybody else the one that names them', () => {
+    const name = dayCopy('closed-days', '2026-12-22');
+    for (const right of ['deliveries.canView', 'orders.canView'] as const) {
+      expect(copySentTo(name, { root: false, permissions: { [right]: true } })).toBe(true);
+    }
+    for (const permissions of [
+      {},
+      { 'deliveries.canDeliver': true },
+      { 'deliveries.canEdit': true },
+    ]) {
+      expect(copySentTo(name, { root: false, permissions })).toBe(false);
+    }
+    expect(sentInPart(name)).toBe(true);
+    const closed = (driver: string) => ({ record: { driver: { id: driver } } });
+    expect(partSent(name, { records: [closed('me'), closed('you')] }, { person: 'me' })).toEqual({
+      records: [closed('me')],
+    });
   });
 
   it('marks the version of a copy read as empty, leaves a list no write has made, and the mark is a version the wire reads', () => {

@@ -3897,8 +3897,8 @@ export function createFakeApi({
 
     listFieldsCopy: (held) => call('listFieldsCopy', () => listFields.copy(held)),
 
-    /** A day's orders, sent to who may see orders, and its deliveries, whole to who may see notes or orders and in
-     * part to anybody else (`COPY_RIGHTS`). */
+    /** A day's orders, sent to who may see orders, and its deliveries and closed days, whole to who may see notes or
+     * orders and in part to anybody else (`COPY_RIGHTS`). */
     ordersCopy: (day, held) =>
       call('ordersCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
@@ -3933,7 +3933,9 @@ export function createFakeApi({
     closedDaysCopy: (day, held) =>
       call('closedDaysCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
-        return sentFor(held, (tag) => closedAt(day).copy(tag));
+        return sentByRight(dayCopy('closed-days', day), held, (mine) =>
+          sentFor(mine, (tag) => closedAt(day).copy(tag)),
+        );
       }),
 
     addCustomer: (request) =>
