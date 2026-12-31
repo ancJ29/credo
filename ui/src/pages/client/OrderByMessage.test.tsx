@@ -383,8 +383,36 @@ describe('a company that takes orders with no products', () => {
     await screen.findByRole('button', { name: words.orders.message });
     await menuAct(user, words.orders.correct).then((item) => user.click(item!));
     await screen.findByRole('button', { name: words.orders.correctSave });
-    await user.click(screen.getByRole('button', { name: words.orders.message }));
+    // closed, the fold says what it holds and takes no paste
+    const fold = screen.getByRole('button', { name: words.orders.message });
+    const counted = (word: string, count: number) => word.replace('{{count}}', String(count));
+    expect(screen.getByText(counted(words.orders.messageLines, 2))).toBeTruthy();
+    fireEvent.paste(window, { clipboardData: { files: [png()], items: [] } });
+    await user.click(fold);
     await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+    expect(squares()).toHaveLength(0);
+    // open, it takes one, and says so closed again
+    fireEvent.paste(window, { clipboardData: { files: [png()], items: [] } });
+    await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
+    await user.click(fold);
+    const one = counted(words.orders.photosCountOne, 1);
+    expect(screen.getByText(new RegExp(`, ${one}$`))).toBeTruthy();
+    await user.click(fold);
+    choosing([png('b')]);
+    await waitFor(() => expect(squares()).toHaveLength(2), SLOW);
+    await user.clear(theBox());
+    await user.type(theBox(), 'một');
+    await user.click(fold);
+    expect(
+      screen.getByText(
+        `${counted(words.orders.messageLinesOne, 1)}, ${counted(words.orders.photosCount, 2)}`,
+      ),
+    ).toBeTruthy();
+    await user.click(fold);
+    await user.click(screen.getByRole('button', { name: 'Bỏ ảnh 2' }));
+    await user.click(screen.getByRole('button', { name: 'Bỏ ảnh 1' }));
+    await user.clear(theBox());
+    await user.type(theBox(), `${TEXT}`.replace('\n', '{Enter}'));
     await user.type(theBox(), '!');
     await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
     await waitFor(() => expect(correct).toHaveBeenCalledTimes(2));
