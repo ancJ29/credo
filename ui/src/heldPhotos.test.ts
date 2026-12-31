@@ -64,6 +64,14 @@ describe('the photos held on the device', () => {
     expect(await hers.read('d1')).toEqual([photo('b')]);
   });
 
+  it('takes no photo, the driver’s or a customer’s, once the session held is another', async () => {
+    const kv = memory();
+    const gone = () => false;
+    await heldPhotos(kv, lan, () => NOW, gone).add('d1', photo('a'));
+    await expect(orderPhotos(kv, lan, () => NOW, gone).put('b', 'data:b')).resolves.toBe(false);
+    expect(kv.held.size).toBe(0);
+  });
+
   it('lets a photo go after seven days, when read and at the sweep', async () => {
     const kv = memory();
     await heldPhotos(kv, lan, () => NOW).add('d1', photo('old', NOW - HELD_MS));

@@ -93,8 +93,14 @@ async function keep(kv: KeyValue, key: string, photos: readonly Held[]) {
   else await kv.set(key, JSON.stringify(photos));
 }
 
-/** One person's photos not sent yet, kept on the device by the delivery's id. */
-export function heldPhotos(kv: KeyValue, scope: HeldScope, now: () => number = Date.now) {
+/** One person's photos not sent yet, kept on the device by the delivery's id. None is added once `alive` says the
+ * session held is another than the one the store was made for. */
+export function heldPhotos(
+  kv: KeyValue,
+  scope: HeldScope,
+  now: () => number = Date.now,
+  alive: () => boolean = () => true,
+) {
   const prefix = scopeKey(PREFIX, scope);
   const change = (delivery: string, next: (held: Held[]) => Held[]) =>
     queued(
@@ -108,7 +114,9 @@ export function heldPhotos(kv: KeyValue, scope: HeldScope, now: () => number = D
   return {
     read: (delivery: string) => queued(kv, () => heldAt(kv, prefix + delivery, now()), []),
     add: (delivery: string, photo: Held) =>
-      change(delivery, (held) => [...held.filter(({ id }) => id !== photo.id), photo]),
+      alive()
+        ? change(delivery, (held) => [...held.filter(({ id }) => id !== photo.id), photo])
+        : Promise.resolve(),
     remove: (delivery: string, ids: readonly string[]) =>
       change(delivery, (held) => held.filter(({ id }) => !ids.includes(id))),
     /** The deliveries that have a photo not sent. */
@@ -169,10 +177,17 @@ function asideOf(kv: KeyValue) {
 const RENEW_MS = 60 * 1000;
 
 /** One person's photos of what customers sent, not yet sent with their order, kept on the device by the photo's id.
- * One the device refuses to write is held for the page. Nothing is written once the person has signed out. */
-export function orderPhotos(kv: KeyValue, scope: HeldScope, now: () => number = Date.now) {
+ * One the device refuses to write is held for the page. Nothing is written once the person has signed out, or once
+ * `alive` says the session held is another than the one the store was made for. */
+export function orderPhotos(
+  kv: KeyValue,
+  scope: HeldScope,
+  now: () => number = Date.now,
+  alive: () => boolean = () => true,
+) {
   const prefix = scopeKey(ORDER_PREFIX, scope);
   const visit = visitOf(kv, prefix);
+  const open = () => visit.open() && alive();
   const { unkept, renewed } = asideOf(kv);
   const textAt = async (key: string) =>
     unkept.get(key) ?? (await kv.get(key).catch(() => undefined));
@@ -192,7 +207,7 @@ export function orderPhotos(kv: KeyValue, scope: HeldScope, now: () => number = 
   return {
     /** Whether the device kept it. */
     put: (id: string, picture: string) =>
-      queued(kv, async () => visit.open() && (await write(prefix + id, picture)), false),
+      queued(kv, async () => open() && (await write(prefix + id, picture)), false),
     /** The form that names these photos is kept: their days start again. */
     renew: (ids: readonly string[]) =>
       queued(
@@ -200,7 +215,7 @@ export function orderPhotos(kv: KeyValue, scope: HeldScope, now: () => number = 
         async () => {
           for (const id of ids) {
             const key = prefix + id;
-            if (!visit.open() || now() - (renewed.get(key) ?? -Infinity) < RENEW_MS) continue;
+            if (!open() || now() - (renewed.get(key) ?? -Infinity) < RENEW_MS) continue;
             const picture = pictureIn(await textAt(key), now());
             if (picture !== undefined) await write(key, picture);
           }

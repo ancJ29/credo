@@ -21,8 +21,14 @@ async function seenAt(kv: KeyValue, key: string, now: number) {
   }
 }
 
-/** Which changes of their notes one person has opened, kept on the device by the note's id; nothing is sent. */
-export function seenChanges(kv: KeyValue, scope: HeldScope, now: () => number = Date.now) {
+/** Which changes of their notes one person has opened, kept on the device by the note's id; nothing is sent, and
+ * nothing is written once `alive` says the session held is another than the one the store was made for. */
+export function seenChanges(
+  kv: KeyValue,
+  scope: HeldScope,
+  now: () => number = Date.now,
+  alive: () => boolean = () => true,
+) {
   const prefix = scopeKey(PREFIX, scope);
   return {
     /** The time of the change last opened of each note, by id. */
@@ -47,7 +53,7 @@ export function seenChanges(kv: KeyValue, scope: HeldScope, now: () => number = 
         kv,
         async () => {
           const before = await seenAt(kv, prefix + id, now());
-          if (change !== undefined) {
+          if (change !== undefined && alive()) {
             await kv.set(prefix + id, JSON.stringify({ change, at: now() }));
           }
           return before ?? 0;
