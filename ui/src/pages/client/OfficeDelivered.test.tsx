@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { changeRequests } from '../../../tests/deliveries';
 import { byRoot, openApp, saves, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
-import type { Api } from '../../api';
+import { type Api, ApiError } from '../../api';
 import { dayOf, minuteOf } from '../../day';
 import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
@@ -192,6 +192,27 @@ describe('a note the office marked delivered', () => {
     expect(await screen.findByText(said)).toBeTruthy();
     expect(screen.queryByRole('tab', { name: words.orders.proofTitle })).toBeNull();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
+  });
+
+  it('keeps the proof tab where its photos could not be read, says so and reads them again', async () => {
+    atWidth('wide');
+    openApp(`/deliveries/${delivered.id}`, {
+      language: 'vi',
+      override: (spied, original) => {
+        spied.getDeliveryPhoto.mockRejectedValueOnce(new ApiError(503));
+        spied.getDeliveryPhoto.mockImplementation((id) => original.getDeliveryPhoto(id));
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id ? marked(request) : request,
+        );
+      },
+    });
+
+    await user.click(await screen.findByRole('tab', { name: words.orders.proofTitle }));
+    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    await user.click(screen.getByRole('button', { name: words.common.retry }));
+
+    expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: words.orders.proofTitle })).toBeTruthy();
   });
 
   it('reads who marked it on its driver’s own page, with no photo', async () => {
