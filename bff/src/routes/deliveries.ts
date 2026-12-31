@@ -205,8 +205,8 @@ export function registerDeliveryRoutes(
       driver,
     } = (await findFiled(request.storage, 'deliveries', id)).record;
     // Another driver's delivery is refused before its photo link is touched (checked again inside the act).
-    if (own !== undefined && driver.id !== own) throw forbidden();
     const named = own === undefined ? undefined : body.photos;
+    if (named !== undefined && driver.id !== own) throw forbidden();
     const unasked =
       named !== undefined &&
       !(await keepPhotos(request.storage, id, named, state === 'waiting')) &&

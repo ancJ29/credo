@@ -1677,6 +1677,8 @@ describe('A driver who takes the goods first', () => {
     const first = await asked();
     const version = await take();
     expect((await report('fail', version, [], d.nam)).statusCode).toBe(403);
+    // a page of before names none
+    expect((await report('fail', version, undefined, d.nam)).statusCode).toBe(403);
     expect((await shown()).photos.map(({ photo }) => photo)).toEqual([first]);
     expect((await report('fail', version, [])).statusCode).toBe(200);
     expect((await shown()).photos).toEqual([]);
