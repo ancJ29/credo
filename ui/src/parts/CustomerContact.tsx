@@ -22,6 +22,7 @@ import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { MenuAct } from '../components/atoms/ActionMenu';
 import { oneLineBox } from '../oneLineBox';
+import { heldPin, pinOf } from '../pin';
 import { ICON_SIZES } from '../design-system/tokens';
 import { MapLink } from '../components/atoms/MapLink';
 import { PersonName } from '../components/atoms/PersonName';
@@ -101,10 +102,16 @@ function CustomerContact({
     let base = latest.current;
     let left = mine;
     for (let attempt = 0; attempt < ATTEMPTS && left.length > 0; attempt++) {
-      const extra = mergeExtra(
-        base.record.extra,
-        Object.fromEntries(left.map((place) => [place, typed[place].trim() || undefined])),
-      );
+      const held = pinOf(base.record.extra);
+      // a photo's point goes with the words it was taken for (`heldPin`); one a person chose stays
+      const unpinned =
+        left.includes('address') &&
+        held !== undefined &&
+        heldPin(base.record.extra, held, typed.address.trim()) === undefined;
+      const extra = mergeExtra(base.record.extra, {
+        ...Object.fromEntries(left.map((place) => [place, typed[place].trim() || undefined])),
+        ...(unpinned ? { lat: undefined, lng: undefined } : {}),
+      });
       const sent = await run(async () => {
         const result = await api.saveCustomer(base.record.id, {
           version: base.v,
