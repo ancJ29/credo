@@ -8,10 +8,10 @@ import {
   type OrderMemo,
   type SavedOrder,
 } from '@credo/shared';
-import { Box, Group, Stack, Text, Textarea } from '@mantine/core';
+import { Box, Divider, Group, Stack, Text, Textarea } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { Caption } from '../components/atoms/Caption';
@@ -22,7 +22,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { putOrder } from '../copies';
 import { dayOf, minuteOf } from '../day';
-import { ICON_SIZES } from '../design-system/tokens';
+import { ICON_SIZES, ROLES } from '../design-system/tokens';
 import { failedWords } from '../failedWords';
 import { newId } from '../ids';
 import type { PageProps } from '../page';
@@ -58,7 +58,7 @@ function useWhen(page: PageProps) {
   };
 }
 
-/** The memos of an order, newest first: each its words, then who wrote it and when. `onDelete` answers the bin
+/** The memos of an order, newest first, a thin line between two: each who wrote it and when, then its words. `onDelete` answers the bin
  * of a memo, or none. */
 export function MemoList({
   page,
@@ -78,27 +78,30 @@ export function MemoList({
       {memos
         .toReversed()
         .slice(0, first.shown)
-        .map((memo) => {
+        .map((memo, at) => {
           const remove = onDelete?.(memo);
           const to = phone || memo.by.id === null ? undefined : staffPathFor(page.user, memo.by.id);
           return (
-            <Group key={memo.id} wrap="nowrap" align="flex-start" justify="space-between">
-              <Box miw={0}>
+            <Fragment key={memo.id}>
+              {at > 0 && <Divider color={ROLES.border} />}
+              <Box>
+                <Group wrap="nowrap" justify="space-between">
+                  <Caption>
+                    <NamedIn quiet sentence={NAME_MARK} name={memo.by.name} to={to} />
+                    {` · ${when(memo.at)}`}
+                  </Caption>
+                  {remove && (
+                    <IconAction
+                      danger
+                      label={t('memos.remove')}
+                      icon={<IconTrash size={ICON_SIZES.button} aria-hidden />}
+                      onClick={remove}
+                    />
+                  )}
+                </Group>
                 <Text className={classes.words}>{memo.text}</Text>
-                <Caption>
-                  <NamedIn quiet sentence={NAME_MARK} name={memo.by.name} to={to} />
-                  {` · ${when(memo.at)}`}
-                </Caption>
               </Box>
-              {remove && (
-                <IconAction
-                  danger
-                  label={t('memos.remove')}
-                  icon={<IconTrash size={ICON_SIZES.button} aria-hidden />}
-                  onClick={remove}
-                />
-              )}
-            </Group>
+            </Fragment>
           );
         })}
       {first.more}
