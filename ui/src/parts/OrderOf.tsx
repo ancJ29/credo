@@ -152,9 +152,13 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
 
   const navigate = useNavigate();
   // Whoever may create orders may copy this one: the new order's form opens filled from it.
-  // A copy takes the lines alone, so an order with none has nothing to copy.
+  // With no line, the customer's words are what a copy takes, where the company takes orders by them; photos alone are
+  // not copied, so such an order has nothing to copy.
+  const copyable =
+    doc?.record.lines.length !== 0 ||
+    (page.byMessage === true && doc.record.message?.text !== undefined);
   const copyAct =
-    can(page.user, 'orders.canCreate') && doc?.record.lines.length !== 0
+    can(page.user, 'orders.canCreate') && copyable
       ? [
           {
             label: t('orders.copy'),

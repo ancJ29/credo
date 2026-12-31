@@ -1995,6 +1995,7 @@ export const en = {
     walkIn: 'Walk-in customer',
     walkInName: "Buyer's name",
     copyLeftOut: 'Left out {{count}} lines whose product no longer exists.',
+    copyPhotosLeft: "The old order's photos are not copied.",
     orderTitle: 'Order {{number}}',
     back: 'Orders',
     linesHeld: '{{count}} items, {{total}}',

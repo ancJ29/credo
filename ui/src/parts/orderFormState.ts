@@ -27,6 +27,7 @@ import { textIn } from '../listSheet';
 import { quantityOf, type TypedQuantity } from '../number';
 import type { Moved } from '../orderFollow';
 import { pinOf, savedPoint } from '../pin';
+import type { CarriedNote } from '../typedOrders';
 import { sameCustomer, sameWords } from './orderBoxes';
 import type { useTypedEdit } from './useTypedOrder';
 
@@ -79,14 +80,59 @@ export type Existing = {
   mayCorrect?: boolean;
 };
 
-/** What a new order starts from when it is a copy: the original's customer and lines alone, and where it came from. */
+/** What a new order starts from when it is a copy, and where it came from. */
 export type CopyStart = {
   customerId: string;
   /** The original's buyer where it was for a walk-in (`customerId` is then empty). */
   walkIn?: Buyer;
   lines: Lines;
+  note?: CarriedNote;
+  /** The customer's words, of an order with no products alone: there they are the goods. */
+  message?: string;
+  /** The original has photos, which are not copied. */
+  photosLeft?: true;
   from: { id: string; number: string };
 };
+
+/** A copy takes the original's buyer, lines and note, and its words only where it has no product. Its days, urgent
+ * mark, own fields, photos, memos and prices stay with the original. */
+export function copyStart({ record }: OrderDoc): CopyStart {
+  const { customer, note, message, lines } = record;
+  const buyer = isWalkIn(customer) ? buyerOf(customer) : undefined;
+  const customerId = customerIdOf(customer) ?? '';
+  return {
+    customerId,
+    ...(buyer ? { walkIn: buyer } : {}),
+    lines: lines.map(({ productId, quantity, picks }) => ({
+      productId,
+      quantity,
+      ...(picks ? { cells: picks.cells } : {}),
+    })),
+    ...(note
+      ? {
+          note: {
+            text: note,
+            customerId,
+            ...(buyer ? { name: buyer.name, phone: buyer.phone } : {}),
+          },
+        }
+      : {}),
+    ...(lines.length === 0 && message?.text !== undefined ? { message: message.text } : {}),
+    ...(message?.photos?.length ? { photosLeft: true as const } : {}),
+    from: { id: record.id, number: record.number },
+  };
+}
+
+/** Another buyer than a copied note's is chosen; with nobody chosen, none is. */
+export function otherBuyer(
+  note: CarriedNote,
+  { walkInOn, customerId, buyer }: Pick<FormBoxes, 'walkInOn' | 'customerId' | 'buyer'>,
+) {
+  if (!walkInOn) return customerId !== '' && customerId !== note.customerId;
+  const name = buyer.name.trim();
+  // the same walk-in by the name, or by a phone whose name was put right
+  return name !== '' && name !== note.name && !(note.phone && buyer.phone === note.phone);
+}
 
 /** A product added twice is one line: its quantity grows, up to the most a line holds. Given `cells` (the grid's),
  * they are the line's figures, in place of what it held; the quantity box never adds to a line that is picked. */

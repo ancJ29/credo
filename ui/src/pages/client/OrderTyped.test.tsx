@@ -1037,6 +1037,30 @@ describe('a copy of an order', () => {
     expect(button(words.orders.saveDraft).disabled).toBe(false);
   });
 
+  it('from 768, takes the copied note off with another customer and puts it back', async () => {
+    const user = userEvent.setup({ delay: null });
+    atWidth('wide');
+    openApp(`/orders/new?copy=${encodeURIComponent(sentToday.id)}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: (spied, original) =>
+        changeOrders(spied, original, (order) => ({
+          ...order,
+          record: { ...order.record, note: 'Gói kỹ' },
+        })),
+    });
+    const note = () =>
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.orders.note });
+    const other = [FIRST, SECOND].find((name) => name !== sentToday.customer.name)!;
+
+    await screen.findByText(words.orders.copiedFrom.replace('{{number}}', sentToday.number));
+    expect(note().value).toBe('Gói kỹ');
+    await choose(user, await customerBox(), named(other));
+    expect(note().value).toBe('');
+    await choose(user, await customerBox(), named(sentToday.customer.name));
+    expect(note().value).toBe('Gói kỹ');
+  });
+
   it('starts with the walk-in buyer of a walk-in order, boxes filled, the switch on', async () => {
     atWidth('wide');
     openApp(`/orders/new?copy=${encodeURIComponent(sentToday.id)}`, {

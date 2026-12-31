@@ -71,10 +71,9 @@ import { PhoneInput } from '../components/atoms/PhoneInput';
 import { useRecentCustomers } from './recentCustomers';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
+import { useCopiedNote } from './useCopiedNote';
 import { type TypedHandle, useFormStart, useKeepEdit, useKeepTyped } from './useTypedOrder';
 import { StartSays } from './UnsavedOrders';
-
-export { buyerOf, type CopyStart };
 
 /** The window the order's add row opened over it: a customer's or a product's, with what was typed. */
 type Adding = { kind: 'customer' | 'product'; typed: string; window: number };
@@ -164,7 +163,7 @@ function FormFields({
   const [buyer, setBuyer] = useState<Buyer>(start.buyer);
   const nameBox = useRef<HTMLInputElement>(null);
   const [lines, setLines] = useState<Lines>(start.lines);
-  const [note, setNote] = useState(start.note);
+  const { note, setNote, copy: keptCopy } = useCopiedNote(start, { walkInOn, customerId, buyer });
   const byMessage = useOrderMessage(page, doc, start);
   const [productId, setProductId] = useState(start.productId);
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
@@ -256,7 +255,7 @@ function FormFields({
     filledDay: start.filledDay,
     own: own.typedChanges,
     urgent,
-    copy: start.from,
+    copy: keptCopy,
     grid: picking.kept,
   };
   const differs = useKeepTyped(kept, boxes, addRowTyped, notInBoxes);
@@ -632,9 +631,7 @@ function FormFields({
   );
   const main = (
     <Stack gap="lg" data-open-form>
-      {!staged && (
-        <StartSays from={start.from} left={start.left} customerGone={start.customerGone} />
-      )}
+      {!staged && <StartSays {...start} />}
       {!staged && addedBefore}
       {existing && (
         <OrderMoved

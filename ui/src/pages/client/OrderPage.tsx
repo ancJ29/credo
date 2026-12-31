@@ -1,11 +1,8 @@
 import {
-  customerIdOf,
   dayCopy,
   filedKindOf,
-  isWalkIn,
   madeOn,
   newFiledId,
-  type OrderDoc,
   PHOTOS_UNSENT,
   type SavedOrder,
   type SaveOrderRequest,
@@ -18,8 +15,8 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { buyerOf, type CopyStart, Editor } from '../../parts/OrderForm';
-import { linesOf } from '../../parts/orderFormState';
+import { Editor } from '../../parts/OrderForm';
+import { type CopyStart, copyStart } from '../../parts/orderFormState';
 import { StepsHead } from '../../parts/OrderStages';
 import { putDoc, putOrder } from '../../copies';
 import { ApiError } from '../../api';
@@ -82,14 +79,6 @@ function NewVisit({
 
 type Typed = ReturnType<typeof useTypedNew>;
 
-/** What a copy starts from: the original's customer (or walk-in buyer) and lines alone, never its note, extra fields, number, dates, state or what came after. */
-const startOf = (doc: OrderDoc): CopyStart => ({
-  customerId: customerIdOf(doc.record.customer) ?? '',
-  ...(isWalkIn(doc.record.customer) ? { walkIn: buyerOf(doc.record.customer) } : {}),
-  lines: linesOf(doc),
-  from: { id: doc.record.id, number: doc.record.number },
-});
-
 /** The original is read first, then the form starts from it; an order that is not there is said so. */
 function CopyOrderPage({ page, id, typed }: { page: PageProps; id: string; typed: Typed }) {
   const { t } = useTranslation();
@@ -103,7 +92,7 @@ function CopyOrderPage({ page, id, typed }: { page: PageProps; id: string; typed
           {t('orders.orderNotThere')}
         </NotThere>
       ) : (
-        <NewOrder page={page} start={startOf(copy.doc)} typed={typed} />
+        <NewOrder page={page} start={copyStart(copy.doc)} typed={typed} />
       )}
     </Loaded>
   );

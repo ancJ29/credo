@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { byRoot, openApp, type Spied } from '../../../tests/open';
-import { menuAct } from '../../../tests/orderMenu';
+import { menuAct, pressMenuAct } from '../../../tests/orderMenu';
 import { draw, drawApp } from '../../../tests/render';
 import { SLOW } from '../../../tests/wait';
 import { personOf } from '../../../tests/staff';
@@ -257,14 +257,42 @@ describe('a company that takes orders with no products', () => {
     expect(await screen.findByText(new RegExp(words.orders.noProducts + ' · '))).toBeTruthy();
   });
 
-  it('a draft reads as what was sent, offers no copy, and can be given though it has no line', async () => {
+  it('a draft reads as what was sent, and its copy takes the words, saved with no product', async () => {
     atWidth('phone');
     const api = await held(`/orders/${ID}`);
     await tab(words.orders.lines);
     expect(await screen.findByText(/10 áo đen/)).toBeTruthy();
     expect(screen.getByText(words.orders.noProducts)).toBeTruthy();
+    const create = vi.spyOn(api, 'createOrder');
+    await pressMenuAct(user, words.orders.copy);
+    await screen.findByText(
+      new RegExp(words.orders.copiedFrom.replace('{{number}}', '')),
+      {},
+      SLOW,
+    );
+    await user.click(next());
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+    expect(theBox().value).toBe(TEXT);
+    await user.click(next());
+    const preview = within(await screen.findByRole('dialog', { name: words.orders.preview }));
+    await user.click(preview.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(create).toHaveBeenCalledOnce());
+    expect(create.mock.calls[0][0]).toMatchObject({
+      copiedFrom: ID,
+      lines: [],
+      noLines: true,
+      message: { text: TEXT },
+    });
+  });
+
+  it.each([
+    ['of photos alone', { pictured: true }],
+    ['of words, the setting since off', { off: true }],
+  ])('an order %s offers no copy', async (_what, how) => {
+    atWidth('phone');
+    await held(`/orders/${ID}`, how);
+    await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
     expect(await menuAct(user, words.orders.copy)).toBeNull();
-    expect(api).toBeTruthy();
   });
 
   it('is given: the window asks no quantity and its press is open', async () => {
