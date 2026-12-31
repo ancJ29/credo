@@ -1,7 +1,7 @@
 import { type CopyKind, type CopyName, copyPartsOf } from './wire';
 import { can, type PermissionId, type PermissionLayer } from './permissions';
 
-/** The copies that are a list kept whole, which a right may keep from a person: what is sent instead is the list read as empty. */
+/** The copies that are a list, kept whole or by day, which a right may keep from a person: what is sent instead is the list read as empty. */
 type WholeCopy = Exclude<CopyKind, 'staff' | 'list-fields'>;
 
 /**
@@ -9,19 +9,21 @@ type WholeCopy = Exclude<CopyKind, 'staff' | 'list-fields'>;
  * included by `can`; a kind not named goes to everybody signed in, as it always did. The one place that says it,
  * for the back end, the app and the fake. The stock's figures go with the right to see products, as a product's own stock
  * page asks. The customers go to who sees them, and to who sees or changes orders: an order's form, its give window and
- * a note's pin read the list.
+ * a note's pin read the list. A day's orders go to who sees orders.
  */
 export const COPY_RIGHTS: Readonly<Partial<Record<WholeCopy, readonly PermissionId[]>>> = {
   stock: ['products.canView'],
   customers: ['customers.canView', 'orders.canView', 'orders.canEdit'],
+  orders: ['orders.canView'],
 };
 
 /** What decides it: the root, and the rights a person holds. */
 type Viewer = { root: boolean; permissions: PermissionLayer };
 
 /** Whether a copy is sent to the person, whole: where its kind names no right, always. */
-export function copySentTo(name: CopyName, user: Viewer): boolean {
-  const rights = COPY_RIGHTS[copyPartsOf(name).kind as WholeCopy];
+export function copySentTo(name: CopyName | CopyKind, user: Viewer): boolean {
+  // a kind by itself reads as a name with no day
+  const rights = COPY_RIGHTS[copyPartsOf(name as CopyName).kind as WholeCopy];
   return rights === undefined || rights.some((right) => can(user, right));
 }
 

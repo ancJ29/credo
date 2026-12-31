@@ -213,7 +213,7 @@ export async function ordersTenant(
     (await deliveriesOn(madeOn(id) as string, call)).records.find(
       ({ record }) => record.id === id,
     )!;
-  /** A day's orders, as the copy everybody of the company is sent holds them. */
+  /** A day's orders, as the copy of who may see orders holds them. */
   const ordersOn = async (day: string, call: Pick<Call, 'get'> = office.call) => {
     const reply = await call.get(copyRoute(dayCopy('orders', day)));
     expect(reply.statusCode).toBe(200);

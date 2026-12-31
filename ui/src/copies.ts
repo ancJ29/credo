@@ -901,8 +901,12 @@ function keptVersion(stored: string) {
   }
 }
 
-/** The lists a right may keep from a person (`COPY_RIGHTS`). */
-const BY_RIGHT = Object.keys(COPY_RIGHTS) as CopyName[];
+/** The kinds of list a right may keep from a person (`COPY_RIGHTS`): one kept whole is one copy, of one kept by
+ * day every day is a copy of its own. */
+const BY_RIGHT = Object.keys(COPY_RIGHTS) as (keyof typeof COPY_RIGHTS)[];
+const byDay = (kind: CopyKind): kind is DayCopy => (DAY_COPIES as readonly string[]).includes(kind);
+/** Whether a copy's version says it was read to the person as empty (`withheldVersion`). */
+const readAsEmpty = (version: string) => version.endsWith(`.${WITHHELD_MARK}`);
 
 /** Whether a kept copy may stay for this person, and be read. The staff's, for one not sent the personal items,
  * only without them. A list a right may keep from a person (`COPY_RIGHTS`), only for one it is sent to, and never one
@@ -911,7 +915,7 @@ function mayStay(name: CopyName, user: UserView, stored: string) {
   if (name === 'staff') return personalSentTo(user) || withoutItems(keptVersion(stored));
   return (
     copySentTo(name, user) &&
-    !(name in COPY_RIGHTS && keptVersion(stored).endsWith(`.${WITHHELD_MARK}`))
+    !(copyPartsOf(name).kind in COPY_RIGHTS && readAsEmpty(keptVersion(stored)))
   );
 }
 
@@ -1052,6 +1056,11 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
       }
       for (const key of dropped) await kv.del(key);
     },
+    /** Every day of one list this session keeps leaves the browser, whether or not a page reads it. */
+    clearDays: async (kind: DayCopy) => {
+      const prefix = `${await home()}${kind}/`;
+      for (const key of await kv.keys()) if (key.startsWith(prefix)) await kv.del(key);
+    },
     /** The session these were made for is over: nothing is kept from now on. */
     end: () => {
       session.ended = true;
@@ -1104,24 +1113,49 @@ export function persistCopies(client: QueryClient, kept: CopyPersisters) {
  * release or before the right was taken away: it leaves the browser as soon as who they are is known,
  * with no page reading the staff, and one held in memory too, so that no write of the page's own keeps it
  * again. The next page that needs the staff reads it anew. A copy already without the items stays.
- * A list a right keeps from them (`COPY_RIGHTS`) leaves both the same way, whatever it holds. */
+ * A list a right keeps from them (`COPY_RIGHTS`) leaves both the same way, whatever it holds, of a list kept by
+ * day every day. A day held in memory as it was read to them empty leaves once they are sent the list, so that
+ * it is read whole. */
 export function usePersonalKept(kept: CopyPersisters | null, user: UserView | null) {
   const client = useQueryClient();
   const sent = !user || personalSentTo(user);
   /** The lists not sent to the person, as words, so that an answer naming the same rights drops nothing again. */
-  const withheld = user ? BY_RIGHT.filter((name) => !copySentTo(name, user)).join(' ') : '';
+  const withheld = user ? BY_RIGHT.filter((kind) => !copySentTo(kind, user)).join(' ') : '';
+  /** The lists kept by day that a right could keep from them and does not. */
+  const sentDays = user
+    ? BY_RIGHT.filter((kind) => byDay(kind) && copySentTo(kind, user)).join(' ')
+    : '';
   // Said while drawing, as the persisters are set: a page's own read starts before any effect here.
   kept?.sends(user);
   useEffect(() => {
     if (!kept || withheld === '') return;
-    for (const name of withheld.split(' ') as CopyName[]) void dropCopy(client, name);
+    for (const kind of withheld.split(' ') as (keyof typeof COPY_RIGHTS)[]) {
+      void (byDay(kind) ? dropDays(client, kind) : dropCopy(client, kind));
+    }
   }, [client, kept, withheld]);
+  useEffect(() => {
+    if (!kept || sentDays === '') return;
+    for (const kind of sentDays.split(' ') as DayCopy[]) {
+      void client.resetQueries({
+        queryKey: COPIES[kind].key,
+        predicate: ({ state }) =>
+          readAsEmpty((state.data as { version: string } | undefined)?.version ?? ''),
+      });
+    }
+  }, [client, kept, sentDays]);
   useEffect(() => {
     if (!kept || sent) return;
     const held = client.getQueryData<CopyData['staff']>(COPIES.staff.key);
     if (!held) void kept.of('staff').sweep();
     else if (!withoutItems(held.version)) void dropCopy(client, 'staff');
   }, [client, kept, sent]);
+}
+
+/** Every day of a list emptied, here and in the browser, as `dropCopy` empties one copy. */
+async function dropDays(client: QueryClient, kind: DayCopy) {
+  const stored = persisters.get(client)?.clearDays(kind);
+  await client.resetQueries({ queryKey: COPIES[kind].key });
+  await stored;
 }
 
 /** The session's copies are over: nothing more is kept in the browser, whatever call is still out. */
