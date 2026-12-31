@@ -80,6 +80,8 @@ export function OrderCorrect({
   const prices = seesPrices(page.user);
   const products = useCopy('products', page, { every: true });
   const ofProducts = useListFields('products', page);
+  // no box of a correction: the kept edit holds what the order says of them, for the draft's form to compare
+  const ofOrders = useListFields('orders', page);
   const save = useSave<OrderDoc>(page);
   useRereadOnRefused(save.detail);
   const [open, setOpen] = useState(false);
@@ -245,7 +247,7 @@ export function OrderCorrect({
     own: {},
     addRow: { productId, productText, quantityText },
     grid: picking.kept,
-    fields: [],
+    fields: ofOrders.fields,
     differs:
       changed ||
       bad ||
