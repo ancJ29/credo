@@ -27,6 +27,7 @@ import {
   newFiledId,
   orderRoutes,
   type PhotoAddressReply,
+  type Point,
   pointOf,
   ROUTES,
   type SavedDelivery,
@@ -246,7 +247,7 @@ export async function makeDays({
       const customer = customers.find((one) => one.code === order.customer)!;
       const depot = depotOf(customer);
       let saved: SavedOrder;
-      let note: { id: string; v: string };
+      let note: { id: string; v: string; point: Point | undefined };
       const id = () => saved.record.id;
       const acts: Act[] = [
         {
@@ -331,13 +332,14 @@ export async function makeDays({
             ...(order.driverNote === undefined ? {} : { driverNote: order.driverNote }),
             ...(order.noteExtra ? { extra: order.noteExtra } : {}),
           });
-          note = { id: saved.request!.record.id, v: saved.request!.v };
+          const { record, v } = saved.request!;
+          note = { id: record.id, v, point: pointOf(record.customer.extra) };
         },
       });
       acts.push(give(order.given, order.sentFor));
       const pressNote = async (url: string, authId: string, body: object) => {
         const reply = await call<SavedDelivery>('POST', url, authId, { version: note.v, ...body });
-        note = { id: note.id, v: reply.v };
+        note = { ...note, v: reply.v };
         return reply;
       };
       /** The note's own steps (loaded, left), close before the driver is at the door, on that day. */
@@ -379,12 +381,11 @@ export async function makeDays({
         run: async () => {
           const kept: string[] = [];
           for (const picture of images.slice(0, order.packs ? 2 : 1)) {
-            kept.push(
-              await sendPicture(photos, picture, order.delivered, async (body) => {
-                const url = deliveryRoutes.photoAddress(note.id);
-                return (await call<PhotoAddressReply>('POST', url, driver.authId, body)).url;
-              }),
-            );
+            const address = async (body: object) => {
+              const url = deliveryRoutes.photoAddress(note.id);
+              return (await call<PhotoAddressReply>('POST', url, driver.authId, body)).url;
+            };
+            kept.push(await sendPicture(photos, picture, order.delivered, address, note.point));
           }
           await pressNote(deliveryRoutes.deliver(note.id), driver.authId, { photos: kept });
         },

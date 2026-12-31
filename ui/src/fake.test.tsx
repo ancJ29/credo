@@ -6541,6 +6541,34 @@ describe('the fake Api’s deliveries', () => {
         },
       ],
     });
+    // a photo asked with a place answers its point alone, to the office too
+    const placed = fake('', tung);
+    const where = { lat: 10.7769, lng: 106.7009 };
+    const address = await placed.askPhotoAddress(waiting.id, {
+      ...ask,
+      source: 'camera',
+      place: { ...where, accuracy: 18, at: 1 },
+    });
+    await placed.putPhoto((address as { url: string }).url, photo);
+    await placed.deliver(waiting.id, {
+      version: await versionAt(placed, DEMO_TODAY, waiting.id),
+    });
+    expect((await placed.getDeliveryPhoto(waiting.id)).photos[0].taken).toStrictEqual({
+      by: waiting.driver.name,
+      at: expect.any(Number) as number,
+      source: 'camera',
+      place: where,
+    });
+    // one sent after the delivery, and said to have arrived, answers its point too
+    const late = newId();
+    await placed.askPhotoAddress(waiting.id, {
+      ...ask,
+      id: late,
+      confirm: true,
+      place: { ...where, accuracy: 18, at: 1 },
+    });
+    await placed.photoSent(waiting.id, { id: late });
+    expect((await placed.getDeliveryPhoto(waiting.id)).photos[1].taken!.place).toStrictEqual(where);
     // the data set’s lost one, and a delivery whose picture was asked for but never sent, lead nowhere
     expect(await fake('', as('EMP-0001')).getDeliveryPhoto(lost.id)).toEqual({
       photos: [
@@ -6644,7 +6672,8 @@ describe('the fake Api’s deliveries', () => {
 
     const read = await api.getDeliveryPhoto(waiting.id);
     expect(read.photos[0].taken?.source).toBe('camera');
-    expect(JSON.stringify(read)).not.toContain('10.7769');
+    expect(read.photos[0].taken?.place).toStrictEqual({ lat: 10.7769, lng: 106.7009 });
+    expect(JSON.stringify(read)).not.toContain('a street');
   });
 
   it('answer a cue’s 403, 409 or 503 once; `deliver:409` has the office cancel the request first, so the driver meets it cancelled', async () => {
@@ -9964,12 +9993,15 @@ describe('the fake keeps what the BFF does at the edges of an act', () => {
     // a photo never asked for cannot be said to have arrived
     expect(await status(api.photoSent(first.id, { id: newId() }))).toBe(400);
     const id = newId();
-    await api.askPhotoAddress(first.id, { ...ask, id });
+    await api.askPhotoAddress(first.id, { ...ask, id, place: { ...point, accuracy: 9, at: 1 } });
     held.client = officeHandle;
     await cancel(api);
-    expect((await api.getDeliveryPhoto(first.id)).photos.map(({ url }) => url)).toEqual([
+    const shown = (await api.getDeliveryPhoto(first.id)).photos;
+    expect(shown.map(({ url }) => url)).toEqual([
       `https://photos.invalid/never-arrived/${first.id}/${id}`,
     ]);
+    // a cancelled note's photo answers its point alone too
+    expect(shown[0].taken!.place).toStrictEqual(point);
 
     // a note cancelled before any photo was asked for takes its driver's first
     const other = { client: officeHandle };

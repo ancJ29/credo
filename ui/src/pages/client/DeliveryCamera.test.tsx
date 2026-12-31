@@ -128,10 +128,12 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       placeWords: WORDS,
     });
     expect(await screen.findByText(new RegExp(vi_.orders.deliveredAt.split('{{')[0]))).toBeTruthy();
-    // the answer names how it was made and never where
+    // the answer names how it was made and the point it was taken at
     const read = await drawn.api.getDeliveryPhoto(waiting.id);
-    expect(read.photos[0].taken?.source).toBe('camera');
-    expect(JSON.stringify(read)).not.toContain('10.7769');
+    expect(read.photos[0].taken).toMatchObject({
+      source: 'camera',
+      place: { lat: FIX.place.lat, lng: FIX.place.lng },
+    });
     expect(
       (await screen.findByText(new RegExp(`^${waiting.driver.name} chụp lúc `))).textContent,
     ).toContain(waiting.driver.name);

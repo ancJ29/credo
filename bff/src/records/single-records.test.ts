@@ -107,9 +107,17 @@ describe('the photo records of a delivery', () => {
     });
     expect(record.placeMissing).toBeUndefined();
     expect(record.schemaVersion).toBeDefined();
-    // the read gives who, when and how, and the place stays in the record
-    expect(await readPhotos(storage, REQUEST)).toEqual([
-      { name, taken: { by: 'Minh', at: FILING.takenAt, source: 'camera' } },
+    // the read gives who, when, how and the point alone: the fix's accuracy and clock stay in the record
+    expect(await readPhotos(storage, REQUEST)).toStrictEqual([
+      {
+        name,
+        taken: {
+          by: 'Minh',
+          at: FILING.takenAt,
+          source: 'camera',
+          place: { lat: 10.7769, lng: 106.7009 },
+        },
+      },
     ]);
   });
 
