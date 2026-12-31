@@ -2805,6 +2805,21 @@ describe('the API client', () => {
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ version, urgent: false });
     });
 
+    it('writes a memo with a POST to the order’s memos and deletes one with a DELETE, each over no version', async () => {
+      const { calls, api } = fake(json(saved), json(saved));
+      const memo = { id: demoId(9), text: 'kho báo chiều có' };
+
+      expect(await api.addOrderMemo(order.id, memo)).toEqual({ kind: 'done', doc: saved });
+      expect((await api.deleteOrderMemo(order.id, memo.id)).kind).toBe('done');
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/orders/${order.id}/memos`],
+        ['DELETE', `/api/orders/${order.id}/memos/${memo.id}`],
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual(memo);
+      expect(calls[1]?.init.body).toBeFalsy();
+    });
+
     it('records a payment and cancels one with a POST to the order’s payment routes, each over no version; a refusal is an error', async () => {
       const { calls, api } = fake(json(saved), json(saved), json({}, 403));
       const payment = {

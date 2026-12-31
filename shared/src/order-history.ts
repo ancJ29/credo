@@ -37,6 +37,7 @@ export const ORDER_ACTIONS = [
   'order.return',
   'order.payment',
   'order.paymentCancel',
+  'order.memoDelete',
   'order.outside',
   'order.outside-done',
   'order.carrier',

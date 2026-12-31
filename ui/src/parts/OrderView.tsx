@@ -20,6 +20,7 @@ import {
 } from './OrderParts';
 import { ReturnedLines } from './CustomerReturn';
 import { OrderHistory } from './OrderHistory';
+import { OrderMemos } from './OrderMemos';
 import { OrderPayments, PaymentsSection, type PaymentsShown } from './OrderPayments';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { productPathFor, staffPathFor } from './personPaths';
@@ -177,7 +178,24 @@ export function OrderView({
   const cancelled = order.state === 'cancelled';
   const dayAsked = !cancelled && outside === undefined && (request !== null || dayAwaited(order));
   const returned = returnedLines(order);
-  const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
+  // A memo moves no version of the order, so the history is read again where the memos differ.
+  const history = (
+    <OrderHistory
+      page={viewer}
+      id={order.id}
+      version={[doc.v, ...(doc.memos ?? []).map((memo) => memo.id)].join(' ')}
+    />
+  );
+  // Drawn where the company keeps memos, and where an order holds some already.
+  const memos =
+    viewer.memos || doc.memos?.length
+      ? {
+          value: 'memos',
+          label: t('memos.tab'),
+          count: doc.memos?.length || undefined,
+          panel: <OrderMemos key={order.id} page={viewer} doc={doc} />,
+        }
+      : undefined;
   // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. Why an order was cancelled stands in its box under the head.
   const noteBlock =
     request !== null ||
@@ -350,11 +368,14 @@ export function OrderView({
   const onPhone = (payments: PaymentsShown | null) => {
     const tabs = (
       <PageTabs
-        value={['info', 'lines', 'history'].includes(tab) ? tab : 'info'}
+        value={
+          ['info', 'lines', 'history', ...(memos ? ['memos'] : [])].includes(tab) ? tab : 'info'
+        }
         onChange={onTab}
         tabs={[
           { value: 'info', label: t('orders.tabInfo'), panel: phoneInfo(payments) },
           { value: 'lines', label: t('orders.lines'), panel: goods },
+          ...(memos ? [memos] : []),
           { value: 'history', label: t('history.title'), panel: history },
         ]}
       />
@@ -388,6 +409,7 @@ export function OrderView({
           onMend={onMend}
           goods={goods}
           history={history}
+          memos={memos}
           tab={tab}
           onTab={onTab}
         />

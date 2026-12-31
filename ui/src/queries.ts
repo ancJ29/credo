@@ -101,6 +101,9 @@ const STALE_AFTER = {
   seenOrder: DAYS,
   markOrderUrgent: DAYS,
   saveOrderFields: DAYS,
+  addOrderMemo: DAYS,
+  // the history gains a line with no version of the order moved
+  deleteOrderMemo: [...DAYS, ['order-history']],
   recordPayment: DAYS,
   cancelPayment: DAYS,
   seenDelivery: DAYS,
@@ -257,6 +260,8 @@ const ANSWERS_BOTH: ReadonlySet<string> = new Set<keyof Api>([
   'seenOrder',
   'markOrderUrgent',
   'saveOrderFields',
+  'addOrderMemo',
+  'deleteOrderMemo',
   'recordPayment',
   'cancelPayment',
   'seenDelivery',

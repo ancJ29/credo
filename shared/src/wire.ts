@@ -130,6 +130,9 @@ export const orderRoutes = {
   status: (id: string) => `${ROUTES.orders}/${id}/status`,
   /** A payment recorded against the order. */
   payments: (id: string) => `${ROUTES.orders}/${id}/payments`,
+  /** A memo written beside the order, and one deleted. */
+  memos: (id: string) => `${ROUTES.orders}/${id}/memos`,
+  memo: (id: string, memoId: string) => `${ROUTES.orders}/${id}/memos/${memoId}`,
   /** One of the order's payments cancelled. */
   paymentCancel: (id: string, paymentId: string) =>
     `${ROUTES.orders}/${id}/payments/${paymentId}/cancel`,

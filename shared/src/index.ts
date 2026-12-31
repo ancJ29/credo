@@ -26,6 +26,7 @@ export * from './lists';
 export * from './order-acts';
 export * from './order-fields';
 export * from './order-history';
+export * from './order-memos';
 export * from './equal';
 export * from './orders';
 export * from './orders-flow';

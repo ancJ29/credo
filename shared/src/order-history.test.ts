@@ -60,6 +60,14 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(JSON.stringify(orderActOf(given('order.confirm', 'Bình')))).not.toContain('total');
   });
 
+  it('names a memo’s delete alone, never its writing', () => {
+    expect(orderActOf(entry({ action: 'order.memo' }))).toBeNull();
+    expect(orderActOf(entry({ action: 'order.memoDelete' }))).toMatchObject({
+      action: 'order.memoDelete',
+      by: 'Tuấn',
+    });
+  });
+
   it('gives a delivery’s move the day it was moved to, and none for a move whose memo holds no day', () => {
     const moved = entry({
       action: 'delivery.day',

@@ -61,6 +61,11 @@
   .counted .pill {
     padding-inline: 4px;
   }
+
+  /* A count gives its row 6 px a side, so that the row's other names still stand in one. */
+  .list:has(.counted) .tab:not(.counted) {
+    padding-inline: 6px;
+  }
 }
 
 /* The tally: one row, a column a tab, each as wide as the next; a long name breaks inside its own column. */
