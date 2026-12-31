@@ -292,7 +292,7 @@ describe('FilterBar', () => {
     row.mockRestore();
   });
 
-  it('counts the clear button’s room drawn or not, so that the first choice made moves no filter', async () => {
+  it('counts the clear button’s room drawn or not, so that the first choice made moves no filter', () => {
     // a press at a PC is 36, every other control 200
     const width = vi
       .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
