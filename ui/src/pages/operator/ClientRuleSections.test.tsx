@@ -122,6 +122,30 @@ describe('a client’s rules of orders, saved by the operator in its root’s pl
   );
 });
 
+describe('a client’s microphone on the message, in the console', () => {
+  it(
+    'is offered as soon as orders take a message, and saved into the client’s settings',
+    SLOW,
+    async () => {
+      const { api } = open('order');
+      await owed();
+      expect(screen.queryByRole('checkbox', { name: words.orderRules.speakMessage })).toBeNull();
+      await user.click(await box(words.orderRules.title, words.orderRules.orderByMessage));
+      await user.click(save());
+
+      await user.click(await box(words.speakSetting.title, words.orderRules.speakMessage));
+      await user.click(save());
+
+      await waitFor(async () =>
+        expect((await api.getConfig()).config).toMatchObject({
+          orderByMessage: true,
+          speakMessage: true,
+        }),
+      );
+    },
+  );
+});
+
 describe('a client’s rules of delivery notes, saved by the operator in its root’s place', () => {
   it(
     'saves the ticks of speaking and of changing the driver, the others as they were',

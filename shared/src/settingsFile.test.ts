@@ -232,6 +232,7 @@ describe('the settings file', () => {
     'usualPlaces',
     'deliverTomorrow',
     'orderByMessage',
+    'speakMessage',
     'changedMark',
     'placeFromPhoto',
   ] as const)(

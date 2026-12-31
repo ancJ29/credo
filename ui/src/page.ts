@@ -67,6 +67,8 @@ export type PageProps = {
   quantityPicks?: readonly number[] | undefined;
   /** Whether a person on a phone may say words in place of typing them (`speaksToType` of the settings); none where the page is shown without the app (as off). */
   speaks?: boolean;
+  /** Whether a person on a phone may say what the customer sent (`speaksMessage` of the settings); none as off. */
+  speaksMessage?: boolean;
   /** Whether a delivery not delivered may go to another driver (`changesDriver` of the settings); none as off. */
   changesDriver?: boolean;
   /** Whether an order past its planned delivery day with no driver is late (`owesLate` of the settings); none where the page is shown without the app (as off). */

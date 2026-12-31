@@ -56,6 +56,8 @@ export type TenantConfig = {
   changedMark?: boolean;
   /** Whether an order may be written with no products, by what the customer sent (`true`); absent or `false`, an order holds at least one line. Read through `ordersByMessage`. */
   orderByMessage?: boolean;
+  /** Whether a person on a phone may say what the customer sent, the box's microphone opening full screen (`true`); absent or `false`, the box has none. Read through `speaksMessage`. */
+  speakMessage?: boolean;
   /** Whether a delivery note can be printed as the slip that goes with the goods (`on`), with the phone printed on it, kept while the tick is off; absent, no slip anywhere. Read through `slipOn`. */
   deliverySlip?: DeliverySlip;
   /** Whether a customer may follow their own unfinished orders by a private link (`on`), with the phone customers call, kept while the tick is off; absent, no link anywhere. Read through `trackingOn` (`tracking.ts`). */
@@ -102,6 +104,11 @@ export const reconcileOn = (config: Pick<TenantConfig, 'reconcile'>) => config.r
 /** Whether words may be said in place of typed: on only where the company ticked it. The one reader of `speakToType`. */
 export const speaksToType = (config: Pick<TenantConfig, 'speakToType'>) =>
   config.speakToType === true;
+
+/** Whether what the customer sent may be said in place of typed: on only where the company ticked it. The one reader of
+ * `speakMessage`. */
+export const speaksMessage = (config: Pick<TenantConfig, 'speakMessage'>) =>
+  config.speakMessage === true;
 
 /** The mark of a change of driver refused in a company that has not turned it on. */
 export const CHANGE_DRIVER_OFF = 'change-driver-off';
@@ -282,6 +289,7 @@ const configShape = {
   usualPlaces: z.boolean().optional(),
   deliverTomorrow: z.boolean().optional(),
   orderByMessage: z.boolean().optional(),
+  speakMessage: z.boolean().optional(),
   changedMark: z.boolean().optional(),
   deliverySlip: deliverySlipSchema.optional(),
   customerTracking: customerTrackingSchema.optional(),
@@ -396,6 +404,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   usualPlaces: 'orders',
   deliverTomorrow: 'orders',
   orderByMessage: 'orders',
+  speakMessage: 'orders',
   changedMark: 'deliveries',
   deliverySlip: 'deliveries',
   customerTracking: 'orders',

@@ -11,7 +11,7 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { IconMicrophone, IconPlayerStopFilled, IconX } from '@tabler/icons-react';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, WEIGHTS } from '../design-system/tokens';
@@ -66,6 +66,7 @@ function SpokenWindow({
   listener,
   micRef,
   wordsRef,
+  tidy,
   onUse,
   onLeave,
   onBack,
@@ -78,6 +79,8 @@ function SpokenWindow({
   listener: Listener | null;
   micRef: RefObject<HTMLButtonElement | null>;
   wordsRef: RefObject<HTMLTextAreaElement | null>;
+  /** What the confirmed words are made into for the box. */
+  tidy: (draft: string) => string;
   onUse: (words: string) => void;
   /** Shut by the window's own press: the box as it was. */
   onLeave: () => void;
@@ -266,7 +269,7 @@ function SpokenWindow({
             disabled={!draft.trim() && !value}
             onClick={() => {
               run.current?.end();
-              onUse(draft.replace(/\s*\n\s*/g, ' ').trim());
+              onUse(tidy(draft));
             }}
           >
             {t('speak.use')}
@@ -275,6 +278,107 @@ function SpokenWindow({
       </div>
     </FocusTrap>,
     view.document.body,
+  );
+}
+
+/** The window of one box: `show` opens it, in the press's own turn, and `draw` draws it while open. Shut, the focus
+ * goes back to `opener`, or to the press inside it. */
+function useSpokenWindow(opener: RefObject<HTMLElement | null>) {
+  const micRef = useRef<HTMLButtonElement>(null);
+  const wordsRef = useRef<HTMLTextAreaElement>(null);
+  const [open, setOpen] = useState<{ view: Window; listener: Listener | null } | null>(null);
+  // one function for as long as the box is drawn: the window listens for the phone's back by it
+  const [close] = useState(() => () => {
+    flushSync(() => setOpen(null));
+    (opener.current?.querySelector('button') ?? opener.current)?.focus();
+  });
+
+  const show = () => {
+    const view = opener.current!.ownerDocument.defaultView!;
+    const make = recognizerIn(view);
+    // an entry of its own, so that the phone's back shuts the window and not the page
+    view.history.pushState({ ...view.history.state, spoken: true }, '');
+    // drawn at once and focused in this same press, or an iPhone's keyboard stays shut
+    flushSync(() => setOpen({ view, listener: make && listenerWith({ make, wait: timerWait }) }));
+    if (make) micRef.current?.focus();
+    else {
+      const words = wordsRef.current!;
+      words.focus();
+      words.setSelectionRange(words.value.length, words.value.length);
+    }
+  };
+  const leave = () => {
+    const view = open!.view;
+    close();
+    view.history.back();
+  };
+  const draw = (
+    box: Pick<
+      Parameters<typeof SpokenWindow>[0],
+      'title' | 'value' | 'maxLength' | 'tidy' | 'onUse'
+    >,
+  ) =>
+    open && (
+      <SpokenWindow
+        {...box}
+        view={open.view}
+        listener={open.listener}
+        micRef={micRef}
+        wordsRef={wordsRef}
+        onUse={(words) => {
+          box.onUse(words);
+          leave();
+        }}
+        onLeave={leave}
+        onBack={close}
+      />
+    );
+  return { open: open !== null, show, draw };
+}
+
+/** The window's microphone for a box of many lines, which stays a box to type and paste in: `children` draws that box
+ * with the press it is given at its end, none where not `spoken` or wider than a phone. The confirmed words replace the
+ * box's, which the window opened on, their line breaks kept. */
+export function SpokenArea({
+  name,
+  value,
+  onChange,
+  maxLength,
+  spoken,
+  children,
+}: {
+  name: string;
+  value: string;
+  onChange: (words: string) => void;
+  maxLength: number;
+  spoken?: boolean | undefined;
+  children: (press: ReactNode) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  const phone = usePhone();
+  const pressRef = useRef<HTMLSpanElement>(null);
+  const words = useSpokenWindow(pressRef);
+  return (
+    <>
+      {children(
+        spoken && phone ? (
+          <span ref={pressRef}>
+            <IconAction
+              label={t('speak.mic')}
+              icon={<IconMicrophone size={ICON_SIZES.button} aria-hidden />}
+              onClick={words.show}
+            />
+          </span>
+        ) : undefined,
+      )}
+      {words.draw({
+        title: name,
+        value,
+        maxLength,
+        tidy: (draft) => draft.trim(),
+        onUse: onChange,
+      })}
+    </>
   );
 }
 
@@ -298,17 +402,10 @@ export function SpokenInput({
 }) {
   const phone = usePhone();
   const boxRef = useRef<HTMLButtonElement>(null);
-  const micRef = useRef<HTMLButtonElement>(null);
-  const wordsRef = useRef<HTMLTextAreaElement>(null);
-  const [open, setOpen] = useState<{ view: Window; listener: Listener | null } | null>(null);
-  // one function for as long as the input is drawn: the window listens for the phone's back by it
-  const [close] = useState(() => () => {
-    flushSync(() => setOpen(null));
-    boxRef.current?.focus();
-  });
+  const said = useSpokenWindow(boxRef);
 
   // the window stays through a turn of the phone, so that no word is lost
-  if (!spoken || (!phone && !open)) {
+  if (!spoken || (!phone && !said.open)) {
     return (
       <TextInput
         aria-label={name}
@@ -319,26 +416,6 @@ export function SpokenInput({
       />
     );
   }
-
-  const show = () => {
-    const view = boxRef.current!.ownerDocument.defaultView!;
-    const make = recognizerIn(view);
-    // an entry of its own, so that the phone's back shuts the window and not the page
-    view.history.pushState({ ...view.history.state, spoken: true }, '');
-    // drawn at once and focused in this same press, or an iPhone's keyboard stays shut
-    flushSync(() => setOpen({ view, listener: make && listenerWith({ make, wait: timerWait }) }));
-    if (make) micRef.current?.focus();
-    else {
-      const words = wordsRef.current!;
-      words.focus();
-      words.setSelectionRange(words.value.length, words.value.length);
-    }
-  };
-  const leave = () => {
-    const view = open!.view;
-    close();
-    view.history.back();
-  };
 
   return (
     <>
@@ -352,27 +429,17 @@ export function SpokenInput({
         classNames={{ input: classes.box }}
         rightSection={<IconMicrophone size={ICON_SIZES.field} aria-hidden />}
         rightSectionPointerEvents="none"
-        onClick={show}
+        onClick={said.show}
       >
         {value || <Input.Placeholder>{placeholder}</Input.Placeholder>}
       </InputBase>
-      {open && (
-        <SpokenWindow
-          view={open.view}
-          title={name}
-          value={value}
-          maxLength={maxLength}
-          listener={open.listener}
-          micRef={micRef}
-          wordsRef={wordsRef}
-          onUse={(words) => {
-            onChange(words);
-            leave();
-          }}
-          onLeave={leave}
-          onBack={close}
-        />
-      )}
+      {said.draw({
+        title: name,
+        value,
+        maxLength,
+        tidy: (draft) => draft.replace(/\s*\n\s*/g, ' ').trim(),
+        onUse: onChange,
+      })}
     </>
   );
 }
