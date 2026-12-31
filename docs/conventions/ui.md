@@ -30,7 +30,8 @@ made exact.
 1. **Phone first, content first.** The people credo serves work mainly on a phone (the human, 2026-12-22: "the user mainly use
    mobile"): every page is designed at 390 first, and 768 and 1280 are laid out from it (a page made only for a computer, the import, is the one exception). The person came for a record, not for
    our frame. On a phone the first record starts within a thumb's reach
-   of the app bar (about 210 px under it, decided 2026-12-12); a record's own page has no app bar and no bottom bar at all (a dock floats at its foot, section 4.4).
+   of the app bar (about 210 px under it, decided 2026-12-12). The company's bar stands on the menu's own pages and "Khác" alone: every
+   form and record has the whole screen (2026-12-31). A record's own page has no bottom bar either (a dock floats at its foot, section 4.4).
 2. **One look, three layouts.** A phone, a tablet and a computer share the words, the colours and the parts. Each is laid out for
    what people do there; none is a shrunk copy of another. **A content decision made on the phone holds at every width unless the
    human says it is the phone's alone** (2026-12-20). What the phone drops as unneeded is dropped at every width; a wider
@@ -134,7 +135,7 @@ told it is not supported; no design is made for it.
 |                               | Phone                                                                                              | Tablet                                                                                                  | Computer                                                      |
 | ----------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Used for                      | most of the work, for most people (2026-12-22): one record at a time, on the move and at the desk  | the same work with more in view                                                                         | many records: compare, filter, import                         |
-| Menu                          | a bar at the foot: "Trang chủ", three places, then "Khác" for everyone; a record's page has no bar | side menu, **closed at first** on every load (an icon strip where the company chose it)                 | side menu, open (or an icon strip)                            |
+| Menu                          | foot bar: "Trang chủ", three places, "Khác"; a record has none; the company's bar on these alone   | side menu, **closed at first** on every load (an icon strip where the company chose it)                 | side menu, open (or an icon strip)                            |
 | A list is                     | plain rows, edge to edge, in groups                                                                | one frame holding the rows, a hairline between them (orders: the phone's grouped plain rows)            | a table                                                       |
 | A record is                   | one card and a ruled register, sections folded                                                     | cards in one column below the medium break (`BREAKS` in `shared/src/widths.ts`), two from it            | cards in two columns                                          |
 | A form opens as               | a full screen                                                                                      | a dialog                                                                                                | a dialog                                                      |
@@ -166,6 +167,10 @@ A phone held sideways is asked to be turned upright, on every page, by one line 
   being "Hồ sơ của tôi" (2026-12-22). A list opened from "Khác" (customers, products, a driver's deliveries) has no "‹ Khác" on a
   phone: the bar's lit "Khác" is its way back. A page that is not a list keeps it (2026-12-21).
 - **A computer has no "Khác" page** (2026-12-04): what it holds is the side menu and the user menu.
+- **The company's bar on a phone** stands where the address is `/`, one of the menu's own pages or "Khác", and nowhere else
+  (`headed` in the shell): a form, a record, a settings section and a person's own pages have the whole screen, and a page's
+  sticky head then starts at the top (2026-12-31). From 768 it is on every page. A settings section and a person's own pages
+  keep the bottom bar.
 - **The user menu** (header) holds the person's own pages and, on a phone, "Cỡ chữ". A control used rarely never takes the
   phone's header: the language lives on "Khác" there, and the flag shows in the header from the small break up (2026-12-01).
   From 768 the user menu's own pages need no way back.
@@ -387,8 +392,8 @@ From the top:
 1. **The way back.** From 768 the title row's way back, named by the list it leads to ("‹ Khách hàng"). **A phone's record page
    has no app bar, no bottom bar and no way back in its title row: a dock floats at its foot** (`RecordDock`, drawn by
    `ui/src/parts/PageDock.tsx`; 2026-12-18: "no header and footer / add icons on bottom of page: back, home page, list page"): the
-   round way back at one end, one pill of the kind's list and home at the other. A page that failed or is not there keeps the bars
-   as its way out. A record is marked once in `ui/src/nav.ts` (`record: true`). A finished page keeps the named way back alone, never an arrow
+   round way back at one end, one pill of the kind's list and home at the other. A page that failed or is not there keeps the bottom bar
+   as its way out, with no app bar at its address. A record is marked once in `ui/src/nav.ts` (`record: true`). A finished page keeps the named way back alone, never an arrow
    beside it. A phone's title that does not fit on the way back's line takes its own line under it.
 2. **The head** (`PageHeader`, and on a phone the record's card). The picture (a person), the name, the code in the code face
    (`RecordCode`; a record named by its number draws no code line) and the one or two facts that identify it. The first card

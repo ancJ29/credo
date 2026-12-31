@@ -822,13 +822,23 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await typePassword(await open(page, language, { path: '/passkey', as: 'EMP-0002' }));
     await press(words.ownPasskey.submit);
     await expect(page.getByRole('status')).toHaveText(words.ownPasskey.added);
+    // A phone's own page has no app bar: he signs out from "Khác", whose bar holds his menu, and lands back there.
+    const phone = width < WIDTHS.tablet;
+    if (phone) {
+      await page
+        .getByRole('navigation', { name: words.nav.menu })
+        .getByRole('link', { name: words.nav.more, exact: true })
+        .click();
+    }
     await ownMenu(words.user.signOut);
     await press(words.auth.passkey);
     await expect(
       page.getByRole('banner').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
     ).toBeVisible();
-    await expect(title(words.ownPasskey.title)).toBeVisible();
-    await expect(page.getByLabel(exactly(words.ownPassword.current))).toBeVisible();
+    if (!phone) {
+      await expect(title(words.ownPasskey.title)).toBeVisible();
+      await expect(page.getByLabel(exactly(words.ownPassword.current))).toBeVisible();
+    }
     await at('staff-27-passkey-sign-in');
 
     // 28. The device gives no passkey: the fake is cued, the stack's authenticator cannot verify the user.

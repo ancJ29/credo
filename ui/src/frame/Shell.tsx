@@ -219,9 +219,15 @@ export function Shell({
   };
   // A page that pins a foot of its own tells the frame while it is drawn, and a phone's bar is left out under it for as long.
   const [ownFoot, lend] = useLent();
-  // A record's page on a phone draws its own dock: the app bar and the bottom bar are left out under it for as long.
+  // A record's page on a phone draws its own dock: the bottom bar is left out under it for as long.
   const [recordOpen, lendRecord] = useLent();
   const bare = phone && recordOpen;
+  // A phone has the company's bar on the menu's own pages and More alone, by the address: any other page, a form or a record among them, has the whole screen.
+  const headed =
+    !phone ||
+    pathname === '/' ||
+    pathname === morePath ||
+    pages.some(({ path }) => path === pathname);
   // A phone's header holds the mark alone: a long name would push the brand out.
   const userMark = (
     <>
@@ -242,7 +248,7 @@ export function Shell({
 
   return (
     <AppShell
-      header={{ height: bare ? 0 : 56 }}
+      header={{ height: headed ? 56 : 0 }}
       navbar={{
         width: strip ? 60 : 250,
         breakpoint: 'sm',
@@ -251,7 +257,7 @@ export function Shell({
       footer={{ height: ownFoot || bare ? 0 : { base: BAR_HEIGHT, sm: 0 } }}
       padding="md"
     >
-      {!bare && (
+      {headed && (
         <AppShell.Header {...headerLook(!!whiteHeader)}>
           <Group h="100%" px="md" justify="space-between" wrap="nowrap">
             <Group wrap="nowrap" gap="sm">
