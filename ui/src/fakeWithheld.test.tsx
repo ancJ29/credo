@@ -51,7 +51,7 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
     expect(sent.some(({ record }) => hasMoney(record.lines))).toBe(false);
     expect((await closedOn(api, yesterday)).some((one) => one.toCollect !== undefined)).toBe(true);
     expect(hasMoney(await docsIn(api, 'products'))).toBe(false);
-    expect(hasMoney(await api.ordersCopy(DEMO_TODAY, ''))).toBe(false);
+    expect(await api.ordersCopy(DEMO_TODAY, '')).toMatchObject({ data: { records: [] } });
   });
 
   it('tells a list by a version that names the sight, so one held for another sight is sent whole, and the minute’s check by the same rule', async () => {
@@ -151,6 +151,33 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
     expect((await api.checkCopies({ stock: bare.version })).moved['stock']?.version).toBe(
       whole.version,
     );
+  });
+
+  it('sends a day’s orders to who may see orders and the day read as empty to a driver, by the copy and by the minute’s check', async () => {
+    const { api, as } = shop();
+    const whole = await api.ordersCopy(DEMO_TODAY, '');
+    if (!whole.changed) throw new Error('whole');
+    expect(whole.data.records.length).toBeGreaterThan(0);
+
+    as(driver);
+    const bare = await api.ordersCopy(DEMO_TODAY, '');
+    if (!bare.changed) throw new Error('whole');
+    expect(bare.version).toMatch(/\.w$/);
+    expect(bare.data.records).toEqual([]);
+    expect(await api.ordersCopy(DEMO_TODAY, bare.version)).toEqual({
+      changed: false,
+      version: bare.version,
+    });
+    const name = dayCopy('orders', DEMO_TODAY);
+    const asked = (await api.checkCopies({ [name]: whole.version })).moved[name];
+    expect(asked).toEqual({ version: bare.version, data: { records: [] } });
+    expect((await api.checkCopies({ [name]: bare.version })).moved).toEqual({});
+
+    as(office);
+    expect(await api.ordersCopy(DEMO_TODAY, bare.version)).toMatchObject({
+      changed: true,
+      version: whole.version,
+    });
   });
 
   it('sends the customers’ copy to who may see customers or orders and the list read as empty to a driver, by the copy and by the minute’s check', async () => {

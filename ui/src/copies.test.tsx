@@ -1784,3 +1784,109 @@ describe('a kept list a right keeps from a person', () => {
     }
   });
 });
+
+describe('the days of a list a right keeps from a person', () => {
+  const NOT: UserView = { name: 'Mai', root: false, permissions: {} };
+  const SEES: UserView = { name: 'Mai', root: false, permissions: { 'orders.canView': true } };
+  const DAYS = ['2026-12-14', '2026-11-02'] as const;
+  type Answer = Awaited<ReturnType<Api['ordersCopy']>>;
+  const full = (): Answer => ({ changed: true, version: VERSION, data: { records: [] } });
+  const empty = (): Answer => ({ changed: true, version: `${VERSION}.w`, data: { records: [] } });
+
+  /** A visit over `kv` by `user`; a page that reads a day is opened by `open`. */
+  function visit(kv: KeyValue, user: UserView | null, answer: () => Answer = full) {
+    const client = makeQueryClient();
+    const ordersCopy = vi.fn((_day: string, _version: string) => Promise.resolve(answer()));
+    const page = {
+      api: { ordersCopy },
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+    } as unknown as PageProps;
+    const persisters = copyPersisters(kv, 'acme', 'handle.secret');
+    persistCopies(client, persisters);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who), {
+      wrapper,
+      initialProps: user,
+    });
+    const open = (day: string) =>
+      renderHook(() => useCopy(dayCopy('orders', day), page), { wrapper });
+    const held = (day: string) => client.getQueryData([...COPIES.orders.key, day]);
+    return { client, ordersCopy, view, open, held };
+  }
+
+  /** The days kept in the browser, the order they leave in set aside. */
+  const stored = (kv: { held: Map<string, string> }) =>
+    [...kv.held.keys()].filter((key) => key.includes('/orders/'));
+
+  /** The browser's store as an earlier visit left it, reading both days as `answer` gave them. */
+  async function left(answer: () => Answer) {
+    const kv = memory();
+    const before = visit(kv, null, answer);
+    for (const day of DAYS) before.open(day);
+    await waitFor(() => expect(stored(kv)).toHaveLength(DAYS.length));
+    return kv;
+  }
+
+  it('every day leaves the browser of a person without the right though no page reads it', async () => {
+    const kv = await left(full);
+    const { ordersCopy } = visit(kv, NOT);
+    await waitFor(() => expect(stored(kv)).toEqual([]));
+    expect(ordersCopy).not.toHaveBeenCalled();
+  });
+
+  it('a right taken away while the app is open removes every day from memory and the browser', async () => {
+    const kv = await left(full);
+    const { view, open, held } = visit(kv, SEES);
+    const page = open(DAYS[0]);
+    await waitFor(() => expect(page.result.current.status).toBe('ready'));
+    page.unmount();
+
+    view.rerender(NOT);
+
+    await waitFor(() => expect(stored(kv)).toEqual([]));
+    expect(held(DAYS[0])).toBeUndefined();
+  });
+
+  it('a day kept while it was read as empty is not drawn once the right is back', async () => {
+    const kv = await left(empty);
+    const { open, ordersCopy } = visit(kv, SEES);
+    const drawn = open(DAYS[0]);
+    await waitFor(() => expect(drawn.result.current.status).toBe('ready'));
+    expect(ordersCopy).toHaveBeenCalledExactlyOnceWith(DAYS[0], '');
+  });
+
+  it('a right given with the app open takes the days read as empty out of memory', async () => {
+    let answer: () => Answer = () => {
+      throw new ApiError(500);
+    };
+    const { view, open, held } = visit(memory(), NOT, () => answer());
+    // a day whose read failed holds nothing to take out
+    const failed = open(DAYS[1]);
+    await waitFor(() => expect(failed.result.current.status).toBe('failed'));
+    failed.unmount();
+    answer = empty;
+    const page = open(DAYS[0]);
+    await waitFor(() => expect(page.result.current.status).toBe('ready'));
+    page.unmount();
+    answer = full;
+
+    view.rerender(SEES);
+
+    await waitFor(() => expect(held(DAYS[0])).toBeUndefined());
+  });
+
+  it('stays for a person with the right, and before anyone is known, and is drawn with no read', async () => {
+    for (const user of [SEES, null]) {
+      const kv = await left(full);
+      const { open, ordersCopy } = visit(kv, user);
+      await turns(3);
+      const drawn = open(DAYS[1]);
+      await waitFor(() => expect(drawn.result.current.status).toBe('ready'));
+      expect(ordersCopy).not.toHaveBeenCalled();
+      expect(stored(kv)).toHaveLength(DAYS.length);
+    }
+  });
+});

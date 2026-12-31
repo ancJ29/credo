@@ -195,8 +195,8 @@ describe('Who may not see prices is sent none, by every copy and every answer', 
     expect(hasMoney(own.record.lines)).toBe(false);
     const reply = await driver.call.get(copyRoute(dayCopy('deliveries', DAY)));
     expect(reply.json<{ version: string }>().version).toMatch(/\.c$/);
-    // the orders a driver reads hold no total
-    expect(hasMoney(await w.ordersOn(DAY, driver.call))).toBe(false);
+    // a driver, who may not see orders, is sent none of them
+    expect(await w.ordersOn(DAY, driver.call)).toEqual({ records: [] });
   });
 
   it('keeps the stored price in a save by who is sent none, and refuses a body of a save that names one, 403, and takes a price on an add', async () => {

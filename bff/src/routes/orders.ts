@@ -225,7 +225,7 @@ function mustBePlannable(madeDay: string, orderDay: string, deliverOn: string | 
   }
 }
 
-/** The office's orders: a day's copy, the same for everybody of the company, and an order added, saved,
+/** The office's orders: a day's copy, sent to who may see orders (`COPY_RIGHTS`), and an order added, saved,
  * confirmed, sent or cancelled. An order is one record of its day's list (`records/orders.ts`), its
  * request one of its own day's (`records/deliveries.ts`). Each act that touches both is one write of both
  * lists or none (`changeAll`), so no stop leaves one without the other. Each act answers both, each as

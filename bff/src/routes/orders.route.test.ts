@@ -105,7 +105,7 @@ describe('the permissions to see orders, to make and send them, and to deliver a
   });
 });
 
-describe('a day’s orders are one copy, the same for everybody of the company', () => {
+describe('a day’s orders are one copy, the same for everybody who may see orders', () => {
   it('is the day’s list as it is stored, in the order added, and empty for a day nothing was ordered on', async () => {
     const w = await ordersTenant(cs);
     const first = await w.made();
@@ -118,12 +118,15 @@ describe('a day’s orders are one copy, the same for everybody of the company',
       expect(day.records).toEqual(stored);
     }
     // A person who holds no right to prices is sent the list without them, and nothing else changed.
-    const bare = await w.ordersOn(DAY, w.someone.call);
+    const clerk = await w.t.staff('NO-PRICE', { own: { 'orders.canView': true } });
+    const bare = await w.ordersOn(DAY, clerk.call);
     expect(bare.records).toEqual(withheldFrom(stored, 'none'));
     expect(
       bare.records.every(({ record }) => record.lines.every((line) => !('price' in line))),
     ).toBe(true);
     expect(sent.record.request?.driver.code).toBe('DRV-1');
+    // and one who may not see orders is sent the day read as empty
+    expect(await w.ordersOn(DAY, w.someone.call)).toEqual({ records: [] });
     expect(await w.ordersOn('2026-10-26')).toEqual({ records: [] });
   });
 

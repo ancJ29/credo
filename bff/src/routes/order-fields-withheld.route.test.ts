@@ -64,8 +64,10 @@ describe('An order’s own values, for somebody with no right to orders', () => 
     const full = await copyFor(d.w.office.call);
     expect(JSON.stringify(mine)).not.toContain(SECRET);
     expect(JSON.stringify(mine)).not.toContain('"channel":"Zalo"');
+    // the list itself is kept from a person with no right to orders
+    expect(mine.data).toEqual({ records: [] });
     expect(JSON.stringify(full)).toContain(SECRET);
-    expect(mine.version).toMatch(/\.f$/);
+    expect(mine.version).toMatch(/\.f\.w$/);
     expect(full.version).not.toMatch(/\.f/);
     // held as its own it reads "no change", and the full version held brings it whole
     expect((await copyFor(d.driver.call, mine.version)).changed).toBe(false);

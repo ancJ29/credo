@@ -5085,13 +5085,13 @@ describe('the fake Api’s orders and delivery requests', () => {
     expect((await driversIn(api)).map((one) => one.code)).toContain(loose.code);
   });
 
-  it('answer 403 to anyone who may not change orders, each act by its own right; a day’s copy is the same for everybody', async () => {
+  it('answer 403 to anyone who may not change orders, each act by its own right; a day’s copy is read as empty to who may not see orders', async () => {
     const blind = fake('', { client: `fake.session.${DEMO_EMPLOYEES[6]?.id}` });
     const seeing = fake('', warehouse);
     const numbers = async (api: typeof blind) =>
       (await orderDocsOn(api, DEMO_TODAY)).map(({ record }) => record.number);
-    expect((await numbers(blind)).length).toBeGreaterThan(0);
-    expect(await numbers(blind)).toEqual(await numbers(seeing));
+    expect((await numbers(seeing)).length).toBeGreaterThan(0);
+    expect(await numbers(blind)).toEqual([]);
     // the warehouse changes nothing
     expect((await requestsOn(seeing, DEMO_TODAY)).length).toBeGreaterThan(0);
     for (const answer of [
@@ -5880,6 +5880,17 @@ describe('the fake Api’s deliveries', () => {
     });
   });
 
+  /** An order read by the office, who may see orders, the device then back with whoever held it. */
+  async function readBy<T>(held: { client: string }, reader: string, read: () => Promise<T>) {
+    const was = held.client;
+    held.client = reader;
+    try {
+      return await read();
+    } finally {
+      held.client = was;
+    }
+  }
+
   /** The one table's stories, run through the fake: each press by who makes it, then where the order and the delivery stand. */
   describe('own-statuses#8: the second config, the one table of the BFF’s route test', () => {
     const standingOf = (record: { state: string; status?: string }) =>
@@ -5894,7 +5905,9 @@ describe('the fake Api’s deliveries', () => {
         line: DEMO_OWN_LINE,
       });
       const read = async () => ({
-        order: await orderAt(api, waiting.order.day, waiting.order.id),
+        order: await readBy(held, office.client, () =>
+          orderAt(api, waiting.order.day, waiting.order.id),
+        ),
         delivery: await deliveryAt(api, DEMO_TODAY, waiting.id),
       });
       for (const { press, order, delivery } of story) {
@@ -6044,7 +6057,8 @@ describe('the fake Api’s deliveries', () => {
         const reply = await api.getStock(product);
         return [reply.hand / 1000, reply.held / 1000];
       };
-      const orderNow = () => orderAt(api, mine.order.day, mine.order.id);
+      const orderNow = () =>
+        readBy(held, office.client, () => orderAt(api, mine.order.day, mine.order.id));
       expect(
         await api.moveOrderStatus(mine.order.id, {
           version: (await orderNow()).v,
@@ -6143,7 +6157,8 @@ describe('the fake Api’s deliveries', () => {
         day: DEMO_TODAY,
       });
       const mine = (await requestsOn(api, DEMO_TODAY)).find((one) => one.order.id === orderId)!;
-      const orderNow = () => orderAt(api, mine.order.day, orderId);
+      const orderNow = () =>
+        readBy(held, office.client, () => orderAt(api, mine.order.day, orderId));
       const figures = async () => {
         held.client = office.client;
         const reply = await api.getStock(product);
@@ -6901,11 +6916,11 @@ describe('the fake Api’s days settled', () => {
     if (address.kind !== 'address') throw new Error('the address was asked for');
     await api.putPhoto(address.url, DEMO_WALK_PROOF);
     await api.deliver(id, { version: await now() });
+    held.client = office.client;
     expect((await orderAt(api, DEMO_TODAY, one.order.record.id)).record).toMatchObject({
       state: 'fulfilled',
       request: { day: TOMORROW },
     });
-    held.client = office.client;
     await sentOn(TOMORROW);
     const askClose = closeRequestFor(driverDay(await requestsOn(api, TOMORROW), drivers[0].id), 0);
     expect((await api.closeDay(TOMORROW, drivers[0].id, askClose)).kind).toBe('closed');
@@ -10027,8 +10042,8 @@ describe('the fake’s orders with fields of the company’s own', () => {
     device.handle = `fake.session.${waiting.driver.id}`;
     const mine = await api.ordersCopy(day, '');
     expect(JSON.stringify(mine)).not.toContain('nội bộ');
-    // a driver is sent the sum to collect alone, and no own field: each said by its letter
-    expect(mine.version).toBe(`${full.version}.c.f`);
+    // a driver is sent no order: the sum to collect alone, no own field and the day read as empty, each said by its letter
+    expect(mine).toMatchObject({ version: `${full.version}.c.f.w`, data: { records: [] } });
     expect((await api.ordersCopy(day, mine.version)).changed).toBe(false);
     expect((await api.ordersCopy(day, full.version)).changed).toBe(true);
     const moved = await api.checkCopies({ [dayCopy('orders', day)]: '' });

@@ -29,17 +29,33 @@ describe('Who each kind of copy is sent to', () => {
     }
   });
 
+  it('sends each day of orders to who holds orders.canView and the root, and to nobody for any other right', () => {
+    const name = dayCopy('orders', '2026-12-22');
+    expect(copySentTo(name, { root: false, permissions: { 'orders.canView': true } })).toBe(true);
+    expect(copySentTo(name, root)).toBe(true);
+    for (const permissions of [
+      {},
+      { 'orders.canEdit': true },
+      { 'orders.canCreate': true },
+      { 'deliveries.canView': true },
+      { 'deliveries.canDeliver': true },
+    ]) {
+      expect(copySentTo(name, { root: false, permissions })).toBe(false);
+    }
+  });
+
   it('sends the stock to who holds products.canView and the root, and every other copy to everybody', () => {
     expect(COPY_RIGHTS).toEqual({
       stock: ['products.canView'],
       customers: ['customers.canView', 'orders.canView', 'orders.canEdit'],
+      orders: ['orders.canView'],
     });
     expect(copySentTo('stock', seeing)).toBe(true);
     expect(copySentTo('stock', root)).toBe(true);
     expect(copySentTo('stock', blind)).toBe(false);
     for (const name of [
       ...LIST_COPIES.filter((one) => one !== 'stock' && one !== 'customers'),
-      dayCopy('orders', '2026-12-22'),
+      dayCopy('deliveries', '2026-12-22'),
     ]) {
       expect(copySentTo(name, blind)).toBe(true);
     }

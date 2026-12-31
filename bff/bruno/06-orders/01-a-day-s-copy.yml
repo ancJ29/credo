@@ -27,4 +27,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  A day's orders, as every device of the company keeps them. Keeps the last order's id as `orderId` and its version as `version`, for the acts after it.
+  A day's orders, as a device keeps them. A person who may not see orders is answered the list read as empty, under a version ending in `.w`. Keeps the last order's id as `orderId` and its version as `version`, for the acts after it.

@@ -1,6 +1,7 @@
 import {
   heldTagFor,
   copySentTo,
+  dayCopy,
   markedVersion,
   type PriceSight,
   priceSightOf,
@@ -1358,14 +1359,14 @@ export function createFakeApi({
 
   /** A list's copy as the person is sent it: where a right keeps it from them (`COPY_RIGHTS`), the list read as
    * empty, under a version that says so. */
-  function sentByRight<Held extends { id: string }>(
-    name: 'customers' | 'stock',
-    list: WholeList<Held>,
+  function sentByRight<Reply extends { version: string }>(
+    name: CopyName,
     held: string,
+    read: (held: string) => Reply,
   ) {
     const handle = device.authId();
-    if (!handle || copySentTo(name, signedInUser(handle))) return list.copy(held);
-    const version = withheldVersion(list.version());
+    if (!handle || copySentTo(name, signedInUser(handle))) return read(held);
+    const version = withheldVersion(read('').version);
     return held !== '' && held === version
       ? { changed: false as const, version }
       : { changed: true as const, version, data: structuredClone(WITHHELD_DATA) };
@@ -3876,19 +3877,24 @@ export function createFakeApi({
         if (!first.quiet.includes(word)) first = { ...first, quiet: [...first.quiet, word] };
       }),
 
-    customersCopy: (held) => call('customersCopy', () => sentByRight('customers', customers, held)),
+    customersCopy: (held) =>
+      call('customersCopy', () => sentByRight('customers', held, (tag) => customers.copy(tag))),
 
     productsCopy: (held) => call('productsCopy', () => sentFor(held, (tag) => products.copy(tag))),
 
-    stockCopy: (held) => call('stockCopy', () => sentByRight('stock', stock, held)),
+    stockCopy: (held) =>
+      call('stockCopy', () => sentByRight('stock', held, (tag) => stock.copy(tag))),
 
     listFieldsCopy: (held) => call('listFieldsCopy', () => listFields.copy(held)),
 
-    /** A day's orders, and its deliveries, the same for everybody of the company, as every copy is. */
+    /** A day's orders, sent to who may see orders (`COPY_RIGHTS`), and its deliveries, the same for everybody of the
+     * company. */
     ordersCopy: (day, held) =>
       call('ordersCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
-        return ordersSentFor(held, (tag) => ordersAt(day).copy(tag));
+        return sentByRight(dayCopy('orders', day), held, (mine) =>
+          ordersSentFor(mine, (tag) => ordersAt(day).copy(tag)),
+        );
       }),
 
     deliveriesCopy: (day, held) =>

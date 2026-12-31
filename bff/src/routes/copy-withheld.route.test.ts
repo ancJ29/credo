@@ -3,12 +3,14 @@ import {
   type CopiesReply,
   copyRoute,
   customersCopySchema,
+  dayCopy,
+  ordersCopySchema,
   productRoutes,
   stockCopySchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { OFFICE_RIGHTS, ordersTenant } from '../../tests/orders';
+import { DAY, OFFICE_RIGHTS, ordersTenant } from '../../tests/orders';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -20,10 +22,10 @@ afterAll(async () => {
 
 type Tenant = Awaited<ReturnType<typeof ordersTenant>>;
 
-/** A driver: signed in, and sent neither of the two lists. */
+/** A driver: signed in, and sent none of these lists. */
 const DRIVER = { 'deliveries.canDeliver': true };
 
-/** The two lists a right keeps from a person: the right that is taken off the office's to make who does not hold
+/** The lists a right keeps from a person: the right that is taken off the office's to make who does not hold
  * one, a record the list holds, and what leaves it a record to tag. */
 const KINDS = [
   {
@@ -55,6 +57,16 @@ const KINDS = [
     holds: (w: Tenant) => w.ids.anh,
     seed: () => Promise.resolve(),
   },
+  {
+    name: dayCopy('orders', DAY),
+    schema: ordersCopySchema,
+    lacking: { ...OFFICE_RIGHTS, 'orders.canView': false },
+    records: 1,
+    holds: () => '"records":[{',
+    async seed(w: Tenant) {
+      await w.made();
+    },
+  },
 ];
 
 describe.each(KINDS)('The $name copy is sent to who holds a right to it', (kind) => {
@@ -76,7 +88,11 @@ describe.each(KINDS)('The $name copy is sent to who holds a right to it', (kind)
     expect(office.version).not.toContain('.');
     expect(sent.data.records).toEqual([]);
     expect(sent.version).toBe(`${office.version}.w`);
-    expect((await driver.call.get(url)).json()).toEqual(sent);
+    // a driver is sent the same, under marks of their own beside it (an order's prices and own fields)
+    const driven = kind.schema.parse((await driver.call.get(url)).json());
+    if (!driven.changed) throw new Error('whole');
+    expect(driven.data).toEqual(sent.data);
+    expect(driven.version).toMatch(/\.w$/);
 
     // asked again at the version each holds: no change, and never a refusal
     expect((await clerk.call.get(`${url}?version=${sent.version}`)).json()).toEqual({
@@ -105,7 +121,7 @@ describe.each(KINDS)('The $name copy is sent to who holds a right to it', (kind)
     expect((await ask(driver.call, { [kind.name]: bare })).moved).toEqual({});
     // a person who holds the right, holding what the driver held, is sent the list whole, under its plain tag
     const given = await ask(w.office.call, { [kind.name]: bare });
-    expect(given.moved[kind.name]?.version).toBe(bare.slice(0, -2));
+    expect(given.moved[kind.name]?.version).toBe(bare.split('.')[0]);
     expect(JSON.stringify(given.moved[kind.name]?.data)).toContain(kind.holds(w));
     // and one without it, holding the plain tag, is sent the list read as empty
     const taken = await ask(clerk.call, { [kind.name]: given.moved[kind.name]!.version });
