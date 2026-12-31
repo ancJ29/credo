@@ -562,7 +562,9 @@ the words the box shows.
   stand at the page's own edges; the step is a caption; a copied order's number is never broken. Step 1 is the customer and the days;
   step 2, whose head also says for whom, the day under the name and "Sửa" beside them, leading back, is what the customer sent, the products, the note and
   the company's own fields. One press is pinned at the foot: "Tiếp: Nhập thông tin", then "Tiếp: Xem trước". **The preview** is a
-  sheet that reads the order whole, drawn by the parts that draw an order, a part with nothing left out; "Lưu" and "Lưu nháp"
+  sheet that reads the order whole, drawn by the parts that draw an order, a part with nothing left out: the company's
+  own fields that hold a value stand open under their heading, however many, and only a long message and a long list of
+  lines keep their press for the rest; "Lưu" and "Lưu nháp"
   stand in it alone, it cannot be closed while it saves, the phone's back closes it, and a refused save closes it so that the
   message under the head is in view. From 768 the form is one page with no preview. A form with no product, word or photo cannot
   be sent. Once saved, the order's page takes the form's place in the history: a way back leads where the person came from,
