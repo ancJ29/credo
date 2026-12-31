@@ -2768,7 +2768,7 @@ export const GUIDELINE: {
         { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the danger’s solid.' },
         {
           name: 'A count in place of the word',
-          line: 'The home’s counts in the two marks’ pills.',
+          line: 'A count given in place of the mark’s word.',
         },
       ],
       serves: 'A screen picks parts, never a style',

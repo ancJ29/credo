@@ -164,14 +164,16 @@ A phone held sideways is asked to be turned upright, on every page, by one line 
 - **Home first.** Every sign-in and `/` land on `/home`, "Trang chủ" first in the bar and in the side menu; a link's sign-in returns
   to its page (2026-12-18).
 - **The phone's bar** holds home and three pages, then "Khác" (`BAR_PAGES` in the shell); the rest are "Khác"'s rows, the first
-  being "Hồ sơ của tôi" (2026-12-22). A list opened from "Khác" (customers, products, a driver's deliveries) has no "‹ Khác" on a
+  being "Hồ sơ của tôi" (2026-12-22). The open page wears a 2 px line of the brand over it, its icon and word in the brand's
+  text, and no ground (2026-12-31). A list opened from "Khác" (customers, products, a driver's deliveries) has no "‹ Khác" on a
   phone: the bar's lit "Khác" is its way back. A page that is not a list keeps it (2026-12-21).
 - **A computer has no "Khác" page** (2026-12-04): what it holds is the side menu and the user menu.
 - **The company's bar on a phone** stands where the address is `/`, one of the menu's own pages or "Khác", and nowhere else
   (`headed` in the shell): a form, a record, a settings section and a person's own pages have the whole screen, and a page's
   sticky head then starts at the top (2026-12-31). From 768 it is on every page. A settings section and a person's own pages
   keep the bottom bar.
-- **The user menu** (header) holds the person's own pages and, on a phone, "Cỡ chữ". A control used rarely never takes the
+- **The user menu** (header) holds the person's own pages and, on a phone, "Cỡ chữ". Its press on a phone is one person icon,
+  no letter and no arrow, named by the person (2026-12-31); from 768 the letter and the name. A control used rarely never takes the
   phone's header: the language lives on "Khác" there, and the flag shows in the header from the small break up (2026-12-01).
   From 768 the user menu's own pages need no way back.
 - **"Cỡ chữ"** (Thường, Lớn, Rất lớn) is a phone's own: it scales text, spacing and icons together; the bottom bar's words stay
@@ -333,7 +335,8 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
   delivery notes' bars today; another list gets it when the human asks.
 - **A phone:** the search box on the row under the title (sticky, always shown where the list can be searched), beside it one
   "Lọc" button (`FilterDrawer`) with the number of what is set, in the brand's tint (never red, unlike "Thêm"); a list with nothing to filter
-  has the search alone. A list with no record at all has no search row. The list narrows as a person types, once a syllable is
+  has the search alone. Both are a quiet grey field with no edge at rest, drawn 40 high in a press of 44, the box's hint at
+  4.5:1 on that ground; the focused box wears the brand's ring (2026-12-31). A list with no record at all has no search row. The list narrows as a person types, once a syllable is
   whole (a Vietnamese letter takes several keystrokes); words already in the address show in the box, which is not focused.
 - **The drawer** is a bottom sheet, "Lọc nhân viên": a section a filter, its chips wrapping, "Tất cả" first, the two-sided status
   last. It works on a draft: nothing narrows until "Xem N nhân viên"; closing drops the draft. When the draft keeps nobody the act
@@ -860,12 +863,13 @@ answered: whether they join the sets or go.
 | Grey             | secondary words, empty values, lines, anything locked or off (a locked person: a pale circle with a padlock)                                                                                                          |
 
 - **Badges.** There is no solid badge for a state. A badge is a light ground with dark words of the same colour, in plain case at
-  every width (`StatusBadge`; `Tag`). A value chosen from a list (a contract type) is a `ValueBadge`: the brand's one light tone,
+  every width (`StatusBadge`; `Tag`). A status badge has no edge and no icon: a step's icon is its button's (2026-12-31). A value chosen from a list (a contract type) is a `ValueBadge`: the brand's one light tone,
   the same for every value. A state tag shows only for the exception. The `NoteMark` flag (a solid pill with an icon) is not a
   state: it flags an urgent or a late record and stands in no badge's place.
 - **Text.** One typeface, Be Vietnam Pro, bundled; the styles are the type table `TYPE` in `ui/src/design-system/tokens.ts` (a list's title, a page's
   title, a state's or a sheet's title, a row's name, a value, a row's grey line, a badge, a group label). A group head's and a
-  settings list's heads are small grey capitals; **a record's card titles and field labels at 768 and 1280 are also small
+  settings list's heads are small grey capitals (a home block's head is none of these: a heading in sentence case, semibold and
+  dark, and its counts plain bold figures at the row's end, the urgent in danger's ink and the late in warning's, 2026-12-31); **a record's card titles and field labels at 768 and 1280 are also small
   capitals today, and are held for the partners** (decided 2026-12-22; the departure list keeps it); **on an order's and a
   delivery note's card they stay** (the human, 2026-12-28: "no need to copy, but plz keep the style"). **A text size is in rem and grows with "Cỡ chữ", and a height that holds text grows by `--credo-scale`**; `ui/src/design-system/literals.test.ts` holds it (no `fs-` token in px, `components/` read as screens are). Muted words are one caption
   part (`Caption`), and no `c="dimmed"` stands in a screen (decided 2026-12-22).
@@ -905,7 +909,8 @@ A screen holds no sentence: it writes `t('group.key')` and both dictionaries hol
   same as the English one except the listed names; a missing key shows as itself. Add the English key, the Vietnamese at the same
   path, then use it; if the word names a thing in `TERMS`, use its one name, and add a `TERMS` line when a thing is named two ways.
 - **Never a formatter in a screen.** Numbers (`ui/src/number.ts`: 1.250.000 in Vietnamese, 1,250,000 in English; money in dong),
-  days (`ui/src/day.ts`: 14/02/2022 in the screen's language, today and yesterday) and phones (0903-111-001) have one home each.
+  days (`ui/src/day.ts`: 14/02/2022 in the screen's language, the whole date wherever a screen names a day, today and yesterday
+  by their word before it) and phones (0903-111-001) have one home each.
   A person types plain digits; the app groups them.
 - **The tests that hold them:** `ui/src/i18n/i18n.test.ts` (same keys; no Vietnamese left the same as the English),
   `ui/src/i18n/terms.test.ts` (no variant of a `TERMS` entry left outside its exceptions), `ui/src/i18n/words.test.tsx` (each door
