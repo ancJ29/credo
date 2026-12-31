@@ -25,8 +25,8 @@ export function NumberingFields({
   onChange: (next: NumberingDraft) => void;
   example: (numbering: Numbering) => string;
   error?: string;
-  /** A save was not sent for what these boxes hold: the wrong one is brought into view. */
-  refused?: boolean;
+  /** A save was not sent for what these boxes hold: the wrong one is brought into view, and again as a count of refused presses rises. */
+  refused?: boolean | number;
 }) {
   const { t } = useTranslation();
   const numbering = numberingTyped(value);

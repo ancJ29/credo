@@ -544,7 +544,7 @@ export const GUIDELINE: {
         {
           prop: 'reveal',
           is: 'meaning',
-          line: 'Whether it is brought into view as it appears: what a press came to may stand far from the press.',
+          line: 'Whether it is brought into view as it appears: what a press came to may stand far from the press. A count of refused presses brings it again as it rises.',
         },
       ],
       decides: [
@@ -624,7 +624,7 @@ export const GUIDELINE: {
         {
           prop: 'refused',
           is: 'meaning',
-          line: 'That a save was not sent for what these boxes hold: the wrong one is brought into view.',
+          line: 'That a save was not sent for what these boxes hold: the wrong one is brought into view, again at each refused press.',
         },
       ],
       decides: [{ what: 'Its text, the theme’s body.', from: [{ table: 'TYPE', key: 'body' }] }],
@@ -3495,7 +3495,7 @@ export const GUIDELINE: {
         {
           prop: 'reveal',
           is: 'meaning',
-          line: 'Opens the fold the moment it turns true (a box inside is refused); the person may close it again.',
+          line: 'Opens the fold the moment it turns true (a box inside is refused), and again each time a count of refused presses rises; the person may close it again.',
         },
         {
           prop: 'ruled',

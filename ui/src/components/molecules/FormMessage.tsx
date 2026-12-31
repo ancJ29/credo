@@ -21,8 +21,8 @@ export function FormMessage({
   standing?: boolean;
   act?: ReactNode;
   onClose?: () => void;
-  /** Brought into view as it appears: what a press came to, which may stand far from the press. */
-  reveal?: boolean;
+  /** Brought into view as it appears: what a press came to, which may stand far from the press. A count of refused presses brings it again as it rises. */
+  reveal?: boolean | number;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
