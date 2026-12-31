@@ -251,10 +251,16 @@ export function DeliveriesPage(page: PageProps) {
       {t('stops.sort')}
     </ActionButton>
   );
-  // The first order changed on the sort page and not saved, from today on: its key is `driver/day`.
+  // The first order changed on the sort page and not saved, from today on: its key is `driver/day`. Of a day this list
+  // has read whole, a driver with nothing left waiting has no order to save.
+  const nothingToSort = (driver: string, on: string) =>
+    made.whole &&
+    on >= day &&
+    on <= to &&
+    !rows.some((row) => row.driver.id === driver && row.day === on && row.state === 'waiting');
   const [unsaved] = Object.keys((sorts && page.lists?.read('roundDrafts')) || {})
     .map((key) => key.split('/') as [string, string])
-    .filter(([, on]) => on >= page.today())
+    .filter(([driver, on]) => on >= page.today() && !nothingToSort(driver, on))
     .sort(([, a], [, b]) => a.localeCompare(b));
   const unsavedLine = unsaved && (
     <LeadingLine onClick={() => void navigate(sortAddress(...unsaved))}>
