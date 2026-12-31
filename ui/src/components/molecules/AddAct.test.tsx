@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { Providers } from '../../frame/Providers';
 import { AddAct } from './AddAct';
 
 describe('AddAct', () => {
@@ -31,7 +32,15 @@ describe('AddAct', () => {
   });
 
   it('with a short word and an address is a link there, in the app and outside its router', () => {
-    draw(<AddAct label="Add a key" short="Add" to="/key" />);
+    const { unmount } = draw(<AddAct label="Add a key" short="Add" to="/key" />);
+    expect(screen.getByRole('link', { name: 'Add a key' }).getAttribute('href')).toBe('/key');
+    unmount();
+
+    render(
+      <Providers colour="#2f7d6d" language="en" test>
+        <AddAct label="Add a key" short="Add" to="/key" />
+      </Providers>,
+    );
     expect(screen.getByRole('link', { name: 'Add a key' }).getAttribute('href')).toBe('/key');
   });
 
