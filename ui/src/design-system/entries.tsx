@@ -1265,7 +1265,7 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The form page',
     description:
-      'A form that saves one thing: adding a person as the staff list does it, in the app’s own window over the list (the name, what else in a fold, and once added the made-up sign-in shown once), and a page of one block, as the own password’s: the head with its way back, the words under it, the fields and one main.',
+      'A form that saves one thing: adding a person as the staff list does it, in the app’s own window over the list (the name, what else in a fold, and after the add the sign-in made, a made-up one), and a page of one block, as the own password’s: the head with its way back, the words under it, the fields and one main.',
     drawnFrom: ['PageHeader', 'Dialog', 'PageState', 'PasswordBox', 'ActionButton'],
     useWhen: [
       'You are about to build an add, or a page where someone fills in a few fields and saves.',
@@ -1279,7 +1279,7 @@ export const ENTRIES: Entry[] = [
     mustHave: [
       'An add is a window over its list, never a page.',
       'A page’s way back above its title.',
-      'A field’s refusal on its field, a whole form’s said once by the form.',
+      'A field’s refusal on its field, a whole form’s said by the form.',
       'One main at the foot.',
       'After an add, what was made, in the same window.',
     ],
