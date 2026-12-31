@@ -303,9 +303,11 @@ export function useFormStart({
       walkInOn: source ? walkInOn : walkInOf(doc?.record.customer),
       buyer: boxes?.buyer ?? copy?.walkIn ?? buyerOf(doc?.record.customer),
       lines,
-      note: boxes?.note ?? noteOf(doc),
+      note: boxes?.note ?? copy?.note?.text ?? noteOf(doc),
+      /** A copy's note nobody has typed over, from the original or as kept. */
+      carried: copy?.note ?? found?.copy?.note,
       // a form kept before these were stored holds neither: empty
-      message: (boxes ?? messageOf(doc)).message ?? '',
+      message: (boxes ?? copy ?? messageOf(doc)).message ?? '',
       photos: (boxes ?? messageOf(doc)).photos ?? [],
       /** The order's own day as chosen; none while nobody chose one. */
       orderedPick: boxes ? boxes.orderedOn : doc ? orderDayOf(doc.record) : null,
@@ -325,6 +327,8 @@ export function useFormStart({
           ? plainNumberOf(typed.value, i18n.language)
           : (addRow?.quantityText ?? ''),
       from: copy?.from ?? found?.copy,
+      /** Said on the copy's first visit alone: the original is not read again. */
+      photosLeft: copy?.photosLeft === true,
       /** What changed while a kept edit was away. */
       changes: restored?.changes ?? [],
       /** The lines left out. */
@@ -356,7 +360,7 @@ export function useKeepTyped(
     filledDay: string;
     own: OwnTexts;
     urgent: boolean;
-    copy: CopyStart['from'] | undefined;
+    copy: TypedForm['copy'];
     grid?: OpenGrid | undefined;
   },
 ): boolean {

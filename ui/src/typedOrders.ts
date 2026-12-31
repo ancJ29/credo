@@ -30,12 +30,21 @@ export type TypedForm = {
   language: string;
   /** The last change. */
   at: number;
-  /** The order this one is a copy of. */
-  copy?: { id: string; number: string };
+  /** The order this one is a copy of, and its note while nobody has typed over it. */
+  copy?: { id: string; number: string; note?: CarriedNote };
   /** A new order's id once pressed: a press again is the same order. */
   orderId?: string;
   /** An edit of a saved order: the version and the boxes it was drawn from. */
   from?: { v: string; boxes: TypedBoxes };
+};
+
+/** A copied order's note and whom it was written for: it leaves the box while another buyer is chosen. */
+export type CarriedNote = {
+  text: string;
+  /** '' for a walk-in buyer, who is told by `name` or `phone`. */
+  customerId: string;
+  name?: string;
+  phone?: string;
 };
 
 /** A grid left open: the product and each box's text, by the box's combination. */
@@ -71,6 +80,12 @@ const isGrid = (one: unknown) =>
     isObject(one['texts']) &&
     Object.values(one['texts']).every((text) => typeof text === 'string'));
 
+const isCopy = (one: unknown) => {
+  if (!areStrings(one, ['id', 'number'])) return false;
+  const { note } = one as Record<string, unknown>;
+  return note === undefined || areStrings(note, ['text', 'customerId']);
+};
+
 /** Whether a value read back is a typed form of this shape, not older than `TYPED_MS`. */
 const isTyped = (one: unknown, now: number): one is TypedForm => {
   if (!isObject(one) || typeof one['at'] !== 'number' || one['at'] <= now - TYPED_MS) return false;
@@ -81,7 +96,7 @@ const isTyped = (one: unknown, now: number): one is TypedForm => {
     areStrings(addRow, ['productId', 'productText', 'quantityText']) &&
     typeof urgent === 'boolean' &&
     typeof language === 'string' &&
-    (copy === undefined || areStrings(copy, ['id', 'number'])) &&
+    (copy === undefined || isCopy(copy)) &&
     (orderId === undefined || typeof orderId === 'string') &&
     (from === undefined || (areStrings(from, ['v']) && isBoxes((from as { boxes: unknown }).boxes)))
   );

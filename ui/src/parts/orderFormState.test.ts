@@ -2,6 +2,7 @@ import type { CustomField, OrderCustomer, OrderDoc, Product } from '@credo/share
 import { describe, expect, it } from 'vitest';
 import {
   buyerOf,
+  copyStart,
   dayRange,
   heldBy,
   joined,
@@ -11,6 +12,7 @@ import {
   saveOf,
   stepOf,
   hasNoProducts,
+  otherBuyer,
   type FormBoxes,
 } from './orderFormState';
 
@@ -40,6 +42,69 @@ describe('the order form state', () => {
       { productId: 'a', quantity: 3 },
     ]);
     expect(joined([], 'a', 2)).toEqual([{ productId: 'a', quantity: 2 }]);
+  });
+
+  it('copies the buyer, the lines without their prices and the note, never days, urgency, own values or photos', () => {
+    const record = {
+      id: 'o1',
+      number: 'DH-1',
+      customer: { kind: 'customer', id: 'c1', name: 'X' },
+      lines: [
+        { productId: 'a', quantity: 2, price: 5, amount: 10 },
+        { productId: 'b', quantity: 1, picks: { cells: [{ values: ['M'], quantity: 1 }] } },
+      ],
+      note: 'gói riêng',
+      message: { text: 'chiều nay', photos: ['ph'] },
+      extra: { k: 1 },
+      urgent: true,
+      orderedOn: '2026-12-19',
+      deliverOn: '2026-12-22',
+    };
+    expect(copyStart(doc(record))).toEqual({
+      customerId: 'c1',
+      lines: [
+        { productId: 'a', quantity: 2 },
+        { productId: 'b', quantity: 1, cells: [{ values: ['M'], quantity: 1 }] },
+      ],
+      note: { text: 'gói riêng', customerId: 'c1' },
+      photosLeft: true,
+      from: { id: 'o1', number: 'DH-1' },
+    });
+    const walkIn = { walkIn: true, name: 'Lan', extra: { phone: '0900000000' } };
+    const spoken = copyStart(
+      doc({ ...record, customer: walkIn, lines: [], note: '', message: { text: '5 áo' } }),
+    );
+    expect(spoken).toMatchObject({ customerId: '', lines: [], message: '5 áo' });
+    expect(spoken.walkIn?.name).toBe('Lan');
+    expect(spoken).not.toHaveProperty('note');
+    expect(spoken).not.toHaveProperty('photosLeft');
+    expect(copyStart(doc({ ...record, customer: walkIn })).note).toEqual({
+      text: 'gói riêng',
+      customerId: '',
+      name: 'Lan',
+      phone: '0900000000',
+    });
+  });
+
+  it('tells another buyer than a copied note’s from nobody chosen and from the same one', () => {
+    const none = { name: '', phone: '', address: '', mapUrl: '' };
+    const listed = { text: 't', customerId: 'c1' };
+    const at = (walkInOn: boolean, customerId: string, name = '', phone = '') => ({
+      walkInOn,
+      customerId,
+      buyer: { ...none, name, phone },
+    });
+    expect(otherBuyer(listed, at(false, 'c1'))).toBe(false);
+    expect(otherBuyer(listed, at(false, ''))).toBe(false);
+    expect(otherBuyer(listed, at(false, 'c2'))).toBe(true);
+    expect(otherBuyer(listed, at(true, 'c1'))).toBe(false);
+    expect(otherBuyer(listed, at(true, 'c1', 'Mai'))).toBe(true);
+    const walkIn = { text: 't', customerId: '', name: 'Lan', phone: '0900000000' };
+    expect(otherBuyer(walkIn, at(true, '', ' Lan '))).toBe(false);
+    expect(otherBuyer(walkIn, at(true, '', 'Lân', '0900000000'))).toBe(false);
+    expect(otherBuyer(walkIn, at(true, '', 'Mai'))).toBe(true);
+    expect(otherBuyer({ ...walkIn, phone: '' }, at(true, '', 'Mai'))).toBe(true);
+    expect(otherBuyer(walkIn, at(false, 'c2'))).toBe(true);
   });
 
   it('draws lines at the saved price, else the list price, else none', () => {

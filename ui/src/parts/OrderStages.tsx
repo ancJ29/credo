@@ -151,6 +151,7 @@ export function OrderStages({
   start: {
     from: { number: string } | undefined;
     left: number;
+    photosLeft: boolean;
     customerGone: 'typed' | 'copy' | null;
   };
   onPreview: () => void;
@@ -207,6 +208,7 @@ export function OrderStages({
           <StartSays
             from={undefined}
             left={last ? start.left : 0}
+            photosLeft={last && start.photosLeft}
             customerGone={step === 1 ? start.customerGone : null}
           />
         </Stack>

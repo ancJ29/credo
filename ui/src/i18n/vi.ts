@@ -1981,6 +1981,7 @@ export const vi: Dictionary = {
     walkIn: 'Khách lẻ',
     walkInName: 'Tên khách',
     copyLeftOut: 'Đã bỏ {{count}} dòng vì sản phẩm không còn.',
+    copyPhotosLeft: 'Ảnh của đơn cũ không được sao chép.',
     orderTitle: 'Đơn hàng {{number}}',
     back: 'Đơn hàng',
     linesHeld: '{{count}} sản phẩm, {{total}}',

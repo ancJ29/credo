@@ -215,14 +215,16 @@ export function DroppedOrder({ page, id }: { page: PageProps; id: string }) {
 export function StartSays({
   from,
   left,
+  photosLeft,
   customerGone,
 }: {
   from: { number: string } | undefined;
   left: number;
+  photosLeft: boolean;
   customerGone: 'typed' | 'copy' | null;
 }) {
   const { t } = useTranslation();
-  if (!from && left === 0 && customerGone === null) return null;
+  if (!from && left === 0 && !photosLeft && customerGone === null) return null;
   return (
     <Stack gap={4}>
       {from && <Text>{t('orders.copiedFrom', { number: from.number })}</Text>}
@@ -234,6 +236,7 @@ export function StartSays({
       {left > 0 && (
         <FormMessage kind="info">{t('orders.copyLeftOut', { count: left })}</FormMessage>
       )}
+      {photosLeft && <FormMessage kind="info">{t('orders.copyPhotosLeft')}</FormMessage>}
     </Stack>
   );
 }

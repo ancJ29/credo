@@ -565,6 +565,10 @@ the words the box shows.
   stand in it alone, it cannot be closed while it saves, the phone's back closes it, and a refused save closes it so that the
   message under the head is in view. From 768 the form is one page with no preview. A form with no product, word or photo cannot
   be sent.
+- **A copy of an order** (2026-12-31) is a new order that opens at step 1, since the days are never copied. It takes the buyer,
+  the products at today's prices and the note; with no product, the customer's words, where the company takes orders by message.
+  It takes no date, urgent mark, own field, photo or memo; photos left behind are said on that first visit. The copied note
+  leaves the box while another buyer is chosen, until somebody types in it. An order of photos alone offers no copy.
 - **An order typed is kept on the device** (2026-12-27): three days, for that person alone, gone at sign-out. "Tạo đơn hàng"
   opens empty with the unsaved one offered; "Hủy" asks nothing and the list offers it back; an unsaved correction is offered on
   its order. What another changed meanwhile is said line by line and waits for one press.
