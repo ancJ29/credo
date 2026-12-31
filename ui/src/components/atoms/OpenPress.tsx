@@ -1,7 +1,8 @@
 import type { FlowColour } from '@credo/shared';
 import { IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { flowTone, ICON_SIZES } from '../../design-system/tokens';
+import { flowTone } from '../../design-system/tokens';
+import { useIconSizes, useSizedIcon } from '../../iconSizes';
 import classes from './OpenPress.module.css';
 
 /** See its gallery entry. */
@@ -18,6 +19,8 @@ export function OpenPress({
   onToggle: () => void;
   children: string;
 }) {
+  const icons = useIconSizes();
+  const sized = useSizedIcon();
   return (
     <button
       type="button"
@@ -26,12 +29,12 @@ export function OpenPress({
       aria-expanded={open}
       onClick={onToggle}
     >
-      {icon}
+      {sized(icon)}
       <span>{children}</span>
       {open ? (
-        <IconChevronUp size={ICON_SIZES.button} aria-hidden />
+        <IconChevronUp size={icons.button} aria-hidden />
       ) : (
-        <IconChevronDown size={ICON_SIZES.button} aria-hidden />
+        <IconChevronDown size={icons.button} aria-hidden />
       )}
     </button>
   );

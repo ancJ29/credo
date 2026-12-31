@@ -1,13 +1,11 @@
 import { Anchor, Text } from '@mantine/core';
 import type { MouseEvent } from 'react';
 import { Link } from 'react-router';
-import { PRESS, PRESS_QUERY, TYPE } from '../../design-system/tokens';
+import { ONE_LINE, PRESS, PRESS_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 
 // A quiet link's style where a finger presses: it stands in running text or a table's cell, and an inline box takes vertical padding without moving its line or its neighbours, so the press is `PRESS` and the words stay where they were.
 const INLINE_PRESS = { paddingBlock: `calc((${PRESS} - 1.15em) / 2)` } as const;
-
-const ONE_LINE = { whiteSpace: 'nowrap' } as const;
 
 /** See its gallery entry. */
 export function PersonName({
