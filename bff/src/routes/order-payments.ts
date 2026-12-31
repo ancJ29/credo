@@ -20,6 +20,7 @@ import { actorOf } from '../records/actor';
 import { deliveriesOf, notesOf } from '../records/deliveries';
 import { findFiled, listOf } from '../records/filed';
 import { changeAll, type Doc, mustFind, part, type Step } from '../records/whole';
+import { orderActSent } from './order-sent';
 import { filedIdOf, paramsOf, type Deps } from './request';
 
 /** A payment's write of an order, with the money shared over its delivery notes again (`sharedOut`), in the order's
@@ -91,21 +92,23 @@ export function registerOrderPaymentRoutes(
       const by = await actorOf(request);
       const at = now();
       const today = serverDay(dateNow());
-      const saved = await paymentWrite(request, id, (found) => {
-        if ((found.record.payments ?? []).some((one) => one.id === body.id)) return undefined;
-        const problem = paymentProblem(found.record, body, today);
-        if (problem === 'not-open') throw conflict(found);
-        if (problem) throw new HttpError(400, 'Bad request', { details: `payment-${problem}` });
-        const { id: paymentId, note, ...rest } = body;
-        return withPayment(found.record, {
-          ...rest,
-          id: paymentId,
-          by,
-          at,
-          ...(note === undefined ? {} : { note }),
+      return await orderActSent(request, async () => {
+        const saved = await paymentWrite(request, id, (found) => {
+          if ((found.record.payments ?? []).some((one) => one.id === body.id)) return undefined;
+          const problem = paymentProblem(found.record, body, today);
+          if (problem === 'not-open') throw conflict(found);
+          if (problem) throw new HttpError(400, 'Bad request', { details: `payment-${problem}` });
+          const { id: paymentId, note, ...rest } = body;
+          return withPayment(found.record, {
+            ...rest,
+            id: paymentId,
+            by,
+            at,
+            ...(note === undefined ? {} : { note }),
+          });
         });
+        return { ...entered(request, entry, saved), request: null };
       });
-      return { ...entered(request, entry, saved), request: null };
     },
   );
 
@@ -121,17 +124,19 @@ export function registerOrderPaymentRoutes(
       const { paymentId } = paramsOf(request);
       const by = await actorOf(request);
       const at = now();
-      const saved = await paymentWrite(request, id, (found) => {
-        const held = (found.record.payments ?? []).find((one) => one.id === paymentId);
-        if (!held) throw new HttpError(404, 'Not found');
-        if (held.cancelled) return undefined;
-        return withPaymentCancelled(found.record, paymentId, {
-          at,
-          by,
-          ...(body.reason === undefined ? {} : { reason: body.reason }),
+      return await orderActSent(request, async () => {
+        const saved = await paymentWrite(request, id, (found) => {
+          const held = (found.record.payments ?? []).find((one) => one.id === paymentId);
+          if (!held) throw new HttpError(404, 'Not found');
+          if (held.cancelled) return undefined;
+          return withPaymentCancelled(found.record, paymentId, {
+            at,
+            by,
+            ...(body.reason === undefined ? {} : { reason: body.reason }),
+          });
         });
+        return { ...entered(request, entry, saved), request: null };
       });
-      return { ...entered(request, entry, saved), request: null };
     },
   );
 }

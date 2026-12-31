@@ -54,6 +54,7 @@ import {
   type Whole,
 } from '../records/whole';
 import { registerListCopy } from './copies';
+import { orderSent } from './order-sent';
 import { dayOf, filedIdOf, type Deps } from './request';
 
 /** The signed-in driver, who the guard has found allowed to deliver, and a person (a root with no
@@ -79,7 +80,7 @@ function settled(
 
 /** The delivery requests' routes: a day's copy, the same for everybody of the company, and a request
  * delivered by its own driver or cancelled by the office. Each act writes the request and its order in
- * one call, so both stand or neither. It answers both, each as its list now holds it. */
+ * one call, so both stand or neither. It answers both, each as its list now holds it, the order to who is sent orders. */
 export function registerDeliveryRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -163,7 +164,10 @@ export function registerDeliveryRoutes(
       );
       const [saved, fulfilled] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
-      const answer = { ...entered(request, entry, saved), order: movedOf(fulfilled) };
+      const answer = {
+        ...entered(request, entry, saved),
+        order: orderSent(request, movedOf(fulfilled)),
+      };
       // Only the report that made it delivered pins, after its write; a failure there is not the report's.
       const [made] = saved.put;
       if (made && config && placesFromPhoto(config)) {
@@ -352,7 +356,7 @@ export function registerDeliveryRoutes(
     );
     const [saved, freed] = await changeAll(request, act.parts, act.fresh);
     entry.flowed(act.flowed());
-    return { ...entered(request, entry, saved), order: movedOf(freed) };
+    return { ...entered(request, entry, saved), order: orderSent(request, movedOf(freed)) };
   }
 
   app.post(
@@ -439,7 +443,7 @@ export function registerDeliveryRoutes(
       );
       const [saved, moved] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
-      return { ...entered(request, entry, saved), order: movedOf(moved) };
+      return { ...entered(request, entry, saved), order: orderSent(request, movedOf(moved)) };
     },
   );
 }

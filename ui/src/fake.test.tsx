@@ -5945,8 +5945,13 @@ describe('the fake Api’s deliveries', () => {
     });
     expect(done).toMatchObject({
       kind: 'done',
-      doc: { record: { state: 'delivered' }, order: { record: { state: 'fulfilled' } } },
+      // the driver may not see orders, so is answered none of the order the act fulfilled
+      doc: { record: { state: 'delivered' }, order: null },
     });
+    const order = await readBy(held, as('EMP-0001').client, () =>
+      orderAt(api, waiting.order.day, waiting.order.id),
+    );
+    expect(order.record.state).toBe('fulfilled');
   });
 
   /** An order read by the office, who may see orders, the device then back with whoever held it. */
@@ -9136,16 +9141,16 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const first = ask({ amount: 1, note: 'đợt 1' });
     const part = await api.recordPayment(sent.doc.record.id, first);
     if (part.kind !== 'done') throw new Error('the payment was recorded');
-    expect(part.doc.record.payments).toHaveLength(1);
-    expect(part.doc.record.payments?.[0]).toMatchObject({ amount: 1, note: 'đợt 1' });
-    expect(part.doc.request).toBeNull();
+    expect(part.doc!.record.payments).toHaveLength(1);
+    expect(part.doc!.record.payments?.[0]).toMatchObject({ amount: 1, note: 'đợt 1' });
+    expect(part.doc!.request).toBeNull();
     // pressed again with the same id: as it stands
     const again = await api.recordPayment(sent.doc.record.id, first);
     if (again.kind !== 'done') throw new Error('the press was answered');
-    expect(again.doc.record.payments).toHaveLength(1);
+    expect(again.doc!.record.payments).toHaveLength(1);
     const rest = await api.recordPayment(sent.doc.record.id, ask({ amount: total! - 1 }));
     if (rest.kind !== 'done') throw new Error('the rest was recorded');
-    expect(rest.doc.record.payments).toHaveLength(2);
+    expect(rest.doc!.record.payments).toHaveLength(2);
 
     // past what is left, another day than the window allows, no payment at all: a 400
     expect(await status(api.recordPayment(sent.doc.record.id, ask()))).toBe(400);
@@ -9161,13 +9166,13 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     expect(await status(api.recordPayment(fresh.record.id, { amount: 0 } as never))).toBe(400);
 
     // one is cancelled by its id, once, with its reason; the sum no longer counts it
-    const [one] = rest.doc.record.payments!;
+    const [one] = rest.doc!.record.payments!;
     const cancelled = await api.cancelPayment(sent.doc.record.id, one.id, { reason: 'sai' });
     if (cancelled.kind !== 'done') throw new Error('the payment was cancelled');
-    expect(cancelled.doc.record.payments?.[0]?.cancelled).toMatchObject({ reason: 'sai' });
+    expect(cancelled.doc!.record.payments?.[0]?.cancelled).toMatchObject({ reason: 'sai' });
     const twice = await api.cancelPayment(sent.doc.record.id, one.id, { reason: 'khác' });
     if (twice.kind !== 'done') throw new Error('the press was answered');
-    expect(twice.doc.record.payments?.[0]?.cancelled?.reason).toBe('sai');
+    expect(twice.doc!.record.payments?.[0]?.cancelled?.reason).toBe('sai');
     expect(await status(api.cancelPayment(sent.doc.record.id, newId(), {}))).toBe(404);
     expect(await status(api.cancelPayment(draft.record.id, newId(), {}))).toBe(404);
     expect(await status(api.cancelPayment(sent.doc.record.id, one.id, { reason: ' ' }))).toBe(400);

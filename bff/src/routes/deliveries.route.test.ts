@@ -85,10 +85,15 @@ function flaky() {
 }
 
 /** A tenant with its office, two drivers who may sign in and deliver, and the calls a delivery makes. */
-async function deliveryTenant(options: Parameters<typeof ordersTenant>[1] = {}) {
+async function deliveryTenant(
+  options: Parameters<typeof ordersTenant>[1] = {},
+  /** What the drivers hold beside delivering. */
+  more: Record<string, boolean> = {},
+) {
   const w = await ordersTenant(cs, options);
-  const tung = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
-  const nam = await w.t.staff('DRV-T', { department: { 'deliveries.canDeliver': true } });
+  const rights = { 'deliveries.canDeliver': true, ...more };
+  const tung = await w.t.staff('DRV-S', { department: rights });
+  const nam = await w.t.staff('DRV-T', { department: rights });
   /** An order confirmed to a driver, and its request as the office reads it (a driver is sent no price of its lines). */
   const sentTo = async (driver = tung, over: object = {}) => {
     const sent = await w.confirmed(await w.made(over), driver);
@@ -198,7 +203,7 @@ describe('A day’s copy', () => {
 
 describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
   it('Asking the photo’s address writes its record, then Delivered marks the request delivered with deliveredAt, then the order fulfilled; the office reads both, and an address for the photo', async () => {
-    const d = await deliveryTenant();
+    const d = await deliveryTenant({}, { 'orders.canView': true });
 
     const done = await d.delivered();
 
@@ -602,7 +607,7 @@ describe('Moves inside a stage, under the second config', () => {
 
   /** A delivery waiting on its driver, under the second config. */
   async function moving(logged: ActivityEntry[] = []) {
-    const d = await deliveryTenant({ activity: logTo(logged) });
+    const d = await deliveryTenant({ activity: logTo(logged) }, { 'orders.canView': true });
     await putPart(d.w.t.client, d.w.t.id, 'line', DEMO_OWN_LINE);
     return { d, todo: await d.sentTo() };
   }

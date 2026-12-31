@@ -90,15 +90,15 @@ describe('An order’s own values, for somebody with no right to orders', () => 
       status: 'left',
     });
     expect(status.statusCode).toBe(200);
-    expect(savedDeliverySchema.parse(status.json()).order).not.toBeNull();
+    expect(savedDeliverySchema.parse(status.json()).order).toBeNull();
     expect(status.body).not.toContain(SECRET);
 
     const second = await d.given();
     const delivered = await deliverWithPhoto(d.driver.call, second.note.record.id, second.note.v);
     expect(delivered.statusCode).toBe(200);
-    expect(JSON.stringify((delivered as unknown as { json: () => unknown }).json())).not.toContain(
-      SECRET,
-    );
+    const report = (delivered as unknown as { json: () => unknown }).json();
+    expect(report).toHaveProperty('order', null);
+    expect(JSON.stringify(report)).not.toContain(SECRET);
 
     const third = await d.given();
     const failed = await d.driver.call.send('POST', deliveryRoutes.fail(third.note.record.id), {
@@ -106,11 +106,11 @@ describe('An order’s own values, for somebody with no right to orders', () => 
       reason: 'closed',
     });
     expect(failed.statusCode).toBe(200);
-    expect(savedDeliverySchema.parse(failed.json()).order).not.toBeNull();
+    expect(savedDeliverySchema.parse(failed.json()).order).toBeNull();
     expect(failed.body).not.toContain(SECRET);
   });
 
-  it('are left out of the order a cancel of its note answers, and of a conflict’s current order', async () => {
+  it('are not in the answer to a cancel of its note, which holds no order for who may not see orders', async () => {
     const d = await tenant();
     const canceller = await d.w.t.staff('DRV-X', {
       department: { 'deliveries.canView': true, 'deliveries.canDelete': true },
@@ -120,7 +120,18 @@ describe('An order’s own values, for somebody with no right to orders', () => 
       version: one.note.v,
     });
     expect(gone.statusCode).toBe(200);
-    expect(savedDeliverySchema.parse(gone.json()).order).not.toBeNull();
+    expect(savedDeliverySchema.parse(gone.json()).order).toBeNull();
     expect(gone.body).not.toContain(SECRET);
+  });
+});
+
+describe('A delivery act by somebody who may see orders', () => {
+  it('answers the order it wrote', async () => {
+    const d = await tenant();
+    const { note } = await d.given();
+    const gone = await d.w.office.call.send('POST', deliveryRoutes.cancel(note.record.id), {
+      version: note.v,
+    });
+    expect(savedDeliverySchema.parse(gone.json()).order).not.toBeNull();
   });
 });
