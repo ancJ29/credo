@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { PageHeader, type RecordCard } from './PageHeader';
 import { drawInFrame } from '../../../tests/frame';
 
@@ -383,6 +384,31 @@ describe('PageHeader', () => {
       expect(stop.getAttribute('data-meaning')).toBe('quiet');
       await userEvent.click(stop);
       expect(editing.onStop).toHaveBeenCalledOnce();
+    });
+
+    it('a press that starts or stops the edit leaves the focus on the act that took its place', async () => {
+      atWidth('phone');
+      function Record() {
+        const [editing, setEditing] = useState(false);
+        const act = {
+          ...edit(editing),
+          onEdit: () => setEditing(true),
+          onStop: () => setEditing(false),
+        };
+        return (
+          <PageHeader
+            title="Bob Smith"
+            back={{ href: '/staff', children: 'Back to staff' }}
+            card={card({ edit: act })}
+          />
+        );
+      }
+      draw(<Record />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit' }));
     });
 
     it('the pencil starts the edit', async () => {
