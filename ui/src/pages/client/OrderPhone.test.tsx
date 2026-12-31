@@ -10,7 +10,7 @@ import { dayPills, pickRow, pressBox } from '../../../tests/pickSheet';
 import { changeOrders, holdOrders, orderDaysRead } from '../../../tests/orders';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import type { Api } from '../../api';
-import { shownDay } from '../../day';
+import { shownDay, weekdayDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const vi = DICTIONARIES.vi;
@@ -930,6 +930,9 @@ describe('a new order on a phone, in two steps', () => {
     await user.click(planned.getByRole('button', { name: vi.fields.presetTomorrow }));
     await user.click(screen.getByRole('switch', { name: vi.orders.urgentSwitch }));
     await user.click(await next());
+    expect(screen.getByRole('heading', { name: vi.orders.newTitle })).toBeTruthy();
+    const day = weekdayDay(addDays(DEMO_TODAY, 1), 'vi');
+    expect(screen.getByText(vi.orders.deliversOn.replace('{{day}}', day))).toBeTruthy();
     expect(screen.getByText(vi.orders.urgent)).toBeTruthy();
     await chooseProduct(named(PRODUCT.name));
     await user.type(screen.getByLabelText(vi.orders.quantity), '3');

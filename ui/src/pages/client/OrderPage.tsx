@@ -86,16 +86,18 @@ function CopyOrderPage({ page, id, typed }: { page: PageProps; id: string; typed
   const copy = useOrder(page, id);
   const phone = usePhone();
   return (
-    <Loaded status={copy.status} onRetry={copy.reload}>
+    <>
       {phone && copy.status !== 'ready' && <StepsHead />}
-      {copy.doc === null ? (
-        <NotThere back={{ href: '/orders', children: t('orders.back') }}>
-          {t('orders.orderNotThere')}
-        </NotThere>
-      ) : (
-        <NewOrder page={page} start={copyStart(copy.doc)} typed={typed} />
-      )}
-    </Loaded>
+      <Loaded status={copy.status} onRetry={copy.reload}>
+        {copy.doc === null ? (
+          <NotThere back={{ href: '/orders', children: t('orders.back') }}>
+            {t('orders.orderNotThere')}
+          </NotThere>
+        ) : (
+          <NewOrder page={page} start={copyStart(copy.doc)} typed={typed} />
+        )}
+      </Loaded>
+    </>
   );
 }
 
