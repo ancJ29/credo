@@ -2010,6 +2010,7 @@ export const en = {
     address: 'Address: {{address}}',
     details: 'Order details',
     chooseCustomer: 'Name or phone number',
+    recent: 'Recent',
     lines: 'Products',
     product: 'Product',
     chooseProduct: 'Product name',

@@ -122,6 +122,15 @@ export async function pickFrom(
   const phone = onPhone(page);
   await within.getByRole(phone ? 'button' : 'combobox', { name: label }).click();
   const choice = page.getByRole(phone ? 'radio' : 'option', { name: option });
+  if (phone) {
+    // a customer's sheet opens on the newest orders' five: a row of the others comes at "Xem thêm"
+    const more = page
+      .getByRole('dialog')
+      .last()
+      .getByRole('button', { name: /^(Xem thêm \d+|Show \d+ more)$/ });
+    await expect(choice.or(more).first()).toBeVisible();
+    if (!(await choice.isVisible())) await more.click();
+  }
   await choice.click();
   // the sheet is a second dialog until it has gone, which a lookup of the window under it would meet
   if (phone) await expect(choice).toHaveCount(0);
