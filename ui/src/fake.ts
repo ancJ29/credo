@@ -124,6 +124,7 @@ import {
   awaitsOutside,
   givenAt,
   givesNow,
+  reportsNow,
   outsideSentAt,
   orderOpen,
   requestOrderOf,
@@ -4519,6 +4520,9 @@ export function createFakeApi({
           if (found.state === 'waiting' && closedFor(found.day, driver.id)) {
             throw new ApiError(400, true, null, DAY_CLOSED);
           }
+          // the goods not taken yet, where the driver takes them first
+          if (found.state === 'waiting' && !reportsNow(flowOf(DEMO_CODE), found))
+            return metIn(dayAt(madeOn(id)!), id);
           // No address asked for, or a photo kept that was never asked for: no photo was meant to be sent,
           // so nothing is delivered.
           if (!deliverSentRequestSchema.shape.photos.safeParse(request.photos).success)
@@ -4801,6 +4805,23 @@ export function createFakeApi({
           const driver = mayDeliver();
           if (requestAt(id).record.driver.id !== driver.id) throw new ApiError(403);
           if (!failDeliveryRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const { record: found } = requestAt(id);
+          if (found.state === 'waiting' && !reportsNow(flowOf(DEMO_CODE), found))
+            return metIn(dayAt(madeOn(id)!), id);
+          // the photos the report names are the ones it keeps
+          const { photos } = request;
+          if (photos !== undefined && found.state === 'waiting') {
+            const held = asked.get(id) ?? [];
+            const kept = photos.map((photo) => held.find((one) => one.id === photo));
+            if (kept.includes(undefined)) throw new ApiError(400);
+            asked.set(
+              id,
+              (kept as NonNullable<(typeof kept)[number]>[]).map((one) => ({
+                ...one,
+                pending: false,
+              })),
+            );
+          }
           return settle(
             'delivery.cancel',
             id,

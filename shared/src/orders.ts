@@ -1438,13 +1438,6 @@ export const mayGoOutside = (
 export const awaitsOutside = (order: Pick<Order, 'state' | 'outside'>): boolean =>
   order.state === 'confirmed' && order.outside?.how === 'carrier';
 
-/** A driver's own waiting delivery that could not be made, over the version read: the reason is required. */
-export const failDeliveryRequestSchema = z.strictObject({
-  version: tagSchema,
-  reason: cancelReasonSchema,
-});
-export type FailDeliveryRequest = z.infer<typeof failDeliveryRequestSchema>;
-
 /** An order's goods received back in the warehouse, over the version read. */
 export const receivedBackRequestSchema = z.strictObject({ version: tagSchema });
 export type ReceivedBackRequest = z.infer<typeof receivedBackRequestSchema>;

@@ -6100,6 +6100,30 @@ describe('the fake Api’s deliveries', () => {
       ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.id } } });
     });
 
+    it('driver-three: where the goods are taken first, no report is taken until then, and the report keeps the photos it names', async () => {
+      const api = createFakeApi({
+        device: { authId: () => tung.client, operatorAuthId: () => null },
+        cue: null,
+        line: { ...DEFAULT_LINE, left: { ...DEFAULT_LINE.left!, first: true } },
+      });
+      const { v } = await deliveryAt(api, DEMO_TODAY, waiting.id);
+      const met = { kind: 'conflict', current: { record: { id: waiting.id, state: 'waiting' } } };
+      expect(await api.deliver(waiting.id, { version: v })).toMatchObject(met);
+      expect(
+        await api.failDelivery(waiting.id, { version: v, reason: 'Khách vắng', photos: [] }),
+      ).toMatchObject(met);
+      await api.moveDeliveryStatus(waiting.id, { version: v, status: 'left' });
+      const { v: taken } = await deliveryAt(api, DEMO_TODAY, waiting.id);
+      const report = { version: taken, reason: 'Khách vắng' };
+      // a photo named that was never asked for reports nothing
+      expect(await status(api.failDelivery(waiting.id, { ...report, photos: [newId()] }))).toBe(
+        400,
+      );
+      expect(await api.failDelivery(waiting.id, { ...report, photos: [] })).toMatchObject({
+        kind: 'done',
+      });
+    });
+
     it('failed-back: a driver’s delivery that could not be made is cancelled with its reason, the goods stay out until the office receives them back, and each is as the BFF has it', async () => {
       const held = { client: office.client };
       const api = createFakeApi({

@@ -162,6 +162,8 @@ const kindConfigSchema = z.strictObject({
   carrierSent: flowKeySchema.nullable().optional(),
   /** The one status a record is given, or sent outside, from; none, any. */
   giveFrom: flowKeySchema.optional(),
+  /** The one status a record is reported done or not from; none, any it waits at. */
+  reportFrom: flowKeySchema.optional(),
   /** The status what is left goes to once a part is delivered; none, where the record stood at the give. */
   rest: flowKeySchema.optional(),
   /** How a record with a part delivered reads until it is whole, under the key `parted`; none, its status. */

@@ -23,7 +23,6 @@ import {
   NOTE_MAX,
   withoutDriverNote,
   cancelRequestSchema,
-  failDeliveryRequestSchema,
   receivedBackRequestSchema,
   orderReturnSchema,
   returnableOf,
@@ -126,6 +125,7 @@ import {
   TOTAL_MAX,
   requestOrderOf,
 } from './orders';
+import { failDeliveryRequestSchema } from './photo';
 import { addQuantities, thousandthsOf } from './quantity';
 import { madeOn, newFiledId } from './ids';
 import { proofIsValid } from './photo';
@@ -656,6 +656,11 @@ describe('the lists and the routes', () => {
       reason: 'Khách vắng',
     });
     expect(failDeliveryRequestSchema.safeParse({ version: V }).success).toBe(false);
+    // the photos the report keeps: none too, each once
+    const reported = (photos: string[]) =>
+      failDeliveryRequestSchema.safeParse({ version: V, reason: 'Khách vắng', photos }).success;
+    expect(reported([])).toBe(true);
+    expect(reported([V, V])).toBe(false);
     expect(receivedBackRequestSchema.parse({ version: V })).toEqual({ version: V });
     expect(receivedBackRequestSchema.safeParse({ version: V, more: 1 }).success).toBe(false);
   });
