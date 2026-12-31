@@ -1696,7 +1696,7 @@ export const GUIDELINE: {
         {
           prop: 'alone',
           is: 'meaning',
-          line: 'With `tall`, whether no title stands beside it: it then takes the room its row leaves, not half of it.',
+          line: 'With `tall`, whether no title stands beside it: it then takes the room its row leaves, not the whole row.',
         },
       ],
       decides: [
@@ -3177,7 +3177,7 @@ export const GUIDELINE: {
         { what: 'The empty words’ look.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its rows: in the order given, a hairline above the first, between each and under the last, in no frame.',
+        'Its rows: in the order given, a hairline above the first and between each, and under the last only where the add follows it, in no frame.',
         'Its add: a quiet act with a plus, under the rows, drawn also when there are no rows, and not at all where the list is given none.',
       ],
       states: [
@@ -3427,17 +3427,13 @@ export const GUIDELINE: {
       ],
       decides: [
         {
-          what: 'The gap between the two pictures and under each.',
-          from: [
-            { table: 'SPACING', key: 'lg' },
-            { table: 'SPACING', key: 'xs' },
-          ],
+          what: 'The gap between the two pictures.',
+          from: [{ table: 'SPACING', key: 'lg' }],
         },
-        { what: 'Each picture’s words: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its pair: the large picture, which is the avatar of the person’s page, and the small circle, which is the avatar of a list’s row, each under its words.',
-        'Its order: the large picture first and the circle after it, in one row at every width, each centred over its words, the circle level with the large picture’s middle.',
+        'Its pair: the large picture, which is the avatar of the person’s page, and the small circle, which is the avatar of a list’s row.',
+        'Its order: the large picture first and the circle after it, in one row at every width, each centred in its half and named for a reader of the screen, the circle level with the large picture’s middle.',
       ],
       states: [
         { name: 'A photo', line: 'The picture, as the large picture and as the circle.' },
@@ -4035,12 +4031,12 @@ export const GUIDELINE: {
       ],
       decides: [],
       fixes: [
-        'Its words: “working” when on, “left” when off, from the dictionary, in the language shown.',
+        'Its word: “left” when off, from the dictionary, in the language shown; none when on.',
         'Its word never wraps.',
         'Its state: only the one it is given; a press asks and the screen decides.',
       ],
       states: [
-        { name: 'Working', tone: 'success', line: 'On, with “working” beside it.' },
+        { name: 'Working', tone: 'success', line: 'On, with no word.' },
         { name: 'Left', tone: 'info', line: 'Off, with “left” beside it.' },
       ],
       serves: 'A screen picks parts, never a style',
@@ -4998,12 +4994,9 @@ export const GUIDELINE: {
           line: 'Whether it is as wide as its words, not the rest of the bar.',
         },
       ],
-      decides: [
-        { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
-        { what: 'Its words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
-      ],
+      decides: [{ what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] }],
       fixes: [
-        'It is 52 px high at the least, growing with the text size; its words are 16 px and break onto a further line where they do not fit.',
+        'It is 52 px high at the least, growing with the text size; its words are 16 px at weight 700 and break onto a further line where they do not fit.',
       ],
       states: [
         {
@@ -5360,7 +5353,7 @@ export const GUIDELINE: {
         {
           prop: 'back',
           is: 'content',
-          line: 'The way back at the row’s start: its address, its name for a reader and the parent’s name drawn beside a chevron, always whole (beside a title it takes at most half the row, with none the room the acts leave, and a long name breaks inside its place); none draws none.',
+          line: 'The way back at the row’s start: its address, its name for a reader and the parent’s name drawn beside a chevron, always whole (beside a title it takes at most the whole row, with none the room the acts leave, and a long name breaks inside its place); none draws none.',
         },
         {
           prop: 'acts',
@@ -5373,7 +5366,7 @@ export const GUIDELINE: {
         { what: 'The back arrow’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] },
       ],
       fixes: [
-        'Its height: 44 px at least, the title beside the way back only where it fits there whole and else on its own line under it, by the stylesheet alone (never cut, never dropping the parent’s name, which itself takes at most half the row, or the room the acts leave where there is no title, and breaks inside its place), the acts at the end of the way back’s line.',
+        'Its height: 44 px at least, the title beside the way back only where it fits there whole and else on its own line under it, by the stylesheet alone (never cut, never dropping the parent’s name, which itself takes at most the whole row, or the room the acts leave where there is no title, and breaks inside its place), the acts at the end of the way back’s line.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
         'A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
       ],
