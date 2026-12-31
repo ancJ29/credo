@@ -1,9 +1,34 @@
 import { type CopyKind, type CopyName, copyPartsOf } from './wire';
 import { can, type PermissionId, type PermissionLayer } from './permissions';
+import type { StoredCustomers, StoredProducts } from './lists';
+import type { StoredOrders } from './orders';
+import type { DeliveriesCopyData, StoredClosedDays } from './reconciliations';
+import type { StoredRounds } from './rounds';
+import type { StoredStock } from './stock';
 
 /** The copies that are a list, kept whole or by day, which a right may keep from a person: what is sent instead is the
  * list read as empty, or, of a kind sent in part (`sentInPart`), the person's own records. */
 type WholeCopy = Exclude<CopyKind, 'staff' | 'list-fields'>;
+
+/** What each of those lists holds, as far as its records name a driver. A kind of copy to come is added here, or the
+ * table below does not take it. */
+type Lists = {
+  customers: StoredCustomers;
+  products: StoredProducts;
+  stock: StoredStock;
+  rounds: StoredRounds;
+  orders: StoredOrders;
+  deliveries: DeliveriesCopyData;
+  'closed-days': StoredClosedDays;
+};
+
+/** A right's line: who a list goes to, and whether anybody else is sent a part of it, their own records, which only a
+ * list whose records name their driver may say. */
+type ByRight = {
+  readonly [K in WholeCopy]?: {
+    readonly rights: readonly PermissionId[];
+  } & (Lists[K] extends Driven ? { readonly part?: true } : { readonly part?: never });
+};
 
 /**
  * Who each kind of copy is sent to: a kind named here goes only to a person who holds one of its rights, the root
@@ -16,21 +41,25 @@ type WholeCopy = Exclude<CopyKind, 'staff' | 'list-fields'>;
  * the right every page that reads every driver's asks; anybody else, who sees orders included, is sent the one that
  * names them as its driver.
  */
-export const COPY_RIGHTS: Readonly<Partial<Record<WholeCopy, readonly PermissionId[]>>> = {
-  stock: ['products.canView'],
-  customers: ['customers.canView', 'orders.canView', 'orders.canEdit'],
-  orders: ['orders.canView'],
-  deliveries: ['deliveries.canView', 'orders.canView'],
-  'closed-days': ['deliveries.canView'],
-};
+export const COPY_RIGHTS = {
+  stock: { rights: ['products.canView'] },
+  customers: { rights: ['customers.canView', 'orders.canView', 'orders.canEdit'] },
+  orders: { rights: ['orders.canView'] },
+  deliveries: { rights: ['deliveries.canView', 'orders.canView'], part: true },
+  'closed-days': { rights: ['deliveries.canView'], part: true },
+} as const satisfies ByRight;
+
+/** The line of a copy's kind, none for a kind sent to everybody. */
+const byRight = (name: CopyName | CopyKind) =>
+  // a kind by itself reads as a name with no day
+  (COPY_RIGHTS as ByRight)[copyPartsOf(name as CopyName).kind as WholeCopy];
 
 /** What decides it: the root, and the rights a person holds. */
 type Viewer = { root: boolean; permissions: PermissionLayer };
 
 /** Whether a copy is sent to the person, whole: where its kind names no right, always. */
 export function copySentTo(name: CopyName | CopyKind, user: Viewer): boolean {
-  // a kind by itself reads as a name with no day
-  const rights = COPY_RIGHTS[copyPartsOf(name as CopyName).kind as WholeCopy];
+  const rights = byRight(name)?.rights;
   return rights === undefined || rights.some((right) => can(user, right));
 }
 
@@ -45,12 +74,8 @@ export const withheldVersion = (version: string) =>
 /** What a copy not sent to a person holds instead: a list with no record. */
 export const WITHHELD_DATA: { records: never[] } = { records: [] };
 
-/** Whether a person not sent a copy whole is sent a part of it: of a day's deliveries and of its closed days, their
- * own. Of any other, none. */
-export const sentInPart = (name: CopyName | CopyKind) => {
-  const { kind } = copyPartsOf(name as CopyName);
-  return kind === 'deliveries' || kind === 'closed-days';
-};
+/** Whether a person not sent a copy whole is sent a part of it, their own records (`COPY_RIGHTS`). */
+export const sentInPart = (name: CopyName | CopyKind) => byRight(name)?.part === true;
 
 /** A list kept by day of records that each name their driver, as far as its part asks of it. */
 type Driven = {

@@ -78,6 +78,11 @@ const USER = { name: 'Mai', root: true, permissions: {} };
 /** What the ask answers: the copies that moved, and who the person is. */
 const told = (moved: CopiesReply['moved'] = {}) => ({ moved, user: USER });
 
+/** A promise the test ends by hand. */
+function deferred<T>() {
+  return Promise.withResolvers<T>();
+}
+
 /** A map as the browser's store: what the persister writes, as text. */
 function memory(): KeyValue & { held: Map<string, string> } {
   const held = new Map<string, string>();
@@ -1066,10 +1071,13 @@ describe('a kept staff copy that may hold the personal items', () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={made.client}>{children}</QueryClientProvider>
     );
-    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who), {
-      wrapper,
-      initialProps: user,
-    });
+    const view = renderHook(
+      (who: UserView | null) => usePersonalKept(persisters, who, made.page.api),
+      {
+        wrapper,
+        initialProps: user,
+      },
+    );
     return { ...made, view };
   }
 
@@ -1095,7 +1103,7 @@ describe('a kept staff copy that may hold the personal items', () => {
     );
     const { result } = renderHook(
       () => {
-        usePersonalKept(persisters, NOT);
+        usePersonalKept(persisters, NOT, made.page.api);
         const copy = useCopy('staff', made.page);
         drawn.push(copy.data?.version);
         return copy;
@@ -1694,7 +1702,7 @@ describe('a kept list a right keeps from a person', () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who), {
+    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who, page.api), {
       wrapper,
       initialProps: user,
     });
@@ -1762,6 +1770,35 @@ describe('a kept list a right keeps from a person', () => {
     expect(kv.held.size).toBe(0);
   });
 
+  it('a right given while a read is out: the empty answer to it never lands', async () => {
+    const release = deferred<Answer>();
+    const client = makeQueryClient();
+    const checkCopies = vi.fn(() => Promise.resolve({ moved: { customers: full() }, user: SEES }));
+    const page = {
+      api: { customersCopy: () => release.promise, checkCopies },
+    } as unknown as PageProps;
+    const persisters = copyPersisters(memory(), 'acme', 'handle.secret');
+    persistCopies(client, persisters);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook((who: UserView) => usePersonalKept(persisters, who, page.api), {
+      wrapper,
+      initialProps: NOT,
+    });
+    const drawn = renderHook(() => useCopy('customers', page), { wrapper });
+    await turns(3);
+
+    view.rerender(SEES);
+    await act(async () => {
+      release.resolve(empty());
+      await turns(3);
+    });
+
+    await waitFor(() => expect(drawn.result.current.data?.records).toHaveLength(1));
+    expect(checkCopies).toHaveBeenCalledExactlyOnceWith({ customers: null });
+  });
+
   it('a list kept while it was read as empty is not drawn once the right is back', async () => {
     const kv = await left(empty);
     const { open, customersCopy } = visit(kv, SEES);
@@ -1807,7 +1844,7 @@ describe('the days of a list a right keeps from a person', () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who), {
+    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who, page.api), {
       wrapper,
       initialProps: user,
     });
@@ -1948,7 +1985,7 @@ describe('a day of notes a person is sent only their own part of', () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who), {
+    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who, page.api), {
       wrapper,
       initialProps: user,
     });
@@ -1956,7 +1993,9 @@ describe('a day of notes a person is sent only their own part of', () => {
       renderHook(() => useCopy(dayCopy('deliveries', day), page, { every }), { wrapper });
     const held = (day: string) =>
       client.getQueryData<CopyData['deliveries']>([...COPIES.deliveries.key, day]);
-    return { client, deliveriesCopy, persisters, view, open, held };
+    const { api } = page;
+    Object.assign(page, { today: () => DAYS[0] });
+    return { client, deliveriesCopy, persisters, view, open, held, api, page, wrapper };
   }
 
   const stored = (kv: { held: Map<string, string> }) =>
@@ -2058,6 +2097,105 @@ describe('a day of notes a person is sent only their own part of', () => {
     expect(drawn.result.current.data?.records).toHaveLength(2);
   });
 
+  /** A visit whose day reads and asks are each answered by hand. */
+  function held(kv: KeyValue, user: UserView) {
+    const read = deferred<Answer>();
+    const ask = deferred<Awaited<ReturnType<Api['checkCopies']>>>();
+    let reads: () => Promise<Answer> = () => read.promise;
+    const made = visit(kv, user);
+    made.deliveriesCopy.mockImplementation(() => reads());
+    const checkCopies = vi.fn((_held: HeldCopies) => ask.promise);
+    Object.assign(made.api, { checkCopies });
+    /** The ask answers with this day as `answer` has it. */
+    const tell = (answer: Answer, who: UserView) =>
+      act(async () => {
+        ask.resolve({
+          moved: { [dayCopy('deliveries', DAYS[0])]: answer },
+          user: who,
+        } as Awaited<ReturnType<Api['checkCopies']>>);
+        await turns(3);
+      });
+    const land = (answer: Answer) =>
+      act(async () => {
+        read.resolve(answer);
+        await turns(3);
+      });
+    const answerNow = (answer: () => Answer) => {
+      reads = () => Promise.resolve(answer());
+    };
+    return { ...made, checkCopies, tell, land, answerNow };
+  }
+
+  it('a right taken away while a day held is being read again: the whole day answered lands in neither memory nor the store', async () => {
+    const kv = memory();
+    const made = held(kv, SEES);
+    made.answerNow(whole);
+    const page = made.open(DAYS[0]);
+    await waitFor(() => expect(stored(kv)).toHaveLength(1));
+    const late = deferred<Answer>();
+    made.deliveriesCopy.mockImplementation(() => late.promise);
+    act(() => void page.result.current.check());
+
+    made.view.rerender(DRIVER);
+    await act(async () => {
+      late.resolve(whole());
+      await turns(3);
+    });
+
+    expect(made.held(DAYS[0])).toMatchObject(cut);
+    expect(storedData(kv)).toMatchObject([cut]);
+    expect(page.result.current.checking).toBe(false);
+  });
+
+  it('a right taken away while a first read is out: its whole day never lands, and the part is asked', async () => {
+    const kv = memory();
+    const made = held(kv, SEES);
+    const page = made.open(DAYS[0]);
+    await turns(3);
+
+    made.view.rerender(DRIVER);
+    await made.land(whole());
+    expect(made.held(DAYS[0])).toBeUndefined();
+    expect(page.result.current.status).toBe('loading');
+    expect(made.checkCopies).toHaveBeenCalledExactlyOnceWith({
+      [dayCopy('deliveries', DAYS[0])]: null,
+    });
+
+    await made.tell(part(), DRIVER);
+    await waitFor(() => expect(made.held(DAYS[0])).toMatchObject(cut));
+    expect(storedData(kv)).toMatchObject([cut]);
+  });
+
+  it('a right given while a first read is out: its part is never drawn as the whole', async () => {
+    const made = held(memory(), DRIVER);
+    const page = made.open(DAYS[0]);
+    await turns(3);
+
+    made.view.rerender(SEES);
+    await made.land(part());
+    expect(page.result.current.data).toBeNull();
+
+    await made.tell(whole(), SEES);
+    await waitFor(() => expect(page.result.current.data?.records).toHaveLength(2));
+  });
+
+  it('an ask out as a right is taken away is passed over, though the version held is blank before and after', async () => {
+    const kv = memory();
+    const made = held(kv, SEES);
+    made.answerNow(whole);
+    made.open(DAYS[0]);
+    await waitFor(() => expect(stored(kv)).toHaveLength(1));
+    // a write of the page's own leaves the version blank, which cutting does not change
+    act(() => dropDoc(made.client, dayCopy('deliveries', DAYS[0]), demoId(9)));
+    renderHook(() => useCopiesAsk(made.page, vi.fn()), { wrapper: made.wrapper });
+    await waitFor(() => expect(made.checkCopies).toHaveBeenCalledOnce());
+
+    made.view.rerender(DRIVER);
+    await made.tell({ ...whole(), version: 'b'.repeat(64) }, DRIVER);
+
+    expect(made.held(DAYS[0])!.records).toHaveLength(1);
+  });
+
   it('a kept day that does not read leaves as the others are cut', async () => {
     const kv = await left(whole);
     const [first] = stored(kv)[0];
@@ -2090,7 +2228,7 @@ describe('a day of closed days a driver kept whole', () => {
       const wrapper = ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       );
-      renderHook(() => usePersonalKept(persisters, user), { wrapper });
+      renderHook(() => usePersonalKept(persisters, user, page.api), { wrapper });
       const open = () => renderHook(() => useCopy(dayCopy('closed-days', DAY), page), { wrapper });
       return { open, closedDaysCopy };
     };

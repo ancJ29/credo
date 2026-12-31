@@ -5,13 +5,14 @@ import {
   type HeldCopies,
   MADE_DAYS,
   madeDaysFor,
+  type UserView,
 } from '@credo/shared';
 import { DEMO_DELIVERIES, demoId } from '@credo/shared/demo';
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from './api';
+import { type Api, ApiError } from './api';
 import {
   CHECK_EVERY_MS,
   copyPersisters,
@@ -20,7 +21,9 @@ import {
   persistCopies,
   useCopiesAsk,
   useMadeDays,
+  usePersonalKept,
 } from './copies';
+import { turns } from '../tests/turn';
 import type { PageProps } from './page';
 import { makeQueryClient } from './queries';
 
@@ -71,13 +74,14 @@ function device(
     onForbidden: vi.fn(),
     today: () => TODAY,
   } as unknown as PageProps;
-  if (kv) persistCopies(client, copyPersisters(kv, 'acme', 'handle.secret'));
+  const persisters = kv ? copyPersisters(kv, 'acme', 'handle.secret') : null;
+  if (persisters) persistCopies(client, persisters);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const open = () => renderHook(() => useMadeDays('deliveries', TODAY, page), { wrapper });
   const asked = () => deliveriesCopy.mock.calls.map(([day]) => day);
-  return { client, deliveriesCopy, checkCopies, page, wrapper, open, asked };
+  return { client, deliveriesCopy, checkCopies, page, wrapper, open, asked, persisters };
 }
 
 afterEach(() => {
@@ -479,5 +483,87 @@ describe('the lists of the days they were made, read five days at a time', () =>
     act(() => result.current.reload());
 
     await waitFor(() => expect(held.deliveriesCopy.mock.calls.length).toBeGreaterThan(MADE_DAYS));
+  });
+});
+
+describe('a right to see the notes given with the app open', () => {
+  const DRIVER: UserView = {
+    name: 'Tung',
+    root: false,
+    permissions: { 'deliveries.canDeliver': true },
+  };
+  const SEES: UserView = { name: 'Tung', root: false, permissions: { 'deliveries.canView': true } };
+  type Checked = Awaited<ReturnType<Api['checkCopies']>>;
+
+  /** A driver's page over the 90 days, each held cut, its asks answered by hand. */
+  async function driving() {
+    const held = device(memory(), (day) =>
+      Promise.resolve({ changed: true, version: `${A}.w`, data: { records: [request(1, day)] } }),
+    );
+    const asks: { names: HeldCopies; answer: PromiseWithResolvers<Checked> }[] = [];
+    held.checkCopies.mockImplementation((names: HeldCopies) => {
+      const answer = Promise.withResolvers<Checked>();
+      asks.push({ names, answer });
+      return answer.promise;
+    });
+    const view = renderHook(
+      (who: UserView) => usePersonalKept(held.persisters, who, held.page.api),
+      { wrapper: held.wrapper, initialProps: DRIVER },
+    );
+    const page = held.open();
+    await waitFor(() => expect(page.result.current.whole).toBe(true));
+    held.deliveriesCopy.mockClear();
+    view.rerender(SEES);
+    return { ...held, asks, result: page.result };
+  }
+
+  it('asks the 90 days drawn in two asks, one after the other, and draws no cut day meanwhile', async () => {
+    const { asks, result, deliveriesCopy } = await driving();
+    const answer = (at: number) =>
+      act(async () => {
+        const moved = Object.fromEntries(
+          Object.keys(asks[at].names).map((name, n) => [
+            name,
+            {
+              version: A,
+              data: { records: [request(1, name.split('/')[1]), request(2 + n, TODAY)] },
+            },
+          ]),
+        );
+        asks[at].answer.resolve({ moved, user: SEES });
+        await turns(3);
+      });
+    await act(() => turns(3));
+
+    expect(deliveriesCopy).not.toHaveBeenCalled();
+    expect(asks).toHaveLength(1);
+    expect(Object.values(asks[0].names)).toEqual(Array(60).fill(null));
+    expect(result.current).toMatchObject({ status: 'loading', whole: false, docs: [] });
+
+    await answer(0);
+    expect(asks).toHaveLength(2);
+    expect(Object.values(asks[1].names)).toEqual(Array(MADE_DAYS - 60).fill(null));
+    expect(result.current.whole).toBe(false);
+    expect(result.current.docs).toHaveLength(120);
+
+    await answer(1);
+    expect(result.current.whole).toBe(true);
+    expect(result.current.docs).toHaveLength(2 * MADE_DAYS);
+    expect(deliveriesCopy).not.toHaveBeenCalled();
+  });
+
+  it('says a day could not be read where the ask fails, and tries it at the press', async () => {
+    const { asks, result, deliveriesCopy } = await driving();
+    for (const at of [0, 1]) {
+      await act(async () => {
+        asks[at].answer.reject(new ApiError(401));
+        await turns(3);
+      });
+    }
+    expect(result.current).toMatchObject({ status: 'failed', whole: false });
+
+    act(() => result.current.retry());
+
+    await waitFor(() => expect(deliveriesCopy).toHaveBeenCalledTimes(MADE_DAYS));
   });
 });

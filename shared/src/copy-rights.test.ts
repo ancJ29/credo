@@ -48,11 +48,11 @@ describe('Who each kind of copy is sent to', () => {
 
   it('sends the stock to who holds products.canView and the root, and every other copy to everybody', () => {
     expect(COPY_RIGHTS).toEqual({
-      stock: ['products.canView'],
-      customers: ['customers.canView', 'orders.canView', 'orders.canEdit'],
-      orders: ['orders.canView'],
-      deliveries: ['deliveries.canView', 'orders.canView'],
-      'closed-days': ['deliveries.canView'],
+      stock: { rights: ['products.canView'] },
+      customers: { rights: ['customers.canView', 'orders.canView', 'orders.canEdit'] },
+      orders: { rights: ['orders.canView'] },
+      deliveries: { rights: ['deliveries.canView', 'orders.canView'], part: true },
+      'closed-days': { rights: ['deliveries.canView'], part: true },
     });
     expect(copySentTo('stock', seeing)).toBe(true);
     expect(copySentTo('stock', root)).toBe(true);
