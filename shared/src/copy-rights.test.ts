@@ -52,7 +52,7 @@ describe('Who each kind of copy is sent to', () => {
       customers: ['customers.canView', 'orders.canView', 'orders.canEdit'],
       orders: ['orders.canView'],
       deliveries: ['deliveries.canView', 'orders.canView'],
-      'closed-days': ['deliveries.canView', 'orders.canView'],
+      'closed-days': ['deliveries.canView'],
     });
     expect(copySentTo('stock', seeing)).toBe(true);
     expect(copySentTo('stock', root)).toBe(true);
@@ -102,13 +102,15 @@ describe('Who each kind of copy is sent to', () => {
     expect(partSent('customers', waiting, me)).toEqual(WITHHELD_DATA);
   });
 
-  it('sends each day of closed days whole to who holds the right to see notes or to see orders, and to anybody else the one that names them', () => {
+  it('sends each day of closed days whole to who holds the right to see notes, and to anybody else the one that names them', () => {
     const name = dayCopy('closed-days', '2026-12-22');
-    for (const right of ['deliveries.canView', 'orders.canView'] as const) {
-      expect(copySentTo(name, { root: false, permissions: { [right]: true } })).toBe(true);
-    }
+    expect(copySentTo(name, { root: false, permissions: { 'deliveries.canView': true } })).toBe(
+      true,
+    );
+    expect(copySentTo(name, root)).toBe(true);
     for (const permissions of [
       {},
+      { 'orders.canView': true },
       { 'deliveries.canDeliver': true },
       { 'deliveries.canEdit': true },
     ]) {

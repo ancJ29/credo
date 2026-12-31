@@ -19,4 +19,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  The drivers' days closed for a delivery day, one a driver under the driver's id, whole to who may see delivery notes or orders, to anybody else the one that names them.
+  The drivers' days closed for a delivery day, one a driver under the driver's id, whole to who may see delivery notes, to anybody else the one that names them.

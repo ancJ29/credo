@@ -282,17 +282,30 @@ describe('A day’s closed days are sent in part to who may see neither notes no
     expect(moved[name]?.version).toBe(sent.version);
   });
 
-  it('each right to see notes or orders, alone, is sent every driver’s', async () => {
+  it('the right to see notes, alone, is sent every driver’s', async () => {
     const d = await tenant();
-    for (const [at, right] of ['deliveries.canView', 'orders.canView'].entries()) {
-      const seer = await d.w.t.staff(`SEER-${at}`, { department: { [right]: true } });
-      const sent = closedDaysCopySchema.parse((await seer.call.get(url)).json());
-      if (!sent.changed) throw new Error('whole');
-      expect(d.driversIn(sent.data).sort()).toEqual(
-        [d.mine.employee.id, d.theirs.employee.id].sort(),
-      );
-      expect(sent.version).not.toContain('w');
+    const seer = await d.w.t.staff('SEER', { department: { 'deliveries.canView': true } });
+    const sent = closedDaysCopySchema.parse((await seer.call.get(url)).json());
+    if (!sent.changed) throw new Error('whole');
+    expect(d.driversIn(sent.data).sort()).toEqual(
+      [d.mine.employee.id, d.theirs.employee.id].sort(),
+    );
+    expect(sent.version).not.toContain('w');
+  });
+
+  it('the right to see orders, alone, is sent no driver’s sums, by the route and by the ask', async () => {
+    const d = await tenant();
+    const seer = await d.w.t.staff('SEER', { department: { 'orders.canView': true } });
+    const sent = closedDaysCopySchema.parse((await seer.call.get(url)).json());
+    if (!sent.changed) throw new Error('whole');
+    const { moved } = (
+      await seer.call.send('POST', COPIES_ROUTE, { held: { [name]: '' } })
+    ).json<CopiesReply>();
+    for (const data of [sent.data, moved[name]!.data]) {
+      expect(d.driversIn(data)).toEqual([]);
     }
+    expect(sent.version).toMatch(/\.w$/);
+    expect(moved[name]?.version).toBe(sent.version);
   });
 });
 

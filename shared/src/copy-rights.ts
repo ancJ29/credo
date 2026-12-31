@@ -12,15 +12,16 @@ type WholeCopy = Exclude<CopyKind, 'staff' | 'list-fields'>;
  * page asks. The customers go to who sees them, and to who sees or changes orders: an order's form, its give window and
  * a note's pin read the list. A day's orders go to who sees orders. A day's deliveries go whole to who sees delivery
  * notes, and to who sees orders, since an order's page and list say from the note where it stands; anybody else is sent
- * the notes they carry. A day's closed days, which hold each driver's cash, go by the notes' rule: whole to the same,
- * anybody else the one that names them as its driver.
+ * the notes they carry. A day's closed days, which hold each driver's cash, go whole to who sees delivery notes alone,
+ * the right every page that reads every driver's asks; anybody else, who sees orders included, is sent the one that
+ * names them as its driver.
  */
 export const COPY_RIGHTS: Readonly<Partial<Record<WholeCopy, readonly PermissionId[]>>> = {
   stock: ['products.canView'],
   customers: ['customers.canView', 'orders.canView', 'orders.canEdit'],
   orders: ['orders.canView'],
   deliveries: ['deliveries.canView', 'orders.canView'],
-  'closed-days': ['deliveries.canView', 'orders.canView'],
+  'closed-days': ['deliveries.canView'],
 };
 
 /** What decides it: the root, and the rights a person holds. */
