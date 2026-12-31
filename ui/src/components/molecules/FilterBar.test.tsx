@@ -272,14 +272,14 @@ describe('FilterBar', () => {
     const list = filters({ position: { gives: true } }).slice(0, 3);
     const { rerender } = bar(list);
 
-    // the search at its least (240) and three controls of 200 are 840: too wide for 800
+    // the search at its least (240), three controls of 200 and the clear button's 36 are 876: too wide for 800
     await user.click(screen.getByRole('button', { name: 'More' }));
     const popover = await screen.findByRole('dialog');
     expect(within(popover).getByRole('combobox', { name: 'Position' })).toBeDefined();
     expect(within(popover).queryByRole('combobox', { name: 'Status' })).toBeNull();
     await user.keyboard('{Escape}');
 
-    room = 840;
+    room = 876;
     rerender(<FilterBar search={search} filters={list} />);
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     expect(document.querySelector('[data-squeezed]')).toBeNull();
@@ -290,6 +290,54 @@ describe('FilterBar', () => {
     expect(document.querySelector('[data-squeezed]')).toBeNull();
     width.mockRestore();
     row.mockRestore();
+  });
+
+  it('counts the clear button’s room drawn or not, so that the first choice made moves no filter', async () => {
+    // a press at a PC is 36, every other control 200
+    const width = vi
+      .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.querySelector(`[aria-label="${words.filtersClear}"]`) ? 36 : 200;
+      });
+    // the search (240) and three controls fit, the clear button's 36 beside them does not
+    const row = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(860);
+    try {
+      const list = filters({ position: { gives: true } }).slice(0, 3);
+      const { rerender } = bar(list);
+      expect(document.querySelector('[data-squeezed]')).not.toBeNull();
+      rerender(<FilterBar search={search} filters={list} clear={vi.fn()} />);
+      expect(document.querySelector('[data-squeezed]')).not.toBeNull();
+    } finally {
+      width.mockRestore();
+      row.mockRestore();
+    }
+  });
+
+  it('shuts “More” as its button goes, so that it does not come back open by itself', async () => {
+    let room = 800;
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+    const row = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(() => room);
+    try {
+      const list = filters({ position: { gives: true } }).slice(0, 3);
+      const { rerender } = bar(list);
+      await user.click(screen.getByRole('button', { name: 'More' }));
+      await screen.findByRole('dialog');
+
+      room = 2000;
+      rerender(<FilterBar search={search} filters={list} />);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      room = 800;
+      rerender(<FilterBar search={search} filters={list} />);
+      expect(screen.getByRole('button', { name: 'More' }).getAttribute('aria-expanded')).toBe(
+        'false',
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      width.mockRestore();
+      row.mockRestore();
+    }
   });
 
   it('watches the row’s width with one observer however often it is drawn, measures again when it tells, and lets it go with the bar', () => {
@@ -322,7 +370,7 @@ describe('FilterBar', () => {
       expect(made).toHaveLength(1);
       expect(document.querySelector('[data-squeezed]')).not.toBeNull();
 
-      room = 840;
+      room = 876;
       act(() => made[0].tell());
       expect(document.querySelector('[data-squeezed]')).toBeNull();
       expect(made[0].disconnect).not.toHaveBeenCalled();
