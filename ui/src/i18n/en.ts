@@ -2,6 +2,7 @@
 export const en = {
   app: { name: 'Credo' },
   common: {
+    addShort: 'Add',
     loading: 'Loading...',
     retry: 'Try again',
     loadFailed: 'Unable to load page. Please try again.',
@@ -1990,6 +1991,11 @@ export const en = {
       delivered: 'Delivered',
     },
     new: 'Create order',
+    newShort: 'New order',
+    andMore: 'and {{n}} more',
+    deliversToday: 'Deliver today',
+    deliversTomorrow: 'Deliver tomorrow',
+    noDayYet: 'No delivery day',
     newTitle: 'New order',
     copy: 'Copy order',
     copiedFrom: 'Copied from {{number}}',

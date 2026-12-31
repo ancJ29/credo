@@ -3,6 +3,7 @@ import type { Dictionary } from './en.ts';
 export const vi: Dictionary = {
   app: { name: 'Credo' },
   common: {
+    addShort: 'Thêm',
     loading: 'Đang tải...',
     retry: 'Thử lại',
     loadFailed: 'Không thể tải trang. Vui lòng thử lại.',
@@ -1976,6 +1977,11 @@ export const vi: Dictionary = {
       delivered: 'Đã giao',
     },
     new: 'Tạo đơn hàng',
+    newShort: 'Tạo đơn',
+    andMore: 'và {{n}} mẫu khác',
+    deliversToday: 'Giao hôm nay',
+    deliversTomorrow: 'Giao ngày mai',
+    noDayYet: 'Chưa có ngày giao',
     newTitle: 'Đơn hàng mới',
     copy: 'Sao chép đơn',
     copiedFrom: 'Sao chép từ {{number}}',
