@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_OWN_STATUSES, DEMO_TURNS, DEMO_WAREHOUSE } from './demo';
 import {
-  actedLanding,
   mayMove,
   movesFrom,
   REPACK_RULE,
@@ -16,7 +15,6 @@ import {
   statusWordOf,
 } from './flow-read';
 import type { FlowConfig } from './flow-config';
-import { FLOW_KINDS } from './kinds';
 import type { Order } from './orders';
 import { DEFAULT_FLOW } from './orders-flow';
 
@@ -295,14 +293,6 @@ describe('the moves a person may make', () => {
       );
     expect(coloured('order')).toEqual([]);
     expect(coloured('request')).toEqual([['picked-up', 'hue-3']]);
-  });
-});
-
-describe('office-act#1: the buttons a rule and a person both press', () => {
-  it('names the order’s fulfil at its finish stage and no button at any other stage or kind', () => {
-    expect(actedLanding(FLOW_KINDS, 'order', 'fulfilled')).toEqual(['fulfil']);
-    expect(actedLanding(FLOW_KINDS, 'order', 'confirmed')).toEqual([]);
-    expect(actedLanding(FLOW_KINDS, 'request', 'delivered')).toEqual([]);
   });
 });
 

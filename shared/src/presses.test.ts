@@ -60,6 +60,7 @@ const sentFlow: FlowConfig = {
       ],
       moves: [],
       given: 'on-the-way',
+      carrierSent: 'shipped',
     },
   },
   rules: [],
@@ -336,7 +337,13 @@ describe('who may press each step', () => {
     ],
     [
       'a carrier before the step it lands on',
-      DEFAULT_FLOW,
+      {
+        ...DEFAULT_FLOW,
+        kinds: {
+          ...DEFAULT_FLOW.kinds,
+          order: { ...DEFAULT_FLOW.kinds.order, carrierSent: 'shipped' },
+        },
+      },
       carrier,
       at('confirmed'),
       ['order/accepted', 'order/ready'],
