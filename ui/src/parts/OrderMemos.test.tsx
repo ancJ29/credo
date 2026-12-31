@@ -140,7 +140,7 @@ describe('the box of an order’s memos', () => {
     },
   );
 
-  it('asks before it deletes, with the words, and says a late delete in words', async () => {
+  it('asks before it deletes, with the words, and offers only the way out once it is too late', async () => {
     const { api } = await opened();
     await user.type(await box(), 'xóa đi');
     await user.click(save());
@@ -149,9 +149,6 @@ describe('the box of an order’s memos', () => {
     const asked = await screen.findByRole('dialog', { name: words.memos.removeAsk });
     expect(within(asked).getByText('xóa đi')).toBeTruthy();
     const last = () => within(asked).getByRole('button', { name: words.setup.remove });
-    api.deleteOrderMemo.mockRejectedValueOnce(new ApiError(400, true, null, 'memo-late'));
-    await user.click(last());
-    expect(await within(asked).findByText(words.memos.late)).toBeTruthy();
     api.deleteOrderMemo.mockRejectedValueOnce(new ApiError(null));
     await user.click(last());
     expect(await within(asked).findByText(words.memos.removeFailed)).toBeTruthy();
@@ -162,6 +159,22 @@ describe('the box of an order’s memos', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await user.click(screen.getByRole('tab', { name: words.history.title }));
     expect(await screen.findByText(words.history.by.orderMemoDelete, {}, SLOW)).toBeTruthy();
+
+    await user.click(screen.getByRole('tab', { name: words.memos.tab }));
+    await user.type(await box(), 'trễ rồi');
+    await user.click(save());
+    await waitFor(() => expect(bins()).toHaveLength(1));
+    await user.click(bins()[0]);
+    const late = await screen.findByRole('dialog', { name: words.memos.removeAsk });
+    api.deleteOrderMemo.mockRejectedValueOnce(new ApiError(400, true, null, 'memo-late'));
+    await user.click(within(late).getByRole('button', { name: words.setup.remove }));
+
+    expect(await within(late).findByText(words.memos.late)).toBeTruthy();
+    expect(within(late).queryByRole('button', { name: words.setup.remove })).toBeNull();
+    expect(within(late).queryByRole('button', { name: words.parts.cancel })).toBeNull();
+    // the foot's press, beside the title's ✕ of the same name
+    await user.click(within(late).getAllByRole('button', { name: words.parts.close }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('says the company turned memos off meanwhile', async () => {

@@ -9,7 +9,7 @@ import {
 import { useOrderOf } from './useOrderOf';
 import { useTranslation } from 'react-i18next';
 import { Box, Group, Text } from '@mantine/core';
-import { IconCopy, IconPencil } from '@tabler/icons-react';
+import { IconCopy, IconMessages, IconPencil } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
@@ -527,11 +527,17 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             )}
             {/* From 768 a draft's form has no tabs: its memos stand in a card under it, outside the form. */}
             {!phone && keptForm && kept.ready && (page.memos || doc.memos?.length) ? (
-              <RecordSections editing={false}>
-                <SectionCard title={t('memos.title')}>
-                  <OrderMemos key={doc.record.id} page={page} doc={doc} />
-                </SectionCard>
-              </RecordSections>
+              // as far under the form's foot as the form's cards stand from each other: the page's own gap here is the head's
+              <Box mt="calc(var(--mantine-spacing-lg) - var(--mantine-spacing-xs))">
+                <RecordSections editing={false}>
+                  <SectionCard
+                    icon={<IconMessages size={ICON_SIZES.inline} />}
+                    title={t('memos.title')}
+                  >
+                    <OrderMemos key={doc.record.id} page={page} doc={doc} />
+                  </SectionCard>
+                </RecordSections>
+              </Box>
             ) : null}
             {phone && !correcting && cancelRow}
             <AddingPerson page={page} choice={choice} />
