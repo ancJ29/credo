@@ -53,7 +53,7 @@ verdict for one app, and verify would stop reading what callers see.
 
 **The open listener binds 127.0.0.1; the keyed one binds `LISTEN_ADDR`.** There is no proxy and no hostname
 in credo: the keyed listener is reached by the back end alone, on the box's private address, and the open one has
-no door off the box, so on ridge only the check reads it, on the box (`ops/check.sh`). *Rejected:* binding every interface and
+no door off the box, so on fjord only the check reads it, on the box (`ops/check.sh`). *Rejected:* binding every interface and
 trusting the box's firewall, which this binary cannot check.
 *Amended* 2026-11-13: the app's back end, in Lambda, writes to the log across the network, so the
 keyed listener binds the one address `LISTEN_ADDR` names (a single IP, never an unspecified or a

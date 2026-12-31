@@ -212,12 +212,12 @@ export function registerOrderStatusRoutes(
                   {
                     kind: 'request' as const,
                     id: live.id,
-                    // what is left to collect is worked out again from the new total: it has no earlier part
                     // the note takes the message only while the order has no line: with products typed the driver
                     // has the goods, and the message leaves it
                     touch: markedNote(
                       live,
                       notedAs(
+                        // what is left to collect is worked out again from the new total: it has no earlier part
                         withToCollect(
                           {
                             ...messagedAs(live, lines.length === 0 ? body.message : null),
