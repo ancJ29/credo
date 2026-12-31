@@ -99,7 +99,7 @@ export function StepsHead({
   cancel,
   children,
 }: {
-  line?: string;
+  line?: ReactNode;
   onBack?: () => void;
   cancel?: ReactNode;
   children?: ReactNode;
@@ -107,18 +107,21 @@ export function StepsHead({
   const { t } = useTranslation();
   return (
     <Box className={classes.head}>
-      <Group gap="xs" wrap="nowrap" align="center">
+      <Group gap={0} wrap="nowrap" align="center">
         {onBack && (
-          <IconAction
-            label={t('dock.back')}
-            icon={<IconChevronLeft size={ICON_SIZES.bar} />}
-            onClick={onBack}
-          />
+          <div className={classes.back}>
+            <IconAction
+              label={t('dock.back')}
+              icon={<IconChevronLeft size={ICON_SIZES.bar} />}
+              onClick={onBack}
+            />
+          </div>
         )}
         <div className={classes.title}>
-          <PageHeader title={t('orders.newTitle')} subtitle={line} />
+          <PageHeader title={t('orders.newTitle')} />
+          {line && <Text {...TYPE.caption}>{line}</Text>}
         </div>
-        {cancel}
+        {cancel && <div className={classes.end}>{cancel}</div>}
       </Group>
       {children}
     </Box>
@@ -167,13 +170,21 @@ export function OrderStages({
   const stage = stages[step - 1];
   const last = step === stages.length;
   const head = t('orders.stepHead', { n: step, count: stages.length });
+  // the copied order's number is one piece: a line never breaks inside it
+  const [copiedBefore, copiedAfter] = t('orders.copiedFrom', { number: '|' }).split('|');
   return (
     <Stack gap="md">
       <StepsHead
         line={
-          step === 1 && start.from
-            ? `${head} · ${t('orders.copiedFrom', { number: start.from.number })}`
-            : head
+          step === 1 && start.from ? (
+            <>
+              {`${head} · ${copiedBefore}`}
+              <span className={classes.number}>{start.from.number}</span>
+              {copiedAfter}
+            </>
+          ) : (
+            head
+          )
         }
         onBack={() => {
           if (step > 1) steps.back();
@@ -184,20 +195,24 @@ export function OrderStages({
         {step > 1 && (
           <Stack gap={0} mt="xs">
             <Group gap="xs" wrap="nowrap" align="flex-start">
-              <Text fw={WEIGHTS.title} lineClamp={2} className={classes.name} flex={1}>
-                {who.name}
-              </Text>
-              <ActionButton meaning="quiet" onClick={steps.back}>
-                {t('person.edit')}
-              </ActionButton>
-            </Group>
-            <Group gap="xs">
-              <Text {...TYPE.caption}>
-                {who.deliverOn === ''
-                  ? t('orders.noDeliverDay')
-                  : t('orders.deliversOn', { day: weekdayDay(who.deliverOn, language) })}
-              </Text>
-              {who.urgent && <NoteMark kind="urgent" />}
+              <div className={classes.title}>
+                <Text fw={WEIGHTS.title} lineClamp={2} className={classes.name}>
+                  {who.name}
+                </Text>
+                <Group gap="xs">
+                  <Text {...TYPE.caption}>
+                    {who.deliverOn === ''
+                      ? t('orders.noDeliverDay')
+                      : t('orders.deliversOn', { day: weekdayDay(who.deliverOn, language) })}
+                  </Text>
+                  {who.urgent && <NoteMark kind="urgent" />}
+                </Group>
+              </div>
+              <div className={classes.end}>
+                <ActionButton meaning="quiet" onClick={steps.back}>
+                  {t('person.edit')}
+                </ActionButton>
+              </div>
             </Group>
           </Stack>
         )}
