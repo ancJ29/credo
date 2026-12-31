@@ -7,7 +7,6 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { Caption } from '../components/atoms/Caption';
 import { IconAction } from '../components/atoms/IconAction';
 import { MapLink } from '../components/atoms/MapLink';
-import { FormMessage } from '../components/molecules/FormMessage';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { PinOn } from '../pin';
 import { ownMapOf } from './OrderParts';
@@ -23,8 +22,8 @@ const numbersOf = ({ lat, lng }: Point) => `${lat.toFixed(5)}, ${lng.toFixed(5)}
  * is never empty after a choice; the map's words replace them as they come, only while the box holds those numbers and
  * the pin is that point. What was written so is the app's while it stands letter for letter: another place chosen writes
  * it anew, as beside an empty box. One letter changed makes it the person's, as is any text the row did not write itself
- * (the row drawn anew forgets). Beside a saved pin (`saved`) whose address is changed, one line says the pin stays. A place left
- * with no address says so once `tried`.
+ * (the row drawn anew forgets). Beside a saved pin (`saved`) whose address is changed, one line says the pin stays. A pin left
+ * with no address is said by the form's address box, as its error (`pinAlone`), never here.
  */
 export function PinPlace({
   on,
@@ -33,7 +32,6 @@ export function PinPlace({
   onPin,
   onAddress,
   saved,
-  tried = false,
   onWindow,
   noMap,
 }: {
@@ -44,8 +42,6 @@ export function PinPlace({
   onAddress: (address: string) => void;
   /** The pin as the record holds it; none on a record not saved yet. */
   saved?: Pin | undefined;
-  /** A save was tried, or is held: a pin with no address says why. */
-  tried?: boolean;
   /** Told as the map's window opens and closes: a window this stands in is held meanwhile, so that Escape shuts the
    * map alone. */
   onWindow?: ((open: boolean) => void) | undefined;
@@ -118,10 +114,8 @@ export function PinPlace({
       <Stack gap={0} align="flex-start">
         {point ? (
           <Group gap="xs">
-            <Group gap={6} wrap="nowrap">
-              <IconMapPin size={ICON_SIZES.inline} aria-hidden />
-              <Text size="sm">{t('pin.pinned')}</Text>
-            </Group>
+            {/* one text size in the row, and the pin's icon on the link alone */}
+            <Text>{t('pin.pinned')}</Text>
             <MapLink url={ownMapOf({ address: text, ...point })} />
             <IconAction
               label={t('pin.change')}
@@ -140,9 +134,6 @@ export function PinPlace({
         )}
         {stays && <Caption>{t('pin.moved')}</Caption>}
       </Stack>
-      {tried && point && text === '' && (
-        <FormMessage kind="error">{t('pin.needsAddress')}</FormMessage>
-      )}
       {open && (
         <PinWindow
           on={on}

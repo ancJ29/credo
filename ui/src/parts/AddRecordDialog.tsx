@@ -211,6 +211,7 @@ function CustomerBoxes({
       )}
       <Textarea
         label={t('lists.columns.address')}
+        error={tried && pinOn && pinAlone(form.address, pin) ? t('pin.needsAddress') : undefined}
         {...oneLineBox(form.address, (address) => change({ address }))}
       />
       <PinPlace
@@ -219,7 +220,6 @@ function CustomerBoxes({
         pin={pin}
         onPin={onPin}
         onAddress={(address) => change({ address })}
-        tried={tried}
         onWindow={onPinWindow}
       />
       <MapBox
@@ -242,6 +242,11 @@ function CustomerBoxes({
             <Textarea
               label={t('places.address')}
               maxLength={ADDRESS_MAX}
+              error={
+                tried && pinOn && pinAlone(second.address, second.pin)
+                  ? t('pin.needsAddress')
+                  : undefined
+              }
               {...oneLineBox(second.address, (address) => onSecond({ ...second, address }))}
             />
             <PinPlace
@@ -250,7 +255,6 @@ function CustomerBoxes({
               pin={second.pin}
               onPin={(next) => onSecond({ ...second, pin: next })}
               onAddress={(address) => onSecond((was) => was && { ...was, address })}
-              tried={tried}
               onWindow={onPinWindow}
             />
             <MapBox

@@ -311,6 +311,7 @@ export function CustomerForm({
           <Textarea
             aria-label={t('lists.columns.address')}
             maxLength={ADDRESS_MAX}
+            error={tried && pinLeft ? t('pin.needsAddress') : undefined}
             {...oneLineBox(address, setAddress)}
           />
           <PinPlace
@@ -320,7 +321,6 @@ export function CustomerForm({
             onPin={setPin}
             onAddress={setAddress}
             saved={pinOf(customer.extra)}
-            tried={tried}
           />
           <MapBox
             value={mapUrl}
@@ -334,6 +334,7 @@ export function CustomerForm({
               <Textarea
                 label={t('places.address')}
                 maxLength={ADDRESS_MAX}
+                error={tried && placeLeft(place) ? t('pin.needsAddress') : undefined}
                 {...oneLineBox(place.address, (text) => changeBook(place.id, { address: text }))}
               />
               <PinPlace
@@ -343,7 +344,6 @@ export function CustomerForm({
                 onPin={(next) => changeBook(place.id, { pin: next })}
                 onAddress={(address) => changeBook(place.id, { address })}
                 saved={firstBook.find(({ id }) => id === place.id)?.pin}
-                tried={tried}
               />
               <MapBox
                 value={place.mapUrl}

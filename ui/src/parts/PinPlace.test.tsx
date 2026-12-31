@@ -38,7 +38,6 @@ function Line({
   first = ` ${ADDRESS} `,
   held,
   saved,
-  tried,
   submitted,
 }: {
   on: PinOn | undefined;
@@ -46,7 +45,6 @@ function Line({
   first?: string;
   held?: Pin | undefined;
   saved?: Pin | undefined;
-  tried?: boolean | undefined;
   submitted?: (() => void) | undefined;
 }) {
   const [address, setAddress] = useState(first);
@@ -71,7 +69,6 @@ function Line({
         }}
         onAddress={setAddress}
         saved={saved}
-        tried={tried}
       />
       <button type="button" onClick={() => setPin(undefined)}>
         undo
@@ -472,12 +469,6 @@ describe('an address pinned on the map', () => {
     unmount();
     await answer.give('late');
     expect(onAddress).toHaveBeenCalledTimes(1);
-  });
-
-  it('says a pin left with no address, once tried', () => {
-    const held = { ...SHOP, address: '' };
-    draw(<Line on={{ maps: mapOf(null) }} told={() => {}} first="" held={held} tried />);
-    expect(screen.getByText(words.pin.needsAddress)).toBeTruthy();
   });
 
   it('says beside a saved pin that it stays once the address is changed, and only there', async () => {

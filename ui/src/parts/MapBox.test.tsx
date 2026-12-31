@@ -63,7 +63,16 @@ describe('the box a map link is pasted in', () => {
   });
 });
 
-function Pinning({ pins = true, saved = '' }: { pins?: boolean; saved?: string }) {
+function Pinning({
+  pins = true,
+  saved = '',
+  label,
+}: {
+  pins?: boolean;
+  saved?: string;
+  /** The box always drawn, as the give's. */
+  label?: string;
+}) {
   const [value, setValue] = useState(saved);
   const [address, setAddress] = useState('');
   const [pin, setPin] = useState<Pin>();
@@ -78,6 +87,7 @@ function Pinning({ pins = true, saved = '' }: { pins?: boolean; saved?: string }
         value={value}
         onChange={setValue}
         tried={false}
+        {...(label === undefined ? {} : { shown: { label, placeholder: '' } })}
         pins={{
           on: pins ? { maps: {} as Maps } : undefined,
           address,
@@ -137,6 +147,26 @@ describe('the pin a link gives', () => {
     draw(<Pinning />);
     await user.click(screen.getByRole('button', { name: 'move' }));
     expect(screen.queryByRole('button', { name: words.places.addLink })).toBeNull();
+  });
+
+  it('leaves out an empty box always drawn beside a pin, and keeps one that holds a link or is written in', async () => {
+    const box = () => screen.queryByRole('textbox', { name: 'Give link' });
+    const move = () => user.click(screen.getByRole('button', { name: 'move' }));
+    const empty = draw(<Pinning label="Give link" />);
+    expect(box()).not.toBeNull();
+    await move();
+    expect(box()).toBeNull();
+    empty.unmount();
+    const held = draw(<Pinning label="Give link" saved={LINK} />);
+    await move();
+    expect(box()).not.toBeNull();
+    await user.clear(box()!);
+    expect(box()).not.toBeNull();
+    held.unmount();
+    // a company that pins nothing keeps the box
+    draw(<Pinning label="Give link" pins={false} />);
+    await move();
+    expect(box()).not.toBeNull();
   });
 
   it('is made of two numbers pasted, or typed and left', async () => {

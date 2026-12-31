@@ -415,6 +415,9 @@ function PlaceBoxes({ places }: { places: Places }) {
         placeholder={t('orders.placeTyped')}
         autoComplete="off"
         maxLength={ADDRESS_MAX}
+        error={
+          places.pinOn && pinAlone(places.text, places.pin) ? t('pin.needsAddress') : undefined
+        }
         {...oneLineBox(places.text, places.onText)}
       />
       <PinPlace
@@ -423,7 +426,6 @@ function PlaceBoxes({ places }: { places: Places }) {
         pin={places.pin}
         onPin={(next) => places.onPin?.(next)}
         onAddress={places.onText}
-        tried
         onWindow={places.onPinWindow}
       />
       <MapBox
