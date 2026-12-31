@@ -4,6 +4,7 @@ import {
   goesBack,
   deliveredOf,
   type DeliveryRequest,
+  holdsGoods,
   isWhole,
   type Order,
   splitRest,
@@ -16,11 +17,10 @@ const goodsLines = (lines: readonly { productId: string; quantity: number }[]) =
   lines.map(({ productId, quantity }) => ({ item: productId, quantity }));
 const LIVE_ORDER = ['confirmed', 'fulfilled'];
 
-/** Whether goods that are out are to be asked back. An order with no products has none, though one may be stored with
- * a word. */
+/** Whether goods that are out are to be asked back. */
 const asksBack = (record: FlowRecord) => {
   const order = record as unknown as Order;
-  return order.lines.length > 0 && goesBack(order);
+  return holdsGoods(order) && goesBack(order);
 };
 
 /** Whether an order is not yet finished: its state is neither of the order kind's ends (fulfilled, cancelled). */

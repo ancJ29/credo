@@ -35,7 +35,13 @@ describe('the marks of a delivery', () => {
 });
 
 describe('the days an order’s goods are held', () => {
-  const held = { state: 'confirmed', request: null, goods: 'held', confirmedOn: '2026-12-10' };
+  const held = {
+    state: 'confirmed',
+    request: null,
+    goods: 'held' as const,
+    lines: [{}] as Parameters<typeof heldDays>[0]['lines'],
+    confirmedOn: '2026-12-10',
+  };
 
   it('confirm-first#4: an order confirmed with its goods held and no delivery says how many days from the third on, and not before', () => {
     expect(heldDays(held, '2026-12-12')).toBeNull();
@@ -47,6 +53,8 @@ describe('the days an order’s goods are held', () => {
     const today = '2026-12-18';
     expect(heldDays({ ...held, request: { id: 'D' } }, today)).toBeNull();
     expect(heldDays({ ...held, goods: 'out' }, today)).toBeNull();
+    // an order with no products holds none, though one may be stored with the word
+    expect(heldDays({ ...held, lines: [] }, today)).toBeNull();
     expect(heldDays({ ...held, outside: { how: 'counter' } }, today)).toBeNull();
     expect(heldDays({ ...held, goods: undefined }, today)).toBeNull();
     expect(heldDays({ ...held, confirmedOn: undefined }, today)).toBeNull();

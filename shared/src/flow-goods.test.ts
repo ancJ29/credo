@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_ORDERS, DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE } from './demo';
 import { flowKey, type FlowPress, run } from './flow';
 import { DEFAULT_FLOW } from './orders-flow';
-import { correctable, type Order } from './orders';
+import { correctable, mayReopen, type Order } from './orders';
 import { GOODS, type GoodsWord } from './flow-config';
 import {
   goodsAt,
@@ -156,13 +156,18 @@ describe('an order with no products', () => {
   const note = { id: link.id, state: 'waiting', order: { id: base.id }, lines: [] };
 
   /** A press on the order, or on its note, as stored: the order it leaves and what moved of each item. */
-  const pressed = (stored: Order, press: FlowPress) => {
+  const pressed = (
+    stored: Order,
+    press: FlowPress,
+    config = DEMO_WAREHOUSE,
+    held: object = note,
+  ) => {
     const done = run(
       FLOW_KINDS,
-      DEMO_WAREHOUSE,
+      config,
       new Map([
         [flowKey('order', stored.id), { kind: 'order', record: stored }],
-        [flowKey('request', note.id), { kind: 'request', record: note }],
+        [flowKey('request', note.id), { kind: 'request', record: { ...note, ...held } }],
       ]),
       [press],
     );
@@ -178,7 +183,7 @@ describe('an order with no products', () => {
     touch: { ...stored, lines },
   });
 
-  it('order-goods#1: holds no goods at any status, and its products typed later are set aside once', () => {
+  it('order-goods#1: holds nothing set aside at any status, says `out` once it leaves, and its products typed later are set aside once', () => {
     const draft = order({ state: 'draft' });
     const confirmed = pressed(draft, {
       kind: 'order',
@@ -194,7 +199,7 @@ describe('an order with no products', () => {
         id: draft.id,
         move: status,
       });
-      expect(moved.order, status).not.toHaveProperty('goods');
+      expect(moved.order.goods, status).toBe(status === 'on-the-way' ? 'out' : undefined);
       expect(moved.goods, status).toEqual([]);
     }
     const lined = pressed(order(), typed(order(), [line]));
@@ -231,6 +236,24 @@ describe('an order with no products', () => {
     expect(freed.order).not.toHaveProperty('returning');
     expect(freed.order).not.toHaveProperty('goods');
     expect(freed.goods).toEqual([]);
+  });
+
+  it('order-goods#5: one whose goods have left with the driver does not go back to draft until its note is cancelled, stock kept or turned off meanwhile', () => {
+    const given = order({ status: 'prepared', request: link });
+    expect(mayReopen(given)).toBe(true);
+    const setOff = pressed(given, { kind: 'request', id: note.id, move: 'picked-up' });
+    const out = setOff.order as Order;
+    expect(out).toMatchObject({ status: 'on-the-way', goods: 'out' });
+    expect(setOff.goods).toEqual([]);
+    expect(mayReopen(out)).toBe(false);
+    const memo: FlowPress = { kind: 'order', id: out.id, touch: { ...out, memo: 'gọi trước' } };
+    expect(pressed(out, memo, withoutGoods(DEMO_WAREHOUSE)).order.goods).toBe('out');
+    const cancel: FlowPress = { kind: 'request', id: note.id, button: 'cancel', next: note };
+    const freed = pressed(out, cancel, DEMO_WAREHOUSE, { status: 'picked-up' });
+    expect(freed.order).not.toHaveProperty('goods');
+    expect(freed.order).not.toHaveProperty('returning');
+    expect(freed.goods).toEqual([]);
+    expect(mayReopen(freed.order as Order)).toBe(true);
   });
 
   it('order-goods#4: an order whose last line is taken off gives back what it held', () => {

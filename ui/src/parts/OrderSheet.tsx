@@ -14,7 +14,7 @@ import type { PageProps } from '../page';
 import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
 import { customerFields } from './customerFields';
-import { plannedDay } from './dayAwaited';
+import { awaitedDay } from './dayAwaited';
 import { hasParts, LinesTable, NoRequest, useDeliveredNotes } from './OrderParts';
 import { lineParts } from '../lineParts';
 import classes from './OrderSheet.module.css';
@@ -69,7 +69,7 @@ export function OrderSheet({
   const money = useMoney();
   const notes = useDeliveredNotes(order);
   const { customer, request } = order;
-  const lastDay = plannedDay(order, page.owedLate);
+  const lastDay = awaitedDay(order, page.owedLate);
   const noteTo = user && request ? deliveryPathFor(user, request.id) : undefined;
   const driverTo = user && request ? staffPathFor(user, request.driver.id) : undefined;
   const linked = noteTo !== undefined || driverTo !== undefined;

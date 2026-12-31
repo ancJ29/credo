@@ -79,6 +79,7 @@ import {
   datedAs,
   DELIVER_DATE_REFUSED,
   isWalkIn,
+  mayCancel,
   mayReopen,
   ORDER_AHEAD_DAYS,
   ORDER_BEHIND_DAYS,
@@ -130,7 +131,7 @@ import { madeOn, newFiledId } from './ids';
 import { proofIsValid } from './photo';
 import type { Employee } from './staff';
 import { orderRoutes, deliveryRoutes } from './wire';
-import { orderOpen } from './orders-flow';
+import { ORDER_FLOW, orderOpen } from './orders-flow';
 
 const cement = DEMO_PRODUCTS.find((one) => one.code === 'VT-001')!;
 const sand = DEMO_PRODUCTS.find((one) => one.code === 'VT-002')!;
@@ -1918,6 +1919,13 @@ describe('an order taken back to draft', () => {
     expect(mayReopen({ ...open, goods: 'held' })).toBe(true);
     expect(mayReopen({ ...open, returning: true })).toBe(false);
     expect(mayReopen({ ...open, delivered: [{} as never] })).toBe(false);
+  });
+});
+
+describe('when an order may be cancelled', () => {
+  it('is in the states the order flow’s cancel button is offered from', () => {
+    const states = ['draft', 'confirmed', 'fulfilled', 'cancelled'] as const;
+    expect(states.filter((state) => mayCancel({ state }))).toEqual(ORDER_FLOW.buttons.cancel.from);
   });
 });
 
