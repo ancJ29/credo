@@ -436,3 +436,65 @@ describe('the sections after a save', () => {
     atWidth('wide');
   });
 });
+
+describe('an address whose point a delivery photo gave', () => {
+  const POINT = { lat: 10.5, lng: 106.5 };
+  const fromAPhoto = (spied: Spied, original: Api) => {
+    withExtra((extra) => ({
+      ...extra,
+      address: '1 Main St',
+      ...POINT,
+      addresses: [{ id: SIDE_ID, address: '2 Side St', ...POINT }],
+      photoPins: [POINT],
+    }))(spied, original);
+    spied.getConfig.mockImplementation(async () => {
+      const read = await original.getConfig();
+      const shopPlace = { address: 'Shop', lat: 10, lng: 106 };
+      return { ...read, config: { ...read.config, shopPlace } };
+    });
+  };
+  const lines = () => screen.queryAllByText(words.places.fromPhoto);
+
+  it('says so under each such address on the card', async () => {
+    openApp(`/customers/${one.id}`, { override: fromAPhoto });
+    await heading();
+    expect(lines()).toHaveLength(2);
+  });
+
+  it('says nothing of a point somebody pinned', async () => {
+    open((extra) => ({
+      ...extra,
+      address: '1 Main St',
+      ...POINT,
+      photoPins: [{ lat: 1, lng: 2 }],
+    }));
+    await heading();
+    expect(lines()).toHaveLength(0);
+  });
+
+  it('says so on a phone while read', async () => {
+    atWidth('phone');
+    openApp(`/customers/${one.id}`, { override: fromAPhoto });
+    await heading();
+    await user.click(screen.getByRole('button', { name: words.lists.columns.address }));
+    expect(lines()).toHaveLength(2);
+    atWidth('wide');
+  });
+
+  it('says so in the boxes until the pencil moves the pin', async () => {
+    drawMap.mockImplementation((_box, _at, _zoom, moved) => {
+      moved({ lat: 10.6, lng: 106.6 }, 16);
+      return Promise.resolve({ stop: () => {}, move: () => {} });
+    });
+    openApp(`/customers/${one.id}`, { override: fromAPhoto });
+    await heading();
+    await edit();
+    expect(lines()).toHaveLength(2);
+    await user.click((await screen.findAllByRole('button', { name: words.pin.change }))[0]);
+    const done = await screen.findByRole<HTMLButtonElement>('button', { name: words.pin.done });
+    await vi.waitFor(() => expect(done.disabled).toBe(false));
+    await user.click(done);
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await vi.waitFor(() => expect(lines()).toHaveLength(1));
+  });
+});

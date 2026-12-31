@@ -19,7 +19,12 @@ import { ClientPage } from '../../parts/ClientPage';
 import { DriversForm } from '../../parts/DeliveryDrivers';
 import { OneSaveBar } from '../../parts/OneSaveBar';
 import { type DocumentOutcome, DocumentSettings } from '../../parts/DocumentSettings';
-import { DRIVER_RULES, ORDER_RULES, OrderRulesSettings } from '../../parts/OrderRulesSettings';
+import {
+  DRIVER_RULES,
+  ORDER_RULES,
+  OrderRulesSettings,
+  PLACE_RULES,
+} from '../../parts/OrderRulesSettings';
 import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { QuantityPicksSettings } from '../../parts/QuantityPicksSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
@@ -201,6 +206,13 @@ function ClientDocumentSetupForm({
             maps={maps}
             words={lookUpPlace}
             readKey={['client-shop-place', client.code]}
+            {...settings}
+          />
+        )}
+        {kind === 'deliveries' && (
+          <OrderRulesSettings
+            {...PLACE_RULES}
+            readKey={['client-photo-place', client.code]}
             {...settings}
           />
         )}

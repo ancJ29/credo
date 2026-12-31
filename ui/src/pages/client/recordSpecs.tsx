@@ -88,7 +88,7 @@ const ownChanged = (
     (key) => !built.includes(key) && JSON.stringify(was[key]) !== JSON.stringify(now?.[key]),
   );
 /** The keys of a customer's bag its address section draws. */
-const ADDRESS_KEYS = ['address', 'mapUrl', 'lat', 'lng', 'addresses', 'usualPlace'];
+const ADDRESS_KEYS = ['address', 'mapUrl', 'lat', 'lng', 'addresses', 'usualPlace', 'photoPins'];
 
 type CustomerValues = { code: string; name: string; extra: Record<string, unknown> };
 type ProductValues = Omit<SaveProductRequest, 'version'>;

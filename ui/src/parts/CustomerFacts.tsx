@@ -2,6 +2,7 @@ import {
   type CustomerDoc,
   customerPlaces,
   type CustomField,
+  fromPhoto,
   phoneShown,
   pointOf,
   usualPlaceOf,
@@ -12,6 +13,7 @@ import { FieldLabel } from '../components/atoms/FieldLabel';
 import { RecordFacts } from '../components/organisms/RecordFacts';
 import { TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
+import { PhotoPlaceLine } from './PhotoPlaceLine';
 import { AddressLine, heldGroups, useAddressFact, useOwnGroup } from './RecordCells';
 
 /** A customer read from 768, in one card: the phone, the address with its map, the note, the other delivery addresses
@@ -45,7 +47,11 @@ export function CustomerFacts({
               label: t('lists.columns.phone'),
               value: phoneShown(phone),
             },
-            addressFact(customer, undefined, t('lists.columns.address')),
+            addressFact(
+              customer,
+              fromPhoto(customer.extra, pointOf(customer.extra)) && <PhotoPlaceLine />,
+              t('lists.columns.address'),
+            ),
             note !== '' && {
               key: 'note',
               wide: true,
@@ -73,6 +79,7 @@ export function CustomerFacts({
                             ...pointOf(place),
                           }}
                         />
+                        {fromPhoto(customer.extra, pointOf(place)) && <PhotoPlaceLine />}
                         {place.id === usual && <Text {...TYPE.caption}>{t('places.usual')}</Text>}
                       </div>
                     ))}

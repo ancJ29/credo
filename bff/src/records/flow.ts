@@ -55,6 +55,13 @@ export async function readFlow(storage: TenantStorage): Promise<FlowConfig> {
   return runningFlow(await readSettings(storage));
 }
 
+/** The config a press runs under and the company's settings as held (none where it holds none), from one read
+ * of the settings record. */
+export async function readFlowAndConfig(storage: TenantStorage) {
+  const settings = await readSettings(storage);
+  return { flow: runningFlow(settings), config: settings?.part('config')?.record };
+}
+
 /** The config a press runs under and who presses each step, from one read of the settings record. */
 export async function readFlowAndPresses(
   storage: TenantStorage,

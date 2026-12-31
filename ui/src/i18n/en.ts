@@ -28,6 +28,7 @@ export const en = {
     address: 'Delivery address',
     needsAddress: 'Enter an address to save the link.',
     usual: 'Usual delivery address',
+    fromPhoto: 'Location taken from a delivery photo.',
   },
   phone: {
     invalid: 'Phone number must be 10 or 11 digits, starting with 0.',
@@ -807,6 +808,10 @@ export const en = {
     orderByMessage: 'An order may be created without typing its products',
     orderByMessageStock: 'An order with no products takes nothing out of stock.',
   },
+  photoPlace: {
+    setting: 'Location from delivery photos',
+    tick: "Take an unpinned customer's location from the delivery photo",
+  },
   changedMark: {
     setting: 'Changed notes',
     tick: 'Mark for the driver a note just changed',
@@ -1372,6 +1377,7 @@ export const en = {
       customerDelete: 'Delete customer',
       customerLink: 'Send tracking link',
       customerLinkOff: 'Turn tracking link off',
+      customerPlace: 'Customer location from a delivery photo',
       productSave: 'Edit product',
       productCreate: 'Add product',
       productImport: 'Import products from a file',

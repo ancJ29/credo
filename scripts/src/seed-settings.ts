@@ -42,6 +42,13 @@ const NAMED = [
     'unset: the root may not set it',
   ],
   [
+    'placeFromPhoto',
+    'deliveries',
+    'a place from a delivery photo',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+  [
     'speakToType',
     'deliveries',
     'speaking in place of typing',

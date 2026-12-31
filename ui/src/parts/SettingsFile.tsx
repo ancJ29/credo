@@ -81,6 +81,7 @@ const RULES = {
   description: { word: 'settings.file.tooLong', max: MAX_DESCRIPTION },
   markLetters: { word: 'settings.file.markLetters' },
   shopPlace: { word: 'settings.file.place' },
+  placeFromPhoto: { word: 'settings.file.switch' },
   speakToType: { word: 'settings.file.switch' },
   changeDriver: { word: 'settings.file.switch' },
   owedLate: { word: 'settings.file.switch' },

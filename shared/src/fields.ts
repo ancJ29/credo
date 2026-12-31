@@ -25,6 +25,7 @@ const RESERVED_KEYS = [
   'lng',
   'addresses',
   'usualPlace',
+  'photoPins',
   DELETED_KEY,
   'constructor',
   'prototype',

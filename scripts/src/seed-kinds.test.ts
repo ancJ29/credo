@@ -220,6 +220,7 @@ describe('seed: the settings area', () => {
     ['deliverTomorrow', 'new orders set to deliver tomorrow'],
     ['orderByMessage', 'orders with no products'],
     ['changedMark', 'the mark on a changed note for its driver'],
+    ['placeFromPhoto', 'a place from a delivery photo'],
   ] as const)(
     'turns on %s where a kind names it and the company never chose, leaves its choice, and says where its root may not',
     async (field, words) => {

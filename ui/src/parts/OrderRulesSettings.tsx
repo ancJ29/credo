@@ -6,6 +6,7 @@ import {
   keepsUsualPlaces,
   ordersByMessage,
   owesLate,
+  placesFromPhoto,
   repacksOnCorrect,
   stockOn,
   type TenantConfig,
@@ -32,12 +33,18 @@ const READ = {
   orderByMessage: ordersByMessage,
   changeDriver: changesDriver,
   changedMark: marksChanged,
+  placeFromPhoto: placesFromPhoto,
 } satisfies Record<string, (config: TenantConfig) => boolean>;
 type Rule = keyof typeof READ;
 type Ticks = Partial<Record<Rule, boolean>>;
 
-/** One section of ticks: its title, and its rules each with its words, in the order drawn. */
-type Section = { title: ParseKeys; rules: readonly { key: Rule; label: ParseKeys }[] };
+/** One section of ticks: its title, and its rules each with its words, in the order drawn. A section that `needs`
+ * something of the settings draws nothing without it. */
+type Section = {
+  title: ParseKeys;
+  rules: readonly { key: Rule; label: ParseKeys }[];
+  needs?: (config: TenantConfig) => boolean;
+};
 
 /** Settings > Orders' rules of an order. */
 export const ORDER_RULES: Section = {
@@ -61,6 +68,13 @@ export const DRIVER_RULES: Section = {
 export const CHANGED_RULES: Section = {
   title: 'changedMark.setting',
   rules: [{ key: 'changedMark', label: 'changedMark.tick' }],
+};
+
+/** Settings > Delivery notes' place from a delivery photo, only beside a shop's place. */
+export const PLACE_RULES: Section = {
+  title: 'photoPlace.setting',
+  rules: [{ key: 'placeFromPhoto', label: 'photoPlace.tick' }],
+  needs: (config) => config.shopPlace !== undefined,
 };
 
 const ticksOf = (config: TenantConfig, rules: Section['rules']): Ticks =>
@@ -123,6 +137,7 @@ function RulesForm({ title, rules, config, saved, saving, outcome, onSave, onRel
 export function OrderRulesSettings({
   title,
   rules,
+  needs,
   readKey,
   read,
   save,
@@ -151,7 +166,7 @@ export function OrderRulesSettings({
 
   return (
     <Loaded status={part.status} onRetry={part.retry}>
-      {doc && (
+      {doc && (needs?.(doc.config) ?? true) && (
         <RulesForm
           key={doc.version}
           title={title}

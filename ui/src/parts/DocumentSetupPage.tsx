@@ -10,7 +10,13 @@ import { SETUP_CALLS } from '../setupCalls';
 import { DeliveryDrivers } from './DeliveryDrivers';
 import { OneSaveBar } from './OneSaveBar';
 import { OwnFieldsSettings } from './OwnFieldsSettings';
-import { CHANGED_RULES, DRIVER_RULES, ORDER_RULES, OrderRulesSettings } from './OrderRulesSettings';
+import {
+  CHANGED_RULES,
+  DRIVER_RULES,
+  ORDER_RULES,
+  OrderRulesSettings,
+  PLACE_RULES,
+} from './OrderRulesSettings';
 import { QuantityPicksSettings } from './QuantityPicksSettings';
 import { ReasonSettings } from './ReasonSettings';
 import { ShopPlaceSettings } from './ShopPlaceSettings';
@@ -137,6 +143,10 @@ export const DeliverySettings = (page: PageProps) => (
           readKey={['shop-place-doc']}
           {...ownSettings(page)}
         />
+      )}
+      {/* drawn once the shop's place is set: the rule works only beside it */}
+      {page.shop && (
+        <OrderRulesSettings {...PLACE_RULES} readKey={['photo-place-doc']} {...ownSettings(page)} />
       )}
       <SlipSettings readKey={['slip-doc']} {...ownSettings(page)} />
       <SpeakSettings readKey={['speak-doc']} {...ownSettings(page)} />

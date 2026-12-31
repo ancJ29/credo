@@ -429,7 +429,7 @@ an order, on a delivery note and on the driver's delivery (question 3 of 1.1). I
 link for whoever may open them), the whole address and the phone each on its own line, nothing cut, then "Gọi khách" (a phone
 alone; the driver's page at every width) and "Bản đồ" (every width), the map being the customer's saved link, else a search for
 the address (`CallAndMap` in `ui/src/parts/CallAndMap.tsx`); the two stand side by side at the normal text size on every
-card, the driver's home's too, and stack only where a larger size needs it. **The destination is for everybody who reads the record** (the human,
+card, the driver's home's too, and stack only where a larger size needs it. **A customer's address whose point a delivery photo gave says so under it** ("Vị trí lấy từ ảnh giao hàng.", a grey caption), on the customer's page alone, reading and editing, for the main address and each other one; a pin the pencil moved says nothing (the human, 2026-12-31). **The destination is for everybody who reads the record** (the human,
 2026-12-26: "Customer address and google map URL should be display clearly, for all users, not only the driver"); a grey run of
 "phone · address" cut at the card's edge is never drawn. A quick view says the address with the way to the map under it. On an
 order the card is at most a column wide from 768.
@@ -597,6 +597,9 @@ the words the box shows.
   address box, empty or not; taken beside an empty one, the address is written for it, and written anew for another
   place while not one letter of it is changed. The place stays over any change of the
   words (a saved pin says so), an emptied address beside it holds the save, and no "+ Đường dẫn Google Maps" is offered beside it.
+- **Or a place comes from a delivery photo** (`placeFromPhoto`, section 7): an address nobody has pinned or linked takes the
+  point of the driver's first good delivery photo, and the customer's page says where it came from (section 4.4). The pencil
+  moves it and "Bỏ ghim" takes it off, after which the next good photo may set it.
 - **The pin's window says how sure the lookup is** (2026-12-28), what it found standing in grey under its search box, which is
   searched at Enter or its press alone. The house number found, or a pasted link or two numbers that hold their place: "Kéo
   bản đồ để ghim đúng cửa.", "Dùng vị trí này" open. The street alone: "Chỉ tìm thấy đường, chưa thấy số nhà. Kéo bản đồ đến
@@ -906,6 +909,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | A company's own fields of orders and of delivery notes                                                                                               | the order's form, page and quick view; the note's pages and quick views, the driver's too; the give's window                                                                     | `ui/src/parts/RecordOwn.tsx`, `ui/src/parts/NoteOwn.tsx`              |
 | Codes' format (prefix and digits per kind of record)                                                                                                 | how a code reads, in the settings and on every screen                                                                                                                            | `ui/src/parts/DocumentSetupPage.tsx`                                  |
 | The shop's place (`shopPlace`) and the sorting right                                                                                                 | "Xếp thứ tự giao" and the right's tick; with no place, no automatic order                                                                                                        | `ui/src/pages/client/DeliverySortPage.tsx`                            |
+| A place from a delivery photo (`placeFromPhoto`), off, and only beside `shopPlace` (2026-12-31) | the tick under Delivery notes, drawn once the shop's place is set; "Vị trí lấy từ ảnh giao hàng." under an address so pinned; off, no report writes a place | `ui/src/parts/OrderRulesSettings.tsx`, `ui/src/parts/PhotoPlaceLine.tsx` |
 | Order rules (`owedLate`, `repackOnCorrect`, `usualPlaces`), each off                                                                                 | late with no driver; a correction goes back to the first step; a customer's usual delivery address                                                                               | `ui/src/parts/OrderRulesSettings.tsx`                                 |
 | A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
 | Orders with no products (`orderByMessage`), off (2026-12-30)                                                                                          | the switch "Không nhập sản phẩm" at the top of the products' step, the box of what the customer sent, and that content wherever the products are read; an order that holds one is read with the setting off too | `ui/src/parts/OrderMessage.tsx`                                       |

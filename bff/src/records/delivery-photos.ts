@@ -122,18 +122,29 @@ export async function confirmPhoto(
   );
 }
 
+/** A photo's own record; none where nothing is held under its id. */
+async function photoRecordOf(storage: TenantStorage, photo: string) {
+  const stored = await storage.getRecord(recordKeys.tenant(storage.tenantId).photo(photo));
+  return stored ? parsed(storedPhotoRecordSchema, 'a photo', stored) : null;
+}
+
+/** The records of these photos, by their ids, those not held left out. */
+export async function keptRecords(storage: TenantStorage, photos: readonly string[]) {
+  const records = [];
+  for (const photo of photos) records.push(await photoRecordOf(storage, photo));
+  return records.filter((record) => record !== null);
+}
+
 /** The names of a delivery's photo objects as its link keeps them, in order, each with who took the photo and
  * when, and at which point, where the link names a record of the photo (a link from before the record has none).
  * None where no address was asked for. */
 export async function readPhotos(storage: TenantStorage, id: string) {
-  const keys = recordKeys.tenant(storage.tenantId);
   const { entries } = await entriesOf(storage, id);
   if (entries.length === 0) return null;
   const read = [];
   // An address asked for whose picture was never said to have arrived would be drawn as a broken picture.
   for (const { name, photo } of entries.filter((one) => !one.pending)) {
-    const stored = photo ? await storage.getRecord(keys.photo(photo)) : null;
-    const record = stored ? parsed(storedPhotoRecordSchema, 'a photo', stored) : null;
+    const record = photo ? await photoRecordOf(storage, photo) : null;
     // Of the place only its point is answered; a record with no source is a file's.
     const place = record?.place && { lat: record.place.lat, lng: record.place.lng };
     read.push({

@@ -57,6 +57,7 @@ describe('a company’s own fields', () => {
       'mapUrl',
       'addresses',
       'usualPlace',
+      'photoPins',
       'constructor',
       'prototype',
       'isDeleted',

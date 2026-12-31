@@ -107,6 +107,7 @@ import {
   idSchema,
   ULID,
   newFiledId,
+  customerIdOf,
   NOTE_MAX,
   WRONG_DATE,
   madeOn,
@@ -5695,6 +5696,50 @@ describe('the fake Api’s deliveries', () => {
     );
     expect(new Set(states)).toEqual(new Set(['paid', 'unpaid', undefined]));
     expect(JSON.stringify(await ours(as('EMP-0001')))).not.toContain('"paid"');
+  });
+
+  it.each([
+    [
+      'writes the customer’s place where the company ticked it and set its shop’s place',
+      true,
+      'camera',
+    ],
+    ['writes no place where the setting is off', false, 'camera'],
+    ['writes no place from a file’s photo', true, 'file'],
+  ] as const)('a driver’s delivery with a photo %s', async (_name, ticked, source) => {
+    const held = { client: 'fake.session' };
+    const api = createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => null },
+      cue: null,
+    });
+    const read = await api.getConfig();
+    const shopPlace = { address: 'Shop', lat: 10, lng: 106 };
+    await api.saveConfig({ ...read.config, shopPlace, placeFromPhoto: ticked }, read.version);
+
+    held.client = tung.client;
+    const taken = Date.now();
+    const address = await api.askPhotoAddress(waiting.id, {
+      ...ask,
+      id: newId(),
+      source,
+      takenAt: taken,
+      place: { lat: 10.8, lng: 106.7, accuracy: 8, at: taken },
+    });
+    await api.putPhoto(address.kind === 'address' ? address.url : '', photo);
+    await api.deliver(waiting.id, {
+      version: await versionAt(api, DEMO_TODAY, waiting.id),
+      photos: [address.kind === 'address' ? address.url.split('/').at(-1)! : ''],
+    });
+
+    const copy = await api.customersCopy('');
+    if (!copy.changed) throw new Error('a copy held at no version is sent');
+    const customer = copy.data.records.find(
+      ({ record }) => record.id === customerIdOf(waiting.customer),
+    )!.record;
+    const point = { lat: 10.8, lng: 106.7 };
+    if (ticked && source === 'camera')
+      expect(customer.extra).toMatchObject({ ...point, photoPins: [point] });
+    else expect(customer.extra).not.toHaveProperty('lat');
   });
 
   it('A day’s copy is the same for everybody of the company, the requests made on it and the closed days for it; "no change" at the version it is at, until a write to that day', async () => {

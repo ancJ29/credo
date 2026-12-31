@@ -5,6 +5,7 @@ import {
   ADDRESSES_MAX,
   customerPlaces,
   extraIsValid,
+  fromPhoto,
   type Language,
   normalisePhone,
   phoneIsValid,
@@ -22,6 +23,7 @@ import { TickList } from '../components/atoms/TickList';
 import { newId } from '../ids';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { ownMapOf } from './OrderParts';
+import { PhotoPlaceLine } from './PhotoPlaceLine';
 import { PinPlace } from './PinPlace';
 import { pinAlone, type PinOn, pinOf, savedPoint } from '../pin';
 import { PhoneInput } from '../components/atoms/PhoneInput';
@@ -223,6 +225,10 @@ export function CustomerForm({
     return href !== '' && <MapLink url={href} />;
   };
 
+  /** Where an address's point is one a delivery photo gave, said under it; a pin the pencil moved says nothing. */
+  const photoLine = (address: string, pin: Pin | undefined) =>
+    fromPhoto(customer.extra, savedPoint(pinOn, pin, address)) && <PhotoPlaceLine />;
+
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
   // Read at any width, a section with nothing says "Chưa có thông tin" (the head already says the name and the code).
@@ -322,6 +328,7 @@ export function CustomerForm({
             onAddress={setAddress}
             saved={pinOf(customer.extra)}
           />
+          {photoLine(address, pin)}
           <MapBox
             value={mapUrl}
             onChange={setMapUrl}
@@ -345,6 +352,7 @@ export function CustomerForm({
                 onAddress={(address) => changeBook(place.id, { address })}
                 saved={firstBook.find(({ id }) => id === place.id)?.pin}
               />
+              {photoLine(place.address, place.pin)}
               <MapBox
                 value={place.mapUrl}
                 onChange={(value) => changeBook(place.id, { mapUrl: value })}
@@ -388,6 +396,7 @@ export function CustomerForm({
             <>
               {text(address)}
               {linkTo(address, mapUrl, pin)}
+              {photoLine(address, pin)}
             </>
           )}
           {book.map((place) => (
@@ -397,6 +406,7 @@ export function CustomerForm({
                 <Text {...TYPE.caption}>{t('places.usual')}</Text>
               )}
               {linkTo(place.address, place.mapUrl, place.pin)}
+              {photoLine(place.address, place.pin)}
             </Stack>
           ))}
         </Stack>

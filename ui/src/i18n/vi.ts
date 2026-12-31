@@ -29,6 +29,7 @@ export const vi: Dictionary = {
     address: 'Địa chỉ giao hàng',
     needsAddress: 'Nhập địa chỉ để lưu đường dẫn.',
     usual: 'Địa chỉ giao thường dùng',
+    fromPhoto: 'Vị trí lấy từ ảnh giao hàng.',
   },
   phone: {
     invalid: 'Số điện thoại gồm 10 hoặc 11 chữ số, bắt đầu bằng 0.',
@@ -804,6 +805,10 @@ export const vi: Dictionary = {
     orderByMessage: 'Cho phép tạo đơn không cần nhập sản phẩm',
     orderByMessageStock: 'Đơn không nhập sản phẩm thì không trừ tồn kho.',
   },
+  photoPlace: {
+    setting: 'Vị trí từ ảnh giao hàng',
+    tick: 'Khách chưa ghim vị trí thì lấy từ ảnh giao hàng',
+  },
   changedMark: {
     setting: 'Phiếu vừa thay đổi',
     tick: 'Đánh dấu phiếu vừa thay đổi cho tài xế',
@@ -1363,6 +1368,7 @@ export const vi: Dictionary = {
       customerDelete: 'Xóa khách hàng',
       customerLink: 'Gửi link theo dõi',
       customerLinkOff: 'Tắt link theo dõi',
+      customerPlace: 'Lấy vị trí khách từ ảnh giao hàng',
       productSave: 'Sửa sản phẩm',
       productCreate: 'Thêm sản phẩm',
       productImport: 'Nhập sản phẩm từ tệp',

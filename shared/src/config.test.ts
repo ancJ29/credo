@@ -30,6 +30,7 @@ import {
   repacksOnCorrect,
   keepsUsualPlaces,
   marksChanged,
+  placesFromPhoto,
   deliversTomorrow,
   ordersByMessage,
   STARTING_SETTINGS,
@@ -284,6 +285,21 @@ describe('the rules of an order', () => {
   });
 });
 
+describe('a place from a delivery photo', () => {
+  const base = startingConfig('Hoa Sen');
+  const shopPlace = { address: '1 Lê Lợi', lat: 10.77, lng: 106.7 };
+
+  it('is on only where the company ticked it and set the shop’s place, and is no key of a company that did not', () => {
+    const reads = (over: object) => placesFromPhoto(tenantConfigSchema.parse({ ...base, ...over }));
+    expect(reads({ placeFromPhoto: true, shopPlace })).toBe(true);
+    expect(reads({ placeFromPhoto: true })).toBe(false);
+    expect(reads({ placeFromPhoto: false, shopPlace })).toBe(false);
+    expect(reads({ shopPlace })).toBe(false);
+    expect(Object.keys(startingConfig('Hoa Sen'))).not.toContain('placeFromPhoto');
+    expect(tenantConfigSchema.safeParse({ ...base, placeFromPhoto: 'yes' }).success).toBe(false);
+  });
+});
+
 describe('the change of a note’s driver', () => {
   const base = startingConfig('Hoa Sen');
 
@@ -360,6 +376,7 @@ describe('A save that changes a group the company is not shown', () => {
     expect(GROUP_FIELDS.deliveries).toEqual([
       'failReasons',
       'shopPlace',
+      'placeFromPhoto',
       'speakToType',
       'changeDriver',
       'changedMark',
@@ -392,6 +409,7 @@ describe('A save that changes a group the company is not shown', () => {
       'cancelReasons',
       'quantityPicks',
       'shopPlace',
+      'placeFromPhoto',
       'speakToType',
       'changeDriver',
       'owedLate',
