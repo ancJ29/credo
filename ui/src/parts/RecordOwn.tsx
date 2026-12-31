@@ -169,18 +169,21 @@ export type OwnSource = { fields: readonly CustomField[]; extra: Record<string, 
  * A record's own values read: name and value of each field that holds one, two a row from 768; nothing
  * where none does. With more fields than stand open they are one fold, its grey line the number held.
  * `titled` says the section's name over values standing open; `folded` puts them in the fold however
- * many there are, on a page that is folds already; `act` is the press that changes them, under them, and
+ * many there are, on a page that is folds already; `open` keeps them out of a fold however many there are,
+ * where a record is read whole; `act` is the press that changes them, under them, and
  * stands alone where nothing is held.
  */
 function OwnRows({
   sources,
   titled,
   folded,
+  open,
   act,
 }: {
   sources: readonly OwnSource[];
   titled?: boolean;
   folded?: boolean;
+  open?: boolean;
   act?: { words: string; onPress: () => void } | undefined;
 }) {
   const { t, i18n } = useTranslation();
@@ -214,7 +217,7 @@ function OwnRows({
       {press}
     </Stack>
   );
-  if (!folded && all <= OPEN_FIELDS) {
+  if (open || (!folded && all <= OPEN_FIELDS)) {
     return titled ? (
       <Stack gap="xs">
         <Text {...TYPE.caption}>{t('own.title')}</Text>
@@ -244,6 +247,7 @@ export function RecordOwn({
   sources,
   titled,
   folded,
+  open,
   act,
 }: {
   own?: Own;
@@ -251,12 +255,13 @@ export function RecordOwn({
   sources?: readonly OwnSource[];
   titled?: boolean;
   folded?: boolean;
+  open?: boolean;
   act?: { words: string; onPress: () => void } | undefined;
 }) {
   return own ? (
     <OwnBoxes own={own} bare={bare} />
   ) : (
-    <OwnRows sources={sources!} titled={titled} folded={folded} act={act} />
+    <OwnRows sources={sources!} titled={titled} folded={folded} open={open} act={act} />
   );
 }
 

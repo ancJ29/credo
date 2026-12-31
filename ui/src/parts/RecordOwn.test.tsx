@@ -328,6 +328,21 @@ describe('the boxes of a form’s own values', () => {
     expect(fold.parentElement!.textContent).toContain(`${words.own.title}${line}`);
   });
 
+  it('stand open where asked, however many, and are folded as before where not', () => {
+    const extra = { channel: 'Zalo', hour: '8 giờ' };
+    const plain = draw(<RecordOwn sources={[{ fields: FOUR, extra }]} titled />, 'vi');
+    expect(screen.getByRole('button', { name: words.own.title })).toBeTruthy();
+    plain.unmount();
+    const whole = draw(<RecordOwn sources={[{ fields: FOUR, extra }]} titled open />, 'vi');
+    expect(screen.queryByRole('button', { name: words.own.title })).toBeNull();
+    for (const said of [words.own.title, CHANNEL.label.vi, 'Zalo', HOUR.label.vi, '8 giờ'])
+      expect(screen.getByText(said)).toBeTruthy();
+    expect(screen.queryByText(TAKER.label.vi)).toBeNull();
+    whole.unmount();
+    draw(<RecordOwn sources={[{ fields: FOUR, extra: {} }]} titled open />, 'vi');
+    expect(screen.queryByText(words.own.title)).toBeNull();
+  });
+
   it('keep only the press on a page of folds where no value is held', () => {
     const onPress = vi.fn();
     draw(

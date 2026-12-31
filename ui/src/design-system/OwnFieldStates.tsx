@@ -29,13 +29,13 @@ const extraOf = (fields: readonly CustomField[]) =>
   Object.fromEntries(fields.map((field, at) => [field.key, VALUES[at % VALUES.length]]));
 
 /** A form's boxes over `count` invented fields, or the values read. */
-function Sample({ count, read }: { count: number; read?: boolean }) {
+function Sample({ count, read, open }: { count: number; read?: boolean; open?: boolean }) {
   const fields = fieldsOf(count);
   const own = useOwnBoxes(fields, extraOf(fields));
   return (
     <Stack p="md" maw={960}>
       {read ? (
-        <RecordOwn sources={[{ fields, extra: extraOf(fields) }]} titled />
+        <RecordOwn sources={[{ fields, extra: extraOf(fields) }]} titled open={open} />
       ) : (
         <RecordOwn own={own} />
       )}
@@ -49,4 +49,5 @@ export const OwnFieldStates = [
   { name: 'Thirty boxes in a fold', node: <Sample count={30} /> },
   { name: 'Three values read', node: <Sample count={3} read /> },
   { name: 'Thirty values in a fold', node: <Sample count={30} read /> },
+  { name: 'Thirty values open', node: <Sample count={30} read open /> },
 ];

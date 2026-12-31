@@ -144,7 +144,7 @@ export function OrderPreview({
             value={<span className={classes.text}>{note}</span>}
           />
         )}
-        <RecordOwn sources={[{ fields, extra }]} />
+        <RecordOwn sources={[{ fields, extra }]} titled open />
       </Stack>
     </Dialog>
   );
