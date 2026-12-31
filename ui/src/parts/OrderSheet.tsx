@@ -1,31 +1,28 @@
 import type { CustomField, FlowColour, FlowIcon, Language, Order } from '@credo/shared';
 import { MessagePhotos } from './MessagePhotos';
-import { can, isWalkIn, orderDayOf, orderOpen, owedDayOf } from '@credo/shared';
+import { can, isWalkIn, orderDayOf } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
-import { heldDays } from '../deliveryMarks';
-import { orderIsLate } from '../orderFilter';
 import { customerCodeNow, type CodesNow } from '../codeNow';
-import { NoteMark } from '../components/atoms/NoteMark';
 import { useMoney } from '../number';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
 import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
 import { customerFields } from './customerFields';
-import { dayAwaited } from './dayAwaited';
+import { plannedDay } from './dayAwaited';
 import { hasParts, LinesTable, NoRequest, useDeliveredNotes } from './OrderParts';
 import { lineParts } from '../lineParts';
 import classes from './OrderSheet.module.css';
-import { PaymentTag } from './OrderPayments';
 import { ownSection } from './ownFields';
 import { ownHeld } from './RecordOwn';
 import { OrderMessage } from './OrderMessage';
 import { LiveNote } from './DeliveredOrder';
+import { OrderMarks } from './OrderSays';
 
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
@@ -43,7 +40,6 @@ export function OrderSheet({
   codes,
   prices = true,
   fields = [],
-  owedToday,
   onClose,
   onAct,
 }: {
@@ -65,8 +61,6 @@ export function OrderSheet({
   prices?: boolean;
   /** The company's own fields of orders: those that hold a value are drawn. */
   fields?: readonly CustomField[];
-  /** Today, where the company counts what it owes (`owedLate`): the order then says "Quá hạn" as its row does, and its day is the last one said. */
-  owedToday?: string | undefined;
   onClose: () => void;
   onAct: (act: OrderAct) => void;
 }) {
@@ -75,9 +69,7 @@ export function OrderSheet({
   const money = useMoney();
   const notes = useDeliveredNotes(order);
   const { customer, request } = order;
-  const held = heldDays(order, page.today());
-  // Where the company counts what it owes, the day said is that of a note since lost, and the order says it is late.
-  const lastDay = owedToday === undefined ? order.deliverOn : owedDayOf(order);
+  const lastDay = plannedDay(order, page.owedLate);
   const noteTo = user && request ? deliveryPathFor(user, request.id) : undefined;
   const driverTo = user && request ? staffPathFor(user, request.driver.id) : undefined;
   const linked = noteTo !== undefined || driverTo !== undefined;
@@ -103,10 +95,7 @@ export function OrderSheet({
         ]
       : [
           <NoRequest page={page} order={order} onClick={onClose} />,
-          lastDay !== undefined &&
-            dayAwaited(order) &&
-            order.state !== 'cancelled' &&
-            `${t('orders.deliverOn')}: ${shownDay(lastDay, language)}`,
+          lastDay !== undefined && `${t('orders.deliverOn')}: ${shownDay(lastDay, language)}`,
         ],
     classes.part,
   );
@@ -119,12 +108,7 @@ export function OrderSheet({
       tags={
         <>
           <StatusBadge status={order.state} word={word} stepColour={colour} stepIcon={icon} />
-          {owedToday !== undefined && orderIsLate(order, owedToday, true) && (
-            <NoteMark kind="late" />
-          )}
-          {order.urgent === true && orderOpen(order) && <NoteMark kind="urgent" />}
-          {held ? <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag> : null}
-          <PaymentTag order={order} />
+          <OrderMarks order={order} page={page} />
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }

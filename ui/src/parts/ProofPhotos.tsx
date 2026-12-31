@@ -3,6 +3,7 @@ import { Image, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { MapLink } from '../components/atoms/MapLink';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { dayOf, minuteOf } from '../day';
@@ -10,8 +11,9 @@ import { TYPE, WIDTHS } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { usePhone } from '../usePhone';
+import { mapOf } from './OrderParts';
 
-/** One of a request's photos, drawn whole with its caption (who took it, when and how). A picture that did not load says so in its own place, with a press that reads the addresses again. */
+/** One of a request's photos, drawn whole with its caption (who took it, when and how) and the way to the map where it has a place. A picture that did not load says so in its own place, with a press that reads the addresses again. */
 function ProofOne({
   photo,
   phone,
@@ -78,6 +80,7 @@ function ProofOne({
           })}
         </Text>
       )}
+      {taken?.place && <MapLink url={mapOf(taken.place)} />}
     </Stack>
   );
 }

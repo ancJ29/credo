@@ -147,6 +147,26 @@ describe('the stand-in for the photo bucket', () => {
     expect((asks[0] as { id: string }).id).toBe(id);
     expect(FORGETTING_SINK.keep('http://store.test/x', BYTES, 'image/jpeg')).toBeUndefined();
   });
+
+  it('sendPicture given a point says the picture was taken there, at the delivery’s time', async () => {
+    const asks: { place?: unknown }[] = [];
+    await sendPicture(
+      FORGETTING_SINK,
+      `data:image/png;base64,${BYTES.toString('base64')}`,
+      1_766_100_000_000,
+      (body) => {
+        asks.push(body);
+        return Promise.resolve('http://store.test/x');
+      },
+      { lat: 10.7769, lng: 106.7009 },
+    );
+    expect(asks[0].place).toEqual({
+      lat: 10.7769,
+      lng: 106.7009,
+      accuracy: 12,
+      at: 1_766_100_000_000,
+    });
+  });
 });
 
 describe('the stand-in over a folder', () => {

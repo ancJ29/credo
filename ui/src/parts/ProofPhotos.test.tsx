@@ -13,7 +13,15 @@ const user = userEvent.setup({ delay: null });
 describe('the proof of a delivery', () => {
   const proof = (
     reply: {
-      photos: { url: string; taken?: { by: string; at: number; source: 'camera' | 'file' } }[];
+      photos: {
+        url: string;
+        taken?: {
+          by: string;
+          at: number;
+          source: 'camera' | 'file';
+          place?: { lat: number; lng: number };
+        };
+      }[];
     },
     grid?: boolean,
   ) => {
@@ -35,6 +43,28 @@ describe('the proof of a delivery', () => {
     });
 
     expect(await screen.findByText(/Taken by Minh/)).toBeTruthy();
+  });
+
+  it('leads to the map at the point it was taken, and offers no way where it has no place', async () => {
+    atWidth('phone');
+    const taken = { by: 'Minh', at: 1_766_000_000_000, source: 'camera' as const };
+    proof(
+      {
+        photos: [
+          { url: URL, taken: { ...taken, place: { lat: 10.7769, lng: 106.7009 } } },
+          { url: `${URL}2`, taken },
+        ],
+      },
+      true,
+    );
+
+    const link = await screen.findByRole('link', { name: DICTIONARIES.en.places.view });
+    expect(link.getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=10.7769,106.7009',
+    );
+    // the picture is a press of its own, so the link stands outside it
+    expect(link.closest('button')).toBeNull();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
   it('is drawn on a phone too, saying it was sent from a file', async () => {

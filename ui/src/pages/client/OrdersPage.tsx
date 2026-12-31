@@ -409,7 +409,6 @@ export function OrdersPage(page: PageProps) {
           prices={prices}
           fields={ownFields}
           order={quick.shown}
-          owedToday={owed ? today : undefined}
           word={words.of('order', quick.shown)}
           colour={words.colourOf('order', quick.shown)}
           icon={words.iconOf('order', quick.shown)}

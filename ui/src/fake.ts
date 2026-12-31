@@ -1208,8 +1208,15 @@ export function createFakeApi({
   };
   const closedFor = (day: string, driverId: string) => closedAt(day).at(driverId)?.record;
   /** Each delivered request's photos in the order kept, by the request's id; the data set's, then any sent
-   * since. A picture of `null` never arrived; `at` and `source` are the phone's where the photo was asked for. */
-  type Proof = { id?: string; picture: string | null; at?: number; source?: PhotoSource };
+   * since. A picture of `null` never arrived; `at`, `source` and `place` are the phone's where the photo was asked
+   * for. */
+  type Proof = {
+    id?: string;
+    picture: string | null;
+    at?: number;
+    source?: PhotoSource;
+    place?: Point | undefined;
+  };
   const proofs = new Map<string, Proof[]>(
     Object.entries(DEMO_DELIVERY_PHOTOS).map(([id, list]) => [
       id,
@@ -1224,10 +1231,10 @@ export function createFakeApi({
     ).at(-1)!.id,
   );
   /** The photos each request has had an address asked for, in the order asked, by the request's id: the photo's
-   * id, the phone's time for it and how it was made. The pictures sent to those addresses are by the photo's id. */
+   * id, the phone's time for it, how it was made and where. The pictures sent to those addresses are by the photo's id. */
   const asked = new Map<
     string,
-    { id: string; at: number; source: PhotoSource; pending?: boolean }[]
+    { id: string; at: number; source: PhotoSource; place?: Point | undefined; pending?: boolean }[]
   >();
   const sent = new Map<string, string>();
   /** The photos of what customers sent that an address was asked for, by their id: whose order each is, the picture
@@ -4403,12 +4410,15 @@ export function createFakeApi({
           if (done.kind === 'done' && found.state === 'waiting') {
             proofs.set(
               id,
-              (kept as NonNullable<(typeof kept)[number]>[]).map(({ id: photo, at, source }) => ({
-                id: photo,
-                picture: sent.get(photo) ?? null,
-                at,
-                source,
-              })),
+              (kept as NonNullable<(typeof kept)[number]>[]).map(
+                ({ id: photo, at, source, place }) => ({
+                  id: photo,
+                  picture: sent.get(photo) ?? null,
+                  at,
+                  source,
+                  place,
+                }),
+              ),
             );
           }
           return done;
@@ -4444,6 +4454,8 @@ export function createFakeApi({
           id: photo,
           at: request.takenAt ?? stamp(),
           source: request.source ?? 'file',
+          // of where it was taken only the point is ever answered
+          place: request.place && { lat: request.place.lat, lng: request.place.lng },
           // a photo that arrived stays shown while it is sent again
           pending: request.confirm === true && (at < 0 || list[at].pending === true),
         };
@@ -4474,6 +4486,7 @@ export function createFakeApi({
             picture: sent.get(entry.id) ?? null,
             at: entry.at,
             source: entry.source,
+            place: entry.place,
           },
         ]);
       }),
@@ -4541,7 +4554,12 @@ export function createFakeApi({
           found.state === 'delivered' &&
           mine &&
           closedFor(found.day, found.driver.id) !== undefined;
-        const taken = (at: number, source: PhotoSource) => ({ by: found.driver.name, at, source });
+        const taken = (at: number, source: PhotoSource, place?: Point) => ({
+          by: found.driver.name,
+          at,
+          source,
+          ...(place ? { place } : {}),
+        });
         // A cancelled one shows every photo its driver sent, before the cancel or after.
         if (found.state === 'cancelled') {
           return {
@@ -4549,7 +4567,7 @@ export function createFakeApi({
               .filter((one) => !one.pending)
               .map((one) => ({
                 url: sent.get(one.id) ?? `${PHOTO_STORE}/never-arrived/${id}/${one.id}`,
-                taken: taken(one.at, one.source),
+                taken: taken(one.at, one.source, one.place),
               })),
           };
         }
@@ -4560,9 +4578,9 @@ export function createFakeApi({
         // driver, at the phone's time where one was asked for, else the time the delivery was made.
         const kept = proofs.get(found.id) ?? [{ picture: null }];
         return {
-          photos: kept.map(({ picture, at, source }, number) => ({
+          photos: kept.map(({ picture, at, source, place }, number) => ({
             url: picture ?? `${PHOTO_STORE}/never-arrived/${found.id}/${number + 1}`,
-            taken: taken(at ?? found.deliveredAt!, source ?? 'camera'),
+            taken: taken(at ?? found.deliveredAt!, source ?? 'camera', place),
           })),
           ...(closed ? { closed: true as const } : {}),
         };

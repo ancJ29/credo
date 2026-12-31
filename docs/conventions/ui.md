@@ -441,7 +441,7 @@ second tab. The head holds the number, "⋯", the badge with its marks, the deli
 driver. "Thông tin", always drawn, holds in this order the day (its pencil for whoever may move it) beside the driver (the name
 bold, a link for whoever may open them; one over the other only where the width cannot hold both), the customer's card, the memo
 for the driver and the money to collect. Then "Sản phẩm"; "Ảnh" where the note has photos (first, and open, on a note its driver
-delivered); two photos or more a grid as on the order's page, one drawn whole; and "Lịch sử" last, the note's part of its order's history, for whoever may open orders ("activity log tab on the
+delivered); two photos or more a grid as on the order's page, one drawn whole (a photo that has a place says "Xem bản đồ" under its caption, on every screen that draws it, for whoever sees the photo, the note's driver too: the human, 2026-12-31; one with none has no link and no sentence, the band written on the photo saying why); and "Lịch sử" last, the note's part of its order's history, for whoever may open orders ("activity log tab on the
 delivery pages too"). **The memo is the delivery's own, never the order's note:** it has its pencil, or with none the worded
 add, for whoever may send an order while the note waits, and nothing is drawn for anybody else where there is none; the order's
 note is read on the order, one press away by "Từ đơn". The office's quick view says both; the driver's page and quick view say

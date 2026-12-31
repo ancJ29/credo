@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { join } from 'node:path';
 import { newId } from '@credo/bff/ids';
 import { signUrl } from '@credo/bff/photo-store';
+import type { PhotoPlace, Point } from '@credo/shared';
 
 /** What the back end is handed to sign with: the bucket's address by path, and its key. */
 export type PhotoStoreSettings = { url: string; keyId: string; keySecret: string };
@@ -173,6 +174,9 @@ export const newPhotoKey = () => ({
   secret: randomBytes(24).toString('hex'),
 });
 
+/** How far off a seeded photo's fix says it may be, in metres. */
+const SEEDED_ACCURACY = 12;
+
 /**
  * One picture of the data set sent: the address asked for it under an id of its own (by `ask`, which makes the back
  * end's call and answers the address; the id is what the delivery names to keep the photo), then the bytes kept
@@ -180,7 +184,8 @@ export const newPhotoKey = () => ({
  * are drawn PNGs and the back end takes a JPEG alone, so the ask says `image/jpeg` for the same
  * length; nothing here opens the picture. The ask carries the delivery's own time as the picture's, so
  * a caption under it reads true and steady. It says the picture was taken with the camera, as the fake's
- * data set does, so the caption reads the same on a stack.
+ * data set does, so the caption reads the same on a stack. Given the point its note goes to, the picture says it
+ * was taken there, at the delivery's time; with none, it says no place.
  */
 export async function sendPicture(
   sink: PhotoSink,
@@ -192,12 +197,21 @@ export async function sendPicture(
     bytes: number;
     takenAt: number;
     source: 'camera';
+    place?: PhotoPlace;
   }) => Promise<string>,
+  point?: Point,
 ) {
   const bytes = Buffer.from(photo.split(',')[1], 'base64');
   const id = newId();
   sink.keep(
-    await ask({ id, type: 'image/jpeg', bytes: bytes.length, takenAt, source: 'camera' }),
+    await ask({
+      id,
+      type: 'image/jpeg',
+      bytes: bytes.length,
+      takenAt,
+      source: 'camera',
+      ...(point ? { place: { ...point, accuracy: SEEDED_ACCURACY, at: takenAt } } : {}),
+    }),
     bytes,
     'image/jpeg',
   );

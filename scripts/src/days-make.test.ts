@@ -16,6 +16,7 @@ import {
   type CopiesReply,
   customerPlaces,
   dayCopy,
+  type DeliveryPhotoReply,
   type DeliveryRequest,
   deliveryRoutes,
   DEVICE_HEADER,
@@ -268,6 +269,14 @@ describe('the days of a shop, made through the product’s own back end', () => 
     expect(new Set(unpinned.map((one) => (one.customer as { code: string }).code))).toEqual(
       new Set([WHOLE.ready!.customer.code]),
     );
+
+    // a delivered note's photo says it was taken at the point the note goes to
+    const pinned = delivered.find((one) => pointOf(one.customer.extra) !== undefined)!;
+    const { photos: shown } = await call<DeliveryPhotoReply>(
+      'GET',
+      deliveryRoutes.photo(pinned.id),
+    );
+    expect(shown[0].taken!.place).toEqual(pointOf(pinned.customer.extra));
 
     // a delivery day moved once, and an order cancelled with its reason
     const acts = (await Promise.all(orders.map(history))).flat();

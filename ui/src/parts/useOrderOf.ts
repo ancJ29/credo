@@ -2,7 +2,6 @@ import {
   can,
   dayCopy,
   orderDayOf,
-  owedDayOf,
   type OrderDoc,
   type SavedOrder,
   type SaveOrderRequest,
@@ -15,7 +14,6 @@ import { useLocation, useSearchParams } from 'react-router';
 import { useSendChoice } from './OrderSend';
 import { type Asking, type Done, useSteps } from './OrderSteps';
 import { putDoc, putOrder } from '../copies';
-import { heldDays } from '../deliveryMarks';
 import { useStateWord, useStatusWords } from '../flow';
 import { useUrgent } from './OrderUrgent';
 import { useOutside } from './OrderOutside';
@@ -26,6 +24,7 @@ import { useBefore } from '../useBefore';
 import { useRecordEdit } from '../useRecordEdit';
 import { useListFields, useRereadOnRefused } from '../listFields';
 import { useTypedEdit } from './useTypedOrder';
+import { saidDay } from './dayAwaited';
 import { againOver, boxesOfRequest } from '../orderFollow';
 import { useMoney } from '../number';
 import { useMatches } from '../useMatches';
@@ -50,8 +49,6 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const presses = usePresses(page);
   const words = useStatusWords(page);
   const stateWord = useStateWord();
-  const today = page.today();
-  const held = doc ? heldDays(doc.record, today) : null;
   const phone = usePhone();
   const tablet = useMatches(null, TABLET_QUERY);
   const money = useMoney();
@@ -100,7 +97,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const steps = useSteps(presses.page, onDoc);
   // The give opens on the planned day; where the company counts what it owes, on the last day said, and on today once
   // that day has passed, so that a note is not late as it is made.
-  const said = doc && (page.owedLate ? owedDayOf(doc.record) : doc.record.deliverOn);
+  const said = doc && saidDay(doc.record, page.owedLate);
   const planned = page.owedLate && said && said < page.today() ? page.today() : (said ?? undefined);
   const choice = useSendChoice(page, doc ? orderDayOf(doc.record) : '', planned);
   const stepsOf = doc && asking === null ? `${doc.record.id}:${doc.v}` : '';
@@ -194,7 +191,6 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     presses,
     words,
     stateWord,
-    held,
     phone,
     tablet,
     money,

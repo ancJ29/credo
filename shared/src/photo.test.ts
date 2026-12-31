@@ -253,7 +253,7 @@ describe('a photo’s own record and the answer that reads it', () => {
     ).toMatchObject({ source: 'camera' });
   });
 
-  it('is answered as an address with who and when, never a place, and who and when are optional', () => {
+  it('is answered as an address with who, when and of a place its point alone, each optional', () => {
     const url = 'https://photos.example/a?sig=1';
     expect(deliveryPhotoItemSchema.safeParse({ url }).success).toBe(true);
     expect(
@@ -268,6 +268,10 @@ describe('a photo’s own record and the answer that reads it', () => {
       deliveryPhotoItemSchema.parse({ url, taken: { by: 'Minh', at: 1, source: 'camera' } }).taken
         ?.source,
     ).toBe('camera');
+    const placed = { by: 'Minh', at: 1, place: { lat: 1, lng: 2 } };
+    expect(deliveryPhotoItemSchema.parse({ url, taken: placed }).taken?.place).toEqual(
+      placed.place,
+    );
     // the answer is the list, in the order kept, at least one photo
     expect(deliveryPhotoReplySchema.safeParse({ photos: [{ url }, { url }] }).success).toBe(true);
     expect(deliveryPhotoReplySchema.safeParse({ photos: [] }).success).toBe(true);
@@ -276,7 +280,10 @@ describe('a photo’s own record and the answer that reads it', () => {
       { by: 'Minh', at: 1, source: 'gallery' },
       { by: '', at: 1 },
       { by: 'Minh', at: -1 },
-      { by: 'Minh', at: 1, place: { lat: 1, lng: 2 } },
+      // of the place an answer holds the point alone
+      { by: 'Minh', at: 1, place: { lat: 1, lng: 2, accuracy: 5 } },
+      { by: 'Minh', at: 1, place: { lat: 1 } },
+      { by: 'Minh', at: 1, placeWords: 'a street' },
     ])
       expect(deliveryPhotoItemSchema.safeParse({ url, taken }).success).toBe(false);
   });
