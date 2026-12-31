@@ -195,6 +195,8 @@ describe('the days of a shop, made through the product’s own back end', () => 
       'order.create',
       'order.confirm',
       'order.status',
+      'order.status',
+      'order.status',
       'order.send',
       // the driver's "Bắt đầu giao" and "Đã giao": each the press's own line and the rule's
       'delivery.status',
@@ -203,13 +205,17 @@ describe('the days of a shop, made through the product’s own back end', () => 
       'delivery.deliver',
     ]);
     const staff = KIND.staff.people.filter((one) => one.department === 'Nhân viên');
-    // the staff write, confirm, prepare and give; the driver starts and delivers
-    for (const line of lines.slice(0, 4)) expect(staff.map((one) => one.name)).toContain(line.by);
-    expect(lines[2].status).toBe('prepared');
-    expect(lines[3].to).toBe(note.driver.name);
-    expect(lines.slice(4).map((line) => line.by)).toEqual(Array(4).fill(note.driver.name));
-    expect(lines.slice(4, 6).map((line) => line.status)).toContain('left');
-    expect(Date.parse(lines[7].at)).toBe(note.deliveredAt);
+    // the staff write, confirm, take the path's steps and give; the driver starts and delivers
+    for (const line of lines.slice(0, 6)) expect(staff.map((one) => one.name)).toContain(line.by);
+    expect(lines.slice(2, 5).map((line) => line.status)).toEqual(['found', 'counted', 'prepared']);
+    expect(lines[5].to).toBe(note.driver.name);
+    expect(lines.slice(6).map((line) => line.by)).toEqual(Array(4).fill(note.driver.name));
+    expect(lines.slice(6, 8).map((line) => line.status)).toContain('left');
+    expect(Date.parse(lines[9].at)).toBe(note.deliveredAt);
+    // some of the last two days' orders wait for their goods, at the step beside the path, and nothing older does
+    const waiting = orders.filter((one) => one.status === 'awaited');
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(waiting.every((one) => one.day >= addDays(TODAY, -1) && !one.request)).toBe(true);
     const times = lines.map((line) => Date.parse(line.at));
     expect(times).toEqual([...times].sort((a, b) => a - b));
     expect(times.at(-1)!).toBeLessThanOrEqual(NOW);
@@ -475,6 +481,8 @@ describe('the days of a shop, made through the product’s own back end', () => 
     expect(lines.map((line) => line.action)).toEqual([
       'order.create',
       'order.confirm',
+      'order.status',
+      'order.status',
       'order.status',
       'order.outside',
     ]);

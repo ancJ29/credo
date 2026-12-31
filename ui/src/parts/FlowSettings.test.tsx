@@ -603,3 +603,49 @@ describe('Settings › the shop’s own steps', () => {
     await closed();
   });
 });
+
+describe('Settings › Statuses and rules: how a step is gone by', () => {
+  const sheet = () => within(screen.getByRole('dialog'));
+  const open = async (name: string) => {
+    await user.click(screen.getByRole('button', { name: editOf(name) }));
+    return sheet();
+  };
+  const ways = async () => {
+    await user.click(sheet().getByRole('button', { name: words.flow.sheet.ways }));
+    return await sheet().findByRole('checkbox', { name: words.flow.sheet.rest });
+  };
+
+  it('saves what is ticked and typed under “How it goes”, and a part’s name no step reads already', async () => {
+    const { api } = openApp(PATH, { ownStatuses: true });
+    await ready();
+
+    await open('To deliver');
+    await user.click(await ways());
+    await user.type(box(words.flow.sheet.ask), 'Sure?');
+    await save();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.saveFlowSetup.mock.lastCall![0].line).toMatchObject({
+      rest: 'confirmed',
+      confirmed: { ask: { vi: 'Sure?' } },
+    });
+
+    await open('Delivered');
+    await user.type(box(words.flow.sheet.parted), 'To deliver');
+    await save();
+    expect(
+      sheet().getByText(words.flow.sheet.sameName.replace('{{name}}', 'To deliver')),
+    ).toBeTruthy();
+    await retype(box(words.flow.sheet.parted), 'Part delivered');
+    await save();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.saveFlowSetup.mock.lastCall![0].line.parted?.word.vi).toBe('Part delivered');
+
+    // and no step takes that name after
+    await open('To deliver');
+    await retype(box(words.flow.sheet.name, 'English'), 'Part delivered');
+    await save();
+    expect(
+      sheet().getByText(words.flow.sheet.sameName.replace('{{name}}', 'Part delivered')),
+    ).toBeTruthy();
+  });
+});

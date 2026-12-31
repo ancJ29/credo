@@ -13,6 +13,7 @@ const CREDO_KEYS: readonly string[] = [
   'confirmed',
   'given',
   'left',
+  'parted',
   'waiting',
   'delivered',
   'fulfilled',
@@ -28,15 +29,20 @@ export const lookSchema = flowStatusSchema.pick({
 });
 export type Look = z.infer<typeof lookSchema>;
 
+/** A step a person moves to and from: its look, and the question its presses answer (`ask`). */
+const askedSchema = lookSchema.extend({ ask: flowStatusSchema.shape.ask });
+
 /** A delivery step's two names: the note's, and the order's where the order reads so too. */
 const bothSchema = z.strictObject({ note: lookSchema.optional(), order: lookSchema.optional() });
 
 export const lineSchema = z.strictObject({
   /** Left out: credo's own words. */
   draft: lookSchema.optional(),
-  confirmed: lookSchema.optional(),
-  /** The shop's own steps of an order, in order. */
-  steps: z.array(lookSchema.extend({ key: flowKeySchema })).max(LINE_STEPS_MAX),
+  confirmed: askedSchema.optional(),
+  /** The shop's own steps of an order, in order. `aside`: beside the path, which passes it by. */
+  steps: z
+    .array(askedSchema.extend({ key: flowKeySchema, aside: flowStatusSchema.shape.aside }))
+    .max(LINE_STEPS_MAX),
   /** A driver named. No `order`: the order keeps its own step while the note waits. */
   given: bothSchema.optional(),
   /** There: the shop records that the goods left. */
@@ -47,12 +53,19 @@ export const lineSchema = z.strictObject({
   stock: z
     .strictObject({ hold: flowKeySchema.nullable(), out: z.enum(['left', 'delivered']) })
     .optional(),
+  /** The one step an order is given, or sent outside, from. Left out: any. */
+  giveFrom: flowKeySchema.optional(),
+  /** Where what is left goes once a part is delivered. Left out: where the order stood at the give. */
+  rest: flowKeySchema.optional(),
+  /** How an order with a part delivered reads until it is whole. Left out: its step's name. */
+  parted: lookSchema.pick({ word: true, colour: true, icon: true }).optional(),
 });
 export type Line = z.infer<typeof lineSchema>;
 
 /** Why a line is refused: not the shape; a step's key twice or one of credo's; goods held from no step it
- * has; goods leaving at "left" on a line without that step. */
-export type LineProblem = 'shape' | 'key' | 'hold' | 'out';
+ * has; goods leaving at "left" on a line without that step; orders given from no step it has, or from one
+ * beside the path; what is left sent to no step it has. */
+export type LineProblem = 'shape' | 'key' | 'hold' | 'out' | 'give' | 'rest';
 export type LineChecked = { line: Line } | { problem: LineProblem; at: string };
 
 /** What a line read by its shape still says wrong, or none: what is stored (read by `storedOf`, which keeps a
@@ -61,10 +74,19 @@ export function lineProblem({
   steps,
   left,
   stock,
+  giveFrom,
+  rest,
 }: Line): { problem: LineProblem; at: string } | undefined {
   const keys = steps.map(({ key }) => key);
   const wrong = keys.find((key, at) => CREDO_KEYS.includes(key) || keys.indexOf(key) !== at);
   if (wrong !== undefined) return { problem: 'key', at: wrong };
+  const has = (key: string) => key === 'confirmed' || keys.includes(key);
+  if (
+    giveFrom !== undefined &&
+    (!has(giveFrom) || steps.some(({ key, aside }) => key === giveFrom && aside))
+  )
+    return { problem: 'give', at: giveFrom };
+  if (rest !== undefined && !has(rest)) return { problem: 'rest', at: rest };
   if (!stock) return undefined;
   const { hold, out } = stock;
   if (hold !== null && hold !== 'confirmed' && !keys.includes(hold))
@@ -156,7 +178,7 @@ export const DEFAULT_LINE: Line = {
 
 /** The config the engine runs for a line. */
 export function flowOfLine(line: Line): FlowConfig {
-  const { steps, given, left, delivered, cancelled, stock } = line;
+  const { steps, given, left, delivered, cancelled, stock, giveFrom, rest, parted } = line;
   // an order step "the goods left" only where something hangs on it
   const orderLeft =
     left && (left.order || stock?.out === 'left')
@@ -166,10 +188,19 @@ export function flowOfLine(line: Line): FlowConfig {
   const orderGiven = given?.order && { ...given.order, ...(act ? { act } : {}) };
   // the order's own steps, which a person moves between, one at a time, both ways
   const own = ['confirmed', ...steps.map(({ key }) => key)];
-  const moves = own.slice(1).flatMap((key, at): [string, string][] => [
-    [own[at], key],
-    [key, own[at]],
+  const main = ['confirmed', ...steps.filter(({ aside }) => !aside).map(({ key }) => key)];
+  const moves = main.slice(1).flatMap((key, at): [string, string][] => [
+    [main[at], key],
+    [key, main[at]],
   ]);
+  // a step beside the path: from the one before it and back, and on to the one after, never from that one
+  steps.forEach(({ key, aside }, at) => {
+    if (!aside) return;
+    const before = steps.slice(0, at).findLast((step) => !step.aside)?.key ?? 'confirmed';
+    const after = steps.slice(at + 1).find((step) => !step.aside)?.key;
+    moves.push([before, key], [key, before]);
+    if (after !== undefined) moves.push([key, after]);
+  });
   const path = [...own, ...(orderGiven ? ['given'] : []), ...(orderLeft ? ['left'] : [])];
   const heldFrom = !stock || stock.hold === null ? path.length : path.indexOf(stock.hold);
   const goods = stock && {
@@ -200,6 +231,9 @@ export function flowOfLine(line: Line): FlowConfig {
         confirmFirst: true,
         ...(orderGiven ? { given: 'given' } : {}),
         carrierSent: under ?? null,
+        ...(giveFrom === undefined ? {} : { giveFrom }),
+        ...(rest === undefined ? {} : { rest }),
+        ...(parted ? { parted } : {}),
       },
       request: {
         statuses: [

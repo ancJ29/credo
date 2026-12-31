@@ -1,6 +1,5 @@
 import {
   addDays,
-  FLOW_KINDS,
   type FlowConfig,
   type Order,
   orderDayOf,
@@ -10,7 +9,7 @@ import {
   type PaymentState,
   paymentStateShown,
   paymentStateOf,
-  statusOf,
+  shownStatusOf,
 } from '@credo/shared';
 import { readState, statusesOf, textOf, writeState } from './addressState';
 import { type DayRange, rangeOf, rangeText } from './dayPresets';
@@ -176,7 +175,7 @@ export function keepsOrder(
   owed = false,
 ): boolean {
   if (criteria.status.length > 0) {
-    const own = statusOf(FLOW_KINDS, flow, 'order', order);
+    const own = shownStatusOf(flow, order);
     const kept = criteria.status.some((one) => (one === ORDER_TURN ? mine(order) : one === own));
     if (!kept) return false;
   }

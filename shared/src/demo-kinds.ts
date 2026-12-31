@@ -2607,44 +2607,92 @@ const SPORTSWEAR_DOCUMENTS: DemoKind['documents'] = {
   ],
 };
 
-/** The sportswear shop's steps, for wholesale to other shops: an order is a draft, confirmed ("Xác nhận") into "Chờ soạn hàng",
- * prepared ("Soạn") into "Có hàng", then given ("Giao") to a driver, keeping its step while the note waits; "Đang giao" once the
- * driver sets off ("Bắt đầu giao"), and done once delivered. A nhà xe is a place of the customer's book, not a step. */
+/** The sportswear shop's steps, for wholesale to other shops, by the shop's own names: an order is a draft, confirmed
+ * ("Xác nhận") into "Chờ kiểm hàng", where the question is whether the goods are there: "Có hàng", or "Chờ hàng" beside the
+ * path; then counted ("Đã kiểm đủ") and packed ("Đã đóng gói xong"), and only then given ("Giao") to a driver ("Chờ lấy
+ * hàng"); "Đang giao" once the driver sets off ("Bắt đầu giao"), and done once delivered. One delivered in part reads "Giao 1
+ * phần", its rest back at "Chờ hàng". A nhà xe is a place of the customer's book, not a step. */
 const SPORTSWEAR_FLOW: DemoFlow = {
   line: {
     draft: { word: { vi: 'Nháp', en: 'Draft' } },
     confirmed: {
-      word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
+      word: { vi: 'Chờ kiểm hàng', en: 'To check' },
       act: { vi: 'Xác nhận', en: 'Confirm' },
-      colour: 'hue-7',
+      colour: 'info',
+      ask: { vi: 'Có hàng cho đơn này không?', en: 'Are the goods there?' },
     },
     steps: [
       {
-        key: 'prepared',
-        word: { vi: 'Có hàng', en: 'Ready' },
-        act: { vi: 'Soạn', en: 'Prepare' },
-        colour: 'hue-6',
+        key: 'awaited',
+        aside: true,
+        word: { vi: 'Chờ hàng', en: 'Waiting for goods' },
+        act: { vi: 'Chờ hàng', en: 'Await goods' },
+        colour: 'hue-9',
+        icon: 'clock',
+      },
+      {
+        key: 'found',
+        word: { vi: 'Có hàng, chưa kiểm', en: 'In, not counted' },
+        act: { vi: 'Có hàng', en: 'Goods are in' },
+        colour: 'hue-2',
         icon: 'package',
       },
+      {
+        key: 'counted',
+        word: { vi: 'Chờ đóng gói', en: 'To pack' },
+        act: { vi: 'Đã kiểm đủ', en: 'Counted' },
+        colour: 'hue-3',
+        icon: 'clipboard-list',
+      },
+      {
+        key: 'prepared',
+        word: { vi: 'Sẵn sàng giao', en: 'Ready to deliver' },
+        act: { vi: 'Đã đóng gói xong', en: 'Packed' },
+        colour: 'hue-7',
+        icon: 'check',
+      },
     ],
+    giveFrom: 'prepared',
+    rest: 'awaited',
+    parted: {
+      word: { vi: 'Giao 1 phần', en: 'Part delivered' },
+      colour: 'hue-8',
+      icon: 'package-export',
+    },
     given: {
-      note: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' }, act: { vi: 'Giao', en: 'Deliver' } },
+      note: {
+        word: { vi: 'Chờ lấy hàng', en: 'To pick up' },
+        act: { vi: 'Giao', en: 'Deliver' },
+        colour: 'hue-6',
+        icon: 'clock',
+      },
+      order: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' }, colour: 'hue-6', icon: 'clock' },
     },
     left: {
       note: {
         word: ON_ITS_WAY,
         act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
-        colour: 'hue-3',
+        colour: 'hue-5',
         icon: 'truck-delivery',
       },
-      order: { word: ON_ITS_WAY, colour: 'hue-3', icon: 'truck-delivery' },
+      order: { word: ON_ITS_WAY, colour: 'hue-5', icon: 'truck-delivery' },
     },
     delivered: {
       note: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
-      order: { word: DONE, act: { vi: 'Đã giao', en: 'Delivered' } },
+      order: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
+    },
+    cancelled: {
+      order: {
+        word: { vi: 'Đã hủy', en: 'Cancelled' },
+        act: { vi: 'Hủy đơn', en: 'Cancel the order' },
+        colour: 'danger',
+      },
     },
   },
   presses: {
+    'order/awaited': 'Nhân viên',
+    'order/found': 'Nhân viên',
+    'order/counted': 'Nhân viên',
     'order/prepared': 'Nhân viên',
     'request/waiting': 'Nhân viên',
     // the driver sets off: nobody of the office in their place, the owner aside (the note's own driver is never

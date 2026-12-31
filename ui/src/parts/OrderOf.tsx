@@ -5,6 +5,8 @@ import {
   type EmployeeDoc,
   type Language,
   type SavedOrder,
+  shownStatusOf,
+  unpartedStatusOf,
 } from '@credo/shared';
 import { useOrderOf } from './useOrderOf';
 import { useTranslation } from 'react-i18next';
@@ -407,6 +409,15 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     ) : undefined
                   }
                   tags={<OrderMarks order={doc.record} page={page} />}
+                  rest={
+                    shownStatusOf(words.flow, doc.record) === 'parted'
+                      ? t('orders.restAt', {
+                          step:
+                            words.named('order', unpartedStatusOf(words.flow, doc.record)) ??
+                            stateWord(doc.record.state),
+                        })
+                      : undefined
+                  }
                   buttons={correcting ? undefined : acts}
                 />
               </Box>

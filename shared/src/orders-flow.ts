@@ -1,3 +1,4 @@
+import { statusOf } from './flow';
 import type { FlowConfig, FlowKind, FlowRecord } from './flow-config';
 import {
   afterPart,
@@ -41,6 +42,13 @@ export const outsideSentAt = (flow: FlowConfig): string | undefined => {
   return order?.statuses.some(({ key, stage }) => key === OUTSIDE_SENT && stage === 'confirmed')
     ? OUTSIDE_SENT
     : givenAt(flow);
+};
+
+/** Whether an order may be given, or sent outside, from where it stands: any step, but for a company that names one
+ * (`giveFrom`). The order's own state and notes are `mayGive`'s. */
+export const givesNow = (flow: FlowConfig, order: FlowRecord | Order): boolean => {
+  const from = flow.kinds['order']?.giveFrom;
+  return from === undefined || statusOf({ order: ORDER_FLOW }, flow, 'order', order) === from;
 };
 
 /** What the engine is told of an order: its stages, its buttons (the checks of a person's press stay in the

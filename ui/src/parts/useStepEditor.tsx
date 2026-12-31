@@ -124,7 +124,21 @@ export function useStepEditor({
     colour: stepColourOf(config!, row.kind, row.key),
     ...(row.kind === 'request' ? { orderName: orderNameOf(row) } : {}),
     ...(row.key === 'waiting' || row.key === 'left' ? { records: !!doc!.line.left } : {}),
+    ...(row.kind === 'order' && row.key !== 'draft' ? { ways: waysOf(row.key) } : {}),
+    ...(row.key === 'delivered' ? { parted: doc!.line.parted?.word ?? NONE } : {}),
   });
+
+  /** How a step of the order's own is gone by; "confirmed" is never a side step. */
+  const waysOf = (key: string): NonNullable<StepDraft['ways']> => {
+    const { line } = doc!;
+    const step = line.steps.find((one) => one.key === key);
+    return {
+      ...(step ? { aside: !!step.aside } : {}),
+      giveFrom: line.giveFrom === key,
+      rest: line.rest === key,
+      ask: (step ? step.ask : line.confirmed?.ask) ?? NONE,
+    };
+  };
 
   /** What a button says: the company's words, else credo's. */
   const buttonOf = (row: StepRow): Words =>
@@ -134,7 +148,7 @@ export function useStepEditor({
    * same record draws. Only what is typed now is judged, so a line stored so still opens and saves. `row` none:
    * a new step.
    */
-  const saidTwice = (row: StepRow | undefined, { word, act, orderWord }: StepChange) => {
+  const saidTwice = (row: StepRow | undefined, { word, act, orderWord, parted }: StepChange) => {
     const { line } = doc!;
     const plain = (word: string) => word.trim().toLocaleLowerCase();
     // judged in the languages whose word changes: a box left alone says what was stored
@@ -152,6 +166,7 @@ export function useStepEditor({
       ...others(rows.request).flatMap(({ order }) =>
         order === undefined ? [] : [wordOf('order', order)],
       ),
+      ...(line.parted && row?.key !== 'delivered' ? [line.parted.word] : []),
     ];
     // the names the change gives the order: a step's own, or the order's at a delivery step
     const together =
@@ -163,6 +178,7 @@ export function useStepEditor({
       ...(orderWord
         ? [{ typed: orderWord, was: row!.order ? wordOf('order', row!.order) : undefined }]
         : []),
+      ...(parted ? [{ typed: parted, was: line.parted?.word }] : []),
     ];
     const name = names.find(({ typed, was }) => read.some((word) => same(typed, word, was)));
     if (name)

@@ -40,6 +40,7 @@ import {
   usualPlaceOf,
   vietnamAt,
   vietnamDay,
+  addDays,
 } from '@credo/shared';
 import type { DaysAt } from './days-pace';
 import {
@@ -101,6 +102,8 @@ export function ownSteps(
   who: FlowWho,
 ) {
   const seen = new Set([statusOf(FLOW_KINDS, flow, kind, record)]);
+  // a step beside the path is passed by
+  for (const { key, aside } of flow.kinds[kind].statuses) if (aside) seen.add(key);
   const steps: string[] = [];
   let at = record;
   for (;;) {
@@ -220,9 +223,10 @@ export async function makeDays({
       { cancel: config.cancelReasons ?? [], fail: config.failReasons ?? [] },
       new Set(customers.filter((one) => depotOf(one) !== undefined).map((one) => one.code)),
     );
-    const plan = asSent(drawn, readyOrders(today, days, drawn, goods, drivers.length)).filter(
-      (order) => order.made <= now,
-    );
+    const readied = readyOrders(today, days, drawn, goods, drivers.length);
+    // a ready order is written at its own minute, after the day's last
+    const ready = new Set(readied.map((order) => order.made));
+    const plan = asSent(drawn, readied).filter((order) => order.made <= now);
     planned = plan.length;
 
     const orderSteps = ownSteps(
@@ -237,6 +241,17 @@ export async function makeDays({
       { id: '', state: 'waiting', driver: { id: '' } },
       { root: false, permissions: {}, employeeId: '' },
     );
+    // the step beside the path a confirmed order may wait at: of the last two days' orders one in ten is left there
+    const aside = flow.kinds['order'].statuses.find(
+      ({ key, aside }) =>
+        aside && flow.kinds['order'].moves.some(([a, b]) => a === 'confirmed' && b === key),
+    )?.key;
+    const waits = (order: PlannedOrder) =>
+      !order.cancelled &&
+      !order.carrier &&
+      !ready.has(order.made) &&
+      order.day >= addDays(today, -1) &&
+      order.helper < 0.1;
     const images = await pictures();
     const share = <T>(list: T[], at: number) => list[Math.floor(at * list.length)];
 
@@ -288,6 +303,17 @@ export async function makeDays({
           },
         })),
       ];
+      if (aside !== undefined && waits(order)) {
+        return [
+          // the order as written and confirmed, no step of the path
+          ...acts.slice(0, 2),
+          {
+            at: between(order.confirmed, order.given, 0.5),
+            run: () =>
+              call('POST', orderRoutes.status(id()), helper, { version: saved.v, status: aside }),
+          },
+        ];
+      }
       const { cancelled } = order;
       if (cancelled) {
         return [

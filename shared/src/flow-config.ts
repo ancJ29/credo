@@ -144,6 +144,10 @@ export const flowStatusSchema = z.strictObject({
   actColour: z.enum(FLOW_COLOURS).optional(),
   /** Whose turn it was, as an older version saved it: read and dropped. Who presses each step says it (`presses`). */
   turn: z.unknown().optional(),
+  /** A step beside the path: reached from the step before it, left to the step after it or back. The path passes it by. */
+  aside: z.literal(true).optional(),
+  /** The question the presses of a record standing here answer, said over them. */
+  ask: z.strictObject({ vi: wordSchema, en: wordSchema }).optional(),
 });
 /** A status as it is read: what an older version saved and nothing asks any more is left behind. */
 const readStatusSchema = flowStatusSchema.transform(({ turn: _turn, ...status }) => status);
@@ -158,6 +162,12 @@ const savedKindSchema = z.strictObject({
   given: flowKeySchema.optional(),
   /** The status a carrier's send lands the order on: a status of the confirmed stage, or `null` for none (the order keeps its step). Not set, `outsideSentAt` says which. */
   carrierSent: flowKeySchema.nullable().optional(),
+  /** The one status a record is given, or sent outside, from; none, any. */
+  giveFrom: flowKeySchema.optional(),
+  /** The status what is left goes to once a part is delivered; none, where the record stood at the give. */
+  rest: flowKeySchema.optional(),
+  /** How a record with a part delivered reads until it is whole, under the key `parted`; none, its status. */
+  parted: flowStatusSchema.pick({ word: true, colour: true, icon: true }).optional(),
   /** The office's report of a delivery, as an older version switched it on: read and dropped. A list at the note's
    * "delivered" says who of the office may report one (`presses`). */
   officeDelivered: z.unknown().optional(),

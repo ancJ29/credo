@@ -123,6 +123,7 @@ import {
   mayGoOutside,
   awaitsOutside,
   givenAt,
+  givesNow,
   outsideSentAt,
   orderOpen,
   requestOrderOf,
@@ -2052,7 +2053,7 @@ export function createFakeApi({
     }
     // The fake's own date is the data set's today, as the page's is; judged after the search above.
     if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
-    const allowed = mayGive(found);
+    const allowed = mayGive(found) && givesNow(flowOf(DEMO_CODE), found);
     if (v !== request.version || !allowed) return metIn(ordersAt(day), id);
     const driver = driversNow().find((one) => one.id === request.driverId);
     if (!driver || !sendableOn(orderDayOf(found), madeOn(request.id)!, request.day))
@@ -2095,12 +2096,14 @@ export function createFakeApi({
     // the status the order stands at as it is given, which a part delivered brings it back to
     const from = statusOf(FLOW_KINDS, flowOf(DEMO_CODE), 'order', found);
     const givenStatus = givenAt(flowOf(DEMO_CODE));
+    const after = flowOf(DEMO_CODE).kinds['order']?.rest;
     const link = {
       id: made.id,
       number: made.number,
       day: made.day,
       driver,
       ...(from === 'confirmed' ? {} : { from }),
+      ...(after === undefined ? {} : { after }),
       ...partOfLink(found, given),
       ...(givenStatus === undefined ? {} : { landed: true as const }),
     };
@@ -5094,7 +5097,8 @@ export function createFakeApi({
               ? { kind: 'done', doc: { ...standing(list, id), request: null } }
               : metIn(list, id);
           }
-          if (!mayGoOutside(found.record)) return metIn(list, id);
+          if (!mayGoOutside(found.record) || !givesNow(flowOf(DEMO_CODE), found.record))
+            return metIn(list, id);
           const { dropped: _dropped, ...rest } = found.record;
           const next: Order = { ...rest, outside: request.outside };
           const sentAt = outsideSentAt(flowOf(DEMO_CODE));

@@ -10,6 +10,7 @@ import {
   DAY_CLOSED,
   FLOW_KINDS,
   givenAt,
+  givesNow,
   dayCopy,
   type CopyMoved,
   type FlowConfig,
@@ -430,7 +431,8 @@ export function registerOrderRoutes(
       return { ...entered(request, entry, standing), request: { ...answer, copy } };
     }
     mustBeToday(body.id, dateNow());
-    const allowed = mayGive({ ...order, request: sent });
+    const { flow } = rules;
+    const allowed = mayGive({ ...order, request: sent }) && givesNow(flow, order);
     if (held.v !== body.version || !allowed) throw conflict(held);
     const driver = await driverOf(storage, body.driverId);
     if (!driver || !sendableOn(orderDayOf(order), madeOn(body.id) as string, body.day)) {
@@ -440,7 +442,6 @@ export function registerOrderRoutes(
     }
     await mustBeOpen(storage, body.day, driver);
     const asked = passing(order);
-    const { flow } = rules;
     const givenStatus = givenAt(flow);
     // How the request's code is made, read once with the flow: a save of it during this press applies to the next.
     const numbering = (await readDocumentSetup(storage, 'deliveries')).setup.numbering;
@@ -456,6 +457,8 @@ export function registerOrderRoutes(
     }
     // the status the order stands at as it is given, which a part delivered brings it back to
     const from = statusOf(FLOW_KINDS, flow, 'order', order);
+    // and where the company says what is left goes then, in its place
+    const after = flow.kinds['order']?.rest;
     // What was taken by hand and no earlier part holds lowers what this one has to collect; read after the order,
     // which the write holds at this version, and only where something was taken by hand.
     const free =
@@ -511,6 +514,7 @@ export function registerOrderRoutes(
           day: made.day,
           driver,
           ...(from === 'confirmed' ? {} : { from }),
+          ...(after === undefined ? {} : { after }),
           ...partOfLink(order, given),
           ...(givenStatus === undefined ? {} : { landed: true as const }),
         };

@@ -3,6 +3,7 @@ import { DEMO_OWN_LINE, DEMO_PREPARED_LINE, DEMO_TURNS_LINE } from './demo';
 import { flowKey, run, statusOf } from './flow';
 import { checkFlow, type FlowConfig, type FlowRecord } from './flow-config';
 import { FLOW_KINDS } from './kinds';
+import { givesNow } from './orders-flow';
 import { checkLine, DEFAULT_LINE, flowOfLine, type Line } from './line';
 import { stepsAsked, stepsPassed, unaskedSteps } from './presses';
 
@@ -25,14 +26,22 @@ type Random = ReturnType<typeof generator>;
 const look = (word: string) => ({ word: { vi: word, en: word } });
 
 function lineOf(random: Random): Line {
-  const steps = ['a', 'b', 'c']
-    .slice(0, random.pick([0, 1, 2, 3]))
-    .map((key) => ({ key, ...look(key) }));
+  const steps = ['a', 'b', 'c'].slice(0, random.pick([0, 1, 2, 3])).map((key) => ({
+    key,
+    ...look(key),
+    ...(random.chance(0.3) ? { aside: true as const, ask: look('ask').word } : {}),
+  }));
+  const main = ['confirmed', ...steps.filter((step) => !step.aside).map(({ key }) => key)];
   const left = random.chance(0.7)
     ? { note: look('left'), ...(random.chance(0.5) ? { order: look('gone') } : {}) }
     : undefined;
   return {
     steps,
+    ...(random.chance(0.4) ? { giveFrom: random.pick(main) } : {}),
+    ...(random.chance(0.4)
+      ? { rest: random.pick(['confirmed', ...steps.map(({ key }) => key)]) }
+      : {}),
+    ...(random.chance(0.4) ? { parted: look('parted') } : {}),
     ...(random.chance(0.5) ? { given: { order: look('given') } } : {}),
     ...(left ? { left } : {}),
     ...(random.chance(0.7)
@@ -65,7 +74,7 @@ function options(world: World, config: FlowConfig, serial: { n: number }) {
     for (const [from, to] of config.kinds.order.moves) {
       if (from === at) found.push({ press: { kind: 'order', id: 'o', move: to }, own: to });
     }
-    if (link === null) {
+    if (link === null && givesNow(config, order)) {
       const id = `n${++serial.n}`;
       const given = config.kinds.order.given;
       const lines = [{ productId: 'p', quantity: 1 }];
@@ -80,6 +89,7 @@ function options(world: World, config: FlowConfig, serial: { n: number }) {
               id,
               day: '2026-12-01',
               ...(at === 'confirmed' ? {} : { from: at }),
+              ...(config.kinds.order.rest ? { after: config.kinds.order.rest } : {}),
               part: lines,
               ...(given ? { landed: true } : {}),
             },
@@ -153,6 +163,10 @@ describe('the flow of a random line under random presses', () => {
         expect(held, label).toBeGreaterThanOrEqual(0);
         own = chosen.own ?? own;
         const order = world.get(flowKey('order', 'o'))!.record;
+        // a part delivered sends what is left where the line says
+        if ('button' in chosen.press && chosen.press.button === 'deliver') {
+          own = config.kinds.order.rest ?? own;
+        }
         // with no note on it, a confirmed order reads its own step: cancelled, or a part delivered
         if (order.state === 'confirmed' && order.request === null) {
           expect(statusOf(FLOW_KINDS, config, 'order', order), label).toBe(own);

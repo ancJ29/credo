@@ -83,3 +83,12 @@
   margin-top: var(--mantine-spacing-sm);
   padding-top: var(--mantine-spacing-sm);
 }
+
+/* A side step stands a step in from the path, its line down with it. */
+.item[data-aside] {
+  padding-inline-start: var(--flow-dot);
+}
+
+.item[data-aside]::before {
+  inset-inline-start: calc(var(--flow-dot) * 1.5 - var(--credo-px-1));
+}

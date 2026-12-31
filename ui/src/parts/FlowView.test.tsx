@@ -35,29 +35,56 @@ describe('the page of a company’s line', () => {
   it('reads as the shop’s day: the order’s steps, then the delivery’s, numbered through, the cancel last', () => {
     draw(<FlowView line={SPORTSWEAR} />, 'vi');
 
-    expect(namesOf('order')).toEqual(['Nháp', 'Chờ soạn hàng', 'Có hàng']);
+    expect(namesOf('order')).toEqual([
+      'Nháp',
+      'Chờ kiểm hàng',
+      'Chờ hàng',
+      'Có hàng, chưa kiểm',
+      'Chờ đóng gói',
+      'Sẵn sàng giao',
+    ]);
+    // the side step alone is drawn a step in from the path
+    expect(
+      within(pathOf('order'))
+        .getAllByRole('listitem')
+        .map((one) => one.hasAttribute('data-aside')),
+    ).toEqual([false, false, true, false, false, false]);
     expect(namesOf('request')).toEqual(['Chờ lấy hàng', 'Đang giao', 'Đã giao', 'Đã hủy']);
     const numbers = within(pathOf('request'))
       .getAllByRole('listitem')
       .map((one) => one.firstElementChild!.textContent);
-    expect(numbers).toEqual(['4', '5', '6', '×']);
+    expect(numbers).toEqual(['7', '8', '9', '×']);
     expect(screen.queryByText(words.flow.default)).toBeNull();
   });
 
   it('draws each step’s button by the company’s words', () => {
     draw(<FlowView line={SPORTSWEAR} />, 'vi');
 
-    expect(stepOf('order', 'Chờ soạn hàng').getByText('Xác nhận')).toBeTruthy();
-    expect(stepOf('order', 'Có hàng').getByText('Soạn')).toBeTruthy();
+    expect(stepOf('order', 'Chờ kiểm hàng').getByText('Xác nhận')).toBeTruthy();
+    expect(stepOf('order', 'Sẵn sàng giao').getByText('Đã đóng gói xong')).toBeTruthy();
     expect(stepOf('request', 'Chờ lấy hàng').getByText('Giao')).toBeTruthy();
     expect(stepOf('request', 'Đang giao').getByText('Bắt đầu giao')).toBeTruthy();
     // no words of the company's: credo's own
     expect(stepOf('order', 'Nháp').getByText(words.flow.button.order.reopen)).toBeTruthy();
-    expect(stepOf('request', 'Đã hủy').getByText(words.flow.button.order.cancel)).toBeTruthy();
+    expect(stepOf('request', 'Đã hủy').getByText('Hủy đơn')).toBeTruthy();
   });
 
   it('says the order’s name only where it reads another than the delivery’s, and that it keeps its step while the note waits', () => {
-    draw(<FlowView line={SPORTSWEAR} />, 'vi');
+    draw(
+      <FlowView
+        line={{
+          ...DEFAULT_LINE,
+          given: { note: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' } } },
+          left: { note: SPORTSWEAR.left!.note, order: SPORTSWEAR.left!.order! },
+          delivered: {
+            note: { word: { vi: 'Đã giao', en: 'Delivered' } },
+            order: { word: { vi: 'Hoàn tất', en: 'Done' } },
+          },
+          cancelled: {},
+        }}
+      />,
+      'vi',
+    );
 
     expect(stepOf('request', 'Đã giao').getByText(onOrder('Hoàn tất'))).toBeTruthy();
     expect(stepOf('request', 'Đang giao').queryByText(onOrder('Đang giao'))).toBeNull();
