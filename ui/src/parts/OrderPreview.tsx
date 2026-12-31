@@ -18,7 +18,7 @@ import type { PageProps } from '../page';
 import { seesPrices } from '../sees';
 import { CallAndMap } from './CallAndMap';
 import { CustomerCard } from './DeliveryNote';
-import { pricedLines } from './orderFormState';
+import { pricedLines, unitSums } from './orderFormState';
 import { MessageContent } from './OrderMessage';
 import { LinesTable, mapOf } from './OrderParts';
 import { PhotoSquares, type Square } from './PhotoSquares';
@@ -80,6 +80,7 @@ export function OrderPreview({
       {words}
     </Title>
   );
+  const sum = unitSums(request.lines, products, language);
   const keep = { label: t('orders.saveDraft'), busy: saving, disabled, onClick: () => onSave() };
   return (
     <Dialog
@@ -91,7 +92,11 @@ export function OrderPreview({
       title={t('orders.preview')}
       acts={{
         main: confirmNow
-          ? { ...keep, label: t('orders.saveOrder'), onClick: () => onSave(true) }
+          ? {
+              ...keep,
+              label: sum === '' ? t('orders.saveOrder') : t('orders.saveSum', { sum }),
+              onClick: () => onSave(true),
+            }
           : keep,
         others: confirmNow ? [keep] : [],
       }}

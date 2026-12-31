@@ -732,7 +732,7 @@ const stage = (n: number) =>
 /** The step's way on, whichever it is: at the last one it asks for the preview. */
 const next = () =>
   screen.findByRole<HTMLButtonElement>('button', {
-    name: new RegExp(`^(${vi.orders.stepNext}|${vi.orders.toPreview})$`),
+    name: new RegExp(`^(${vi.orders.stepNext}$|${vi.orders.toPreview}( · |$))`),
   });
 const back = () => screen.getByRole('button', { name: vi.dock.back });
 /** The preview opened from step 2. */

@@ -1,5 +1,11 @@
 import { DEFAULT_LINE, type OrderDoc, type OrderLine, PICKS_REFUSED } from '@credo/shared';
-import { DEMO_CUSTOMERS, DEMO_EMPLOYEES, DEMO_ORDERS, DEMO_PRODUCTS } from '@credo/shared/demo';
+import {
+  DEMO_CONFIG,
+  DEMO_CUSTOMERS,
+  DEMO_EMPLOYEES,
+  DEMO_ORDERS,
+  DEMO_PRODUCTS,
+} from '@credo/shared/demo';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -72,6 +78,7 @@ const figure = async (label: string) =>
   within(await window_()).getByLabelText<HTMLInputElement>(label);
 const press = async (name: string | RegExp) =>
   user.click(within(await window_()).getByRole('button', { name }));
+const box = (label: string) => screen.findByRole<HTMLInputElement>('textbox', { name: label });
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 const chooseProduct = async (at: number) =>
   choose(
@@ -82,7 +89,7 @@ const chooseProduct = async (at: number) =>
 const nothing = 'Chưa chọn size, màu';
 
 describe('a size and a colour picked on an order’s line', () => {
-  it('new order: picked in the grid and saved; “Hủy” leaves “Chọn” beside what is not picked', async () => {
+  it('new order: typed on the order itself; the others fold, one comes off and back, a colour is added', async () => {
     const drawn = open('/orders/new');
     await choose(
       user,
@@ -90,65 +97,152 @@ describe('a size and a colour picked on an order’s line', () => {
       named(DEMO_CUSTOMERS[0].name),
     );
     await chooseProduct(0);
-    await user.type(await figure('Đen, M'), '2');
-    await user.type(await figure('Trắng, L'), '5');
-    await press(/^Thêm vào đơn/);
-    await closed();
-    expect(screen.getByText('Đen: M\u00a02', { normalizer: (text) => text })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.type(await box('Đen, M'), '2');
+    await user.type(await box('Trắng, L'), '5');
+    expect(screen.getByText(`7 ${DEMO_PRODUCTS[0].unit}`)).toBeTruthy();
 
     await chooseProduct(1);
-    await press(words.parts.cancel);
-    await closed();
-    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
-    const said = screen.getByText(nothing);
-    expect(
-      within(said.parentElement!).getByRole('button', { name: /^Chọn size, màu: / }),
-    ).toBeTruthy();
-    // both lines open their grid again: the one that lacks a pick, and the one picked
-    for (const name of [/^Chọn size, màu: /, /^Sửa size, màu: /]) {
-      await user.click(screen.getByRole('button', { name }));
-      await press(words.parts.cancel);
-      await closed();
-    }
-    // in hand again with nothing picked, it is offered under the product's box
-    await chooseProduct(2);
-    await press(words.parts.cancel);
-    await closed();
+    // the first folds to its figures
+    expect(screen.getByText('Đen: M\u00a02', { normalizer: (text) => text })).toBeTruthy();
+    expect(screen.getByText(nothing)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.orders.dropProduct }));
+    expect(screen.queryByText(nothing)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.orders.undoDrop }));
+    expect(screen.getByText(nothing)).toBeTruthy();
+
     await user.click(
-      screen.getByRole('button', { name: `Chọn size, màu: ${DEMO_PRODUCTS[2].name}` }),
+      screen.getByRole('button', { name: `Sửa size, màu: ${DEMO_PRODUCTS[0].name}` }),
     );
-    await press(words.parts.cancel);
-    await closed();
+    const addColour = () =>
+      screen.getByRole('button', {
+        name: words.orders.addPick.replace('{{name}}', 'màu'),
+        expanded: false,
+      });
+    const another = () =>
+      screen.getByRole('textbox', { name: words.orders.otherPick.replace('{{name}}', 'Màu') });
+    await user.click(addColour());
+    await user.type(another(), 'Xám{Enter}');
+    await waitFor(async () => expect(document.activeElement).toBe(await box('Xám, M')));
+    await user.keyboard('3');
+    // one already there is not added twice: its box takes the hand
+    await user.click(addColour());
+    await user.type(another(), 'đen{Enter}');
+    await waitFor(async () => expect(document.activeElement).toBe(await box('Đen, M')));
+    expect(screen.getAllByRole('textbox', { name: 'Đen, M' })).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    // a card with no figure is not sent; the added colour is in its cell, and no product is written
     expect(drawn.api.createOrder.mock.calls[0][0].lines).toEqual([
       {
         productId: DEMO_PRODUCTS[0].id,
-        quantity: 7,
+        quantity: 10,
         cells: [
           { of: { size: 'M', colour: 'Đen' }, quantity: 2 },
           { of: { size: 'L', colour: 'Trắng' }, quantity: 5 },
+          { of: { size: 'M', colour: 'Xám' }, quantity: 3 },
         ],
       },
-      { productId: DEMO_PRODUCTS[1].id, quantity: 1 },
-      // the one still in hand goes with the save
-      { productId: DEMO_PRODUCTS[2].id, quantity: 1 },
     ]);
+    expect(drawn.api.saveProduct).not.toHaveBeenCalled();
   });
 
-  it('a grid half filled comes back with its unsaved order', async () => {
+  it('a figure of 100 typed and the foot pressed at once saves 100, the sum said on the way', async () => {
+    const id = '01AAAAAAAAAAAAAAAAAAAAAAAB';
+    atWidth('phone');
+    const drawn = openApp(`/orders/new?typed=${id}&step=2`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: ticked,
+      heldStore: memory(),
+    });
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(`^${words.orders.customer}`) }),
+    );
+    await user.click(
+      await within(await window_()).findByRole('radio', { name: named(DEMO_CUSTOMERS[0].name) }),
+    );
+    // the step asked for is not taken by itself once its boxes are filled
+    await closed();
+    expect(screen.queryByRole('button', { name: /^Tiếp: Xem trước/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.orders.stepNext }));
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(`^${words.orders.product}`) }),
+    );
+    await user.click(
+      await within(await window_()).findByRole('radio', { name: named(DEMO_PRODUCTS[0].name) }),
+    );
+    await closed();
+    const foot = () => screen.getByRole('button', { name: /^Tiếp: Xem trước/ });
+    expect(foot().textContent).toBe(words.orders.toPreview);
+    expect(foot().hasAttribute('disabled')).toBe(true);
+    await user.type(await box('Đen, M'), '100');
+    const sum = `100 ${DEMO_PRODUCTS[0].unit}`;
+    expect(foot().textContent).toBe(words.orders.toPreviewSum.replace('{{sum}}', sum));
+    await user.click(foot());
+    const sheet = within(await screen.findByRole('dialog', { name: words.orders.preview }));
+    await user.click(sheet.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder.mock.calls[0][0].lines).toMatchObject([{ quantity: 100 }]);
+  });
+
+  it('a table half filled comes back with its unsaved order, a wrong figure under an added colour too', async () => {
     const kv = memory();
     const id = '01AAAAAAAAAAAAAAAAAAAAAAAA';
     const first = open(`/orders/new?typed=${id}`, kv);
     await chooseProduct(0);
-    await user.type(await figure('Đen, M'), '4');
-    await waitFor(() => expect([...kv.held.values()].join()).toContain('"grid"'));
+    await user.type(await box('Đen, M'), '4');
+    await user.click(
+      screen.getByRole('button', { name: words.orders.addPick.replace('{{name}}', 'màu') }),
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: words.orders.otherPick.replace('{{name}}', 'Màu') }),
+      'Xám{Enter}',
+    );
+    await waitFor(async () => expect(document.activeElement).toBe(await box('Xám, M')));
+    await user.keyboard('x');
+    await waitFor(() => expect([...kv.held.values()].join()).toContain('"x"'));
     const kept = [...kv.held.keys()][0].split('|').at(-1)!;
     first.unmount();
 
     open(`/orders/new?typed=${kept}`, kv);
-    expect((await figure('Đen, M')).value).toBe('4');
+    expect((await box('Đen, M')).value).toBe('4');
+    expect((await box('Xám, M')).value).toBe('x');
+    expect(screen.getByText(words.orders.quantityBad)).toBeTruthy();
+  });
+
+  it('a form kept by the window before opens with its figures on the order; a product taken off stays off', async () => {
+    const kv = memory();
+    const first = open('/orders/new?typed=01AAAAAAAAAAAAAAAAAAAAAAAC', kv);
+    await chooseProduct(0);
+    await user.type(await box('Đen, M'), '1');
+    await waitFor(() => expect([...kv.held.values()].join()).toContain('"grid"'));
+    const [key, text] = [...kv.held][0];
+    first.unmount();
+    // as the version before kept it: the product in the add row, no line yet, its window's texts
+    const old = JSON.parse(text) as {
+      boxes: { lines: unknown[] };
+      addRow: unknown;
+      grid: unknown;
+    };
+    old.boxes.lines = [];
+    old.addRow = { productId: DEMO_PRODUCTS[0].id, productText: '', quantityText: '' };
+    old.grid = { productId: DEMO_PRODUCTS[0].id, texts: { '["M","Đen"]': '6' } };
+    kv.held.set(key, JSON.stringify(old));
+
+    const path = `/orders/new?typed=${key.split('|').at(-1)}`;
+    const second = open(path, kv);
+    expect((await box('Đen, M')).value).toBe('6');
+    expect(
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product }).value,
+    ).toBe('');
+    await user.click(screen.getByRole('button', { name: words.orders.dropProduct }));
+    await waitFor(() => expect(kv.held.get(key) ?? '').not.toContain('"grid"'));
+    second.unmount();
+    open(path, kv);
+    await screen.findByRole('combobox', { name: words.orders.product });
+    expect(screen.queryByRole('textbox', { name: 'Đen, M' })).toBeNull();
   });
 
   it('correction: the cells are sent, and the sentence says where the packed order goes back to', async () => {
@@ -510,8 +604,6 @@ describe('a product picked meanwhile, chosen in the box that adds', () => {
   it.each([
     ['confirmed', words.orders.addLine],
     ['confirmed', words.orders.correctSave],
-    ['draft', words.orders.saveDraft],
-    ['draft', words.orders.addLine],
   ])('on a %s order, “%s” opens its grid and drops no figure', async (state, press_) => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const order = DEMO_ORDERS.find(
@@ -551,6 +643,40 @@ describe('a product picked meanwhile, chosen in the box that adds', () => {
     expect(drawn.api.correctOrder).not.toHaveBeenCalled();
     expect(drawn.api.saveOrder).not.toHaveBeenCalled();
   });
+
+  it('on a draft, a card with nothing chosen gives way to the line picked meanwhile', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const order = DEMO_ORDERS.find(
+      (one) =>
+        one.state === 'draft' &&
+        one.lines.length > 0 &&
+        !one.lines.some((line) => line.productId === DEMO_PRODUCTS[1].id),
+    )!;
+    let added = false;
+    atWidth('wide');
+    const drawn = openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: linesOf(order, (held) =>
+        added
+          ? [...held, pickedLine({ ...held[0], productId: DEMO_PRODUCTS[1].id }, [cell('M', 6)])]
+          : held,
+      ),
+    });
+    await chooseProduct(1);
+    await box('Đen, M');
+    added = true;
+    checkAgain();
+    await waitFor(async () => expect((await box('Đen, M')).value).toBe('6'));
+    await user.type(screen.getByLabelText(words.orders.note), 'x');
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.saveOrder.mock.calls[0][1].lines.at(-1)).toMatchObject({
+      productId: DEMO_PRODUCTS[1].id,
+      quantity: 6,
+    });
+  });
 });
 
 describe('a field unticked while a form holds its sizes', () => {
@@ -581,15 +707,11 @@ describe('a field unticked while a form holds its sizes', () => {
       named(DEMO_CUSTOMERS[0].name),
     );
     await chooseProduct(0);
-    await user.type(await figure('Đen, M'), '2');
-    await press(/^Thêm vào đơn/);
-    await closed();
+    await user.type(await box('Đen, M'), '2');
     const save = () => screen.getByRole('button', { name: words.orders.saveDraft });
     await user.click(save());
     expect(await screen.findByText(words.orders.picksRefused)).toBeTruthy();
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: /^Sửa size, màu: / })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Đen, M' })).toBeNull());
     await user.click(save());
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledTimes(2));
     expect(drawn.api.createOrder.mock.calls[1][0].lines).toEqual([
@@ -814,5 +936,104 @@ describe('a confirmed order’s correction with sizes', () => {
     });
     await user.click(await screen.findByRole('button', { name: words.orders.editGoOn }));
     expect(await screen.findByRole('heading', { name: words.orders.correct })).toBeTruthy();
+  });
+});
+
+describe('a choice’s options on an order’s table', () => {
+  const size = {
+    ...field('size', 'Size'),
+    kind: 'choices' as const,
+    options: ['M', 'L', 'XL'].map((value) => ({ value, label: { vi: value, en: value } })),
+  };
+
+  it('offers the options the product lacks and a box for another, and says what is waited for', async () => {
+    atWidth('wide');
+    const drawn = openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: (api, original, device) => {
+        ticked(api, original);
+        api.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          if (read.changed) read.data.products = [size, field('colour', 'Màu')];
+          return read;
+        });
+        void byRoot(device, () =>
+          original.saveConfig({ ...DEMO_CONFIG, orderByMessage: true }, 'v1'),
+        );
+      },
+    });
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: /^Khách hàng/ }),
+      named(DEMO_CUSTOMERS[0].name),
+    );
+    await chooseProduct(0);
+    await box('Đen, M');
+    // the table is all the order holds, and holds no figure yet
+    expect(screen.getByText(words.orders.needsGoods)).toBeTruthy();
+    const addSize = () =>
+      screen.getByRole('button', { name: words.orders.addPick.replace('{{name}}', 'size') });
+    await user.click(addSize());
+    // shut again by the same press
+    await user.click(addSize());
+    expect(screen.queryByRole('button', { name: 'XL' })).toBeNull();
+    await user.click(addSize());
+    await user.click(screen.getByRole('button', { name: 'XL' }));
+    await waitFor(async () => expect(document.activeElement).toBe(await box('Đen, XL')));
+    await user.keyboard('2');
+    await user.click(addSize());
+    expect(screen.queryByRole('button', { name: 'XL' })).toBeNull();
+    const another = screen.getByRole('textbox', {
+      name: words.orders.otherPick.replace('{{name}}', 'Size'),
+    });
+    // nothing typed adds nothing
+    await user.type(another, '{Enter}');
+    await user.type(another, '3XL');
+    await user.click(
+      screen.getByRole('button', { name: words.orders.addPick.replace('{{name}}', '3XL') }),
+    );
+    await waitFor(async () => expect(document.activeElement).toBe(await box('Đen, 3XL')));
+    await user.keyboard('1');
+    expect(screen.queryByText(words.orders.needsGoods)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder.mock.calls[0][0].lines[0]?.cells).toEqual([
+      { of: { size: 'XL', colour: 'Đen' }, quantity: 2 },
+      { of: { size: '3XL', colour: 'Đen' }, quantity: 1 },
+    ]);
+  });
+});
+
+describe('one field alone on an order’s table', () => {
+  it('is one row: a product taken off and chosen again is back with nothing to undo, a value joins the row', async () => {
+    atWidth('wide');
+    openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: (api, original) => {
+        ticked(api, original);
+        api.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          if (read.changed) read.data.products = [field('size', 'Size')];
+          return read;
+        });
+      },
+    });
+    await chooseProduct(0);
+    await user.type(await box('Size, M'), '2');
+    await user.click(screen.getByRole('button', { name: words.orders.dropProduct }));
+    await chooseProduct(0);
+    expect(screen.queryByRole('button', { name: words.orders.undoDrop })).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: words.orders.addPick.replace('{{name}}', 'size') }),
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: words.orders.otherPick.replace('{{name}}', 'Size') }),
+      'XS{Enter}',
+    );
+    await waitFor(async () => expect(document.activeElement).toBe(await box('Size, XS')));
   });
 });

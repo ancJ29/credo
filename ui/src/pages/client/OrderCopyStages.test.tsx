@@ -170,7 +170,9 @@ describe('a copy’s note and what stays behind', () => {
     // back as it started: nothing of it is kept
     await waitFor(() => expect(kv.held.size).toBe(0));
     await choose(second.name);
-    await user.click(screen.getByRole('button', { name: words.orders.toPreview }));
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`^${words.orders.toPreview}`) }),
+    );
     const preview = within(await screen.findByRole('dialog', { name: words.orders.preview }));
     expect(preview.queryByText(NOTE)).toBeNull();
     expect(preview.queryByText(source.number, { exact: false })).toBeNull();

@@ -1897,6 +1897,49 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'PickTable',
+      takes: [
+        { prop: 'grid', is: 'content', line: 'The rows, the boxes of each and their names.' },
+        { prop: 'texts', is: 'content', line: 'What each box holds, kept by the caller.' },
+        { prop: 'onTexts', is: 'content', line: 'The boxes’ texts after a key or a press.' },
+        { prop: 'picks', is: 'content', line: 'The company’s ready numbers.' },
+        {
+          prop: 'most',
+          is: 'meaning',
+          line: 'What is left in each box, for a give: more is wrong.',
+        },
+        {
+          prop: 'focus',
+          is: 'meaning',
+          line: 'The box that takes the hand, a new `ask` each time it is asked for.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The names and totals in bold, the column heads as captions.',
+          from: [
+            { table: 'TYPE', key: 'bodyStrong' },
+            { table: 'TYPE', key: 'caption' },
+          ],
+        },
+      ],
+      fixes: [
+        'A table where every column is a press wide or more, else a block a row.',
+        'One row alone has no total column.',
+        '“Enter” goes on to the next box, from the last to the window’s main press.',
+      ],
+      states: [
+        { name: 'A table', line: 'Three colours across four sizes, each row with its total.' },
+        { name: 'One row', line: 'One field, or one colour: no total column.' },
+        { name: 'A block a row', line: 'More sizes than a phone holds: a block a colour.' },
+        { name: 'In its card, open', line: 'The card of a new order’s product, its table open.' },
+        { name: 'In its card, folded', line: 'The same card folded to its figures and “Sửa”.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/PickTable.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'ColumnMenu',
       takes: [
         {

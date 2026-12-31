@@ -77,7 +77,8 @@ async function quick() {
   await choose(first, words.orders.customer, customerChoice('KH-001'));
   await button(words.orders.stepNext).click();
   await addOrderLine(first, words, productChoice('VT-001'), '2');
-  await button(words.orders.toPreview).click();
+  // the press goes on to say what the order holds
+  await first.getByRole('button', { name: new RegExp(`^${words.orders.toPreview}`) }).click();
   await button(words.orders.saveDraft).click();
   await first.waitForURL((url) => /^\/orders\/(?!new)[^/]+$/.test(url.pathname), slow);
   const saved = new URL(first.url()).pathname;

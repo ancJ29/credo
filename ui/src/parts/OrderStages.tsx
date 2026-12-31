@@ -60,6 +60,16 @@ export function useStages({
     else setParams(entry(step), { replace: true });
     pushed.current = false;
   };
+  // a step asked for and not reachable yet is named as the step shown, so that nothing moves on by itself once its
+  // boxes are filled: the person presses on
+  const behind = Number(params.get('step')) > step;
+  useEffect(() => {
+    if (!behind) return;
+    const next = new URLSearchParams(params);
+    next.set('step', String(step));
+    next.delete('preview');
+    setParams(next, { replace: true });
+  }, [behind, params, step, setParams]);
   const sent = useRef(false);
   useEffect(() => {
     if (saving) sent.current = true;
@@ -141,6 +151,7 @@ export function OrderStages({
   says,
   first,
   start,
+  sum,
   onPreview,
 }: {
   steps: ReturnType<typeof useStages>;
@@ -158,6 +169,8 @@ export function OrderStages({
     photosLeft: boolean;
     customerGone: 'typed' | 'copy' | null;
   };
+  /** What the order holds, a unit at a time, said on the way to the preview; '' for nothing. */
+  sum: string;
   onPreview: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -241,7 +254,11 @@ export function OrderStages({
             disabled={!stage.ready}
             onClick={last ? onPreview : steps.forth}
           >
-            {t(last ? 'orders.toPreview' : 'orders.stepNext')}
+            {!last
+              ? t('orders.stepNext')
+              : sum === ''
+                ? t('orders.toPreview')
+                : t('orders.toPreviewSum', { sum })}
           </ActionButton>
         }
       />

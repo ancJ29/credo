@@ -1957,7 +1957,7 @@ describe('Gallery', () => {
     const files = [
       ...new Set(named.map(({ name }) => fileOf(name, PARTS)!.split('/').pop())),
     ].sort();
-    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, ProductStock, MadeDays, StepPeople, StepSheet and StockChoices
+    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, ProductStock, MadeDays, StepPeople, StepSheet, StockChoices and PickTable
     expect(files).toEqual([
       'BrandPreview.tsx',
       'CopyAge.tsx',
@@ -1968,6 +1968,7 @@ describe('Gallery', () => {
       'MadeDays.tsx',
       'OrderMessage.tsx',
       'PageShell.tsx',
+      'PickTable.tsx',
       'PictureField.tsx',
       'ProductStock.tsx',
       'RecordOwn.tsx',
@@ -1986,6 +1987,7 @@ describe('Gallery', () => {
       'MadeDays',
       'OrderMessage',
       'PageShell',
+      'PickTable',
       'PictureField',
       'ProductStock',
       'RecordOwn',

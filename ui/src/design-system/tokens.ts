@@ -118,7 +118,7 @@ export const PRESS_QUERY = BREAK_QUERIES['not-wide'];
 
 /** The size of a press below the `lg` break (rule 26), as the length a style or a prop reads: the theme writes `--credo-press` as 44 px, grown by the text size as the other scaled lengths are (`--credo-scale`). A stylesheet reads `var(--credo-press)`; its one number is `PRESS_PX`. */
 export const PRESS = 'var(--credo-press)';
-const PRESS_PX = 44;
+export const PRESS_PX = 44;
 
 /** A tablet's width: from `sm` (48em) to below the `lg` break. There the side menu starts closed and every press is 44 px, as on a phone. */
 export const TABLET_QUERY = BREAK_QUERIES.tablet;

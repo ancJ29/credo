@@ -59,7 +59,11 @@ const open = (path: string, kv: KeyValue) => {
   return openApp(path, { as: OFFICE, language: 'vi', heldStore: kv, override: ticked });
 };
 
-const way = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+// "Tiếp" to the preview goes on to say what the order holds
+const way = (name: string) =>
+  screen.getByRole<HTMLButtonElement>('button', {
+    name: name === words.orders.toPreview ? new RegExp(`^${name}( · |$)`) : name,
+  });
 const box = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.orders.message });
 const pick = async (label: string, name: string) => {
   await user.click(await screen.findByRole('button', { name: new RegExp(`^${label}`) }, SLOW));

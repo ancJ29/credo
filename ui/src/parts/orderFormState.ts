@@ -24,7 +24,7 @@ import {
 } from '@credo/shared';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
-import { quantityOf, type TypedQuantity } from '../number';
+import { numberOf, quantityOf, type TypedQuantity } from '../number';
 import type { Moved } from '../orderFollow';
 import { pinOf, savedPoint } from '../pin';
 import type { CarriedNote } from '../typedOrders';
@@ -134,6 +134,19 @@ export function otherBuyer(
   return name !== '' && name !== note.name && !(note.phone && buyer.phone === note.phone);
 }
 
+/** A card with nothing chosen holds the quantity 0: no line yet, which no save sends. */
+export const figured = (lines: Lines) => lines.filter((line) => line.quantity !== 0);
+
+/** What an order's lines hold, a unit at a time, in the order they first name them: "170 cái, 20 đôi"; '' for none. */
+export function unitSums(lines: Lines, products: readonly Product[], language: Language): string {
+  const sums = new Map<string, number>();
+  for (const { productId, quantity } of figured(lines)) {
+    const unit = products.find((one) => one.id === productId)?.unit;
+    if (unit !== undefined) sums.set(unit, addQuantities(sums.get(unit) ?? 0, quantity));
+  }
+  return [...sums].map(([unit, sum]) => `${numberOf(sum, language)} ${unit}`).join(', ');
+}
+
 /** A product added twice is one line: its quantity grows, up to the most a line holds. Given `cells` (the grid's),
  * they are the line's figures, in place of what it held; the quantity box never adds to a line that is picked. */
 export function joined(
@@ -226,7 +239,7 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
   const lines = (order: OrderDoc | null) =>
     boxes.noLines
       ? order !== null && order.record.lines.length === 0
-      : sameValue(boxes.lines, linesOf(order));
+      : sameValue(figured(boxes.lines), linesOf(order));
   const photos = (order: OrderDoc | null) =>
     sameValue(boxes.photos ?? [], messageOf(order).photos ?? []);
   const message = (order: OrderDoc | null) =>
@@ -342,6 +355,7 @@ export function saveOf(
   },
 ): { request: SaveOrderRequest & { copiedFrom?: string; urgent?: true }; changed: string[] } {
   const { doc, madeDay } = context;
+  const lines = figured(sent);
   const { buyer, walkInOn, note, orderedOn, deliverOn } = boxes;
   const held = heldBy(boxes, madeDay);
   return {
@@ -359,7 +373,7 @@ export function saveOf(
             },
           }
         : { customerId: boxes.customerId }),
-      lines: sent,
+      lines,
       ...(boxes.noLines ? { noLines: true as const } : {}),
       // Sent only where it differs from the order's: emptied, it is taken off.
       ...(held.message(doc) ? {} : { message: askedMessage(boxes) }),
@@ -376,7 +390,9 @@ export function saveOf(
     changed: [
       ...(held.customer(doc) && held.ordered(doc) && held.deliver(doc) ? [] : ['details']),
       ...(held.own(doc) ? [] : ['own']),
-      ...(sameValue(sent, linesOf(doc)) && !context.repriced && held.message(doc) ? [] : ['lines']),
+      ...(sameValue(lines, linesOf(doc)) && !context.repriced && held.message(doc)
+        ? []
+        : ['lines']),
     ],
   };
 }

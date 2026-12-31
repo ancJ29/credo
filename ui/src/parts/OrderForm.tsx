@@ -26,8 +26,10 @@ import {
   keptLines,
   rowInHand,
   quantityRow,
+  figured,
   hasNoProducts,
   pricedLines,
+  unitSums,
   saveOf,
 } from './orderFormState';
 import { messageHold, OrderMessageBoxes } from './OrderMessageBoxes';
@@ -53,8 +55,7 @@ import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
 import { linesLine, movedOf } from './OrderParts';
 import { OrderFormLines } from './OrderFormLines';
-import { PickingWindow } from './PickingWindow';
-import { usePicking } from './usePicking';
+import { useLinePicks } from './useLinePicks';
 import { useConfirmsAlone } from './OrderSteps';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { useListFields } from '../listFields';
@@ -194,32 +195,33 @@ function FormFields({
     window.setTimeout(() => box.current?.focus(), 60);
 
   const noLines =
-    byMessage.switches && hasNoProducts(doc, lines, productId, byMessage.message, byMessage.photos);
+    byMessage.switches &&
+    hasNoProducts(doc, figured(lines), productId, byMessage.message, byMessage.photos);
   const moved = movedOf(doc, products);
   // A field unticked under the open form takes its cells off the lines, whose save would be refused for ever.
   const stillTaken = judged ? keptLines(lines, productFields, doc) : lines;
-  if (stillTaken.some((line, at) => line !== lines[at])) setLines(stillTaken);
+  const taken = stillTaken.some((line, at) => line !== lines[at]);
+  if (taken) setLines(stillTaken);
   const priced = pricedLines(lines, products, doc, productFields);
   const repriced = priced.some((line) => moved.has(line.productId));
   // The total is drawn only where every line holds a price.
   const total = totalOf(priced);
-  const picking = usePicking({
+  const cards = useLinePicks({
     products,
     fields: productFields,
     drawn: doc,
     lines,
     setLines,
-    addRow: {
-      productId,
-      clear: () => {
-        setProductId('');
-        setProductText('');
-        setQuantityText('');
-        setBoxLeft(false);
-      },
-    },
     initial: start.grid,
   });
+  // a product with something to choose stands in the order as a card at once: none is ever in hand in the add row
+  if (!taken && productId !== '' && cards.has(productId)) {
+    cards.take(productId, typedQuantity.kind === 'quantity' ? typedQuantity.value : 0);
+    setProductId('');
+    setProductText('');
+    setQuantityText('');
+    setBoxLeft(false);
+  }
   const row = quantityRow(phone, productId, typedQuantity, language);
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(
     productId,
@@ -255,7 +257,7 @@ function FormFields({
     own: own.typedChanges,
     urgent,
     copy: keptCopy,
-    grid: picking.kept,
+    grid: cards.kept,
   };
   const differs = useKeepTyped(kept, boxes, addRowTyped, notInBoxes);
   const held = heldBy(boxes, madeDay);
@@ -265,7 +267,7 @@ function FormFields({
   // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
   // step would drop without a word, and a person who chose one by mistake can empty the box.
   const typedInAddRow = productId !== '' || productText !== '' || quantityText !== '';
-  const holding = dirty || typedInAddRow || picking.open !== null;
+  const holding = dirty || typedInAddRow || cards.blocked;
   const onDirty = existing?.onDirty;
   useEffect(() => {
     onDirty?.(holding);
@@ -291,13 +293,19 @@ function FormFields({
   const { changes } = useOrderFollow({
     drawn: doc,
     latest,
-    boxes,
+    // a card with nothing chosen is nothing typed: a line of theirs for its product takes its place
+    boxes: { ...boxes, lines: figured(lines) },
     own,
     initial: start.changes,
     draw: (next, newer) => {
       setDoc(newer);
       const put = <Key extends keyof FormBoxes>(key: Key) => setBox[key](next[key]);
       (Object.keys(setBox) as (keyof FormBoxes)[]).forEach(put);
+      const theirs = new Set(next.lines.map((line) => line.productId));
+      setLines([
+        ...next.lines,
+        ...lines.filter((line) => line.quantity === 0 && !theirs.has(line.productId)),
+      ]);
     },
   });
   const edited = {
@@ -305,7 +313,7 @@ function FormFields({
     boxes,
     own: own.typedChanges,
     addRow: addRowTyped,
-    grid: picking.kept,
+    grid: cards.kept,
     fields,
   };
   useKeepEdit({ keep: existing?.edit?.keep, differs: holding, ...edited });
@@ -329,10 +337,6 @@ function FormFields({
       setQuantityText(plainNumberOf(typedQuantity.value, language));
   };
 
-  /** A product picked meanwhile (a colleague's save) takes no quantity from the box: its grid opens instead. */
-  const picked = () =>
-    lines.some((line) => line.productId === productId && line.cells) && picking.start(productId);
-
   const addLine = () => {
     setLines(joined(lines, productId, quantity));
     setProductId('');
@@ -344,7 +348,6 @@ function FormFields({
   const save = (confirmNow?: true) => {
     // a refused box, or values too long together, holds the save and is said at the boxes
     if (own.take() === null) return steps.closePreview();
-    if (inHand && picked()) return;
     if (inHand) addLine();
     const { request, changed } = asked();
     onSave(request, changed, confirmNow);
@@ -453,15 +456,16 @@ function FormFields({
       prices={prices}
       wide={wide}
       locked={locked}
-      picking={picking}
+      cards={cards}
+      fields={productFields}
       productBox={productBox}
       productId={productId}
       productText={productText}
       onProduct={(id) => {
         setProductId(id);
-        // a product with something to choose opens its grid; any other goes on to the quantity, on a phone at a press
-        // alone: there the focus stays on the product's press, and no keyboard opens by itself
-        if (id !== '' && !picking.start(id) && !phone) focusSoon(quantityBox);
+        // a product with something to choose becomes a card, or opens the one it has; any other goes on to the
+        // quantity, on a phone at a press alone: there the focus stays on the product's press, and no keyboard opens
+        if (id !== '' && !cards.has(id) && !phone) focusSoon(quantityBox);
       }}
       onProductText={setProductText}
       onNewProduct={(typed) => open('product', typed)}
@@ -473,9 +477,7 @@ function FormFields({
       onQuantityLeave={leaveQuantity}
       quantityBad={badQuantity && boxLeft}
       addDisabled={productId === '' || badQuantity}
-      onAdd={() => {
-        if (!picked()) addLine();
-      }}
+      onAdd={addLine}
       inHand={inHand}
       empty={page.byMessage === true ? (noLines ? null : t('orders.needsGoods')) : undefined}
     />
@@ -539,7 +541,7 @@ function FormFields({
             ? t('orders.noProducts')
             : linesLine(t, priced.length, prices && total !== undefined ? money(total) : null)
         }
-        failed={badQuantity || badProduct}
+        failed={badQuantity || badProduct || cards.blocked}
       >
         {goodsPart}
       </SectionCard>
@@ -562,7 +564,8 @@ function FormFields({
     {
       key: 'goods',
       ready:
-        (noLines || lines.length > 0 || inHand) &&
+        (noLines || figured(lines).length > 0 || inHand) &&
+        !cards.blocked &&
         !badQuantity &&
         !badProduct &&
         byMessage.making === 0,
@@ -668,8 +671,9 @@ function FormFields({
           }
           first={notices?.first}
           start={start}
+          sum={unitSums(asked().request.lines, products, language)}
           onPreview={() => {
-            if (own.take() === null || (inHand && picked())) return;
+            if (own.take() === null) return;
             steps.openPreview();
           }}
         />
@@ -679,7 +683,6 @@ function FormFields({
           {phone ? submit : <ActionRow>{submit}</ActionRow>}
         </>
       )}
-      <PickingWindow picking={picking} picks={page.quantityPicks} locked={locked} />
       {adding?.kind === 'customer' && (
         <AddRecordDialog
           kind="customers"

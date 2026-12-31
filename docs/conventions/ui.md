@@ -582,9 +582,16 @@ the words the box shows.
 - **A password made for somebody is shown once,** in a window shut by its own buttons alone: copying is the main press, and
   leaving with it neither copied nor sent asks first.
 - **A form of lines** sets what adds on a sunken ground under its own title; the line in hand alone offers the company's ready
-  numbers. A product whose fields are picked on the order opens a grid of small boxes, a block a first choice; "Hủy" keeps the
-  product with a plain quantity, and the line says nothing was chosen. Where there is no price column a line's note stands under
-  its name, and with no unit column the unit goes with the figure.
+  numbers. Where there is no price column a line's note stands under its name, and with no unit column the unit goes with the
+  figure.
+- **A product whose fields are picked on the order is a card in the order as soon as it is chosen** (`PickCard`, 2026-12-31),
+  its table open: the first field across, the last down, a total a row (`PickTable`; a block a row where a box would be under
+  the press size). A figure typed is the line's as it is typed: no window, no "Thêm". With two products or more, the others
+  fold to their figures and "Sửa" as one opens; a card with a wrong figure stays open. "Thêm màu", "Thêm size" add a value the
+  product does not list, for this order alone, and its box takes the hand. "Bỏ mẫu này" takes the product off, with "Hoàn tác"
+  while the page stays. A card with no figure is not saved. The foot's "Tiếp" and the preview's "Lưu" say what the order
+  holds, a unit at a time. The correction of a confirmed order and the give open the same table in a window, whose "Hủy" drops
+  what was typed there.
 - **A correction that sends the order back** to its first step says so over the save, where the company ticked it.
 - **Edit** happens on the record's own page, in the same sections, on the page's own form (`ui/src/useRecordEdit.ts`). "Hủy"
   stands where "Sửa" was. Editing keeps what was typed across a change of width (rule 8).
@@ -944,7 +951,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | What the customer sent said in place of typed (`speakMessage`), off, and only where `orderByMessage` is on (2026-12-31) | the tick under Orders; on a phone a microphone at the end of the box, which opens the full screen of the driver's reason, line breaks kept and the words added to the box's own; the box still takes typing and a long-press paste; from 768, and off, no microphone | `ui/src/parts/SpokenInput.tsx`, `ui/src/parts/OrderMessageBoxes.tsx` |
 | A mark on a changed note (`changedMark`), off (2026-12-30) | the driver's "Vừa đổi" on their list and home, and on the note beside the day or the goods that changed | `ui/src/useChanged.ts` |
 | Ready quantities (`quantityPicks`), none saved                                                                                                       | the presses under the line in hand                                                                                                                                               | `ui/src/parts/QuantityBox.tsx`                                        |
-| A product's own field picked on the order (`pickedOnOrder`)                                                                                          | the grid of boxes and the line's picks, on the order, the note and the give                                                                                                      | `ui/src/parts/PickGrid.tsx`                                           |
+| A product's own field picked on the order (`pickedOnOrder`)                                                                                          | a card a product with its table of boxes in a new order's and a draft's form, the same table in a window on a correction and a give; the line's picks on the order and the note                                                      | `ui/src/parts/PickTable.tsx`                                           |
 | Changing a note's driver (`changeDriver`), off                                                                                                       | the driver's pencil and the day's press on a driver's card                                                                                                                       | `ui/src/pages/client/DeliveryPage.tsx`                                |
 | Paper slips (`deliverySlip`), off                                                                                                                    | "In phiếu" on a note and a driver's card                                                                                                                                         | `ui/src/parts/SlipPaper.tsx`                                          |
 | A customer follows their orders by a private link (`customerTracking`), off (2026-12-30) | "Gửi link theo dõi" on a customer's page for who may edit customers and see orders, its window, the phone on the customer's page `/track`; off, no press anywhere and no link opens | `ui/src/parts/TrackLinkDialog.tsx` |
