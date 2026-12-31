@@ -51,6 +51,7 @@ function Line({
 }) {
   const [address, setAddress] = useState(first);
   const [pin, setPin] = useState<Pin | undefined>(held);
+  const [row, setRow] = useState(0);
   return (
     <form
       onSubmit={(event) => {
@@ -60,6 +61,7 @@ function Line({
     >
       <input aria-label="address" value={address} onChange={(e) => setAddress(e.target.value)} />
       <PinPlace
+        key={row}
         on={on}
         address={address}
         pin={pin}
@@ -73,6 +75,9 @@ function Line({
       />
       <button type="button" onClick={() => setPin(undefined)}>
         undo
+      </button>
+      <button type="button" onClick={() => setRow(row + 1)}>
+        redraw
       </button>
     </form>
   );
@@ -308,7 +313,7 @@ describe('an address pinned on the map', () => {
   });
 
   /** A line with a pin and no address, its lookups answered when the test likes. */
-  const awaited = () => {
+  const awaited = (first = '', held?: Pin) => {
     const maps = mapOf(null);
     const answers: ((words: string) => Promise<void>)[] = [];
     const lookUp = vi.fn<NonNullable<PinOn['words']>>(() => {
@@ -317,7 +322,7 @@ describe('an address pinned on the map', () => {
       return promise;
     });
     const told = vi.fn<(pin: Pin | undefined) => void>();
-    const drawn = draw(<Line on={{ maps, words: lookUp }} told={told} first="" />);
+    const drawn = draw(<Line on={{ maps, words: lookUp }} told={told} first={first} held={held} />);
     const take = async (lat: number) => {
       await waitFor(() => expect(maps.draw).toHaveBeenCalled());
       await moveTo(maps, lat, 106);
@@ -352,13 +357,87 @@ describe('an address pinned on the map', () => {
     expect(addressBox().value).toBe('10.00000, 106.00000 cổng sau');
   });
 
-  it('takes no words for a place the pin has left', async () => {
-    const { choose, change, answers, lookUp } = awaited();
+  it('takes no words for a place the pin has left, and writes the box anew for the next', async () => {
+    const { choose, change, answers, told } = awaited();
     await choose(10);
     await change(11);
+    expect(addressBox().value).toBe('11.00000, 106.00000');
+    expect(told).toHaveBeenLastCalledWith({ lat: 11, lng: 106, address: '11.00000, 106.00000' });
+    await answers[0]('late');
+    expect(addressBox().value).toBe('11.00000, 106.00000');
+    await answers[1]('9 Ninh Kieu');
+    expect(addressBox().value).toBe('9 Ninh Kieu');
+  });
+
+  it('writes the map’s words it wrote anew too, for each other place', async () => {
+    const { choose, change, answers, told } = awaited();
+    await choose(10);
+    await answers[0]('12 Cai Rang');
+    await change(11);
+    expect(addressBox().value).toBe('11.00000, 106.00000');
+    expect(told).toHaveBeenLastCalledWith({ lat: 11, lng: 106, address: '11.00000, 106.00000' });
+    await answers[1]('9 Ninh Kieu');
+    await change(12);
+    expect(addressBox().value).toBe('12.00000, 106.00000');
+  });
+
+  it('changes nothing and asks no lookup when the same place is chosen again', async () => {
+    const { choose, change, answers, lookUp, told } = awaited();
+    await choose(10);
+    await answers[0]('12 Cai Rang');
+    await change(10);
+    expect(addressBox().value).toBe('12 Cai Rang');
+    expect(told).toHaveBeenLastCalledWith({ lat: 10, lng: 106, address: '12 Cai Rang' });
     expect(lookUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('never touches the text again once one letter was changed, though changed back', async () => {
+    const { choose, change, answers, lookUp } = awaited();
+    await choose(10);
+    await answers[0]('12 Cai Rang');
+    await user.type(addressBox(), ' ');
+    await user.type(addressBox(), '{Backspace}');
+    await change(11);
+    expect(addressBox().value).toBe('12 Cai Rang');
+    expect(lookUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes no words over numbers that were changed and changed back', async () => {
+    const { choose, answers } = awaited();
+    await choose(10);
+    await user.type(addressBox(), '1{Backspace}');
     await answers[0]('late');
     expect(addressBox().value).toBe('10.00000, 106.00000');
+  });
+
+  it('never takes text it did not write for its own, two numbers or not', async () => {
+    const held = { lat: 10, lng: 106, address: '10.00000, 106.00000' };
+    const { change, lookUp } = awaited(held.address, held);
+    await change(11);
+    expect(addressBox().value).toBe('10.00000, 106.00000');
+    expect(lookUp).not.toHaveBeenCalled();
+  });
+
+  it('leaves the text as the pin is removed, and writes it anew for the next place', async () => {
+    const { choose, answers } = awaited();
+    await choose(10);
+    await answers[0]('12 Cai Rang');
+    await user.click(screen.getByRole('button', { name: words.pin.change }));
+    await user.click(await screen.findByRole('button', { name: words.pin.remove }));
+    await shut();
+    expect(addressBox().value).toBe('12 Cai Rang');
+    await choose(11);
+    expect(addressBox().value).toBe('11.00000, 106.00000');
+  });
+
+  it('forgets what it wrote once the row is drawn anew', async () => {
+    const { choose, change, answers, lookUp } = awaited();
+    await choose(10);
+    await answers[0]('12 Cai Rang');
+    await user.click(screen.getByRole('button', { name: 'redraw' }));
+    await change(11);
+    expect(addressBox().value).toBe('12 Cai Rang');
+    expect(lookUp).toHaveBeenCalledTimes(1);
   });
 
   it('takes no words once the pin is taken back, the numbers left as typed words are', async () => {
