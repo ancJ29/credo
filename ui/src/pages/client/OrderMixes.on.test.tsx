@@ -133,19 +133,19 @@ async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
     expect(document.body.textContent).toContain('285.000');
   }
   if (phone) await next();
-  await user.click(await screen.findByRole('button', { name: 'Lưu' }));
-  await screen.findByRole('button', { name: 'Tạo phiếu giao' }, SLOW);
+  await user.click(await screen.findByRole('button', { name: words.orders.saveOrder }));
+  await screen.findByRole('button', { name: words.orders.confirm }, SLOW);
   return { id: create.mock.calls[0][0].id, drawn };
 }
 
 /** The page has read the order's delivery note, which decides what it may still offer: the press that moves the
  * note's day is drawn from the note. */
-const noteRead = () => screen.findByRole('button', { name: 'Đổi ngày giao' }, SLOW);
+const noteRead = () => screen.findByRole('button', { name: words.orders.moveDay }, SLOW);
 
 /** The confirmed order given to a driver by the page's own press. */
 async function pageGives(shop: Shop, id: string, width: Width) {
   const usePhoneWidth = width === 'phone';
-  await user.click(await screen.findByRole('button', { name: 'Tạo phiếu giao' }));
+  await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
   const window_ = within(await screen.findByRole('dialog'));
   if (usePhoneWidth) await pickRow(user, words.orders.driver, named(DRIVER.name));
   else
@@ -154,7 +154,7 @@ async function pageGives(shop: Shop, id: string, width: Width) {
       await window_.findByRole('combobox', { name: words.orders.driver }, SLOW),
       named(DRIVER.name),
     );
-  await user.click(window_.getByRole('button', { name: 'Tạo phiếu giao' }));
+  await user.click(window_.getByRole('button', { name: words.orders.confirm }));
   await waitFor(async () => expect((await theOrder(shop, id)).record.request).not.toBeNull(), SLOW);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), SLOW);
   await noteRead();
@@ -355,7 +355,7 @@ it('who sets off, with a carrier: the send by carrier is kept from whoever may n
   const carrier = { name: words.orders.outsideCarrier };
   const goOutside = async () => {
     shop.draw(`/orders/${id}`);
-    await user.click(await screen.findByRole('button', { name: 'Giao ngoài' }, SLOW));
+    await user.click(await screen.findByRole('button', { name: words.orders.outside }, SLOW));
     return within(await screen.findByRole('dialog'));
   };
   // the owner is asked by no list
@@ -382,7 +382,7 @@ it('a private link: its press stands on the customer’s page until turned off, 
     drawn.unmount();
     drawn = shop.draw(`/orders/${id}`);
     await correctItem();
-    await screen.findByRole('button', { name: 'Tạo phiếu giao' }, SLOW);
+    await screen.findByRole('button', { name: words.orders.confirm }, SLOW);
     const page = screen.getAllByRole('button').map((button) => button.textContent);
     drawn.unmount();
     drawn = shop.draw('/orders/new');
