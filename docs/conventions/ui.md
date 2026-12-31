@@ -593,10 +593,15 @@ the words the box shows.
 - **A new order's last step says what was typed and the step does not show** (2026-12-30): the customer, the order's day,
   the planned day where given, the urgent mark where on, and the products as the save sends them, with their pieces where
   all are of one unit.
-- **The pin's window says how sure the lookup is** (2026-12-28), and what it found stands in grey under the address, in the
-  map's own words. The house number found: "Kéo bản đồ để ghim đúng cửa.", "Xong" open. The street alone, or several doors
-  far apart: "Chỉ tìm thấy đường, chưa thấy số nhà. Kéo bản đồ đến đúng cửa.". Nothing: the map opens near the area written.
-  In the last two "Xong" waits until the map is moved. A Google Maps link that holds its place pins the address typed.
+- **A place is chosen on the map, and it wins over the address's words** (2026-12-31): "Ghim trên bản đồ" stands under an
+  address box, empty or not; taken beside an empty one, the address is written for it. The place stays over any change of the
+  words (a saved pin says so), an emptied address beside it holds the save, and no "+ Đường dẫn Google Maps" is offered beside it.
+- **The pin's window says how sure the lookup is** (2026-12-28), what it found standing in grey under its search box, which is
+  searched at Enter or its press alone. The house number found, or a pasted link or two numbers that hold their place: "Kéo
+  bản đồ để ghim đúng cửa.", "Dùng vị trí này" open. The street alone: "Chỉ tìm thấy đường, chưa thấy số nhà. Kéo bản đồ đến
+  đúng cửa.". Nothing: "Không tìm thấy địa chỉ này. Kéo bản đồ đến đúng nơi.". No address: "Kéo bản đồ đến đúng nơi.". In the
+  last three the press waits until the map is moved. A short link says that it holds no place. A Google Maps link pasted under
+  the address pins the address typed.
 - **A box of a list on a phone is pressed and opens a bottom sheet** headed by the box's label (`PickBox`, `PicksBox`,
   `RecordPicker`, drawn by `ui/src/parts/PickSheet.tsx`; 2026-12-28: "on mobile, I think it's more user-friendly to use
   drawer as selector"). The box looks as before, its ✕ emptying it without opening, and says its label and its value. The

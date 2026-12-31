@@ -1,15 +1,21 @@
 import { DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import type { Maps } from '../../page';
 
-// no map is drawn here: the pin's window stays waiting for one
-vi.mock('../../mapDraw', () => ({ draw: () => new Promise(() => {}) }));
+// no map is drawn here: the pin's window stays waiting for one, unless a test draws it
+const drawMap = vi.hoisted(() => vi.fn<Maps['draw']>());
+vi.mock('../../mapDraw', () => ({ draw: drawMap }));
+
+beforeEach(() => {
+  drawMap.mockImplementation(() => new Promise(() => {}));
+});
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -124,6 +130,45 @@ describe('a second address of a company that pins', () => {
     expect(api.addCustomer.mock.calls[0][0].extra['addresses']).toMatchObject([
       { address: DEPOT, mapUrl: LINK, lat: 10.5, lng: 106.5 },
     ]);
+  });
+
+  it('writes each address from the map, keeps the point over other words and waits while one is emptied', async () => {
+    drawMap.mockImplementation((_box, _at, _zoom, moved) => {
+      moved({ lat: 10.5, lng: 106.5 }, 16);
+      return Promise.resolve({ stop: () => {}, move: () => {} });
+    });
+    const { window, api } = await fromList(pins);
+    const main = () =>
+      window.getByRole<HTMLInputElement>('textbox', { name: words.lists.columns.address });
+    const second = () =>
+      window.getByRole<HTMLInputElement>('textbox', { name: words.places.address });
+    const pinLast = async () => {
+      await user.click(window.getAllByRole('button', { name: words.pin.press }).at(-1)!);
+      const done = await screen.findByRole<HTMLButtonElement>('button', { name: words.pin.done });
+      await waitFor(() => expect(done.disabled).toBe(false));
+      await user.click(done);
+    };
+    await user.type(box(window, words.lists.columns.name), 'Cô Ba');
+    await pinLast();
+    await waitFor(() => expect(main().value).not.toBe(''));
+    await user.click(window.getByRole('button', { name: words.places.add }));
+    await pinLast();
+    await waitFor(() => expect(second().value).not.toBe(''));
+
+    await user.clear(second());
+    await create(window);
+    expect(await window.findByText(words.pin.needsAddress)).toBeTruthy();
+    await user.type(second(), 'Bến mới');
+    await user.clear(main());
+    await create(window);
+    expect(await window.findByText(words.pin.needsAddress)).toBeTruthy();
+    expect(api.addCustomer).not.toHaveBeenCalled();
+    await user.type(main(), 'Kho mới');
+    await create(window);
+    await waitFor(() => expect(api.addCustomer).toHaveBeenCalled());
+    const { extra } = api.addCustomer.mock.calls[0][0];
+    expect(extra).toMatchObject({ address: 'Kho mới', lat: 10.5, lng: 106.5 });
+    expect(extra['addresses']).toMatchObject([{ address: 'Bến mới', lat: 10.5, lng: 106.5 }]);
   });
 
   it('is stored with no point once the pin is taken off', async () => {

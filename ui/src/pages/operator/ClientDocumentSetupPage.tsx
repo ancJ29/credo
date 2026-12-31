@@ -24,6 +24,7 @@ import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { QuantityPicksSettings } from '../../parts/QuantityPicksSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
 import { ShopPlaceSettings } from '../../parts/ShopPlaceSettings';
+import { lookUpPlace } from '../../placeWords';
 import { SlipSettings } from '../../parts/SlipSettings';
 import { SpeakSettings } from '../../parts/SpeakSettings';
 import { TrackingSettings } from '../../parts/TrackingSettings';
@@ -198,6 +199,7 @@ function ClientDocumentSetupForm({
         {kind === 'deliveries' && maps && (
           <ShopPlaceSettings
             maps={maps}
+            words={lookUpPlace}
             readKey={['client-shop-place', client.code]}
             {...settings}
           />

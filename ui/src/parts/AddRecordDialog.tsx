@@ -8,7 +8,7 @@ import {
   nameSchema,
   normalisePhone,
   type Pin,
-  pinnedAt,
+  pointOf,
   PRICE_MAX,
   phoneIsValid,
   phoneKept,
@@ -46,7 +46,7 @@ import { useMatches } from '../useMatches';
 import { useSave } from '../useSave';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { PinPlace } from './PinPlace';
-import { type PinOn, pinOn } from '../pin';
+import { pinAlone, type PinOn, pinOn } from '../pin';
 import { OwnFieldInput } from './ownFields';
 
 /** Every box of either kind's add, as the window holds them. */
@@ -107,7 +107,14 @@ type KindBoxes = {
   onSecond: Dispatch<SetStateAction<Second | null>>;
 };
 
-type Wrong = { name: boolean; phone?: boolean; map?: boolean; unit?: boolean; price?: boolean };
+type Wrong = {
+  name: boolean;
+  phone?: boolean;
+  map?: boolean;
+  pin?: boolean;
+  unit?: boolean;
+  price?: boolean;
+};
 
 /** What the window reads of a kind's boxes: which are wrong, the kind's own part of the `extra`, and the call that adds. */
 type Reading = {
@@ -206,7 +213,15 @@ function CustomerBoxes({
         label={t('lists.columns.address')}
         {...oneLineBox(form.address, (address) => change({ address }))}
       />
-      <PinPlace on={pinOn} address={form.address} pin={pin} onPin={onPin} onWindow={onPinWindow} />
+      <PinPlace
+        on={pinOn}
+        address={form.address}
+        pin={pin}
+        onPin={onPin}
+        onAddress={(address) => change({ address })}
+        tried={tried}
+        onWindow={onPinWindow}
+      />
       <MapBox
         value={form.mapUrl}
         onChange={(mapUrl) => change({ mapUrl })}
@@ -234,6 +249,8 @@ function CustomerBoxes({
               address={second.address}
               pin={second.pin}
               onPin={(next) => onSecond({ ...second, pin: next })}
+              onAddress={(address) => onSecond((was) => was && { ...was, address })}
+              tried={tried}
               onWindow={onPinWindow}
             />
             <MapBox
@@ -286,12 +303,13 @@ const KINDS: Record<
         name: !form.name.trim(),
         phone: form.phone !== '' && !phoneIsValid(form.phone),
         map: !mapUrlTyped(form.mapUrl) || linkAlone(form.address, form.mapUrl),
+        pin: pinAlone(form.address, pin),
       },
       extra: {
         phone: phoneKept(form.phone, '').trim() || undefined,
         address: form.address.trim() || undefined,
         mapUrl: (form.address.trim() && form.mapUrl.trim()) || undefined,
-        ...pinnedAt(pin, form.address),
+        ...(pin && pointOf(pin)),
         note: form.note.trim() || undefined,
       },
       add: (api, { id, code, extra }) =>
@@ -438,7 +456,9 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
     if (
       Object.values(reading.wrong).some(Boolean) ||
       (second !== null &&
-        (!mapUrlTyped(second.mapUrl) || linkAlone(second.address, second.mapUrl))) ||
+        (!mapUrlTyped(second.mapUrl) ||
+          linkAlone(second.address, second.mapUrl) ||
+          pinAlone(second.address, second.pin))) ||
       !codeValue.success ||
       refusedFields(i18n.language, fields, own).length > 0
     ) {
@@ -455,7 +475,7 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
           id: second.id,
           address,
           ...(mapUrl ? { mapUrl } : {}),
-          ...pinnedAt(second.pin, address),
+          ...(second.pin && pointOf(second.pin)),
         },
       ];
       if (second.usual) extra['usualPlace'] = second.id;

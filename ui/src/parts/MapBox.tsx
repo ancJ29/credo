@@ -17,7 +17,7 @@ type Pins = {
   onPin: (pin: Pin | undefined) => void;
 };
 
-/** The box a place's Google Maps link is pasted in, behind a small button with a plus and the box's name until a link is there or the button is pressed (the focus then goes to the box): empty is none, a link that is not Google Maps' is refused under the box once a save was tried, and so is a link typed beside no address (`alone`, `linkAlone`), which would not be kept. A link typed now that holds its place (`pointInLink`) pins the address typed, or the one typed after it, where the company pins (`pins`); two numbers copied off a map become the link to them. */
+/** The box a place's Google Maps link is pasted in, behind a small button with a plus and the box's name until a link is there or the button is pressed (the focus then goes to the box): empty is none, a link that is not Google Maps' is refused under the box once a save was tried, and so is a link typed beside no address (`alone`, `linkAlone`), which would not be kept. A link typed now that holds its place (`pointInLink`) pins the address typed, or the one typed after it, once, where the company pins (`pins`); two numbers copied off a map become the link to them. Where a place is pinned and no link is there, no button is drawn. */
 export function MapBox({
   value,
   onChange,
@@ -43,16 +43,28 @@ export function MapBox({
   const [written, setWritten] = useState(false);
   /** The point this box last pinned. */
   const put = useRef<Point>(undefined);
+  /** The link last taken: the address changing after it moves no pin. */
+  const taken = useRef<string>(undefined);
+  /** A link typed beside no address yet, with the pin as it stood then. */
+  const waiting = useRef<{ link: string; pin: Pin | undefined }>(undefined);
   // after the draw, never in the box's own change: a form that holds both in one object would lose one of them
   const follow = useEffectEvent(() => {
     if (!written || !pins?.on) return;
     const point = pointInLink(value);
     const address = pins.address.trim();
     if (point) {
+      if (taken.current === value) return;
+      if (waiting.current?.link !== value) waiting.current = { link: value, pin: pins.pin };
       if (address === '') return;
+      taken.current = value;
+      // a place chosen on the map since the link was typed stands
+      if (waiting.current.pin !== pins.pin) return;
       put.current = point;
       pins.onPin({ ...point, address });
-    } else if (put.current) {
+      return;
+    }
+    taken.current = undefined;
+    if (put.current) {
       // the link this pin came from is gone, and the pin with it, unless it was moved since
       if (pins.pin?.lat === put.current.lat && pins.pin.lng === put.current.lng)
         pins.onPin(undefined);
@@ -64,7 +76,9 @@ export function MapBox({
     setWritten(true);
     onChange(next);
   };
-  if (shown === undefined && !pressed && value === '')
+  if (shown === undefined && !pressed && value === '') {
+    // a place pinned wins over any link, so none is offered beside it
+    if (pins?.on && pins.pin) return null;
     return (
       <ActionButton
         meaning="quiet"
@@ -77,6 +91,7 @@ export function MapBox({
         {t('places.addLink')}
       </ActionButton>
     );
+  }
   return (
     <TextInput
       ref={box}

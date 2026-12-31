@@ -132,6 +132,7 @@ export const DeliverySettings = (page: PageProps) => (
       {page.maps && (
         <ShopPlaceSettings
           maps={page.maps}
+          words={page.placeWords}
           // a key of its own: a save of another section must not draw this form anew
           readKey={['shop-place-doc']}
           {...ownSettings(page)}

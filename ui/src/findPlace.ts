@@ -1,7 +1,8 @@
 /**
  * The point of a written address: OpenStreetMap's public lookup (Nominatim), from the person's own browser. Its usage
  * policy (https://operations.osmfoundation.org/policies/nominatim/) is read before this lookup is changed, and met so:
- * by a person's own press alone and never while typing, at most three calls a press (the street and today's province;
+ * by a person's own press alone (the pin's window opened on a typed address, then Enter or the search's press) and
+ * never while typing or moving the map, at most three calls a press (the street and today's province;
  * the ward or district as written, where the address names one; then the whole address), stopping at the first sure
  * answer, and a door is sure only near that ward or district where the map knows it; the address alone is
  * sent, from its street on, never a name or a phone (`addressAsked.ts`); one call a second, one at a time and an answer

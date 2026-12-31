@@ -3,7 +3,7 @@ import {
   customerPlaces,
   type CustomField,
   phoneShown,
-  pinnedAt,
+  pointOf,
   usualPlaceOf,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
@@ -12,7 +12,6 @@ import { FieldLabel } from '../components/atoms/FieldLabel';
 import { RecordFacts } from '../components/organisms/RecordFacts';
 import { TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
-import { pinOf } from '../pin';
 import { AddressLine, heldGroups, useAddressFact, useOwnGroup } from './RecordCells';
 
 /** A customer read from 768, in one card: the phone, the address with its map, the note, the other delivery addresses
@@ -71,7 +70,7 @@ export function CustomerFacts({
                           extra={{
                             address: place.address,
                             mapUrl: place.mapUrl ?? '',
-                            ...pinnedAt(pinOf(place), place.address),
+                            ...pointOf(place),
                           }}
                         />
                         {place.id === usual && <Text {...TYPE.caption}>{t('places.usual')}</Text>}

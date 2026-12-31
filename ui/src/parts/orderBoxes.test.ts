@@ -228,6 +228,16 @@ describe('the boxes that are not as their neighbours', () => {
     expect(boxesEmpty({ ...BLANK, deliverOn: '2026-12-31' }, '2026-12-31')).toBe(true);
   });
 
+  it('takes another place chosen for the same words as another customer typed', () => {
+    const at = (lat: number) => ({
+      walkInOn: true,
+      customerId: '',
+      buyer: { ...BLANK.buyer, address: 'Chợ cũ', pin: { lat, lng: 106.7, address: 'x' } },
+    });
+    expect(sameCustomer(at(10.7), at(10.7))).toBe(true);
+    expect(sameCustomer(at(10.7), at(10.8))).toBe(false);
+  });
+
   it('takes a pin alone for nothing typed', () => {
     const pin = { lat: 10.7, lng: 106.7, address: '' };
     expect(boxesEmpty({ ...BLANK, buyer: { ...BLANK.buyer, pin } }, '')).toBe(true);

@@ -8,6 +8,7 @@ type StandIn = {
   loaded: () => void;
   removed: boolean;
   easedTo: unknown;
+  jumpedTo: unknown;
 };
 
 const made = vi.hoisted(() => [] as unknown[]);
@@ -36,6 +37,10 @@ vi.mock('maplibre-gl', () => ({
     }
     remove() {
       this.removed = true;
+    }
+    jumpedTo: unknown;
+    jumpTo(to: unknown) {
+      this.jumpedTo = to;
     }
     easeTo({ center }: { center: unknown }) {
       this.easedTo = center;
@@ -66,7 +71,7 @@ describe('the map', () => {
     vi.useRealTimers();
   });
 
-  it('opens at the point, brings a tapped spot to the middle, says the middle after a move and is taken down', async () => {
+  it('opens at the point, brings a tapped spot to the middle, moves where it is told, says the middle after a move and is taken down', async () => {
     const { drawn, moved, map } = await opened();
     expect(map.asked).toMatchObject({ center: [106, 10], zoom: 15 });
     map.loaded();
@@ -79,6 +84,8 @@ describe('the map', () => {
     // loaded in time: the late end never comes
     vi.advanceTimersByTime(60_000);
     expect(map.removed).toBe(false);
+    view.move({ lat: 13, lng: 109 }, 16);
+    expect(map.jumpedTo).toEqual({ center: [109, 13], zoom: 16 });
     view.stop();
     expect(map.removed).toBe(true);
   });

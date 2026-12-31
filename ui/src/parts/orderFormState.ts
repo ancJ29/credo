@@ -19,7 +19,6 @@ import {
   picksOf,
   type CustomField,
   type Pin,
-  pinnedAt,
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
@@ -27,7 +26,7 @@ import { shownDay } from '../day';
 import { textIn } from '../listSheet';
 import { quantityOf, type TypedQuantity } from '../number';
 import type { Moved } from '../orderFollow';
-import { pinOf } from '../pin';
+import { pinOf, savedPoint } from '../pin';
 import { sameCustomer, sameWords } from './orderBoxes';
 import type { useTypedEdit } from './useTypedOrder';
 
@@ -276,6 +275,8 @@ export function saveOf(
     copyFrom: string | undefined;
     urgent: boolean;
     repriced: boolean;
+    /** Whether the company pins (`pinOn`): the buyer's pin then stands whatever the address says. */
+    pins?: boolean;
   },
 ): { request: SaveOrderRequest & { copiedFrom?: string; urgent?: true }; changed: string[] } {
   const { doc, madeDay } = context;
@@ -292,7 +293,7 @@ export function saveOf(
               ...(buyer.address.trim() && buyer.mapUrl.trim()
                 ? { mapUrl: buyer.mapUrl.trim() }
                 : {}),
-              ...(buyer.address.trim() ? pinnedAt(buyer.pin, buyer.address) : {}),
+              ...(buyer.address.trim() ? savedPoint(context.pins, buyer.pin, buyer.address) : {}),
             },
           }
         : { customerId: boxes.customerId }),

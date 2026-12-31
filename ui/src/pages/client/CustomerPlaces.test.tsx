@@ -2,15 +2,21 @@ import { DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { ADDRESS_MAX, ADDRESSES_MAX, type CustomerDoc } from '@credo/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { docIn } from '../../../tests/lists';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import type { Maps } from '../../page';
 
-// no map is drawn here: the pin's window stays waiting for one
-vi.mock('../../mapDraw', () => ({ draw: () => new Promise(() => {}) }));
+// no map is drawn here: the pin's window stays waiting for one, unless a test draws it
+const drawMap = vi.hoisted(() => vi.fn<Maps['draw']>());
+vi.mock('../../mapDraw', () => ({ draw: drawMap }));
+
+beforeEach(() => {
+  drawMap.mockImplementation(() => new Promise(() => {}));
+});
 
 const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
@@ -299,6 +305,114 @@ describe('another address of a company that pins', () => {
     await vi.waitFor(() => expect(drawn.api.saveCustomer).toHaveBeenCalledTimes(2));
     const [kept] = drawn.api.saveCustomer.mock.calls[1][1].extra['addresses'] as object[];
     expect(kept).not.toHaveProperty('lat');
+  });
+});
+
+describe('a saved customer whose address changes beside its pin', () => {
+  const POINT = { lat: 10.5, lng: 106.5 };
+  const pinned = (spied: Spied, original: Api, pins = true) => {
+    withExtra((extra) => ({
+      ...extra,
+      address: '1 Main St',
+      ...POINT,
+      addresses: [{ id: SIDE_ID, address: '2 Side St', ...POINT }],
+    }))(spied, original);
+    spied.getConfig.mockImplementation(async () => {
+      const read = await original.getConfig();
+      const shopPlace = { address: 'Shop', lat: 10, lng: 106 };
+      return { ...read, config: { ...read.config, ...(pins ? { shopPlace } : {}) } };
+    });
+  };
+  const main = () => screen.getByRole('textbox', { name: words.lists.columns.address });
+  const side = () => screen.getByRole('textbox', { name: words.places.address });
+  const openedToEdit = async (pins = true) => {
+    const drawn = openApp(`/customers/${one.id}`, {
+      override: (spied, original) => pinned(spied, original, pins),
+    });
+    await heading();
+    await edit();
+    return drawn;
+  };
+
+  it('says the pin stays and saves both points over the new words', async () => {
+    const { api } = await openedToEdit();
+    await screen.findAllByRole('button', { name: words.pin.change });
+    expect(screen.queryByText(words.pin.moved)).toBeNull();
+    await user.type(main(), ' B');
+    await user.type(side(), ' B');
+    expect(screen.getAllByText(words.pin.moved)).toHaveLength(2);
+    await user.click(saveBar());
+    await vi.waitFor(() => expect(api.saveCustomer).toHaveBeenCalledOnce());
+    expect(api.saveCustomer.mock.calls[0][1].extra).toMatchObject({
+      address: '1 Main St B',
+      ...POINT,
+      addresses: [{ id: SIDE_ID, address: '2 Side St B', ...POINT }],
+    });
+  });
+
+  it('holds the save while either address is emptied beside its pin', async () => {
+    const { api } = await openedToEdit();
+    await screen.findAllByRole('button', { name: words.pin.change });
+    await user.clear(main());
+    await user.click(saveBar());
+    expect(await screen.findByText(words.pin.needsAddress)).toBeTruthy();
+    await user.type(main(), 'x');
+    await user.clear(side());
+    await user.click(saveBar());
+    expect(await screen.findByText(words.pin.needsAddress)).toBeTruthy();
+    expect(api.saveCustomer).not.toHaveBeenCalled();
+    // the address removed whole takes its pin with it
+    await user.click(screen.getByRole('button', { name: words.places.remove }));
+    await user.click(saveBar());
+    await vi.waitFor(() => expect(api.saveCustomer).toHaveBeenCalledOnce());
+    expect(api.saveCustomer.mock.calls[0][1].extra).not.toHaveProperty('addresses');
+  });
+
+  it('reads each pinned address on a phone with the way to its point', async () => {
+    atWidth('phone');
+    openApp(`/customers/${one.id}`, { override: (spied, original) => pinned(spied, original) });
+    await heading();
+    await user.click(screen.getByRole('button', { name: words.lists.columns.address }));
+    const links = await screen.findAllByRole('link', { name: words.places.view });
+    expect(links.map((link) => link.getAttribute('href')).join()).toContain('10.5');
+    atWidth('wide');
+  });
+
+  it('writes a new other address from the map', async () => {
+    drawMap.mockImplementation((_box, _at, _zoom, moved) => {
+      moved({ lat: 10.6, lng: 106.6 }, 16);
+      return Promise.resolve({ stop: () => {}, move: () => {} });
+    });
+    const { api } = await openedToEdit();
+    await user.click(screen.getByRole('button', { name: words.places.add }));
+    await user.click(screen.getByRole('button', { name: words.pin.press }));
+    const done = await screen.findByRole<HTMLButtonElement>('button', { name: words.pin.done });
+    await vi.waitFor(() => expect(done.disabled).toBe(false));
+    await user.click(done);
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const added = () =>
+      screen.getAllByRole<HTMLInputElement>('textbox', { name: words.places.address }).at(-1)!;
+    await vi.waitFor(() => expect(added().value).not.toBe(''));
+    const written = added().value;
+    await user.click(saveBar());
+    await vi.waitFor(() => expect(api.saveCustomer).toHaveBeenCalledOnce());
+    expect((api.saveCustomer.mock.calls[0][1].extra['addresses'] as object[])[1]).toMatchObject({
+      address: written,
+      lat: 10.6,
+      lng: 106.6,
+    });
+  });
+
+  it('where the company pins nothing, a changed address drops its point as it did', async () => {
+    const { api } = await openedToEdit(false);
+    await user.type(main(), ' B');
+    await user.type(side(), ' B');
+    expect(screen.queryByText(words.pin.moved)).toBeNull();
+    await user.click(saveBar());
+    await vi.waitFor(() => expect(api.saveCustomer).toHaveBeenCalledOnce());
+    const { extra } = api.saveCustomer.mock.calls[0][1];
+    expect(extra).not.toHaveProperty('lat');
+    expect((extra['addresses'] as object[])[0]).not.toHaveProperty('lat');
   });
 });
 

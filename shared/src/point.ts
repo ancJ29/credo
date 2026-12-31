@@ -36,6 +36,7 @@ export const pointOf = (held: { lat?: unknown; lng?: unknown }): Point | undefin
 export type Pin = Point & { address: string };
 
 /** The point of a form's pin for the address now typed: only while that is the place it was confirmed for, else none.
- * Every form stores through it, so a changed address drops its point and the old text typed back finds it again. */
+ * A form of a company that pins nothing stores through it, so a changed address drops its point (`savedPoint`, the app's
+ * `pin.ts`); where the company pins, the place chosen stands whatever the address says. */
 export const pinnedAt = (pin: Pin | undefined, address: string): Point | undefined =>
   pin && samePlace(pin, { address }) ? pointOf(pin) : undefined;

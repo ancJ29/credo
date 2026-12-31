@@ -12,7 +12,7 @@ import {
   phoneShown,
   nameSchema,
   type Pin,
-  pinnedAt,
+  pointOf,
   usualPlaceOf,
 } from '@credo/shared';
 import { Stack, Text, Textarea, TextInput } from '@mantine/core';
@@ -23,7 +23,7 @@ import { newId } from '../ids';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { ownMapOf } from './OrderParts';
 import { PinPlace } from './PinPlace';
-import { type PinOn, pinOf } from '../pin';
+import { pinAlone, type PinOn, pinOf, savedPoint } from '../pin';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneText } from '../components/molecules/PhoneText';
@@ -131,6 +131,10 @@ export function CustomerForm({
   const urlAlone = linkAlone(address, mapUrl, textIn(customer.extra['mapUrl']));
   const placeAlone = (place: Book[number]) =>
     linkAlone(place.address, place.mapUrl, firstBook.find(({ id }) => id === place.id)?.mapUrl);
+  // A place chosen beside no address holds the save too.
+  const pinLeft = pinOn !== undefined && pinAlone(address, pin);
+  const placeLeft = (place: Book[number]) =>
+    pinOn !== undefined && pinAlone(place.address, place.pin);
   // A value refused after a try is said at its field until it fits.
   // The rule lives in the shared schema, the BFF's authority too: empty or over its limit.
   const nameValue = nameSchema.safeParse(name);
@@ -143,8 +147,8 @@ export function CustomerForm({
       [
         address !== first[2] ||
           mapUrl !== textIn(customer.extra['mapUrl']) ||
-          JSON.stringify(pinnedAt(pin, address)) !==
-            JSON.stringify(pinnedAt(pinOf(customer.extra), first[2])),
+          JSON.stringify(savedPoint(pinOn, pin, address)) !==
+            JSON.stringify(savedPoint(pinOn, pinOf(customer.extra), first[2])),
         t('lists.columns.address'),
       ],
       [
@@ -170,8 +174,9 @@ export function CustomerForm({
       !codeBox.valid ||
       (phone !== '' && !phoneIsValid(phone)) ||
       !mapUrlTyped(mapUrl) ||
-      book.some((place) => !mapUrlTyped(place.mapUrl) || placeAlone(place)) ||
+      book.some((place) => !mapUrlTyped(place.mapUrl) || placeAlone(place) || placeLeft(place)) ||
       urlAlone ||
+      pinLeft ||
       refusedFields(i18n.language, fields, own, firstOwn).length > 0
     ) {
       return;
@@ -183,8 +188,8 @@ export function CustomerForm({
       address: address.trim() || undefined,
       // A link beside no address is dropped: a link is never kept beside another address.
       mapUrl: (address.trim() && mapUrl.trim()) || undefined,
-      lat: pinnedAt(pin, address)?.lat,
-      lng: pinnedAt(pin, address)?.lng,
+      lat: savedPoint(pinOn, pin, address)?.lat,
+      lng: savedPoint(pinOn, pin, address)?.lng,
       note: note.trim() || undefined,
       ...ownStored(i18n.language, fields, own, { was: firstOwn, extra: customer.extra }),
     });
@@ -195,7 +200,7 @@ export function CustomerForm({
               id,
               address: text.trim(),
               ...(url.trim() ? { mapUrl: url.trim() } : {}),
-              ...pinnedAt(held, text),
+              ...savedPoint(pinOn, held, text),
             },
           ]
         : [],
@@ -214,7 +219,7 @@ export function CustomerForm({
 
   /** The way to the map of an address as it is read, where it has a point or a link. */
   const linkTo = (address: string, mapUrl: string, pin: Pin | undefined) => {
-    const href = ownMapOf({ address, mapUrl, ...pinnedAt(pin, address) });
+    const href = ownMapOf({ address, mapUrl, ...(pin && pointOf(pin)) });
     return href !== '' && <MapLink url={href} />;
   };
 
@@ -294,7 +299,8 @@ export function CustomerForm({
         tried &&
         (!mapUrlTyped(mapUrl) ||
           urlAlone ||
-          book.some((place) => !mapUrlTyped(place.mapUrl) || placeAlone(place)))
+          pinLeft ||
+          book.some((place) => !mapUrlTyped(place.mapUrl) || placeAlone(place) || placeLeft(place)))
       }
       icon={<IconMapPin size={ICON_SIZES.inline} />}
       title={t('lists.customers.address')}
@@ -307,7 +313,15 @@ export function CustomerForm({
             maxLength={ADDRESS_MAX}
             {...oneLineBox(address, setAddress)}
           />
-          <PinPlace on={pinOn} address={address} pin={pin} onPin={setPin} />
+          <PinPlace
+            on={pinOn}
+            address={address}
+            pin={pin}
+            onPin={setPin}
+            onAddress={setAddress}
+            saved={pinOf(customer.extra)}
+            tried={tried}
+          />
           <MapBox
             value={mapUrl}
             onChange={setMapUrl}
@@ -327,6 +341,9 @@ export function CustomerForm({
                 address={place.address}
                 pin={place.pin}
                 onPin={(next) => changeBook(place.id, { pin: next })}
+                onAddress={(address) => changeBook(place.id, { address })}
+                saved={firstBook.find(({ id }) => id === place.id)?.pin}
+                tried={tried}
               />
               <MapBox
                 value={place.mapUrl}

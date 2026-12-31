@@ -1,4 +1,4 @@
-import { pickCellsSchema, pinnedAt, pointOf, sameValue } from '@credo/shared';
+import { pickCellsSchema, pointOf, sameValue } from '@credo/shared';
 import type { OwnTexts } from '../ownTexts';
 import type { TypedBoxes } from '../typedOrders';
 import type { FormBoxes } from './orderFormState';
@@ -41,7 +41,7 @@ const BOXES: { [Key in keyof Required<TypedBoxes>]: Box<TypedBoxes[Key]> } = {
   customerId: { empty: (id) => id === '', corrected: unmoved, reads: isString },
   walkInOn: { empty: (on) => !on, corrected: unmoved, reads: (one) => typeof one === 'boolean' },
   buyer: {
-    // the pin alone is not typed work: it is the address's
+    // the pin alone is not typed work: its address is written with it
     empty: (buyer) => BUYER_TEXTS.every((key) => buyer[key] === ''),
     corrected: unmoved,
     reads: (one) => areStrings(one, BUYER_TEXTS) && isPin((one as Record<string, unknown>)['pin']),
@@ -145,7 +145,7 @@ const customerValue = ({ walkInOn, customerId, buyer }: CustomerBoxes, text: typ
         buyer.phone,
         text(buyer.address),
         text(buyer.mapUrl),
-        pinnedAt(buyer.pin, buyer.address) ?? null,
+        (buyer.pin && pointOf(buyer.pin)) ?? null,
       ]
     : [false, customerId];
 

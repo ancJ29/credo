@@ -105,7 +105,8 @@ describe('the pin a link gives', () => {
     await user.paste(LINK);
     expect(pinned()).toBe('');
     await user.type(screen.getByRole('textbox', { name: 'address' }), '1 Main');
-    expect(pinned()).toBe('10.8668,106.6798 1 Main');
+    // taken once, as the address begins: what is typed after moves no pin
+    expect(pinned()).toBe('10.8668,106.6798 1');
     await user.clear(box);
     await vi.waitFor(() => expect(pinned()).toBe(''));
   });
@@ -119,6 +120,23 @@ describe('the pin a link gives', () => {
     await user.click(screen.getByRole('button', { name: 'move' }));
     await user.clear(box);
     expect(pinned()).toBe('1,2 A');
+  });
+
+  it('moves no place chosen on the map after it', async () => {
+    draw(<Pinning />);
+    const box = await link();
+    await user.click(box);
+    await user.paste(LINK);
+    // the map's window puts the pin while the address is still empty
+    await user.click(screen.getByRole('button', { name: 'move' }));
+    await user.type(screen.getByRole('textbox', { name: 'address' }), 'A');
+    expect(pinned()).toBe('1,2 ');
+  });
+
+  it('is not offered beside a place already pinned', async () => {
+    draw(<Pinning />);
+    await user.click(screen.getByRole('button', { name: 'move' }));
+    expect(screen.queryByRole('button', { name: words.places.addLink })).toBeNull();
   });
 
   it('is made of two numbers pasted, or typed and left', async () => {

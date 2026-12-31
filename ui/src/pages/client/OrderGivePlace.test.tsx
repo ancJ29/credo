@@ -161,6 +161,23 @@ describe('the give window’s address on the map', () => {
   });
 });
 
+describe('a place pinned beside the give’s typed address', () => {
+  it('goes with the give over other words, and holds it while the words are emptied', async () => {
+    const { drawn, dialog } = await opened(withShop(knowing('', [])));
+    const box = await dialog.findByRole('textbox', { name: words.orders.placeText });
+    await user.type(box, THIRD);
+    await user.click(await dialog.findByRole('button', { name: words.pin.press }));
+    await user.click(await screen.findByRole('button', { name: 'pin-done' }));
+    await user.clear(box);
+    expect(dialog.getByText(words.pin.needsAddress)).toBeTruthy();
+    expect(give()).toHaveProperty('disabled', true);
+    await user.type(box, SECOND);
+    await user.click(give());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(placeOf(drawn)).toEqual({ address: SECOND, lat: 10.5, lng: 106.5 });
+  });
+});
+
 describe('the give window’s address', () => {
   it('offers the addresses the customer has saved to whoever may give, without the right to see customers', async () => {
     office.permissions = { ...rights, 'customers.canView': false };
