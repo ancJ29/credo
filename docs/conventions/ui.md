@@ -258,7 +258,9 @@ the loading and failed states, and on a phone's record page draws the dock. A sc
 From the top, at every width:
 
 1. **The title row** (`ui/src/components/organisms/ListTitleRow.tsx`, inside `PageShell`'s `head` on a phone). The title, then the
-   acts. A phone has only the brand-coloured "+" (`AddAct`), never a filled button. A wider screen has the add button with its
+   add (`AddAct`): on a list a filled press with a short word ("Tạo đơn" on the orders, "Thêm" elsewhere; 2026-12-31), its
+   spoken name the whole one; an add with no short word keeps the brand-coloured "+". The row stays under the app bar while the
+   list scrolls, and the search row stays under it. A wider screen has the add button with its
    words ("Thêm khách hàng"), a computer adds "Nhập từ Excel" where the list imports. A refresh icon is the age (the lone icon is kept, 2026-12-17): **the words of
    the age show only once the copy is a minute old at every width** (2026-12-17); a phone refreshes by a pull from the top
    (`PullMark`) and has no refresh icon; the pull is off while a record is edited, and a drag that starts inside a window never pulls. A bar-tab list's title is the list's title style; a record's name is one level down.
@@ -288,8 +290,13 @@ grey line, an optional `Tag`, and "⋯" only where its menu holds two acts or mo
 - **A missing value** is a placeholder (`Placeholder`, italic, muted), never a gap.
 - **A tablet's row** keeps the first quick act, the others joining the top of its menu; a computer's table draws every quick act as an
   icon.
-- **An order's row on a phone and a tablet** shows the payment words only where they ask for an act: delivered and not fully paid
-  (decided 2026-12-23), so the customer's name stays whole.
+- **An order's row on a phone and a tablet** (`ui/src/parts/OrderPhoneList.tsx`) has the customer's name, whole, with the
+  status badge on its first line; the marks on their own line under them, only where there is one; then the code and the
+  driver, the total and the payment words at that line's end and wrapping under it. The payment words are shown only where
+  they ask for an act: delivered and not fully paid (decided 2026-12-23). Where the company turned on `rowGoods`, the row
+  also says the pieces a unit after the code, the first two products and how many more ("Không nhập sản phẩm" for none), the
+  delivery day until the order is finished, and why the last delivery note was cancelled, in the order page's own words; a
+  computer's table then has a column "Sản phẩm" (2026-12-31).
 - **A row's menu** is a popover from 768 and a sheet on a phone (a name over its acts, the dangerous one red, a grab handle, a pull
   down closes). A phone's left swipe holds the quick acts. A press on the row opens the record's page on a phone.
 - **What a column shows is each person's choice** ("Cột"), the company's setting being where each person starts (2026-12-15); a
@@ -316,7 +323,7 @@ written by one helper (`ui/src/addressState.ts`), its defaults left out, ids and
 from a record returns the list as it was left, and a copied link shows the same list. Filters are kept for four hours per
 company and person and dropped at sign-out.
 
-**Ready when seen at:** 1280 (a table, quick acts as icons), 768 (rows in a frame, the bar fits one line), 390 (plain rows, "+" at the
+**Ready when seen at:** 1280 (a table, quick acts as icons), 768 (rows in a frame, the bar fits one line), 390 (plain rows, the add at the
 title row's end, the search under it, the bar's "Khác" lit where the list came from "Khác"; the first record within a thumb's reach of the app bar and no row's name cut).
 
 ### 4.2 The filter bar
@@ -342,7 +349,8 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
   active side. A chosen chip rings its department's dot in white.
 - **The drawer's choices are true of its draft:** where the days are changed and not yet applied, its customers and drivers are
   not those of the old days.
-- **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are not drawn while a drawer filter other than the status is set; a search
+- **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are plain words with their counts, the chosen in
+  the brand's text with a line under its own width, scrolling sideways, each 44 px tall (2026-12-31). They are not drawn while a drawer filter other than the status is set; a search
   alone keeps them (2026-12-22): one way of narrowing shows at a time.
 - **From 768 every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in
   the Vietnamese order.** "Tất cả …" is a value in the text colour, never grey placeholder (`CountSelect`). A date range is
@@ -927,6 +935,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | Languages and the default one                                                                                                                        | the language row, every dictionary key, number and day formats                                                                                                                   | `ui/src/useClientBoot.ts`                                             |
 | Prices required or optional (`prices`)                                                                                                               | whether a price box is required, the first-choice ask; money shows where a price is typed and a sum only where every line is known; the person's right still decides who sees it | `ui/src/parts/PricesAsk.tsx`, `ui/src/sees.ts`                        |
 | Stock on or off (`stock`)                                                                                                                            | the product tick, the stock column, a product's figures, an order line's goods                                                                                                   | `ui/src/parts/ProductStock.tsx`, `ui/src/parts/KindSheet.tsx`         |
+| The orders' rows say the goods (`rowGoods`) | a phone's and a tablet's order row adds the pieces, the products, the delivery day and why a note was cancelled; a computer's table adds "Sản phẩm" | `ui/src/orderGoods.ts` |
 | Reconciling on or off (`reconcile`)                                                                                                                  | the close of a driver's day and the closed days                                                                                                                                  | `ui/src/pages/client/DriverDayPage.tsx`                               |
 | The company's reasons (`failReasons`, `cancelReasons`; none saved: credo's three; a saved line that is credo's own is read in the reader's language) | the choices under the driver's "Không giao được" and in the office's cancel of a note and of an order, each ending in "Lý do khác"                                               | `deliveryReasons` and `orderReasons` in `ui/src/parts/OrderParts.tsx` |
 | Which settings groups the company is shown (`shared/src/settings-shown.ts`)                                                                          | the landing's rows and each group's page                                                                                                                                         | `ui/src/companySections.ts`, `ui/src/settingsGroups.ts`               |

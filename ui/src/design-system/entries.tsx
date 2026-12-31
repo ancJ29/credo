@@ -3464,7 +3464,7 @@ export const ENTRIES: Entry[] = [
     name: 'SearchRow',
     kind: 'Fields',
     description:
-      'A phone list’s search row, under its title row: the list’s search box (`children`) taking the row’s width and, given `end`, what stands at its end (the filter button), both `PRESS` tall. The row sticks under the app bar while the list scrolls, on the page’s own ground, and keeps the room round it that every phone list shares: the space of a phone list’s own, `SPACING.xs` from the title row and a step more to the first row. It draws no box of its own: the screen gives it the one `SearchBox` it draws.',
+      'A phone list’s search row, under its title row: the list’s search box (`children`) taking the row’s width and, given `end`, what stands at its end (the filter button), both `PRESS` tall. The row sticks under the app bar, and under a list’s title row, while the list scrolls, on the page’s own ground, and keeps the room round it that every phone list shares: the space of a phone list’s own, `SPACING.xs` from the title row and a step more to the first row. It draws no box of its own: the screen gives it the one `SearchBox` it draws.',
     props: 'children?: ReactNode · end?: ReactNode',
     useWhen: [
       'A phone list with records: its search box in a row under the title row, always shown, on the customers, the products, the orders and the staff.',
@@ -3530,9 +3530,9 @@ export const ENTRIES: Entry[] = [
     name: 'TitleRow',
     kind: 'Navigation',
     description:
-      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length; beside a title it takes at most half the row, with none the room the acts leave, and a long name breaks inside its place), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end (drawn after the way back and before the title, so a reader of the screen meets them in the order the eye does), the last of them its main act in the brand’s colour. A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
+      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length; beside a title it takes at most half the row, with none the room the acts leave, and a long name breaks inside its place), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end (drawn after the way back and before the title, so a reader of the screen meets them in the order the eye does), the last of them its main act in the brand’s colour. A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge; given `flush` (a filled press with its word at the end), they stop at the page’s own edge.',
     props:
-      "title?: string · level?: 'list' | 'page' · whole?: string · back?: TitleBack · acts?: ReactNode",
+      "title?: string · level?: 'list' | 'page' · whole?: string · back?: TitleBack · acts?: ReactNode · flush?: boolean",
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
       'A page on a tablet or a PC: that is PageHeader’s.',
@@ -3595,7 +3595,7 @@ export const ENTRIES: Entry[] = [
     name: 'ListTitleRow',
     kind: 'Navigation',
     description:
-      "A phone list's title row: the title and, where the page has one, its main act as the last icon (with no `add` the title stands alone), a \"+\" in the brand's colour (an address to go to, or a press), named for a reader of the screen by the act's words; given `back`, the way back stands before the title.",
+      'A phone list\'s title row: the title and, where the page has one, its main act at the end (with no `add` the title stands alone), a filled press with a "+" and its short word where the act gives one (`short`), else a "+" alone, either named for a reader of the screen by the act\'s whole words; given `back`, the way back stands before the title. It stays under the app bar while the list scrolls, and writes its height for the search row to stay under it.',
     props: 'title: string · add?: ListAdd · back?: TitleBack',
     useWhen: [
       'A phone list: the title and its add, with SearchRow under it where the list has records.',
@@ -3612,8 +3612,8 @@ export const ENTRIES: Entry[] = [
     name: 'AddAct',
     kind: 'Navigation',
     description:
-      "The \"+\" of a list's title row, drawn alone: the page's main act as an icon in the brand's colour (an address to go to, or a press), named for a reader of the screen by the act's words. `ListTitleRow` draws it at the end of its row; a page that draws its own head (a PC's title, a way back) draws the same \"+\" through it.",
-    props: 'label: string · to?: string · onClick?: () => void',
+      "A list's add on a phone: the page's main act as a \"+\" in the brand's colour (an address to go to, or a press), or, given `short`, as a filled press with the \"+\" and that word, named for a reader of the screen by the act's whole words either way. `ListTitleRow` draws it at the end of its row; a page that draws its own head (a PC's title, a way back) draws it through this part.",
+    props: 'label: string · short?: string · to?: string · onClick?: () => void',
     useWhen: ["A page that draws its own head and needs the list's add beside it."],
     dontUseWhen: [
       "A phone list's title row with its add: that is ListTitleRow's, which draws this.",

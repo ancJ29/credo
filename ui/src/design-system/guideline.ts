@@ -5382,6 +5382,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The icon acts at the row’s end, the last the page’s main act.',
         },
+        {
+          prop: 'flush',
+          is: 'meaning',
+          line: 'The act is a filled press with its word: it ends at the page’s own edge; else the icons reach 8 px into the page’s side.',
+        },
       ],
       decides: [
         { what: 'The title’s style.', from: [{ table: 'TYPE', key: 'listTitle' }] },
@@ -5390,7 +5395,7 @@ export const GUIDELINE: {
       fixes: [
         'Its height: 44 px at least, the title beside the way back only where it fits there whole and else on its own line under it, by the stylesheet alone (never cut, never dropping the parent’s name, which itself takes at most half the row, or the room the acts leave where there is no title, and breaks inside its place), the acts at the end of the way back’s line.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
-        'A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
+        'A list’s title is `TYPE.listTitle`, and the icon acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
       ],
       states: [
         { name: 'A list’s title', line: 'The title at the start and its acts at the end.' },
@@ -5786,7 +5791,7 @@ export const GUIDELINE: {
       decides: [],
       fixes: [
         'Its place: under the title row, 8 px from it and 10 px above the first row, the same on every phone list.',
-        'It sticks under the app bar while the list scrolls, on the page’s own ground.',
+        'It sticks under the app bar, and under a `ListTitleRow`, while the list scrolls, on the page’s own ground.',
         'Its box is always shown, never behind an icon; the box’s own x empties it.',
       ],
       states: [
@@ -5805,7 +5810,7 @@ export const GUIDELINE: {
         {
           prop: 'add',
           is: 'content',
-          line: 'The page’s add: its words and the address it opens or the press it does; none draws the title alone.',
+          line: 'The page’s add: its whole words, its short word where the press is filled, and the address it opens or the press it does; none draws the title alone.',
         },
         {
           prop: 'back',
@@ -5815,14 +5820,18 @@ export const GUIDELINE: {
       ],
       decides: [{ what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] }],
       fixes: [
-        'Its add: the last icon of the title row, in the brand’s colour, never a filled button.',
+        'Its add: the last of the title row, a filled press with its short word where one is given, else the “+” in the brand’s colour.',
+        'It stays under the app bar while the list scrolls, on the page’s own ground.',
         'Its look is the title row’s: 44 px at least, the title a level-2 heading at the list title’s size.',
-        'The title is at 26 px and the add 8 px from the screen’s edge, as the title row draws them.',
+        'The title is at 26 px; a filled add ends at the page’s own edge, a lone “+” 8 px from the screen’s.',
       ],
       states: [
-        { name: 'Title and add', line: 'The title and its “+” at the end.' },
+        { name: 'Title and add', line: 'The title and its filled press at the end.' },
         { name: 'Title alone', line: 'The title, and nothing to add.' },
-        { name: 'With a way back', line: 'The way back before the title, and the “+” at the end.' },
+        {
+          name: 'With a way back',
+          line: 'The way back before the title, and the press at the end.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/ListTitleRow.test.tsx' },
@@ -5837,16 +5846,31 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The act’s words: the name a reader of the screen hears.',
         },
+        {
+          prop: 'short',
+          is: 'content',
+          line: 'The word drawn in a filled press; none draws the “+” alone.',
+        },
         { prop: 'to', is: 'content', line: 'An address in the app it opens.' },
         { prop: 'onClick', is: 'content', line: 'The press it does, where it opens no address.' },
       ],
-      decides: [{ what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] }],
+      decides: [
+        {
+          what: 'The icon’s size.',
+          from: [
+            { table: 'ICON_SIZES', key: 'bar' },
+            { table: 'ICON_SIZES', key: 'button' },
+          ],
+        },
+      ],
       fixes: [
-        'The page’s add: an `IconAction` in the brand’s colour, never a filled button; the “+” of `ListTitleRow` and of a page that draws its own head.',
+        'With no short word, an `IconAction` in the brand’s colour: the “+” of a page that draws its own head.',
+        'With a short word, a filled button 44 px tall with the “+” and the word: the add of `ListTitleRow`.',
       ],
       states: [
         { name: 'An address', line: 'The “+” that opens an address in the app.' },
         { name: 'A press', line: 'The “+” that acts when pressed.' },
+        { name: 'With a word', line: 'The filled press with its word.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/AddAct.test.tsx' },

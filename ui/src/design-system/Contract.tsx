@@ -631,9 +631,11 @@ function GroupColumnsSample() {
 /** The groups of a settings list, two to a line where the page is wide. */
 export const GroupColumnsStates = platesOf('GroupColumns', () => <GroupColumnsSample />);
 
-/** The "+" of a list's title row at each of its states, drawn by the part itself: one that goes to an address, one that acts when pressed. */
+/** A list's add at each of its states, drawn by the part itself: a "+" to an address, one that acts when pressed, and the filled press with its word. */
 function AddActSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
+  if (name === 'With a word')
+    return <AddAct onClick={NOTHING} label={t('staff.add')} short={t('common.addShort')} />;
   return name === 'An address' ? (
     <AddAct to="/48b74d079/gallery/molecules/add-act" label={t('staff.add')} />
   ) : (

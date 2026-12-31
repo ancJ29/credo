@@ -21,7 +21,6 @@ export function TitleRow({
   whole?: string;
   back?: TitleBack;
   acts?: ReactNode;
-  /** The acts end at the page's own edge (a filled press), not reaching into its side as icons do. */
   flush?: boolean;
 }) {
   return (
