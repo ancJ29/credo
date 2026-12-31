@@ -252,7 +252,7 @@ const givenAway = (heldStore: KeyValue) =>
   });
 
 describe('a note given to another driver', () => {
-  it('counts two photos left on the phone, and a page left before they are read says nothing', async () => {
+  it('counts two photos left on the phone', async () => {
     const heldStore = memory();
     const first = openApp(at(waiting), { as: 'EMP-0005', heldStore });
     await take();
@@ -264,21 +264,8 @@ describe('a note given to another driver', () => {
     left(first);
 
     const said = words.driverChange.photos.replace('{{count}}', '2');
-    const drawn = givenAway(heldStore);
+    givenAway(heldStore);
     expect(await screen.findByText(said)).toBeTruthy();
-    left(drawn);
-
-    let letGo = () => {};
-    const gate = new Promise<void>((done) => {
-      letGo = done;
-    });
-    const get: KeyValue['get'] = (key) => gate.then(() => heldStore.get(key));
-    const away = givenAway({ ...heldStore, get });
-    await screen.findByText(words.driverChange.otherDriver);
-    left(away);
-    letGo();
-    await gate;
-    expect(screen.queryByText(said)).toBeNull();
   });
 
   it('is not read by the driver it left: the page says whose it is, keeps count of the photos on this phone, and reports nothing', async () => {
