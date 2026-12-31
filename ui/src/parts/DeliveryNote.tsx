@@ -143,10 +143,13 @@ export function CustomerCard({
   page,
   customer,
   acts,
+  plain,
 }: {
   page: PageProps;
   customer: OrderCustomer;
   acts: ReactNode;
+  /** The name is no link: the page it is drawn on is not to be left. */
+  plain?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
@@ -156,7 +159,10 @@ export function CustomerCard({
       letters={initialsOf(customer.name)}
       name={
         <Group gap="xs">
-          <PersonName name={customer.name} to={customerPathFor(page.user, customer)} />
+          <PersonName
+            name={customer.name}
+            to={plain ? undefined : customerPathFor(page.user, customer)}
+          />
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </Group>
       }

@@ -4,9 +4,7 @@ import { IconCamera, IconClipboard, IconPhoto } from '@tabler/icons-react';
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Fold } from '../components/atoms/Fold';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
-import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { CAMERA_QUERY, ICON_SIZES, TYPE } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
@@ -18,7 +16,7 @@ import { MessageContent } from './OrderMessage';
 import { PhotoSquares } from './PhotoSquares';
 import type { MessageState } from './useOrderMessage';
 
-/** What a message holds, as the grey line of its fold and the last stage say it: its lines and its photos; none for
+/** What a message holds, as the grey line of its fold says it: its lines and its photos; none for
  * none. */
 export function heldMessage(t: TFunction, message: string, photos: number) {
   const lines = message.trim() === '' ? 0 : message.trim().split('\n').length;
@@ -256,63 +254,41 @@ export const messageHold = (state: MessageState, saving: boolean, form: ReactNod
   </HoldForm>
 );
 
-/** The products' part of the order form: the switch at its top and, on, the message in the place of the boxes
- * (`children`), which keep what was typed; off, the boxes and the message in a closed fold under them. */
+/** The products' part of the order form: what the customer sent, open over the products (`children`); where the
+ * company takes no such orders, what the order holds, to read. */
 export function OrderMessageBoxes({
   state,
-  ruledAbove,
   children,
 }: {
   state: MessageState;
-  /** The products above end with a line at the width drawn, so the closed fold draws none of its own. */
-  ruledAbove: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const phone = usePhone();
-  const { noLines, setNoLines, message, photos, switches, offered, held, page, orderId } = state;
+  const { offered, held, page, orderId } = state;
   if (!offered) return children;
-  /** The box, or where the company takes no such orders what the order holds, to read; none for neither. */
-  const block = (labelled: boolean) => {
-    if (page.byMessage === true) return <MessageBox state={state} labelled={labelled} />;
-    return (
-      held && (
-        <MessageContent
-          message={held}
-          photos={
-            <MessagePhotos page={page} of={{ order: state.id! }} ids={held.photos} send={orderId} />
-          }
-        />
-      )
-    );
-  };
   return (
     <Stack gap="md">
-      {switches && (
-        <SettingSwitch
-          label={t('orders.noProducts')}
-          start={phone}
-          checked={noLines}
-          onChange={setNoLines}
-        />
-      )}
-      {noLines ? (
-        block(true)
+      {page.byMessage === true ? (
+        <MessageBox state={state} labelled />
       ) : (
-        <>
-          {children}
-          {(page.byMessage === true || held) && (
-            <Fold
-              title={t('orders.message')}
-              titleProps={TYPE.rowTitle}
-              line={heldMessage(t, message, photos.length)}
-              first={ruledAbove}
-            >
-              {block(false)}
-            </Fold>
-          )}
-        </>
+        held && (
+          <Stack gap="xs">
+            <Text {...TYPE.rowTitle}>{t('orders.message')}</Text>
+            <MessageContent
+              message={held}
+              photos={
+                <MessagePhotos
+                  page={page}
+                  of={{ order: state.id! }}
+                  ids={held.photos}
+                  send={orderId}
+                />
+              }
+            />
+          </Stack>
+        )
       )}
+      {children}
     </Stack>
   );
 }

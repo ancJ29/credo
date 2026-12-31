@@ -22,7 +22,6 @@ export const inForm = ({ part }: Moved) =>
  * what a save would ask, and the photos that go before it. `open`: the form is, over `doc`, the order as it is now. */
 export function useCorrectMessage(page: PageProps, doc: OrderDoc, open: boolean) {
   const state = useOrderMessage(page, open ? doc : null, {
-    noLines: false,
     message: doc.record.message?.text ?? '',
     photos: doc.record.message?.photos ?? [],
   });
