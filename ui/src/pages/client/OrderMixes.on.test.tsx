@@ -57,6 +57,7 @@ const ALL_ON = {
   deliverTomorrow: true,
   orderByMessage: true,
   speakMessage: true,
+  orderMemos: true,
   customerTracking: { on: true, phone: '0907500001' },
 } satisfies Partial<TenantConfig>;
 const WITH = { ...ALL_ON, prices: true, stock: true };
