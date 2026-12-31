@@ -8,6 +8,7 @@ import {
   type SaveStaffSetupRequest,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Api } from '../../api';
@@ -121,6 +122,8 @@ function ClientDocumentSetupForm({
   const tag = useRootTag(api, client.code, kind, onSignedOut);
   const taken = save.detail === PREFIX_TAKEN;
   const readSettings = () => api.getClientSettings(client.code);
+  const queries = useQueryClient();
+  const photoPlaceKey = ['client-photo-place', client.code];
   /** What every section saved with the client's settings is wired to. */
   const settings = { read: readSettings, save: clientCalls(api, client.code).save, onSignedOut };
 
@@ -206,15 +209,13 @@ function ClientDocumentSetupForm({
             maps={maps}
             words={lookUpPlace}
             readKey={['client-shop-place', client.code]}
+            // the place from a photo is drawn only beside a saved shop's place: its section reads again
+            onSaved={() => queries.invalidateQueries({ queryKey: photoPlaceKey })}
             {...settings}
           />
         )}
         {kind === 'deliveries' && (
-          <OrderRulesSettings
-            {...PLACE_RULES}
-            readKey={['client-photo-place', client.code]}
-            {...settings}
-          />
+          <OrderRulesSettings {...PLACE_RULES} readKey={photoPlaceKey} {...settings} />
         )}
         {kind === 'deliveries' && (
           <SlipSettings readKey={['client-slip', client.code]} {...settings} />

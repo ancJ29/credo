@@ -497,4 +497,82 @@ describe('an address whose point a delivery photo gave', () => {
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await vi.waitFor(() => expect(lines()).toHaveLength(1));
   });
+
+  const main = () => screen.getByRole('textbox', { name: words.lists.columns.address });
+  const side = () => screen.getByRole('textbox', { name: words.places.address });
+  const unpinned = () => screen.queryAllByRole('button', { name: words.pin.press });
+  const editing = async () => {
+    const drawn = openApp(`/customers/${one.id}`, { override: fromAPhoto });
+    await heading();
+    await edit();
+    await screen.findAllByRole('button', { name: words.pin.change });
+    return drawn;
+  };
+  const sentExtra = async (api: Awaited<ReturnType<typeof editing>>['api']) => {
+    await user.click(saveBar());
+    await vi.waitFor(() => expect(api.saveCustomer).toHaveBeenCalledOnce());
+    return api.saveCustomer.mock.calls[0][1].extra;
+  };
+
+  it.each([
+    ['the main address', main, 'main'],
+    ['another address', side, 'side'],
+  ] as const)(
+    'drops the point once the words of %s change, and sends none',
+    async (_n, box, at) => {
+      const { api } = await editing();
+      await user.type(box(), ' B');
+
+      expect(unpinned()).toHaveLength(1);
+      expect(lines()).toHaveLength(1);
+      expect(screen.queryByText(words.pin.moved)).toBeNull();
+      const extra = await sentExtra(api);
+      const [other] = extra['addresses'] as object[];
+      const [gone, kept] = at === 'main' ? [extra, other] : [other, extra];
+      expect(gone).not.toHaveProperty('lat');
+      expect(gone).not.toHaveProperty('lng');
+      expect(kept).toMatchObject(POINT);
+    },
+  );
+
+  it('brings the point back once the old words are typed back', async () => {
+    const { api } = await editing();
+    await user.type(main(), ' B');
+    await user.type(side(), ' B');
+    expect(unpinned()).toHaveLength(2);
+    await user.type(main(), '{Backspace}{Backspace}');
+    await user.type(side(), '{Backspace}{Backspace}');
+
+    expect(unpinned()).toHaveLength(0);
+    expect(lines()).toHaveLength(2);
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), ' B');
+    const extra = await sentExtra(api);
+    expect(extra).toMatchObject({ ...POINT, addresses: [{ ...POINT }] });
+  });
+
+  it('lets an emptied address beside it be saved, where a chosen place holds the save', async () => {
+    const { api } = await editing();
+    await user.clear(main());
+
+    expect(screen.queryByText(words.pin.needsAddress)).toBeNull();
+    const extra = await sentExtra(api);
+    expect(extra).not.toHaveProperty('lat');
+  });
+
+  it('keeps a point the pencil moved over changed words', async () => {
+    drawMap.mockImplementation((_box, _at, _zoom, moved) => {
+      moved({ lat: 10.6, lng: 106.6 }, 16);
+      return Promise.resolve({ stop: () => {}, move: () => {} });
+    });
+    const { api } = await editing();
+    await user.click(screen.getAllByRole('button', { name: words.pin.change })[0]);
+    const done = await screen.findByRole<HTMLButtonElement>('button', { name: words.pin.done });
+    await vi.waitFor(() => expect(done.disabled).toBe(false));
+    await user.click(done);
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.type(main(), ' B');
+
+    expect(unpinned()).toHaveLength(0);
+    expect(await sentExtra(api)).toMatchObject({ address: '1 Main St B', lat: 10.6, lng: 106.6 });
+  });
 });

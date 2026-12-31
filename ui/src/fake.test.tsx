@@ -5745,6 +5745,67 @@ describe('the fake Api’s deliveries', () => {
     else expect(customer.extra).not.toHaveProperty('lat');
   });
 
+  it('once the words of an address a photo pinned change and its point is gone, the next photo of the new words sets the new place', async () => {
+    const held = { client: 'fake.session' };
+    const api = createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => null },
+      cue: null,
+    });
+    const read = await api.getConfig();
+    const shopPlace = { address: 'Shop', lat: 10, lng: 106 };
+    await api.saveConfig({ ...read.config, shopPlace, placeFromPhoto: true }, read.version);
+    const old = { lat: 10.8, lng: 106.7 };
+    const copy = await api.customersCopy('');
+    if (!copy.changed) throw new Error('a copy held at no version is sent');
+    const { v, record } = copy.data.records.find(
+      ({ record }) => record.id === DEMO_CUSTOMERS[0].id,
+    )!;
+    const { lat: _lat, lng: _lng, mapUrl: _url, addresses: _book, ...rest } = record.extra;
+    // as the customer's page sends it: the new words, no point, the old point still listed
+    await api.saveCustomer(record.id, {
+      version: v,
+      name: record.name,
+      extra: { ...rest, address: '9 New St', photoPins: [old] },
+    });
+    const made = await firstMade(
+      api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: record.id,
+        lines: [{ productId: DEMO_PRODUCTS[1].id, quantity: 1 }],
+        extra: {},
+      }),
+    );
+    const id = deliveryId();
+    await confirmThenSend(api, made.record.id, {
+      id,
+      version: made.v,
+      driverId: DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id,
+      day: DEMO_TODAY,
+    });
+
+    held.client = tung.client;
+    const taken = Date.now();
+    const point = { lat: 10.9, lng: 106.8 };
+    const address = await api.askPhotoAddress(id, {
+      ...ask,
+      id: newId(),
+      source: 'camera',
+      takenAt: taken,
+      place: { ...point, accuracy: 8, at: taken },
+    });
+    await api.putPhoto(address.kind === 'address' ? address.url : '', photo);
+    await api.deliver(id, {
+      version: await versionAt(api, DEMO_TODAY, id),
+      photos: [address.kind === 'address' ? address.url.split('/').at(-1)! : ''],
+    });
+
+    held.client = 'fake.session';
+    const after = await api.customersCopy('');
+    if (!after.changed) throw new Error('a copy held at no version is sent');
+    const customer = after.data.records.find((one) => one.record.id === record.id)!.record;
+    expect(customer.extra).toMatchObject({ address: '9 New St', ...point, photoPins: [point] });
+  });
+
   it('an order and its delivery note keep the main address’s pin and none of the points photos gave the customer', async () => {
     const api = fake('', { client: 'fake.session' });
     const main = { lat: 10.8, lng: 106.7 };
