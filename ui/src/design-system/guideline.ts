@@ -5024,7 +5024,9 @@ export const GUIDELINE: {
         { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
         { what: 'Its words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
       ],
-      fixes: ['It is 52 px high, the bottom bar’s height; its words are 16 px on one line.'],
+      fixes: [
+        'It is 52 px high at the least, growing with the text size; its words are 16 px and break onto a further line where they do not fit.',
+      ],
       states: [
         {
           name: 'Each tone',
@@ -5058,7 +5060,7 @@ export const GUIDELINE: {
         { what: 'Its words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
       ],
       fixes: [
-        'It is 44 px high; its words are 15 px on one line; the chevron is the button icon’s size.',
+        'It is 44 px high at the least, growing with the text size; its words are 15 px and break where they do not fit; the chevron is the button icon’s size.',
       ],
       states: [
         { name: 'Closed', line: 'A white row with the icon, the words and a downward chevron.' },

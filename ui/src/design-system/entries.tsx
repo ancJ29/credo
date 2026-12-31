@@ -2935,7 +2935,7 @@ export const ENTRIES: Entry[] = [
     name: 'BarPress',
     kind: 'Buttons',
     description:
-      "A press of a page's bottom bar: 52 high, corners 12, words 16 at weight 700, its icon before them. The main one wears the company's colour, the plain one the office's grey, a success and a danger the status colours' solids (a success in the colour the company gave its act, where it gave one). A link where it has an address; one as wide as its words where it is `auto`, not the rest of the bar.",
+      "A press of a page's bottom bar: 52 high at the least, growing with the text size, corners 12, words 16 at weight 700, breaking onto a further line where the bar is too narrow for them, its icon before them. The main one wears the company's colour, the plain one the office's grey, a success and a danger the status colours' solids (a success in the colour the company gave its act, where it gave one). A link where it has an address; one as wide as its words where it is `auto`, not the rest of the bar.",
     props:
       "tone: 'main' | 'plain' | 'success' | 'danger' · stepColour?: FlowColour | undefined · icon: ReactNode · children: string · to?: string · onClick?: () => void · disabled?: boolean | undefined · auto?: boolean",
     useWhen: [
@@ -2953,7 +2953,7 @@ export const ENTRIES: Entry[] = [
     name: 'OpenPress',
     kind: 'Buttons',
     description:
-      'A press that opens what an act needs before it is made, as the driver’s "Không giao được" opens its reasons: a white row, 44 high, its icon, its words and a chevron at its end, edged and worded in a status colour, the chevron up while it is open.',
+      'A press that opens what an act needs before it is made, as the driver’s "Không giao được" opens its reasons: a white row, 44 high at the least, growing with the text size, its icon, its words and a chevron at its end, edged and worded in a status colour, the chevron up while it is open.',
     props:
       'stepColour: FlowColour · icon: ReactNode · open: boolean · onToggle: () => void · children: string',
     useWhen: [

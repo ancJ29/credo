@@ -48,6 +48,7 @@ import { useSave } from '../../useSave';
 import { flowIconNode, ICON_SIZES, TYPE, WIDTHS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { BarPress } from '../../components/atoms/BarPress';
+import { useIconSizes } from '../../iconSizes';
 import { OpenPress } from '../../components/atoms/OpenPress';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import type { MenuAct } from '../../components/atoms/ActionMenu';
@@ -135,6 +136,7 @@ function OtherDriver({ page, id }: { page: PageProps; id: string }) {
 function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
+  const icons = useIconSizes();
   const collectWords = useCollectWords();
   const client = useQueryClient();
   const copy = useDelivery(page, { id }, { own: true });
@@ -276,7 +278,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const list = myDeliveriesBack(page.lists);
   const back = (
     <Link to={list} className={classes.back} aria-label={t('myDeliveries.back')}>
-      <IconArrowLeft size={ICON_SIZES.bar} aria-hidden />
+      <IconArrowLeft size={icons.bar} aria-hidden />
     </Link>
   );
   const fix = useContactFix(page, request?.customer, request?.state === 'waiting');
