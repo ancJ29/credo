@@ -599,7 +599,9 @@ the words the box shows.
   words (a saved pin says so), an emptied address beside it holds the save, and no "+ Đường dẫn Google Maps" is offered beside it.
 - **Or a place comes from a delivery photo** (`placeFromPhoto`, section 7): an address nobody has pinned or linked takes the
   point of the driver's first good delivery photo, and the customer's page says where it came from (section 4.4). The pencil
-  moves it and "Bỏ ghim" takes it off, after which the next good photo may set it.
+  moves it and "Bỏ ghim" takes it off, after which the next good photo may set it. Unlike a place a person chose, it goes
+  with the words it was taken for: words changed on the customer's page leave the address unpinned, with no sentence, and
+  the next good photo of the new words may set it; the old words typed back bring it back.
 - **The pin's window says how sure the lookup is** (2026-12-28), what it found standing in grey under its search box, which is
   searched at Enter or its press alone. The house number found, or a pasted link or two numbers that hold their place: "Kéo
   bản đồ để ghim đúng cửa.", "Dùng vị trí này" open. The street alone: "Chỉ tìm thấy đường, chưa thấy số nhà. Kéo bản đồ đến

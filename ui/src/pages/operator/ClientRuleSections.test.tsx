@@ -1,10 +1,19 @@
 import { DEMO_CODE } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
 import { DICTIONARIES } from '../../i18n';
+import type { Maps } from '../../page';
+
+// no map is drawn here: the pin's window stays waiting for one, unless a test draws it
+const drawMap = vi.hoisted(() => vi.fn<Maps['draw']>());
+vi.mock('../../mapDraw', () => ({ draw: drawMap }));
+
+beforeEach(() => {
+  drawMap.mockImplementation(() => new Promise(() => {}));
+});
 
 const words = DICTIONARIES.en;
 const SHOP = { address: '12 Lê Lợi', lat: 10.77, lng: 106.7 };
@@ -222,6 +231,25 @@ describe('a client’s place from a delivery photo', () => {
     open('delivery');
     await screen.findByRole('checkbox', { name: words.driverChange.tick });
     expect(screen.queryByRole('checkbox', { name: words.photoPlace.tick })).toBeNull();
+  });
+
+  it('is drawn as soon as the shop’s place is saved beside it', SLOW, async () => {
+    drawMap.mockImplementation((_box, _at, _zoom, moved) => {
+      moved({ lat: SHOP.lat, lng: SHOP.lng }, 16);
+      return Promise.resolve({ stop: () => {}, move: () => {} });
+    });
+    open('delivery');
+    await user.type(await address(), SHOP.address);
+    await user.click(screen.getByRole('button', { name: words.pin.press }));
+    const done = await screen.findByRole<HTMLButtonElement>('button', { name: words.pin.done });
+    await waitFor(() => expect(done.disabled).toBe(false));
+    await user.click(done);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('checkbox', { name: words.photoPlace.tick })).toBeNull();
+
+    await user.click(save());
+
+    expect(await box(words.photoPlace.setting, words.photoPlace.tick)).toBeTruthy();
   });
 
   it('saves its tick into the client’s settings beside one', SLOW, async () => {

@@ -1,4 +1,4 @@
-import { type Pin, pinnedAt, type Point, pointOf } from '@credo/shared';
+import { fromPhoto, type Pin, pinnedAt, type Point, pointOf, samePlace } from '@credo/shared';
 import type { PageProps } from './page';
 
 /** The pin a form starts from: the point held beside an address, as confirmed for that address; none without both. */
@@ -19,6 +19,15 @@ export const savedPoint = (
   pin: Pin | undefined,
   address: string,
 ): Point | undefined => (pins ? pin && pointOf(pin) : pinnedAt(pin, address));
+
+/** The pin a customer's address holds as its words stand: a point a delivery photo gave goes with the words it was
+ * taken for, and comes back with them; a point a person chose stays over any words. */
+export const heldPin = (
+  extra: Record<string, unknown>,
+  pin: Pin | undefined,
+  address: string,
+): Pin | undefined =>
+  pin && fromPhoto(extra, pointOf(pin)) && !samePlace(pin, { address }) ? undefined : pin;
 
 /** A place chosen beside an address that holds no words: the save waits for them. */
 export const pinAlone = (address: string, pin: Pin | undefined) =>
