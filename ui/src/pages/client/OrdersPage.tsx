@@ -1,12 +1,4 @@
-import {
-  can,
-  codeDayOf,
-  isWalkIn,
-  type Language,
-  statusColour,
-  type Order,
-  phoneShown,
-} from '@credo/shared';
+import { can, codeDayOf, isWalkIn, type Language, type Order, phoneShown } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { DataTable } from '../../components/molecules/DataTable';
 import { IconClipboardList, IconPlus } from '@tabler/icons-react';
@@ -16,7 +8,6 @@ import { Caption } from '../../components/atoms/Caption';
 import { PageState } from '../../components/organisms/PageState';
 import { useEffect, useState } from 'react';
 import { OrderChips, OrderPhoneList } from '../../parts/OrderPhoneList';
-import { flowTone, ORDER_ROWS } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
 import { useWide } from '../../useWide';
 import { useTranslation } from 'react-i18next';
@@ -227,6 +218,7 @@ export function OrdersPage(page: PageProps) {
     words,
     today,
     owed,
+    goods: page.rowGoods,
     phone,
     rowsShown,
     urgentFound,
@@ -242,13 +234,7 @@ export function OrdersPage(page: PageProps) {
   /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Đang xử lý", which has no colour of its own) that keeps an order, or is the one chosen. A press toggles the status in the filter's own list, through the same `narrow`, so the chip and "Lọc" are one state; several may be on. */
   const chips = orderStatusChoices(words.flow, statusWord, t, turns.mine)
     .filter(({ value }) => value !== ORDER_TURN)
-    .map(({ value, label }) => ({
-      value,
-      label,
-      count: countWith({ status: [value] }),
-      solid:
-        flowTone(statusColour(words.flow, 'order', value) ?? 'hue-1')?.solid ?? ORDER_ROWS.muted,
-    }))
+    .map(({ value, label }) => ({ value, label, count: countWith({ status: [value] }) }))
     .filter(({ value, count }) => count > 0 || criteria.status.includes(value));
 
   // A check that failed over the orders the device still holds.
@@ -292,6 +278,7 @@ export function OrdersPage(page: PageProps) {
             { heading: t('orders.number'), id: 'number', oneLine: true },
             { heading: t('orders.day'), id: 'day', oneLine: true },
             { heading: t('orders.customer'), id: 'customer' },
+            ...(page.rowGoods ? [{ heading: t('nav.products'), id: 'products' }] : []),
             ...(prices && moneyShown
               ? [{ heading: t('orders.total'), id: 'total', number: true, oneLine: true }]
               : []),

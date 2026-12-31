@@ -484,6 +484,7 @@ export const MENU_WASHES = { 'menu-hover': 5, 'menu-current': 10 } as const;
 /** The lengths in px that the page and part stylesheets draw, each by its number: a stylesheet reads `var(--credo-px-12)` (`1.5` is `1_5`), never the number, so a length is written once, here (C1). */
 const PIXELS = [
   1, 1.5, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 66, 72,
+  126,
 ] as const;
 const PIXEL_VALUES: Record<string, string> = Object.fromEntries(
   PIXELS.map((length) => [`px-${String(length).replace('.', '_')}`, `${length}px`]),

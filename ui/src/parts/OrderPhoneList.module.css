@@ -1,11 +1,10 @@
-/* The phone's orders list (memo section 7): a row of status chips, a head a day, and rows of a name over a number, a total over a badge. */
+/* The phone's orders list: a row of status words, a head a day, and rows of a name beside a badge over the order's facts. */
 .chips {
   display: flex;
-  gap: calc(var(--credo-px-8) * var(--credo-scale, 1));
+  gap: calc(var(--credo-px-16) * var(--credo-scale, 1));
   margin-inline: calc(-1 * var(--mantine-spacing-md));
-  padding: calc(var(--credo-px-4) * var(--credo-scale, 1))
-    calc(var(--credo-px-16) * var(--credo-scale, 1))
-    calc(var(--credo-px-12) * var(--credo-scale, 1));
+  padding: 0 calc(var(--credo-px-16) * var(--credo-scale, 1))
+    calc(var(--credo-px-8) * var(--credo-scale, 1));
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -14,16 +13,17 @@
   display: none;
 }
 
+/* Plain words, 44 px tall, the chosen in the brand's text with a 2 px line under its own width. */
 .chip {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: calc(var(--credo-px-8) * var(--credo-scale, 1));
-  min-height: calc(var(--credo-px-36) * var(--credo-scale, 1));
-  padding: 0 calc(var(--credo-px-14) * var(--credo-scale, 1));
-  border: var(--credo-px-1) solid var(--credo-border);
-  border-radius: calc(var(--credo-px-18) * var(--credo-scale, 1));
-  background: var(--mantine-color-body);
+  gap: calc(var(--credo-px-4) * var(--credo-scale, 1));
+  min-height: var(--credo-press);
+  padding: 0;
+  border: 0;
+  border-bottom: var(--credo-px-2) solid transparent;
+  background: none;
   color: var(--credo-text);
   font: inherit;
   white-space: nowrap;
@@ -32,16 +32,8 @@
 }
 
 .chip[aria-pressed='true'] {
-  background: var(--chip-on-bg);
-  border-color: var(--chip-on-bg);
-  color: var(--chip-on-text);
-}
-
-.dot {
-  width: calc(var(--credo-px-8) * var(--credo-scale, 1));
-  height: calc(var(--credo-px-8) * var(--credo-scale, 1));
-  border-radius: 50%;
-  background: var(--dot);
+  border-bottom-color: var(--credo-brand-text);
+  color: var(--credo-brand-text);
 }
 
 .count {
@@ -63,8 +55,9 @@
 
 .row {
   display: flex;
-  align-items: center;
-  gap: calc(var(--credo-px-12) * var(--credo-scale, 1));
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--credo-px-4) * var(--credo-scale, 1));
   min-height: calc(var(--credo-px-72) * var(--credo-scale, 1));
   padding: calc(var(--credo-px-12) * var(--credo-scale, 1))
     calc(var(--credo-px-16) * var(--credo-scale, 1));
@@ -83,20 +76,48 @@
   background: var(--credo-hover-ink);
 }
 
-.left {
+/* The badge stays on the name's first line; the name takes what is left and wraps whole (rule 33). */
+.top {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: min-content;
+  align-items: flex-start;
+  gap: calc(var(--credo-px-12) * var(--credo-scale, 1));
 }
 
-/* The name wraps whole; the grey line breaks between its parts, never inside one (rule 33). */
-.name,
-.line {
+.name {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.line {
+.badge {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  min-width: calc(var(--credo-px-126) * var(--credo-scale, 1));
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--credo-px-4) * var(--credo-scale, 1));
+}
+
+/* The money stands at the line's end and wraps under it where there is no room. */
+.codeLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: calc(var(--credo-px-12) * var(--credo-scale, 1));
+}
+
+.line,
+.goods,
+.dropped {
+  overflow-wrap: anywhere;
+}
+
+.line,
+.goods {
   color: var(--muted);
 }
 
@@ -105,25 +126,17 @@
   max-width: 100%;
 }
 
-/* The order's number, the line's first part, is never broken: the badges beside it give way first. */
+/* The order's number, the line's first part, is never broken. */
 .part:first-child {
   white-space: nowrap;
 }
 
-.right {
+.money {
   display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: calc(var(--credo-px-6) * var(--credo-scale, 1));
-  max-width: 60%;
-}
-
-/* The badge's marks stand under it, one over another, so the column is as wide as the widest one and the name keeps the rest. */
-.right > :global(.mantine-Group-root) {
-  flex-direction: column;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: calc(var(--credo-px-8) * var(--credo-scale, 1));
+  margin-inline-start: auto;
 }
 
 .total {
