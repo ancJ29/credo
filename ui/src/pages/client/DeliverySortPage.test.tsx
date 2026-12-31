@@ -488,6 +488,24 @@ describe('a stop’s place chosen from its number', () => {
   );
 });
 
+describe('a check that brings no answer', () => {
+  it('keeps your order and the warning, and says the check failed', async () => {
+    const { api, ids, open, another } = await arranged();
+    open();
+    await userEvent.click((await downs())[0]);
+    await another();
+    await userEvent.click(save());
+    const reload = await screen.findByRole('button', { name: words.person.conflictReload });
+    vi.spyOn(api, 'roundsCopy').mockRejectedValue(new Error('down'));
+    await userEvent.click(reload);
+
+    expect(await screen.findByText(words.common.copyFailed)).toBeTruthy();
+    expect(screen.getByText(words.stops.changed)).toBeTruthy();
+    expect(drawnIds()).toEqual(turned(ids));
+    expect(save().hasAttribute('disabled')).toBe(false);
+  });
+});
+
 describe('the sort page at its edges', () => {
   /** Every delivery read changed by `change`; `undefined` leaves it out. */
   const reading = (api: Api, change: (note: DeliveryRequest) => DeliveryRequest | undefined) => {

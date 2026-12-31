@@ -22,6 +22,7 @@ import { failedWords } from '../../failedWords';
 import { useIconSizes } from '../../iconSizes';
 import type { PageProps } from '../../page';
 import { DAY_KEY, DRIVER_KEY } from '../../parts/DayDeliveries';
+import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { PageShell } from '../../parts/PageShell';
 import { SortStops } from '../../parts/SortStops';
@@ -303,7 +304,8 @@ function Sort(page: PageProps) {
         setDrafts((held) => (before ? { ...held, [key]: before } : without(held, key)));
       };
       const reload = async () => {
-        await rounds.check();
+        // A check that brought no answer leaves the draft and the warning, to be pressed again.
+        if ((await rounds.check()).isError) return;
         act(undefined);
       };
       const save = async () => {
@@ -445,6 +447,7 @@ function Sort(page: PageProps) {
     >
       <Stack gap="md">
         <MadeDays {...made.line} />
+        <CopyFailed failed={rounds.checkFailed || made.checkFailed} />
         {body}
       </Stack>
     </PageShell>
