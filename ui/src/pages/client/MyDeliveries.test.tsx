@@ -64,9 +64,7 @@ const dayWords = (day: string) => {
 };
 /** The warning that the office moved the day, the photo kept. */
 const movedWords = (day: string) =>
-  words.myDeliveries.dayMoved
-    .replace('{{day}}', dayWords(day))
-    .replace('{{button}}', words.myDeliveries.send);
+  `${words.myDeliveries.dayMoved.replace('{{day}}', dayWords(day))} ${words.myDeliveries.dayMovedPress.replace('{{button}}', words.myDeliveries.send)}`;
 /** The card of a request in the list, by its number. */
 const cardOf = (number: string) =>
   screen.getByText(number).closest<HTMLElement>('[data-testid="driver-card"]')!;
@@ -1005,6 +1003,39 @@ describe('Delivered, when it goes wrong', () => {
     expect(drawn.api.deliver).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
     await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledOnce());
+  });
+
+  it('A move met while no photo is held names no press to report: the foot offers none', async () => {
+    const later = addDays(waiting.day, 2);
+    let office = false;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    openApp(at(waiting), {
+      as: TUNG,
+      override: (spied, original) =>
+        spied.checkCopies.mockImplementation(async (held) => {
+          const read = await original.checkCopies(held);
+          const name = `deliveries/${madeOn(waiting.id)}`;
+          const moved = { v: demoId(9001), record: { ...waiting, day: later } };
+          return office && name in held
+            ? {
+                ...read,
+                moved: {
+                  ...read.moved,
+                  [name]: { version: demoId(9002), data: { records: [moved] } },
+                },
+              }
+            : read;
+        }),
+    });
+    await opened();
+
+    office = true;
+    vi.setSystemTime(Date.now() + 61_000);
+    window.dispatchEvent(new Event('visibilitychange'));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      words.myDeliveries.dayMoved.replace('{{day}}', dayWords(later)),
+    );
   });
 
   it('A move found by the asking for the photo’s address keeps the photo too', async () => {
