@@ -4,13 +4,10 @@ import { createClient, deleteClient, ROOT_NAME, STARTING_COMPANY } from '@credo/
 import { newId } from '@credo/bff/ids';
 import {
   type ActivityClient,
-  AUTH_HEADER,
-  CLIENT_HEADER,
   clientAddress,
   clientCodeSchema,
   copyRoute,
   type CStorageClient,
-  DEVICE_HEADER,
   type EmployeeDoc,
   employeeCodeIsValid,
   employeeRoutes,
@@ -20,15 +17,13 @@ import {
   nameSchema,
   normaliseSignInName,
   recordKeys,
-  ROUTES,
-  type SessionReply,
   signInRoutes,
   type StaffCopyData,
   storedClientSchema,
 } from '@credo/shared';
 import { DEMO_KINDS, demoKindOf } from '@credo/shared/demo-kinds';
 import { z } from 'zod';
-import { makeDays } from './days-make';
+import { companyCalls, makeDays } from './days-make';
 import type { daysPace } from './days-pace';
 import type { PhotoSink } from './running/photo-store';
 import { runSeed } from './seed';
@@ -119,29 +114,15 @@ async function setSignIns(storage: CStorageClient, shop: Shop, password: string)
     serviceKey: 'the local shops',
     logger: false,
   });
-  let authId = '';
-  const call = async <T>(method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => {
-    const reply = await app.inject({
-      method,
-      url,
-      headers: {
-        [CLIENT_HEADER]: shop.code,
-        [DEVICE_HEADER]: DEVICE,
-        ...(authId ? { [AUTH_HEADER]: authId } : {}),
-      },
-      payload,
-    });
-    if (reply.statusCode >= 300) throw new Error(`${method} ${url} answered ${reply.statusCode}`);
-    return reply.json<T>();
-  };
+  const { call, signIn } = companyCalls(app, shop.code, DEVICE);
   try {
-    ({ authId } = await call<SessionReply>('POST', ROUTES.signIn, { name: ROOT_NAME, password }));
+    const authId = await signIn(ROOT_NAME, password);
     // The owner is the one person the create made.
-    const { data } = await call<{ data: StaffCopyData }>('GET', copyRoute('staff'));
+    const { data } = await call<{ data: StaffCopyData }>('GET', copyRoute('staff'), authId);
     let doc: EmployeeDoc = data.people[0];
     const { code, email } = shop.owner;
     if (code !== undefined) {
-      doc = await call<EmployeeDoc>('PUT', employeeRoutes.one(doc.employee.id), {
+      doc = await call<EmployeeDoc>('PUT', employeeRoutes.one(doc.employee.id), authId, {
         version: doc.version,
         name: doc.employee.name,
         extra: doc.employee.extra,
@@ -149,10 +130,16 @@ async function setSignIns(storage: CStorageClient, shop: Shop, password: string)
       });
     }
     if (email !== undefined) {
-      await call('PUT', signInRoutes.email(doc.employee.id), { version: doc.version, email });
+      await call('PUT', signInRoutes.email(doc.employee.id), authId, {
+        version: doc.version,
+        email,
+      });
     }
     // Last: from here the shop's password is the one the command prints.
-    await call('PUT', signInRoutes.password, { current: password, password: LOCAL_ROOT_PASSWORD });
+    await call('PUT', signInRoutes.password, authId, {
+      current: password,
+      password: LOCAL_ROOT_PASSWORD,
+    });
   } finally {
     await app.close();
   }
