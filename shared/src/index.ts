@@ -36,6 +36,7 @@ export * from './copy-rights';
 export * from './personal';
 export * from './prices';
 export * from './photo';
+export * from './photo-pin';
 export * from './picks';
 export * from './point';
 export * from './presses';

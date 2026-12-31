@@ -96,7 +96,9 @@ export const placeWordsSchema = z.string().min(1).max(MAX_PLACE_WORDS);
 export const MAX_ACCURACY = 100_000;
 
 /** Where a photo was taken: the latitude and longitude in degrees, how far off the fix says it may be (metres)
- * and the phone's clock when it was read. Kept in the company's own records; of it, an answer gives the point alone. */
+ * and the phone's clock when it was read. Kept in the company's own records; of it, an answer gives the point alone,
+ * and a company that ticked `placeFromPhoto` may copy that point to an unpinned customer's record (`photo-pin.ts`),
+ * where whoever sees customers reads it. */
 export const photoPlaceSchema = z.strictObject({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),

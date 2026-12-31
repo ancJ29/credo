@@ -209,6 +209,10 @@ import {
   type ReadEntry,
   type PhotoReply,
   type PhotoSource,
+  type PhotoPlace,
+  photoPoint,
+  pinnedByPhoto,
+  placesFromPhoto,
   GONE_CUSTOMER,
   goneProduct,
   unpricedProduct,
@@ -1234,7 +1238,15 @@ export function createFakeApi({
    * id, the phone's time for it, how it was made and where. The pictures sent to those addresses are by the photo's id. */
   const asked = new Map<
     string,
-    { id: string; at: number; source: PhotoSource; place?: Point | undefined; pending?: boolean }[]
+    {
+      id: string;
+      at: number;
+      source: PhotoSource;
+      place?: Point | undefined;
+      /** The place as the page sent it, how far off and when, for the rule of `placeFromPhoto`. */
+      fix?: PhotoPlace | undefined;
+      pending?: boolean;
+    }[]
   >();
   const sent = new Map<string, string>();
   /** The photos of what customers sent that an address was asked for, by their id: whose order each is, the picture
@@ -1766,6 +1778,24 @@ export function createFakeApi({
   /** The entry's memo gains what the press moved besides its own record, and the rules it passed. */
   const flowed = ({ moved, passed }: { moved: FlowMoved[]; passed: string[] }) =>
     moved.length || passed.length ? { moved, passed } : {};
+  /** A delivery's customer given their place by its photos, by the rule the BFF writes by (`photo-pin.ts`). */
+  const pinFromPhoto = (note: DeliveryRequest, named: readonly string[]) => {
+    const id = customerIdOf(note.customer);
+    const found = id === null ? undefined : customers.at(id);
+    if (!placesFromPhoto(config) || !found) return;
+    const point = photoPoint(
+      asked
+        .get(note.id)!
+        .filter((one) => named.includes(one.id))
+        .map(({ source, at, fix }) => ({ source, takenAt: at, place: fix })),
+      config.shopPlace!,
+    );
+    const extra = point && pinnedByPhoto(found.record.extra, note.customer.extra, point);
+    if (!extra) return;
+    const next = { ...found.record, extra };
+    customers.put([next]);
+    enter('customer.place', next.id, found.record, next, { deliveryId: note.id });
+  };
   /** A waiting request marked delivered by a driver the page is not, with the photo held for it, if any. */
   const deliverRequest = (found: DeliveryRequest, photo: string | null = null) => {
     if (photo !== null) proofs.set(found.id, [{ picture: photo }]);
@@ -1843,9 +1873,14 @@ export function createFakeApi({
     // The total is none, never a 0, where a line holds no price.
     const total = lines.total === undefined ? {} : { total: lines.total };
     if (isWalkIn(customer)) return { customer, lines: lines.lines, ...total };
-    // The customer's other addresses stay in their book, the usual one's id with them: they do not travel in every order
-    // and delivery.
-    const { addresses: _book, usualPlace: _usual, ...extra } = structuredClone(customer.extra);
+    // The customer's other addresses stay in their book, the usual one's id with them, and so do the points delivery
+    // photos gave, the other addresses' among them: none of these travels in an order or a delivery.
+    const {
+      addresses: _book,
+      usualPlace: _usual,
+      photoPins: _pins,
+      ...extra
+    } = structuredClone(customer.extra);
     return {
       customer: { ...structuredClone(customer), extra },
       lines: lines.lines,
@@ -4408,6 +4443,7 @@ export function createFakeApi({
           const { version } = request;
           const done = settle('delivery.deliver', id, version, deliver, 'deliver');
           if (done.kind === 'done' && found.state === 'waiting') {
+            pinFromPhoto(requestAt(id).record, request.photos ?? []);
             proofs.set(
               id,
               (kept as NonNullable<(typeof kept)[number]>[]).map(
@@ -4456,6 +4492,7 @@ export function createFakeApi({
           source: request.source ?? 'file',
           // of where it was taken only the point is ever answered
           place: request.place && { lat: request.place.lat, lng: request.place.lng },
+          fix: request.place,
           // a photo that arrived stays shown while it is sent again
           pending: request.confirm === true && (at < 0 || list[at].pending === true),
         };

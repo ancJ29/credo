@@ -93,13 +93,15 @@ export type DemoKind = {
    * left out for a kind that does not, and the ready numbers beside an order's quantity box, left out for a kind that
    * offers none, the paper slip with the shop's phone on it, left out for a kind that prints none, and the three rules of an order (one past its day with no driver is late, a change of products takes it
    * back a step, a customer's usual delivery address), each left out for a kind that does not use it, and whether a delivery
-   * not delivered may go to another driver, left out for a kind where it may not. */
+   * not delivered may go to another driver, left out for a kind where it may not, and whether a delivery
+   * photo gives an unpinned customer their place, left out for a kind where it does not. */
   settings: Required<Pick<TenantConfig, 'colour' | 'prices'>> &
     Pick<
       TenantConfig,
       | 'failReasons'
       | 'cancelReasons'
       | 'shopPlace'
+      | 'placeFromPhoto'
       | 'speakToType'
       | 'changeDriver'
       | 'quantityPicks'
@@ -2689,6 +2691,8 @@ const SPORTSWEAR: DemoKind = {
     orderByMessage: true,
     // a driver on the road learns which note the office changed
     changedMark: true,
+    // a customer nobody pinned is pinned where the first delivery is photographed
+    placeFromPhoto: true,
     deliverySlip: { on: true, phone: '0907500001' },
     shopPlace: {
       address: '411/70 Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',

@@ -16,6 +16,19 @@ export const pointSchema = z.strictObject({
 });
 export type Point = z.infer<typeof pointSchema>;
 
+/** The Earth's mean radius, in metres. */
+const EARTH_M = 6_371_000;
+
+/** How far two points are apart, in metres, over the distances of a town (the ground taken as flat). */
+export const metresBetween = (a: Point, b: Point) => {
+  const radians = Math.PI / 180;
+  return (
+    EARTH_M *
+    radians *
+    Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos(((a.lat + b.lat) / 2) * radians))
+  );
+};
+
 /** A point beside an address in an object of typed fields: `lat` and `lng`, both or neither (`bothOrNeither`). */
 export const pointFields = {
   lat: pointSchema.shape.lat.optional(),

@@ -216,3 +216,20 @@ describe('a client’s rules of delivery notes, saved by the operator in its roo
     },
   );
 });
+
+describe('a client’s place from a delivery photo', () => {
+  it('is drawn only where the client holds a shop’s place', SLOW, async () => {
+    open('delivery');
+    await screen.findByRole('checkbox', { name: words.driverChange.tick });
+    expect(screen.queryByRole('checkbox', { name: words.photoPlace.tick })).toBeNull();
+  });
+
+  it('saves its tick into the client’s settings beside one', SLOW, async () => {
+    const { api } = open('delivery', SHOP);
+    await user.click(await box(words.photoPlace.setting, words.photoPlace.tick));
+    await user.click(save());
+
+    await waitFor(() => expect(api.setClientSettings).toHaveBeenCalled());
+    expect(api.setClientSettings.mock.calls[0][1].config).toMatchObject({ placeFromPhoto: true });
+  });
+});

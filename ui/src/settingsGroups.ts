@@ -58,6 +58,7 @@ export const FIELD_WORDS = {
   cancelReasons: 'reasons.cancelReasons',
   quantityPicks: 'quantityPicks.title',
   shopPlace: 'shop.title',
+  placeFromPhoto: 'photoPlace.setting',
   speakToType: 'speakSetting.title',
   changeDriver: 'driverChange.setting',
   owedLate: 'orderRules.owedLate',

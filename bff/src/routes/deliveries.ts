@@ -22,6 +22,7 @@ import {
   seenRequestSchema,
   moveStatusRequestSchema,
   orderDayOf,
+  placesFromPhoto,
   sendableOn,
   type FlowConfig,
   FLOW_KINDS,
@@ -38,9 +39,10 @@ import { keepPhotos } from '../records/delivery-photos';
 import { mustChangeDriver, newDriver } from '../records/drivers';
 import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
-import { readFlow, readFlowAndPresses } from '../records/flow';
+import { readFlow, readFlowAndConfig, readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { ordersOf } from '../records/orders';
+import { pinFromPhoto } from '../records/photo-pin';
 import {
   change,
   changeAll,
@@ -126,10 +128,11 @@ export function registerDeliveryRoutes(
       const closed = await closedDayOf(storage, day, driverId);
       const fills = can(who, 'customers.canView') && can(who, 'customers.canEdit');
       const customers = fills ? (await readWhole(storage, CUSTOMER_LIST)).records : [];
+      const { flow, config } = await readFlowAndConfig(storage);
       // The delivery and its order are one write: both are delivered and fulfilled, or neither. The
       // engine's rules say what Delivered does to the order.
       const act = flowAct(
-        await readFlow(storage),
+        flow,
         [
           { kind: 'request', of: listOf('deliveries', id), pressed: id },
           { kind: 'order', of: ordersOf(linked.day) },
@@ -160,7 +163,21 @@ export function registerDeliveryRoutes(
       );
       const [saved, fulfilled] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
-      return { ...entered(request, entry, saved), order: movedOf(fulfilled) };
+      const answer = { ...entered(request, entry, saved), order: movedOf(fulfilled) };
+      // Only the report that made it delivered pins, after its write; a failure there is not the report's.
+      const [made] = saved.put;
+      if (made && config && placesFromPhoto(config)) {
+        const placed = await pinFromPhoto(
+          request,
+          made.record as DeliveryRequest,
+          body.photos ?? [],
+          config.shopPlace!,
+        );
+        if (placed) {
+          entry.beside([{ ...placed, action: 'customer.place', extra: { deliveryId: id } }]);
+        }
+      }
+      return answer;
     },
   );
 

@@ -184,3 +184,34 @@ describe('Settings › Orders and Settings › Delivery requests', () => {
     },
   );
 });
+
+describe('Settings › Delivery requests, the place from a delivery photo', () => {
+  const tick = () => screen.queryByRole('checkbox', { name: words.photoPlace.tick });
+
+  it('is not drawn while the company has no shop’s place', SLOW, async () => {
+    openApp(DELIVERIES);
+    await ready(words.settings.group.deliveries.name);
+    await screen.findByRole('checkbox', { name: words.driverChange.tick });
+
+    expect(tick()).toBeNull();
+    expect(screen.queryByRole('heading', { name: words.photoPlace.setting })).toBeNull();
+  });
+
+  it('is drawn beside a shop’s place and saves its tick', SLOW, async () => {
+    const { api } = openApp(DELIVERIES, {
+      override: (spied, original) =>
+        spied.getConfig.mockImplementation(async () => {
+          const read = await original.getConfig();
+          const shopPlace = { address: 'Shop', lat: 10, lng: 106 };
+          return { ...read, config: { shopPlace, ...read.config } };
+        }),
+    });
+    await ready(words.settings.group.deliveries.name);
+
+    await user.click(await screen.findByRole('checkbox', { name: words.photoPlace.tick }));
+    await user.click(save());
+
+    await waitFor(() => expect(api.saveConfig).toHaveBeenCalledOnce());
+    expect(api.saveConfig.mock.calls[0]?.[0]).toMatchObject({ placeFromPhoto: true });
+  });
+});

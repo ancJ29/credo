@@ -38,6 +38,8 @@ export type TenantConfig = {
   quantityPicks?: number[];
   /** The shop's own place, its address with the point confirmed on the map: where a driver's round starts. None until it saved one, and then no note is put in order. */
   shopPlace?: ShopPlace;
+  /** Whether a customer nobody has pinned takes their place from the driver's delivery photo (`photo-pin.ts`); absent or `false`, no report writes a place. Read through `placesFromPhoto`. */
+  placeFromPhoto?: boolean;
   /** Whether a driver on a phone may say the reason of a delivery not made, the box opening full screen (`true`); absent or `false`, the box is as any other. Read through `speaksToType`. */
   speakToType?: boolean;
   /** Whether the driver of a delivery not delivered can be changed (`true`); absent or `false`, a note keeps the driver it was given to. Read through `changesDriver`. */
@@ -130,6 +132,11 @@ export const marksChanged = (config: Pick<TenantConfig, 'changedMark'>) =>
 /** Whether an order may be written with no products: on only where the company ticked it. The one reader of `orderByMessage`. */
 export const ordersByMessage = (config: Pick<TenantConfig, 'orderByMessage'>) =>
   config.orderByMessage === true;
+
+/** Whether a delivery photo gives an unpinned customer their place: ticked, and a shop's place set (a photo taken
+ * at the shop is told apart by it). The one reader of `placeFromPhoto`. */
+export const placesFromPhoto = (config: Pick<TenantConfig, 'placeFromPhoto' | 'shopPlace'>) =>
+  config.placeFromPhoto === true && config.shopPlace !== undefined;
 
 /** Whether delivery slips can be printed: on only where the company ticked it. The one reader of `deliverySlip.on`. */
 export const slipOn = (config: Pick<TenantConfig, 'deliverySlip'>) =>
@@ -267,6 +274,7 @@ const configShape = {
   cancelReasons: reasonsSchema.optional(),
   quantityPicks: quantityPicksSchema.optional(),
   shopPlace: shopPlaceSchema.optional(),
+  placeFromPhoto: z.boolean().optional(),
   speakToType: z.boolean().optional(),
   changeDriver: z.boolean().optional(),
   owedLate: z.boolean().optional(),
@@ -380,6 +388,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   cancelReasons: 'orders',
   quantityPicks: 'orders',
   shopPlace: 'deliveries',
+  placeFromPhoto: 'deliveries',
   speakToType: 'deliveries',
   changeDriver: 'deliveries',
   owedLate: 'orders',

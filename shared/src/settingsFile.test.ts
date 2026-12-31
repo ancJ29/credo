@@ -233,6 +233,7 @@ describe('the settings file', () => {
     'deliverTomorrow',
     'orderByMessage',
     'changedMark',
+    'placeFromPhoto',
   ] as const)(
     'leaves the company’s %s where a file names none, and copies no key where it has none',
     (field) => {
