@@ -271,6 +271,8 @@ export const vi: Dictionary = {
       fieldsMost:
         'Trường thông tin tùy chỉnh: với tệp này công ty sẽ có {{count}} trường, tối đa là {{max}}.',
       fieldsMostIn: '{{part}}: với tệp này công ty sẽ có {{count}} trường, tối đa là {{max}}.',
+      picksMost:
+        '{{part}}: với tệp này có {{count}} trường “Chọn trên đơn hàng”, tối đa là {{max}}. Bỏ chọn bớt rồi chọn lại tệp.',
       absent: 'Chưa có',
       allowed: 'Được phép: {{items}}',
       denied: 'Bị từ chối: {{items}}',
