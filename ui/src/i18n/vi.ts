@@ -489,6 +489,9 @@ export const vi: Dictionary = {
     approvedIntro: 'Gửi cho {{contactName}}. Mật khẩu chỉ hiện một lần.',
     ownerPhone: 'Số điện thoại đăng nhập',
     approveFailed: 'Không duyệt được {{name}}. Vui lòng thử lại.',
+    approveUnsure: 'Chưa chắc đã duyệt được {{name}}. Vui lòng thử lại.',
+    approveGone:
+      '{{name}} không còn chờ duyệt. Nếu công ty đã được tạo, hãy đặt mật khẩu mới ở trang công ty.',
   },
   team: {
     add: 'Thêm quản trị viên',

@@ -491,6 +491,9 @@ export const en = {
     approvedIntro: 'Send these to {{contactName}}. The password is only shown once.',
     ownerPhone: 'Sign-in phone number',
     approveFailed: "Couldn't approve {{name}}. Please try again.",
+    approveUnsure: '{{name}} may not have been approved. Please try again.',
+    approveGone:
+      '{{name}} is no longer waiting. If the company was made, set a new password on its page.',
   },
   team: {
     add: 'Add operator',
