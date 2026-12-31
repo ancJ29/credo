@@ -9,6 +9,7 @@ import {
   deliveryRoutes,
   driversOf,
   type PhotoAddressReply,
+  pointOf,
   orderRoutes,
   type ProductDoc,
   productRoutes,
@@ -450,18 +451,13 @@ async function replayWeek(
       // The phone's order: ask where to send the picture, send it, then mark delivered.
       // each picture its own ask and its own put, the delivery then naming them
       const kept: string[] = [];
+      const address = async (body: object) => {
+        const url = deliveryRoutes.photoAddress(sent!.record.id);
+        return (await call<PhotoAddressReply>('POST', url, driver, body)).url;
+      };
+      const point = pointOf(sent!.record.customer.extra);
       for (const picture of DEMO_DELIVERY_PHOTOS[request.id]) {
-        kept.push(
-          await sendPicture(photos, picture, request.deliveredAt!, async (body) => {
-            const asked = await call<PhotoAddressReply>(
-              'POST',
-              deliveryRoutes.photoAddress(sent!.record.id),
-              driver,
-              body,
-            );
-            return asked.url;
-          }),
-        );
+        kept.push(await sendPicture(photos, picture, request.deliveredAt!, address, point));
       }
       const delivered = deliveryRoutes.deliver(sent!.record.id);
       await call<SavedDelivery>('POST', delivered, driver, { version: sent!.v, photos: kept });
@@ -577,6 +573,7 @@ async function replayAround(
           );
           return asked.url;
         },
+        pointOf(sent.record.customer.extra),
       );
       delivered += 1;
       await call<SavedDelivery>('POST', deliveryRoutes.deliver(sent.record.id), driver, {

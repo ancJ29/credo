@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { imageDataUrl } from './config';
 import { filedIdSchema, idSchema } from './ids';
 import { MESSAGE_PHOTOS_MAX } from './orders';
+import { pointSchema } from './point';
 import { nameSchema, photoKindSchema, PHOTO_MIME_TYPES } from './records';
 import { closerSchema } from './reconciliations';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
@@ -95,7 +96,7 @@ export const placeWordsSchema = z.string().min(1).max(MAX_PLACE_WORDS);
 export const MAX_ACCURACY = 100_000;
 
 /** Where a photo was taken: the latitude and longitude in degrees, how far off the fix says it may be (metres)
- * and the phone's clock when it was read. Kept in the company's own records and shown to no one. */
+ * and the phone's clock when it was read. Kept in the company's own records; of it, an answer gives the point alone. */
 export const photoPlaceSchema = z.strictObject({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
@@ -164,8 +165,8 @@ export function photoLinkOf(link: z.infer<typeof storedDeliveryPhotoLinkSchema>)
 
 /** A photo's own record: which delivery or order it is of, the object's key, its type and exact length, who took it
  * (as it was at the time) and when (`takenAt` the phone's clock, `receivedAt` the back end's), how it was made
- * and where (or why not): the place is kept and shown to no one. An order's photo is `pending` from its ask until the
- * page says it arrived; a delivery's says so in its link. */
+ * and where (or why not): of the place an answer gives its point alone. An order's photo is `pending` from its ask
+ * until the page says it arrived; a delivery's says so in its link. */
 export const photoRecordSchema = z.strictObject({
   id: idSchema,
   kind: photoKindSchema,
@@ -213,7 +214,8 @@ export type PhotoAddressReply = z.infer<typeof photoAddressReplySchema>;
 
 /** The address one of a delivery's photos is read from, and who took it, when and how where its link names a
  * record (`by` is the name as it was at the time, `at` the phone's time, `source` `file` where the record has
- * none, which the wire's default says too). The place is never in an answer. */
+ * none, which the wire's default says too). `place` is the point it was taken at, where the record has one: never how
+ * far off the fix was, its clock, the place's words or why there is none. */
 export const deliveryPhotoItemSchema = z.strictObject({
   url: z.url(),
   taken: z
@@ -221,6 +223,7 @@ export const deliveryPhotoItemSchema = z.strictObject({
       by: nameSchema,
       at: z.int().min(0),
       source: photoSourceSchema.default('file'),
+      place: pointSchema.optional(),
     })
     .optional(),
 });

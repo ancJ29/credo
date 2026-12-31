@@ -1476,7 +1476,7 @@ describe('A delivery’s photo is filed with its own record', () => {
     expect((await recordOf(d, id)).key).toContain('/2026-10-28/');
   });
 
-  it('reads who took the photo and when to the office and the driver, with no place, and a link from before the record reads with none', async () => {
+  it('reads who took the photo and when to the office and the driver, with no place where the photo has none, and a link from before the record reads with none', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
     const id = todo.request.record.id;
@@ -1506,7 +1506,7 @@ describe('A delivery’s photo is filed with its own record', () => {
     expect(plain.url).toContain('/bucket/company/old.jpg?');
   });
 
-  it('keeps how the photo was made and where, or why there is no place, in the record, and no answer holds the place', async () => {
+  it('keeps how the photo was made and where, or why there is no place, in the record, and reads its point alone to the office and the driver', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
     const id = todo.request.record.id;
@@ -1536,10 +1536,16 @@ describe('A delivery’s photo is filed with its own record', () => {
     expect((await d.deliver(d.tung, id, todo.request.v, false)).statusCode).toBe(200);
     for (const reader of [d.w.office, d.tung]) {
       const read = (await reader.call.get(deliveryRoutes.photo(id))).body;
-      expect(JSON.parse(read)).toMatchObject({ photos: [{ taken: { source: 'camera' } }] });
-      expect(read).not.toContain('10.7769');
-      expect(read).not.toContain('place');
+      // the two numbers: not how far off the fix was, its clock, the words or why there is none
+      expect((JSON.parse(read) as { photos: { taken: object }[] }).photos[0].taken).toStrictEqual({
+        by: d.tung.employee.name,
+        at: expect.any(Number) as number,
+        source: 'camera',
+        place: { lat: 10.7769, lng: 106.7009 },
+      });
     }
+    // another driver reads none of it, as before
+    expect((await d.nam.call.get(deliveryRoutes.photo(id))).statusCode).toBe(403);
   });
 
   it('refuses a place out of range, a place beside why there is none, and a source or reason that is no word of the lists', async () => {
