@@ -11,13 +11,22 @@ import { describe, expect, it } from 'vitest';
 import { memoryStorage } from '../../tests/memory-storage';
 import { putPart } from '../../tests/settings';
 import { newId } from '../ids';
-import { ANSWER_MAX_BYTES, copyNow, movedOf } from './copies';
+import { ANSWER_MAX_BYTES, copyNow, movedOf, type Sent } from './copies';
 import { readSetup } from './staff-records';
 import { type RecordStore, tenantStorage } from './records';
 import { STOCK_LIST } from './stock';
 import { change } from './whole';
 
 const TAG = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+
+/** A person every right is given to, who is sent everything. */
+const EVERYTHING: Sent = {
+  sight: 'prices',
+  copy: () => true,
+  personal: true,
+  fields: true,
+  reader: null,
+};
 
 /** A company's records in memory, each call on the store named in `asked`. */
 function company() {
@@ -140,19 +149,24 @@ describe('the copies that moved', () => {
       'deliveries/2026-12-14': '',
     };
     asked.length = 0;
-    expect(await movedOf(storage, held, 'b1')).toEqual({
+    expect(await movedOf(storage, held, 'b1', EVERYTHING)).toEqual({
       moved: {},
       left: [],
       faults: new Map(),
     });
     expect(asked).toEqual(['tags 6', 'get']);
-    expect(Object.keys((await movedOf(storage, held, 'b2')).moved)).toEqual(['staff']);
+    expect(Object.keys((await movedOf(storage, held, 'b2', EVERYTHING)).moved)).toEqual(['staff']);
 
     const now = list('Mai', 'Lan');
     const kept = await store.putRecord(keys.customers, now);
     await putPart(store, id, 'signin-methods', { ...EVERY_SIGN_IN_METHOD, qr: false });
     asked.length = 0;
-    const { moved, left } = await movedOf(storage, { ...held, 'orders/2026-12-13': null }, 'b1');
+    const { moved, left } = await movedOf(
+      storage,
+      { ...held, 'orders/2026-12-13': null },
+      'b1',
+      EVERYTHING,
+    );
     expect(Object.keys(moved)).toEqual(['customers', 'staff', 'orders/2026-12-13']);
     expect(left).toEqual([]);
     expect(moved.customers).toEqual({
@@ -172,7 +186,12 @@ describe('the copies that moved', () => {
     await store.putRecord(keys.products, goods);
     const day = 'orders/2026-12-13' as const;
 
-    const first = await movedOf(storage, { customers: null, products: null, [day]: null }, 'b1');
+    const first = await movedOf(
+      storage,
+      { customers: null, products: null, [day]: null },
+      'b1',
+      EVERYTHING,
+    );
     expect(first.moved).toEqual({
       customers: {
         version: expect.stringMatching(TAG) as string,
@@ -181,7 +200,7 @@ describe('the copies that moved', () => {
     });
     expect(first.left).toEqual(['products', day]);
 
-    const second = await movedOf(storage, { products: null, [day]: null }, 'b1');
+    const second = await movedOf(storage, { products: null, [day]: null }, 'b1', EVERYTHING);
     expect(second.moved).toEqual({
       products: { version: expect.stringMatching(TAG) as string, data: goods },
     });
@@ -199,6 +218,7 @@ describe('the copies that moved', () => {
       storage,
       { customers: null, products: null, 'orders/2026-12-13': null, 'orders/2026-12-14': null },
       'b1',
+      EVERYTHING,
     );
 
     expect(Object.keys(moved)).toEqual(['products']);
@@ -211,7 +231,12 @@ describe('the copies that moved', () => {
     const { store, storage, keys } = company();
     await store.putRecord(keys.customers, list('Mai'));
 
-    const { moved, left, faults } = await movedOf(storage, { staff: null, customers: null }, 'b1');
+    const { moved, left, faults } = await movedOf(
+      storage,
+      { staff: null, customers: null },
+      'b1',
+      EVERYTHING,
+    );
 
     expect(Object.keys(moved)).toEqual(['customers']);
     expect(left).toEqual([]);
@@ -225,6 +250,7 @@ describe('the copies that moved', () => {
       storage,
       Object.fromEntries(days.map((day) => [day, null])),
       'b1',
+      EVERYTHING,
     );
     expect(Object.keys(moved)).toEqual(days);
     expect(left).toEqual([]);
@@ -262,12 +288,16 @@ describe('the copy of the lists’ own fields', () => {
     const { asked, storage, store, id } = await madeCompany();
     const held = { 'list-fields': (await copyNow(storage, 'list-fields', 'b1')).version };
     asked.length = 0;
-    expect(await movedOf(storage, held, 'b1')).toEqual({ moved: {}, left: [], faults: new Map() });
+    expect(await movedOf(storage, held, 'b1', EVERYTHING)).toEqual({
+      moved: {},
+      left: [],
+      faults: new Map(),
+    });
     expect(asked).toEqual(['tags 1']);
 
     await putPart(store, id, 'customer-setup', { customFields: [field] });
     asked.length = 0;
-    const { moved } = await movedOf(storage, held, 'b1');
+    const { moved } = await movedOf(storage, held, 'b1', EVERYTHING);
     expect(Object.keys(moved)).toEqual(['list-fields']);
     expect(asked).toEqual(['tags 1', 'get']);
   });
@@ -279,16 +309,18 @@ describe('the copy of the lists’ own fields', () => {
       'list-fields': (await copyNow(storage, 'list-fields', 'b1')).version,
     };
     await putPart(store, id, 'customer-setup', { customFields: [field] });
-    expect(Object.keys((await movedOf(storage, held, 'b1')).moved)).toEqual(['list-fields']);
+    expect(Object.keys((await movedOf(storage, held, 'b1', EVERYTHING)).moved)).toEqual([
+      'list-fields',
+    ]);
 
     await putPart(store, id, 'customer-setup', 'broken');
-    const { moved, faults } = await movedOf(storage, { ...held, staff: null }, 'b1');
+    const { moved, faults } = await movedOf(storage, { ...held, staff: null }, 'b1', EVERYTHING);
     expect(Object.keys(moved)).toEqual(['staff']);
     expect([...faults]).toEqual([['list-fields', new Error('the customer setup does not parse')]]);
 
     await putPart(store, id, 'customer-setup', { customFields: [field] });
     await putPart(store, id, 'product-setup', 'broken');
-    const products = await movedOf(storage, { ...held, staff: null }, 'b1');
+    const products = await movedOf(storage, { ...held, staff: null }, 'b1', EVERYTHING);
     expect([...products.faults]).toEqual([
       ['list-fields', new Error('the product setup does not parse')],
     ]);
@@ -318,7 +350,7 @@ describe('the copy of the stock', () => {
     expect((await copyNow(storage, 'stock', 'b3')).version).toBe(now.version);
 
     const held = { stock: now.version, products: null };
-    const { moved } = await movedOf(storage, held, 'b1');
+    const { moved } = await movedOf(storage, held, 'b1', EVERYTHING);
     expect(Object.keys(moved)).toEqual(['products']);
   });
 
@@ -333,22 +365,13 @@ describe('the copy of the stock', () => {
     // the other copies are the same for the person
     const people = await copyNow(storage, 'customers', 'b1');
 
-    const sent = (name: string) => name !== 'stock';
-    const bare = await movedOf(
-      storage,
-      { stock: '', customers: people.version },
-      'b1',
-      undefined,
-      'prices',
-      sent,
-    );
+    const sent: Sent = { ...EVERYTHING, copy: (name) => name !== 'stock' };
+    const bare = await movedOf(storage, { stock: '', customers: people.version }, 'b1', sent);
     const version = `${whole.version}.w`;
     expect(bare.moved).toEqual({ stock: { version, data: { records: [] } } });
-    expect(
-      (await movedOf(storage, { stock: version }, 'b1', undefined, 'prices', sent)).moved,
-    ).toEqual({});
+    expect((await movedOf(storage, { stock: version }, 'b1', sent)).moved).toEqual({});
     // held at the tag the right gave: the list comes again, read as empty
-    const taken = await movedOf(storage, { stock: whole.version }, 'b1', undefined, 'prices', sent);
+    const taken = await movedOf(storage, { stock: whole.version }, 'b1', sent);
     expect(taken.moved.stock?.version).toBe(version);
   });
 });
