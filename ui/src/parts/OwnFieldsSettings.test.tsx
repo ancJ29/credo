@@ -103,6 +103,30 @@ describe('the own fields of orders in Settings', () => {
     },
   );
 
+  it(
+    'answers a second refused press: one of two wrong fields mended, it opens the other',
+    SLOW,
+    async () => {
+      const { api } = openApp('/settings/orders');
+      for (const code of ['channel', 'packs']) {
+        await user.click(await add());
+        const fresh = within(screen.getByRole('group', { name: edit(words.setup.newField) }));
+        await user.type(fresh.getByRole('textbox', { name: /^Field code/ }), code);
+        await user.type(fresh.getByRole('textbox', { name: /^Vietnamese label/ }), code);
+      }
+      const english = () => screen.getByRole('textbox', { name: /^English label/ });
+
+      await user.click(save());
+      await waitFor(() => expect(document.activeElement).toBe(english()));
+      expect(screen.getByRole('group', { name: edit('channel') })).toBeTruthy();
+      await user.type(english(), 'Channel');
+      await user.click(save());
+
+      expect(await screen.findByRole('group', { name: edit('packs') })).toBeTruthy();
+      expect(api.saveDocumentFields).not.toHaveBeenCalled();
+    },
+  );
+
   it('takes what was typed back by Undo, and sends nothing', SLOW, async () => {
     const { api } = openApp('/settings/orders');
     await typed('channel');

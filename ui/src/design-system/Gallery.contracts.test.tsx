@@ -672,57 +672,31 @@ describe('Gallery', () => {
     fireEvent.click(drawer.getByRole('button', { name: /^Show/ }));
   });
 
-  it('the form page draws blocks of fields, a field’s refusal on the field and a whole form’s above, one main at the foot, the made state', () => {
+  it('the form page draws the add in its window, what was made once added, and a page of one block', async () => {
     hideByWidthNow();
     const entry = ENTRIES.find((each) => each.name === 'The form page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
-    // 1. A new record: the way back above the title, three titled blocks, one main at the foot.
-    const fresh = figure('A new record');
-    const back = fresh.getByRole('link', { name: 'Staff' });
-    const title = fresh.getByRole('heading', { name: 'Add staff member' });
-    expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 1. The add, as the staff list's own window: the name, the rest folded, then what was made.
+    const adding = figure('Adding a person');
+    const window = within(await adding.findByRole('dialog', { name: 'Add staff member' }));
     expect(
-      fresh.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(['Basic information', 'Contact details', 'Internal notes']);
-    expect(fresh.getAllByRole('button')).toHaveLength(1);
-    expect(fresh.getByRole('button', { name: 'Add employee' }).getAttribute('data-variant')).toBe(
-      'filled',
-    );
-    expect(fresh.queryByRole('alert')).toBeNull();
-    expect(fresh.getByRole('textbox', { name: /Staff code/ }).hasAttribute('data-error')).toBe(
-      false,
-    );
-    // 2. Refused: the whole form's message above the blocks, the code's refusal on its field.
-    const refused = figure('Refused');
-    const message = refused.getByRole('alert');
-    expect(message.textContent).toContain("Couldn't add employee");
-    const first = refused.getAllByRole('heading', { level: 3 })[0];
-    expect(message.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(refused.getByRole('textbox', { name: /Staff code/ }).hasAttribute('data-error')).toBe(
+      (await window.findByRole('button', { name: 'More information' })).getAttribute(
+        'aria-expanded',
+      ),
+    ).toBe('false');
+    fireEvent.click(window.getByRole('button', { name: 'Add employee' }));
+    const made = within(await adding.findByRole('dialog', { name: 'Staff member added' }));
+    expect(made.getByRole<HTMLInputElement>('textbox', { name: 'Initial password' }).readOnly).toBe(
       true,
     );
-    expect(
-      refused.getByText('Code must be 2–20 alphanumeric characters or hyphens.'),
-    ).toBeDefined();
-    expect(refused.getAllByRole('button')).toHaveLength(1);
-    // 3. One block: the own pages' head, its fields in one block, one main.
+    // 2. One block: the own pages' head, its fields in one block, one main.
     const one = figure('One block');
     expect(one.getAllByRole('heading')).toHaveLength(1);
     const press = one.getByRole('button', { name: 'Update password' });
     expect(press.getAttribute('data-variant')).toBe('filled');
     expect(one.getAllByRole('button').filter((button) => button !== press)).toHaveLength(3);
-    // 4. Made: what was made, read-only, with the way on.
-    const made = figure('Made');
-    expect(made.getByRole('status').textContent).toContain('shown only once');
-    expect(made.getByRole('textbox', { name: 'Login username' }).hasAttribute('readonly')).toBe(
-      true,
-    );
-    expect(made.getByRole('textbox', { name: 'Initial password' }).hasAttribute('readonly')).toBe(
-      true,
-    );
-    expect(made.getByRole('link', { name: 'Open profile' })).toBeDefined();
   });
 
   it('the day sheet draws a card a driver, one driver’s day with its money, cards and close, and the closed day', async () => {
@@ -820,21 +794,26 @@ describe('Gallery', () => {
         })),
       };
     };
-    // 1. The company's More: the pages first, then the link and sign-out last, in three groups: the pages, the own profile, sign-out.
+    // 1. The company's More: the own profile and the pages, then the language and the text size, then sign-out.
     const more = rowsOf('The company’s More');
     expect(within(more.body).getByRole('heading', { level: 2, name: 'More' })).toBeDefined();
     expect(more.panels).toHaveLength(3);
     expect(more.rows).toEqual([
+      { words: 'My profile', href: '/me', arrow: true },
       { words: 'Customers', href: '/customers', arrow: true },
       { words: 'Products', href: '/products', arrow: true },
-      { words: 'My profile', href: '/me', arrow: true },
+      { words: 'LanguageEnglish', href: null, arrow: true },
       { words: 'Sign out', href: null, arrow: false },
     ]);
     expect(more.panels[2].lastElementChild!.textContent).toContain('Sign out');
-    // 2. No other pages: the own profile, then sign-out.
+    // 2. No other pages: the own profile alone in its group.
     const bare = rowsOf('No other pages');
-    expect(bare.panels).toHaveLength(2);
-    expect(bare.rows.map((row) => row.words)).toEqual(['My profile', 'Sign out']);
+    expect(bare.panels).toHaveLength(3);
+    expect(bare.rows.map((row) => row.words)).toEqual([
+      'My profile',
+      'LanguageEnglish',
+      'Sign out',
+    ]);
   });
 
   it('the confirm page draws the warning first, red only on a delete, the made value with its copy button', () => {

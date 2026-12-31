@@ -11,6 +11,7 @@ import type { KeyValue } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 import { loadPages } from '../../lazyPage';
 import { sceneParts } from '../../scene';
+import { turns } from '../../../tests/turn';
 import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
 
@@ -128,6 +129,66 @@ describe('the sort page over an order that stands', () => {
     expect(await screen.findByText(words.stops.changed)).toBeTruthy();
     expect(call).toHaveBeenCalledTimes(1);
     expect((await stored()).stops).toEqual(theirs);
+  });
+});
+
+describe('a save still on its way while another day is chosen', () => {
+  it('says what it met over the day it was for, and nothing over the other', async () => {
+    atWidth('phone');
+    const { api, open, another } = await arranged();
+    // a second day of the one driver, so that another can be chosen
+    const later = addDays(DAY, 1);
+    const read = api.deliveriesCopy.bind(api);
+    vi.spyOn(api, 'deliveriesCopy').mockImplementation(async (day, version) => {
+      const reply = await read(day, version);
+      if (!reply.changed) return reply;
+      const records = reply.data.records.flatMap((doc) =>
+        doc.record.id === STOPS[0].id
+          ? [doc, { ...doc, record: { ...doc.record, id: `${doc.record.id}-9`, day: later } }]
+          : [doc],
+      );
+      return { ...reply, data: { ...reply.data, records } };
+    });
+    let send = () => {};
+    const held = new Promise<void>((done) => {
+      send = done;
+    });
+    const real = api.orderRound.bind(api);
+    let answered: Promise<unknown> | undefined;
+    open();
+    await userEvent.click((await downs())[0]);
+    await another();
+    vi.spyOn(api, 'orderRound').mockImplementation((day, request) => {
+      const done = held.then(() => real(day, request));
+      answered = done;
+      return done;
+    });
+    await userEvent.click(save());
+    /** Chooses the day picked from the sheet; answers where the day chosen before stands in it. */
+    const chooseDay = async (pick: (days: HTMLElement[]) => number) => {
+      await userEvent.click(
+        screen.getByRole('button', { name: new RegExp(`^${words.stops.chooseDay}: `) }),
+      );
+      const list = await screen.findByRole('radiogroup', { name: words.stops.chooseDay });
+      const days = within(list).getAllByRole('radio');
+      const on = (one: HTMLElement) => one.getAttribute('aria-checked') === 'true';
+      const was = days.findIndex(on);
+      await userEvent.click(days[pick(days)]);
+      await waitFor(() =>
+        expect(screen.queryByRole('radiogroup', { name: words.stops.chooseDay })).toBeNull(),
+      );
+      return was;
+    };
+    const saving = await chooseDay((days) =>
+      days.findIndex((one) => one.getAttribute('aria-checked') !== 'true'),
+    );
+    send();
+    await answered;
+    await turns(20);
+    expect(screen.queryByText(words.stops.changed)).toBeNull();
+
+    await chooseDay(() => saving);
+    expect(await screen.findByText(words.stops.changed)).toBeTruthy();
   });
 });
 
@@ -427,6 +488,24 @@ describe('a stop’s place chosen from its number', () => {
       await downs();
     },
   );
+});
+
+describe('a check that brings no answer', () => {
+  it('keeps your order and the warning, and says the check failed', async () => {
+    const { api, ids, open, another } = await arranged();
+    open();
+    await userEvent.click((await downs())[0]);
+    await another();
+    await userEvent.click(save());
+    const reload = await screen.findByRole('button', { name: words.person.conflictReload });
+    vi.spyOn(api, 'roundsCopy').mockRejectedValue(new Error('down'));
+    await userEvent.click(reload);
+
+    expect(await screen.findByText(words.common.copyFailed)).toBeTruthy();
+    expect(screen.getByText(words.stops.changed)).toBeTruthy();
+    expect(drawnIds()).toEqual(turned(ids));
+    expect(save().hasAttribute('disabled')).toBe(false);
+  });
 });
 
 describe('the sort page at its edges', () => {

@@ -22,6 +22,16 @@ const without =
       return { user: { ...read.user, root: false, permissions } };
     });
   };
+/** A company that changes a note's driver, on top of what `rights` sets. */
+const driversChange =
+  (rights: ReturnType<typeof without> = () => undefined): ReturnType<typeof without> =>
+  (spied, original) => {
+    rights(spied, original);
+    spied.getConfig.mockImplementation(async () => {
+      const read = await original.getConfig();
+      return { ...read, config: { ...read.config, changeDriver: true } };
+    });
+  };
 const card = () => within(document.querySelector<HTMLElement>('[data-part="record-facts"]')!);
 const press = (name: string) => screen.queryByRole('button', { name });
 const tab = (name: string) => screen.queryByRole('tab', { name });
@@ -72,10 +82,11 @@ describe('a delivery note’s card from 768', () => {
     });
   };
 
-  it('holds the day’s pencil, the memo’s and the order’s link, and the cancel', async () => {
-    await open();
+  it('holds the day’s pencil, the driver’s, the memo’s and the order’s link, and the cancel', async () => {
+    await open(driversChange());
 
     expect(await screen.findByRole('button', { name: words.orders.moveDay })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: words.driverChange.change })).toBeTruthy();
     expect(
       press(note.driverNote ? words.orders.editDriverNote : words.orders.addDriverNote),
     ).toBeTruthy();
@@ -96,7 +107,7 @@ describe('a delivery note’s card from 768', () => {
   });
 
   it('draws no pencil or cancel to someone who may only read, and the order’s number as words to one who may not open orders', async () => {
-    await open(without('orders.canEdit', 'orders.canView', 'deliveries.canDelete'));
+    await open(driversChange(without('orders.canEdit', 'orders.canView', 'deliveries.canDelete')));
 
     for (const name of [
       words.orders.moveDay,

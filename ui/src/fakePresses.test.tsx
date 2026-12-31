@@ -328,7 +328,7 @@ describe('the fake on a step a company’s list limits, as the server', () => {
     s.as(HOLDER);
     expect(await status(s.api.sendOrder(doc.record.id, toDriver(doc)))).toBe(403);
     // over a version gone by the answer is the conflict's, not a refusal of the steps
-    const stale = { ...toDriver(doc), version: 'gone' };
+    const stale = { ...toDriver(doc), version: '01JABCDEFGHJKMNPQRSTVWXYZ0' };
     await expect(s.api.sendOrder(doc.record.id, stale)).resolves.toMatchObject({
       kind: 'conflict',
     });

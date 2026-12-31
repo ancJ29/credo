@@ -3,7 +3,6 @@ import { IconPencil } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
-import { ActionMenu, type MenuAct } from '../atoms/ActionMenu';
 import { IconAction } from '../atoms/IconAction';
 import type { QuickAct } from '../atoms/QuickActs';
 
@@ -49,12 +48,10 @@ const KEPT = { display: 'contents', visibility: 'hidden' } as const;
 export function RecordActs({
   acts,
   edit,
-  menu,
   keepPlace,
 }: {
   acts: QuickAct[];
   edit?: EditAct;
-  menu?: { label: string; acts: MenuAct[] };
   keepPlace?: boolean;
 }) {
   const kept = (node: ReactNode) =>
@@ -89,7 +86,6 @@ export function RecordActs({
           {edit.editing ? edit.stop : edit.edit}
         </ActionButton>
       )}
-      {menu && menu.acts.length > 0 && kept(<ActionMenu label={menu.label} acts={menu.acts} />)}
     </Group>
   );
 }

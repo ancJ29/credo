@@ -1,5 +1,5 @@
 import { IconX } from '@tabler/icons-react';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { useIconSizes } from '../../iconSizes';
 import classes from './HeldPhotos.module.css';
 
 /** A photo held before it is sent: its address and its id. */
@@ -25,6 +25,7 @@ export function HeldPhotos({
   remove: string;
   caption: string;
 }) {
+  const icons = useIconSizes();
   return (
     <>
       <div className={classes.shown}>
@@ -35,7 +36,7 @@ export function HeldPhotos({
           aria-label={remove}
           onClick={() => onRemove(shown.id)}
         >
-          <IconX size={ICON_SIZES.bar} aria-hidden />
+          <IconX size={icons.bar} aria-hidden />
         </button>
       </div>
       {photos.length > 1 && (
@@ -57,7 +58,7 @@ export function HeldPhotos({
                     aria-label={remove}
                     onClick={() => onRemove(one.id)}
                   >
-                    <IconX size={ICON_SIZES.field} aria-hidden />
+                    <IconX size={icons.field} aria-hidden />
                   </button>
                 </div>
               ),

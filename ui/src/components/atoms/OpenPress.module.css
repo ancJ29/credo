@@ -1,11 +1,11 @@
-/* The press that opens what an act needs (the office's cancel press: 44, a 1.5 px edge in its tone, words 15 at 600) with a chevron at its end. */
+/* The press that opens what an act needs (the office's cancel press: 44 at the least, growing with the text size, a 1.5 px edge in its tone, words 15 at 600) with a chevron at its end. */
 .row {
   display: flex;
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
-  height: 44px;
-  padding: 0 14px;
+  min-height: calc(44px * var(--credo-scale, 1));
+  padding: 6px 14px;
   border: 1.5px solid var(--open-tone);
   border-radius: 10px;
   background: var(--credo-surface);

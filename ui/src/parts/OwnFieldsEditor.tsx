@@ -345,8 +345,9 @@ export function OwnFieldsEditor({
 }: {
   /** A product's fields: a field of many values may be ticked "picked on orders", two at most. */
   picking?: boolean;
-  /** A save was refused: the first wrong row opens and each wrong box says what is wrong. */
-  refused?: boolean;
+  /** A save was refused: the first wrong row opens and each wrong box says what is wrong. A count of refused
+   * presses does so again each time it rises. */
+  refused?: boolean | number;
   fields: readonly OwnDraft[];
   /** The kinds a field may be: a list's six by default, the staff's four where it says so. */
   kinds?: readonly FieldKind[];
@@ -401,7 +402,7 @@ export function OwnFieldsEditor({
               <Stack gap="sm">
                 <OwnFieldInputs
                   field={field}
-                  refused={refused}
+                  refused={Boolean(refused)}
                   faults={faultsOf(field, fields)}
                   kinds={kinds}
                   onChange={(next) => change(field.key, next)}

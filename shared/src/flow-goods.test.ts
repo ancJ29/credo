@@ -4,13 +4,7 @@ import { flowKey, type FlowPress, run } from './flow';
 import { DEFAULT_FLOW } from './orders-flow';
 import { correctable, mayReopen, type Order } from './orders';
 import { GOODS, type GoodsWord } from './flow-config';
-import {
-  goodsAt,
-  goodsWordIsValid,
-  groupsDifference,
-  keepsStock,
-  withoutGoods,
-} from './flow-goods';
+import { goodsAt, goodsWordIsValid, groupsDifference, withoutGoods } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
 
 const WORDS = Object.keys(GOODS) as GoodsWord[];
@@ -91,20 +85,6 @@ describe('the three words of goods', () => {
   });
 });
 
-describe('a company that keeps stock', () => {
-  it('part-give#10: is one whose orders’ table holds a word other than free', () => {
-    expect(keepsStock(DEMO_PREPARED)).toBe(true);
-    expect(keepsStock(DEFAULT_FLOW)).toBe(false);
-    expect(
-      keepsStock({
-        kinds: { order: { statuses: [], moves: [], goods: { draft: 'free' } } },
-        rules: [],
-      }),
-    ).toBe(false);
-    expect(keepsStock({ kinds: {}, rules: [] })).toBe(false);
-  });
-});
-
 describe('the goods of a record in parts', () => {
   it('part-goods#1: the three groups sum, each at its word, the new over the old, an item left as it was not named', () => {
     const lines = (quantity: number) => [{ item: 'a', quantity }];
@@ -140,7 +120,6 @@ describe('the statuses while a company keeps no stock', () => {
     expect(bare.rules).toBe(DEMO_PREPARED.rules);
     expect(bare.kinds['order']?.statuses).toEqual(DEMO_PREPARED.kinds['order']?.statuses);
     expect(DEMO_PREPARED.kinds['order']?.goods).toBeDefined();
-    expect(keepsStock(bare)).toBe(false);
   });
 
   it('stock-steps#1: a config with no table is given as it is', () => {

@@ -12,6 +12,7 @@ import {
   MAX_CUSTOM_FIELDS,
   mergeStaff,
   phoneShown,
+  PICKED_FIELDS_MAX,
   settingsFileOf,
   staffPartsOf,
   type StaffSwitchesReply,
@@ -2378,6 +2379,53 @@ describe('a client’s settings as a file, for the operator', () => {
       await choose(more(10, 0));
 
       expect(await screen.findByTestId('save-bar')).toBeTruthy();
+      expect(screen.queryByText(file.problems)).toBeNull();
+    });
+
+    it('A file whose picked-on-orders fields, added to the client’s, pass the most a save takes is refused before Save, a list at a time; up to the most passes', async () => {
+      const picked = (key: string) => ({
+        ...SIZE,
+        key,
+        kind: 'words' as const,
+        options: [],
+        pickedOnOrder: true as const,
+      });
+      const mine = [picked('mine0'), picked('mine1')];
+      open({
+        override: (spied, original) => {
+          spied.getClientStaffSetup.mockImplementation(async (code) => {
+            const read = await original.getClientStaffSetup(code);
+            return { ...read, setup: { ...read.setup, customFields: mine } };
+          });
+          spied.getClientProductSetup.mockImplementation(async (code) => {
+            const read = await original.getClientProductSetup(code);
+            return { ...read, setup: { ...read.setup, customFields: mine } };
+          });
+        },
+      });
+      await screen.findByRole('heading', { level: 2 });
+      const bringing = (key: string) =>
+        textFile(
+          settingsFileOf({ customFields: [picked(key)], productFields: [picked(key)] }, DEMO_CODE),
+        );
+      const said = (part: string) =>
+        file.picksMost
+          .replace('{{part}}', part)
+          .replace('{{count}}', String(PICKED_FIELDS_MAX + 1))
+          .replace('{{max}}', String(PICKED_FIELDS_MAX));
+
+      await choose(bringing('theirs'));
+
+      expect(await screen.findByText(said(words.setup.ownTitle))).toBeTruthy();
+      expect(
+        screen.getByText(said(`${words.settings.group.products.name} › ${words.lists.ownTitle}`)),
+      ).toBeTruthy();
+      expect(bar()).toBeNull();
+
+      // the client's own two, named again: up to the most
+      await choose(bringing('mine0'));
+
+      expect(await screen.findByText(file.same)).toBeTruthy();
       expect(screen.queryByText(file.problems)).toBeNull();
     });
 

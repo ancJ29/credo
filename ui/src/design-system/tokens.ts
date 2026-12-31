@@ -120,6 +120,12 @@ export const PRESS_QUERY = BREAK_QUERIES['not-wide'];
 export const PRESS = 'var(--credo-press)';
 export const PRESS_PX = 44;
 
+/** How long a fold takes to open round what a refusal points at, before it is where it will stay. */
+export const OPENED_MS = 250;
+
+/** The style of words that stay on one line (a code, an amount, a state, a name in a squeezed column): the cell holds the whole word and the free column beside it takes what is left. */
+export const ONE_LINE = { whiteSpace: 'nowrap' } as const;
+
 /** A tablet's width: from `sm` (48em) to below the `lg` break. There the side menu starts closed and every press is 44 px, as on a phone. */
 export const TABLET_QUERY = BREAK_QUERIES.tablet;
 

@@ -125,7 +125,7 @@ describe('order-correct: a confirmed order put right', () => {
     await user.clear(second);
     await user.type(second, '4');
     expect(second.value).toBe('4');
-    // a product the order holds takes the new quantity, never a second line
+    // a product the order holds grows by the quantity, never a second line
     await choose(
       user,
       await screen.findByRole('combobox', { name: words.orders.product }),
@@ -134,7 +134,7 @@ describe('order-correct: a confirmed order put right', () => {
     await user.type(screen.getAllByLabelText(words.orders.quantity).at(-1)!, '9');
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
     await waitFor(() =>
-      expect(screen.getAllByLabelText<HTMLInputElement>(words.orders.quantity)[0].value).toBe('9'),
+      expect(screen.getAllByLabelText<HTMLInputElement>(words.orders.quantity)[0].value).toBe('12'),
     );
     expect(screen.getAllByLabelText(words.orders.quantity)).toHaveLength(order.lines.length + 2);
     // now a row may be removed, and nothing says it may not
@@ -294,7 +294,7 @@ describe('order-correct: a confirmed order put right', () => {
     expect(screen.getAllByLabelText(words.orders.quantity)).toHaveLength(order.lines.length + 2);
   });
 
-  it('a product the order holds, chosen and not added, takes the typed quantity at the save; a name never chosen or a bad quantity holds the save', async () => {
+  it('a product the order holds, chosen and not added, grows by the typed quantity at the save; a name never chosen or a bad quantity holds the save', async () => {
     const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
     await pressMenuAct(user, words.orders.correct);
@@ -318,7 +318,29 @@ describe('order-correct: a confirmed order put right', () => {
     await waitFor(() => expect(drawn.api.correctOrder).toHaveBeenCalledOnce());
     const [, body] = drawn.api.correctOrder.mock.calls[0];
     expect(body.lines.map((line) => line.quantity)).toEqual([
-      9,
+      order.lines[0].quantity + 9,
+      ...order.lines.slice(1).map((line) => line.quantity),
+    ]);
+  });
+
+  it('“Thêm” on a product the order holds adds to its line, and the save sends the sum once', async () => {
+    const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.orders.product }),
+      named(order.lines[0].name),
+    );
+    await user.type(screen.getAllByLabelText(words.orders.quantity).at(-1)!, '5');
+    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
+    expect(screen.getAllByLabelText<HTMLInputElement>(words.orders.quantity)[0].value).toBe(
+      String(order.lines[0].quantity + 5),
+    );
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    await waitFor(() => expect(drawn.api.correctOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.correctOrder.mock.calls[0][1].lines.map((line) => line.quantity)).toEqual([
+      order.lines[0].quantity + 5,
       ...order.lines.slice(1).map((line) => line.quantity),
     ]);
   });

@@ -55,8 +55,9 @@ export const mayReturnOf = (user: PageProps['user'], order: OrderDoc['record']) 
  * A fulfilled order's customer returns: for whoever may
  * edit orders "Khách trả hàng" while something of the order may still come back. Its window asks, per product left,
  * how much came back and how much of it is still good; the good part goes back on the shelf of a product whose stock is
- * kept. No money moves. The order stays fulfilled. The return's id is made here and stays while what is typed does, so a
- * press again after a lost answer records it once; a changed box, or a return saved, takes a new one. `press` is the
+ * kept. No money moves. The order stays fulfilled. The window opens with its boxes empty. The return's id is made here
+ * and stays while what is typed does, so a press again after a lost answer records it once; a changed box, or the
+ * window opened again, takes a new one. `press` is the
  * button, `says` what the page says once it is saved and `window` the boxes: held by the page, which draws each where
  * its width puts it.
  */
@@ -92,8 +93,6 @@ export function useCustomerReturn(
       .then((saved) => {
         if (!saved) return;
         setOpen(false);
-        setTyped({});
-        setReturnId(newId());
         setDone(true);
         onDone(saved.doc);
       });
@@ -106,6 +105,9 @@ export function useCustomerReturn(
         onClick={() => {
           save.clear();
           setDone(false);
+          // what a "Hủy" dropped is not recorded with the next return
+          setTyped({});
+          setReturnId(newId());
           setOpen(true);
         }}
       >

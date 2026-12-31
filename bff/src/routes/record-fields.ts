@@ -1,5 +1,4 @@
 import {
-  type DeliveryRequest,
   deliveryRoutes,
   noteFieldsOf,
   orderRoutes,
@@ -13,7 +12,8 @@ import { conflict, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
 import { findFiled, listOf } from '../records/filed';
 import { readListSetup } from '../records/list-setup';
-import { change, changeAll, movedOf, mustFind, part, saveOver, type Step } from '../records/whole';
+import { change, mustFind, saveOver } from '../records/whole';
+import { mendOrder } from './press-order';
 import { filedIdOf } from './request';
 
 /** The values of a company's own fields changed on a record's page. */
@@ -26,7 +26,6 @@ export function registerRecordFieldRoutes(app: FastifyInstance) {
     orderRoutes.fields(':id'),
     guarded(right('orders.canEdit'), { audit: 'order.fields', target: ':id' }),
     async (request) => {
-      const entry = entryOf(request);
       const body = parse(saveOrderFieldsRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
@@ -35,45 +34,24 @@ export function registerRecordFieldRoutes(app: FastifyInstance) {
       const fields = link
         ? (await readListSetup(request.storage, 'orders')).setup.customFields
         : [];
-      const orderPart = part(listOf('orders', id), (list) => {
-        const found = mustFind(list, id);
-        if (found.record.state === 'cancelled') throw conflict(found);
-        if (sameValue(found.record.extra, body.extra)) return { answer: found };
-        return saveOver(list, id, body.version, (was) => ({ ...was, extra: body.extra }));
-      });
-      const done = link
-        ? await changeAll(request, [
-            orderPart,
-            part(
-              listOf('deliveries', link.id),
-              (list, lookup): Step<DeliveryRequest, undefined> => {
-                const order = mustFind(lookup(listOf('orders', id)), id);
-                const found = list.records.find(({ record }) => record.id === link.id);
-                if (
-                  !found ||
-                  found.record.state !== 'waiting' ||
-                  sameValue(order.record.extra, body.extra)
-                ) {
-                  return { answer: undefined };
-                }
-                const noted = noteFieldsOf(body.extra, fields);
-                if (sameValue(found.record.order.extra, noted)) return { answer: undefined };
-                const { extra: _was, ...kept } = found.record.order;
-                return {
-                  put: [
-                    {
-                      ...found.record,
-                      order: noted === undefined ? kept : { ...kept, extra: noted },
-                    },
-                  ],
-                  answer: undefined,
-                };
-              },
-            ),
-          ] as const)
-        : await changeAll(request, [orderPart] as const);
-      const [saved, moved] = done as [(typeof done)[0], (typeof done)[1] | undefined];
-      return { ...entered(request, entry, saved), request: moved ? movedOf(moved) : null };
+      return await mendOrder(
+        request,
+        held.record,
+        (list) => {
+          const found = mustFind(list, id);
+          if (found.record.state === 'cancelled') throw conflict(found);
+          if (sameValue(found.record.extra, body.extra)) return { answer: found };
+          return saveOver(list, id, body.version, (was) => ({ ...was, extra: body.extra }));
+        },
+        (note, lookup) => {
+          const order = mustFind(lookup(listOf('orders', id)), id);
+          if (sameValue(order.record.extra, body.extra)) return undefined;
+          const noted = noteFieldsOf(body.extra, fields);
+          if (sameValue(note.order.extra, noted)) return undefined;
+          const { extra: _was, ...kept } = note.order;
+          return { ...note, order: noted === undefined ? kept : { ...kept, extra: noted } };
+        },
+      );
     },
   );
 

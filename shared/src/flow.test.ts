@@ -1380,26 +1380,13 @@ describe('a press that names the status its stage is left at', () => {
     }
   });
 
-  it('outside#3: the confirmed stage’s "shipped" is the status a carrier’s send lands on where the company holds it there, else none', () => {
-    expect(outsideSentAt(DEFAULT_FLOW)).toBe('shipped');
+  it('outside#3: a status’s name says nothing of a carrier’s send: a flow that names no landing keeps the order’s step', () => {
+    expect(outsideSentAt(DEFAULT_FLOW)).toBeUndefined();
     expect(outsideSentAt(BARE_FLOW)).toBeUndefined();
     expect(outsideSentAt({ kinds: {}, rules: [] })).toBeUndefined();
-    const moved = {
-      ...DEFAULT_FLOW,
-      kinds: {
-        ...DEFAULT_FLOW.kinds,
-        order: {
-          ...DEFAULT_FLOW.kinds['order'],
-          statuses: DEFAULT_FLOW.kinds['order'].statuses.map((one) =>
-            one.key === 'shipped' ? { ...one, stage: 'fulfilled' } : one,
-          ),
-        },
-      },
-    };
-    expect(outsideSentAt(moved)).toBeUndefined();
   });
 
-  it('outside#5: the company’s own `carrierSent` wins over "shipped" and the given step, and `null` keeps the order’s step', () => {
+  it('outside#5: the company’s own `carrierSent` wins over the given step, and `null` keeps the order’s step', () => {
     const order = DEFAULT_FLOW.kinds['order'];
     const named = (carrierSent: string | null, given?: string): FlowConfig => ({
       ...DEFAULT_FLOW,

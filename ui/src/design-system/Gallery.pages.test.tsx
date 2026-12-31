@@ -493,7 +493,6 @@ describe('Gallery', () => {
       'A call',
       'A held act',
       'A busy act',
-      'An open act',
       'A main act',
       'A title row’s add',
     ]);

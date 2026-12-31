@@ -1057,7 +1057,7 @@ describe('the walks', () => {
     }
     // the browser's clock is fixed before each opening, at the day the fake build and a scene take
     expect(spec).toContain('await page.clock.setFixedTime(CLOCK);');
-    expect(spec).toContain('DEMO_TODAY.split');
+    expect(read('support.ts')).toContain('DEMO_TODAY.split');
   });
   it('Each driver’s day settled is one walk of the office in a part of its own, the day’s end: nine screens, each a scene of the office’s manager, the two failures cued and on the wrong path, the week’s last', () => {
     const walk = WALKS[11];
@@ -1113,7 +1113,7 @@ describe('the walks', () => {
       expect(opened.includes(`cue: '${cue}'`), `${screen.id}: cue`).toBe(cue !== undefined);
     }
     expect(spec).toContain('await page.clock.setFixedTime(CLOCK);');
-    expect(spec).toContain('DEMO_TODAY.split');
+    expect(read('support.ts')).toContain('DEMO_TODAY.split');
   });
 
   it('Playwright loads every walk spec in plain Node and lists the tests of every project, as the walk run does before it starts a browser', () => {

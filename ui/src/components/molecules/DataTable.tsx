@@ -8,8 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ORDER_ROWS, TYPE, WEIGHTS } from '../../design-system/tokens';
-import { ONE_LINE, TableScroll } from '../atoms/TableScroll';
+import { ONE_LINE, ORDER_ROWS, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { TableScroll } from '../atoms/TableScroll';
 import classes from './DataTable.module.css';
 
 // What an arrow key moves a column's edge by.

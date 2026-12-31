@@ -92,3 +92,8 @@
 .headRow[data-lead] .headAct {
   margin-inline-end: 0;
 }
+
+/* The box round a phone's edit act, for the focus alone: it takes no part in the layout. */
+.swapped {
+  display: contents;
+}

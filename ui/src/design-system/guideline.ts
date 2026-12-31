@@ -544,7 +544,7 @@ export const GUIDELINE: {
         {
           prop: 'reveal',
           is: 'meaning',
-          line: 'Whether it is brought into view as it appears: what a press came to may stand far from the press.',
+          line: 'Whether it is brought into view as it appears: what a press came to may stand far from the press. A count of refused presses brings it again as it rises.',
         },
       ],
       decides: [
@@ -624,7 +624,7 @@ export const GUIDELINE: {
         {
           prop: 'refused',
           is: 'meaning',
-          line: 'That a save was not sent for what these boxes hold: the wrong one is brought into view.',
+          line: 'That a save was not sent for what these boxes hold: the wrong one is brought into view, again at each refused press.',
         },
       ],
       decides: [{ what: 'Its text, the theme’s body.', from: [{ table: 'TYPE', key: 'body' }] }],
@@ -1696,7 +1696,7 @@ export const GUIDELINE: {
         {
           prop: 'alone',
           is: 'meaning',
-          line: 'With `tall`, whether no title stands beside it: it then takes the room its row leaves, not half of it.',
+          line: 'With `tall`, whether no title stands beside it: it then takes the room its row leaves, not the whole row.',
         },
       ],
       decides: [
@@ -2011,14 +2011,7 @@ export const GUIDELINE: {
     },
     {
       part: 'Panel',
-      takes: [
-        {
-          prop: 'label',
-          is: 'content',
-          line: 'The name the block carries for a screen reader and for a walk; none leaves it unnamed.',
-        },
-        { prop: 'children', is: 'content', line: 'What the panel holds.' },
-      ],
+      takes: [{ prop: 'children', is: 'content', line: 'What the panel holds.' }],
       decides: [
         { what: 'Its edge.', from: [{ table: 'ROLES', key: 'border' }] },
         { what: 'Its padding.', from: [{ table: 'SPACING', key: 'md' }] },
@@ -2027,11 +2020,8 @@ export const GUIDELINE: {
           from: [{ table: 'SPACING', key: 'md' }],
         },
       ],
-      fixes: ['Its name: given a label, the block is named by it.'],
-      states: [
-        { name: 'No title', line: 'What the panel holds, with no heading.' },
-        { name: 'Named', line: 'A block with no title that carries a name of its own.' },
-      ],
+      fixes: ['Its shape: one framed block, what it holds stacked in one column.'],
+      states: [{ name: 'No title', line: 'What the panel holds, with no heading.' }],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/Panel.test.tsx' },
       followed: { item: 651 },
@@ -3230,7 +3220,7 @@ export const GUIDELINE: {
         { what: 'The empty words’ look.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its rows: in the order given, a hairline above the first, between each and under the last, in no frame.',
+        'Its rows: in the order given, a hairline above the first and between each, and under the last only where the add follows it, in no frame.',
         'Its add: a quiet act with a plus, under the rows, drawn also when there are no rows, and not at all where the list is given none.',
       ],
       states: [
@@ -3480,17 +3470,13 @@ export const GUIDELINE: {
       ],
       decides: [
         {
-          what: 'The gap between the two pictures and under each.',
-          from: [
-            { table: 'SPACING', key: 'lg' },
-            { table: 'SPACING', key: 'xs' },
-          ],
+          what: 'The gap between the two pictures.',
+          from: [{ table: 'SPACING', key: 'lg' }],
         },
-        { what: 'Each picture’s words: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its pair: the large picture, which is the avatar of the person’s page, and the small circle, which is the avatar of a list’s row, each under its words.',
-        'Its order: the large picture first and the circle after it, in one row at every width, each centred over its words, the circle level with the large picture’s middle.',
+        'Its pair: the large picture, which is the avatar of the person’s page, and the small circle, which is the avatar of a list’s row.',
+        'Its order: the large picture first and the circle after it, in one row at every width, each centred in its half and named for a reader of the screen, the circle level with the large picture’s middle.',
       ],
       states: [
         { name: 'A photo', line: 'The picture, as the large picture and as the circle.' },
@@ -3538,7 +3524,7 @@ export const GUIDELINE: {
         {
           prop: 'reveal',
           is: 'meaning',
-          line: 'Opens the fold the moment it turns true (a box inside is refused); the person may close it again.',
+          line: 'Opens the fold the moment it turns true (a box inside is refused), and again each time a count of refused presses rises; the person may close it again.',
         },
         {
           prop: 'ruled',
@@ -3667,11 +3653,6 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That it is a phone title row’s main act: the bare icon in the brand’s colour, never filled.',
         },
-        {
-          prop: 'expanded',
-          is: 'meaning',
-          line: 'That a press opens a part in place, and whether it is open now, which a reader of the screen is told.',
-        },
         { prop: 'disabled', is: 'meaning', line: 'That the act is held: drawn, and no press.' },
         {
           prop: 'busy',
@@ -3690,7 +3671,6 @@ export const GUIDELINE: {
         { name: 'A call', line: 'A framed icon that follows a `tel:` address.' },
         { name: 'A held act', line: 'A framed icon drawn dimmed, which no press acts on.' },
         { name: 'A busy act', line: 'A bare icon replaced by a spinner while the act is at work.' },
-        { name: 'An open act', line: 'A bare icon that says the part it opens is open.' },
         { name: 'A main act', line: 'A filled icon: the record’s main act.' },
         {
           name: 'A title row’s add',
@@ -4014,11 +3994,6 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That the word stands at the start of its row and the switch at the far end, the whole width.',
         },
-        {
-          prop: 'named',
-          is: 'meaning',
-          line: 'That the word is for a reader of the screen only, the title above saying it.',
-        },
       ],
       decides: [],
       fixes: [
@@ -4031,7 +4006,6 @@ export const GUIDELINE: {
           name: 'At the row’s end',
           line: 'The word at the start, the switch at the far end of the row.',
         },
-        { name: 'Named only', line: 'The switch alone, named for a reader of the screen.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/SettingSwitch.test.tsx' },
@@ -4100,12 +4074,12 @@ export const GUIDELINE: {
       ],
       decides: [],
       fixes: [
-        'Its words: “working” when on, “left” when off, from the dictionary, in the language shown.',
+        'Its word: “left” when off, from the dictionary, in the language shown; none when on.',
         'Its word never wraps.',
         'Its state: only the one it is given; a press asks and the screen decides.',
       ],
       states: [
-        { name: 'Working', tone: 'success', line: 'On, with “working” beside it.' },
+        { name: 'Working', tone: 'success', line: 'On, with no word.' },
         { name: 'Left', tone: 'info', line: 'Off, with “left” beside it.' },
       ],
       serves: 'A screen picks parts, never a style',
@@ -5063,11 +5037,10 @@ export const GUIDELINE: {
           line: 'Whether it is as wide as its words, not the rest of the bar.',
         },
       ],
-      decides: [
-        { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
-        { what: 'Its words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+      decides: [{ what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] }],
+      fixes: [
+        'It is 52 px high at the least, growing with the text size; its words are 16 px at weight 700 and break onto a further line where they do not fit.',
       ],
-      fixes: ['It is 52 px high, the bottom bar’s height; its words are 16 px on one line.'],
       states: [
         {
           name: 'Each tone',
@@ -5101,7 +5074,7 @@ export const GUIDELINE: {
         { what: 'Its words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
       ],
       fixes: [
-        'It is 44 px high; its words are 15 px on one line; the chevron is the button icon’s size.',
+        'It is 44 px high at the least, growing with the text size; its words are 15 px and break where they do not fit; the chevron is the button icon’s size.',
       ],
       states: [
         { name: 'Closed', line: 'A white row with the icon, the words and a downward chevron.' },
@@ -5406,6 +5379,11 @@ export const GUIDELINE: {
           line: 'The page’s title; none draws no heading (a record’s row starts with its way back).',
         },
         {
+          prop: 'heading',
+          is: 'content',
+          line: 'What the heading draws in place of the title’s words; the row still needs its title.',
+        },
+        {
           prop: 'whole',
           is: 'content',
           line: 'A piece of the title never broken across two lines (a record’s number); none leaves the title as it is.',
@@ -5418,7 +5396,7 @@ export const GUIDELINE: {
         {
           prop: 'back',
           is: 'content',
-          line: 'The way back at the row’s start: its address, its name for a reader and the parent’s name drawn beside a chevron, always whole (beside a title it takes at most half the row, with none the room the acts leave, and a long name breaks inside its place); none draws none.',
+          line: 'The way back at the row’s start: its address, its name for a reader and the parent’s name drawn beside a chevron, always whole (beside a title it takes at most the whole row, with none the room the acts leave, and a long name breaks inside its place); none draws none.',
         },
         {
           prop: 'acts',
@@ -5431,7 +5409,7 @@ export const GUIDELINE: {
         { what: 'The back arrow’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] },
       ],
       fixes: [
-        'Its height: 44 px at least, the title beside the way back only where it fits there whole and else on its own line under it, by the stylesheet alone (never cut, never dropping the parent’s name, which itself takes at most half the row, or the room the acts leave where there is no title, and breaks inside its place), the acts at the end of the way back’s line.',
+        'Its height: 44 px at least, the title beside the way back only where it fits there whole and else on its own line under it, by the stylesheet alone (never cut, never dropping the parent’s name, which itself takes at most the whole row, or the room the acts leave where there is no title, and breaks inside its place), the acts at the end of the way back’s line.',
         'The title is a level-2 heading, so a page keeps one title the walk finds.',
         'A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
       ],
@@ -5777,14 +5755,9 @@ export const GUIDELINE: {
           line: 'The record’s edit: whether it is on, the words that start and stop it and what each press does; none draws none.',
         },
         {
-          prop: 'menu',
-          is: 'content',
-          line: 'The “⋯” menu: its name and its acts; none, or no act, draws none.',
-        },
-        {
           prop: 'keepPlace',
           is: 'meaning',
-          line: 'That the record is being edited: the acts and the menu keep their place unseen and unpressable, so “stop” stands where the edit stood.',
+          line: 'That the record is being edited: the acts keep their place unseen and unpressable, so “stop” stands where the edit stood.',
         },
       ],
       decides: [
@@ -5792,14 +5765,14 @@ export const GUIDELINE: {
         { what: 'The icons’ size.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
       ],
       fixes: [
-        'The order: the acts as listed, then the edit, then the menu, on one line that does not wrap.',
+        'The order: the acts as listed, then the edit, on one line that does not wrap.',
         'The edit is the main act with its pencil, or a quiet “stop” while editing.',
         'A `tight` act is a framed button with words from 1200, and below it the same act as a framed icon named by them.',
       ],
       states: [
         {
           name: 'A person’s acts',
-          line: 'Two tight acts, the edit, then the menu of the invitation and the email’s change.',
+          line: 'Two tight acts, then the edit.',
         },
         {
           name: 'Editing',
