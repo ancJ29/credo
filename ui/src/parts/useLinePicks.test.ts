@@ -1,4 +1,4 @@
-import type { CustomField, Product } from '@credo/shared';
+import type { CustomField, OrderDoc, Product } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { adopted, takesPicks } from './useLinePicks';
 
@@ -39,6 +39,21 @@ describe('a table kept on the device, over the lines the form starts from', () =
     const lines = [{ productId: 'gone', quantity: 2 }];
     expect(adopted(lines, undefined, source).lines).toBe(lines);
     expect(adopted(lines, { productId: 'gone', texts: {} }, source).lines).toBe(lines);
+  });
+
+  it('takes a saved order’s own words for a line it holds', () => {
+    const picks = {
+      fields: [{ key: 'colour', label: { vi: 'Màu cũ', en: 'Old' } }],
+      cells: [cell('Đen', 1)],
+    };
+    const drawn = { record: { lines: [{ productId: 'one', quantity: 1, picks }] } } as unknown;
+    const lines = [{ productId: 'one', quantity: 1, cells: [cell('Đen', 1)] }];
+    const found = adopted(
+      lines,
+      { productId: 'one', texts: { '["FreeSize","Đen"]': '3' } },
+      { ...source, drawn: drawn as OrderDoc },
+    );
+    expect(found.lines).toEqual([{ productId: 'one', quantity: 3, cells: [cell('Đen', 3)] }]);
   });
 
   it('says whether a product has something to choose', () => {

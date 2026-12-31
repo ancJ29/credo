@@ -1006,6 +1006,40 @@ describe('a choice’s options on an order’s table', () => {
   });
 });
 
+describe('what a card says of its price', () => {
+  it.each([
+    ['says a product has no price where prices are required', true],
+    ['says nothing of prices to whoever may not see them', false],
+  ])('%s', async (_name, sees) => {
+    atWidth('wide');
+    openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: (api, original) => {
+        ticked(api, original);
+        const sized = api.productsCopy.getMockImplementation()!;
+        api.productsCopy.mockImplementation(async (version) => {
+          const read = await sized(version);
+          if (read.changed) for (const { record } of read.data.records) delete record.price;
+          return read;
+        });
+        if (!sees) {
+          api.me.mockImplementation(async () => {
+            const read = await original.me();
+            const permissions = { ...read.user.permissions };
+            Reflect.set(permissions, 'prices.canView', false);
+            return { user: { ...read.user, root: false, permissions } };
+          });
+        }
+      },
+    });
+    await chooseProduct(0);
+    await user.type(await box('Đen, M'), '2');
+    expect(screen.queryByText(words.lists.products.noPrice) !== null).toBe(sees);
+  });
+});
+
 describe('one field alone on an order’s table', () => {
   it('is one row: a product taken off and chosen again is back with nothing to undo, a value joins the row', async () => {
     atWidth('wide');
