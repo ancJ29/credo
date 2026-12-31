@@ -4,11 +4,9 @@ import {
   orderDayOf,
   type EmployeeDoc,
   type Language,
-  orderOpen,
   type SavedOrder,
 } from '@credo/shared';
 import { useOrderOf } from './useOrderOf';
-import { orderIsLate } from '../orderFilter';
 import { useTranslation } from 'react-i18next';
 import { Box, Group, Text } from '@mantine/core';
 import { IconCopy, IconPencil } from '@tabler/icons-react';
@@ -22,16 +20,13 @@ import { OrderStatusRow, useReopenAct } from './OrderSteps';
 import { useBackAct } from './StatusMoves';
 import { deliveryPathFor } from './personPaths';
 import { putOrder, showDelivery } from '../copies';
-import { NoteMark } from '../components/atoms/NoteMark';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
-import { Tag } from '../components/atoms/Tag';
 import { mayReturnOf, useCustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
 import { UnsavedEdit } from './UnsavedOrders';
 import { linesAndNoteAlone } from './keptEdit';
-import { PaymentTag } from './OrderPayments';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
 import { useWide } from '../useWide';
 import { NotThere } from './NotThere';
@@ -51,6 +46,7 @@ import { PageShell } from './PageShell';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { RecordSections } from '../components/organisms/SectionCard';
 import { OrderView } from './OrderView';
+import { OrderMarks } from './OrderSays';
 
 /** What a draft's save left, said once: saved, failed (a deleted record named), not allowed, or over someone else's newer order, which its act shows. */
 export function SaveSays({
@@ -110,7 +106,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     presses,
     words,
     stateWord,
-    held,
     phone,
     tablet,
     money,
@@ -406,20 +401,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                       </ActionButton>
                     ) : undefined
                   }
-                  tags={
-                    <>
-                      {page.owedLate && orderIsLate(doc.record, page.today(), true) && (
-                        <NoteMark kind="late" />
-                      )}
-                      {doc.record.urgent === true && orderOpen(doc.record) && (
-                        <NoteMark kind="urgent" />
-                      )}
-                      {held ? (
-                        <Tag meaning="warning">{t('orders.heldDays', { count: held })}</Tag>
-                      ) : null}
-                      <PaymentTag order={doc.record} />
-                    </>
-                  }
+                  tags={<OrderMarks order={doc.record} page={page} />}
                   buttons={correcting ? undefined : acts}
                 />
               </Box>
