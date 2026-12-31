@@ -26,21 +26,14 @@ const asksBack = (record: FlowRecord) => {
 /** Whether an order is not yet finished: its state is neither of the order kind's ends (fulfilled, cancelled). */
 export const orderOpen = (order: Pick<Order, 'state'>) => !ORDER_FLOW.ends.includes(order.state);
 
-/** The status an order sent with an outside carrier lands on where the company named none and its flow holds this one in the confirmed stage ("Đã gửi"). */
-export const OUTSIDE_SENT = 'shipped';
-
 /** The status a give to a driver lands on under a company's flow: the one it named as `given`, else none (the order keeps its step). */
 export const givenAt = (flow: FlowConfig): string | undefined => flow.kinds['order']?.given;
 
 /** The status a carrier's send lands on under a company's flow, none where the order keeps its step: the one it named as
- * `carrierSent` (`null`: none). Where it named neither, `OUTSIDE_SENT` where it holds that key in the confirmed stage, else
- * the given status, else none. */
+ * `carrierSent` (`null`: none), as every line's config does; where it named neither, the given status, else none. */
 export const outsideSentAt = (flow: FlowConfig): string | undefined => {
-  const order = flow.kinds['order'];
-  if (order?.carrierSent !== undefined) return order.carrierSent ?? undefined;
-  return order?.statuses.some(({ key, stage }) => key === OUTSIDE_SENT && stage === 'confirmed')
-    ? OUTSIDE_SENT
-    : givenAt(flow);
+  const sent = flow.kinds['order']?.carrierSent;
+  return sent !== undefined ? (sent ?? undefined) : givenAt(flow);
 };
 
 /** What the engine is told of an order: its stages, its buttons (the checks of a person's press stay in the
@@ -60,7 +53,6 @@ export const ORDER_FLOW: FlowKind = {
       from: ['confirmed'],
       to: 'fulfilled',
       rule: ['delivered'],
-      acts: true,
       // an order is fulfilled when its parts add up; a delivery of a part leaves it confirmed
       when: (order, cause) =>
         isWhole(withPart(order as unknown as Order, cause as unknown as DeliveryRequest)),

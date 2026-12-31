@@ -7,132 +7,126 @@ import {
   settingsShownOf,
   type TenantConfig,
 } from '@credo/shared';
+import type { DemoKind } from '@credo/shared/demo-kinds';
 import { seedFields } from './seed-fields';
 import { type SeedCtx, Stop } from './seed-prompt';
 
-/** The settings a kind may name beside the colour and the prices: each field, the section of the company's Settings it is
+/** Every setting a kind may name beside the colour and the prices: the section of the company's Settings it is
  * saved from, what a line calls it, what a line says of the company's own and of one left unset. */
-const NAMED = [
-  [
-    'failReasons',
+const NAMED: Record<
+  Exclude<keyof DemoKind['settings'], 'colour' | 'prices'>,
+  readonly [section: ShownGroup, words: string, chosen: string, left: string]
+> = {
+  failReasons: [
     'deliveries',
     'the reasons for a delivery not made',
     'as the company wrote them',
     "as credo's: the root may not set them",
   ],
-  [
-    'cancelReasons',
+  cancelReasons: [
     'orders',
     'the reasons for a cancelled order',
     'as the company wrote them',
     "as credo's: the root may not set them",
   ],
-  [
-    'quantityPicks',
+  quantityPicks: [
     'orders',
     'the ready numbers of a quantity',
     'as the company chose them',
     'unset: the root may not set them',
   ],
-  [
-    'shopPlace',
+  shopPlace: [
     'deliveries',
     "the shop's place",
     'as the company set it',
     'unset: the root may not set it',
   ],
-  [
-    'placeFromPhoto',
+  placeFromPhoto: [
     'deliveries',
     'a place from a delivery photo',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'speakToType',
+  speakToType: [
     'deliveries',
     'speaking in place of typing',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'changeDriver',
+  changeDriver: [
     'deliveries',
     'changing a note’s driver',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'deliverySlip',
+  deliverySlip: [
     'deliveries',
     'the paper slip',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'owedLate',
+  owedLate: [
     'orders',
     'late orders with no driver',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'repackOnCorrect',
+  repackOnCorrect: [
     'orders',
     'the first step again after a change of products',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'usualPlaces',
+  usualPlaces: [
     'orders',
     'usual delivery addresses',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'orderMemos',
+  orderMemos: [
     'orders',
     'memos on orders',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'deliverTomorrow',
+  deliverTomorrow: [
     'orders',
     'new orders set to deliver tomorrow',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'orderByMessage',
+  orderByMessage: [
     'orders',
     'orders with no products',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'speakMessage',
+  speakMessage: [
     'orders',
     'speaking what the customer sent',
     'as the company chose it',
     'off: the root may not set it',
   ],
-  [
-    'changedMark',
+  changedMark: [
     'deliveries',
     'the mark on a changed note for its driver',
     'as the company chose it',
     'off: the root may not set it',
   ],
-] as const satisfies readonly (readonly [keyof TenantConfig, ShownGroup, string, string, string])[];
+  customerTracking: [
+    'orders',
+    'the customer’s link to an order',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+};
 
 /**
  * The settings area of `pnpm seed`: sets what the kind says of the company's own settings where the company
  * has not chosen them. Prices (whether a price is required) are set where none was chosen; the colour where it
  * is still credo's own (where credo hides the colour from the company, its save is refused: said in one line, the rest
  * is saved). Đối soát, which a company made from now on starts with off, is turned on for a kind that closes its drivers'
- * days where the root may set that section (else one line says it stays off). A list of reasons, the ready numbers of a quantity, the shop's place, speaking in place of typing, the paper slip or a rule of orders, where the kind names it, is set where
+ * days where the root may set that section (else one line says it stays off). Any other setting the kind names is set where
  * the company saved none and its root may set that section. The kind's own fields of orders and of delivery notes are laid down first,
  * where the company holds none of its own (`seedFields`). What the company chose stays, said in one line, save Đối soát: a new company is written off as a root's own off is, so it is turned on again. A second run sets nothing. With
  * `check` it reads and says what it would set (`would set ...`) and writes nothing.
@@ -174,7 +168,8 @@ export async function seedSettings(ctx: SeedCtx): Promise<void> {
       );
     }
   }
-  for (const [field, section, words, chosen, left] of NAMED) {
+  for (const field of Object.keys(NAMED) as (keyof typeof NAMED)[]) {
+    const [section, words, chosen, left] = NAMED[field];
     const wanted = kind.settings[field];
     const own = doc.config[field];
     if (wanted === undefined || JSON.stringify(own) === JSON.stringify(wanted)) continue;

@@ -12,9 +12,13 @@ import {
   type StoredOrders,
   WIDTHS,
 } from '@credo/shared';
-import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
+import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { comparePngs, type Difference } from '@credo/scripts/pixels';
 import { expect, type Locator, type Page } from '@playwright/test';
+
+const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
+/** The data set's today at ten in the morning, in this Mac's time zone: where a walk holds the browser's clock. */
+export const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
 
 /** One row of the header's user menu as a person presses it at this width: a menu item in the popover from 768; on a phone a link or a button of the bottom sheet (a dialog named by the person). */
 export const userMenuRow = (page: Page, name: string, exact = false): Locator =>

@@ -116,7 +116,7 @@ export type PhotoType = keyof typeof PHOTO_EXT;
 /** The types, as the list `z.enum` takes. */
 export const PHOTO_MIME_TYPES = Object.keys(PHOTO_EXT) as [PhotoType, ...PhotoType[]];
 
-/** An environment's name as `ops/app.sh <env>` gives it (`ridge`), and `local` for a laptop or a walk's stack. */
+/** An environment's name as `ops/app.sh <env>` gives it (`fjord`), and `local` for a laptop or a walk's stack. */
 export const envNameSchema = z.string().regex(/^[a-z][a-z0-9-]{0,30}$/);
 
 const photoDaySchema = z.string().refine(dayIsValid, 'a real day');
