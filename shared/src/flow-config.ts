@@ -9,8 +9,6 @@ export type FlowButton = {
   from: readonly string[];
   to: string;
   rule?: readonly string[];
-  /** Set on a button a rule presses and a person presses too (the office's "Đã giao" of an order): its word is then the act of the step it lands on, which the editor asks for like any press's. */
-  acts?: true;
   /** The record as the button leaves it, given the record that set it off. */
   apply?: (record: FlowRecord, cause: FlowRecord) => FlowRecord;
   /** Whether a rule may press it, given the record as it stands and the record that set it off; a rule whose button says no is passed. */
@@ -80,7 +78,11 @@ export type GoodsKind = {
   at: Record<string, readonly GoodsWord[]>;
 };
 
-const STATUSES = 20;
+/** How many steps of its own a shop's line may hold. */
+export const LINE_STEPS_MAX = 15;
+/** An order's statuses of a line's: the shop's own steps and credo's six (draft, confirmed, given, left, fulfilled,
+ * cancelled). */
+const STATUSES = LINE_STEPS_MAX + 6;
 /** The bounds the config's schema holds: a kind's statuses and ways, the rules in all, a status's name, a key's length. The ways are the statuses and the stage's own, each with a way to every other, so that a stage left free never meets the limit. */
 export const FLOW_LIMITS = {
   statuses: STATUSES,
@@ -142,13 +144,9 @@ export const flowStatusSchema = z.strictObject({
   act: z.strictObject({ vi: wordSchema, en: wordSchema }).optional(),
   /** Kept readable so no stored company breaks; it no longer changes a look: the button that brings a record here is drawn in the status's own `colour`. */
   actColour: z.enum(FLOW_COLOURS).optional(),
-  /** Whose turn it was, as an older version saved it: read and dropped. Who presses each step says it (`presses`). */
-  turn: z.unknown().optional(),
 });
-/** A status as it is read: what an older version saved and nothing asks any more is left behind. */
-const readStatusSchema = flowStatusSchema.transform(({ turn: _turn, ...status }) => status);
-const savedKindSchema = z.strictObject({
-  statuses: z.array(readStatusSchema).max(FLOW_LIMITS.statuses),
+const kindConfigSchema = z.strictObject({
+  statuses: z.array(flowStatusSchema).max(FLOW_LIMITS.statuses),
   moves: z.array(z.tuple([flowKeySchema, flowKeySchema])).max(FLOW_LIMITS.moves),
   /** At each status, where the goods of a record are: a word of `GOODS`, which the check reads. */
   goods: z.record(flowKeySchema, z.string().max(20)).optional(),
@@ -156,13 +154,9 @@ const savedKindSchema = z.strictObject({
   confirmFirst: z.literal(true).optional(),
   /** The status a give to a driver lands the order on: a status of the confirmed stage, whose act is the give's word. */
   given: flowKeySchema.optional(),
-  /** The status a carrier's send lands the order on: a status of the confirmed stage, or `null` for none (the order keeps its step). Not set, `outsideSentAt` says which. */
+  /** The status a carrier's send lands the order on: a status of the confirmed stage, or `null` for none (the order keeps its step). Not set, the given one (`outsideSentAt`). */
   carrierSent: flowKeySchema.nullable().optional(),
-  /** The office's report of a delivery, as an older version switched it on: read and dropped. A list at the note's
-   * "delivered" says who of the office may report one (`presses`). */
-  officeDelivered: z.unknown().optional(),
 });
-const kindConfigSchema = savedKindSchema.transform(({ officeDelivered: _office, ...kind }) => kind);
 export const flowRuleSchema = z.strictObject({
   key: flowKeySchema,
   when: z.strictObject({ kind: flowKeySchema, status: flowKeySchema }),
