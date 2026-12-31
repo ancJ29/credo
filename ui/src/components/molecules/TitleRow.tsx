@@ -14,19 +14,22 @@ export function TitleRow({
   whole,
   back,
   acts,
+  flush,
 }: {
   title?: string;
   level?: 'list' | 'page';
   whole?: string;
   back?: TitleBack;
   acts?: ReactNode;
+  /** The acts end at the page's own edge (a filled press), not reaching into its side as icons do. */
+  flush?: boolean;
 }) {
   return (
     <div
       className={classes.row}
       data-title-row
       data-titled={title ? 'true' : undefined}
-      style={{ marginInlineEnd: scaledPx(-8) }}
+      style={flush ? undefined : { marginInlineEnd: scaledPx(-8) }}
     >
       {back && (
         <BackLink href={back.to} label={back.label} tall alone={!title}>

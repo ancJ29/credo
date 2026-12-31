@@ -199,7 +199,7 @@ export function OrdersPage(page: PageProps) {
   // The week before is offered once the list's last row is on screen.
   const lastShown = phone ? rowsShown >= listed.length : at * criteria.size >= listed.length;
   const add = can(page.user, 'orders.canCreate')
-    ? { label: t('orders.new'), to: '/orders/new' }
+    ? { label: t('orders.new'), short: t('orders.newShort'), to: '/orders/new' }
     : undefined;
   const pager = listed.length > 0 && narrowing.pager(listed.length, at);
 

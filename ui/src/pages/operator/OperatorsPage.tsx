@@ -116,7 +116,11 @@ export function OperatorsPage({
         onPhone ? (
           <ListTitleRow
             title={t('nav.operators')}
-            add={{ label: t('team.add'), to: '/operator/operators/new' }}
+            add={{
+              label: t('team.add'),
+              short: t('common.addShort'),
+              to: '/operator/operators/new',
+            }}
           />
         ) : undefined
       }

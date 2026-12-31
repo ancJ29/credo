@@ -220,7 +220,11 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       {onPhone ? (
         <ListTitleRow
           title={t('nav.clients')}
-          add={{ label: t('operator.add'), to: '/operator/clients/new' }}
+          add={{
+            label: t('operator.add'),
+            short: t('common.addShort'),
+            to: '/operator/clients/new',
+          }}
         />
       ) : (
         <PageHeader

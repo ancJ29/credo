@@ -202,7 +202,7 @@ describe('ClientsPage', () => {
     }
   });
 
-  it('on a phone the title row holds the title and a “+” at its end, in place of a filled button; from 768 the button stays', async () => {
+  it('on a phone the title row holds the title and a “+” at its end with its short word; from 768 the button stays', async () => {
     atWidth('phone');
     const { unmount } = draw(
       <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />,
@@ -210,7 +210,7 @@ describe('ClientsPage', () => {
     expect(await screen.findByRole('button', { name: 'Bình An' })).toBeTruthy();
     const add = screen.getByRole('link', { name: words.operator.add });
     expect(add.getAttribute('href')).toBe('/operator/clients/new');
-    expect(add.textContent).toBe('');
+    expect(add.textContent).toBe(words.common.addShort);
     unmount();
 
     atWidth('rows');

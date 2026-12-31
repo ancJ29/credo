@@ -104,6 +104,7 @@ export function PasskeysPage({
             back={more}
             add={{
               label: t('passkey.add'),
+              short: t('common.addShort'),
               // the filled button is busy while a touch runs; the icon has no such state, so it does nothing then
               onClick: () => {
                 if (!busy) void add();

@@ -1,0 +1,11 @@
+/* A list's title row stays under the app bar, which is fixed, so the add is in reach however far the list is scrolled; the search row stays under it (`SearchRow`, by the height this row writes on what holds them). */
+.stays {
+  position: sticky;
+  top: var(--app-shell-header-height, 56px);
+  z-index: 5;
+  background: var(--mantine-color-body);
+  /* The white ground reaches the screen's edges, over the page's side padding. */
+  box-shadow:
+    calc(-1 * var(--mantine-spacing-md)) 0 var(--mantine-color-body),
+    var(--mantine-spacing-md) 0 var(--mantine-color-body);
+}
