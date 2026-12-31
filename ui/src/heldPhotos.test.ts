@@ -69,6 +69,7 @@ describe('the photos held on the device', () => {
     const gone = () => false;
     await heldPhotos(kv, lan, () => NOW, gone).add('d1', photo('a'));
     await expect(orderPhotos(kv, lan, () => NOW, gone).put('b', 'data:b')).resolves.toBe(false);
+    await orderPhotos(kv, lan, () => NOW, gone).renew(['b']);
     expect(kv.held.size).toBe(0);
   });
 
@@ -92,6 +93,37 @@ describe('the photos held on the device', () => {
       kv.held.set(key, text);
       expect(await store.read('d1')).toEqual([]);
     }
+  });
+
+  it('holds for the page a photo the device refuses to write, until it is removed or its person signs out', async () => {
+    const kv = memory();
+    const full: KeyValue = { ...kv, set: () => Promise.reject(new Error('full')) };
+    const store = () => heldPhotos(full, lan, () => NOW);
+    await store().add('d1', photo('a'));
+    await store().add('d1', photo('b'));
+    expect(await store().read('d1')).toEqual([photo('a'), photo('b')]);
+    expect(await store().deliveries()).toEqual(['d1']);
+    await store().remove('d1', ['a']);
+    expect(await store().read('d1')).toEqual([photo('b')]);
+    await store().remove('d1', ['b']);
+    expect(await store().deliveries()).toEqual([]);
+    await store().add('d2', photo('c'));
+    const hers = heldPhotos(full, { company: 'demo', person: 'mai' }, () => NOW);
+    await hers.add('d2', photo('d'));
+    await store().forget();
+    expect(await hers.read('d2')).toEqual([photo('d')]);
+    expect(await store().read('d2')).toEqual([]);
+  });
+
+  it('takes no photo of a visit that ended while it was being made small', async () => {
+    const kv = memory();
+    const before = heldPhotos(kv, lan, () => NOW);
+    await heldPhotos(kv, lan, () => NOW).forget();
+    await before.add('d1', photo('late'));
+    expect(kv.held.size).toBe(0);
+    // signed in again
+    await heldPhotos(kv, lan, () => NOW).add('d1', photo('a'));
+    expect(kv.held.size).toBe(1);
   });
 
   it('does nothing, and fails nothing, where the device refuses the storage', async () => {

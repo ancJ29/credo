@@ -61,6 +61,35 @@ export function queued<T>(kv: KeyValue, work: () => Promise<T>, without: T): Pro
   return next;
 }
 
+/** What a store refused to write, by key, held as long as the app runs; and when each photo's days were last started. */
+type Aside = { unkept: Map<string, string>; renewed: Map<string, number> };
+const asides = new WeakMap<KeyValue, Aside>();
+function asideOf(kv: KeyValue) {
+  const aside: Aside = asides.get(kv) ?? {
+    unkept: new Map<string, string>(),
+    renewed: new Map<string, number>(),
+  };
+  asides.set(kv, aside);
+  return aside;
+}
+
+/** A key's text: the one held for the page where the device refused it, else the device's. */
+const textAt = async (kv: KeyValue, key: string) =>
+  asideOf(kv).unkept.get(key) ?? (await kv.get(key).catch(() => undefined));
+
+/** Writes a key's text, or holds it for the page where the device refuses; true where the device kept it. */
+async function keptOrHeld(kv: KeyValue, key: string, text: string) {
+  const { unkept } = asideOf(kv);
+  try {
+    await kv.set(key, text);
+    unkept.delete(key);
+    return true;
+  } catch {
+    unkept.set(key, text);
+    return false;
+  }
+}
+
 /** Whether a value read back is a photo still to be sent, not older than `HELD_MS`. */
 const isHeld = (one: unknown, now: number): one is Held => {
   if (typeof one !== 'object' || one === null) return false;
@@ -76,7 +105,7 @@ const isHeld = (one: unknown, now: number): one is Held => {
 
 /** The photos a key holds that are still good; what does not read is none. */
 async function heldAt(kv: KeyValue, key: string, now: number): Promise<Held[]> {
-  const text = await kv.get(key);
+  const text = await textAt(kv, key);
   if (text === undefined) return [];
   let found: unknown;
   try {
@@ -89,12 +118,15 @@ async function heldAt(kv: KeyValue, key: string, now: number): Promise<Held[]> {
 
 /** Writes a key's photos; with none left the key goes. */
 async function keep(kv: KeyValue, key: string, photos: readonly Held[]) {
-  if (photos.length === 0) await kv.del(key);
-  else await kv.set(key, JSON.stringify(photos));
+  if (photos.length === 0) {
+    asideOf(kv).unkept.delete(key);
+    await kv.del(key);
+  } else await keptOrHeld(kv, key, JSON.stringify(photos));
 }
 
-/** One person's photos not sent yet, kept on the device by the delivery's id. None is added once `alive` says the
- * session held is another than the one the store was made for. */
+/** One person's photos not sent yet, kept on the device by the delivery's id. Those the device refuses to write are
+ * held for the page. None is added once the person has signed out, or once `alive` says the session held is another
+ * than the one the store was made for. */
 export function heldPhotos(
   kv: KeyValue,
   scope: HeldScope,
@@ -102,6 +134,8 @@ export function heldPhotos(
   alive: () => boolean = () => true,
 ) {
   const prefix = scopeKey(PREFIX, scope);
+  const visit = visitOf(kv, prefix);
+  const { unkept } = asideOf(kv);
   const change = (delivery: string, next: (held: Held[]) => Held[]) =>
     queued(
       kv,
@@ -114,30 +148,35 @@ export function heldPhotos(
   return {
     read: (delivery: string) => queued(kv, () => heldAt(kv, prefix + delivery, now()), []),
     add: (delivery: string, photo: Held) =>
-      alive()
-        ? change(delivery, (held) => [...held.filter(({ id }) => id !== photo.id), photo])
-        : Promise.resolve(),
+      change(delivery, (held) =>
+        // asked as the write runs: a sign-out may have come while it waited
+        visit.open() && alive() ? [...held.filter(({ id }) => id !== photo.id), photo] : held,
+      ),
     remove: (delivery: string, ids: readonly string[]) =>
       change(delivery, (held) => held.filter(({ id }) => !ids.includes(id))),
     /** The deliveries that have a photo not sent. */
     deliveries: () =>
       queued(kv, async () => {
         const found: string[] = [];
-        for (const key of await kv.keys()) {
+        const written = await kv.keys().catch(() => []);
+        for (const key of new Set([...written, ...unkept.keys()])) {
           if (!key.startsWith(prefix)) continue;
           if ((await heldAt(kv, key, now())).length > 0) found.push(key.slice(prefix.length));
         }
         return found;
       }, []),
     /** A sign-out: this person's photos leave the device. */
-    forget: () =>
-      queued(
+    forget: () => {
+      visit.leave();
+      return queued(
         kv,
         async () => {
+          for (const key of [...unkept.keys()]) if (key.startsWith(prefix)) unkept.delete(key);
           for (const key of await kv.keys()) if (key.startsWith(prefix)) await kv.del(key);
         },
         undefined,
-      ),
+      );
+    },
   };
 }
 export type HeldPhotoStore = ReturnType<typeof heldPhotos>;
@@ -161,18 +200,6 @@ function pictureIn(text: string | undefined, now: number) {
   }
 }
 
-/** What a store refused to write, by key, held as long as the app runs; and when each photo's days were last started. */
-type Aside = { unkept: Map<string, string>; renewed: Map<string, number> };
-const asides = new WeakMap<KeyValue, Aside>();
-function asideOf(kv: KeyValue) {
-  const aside: Aside = asides.get(kv) ?? {
-    unkept: new Map<string, string>(),
-    renewed: new Map<string, number>(),
-  };
-  asides.set(kv, aside);
-  return aside;
-}
-
 /** How often at most a kept form starts its photos' days anew: a form is kept at every key press. */
 const RENEW_MS = 60 * 1000;
 
@@ -189,20 +216,10 @@ export function orderPhotos(
   const visit = visitOf(kv, prefix);
   const open = () => visit.open() && alive();
   const { unkept, renewed } = asideOf(kv);
-  const textAt = async (key: string) =>
-    unkept.get(key) ?? (await kv.get(key).catch(() => undefined));
   const write = async (key: string, picture: string) => {
     const at = now();
-    const text = JSON.stringify({ picture, at });
     renewed.set(key, at);
-    try {
-      await kv.set(key, text);
-      unkept.delete(key);
-      return true;
-    } catch {
-      unkept.set(key, text);
-      return false;
-    }
+    return keptOrHeld(kv, key, JSON.stringify({ picture, at }));
   };
   return {
     /** Whether the device kept it. */
@@ -216,7 +233,7 @@ export function orderPhotos(
           for (const id of ids) {
             const key = prefix + id;
             if (!open() || now() - (renewed.get(key) ?? -Infinity) < RENEW_MS) continue;
-            const picture = pictureIn(await textAt(key), now());
+            const picture = pictureIn(await textAt(kv, key), now());
             if (picture !== undefined) await write(key, picture);
           }
         },
@@ -229,7 +246,7 @@ export function orderPhotos(
         async () => {
           const found: Record<string, string> = {};
           for (const id of ids) {
-            const picture = pictureIn(await textAt(prefix + id), now());
+            const picture = pictureIn(await textAt(kv, prefix + id), now());
             if (picture !== undefined) found[id] = picture;
           }
           return found;
