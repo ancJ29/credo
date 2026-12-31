@@ -377,13 +377,10 @@ describe('the small ones beside them', () => {
     const shrink = vi.fn(() => new Promise<string>((resolve) => (made = resolve)));
     const page = { api: {}, byMessage: true, shrinkOrderPhoto: shrink } as unknown as PageProps;
     const client = new QueryClient();
-    const { result } = renderHook(
-      () => useOrderMessage(page, null, { message: '', photos: [] }),
-      {
-        wrapper: ({ children }: { children: ReactNode }) =>
-          createElement(QueryClientProvider, { client }, children),
-      },
-    );
+    const { result } = renderHook(() => useOrderMessage(page, null, { message: '', photos: [] }), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    });
     act(() => void result.current.add([png()]));
     act(() => result.current.follow(Array.from({ length: 9 }, (_, n) => demoId(910 + n))));
     // nine of theirs and one being made: the box is full

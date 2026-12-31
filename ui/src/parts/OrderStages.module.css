@@ -1,7 +1,7 @@
 /* The head of a new order on a phone: it stays in view under the company's bar (none where the frame draws none), edge to edge. */
 .head {
   position: sticky;
-  top: var(--app-shell-header-height, 0px);
+  top: var(--app-shell-header-height, 0rem);
   z-index: 10;
   margin: calc(-1 * var(--mantine-spacing-md)) calc(-1 * var(--mantine-spacing-md)) 0;
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
@@ -20,5 +20,5 @@
 
 /* A refusal that scrolls itself into view stops under the pinned head, not behind it. */
 .says * {
-  scroll-margin-top: calc(var(--app-shell-header-height, 0px) + 12rem);
+  scroll-margin-top: calc(var(--app-shell-header-height, 0rem) + 12rem);
 }

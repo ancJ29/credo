@@ -274,3 +274,88 @@ describe('a colleague’s products over a draft by message', () => {
     expect(sent.mock.calls[0][1]).not.toHaveProperty('noLines');
   });
 });
+
+describe('“‹” at step 1', () => {
+  it('goes back where the person came from', async () => {
+    open('/orders', memory());
+    await user.click((await screen.findAllByRole('link', { name: words.orders.new }, SLOW))[0]);
+    await user.click(await screen.findByRole('button', { name: words.dock.back }, SLOW));
+    expect(await screen.findAllByRole('link', { name: words.orders.new }, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.dock.back })).toBeNull();
+  });
+
+  it('leads to the list where the form was the first page opened', async () => {
+    const kv = memory();
+    open('/orders/new', kv);
+    await user.click(await screen.findByRole('button', { name: words.dock.back }, SLOW));
+    expect(await screen.findAllByRole('link', { name: words.orders.new }, SLOW)).toBeTruthy();
+  });
+});
+
+describe('the preview', () => {
+  it('reads a walk-in buyer with their map, and offers “Lưu” and “Lưu nháp” where the order is confirmed at once', async () => {
+    atWidth('phone');
+    openApp('/orders/new', { as: OFFICE, language: 'vi', override: ticked });
+    await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
+    await user.type(screen.getByLabelText(new RegExp(`^${words.orders.walkInName}`)), 'Mai');
+    await user.type(
+      screen.getByRole('textbox', { name: words.lists.columns.address }),
+      '12 Lê Lợi',
+    );
+    await user.click(way(words.orders.stepNext));
+    await user.type(await screen.findByRole('textbox', { name: words.orders.message }, SLOW), 'áo');
+    await user.click(way(words.orders.toPreview));
+    const sheet = within(await screen.findByRole('dialog', { name: words.orders.preview }));
+    expect(sheet.getByText('Mai')).toBeTruthy();
+    expect(sheet.getByRole('link', { name: words.myDeliveries.mapButton })).toBeTruthy();
+    expect(sheet.queryByRole('link', { name: words.myDeliveries.call })).toBeNull();
+    expect(sheet.getByRole('button', { name: words.orders.saveOrder })).toBeTruthy();
+    expect(sheet.getByRole('button', { name: words.orders.saveDraft })).toBeTruthy();
+  });
+
+  it('offers “Lưu nháp” alone to who may not confirm', async () => {
+    atWidth('phone');
+    openApp(`/orders/new?copy=${copied.id}&step=2&preview=1`, {
+      as: OFFICE,
+      language: 'vi',
+      ownStatuses: 'warehouse',
+      override: (_spied: Spied, original: Api, device: DeviceStore) =>
+        void byRoot(device, () =>
+          original.savePresses({
+            presses: { 'order/confirmed': { departments: [], people: [], without: [] } },
+            version: null,
+          }),
+        ),
+    });
+    const sheet = within(await screen.findByRole('dialog', { name: words.orders.preview }, SLOW));
+    expect(sheet.getByRole('button', { name: words.orders.saveDraft })).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: words.orders.saveOrder })).toBeNull();
+  });
+
+  it('a save from 768 that finds a refused box sends nothing', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/orders/new?copy=${copied.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      override: (api: Spied, original: Api) => {
+        api.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          if (read.changed)
+            read.data.orders = [
+              {
+                key: 'km',
+                label: { vi: 'Số km', en: 'Km' },
+                kind: 'number',
+                options: [],
+                inList: false,
+              },
+            ];
+          return read;
+        });
+      },
+    });
+    await user.type(await screen.findByRole('textbox', { name: 'Số km' }, SLOW), 'abc');
+    await user.click(way(words.orders.saveDraft));
+    expect(drawn.api.createOrder).not.toHaveBeenCalled();
+  });
+});

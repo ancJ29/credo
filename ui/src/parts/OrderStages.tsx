@@ -1,5 +1,5 @@
 import type { Language } from '@credo/shared';
-import { Box, Group, Stack, Text, Title } from '@mantine/core';
+import { Box, Group, Stack, Text } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { PageFoot } from '../components/organisms/PageFoot';
+import { PageHeader } from '../components/organisms/PageHeader';
 import { ICON_SIZES, TYPE, WEIGHTS } from '../design-system/tokens';
 import { weekdayDay } from '../day';
 import { stepOf } from './orderFormState';
@@ -113,10 +114,9 @@ export function StepsHead({
             onClick={onBack}
           />
         )}
-        <Stack gap={0} className={classes.title}>
-          <Title {...TYPE.pageTitle}>{t('orders.newTitle')}</Title>
-          {line && <Text {...TYPE.caption}>{line}</Text>}
-        </Stack>
+        <div className={classes.title}>
+          <PageHeader title={t('orders.newTitle')} subtitle={line} />
+        </div>
         {cancel}
       </Group>
       {children}
