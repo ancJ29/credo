@@ -11,6 +11,7 @@ import { PageFoot } from '../components/organisms/PageFoot';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { ICON_SIZES, TYPE, WEIGHTS } from '../design-system/tokens';
 import { weekdayDay } from '../day';
+import { firstEntry } from '../historyPlace';
 import { stepOf } from './orderFormState';
 import classes from './OrderStages.module.css';
 import { StartSays } from './UnsavedOrders';
@@ -160,7 +161,7 @@ export function OrderStages({
   const language = i18n.language as Language;
   const navigate = useNavigate();
   const { key } = useLocation();
-  /** The entry the form was opened on: with none before it, "‹" leads to the list. */
+  /** The key of the entry the form was opened on, for a history that numbers none. */
   const [entered] = useState(key);
   const { step } = steps;
   const stage = stages[step - 1];
@@ -176,7 +177,7 @@ export function OrderStages({
         }
         onBack={() => {
           if (step > 1) steps.back();
-          else void (entered === 'default' ? navigate('/orders') : navigate(-1));
+          else void (firstEntry(entered) ? navigate('/orders') : navigate(-1));
         }}
         cancel={cancel}
       >

@@ -12,7 +12,7 @@ import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from '../src/pho
 import { loadPages } from '../src/lazyPage';
 import { sceneParts } from '../src/scene';
 import type { KeyValue } from '../src/copies';
-import { drawApp } from './render';
+import { drawApp, type History } from './render';
 
 // The console, Cài đặt and the imports are loaded when first opened; a test file that opens the app has their
 // code read before its first test, so a page's first draw waits on nothing but its own data.
@@ -79,6 +79,8 @@ type Options = {
   beside?: ReactNode;
   /** Whether the site serves another page than this one: none, as the real page alone gives it. */
   pageIsOld?: () => Promise<boolean>;
+  /** The browser's history in place of one in memory (`drawApp`). */
+  history?: History;
 };
 
 /** A press of the root's made meanwhile, as from her own device, for what the page's own person may
@@ -130,6 +132,7 @@ export function openApp(
     heldStore,
     beside,
     pageIsOld,
+    history,
   }: Options = {},
 ) {
   const parts = sceneParts({
@@ -191,6 +194,7 @@ export function openApp(
         />
       </>,
       path,
+      history,
     ),
   };
 }

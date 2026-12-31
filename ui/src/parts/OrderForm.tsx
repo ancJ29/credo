@@ -51,7 +51,6 @@ import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
-import { usePhone } from '../usePhone';
 import { linesLine, movedOf } from './OrderParts';
 import { OrderFormLines } from './OrderFormLines';
 import { PickingWindow } from './PickingWindow';
@@ -60,7 +59,7 @@ import { useConfirmsAlone } from './OrderSteps';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
-import { ICON_SIZES, WIDE_QUERY } from '../design-system/tokens';
+import { ICON_SIZES, PHONE_EITHER_WAY_QUERY, WIDE_QUERY } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { OrderFormMore } from './OrderFormMore';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
@@ -130,7 +129,7 @@ function FormFields({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
-  const phone = usePhone();
+  const phone = useMatches(null, PHONE_EITHER_WAY_QUERY);
   const wide = useMatches(null, WIDE_QUERY);
   // Without the right to see prices the form draws none; the lines keep the prices they hold.
   const prices = seesPrices(page.user);

@@ -7,7 +7,14 @@ import {
 } from '@credo/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router';
+import {
+  NavigationType,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useSearchParams,
+} from 'react-router';
+import { firstEntry } from '../historyPlace';
 import { newId } from '../ids';
 import { plainNumberOf, quantityOf } from '../number';
 import type { OwnTexts } from '../ownTexts';
@@ -54,6 +61,24 @@ export function useVisit() {
     );
   }
   return visit;
+}
+
+/** Whether the address names a form whose order is saved, which is never drawn again: a way back walks on past
+ * each of its entries to where the person came from, any other way in leads to the orders' list. */
+export function useSpentForm(page: PageProps, asked: string | null): boolean {
+  const [spent] = useState(() => asked !== null && page.typed?.wasSaved(asked) === true);
+  const navigate = useNavigate();
+  const how = useNavigationType();
+  const { key } = useLocation();
+  /** The entry already left, so that it is left once. */
+  const left = useRef<string | null>(null);
+  useEffect(() => {
+    if (!spent || left.current === key) return;
+    left.current = key;
+    if (how === NavigationType.Pop && !firstEntry(key)) void navigate(-1);
+    else void navigate('/orders', { replace: true });
+  }, [spent, how, key, navigate]);
+  return spent;
 }
 
 /** What a new order's form is given where the device keeps what is typed. */
@@ -135,7 +160,7 @@ export function useTypedNew(page: PageProps, asked: string | null, fresh: string
     name,
     done: () => {
       over.current = true;
-      void page.typed?.remove(key);
+      void page.typed?.finish(key);
     },
     cancel: () => {
       over.current = true;

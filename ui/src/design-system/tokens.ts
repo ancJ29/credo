@@ -99,6 +99,9 @@ export const CAMERA_QUERY = `(pointer: coarse) and (max-width: ${BREAKS.tablet -
 export const SIDEWAYS_QUERY =
   '(pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-width: 960px) and (max-height: 500px)';
 
+/** A phone's width, or a phone held sideways: for what must not draw another tree as the phone is turned, since words being said would be lost under the screen that asks to turn it back (`TurnUpright`). */
+export const PHONE_EITHER_WAY_QUERY = `${PHONE_QUERY}, ${SIDEWAYS_QUERY}`;
+
 /** Where the pointer can hover: a PC, not a phone or a tablet held by touch. A tooltip shows only where it does. */
 export const HOVER_QUERY = '(hover: hover)';
 
