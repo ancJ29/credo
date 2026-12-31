@@ -151,10 +151,13 @@ async function held(
   return Object.assign(api, { again });
 }
 
-const theSwitch = () => screen.findByRole('switch', { name: words.orders.noProducts }, SLOW);
 const theBox = () =>
   screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.orders.message });
-const next = () => screen.getByRole('button', { name: words.orders.stepNext });
+/** The step's way on: at step 2 it opens the preview, whose presses make the order. */
+const next = () =>
+  screen.getByRole('button', {
+    name: new RegExp(`^(${words.orders.stepNext}|${words.orders.toPreview})$`),
+  });
 const tab = async (name: string) => user.click(await screen.findByRole('tab', { name }, SLOW));
 
 /** The clipboard as a browser gives it on a secure page. */
@@ -171,7 +174,7 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'clipboard');
 });
 
-/** A new order on a phone, gone to its products' stage with a walk-in buyer. */
+/** A new order on a phone, gone to its second step with a walk-in buyer. */
 async function toProducts(kv = memory()) {
   atWidth('phone');
   const drawn = openApp('/orders/new', {
@@ -183,31 +186,23 @@ async function toProducts(kv = memory()) {
   await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
   await user.type(screen.getByLabelText(new RegExp(`^${words.orders.walkInName}`)), 'Chị Mai');
   await user.click(next());
-  await user.click(next());
-  await theSwitch();
+  await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
   return drawn;
 }
 
 describe('a company that takes orders with no products', () => {
-  it('types one by what the customer sent: the switch hides the products, keeps them, and the order is saved with none', async () => {
+  it('types one by what the customer sent: the box open over the products, the order saved with none', async () => {
     const drawn = await toProducts();
-    await user.click(await theSwitch());
-    await user.type(theBox(), 'a');
-    await user.click(await theSwitch());
-    // off: the boxes are back, and what was typed stands in a closed fold that says its lines
-    expect(screen.getByText(words.orders.noLines)).toBeTruthy();
-    expect(screen.getByRole('button', { name: words.orders.message })).toBeTruthy();
+    // nothing yet: the way on waits, and says what it waits for
+    expect(screen.getByText(words.orders.needsGoods)).toBeTruthy();
     expect(next().hasAttribute('disabled')).toBe(true);
-    await user.click(await theSwitch());
-    expect(theBox().value).toBe('a');
-    await user.clear(theBox());
-    // open with nothing in the box too
-    expect(next().hasAttribute('disabled')).toBe(false);
     await user.type(theBox(), 'một{Enter}hai');
+    expect(screen.queryByText(words.orders.needsGoods)).toBeNull();
     await user.click(next());
-    expect(screen.getByText(words.orders.noProducts)).toBeTruthy();
-    expect(screen.getByText(words.orders.messageLines.replace('{{count}}', '2'))).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    const preview = within(await screen.findByRole('dialog', { name: words.orders.preview }));
+    expect(preview.getByText(words.orders.noProducts)).toBeTruthy();
+    expect(preview.getByText(/một/).textContent).toBe('một\nhai');
+    await user.click(preview.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder.mock.calls[0][0]).toMatchObject({
       lines: [],
@@ -219,7 +214,6 @@ describe('a company that takes orders with no products', () => {
   it('pastes a text at the cursor, and says why where it cannot', async () => {
     clipboard(items('text/plain', 'dán vào'));
     await toProducts();
-    await user.click(await theSwitch());
     const press = () => user.click(screen.getByRole('button', { name: words.orders.paste }));
     await user.type(theBox(), 'ab');
     theBox().setSelectionRange(1, 1);
@@ -240,15 +234,13 @@ describe('a company that takes orders with no products', () => {
   it('draws no paste press where the browser reads no clipboard', async () => {
     clipboard(undefined as never);
     await toProducts();
-    await user.click(await theSwitch());
 
     expect(screen.queryByRole('button', { name: words.orders.paste })).toBeNull();
   });
 
-  it('keeps the switch and the words on the device, and the unsaved block says no products', async () => {
+  it('keeps the words on the device, and the unsaved block says no products', async () => {
     const kv = memory();
     await toProducts(kv);
-    await user.click(await theSwitch());
     await user.type(theBox(), 'còn đây');
     await waitFor(() => expect([...kv.held.values()].join()).toContain('còn đây'));
     const id = [...kv.held.keys()][0].split('|').at(-1)!;
@@ -260,7 +252,7 @@ describe('a company that takes orders with no products', () => {
       heldStore: kv,
       override: tick,
     });
-    await waitFor(() => expect(screen.getAllByRole('switch', { checked: true }).length).toBe(2));
+    expect(await screen.findByDisplayValue('còn đây', undefined, SLOW)).toBeTruthy();
     openApp('/orders/new', { as: OFFICE, language: 'vi', heldStore: kv, override: tick });
     expect(await screen.findByText(new RegExp(words.orders.noProducts + ' · '))).toBeTruthy();
   });
@@ -465,10 +457,9 @@ const choosing = (files: File[], which = 'choose') =>
 const squares = () => screen.queryAllByRole('img', { name: /^Ảnh \d+$/ });
 const counted = (word: string, count: number) => word.replace('{{count}}', String(count));
 
-/** A new order on a phone at its products' stage, the switch on and two photos chosen. */
+/** A new order on a phone at its second step, two photos chosen. */
 async function withPhotos(kv = memory()) {
   const drawn = await toProducts(kv);
-  await user.click(await theSwitch());
   choosing([png('a'), png('b')]);
   await waitFor(() => expect(squares()).toHaveLength(2));
   return drawn;
@@ -487,8 +478,9 @@ describe('the photos of what a customer sent', () => {
     expect(within(window).getByRole('img').getAttribute('referrerpolicy')).toBe('no-referrer');
     await user.keyboard('{Escape}');
     await user.click(next());
-    expect(screen.getByText(counted(words.orders.photosCount, 2))).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.orders.saveOrder }));
+    const preview = within(await screen.findByRole('dialog', { name: words.orders.preview }));
+    expect(preview.getAllByRole('img', { name: /^Ảnh \d+$/ })).toHaveLength(2);
+    await user.click(preview.getByRole('button', { name: words.orders.saveOrder }));
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce(), SLOW);
     expect(drawn.api.orderPhotoSent).toHaveBeenCalledTimes(2);
     expect(drawn.api.createOrder.mock.calls[0][0].message?.photos).toHaveLength(2);
@@ -519,7 +511,6 @@ describe('the photos of what a customer sent', () => {
   it('are pasted or dropped, up to ten, and a file that is no picture is said', async () => {
     clipboard(items('image/png', 'x'));
     await toProducts();
-    await user.click(await theSwitch());
     await user.click(screen.getByRole('button', { name: words.orders.paste }));
     await waitFor(() => expect(squares()).toHaveLength(1));
     const data = { files: [png('p'), new File(['t'], 't.txt', { type: 'text/plain' })], items: [] };
@@ -550,20 +541,13 @@ describe('the photos of what a customer sent', () => {
     expect(squares()).toHaveLength(10);
   });
 
-  it('open the phone’s own camera and its files, and a closed fold takes no paste', async () => {
+  it('open the phone’s own camera and its files, and a paste on the page adds a picture', async () => {
     const press = vi.spyOn(HTMLInputElement.prototype, 'click');
     await toProducts();
-    await user.click(await theSwitch());
     await user.click(screen.getByRole('button', { name: words.orders.photoChoose }));
     await user.click(screen.getByRole('button', { name: words.orders.photoTake }));
     expect(press).toHaveBeenCalledTimes(2);
     press.mockRestore();
-    // the switch off: the words stand in a closed fold under the products
-    await user.click(await theSwitch());
-    fireEvent.paste(window, { clipboardData: { files: [png()] } });
-    await user.click(screen.getByRole('button', { name: words.orders.message }));
-    expect(squares()).toHaveLength(0);
-    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
     fireEvent.paste(window, { clipboardData: { files: [png()] } });
     await waitFor(() => expect(squares()).toHaveLength(1));
   });
@@ -599,7 +583,6 @@ describe('the photos of what a customer sent', () => {
   it('a text past the most a message holds is cut and said, typed or pasted', async () => {
     clipboard(items('text/plain', 'b'.repeat(10)));
     await toProducts();
-    await user.click(await theSwitch());
     const cut = words.orders.messageCut.replace('{{max}}', '4000');
     fireEvent.change(theBox(), { target: { value: 'a'.repeat(4001) } });
     expect(theBox().value).toHaveLength(4000);
@@ -824,15 +807,9 @@ describe('a correction of what a customer sent', () => {
     await held(`/orders/${ID}`, { pictured, off: true });
     const drawn = () =>
       pictured ? expect(squares()).toHaveLength(1) : screen.getByText(/10 áo đen/);
-    await theSwitch();
     await waitFor(drawn, SLOW);
     expect(screen.queryByRole('textbox', { name: words.orders.message })).toBeNull();
     expect(screen.queryByRole('button', { name: words.orders.photoChoose })).toBeNull();
-    // the switch off: the same in its fold under the products
-    await user.click(await theSwitch());
-    await user.click(screen.getByRole('button', { name: words.orders.message }));
-    await waitFor(drawn, SLOW);
-    expect(screen.queryByRole('textbox', { name: words.orders.message })).toBeNull();
   });
 
   it('is sent a photo by the fake as by the server: by its maker on a draft, by whoever edits after', async () => {

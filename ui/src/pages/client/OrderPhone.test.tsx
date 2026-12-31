@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { addDays, isWalkIn, normalisePhone, type OrderDoc, phoneShown } from '@credo/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -714,12 +715,34 @@ describe('a draft on a phone', () => {
   });
 });
 
+/** The browser's own Back, beside the app. */
+function Back() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate(-1)}>
+      browser back
+    </button>
+  );
+}
+
 const FIRST = DEMO_CUSTOMERS[0];
 const PRODUCT = DEMO_PRODUCTS[0];
 const stage = (n: number) =>
-  vi.orders.stepHead.replace('{{n}}', String(n)).replace('{{count}}', '4');
-const next = () => screen.findByRole<HTMLButtonElement>('button', { name: vi.orders.stepNext });
-const back = () => screen.getByRole('button', { name: vi.orders.stepBack });
+  new RegExp(`^${vi.orders.stepHead.replace('{{n}}', String(n)).replace('{{count}}', '2')}`);
+/** The step's way on, whichever it is: at the last one it asks for the preview. */
+const next = () =>
+  screen.findByRole<HTMLButtonElement>('button', {
+    name: new RegExp(`^(${vi.orders.stepNext}|${vi.orders.toPreview})$`),
+  });
+const back = () => screen.getByRole('button', { name: vi.dock.back });
+/** The preview opened from step 2. */
+const preview = async () => {
+  await user.click(await next());
+  return within(await screen.findByRole('dialog', { name: vi.orders.preview }));
+};
+/** "Lưu nháp", pressed in the preview. */
+const keepFromPreview = async () =>
+  user.click((await preview()).getByRole('button', { name: vi.orders.saveDraft }));
 const customerBox = () => pressBox(vi.orders.customer);
 /** The product's press, told from the fold of the same word: it opens a sheet. */
 const productBox = async () =>
@@ -735,32 +758,29 @@ const chooseCustomer = (name: string) => pickRow(user, vi.orders.customer, named
 const textBox = (name: string) =>
   screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${name}`) });
 
-describe('a new order on a phone, in four stages', () => {
-  it('goes a stage at a time, "Tiếp" waiting for what its stage needs, "Quay lại" going back with what was typed kept', async () => {
+describe('a new order on a phone, in two steps', () => {
+  it('goes a step at a time, "Tiếp" waiting for what its step needs, "‹" going back with what was typed kept', async () => {
     // the pills count from the device's day: the data set's
     vitest.useFakeTimers({ toFake: ['Date'] });
     vitest.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     atWidth('phone');
     const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
 
-    // the customer first: nothing to go back to, and nothing to go on with
+    // the customer and the days first: nothing to go on with while nobody is chosen
     expect(await screen.findByText(stage(1))).toBeTruthy();
-    expect(screen.getByRole('heading', { name: vi.orders.stage1 })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: vi.orders.newTitle })).toBeTruthy();
     expect((await next()).disabled).toBe(true);
-    expect(screen.queryByRole('button', { name: vi.orders.stepBack })).toBeNull();
+    expect((await dayPills(vi.orders.day)).filled()).toBe(vi.fields.presetToday);
+    expect((await dayPills(vi.orders.deliverOn)).filled()).toBeNull();
     await chooseCustomer(FIRST.name);
     expect((await next()).disabled).toBe(false);
     await user.click(await next());
 
-    // the day: both boxes are valid as they start
+    // what is ordered: nothing to go on with until a line or a product in hand, and none while the quantity is no number
     expect(await screen.findByText(stage(2))).toBeTruthy();
-    expect(screen.getByRole('heading', { name: vi.orders.stage2 })).toBeTruthy();
-    expect((await dayPills(vi.orders.day)).filled()).toBe(vi.fields.presetToday);
-    expect((await dayPills(vi.orders.deliverOn)).filled()).toBeNull();
-    await user.click(await next());
-
-    // the products: nothing to go on with until a line or a product in hand, and none while the quantity is no number
-    expect(await screen.findByText(stage(3))).toBeTruthy();
+    expect(screen.getByText(FIRST.name)).toBeTruthy();
+    expect(screen.getByText(vi.orders.noDeliverDay)).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: vi.orders.note })).toBeTruthy();
     expect((await next()).disabled).toBe(true);
     expect(screen.queryByLabelText(vi.orders.quantity)).toBeNull();
     await chooseProduct(named(PRODUCT.name));
@@ -771,27 +791,18 @@ describe('a new order on a phone, in four stages', () => {
     await user.clear(quantity);
     await user.type(quantity, '3');
     await user.click(screen.getByRole('button', { name: vi.orders.addLine }));
-    await user.click(await next());
-
-    // the note, with the order read back, and the save
-    expect(await screen.findByText(stage(4))).toBeTruthy();
-    expect(screen.getByRole('heading', { name: vi.orders.stage4 })).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: vi.orders.note })).toBeTruthy();
-    expect(screen.getByText(FIRST.name)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: vi.orders.stepNext })).toBeNull();
 
     // back is the history's: the lines and the customer are as they were left
-    await user.click(back());
-    expect(await screen.findByText(stage(3))).toBeTruthy();
-    expect(screen.getAllByText(PRODUCT.name, { exact: false }).length).toBeGreaterThan(0);
-    await user.click(back());
     await user.click(back());
     expect(await screen.findByText(stage(1))).toBeTruthy();
     expect((await customerBox()).textContent).toBe(FIRST.name);
     await user.click(await next());
+    expect(screen.getAllByText(PRODUCT.name, { exact: false }).length).toBeGreaterThan(0);
+    // "Sửa" in the head leads back too
+    await user.click(screen.getByRole('button', { name: vi.person.edit }));
+    expect(await screen.findByText(stage(1))).toBeTruthy();
     await user.click(await next());
-    await user.click(await next());
-    await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
+    await keepFromPreview();
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder.mock.calls[0]?.[0]).toMatchObject({
@@ -800,28 +811,26 @@ describe('a new order on a phone, in four stages', () => {
     });
   });
 
-  it('shows the first stage whose earlier ones are not finished, whatever the address asks', async () => {
+  it('shows the first step whose earlier one is not finished, whatever the address asks', async () => {
     atWidth('phone');
-    openApp('/orders/new?step=3', { as: LAN, language: 'vi' });
-    expect(await screen.findByText(stage(1))).toBeTruthy();
-    cleanup();
-
-    // a step that is no stage reads as the first
-    openApp('/orders/new?step=9', { as: LAN, language: 'vi' });
-    expect(await screen.findByText(stage(1))).toBeTruthy();
-    cleanup();
-    openApp('/orders/new?step=two', { as: LAN, language: 'vi' });
-    expect(await screen.findByText(stage(1))).toBeTruthy();
+    // an old address's third or fourth stage, a step past the last and a word, on an empty form
+    for (const step of ['3', '4', '9', 'two']) {
+      openApp(`/orders/new?step=${step}`, { as: LAN, language: 'vi' });
+      expect(await screen.findByText(stage(1))).toBeTruthy();
+      cleanup();
+    }
   });
 
-  it('is opened at a stage by its address where the stages before it are done, and "Quay lại" there steps back by address', async () => {
+  it('is opened at step 2 by its address where step 1 is done, an old address’s later stage too, and "‹" there steps back by address', async () => {
     atWidth('phone');
-    openApp(`/orders/new?copy=${sentToday.id}&step=2`, { as: LAN, language: 'vi' });
-
-    expect(await screen.findByText(stage(2))).toBeTruthy();
-    await user.click(back());
-    expect(await screen.findByText(stage(1))).toBeTruthy();
-    expect((await customerBox()).textContent).toBe(sentToday.customer.name);
+    for (const step of ['3', '4']) {
+      openApp(`/orders/new?copy=${sentToday.id}&step=${step}`, { as: LAN, language: 'vi' });
+      expect(await screen.findByText(stage(2))).toBeTruthy();
+      await user.click(back());
+      expect(await screen.findByText(stage(1))).toBeTruthy();
+      expect((await customerBox()).textContent).toBe(sentToday.customer.name);
+      cleanup();
+    }
   });
 
   it('takes a walk-in buyer in place of a customer: the name first, the phone and the map link checked, the buyer read back and sent', async () => {
@@ -853,11 +862,10 @@ describe('a new order on a phone, in four stages', () => {
     expect(textBox(vi.orders.walkInName).value).toBe('Anh Bảy');
 
     await user.click(await next());
-    await user.click(await next());
     await chooseProduct(named(PRODUCT.name));
-    await user.click(await next());
-    expect(await screen.findByText('Anh Bảy')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
+    const sheet = await preview();
+    expect(sheet.getByText('Anh Bảy')).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: vi.orders.saveDraft }));
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder.mock.calls[0]?.[0]).toMatchObject({
@@ -876,7 +884,6 @@ describe('a new order on a phone, in four stages', () => {
     atWidth('phone');
     openApp('/orders/new', { as: LAN, language: 'vi' });
     await chooseCustomer(FIRST.name);
-    await user.click(await next());
     await user.click(await next());
     await chooseProduct(named(PRODUCT.name));
     await user.click(screen.getByRole('button', { name: vi.orders.addLine }));
@@ -899,7 +906,6 @@ describe('a new order on a phone, in four stages', () => {
     openApp('/orders/new', { as: LAN, language: 'vi' });
     await chooseCustomer(FIRST.name);
     await user.click(await next());
-    await user.click(await next());
     await chooseProduct(named(PRODUCT.name));
     const quantity = () => screen.getByLabelText<HTMLInputElement>(vi.orders.quantity);
     await user.type(quantity(), 'abc');
@@ -914,32 +920,73 @@ describe('a new order on a phone, in four stages', () => {
     expect((await keep()).disabled).toBe(false);
   });
 
-  it('says back at the last step the planned day, the urgent mark and the pieces, the product in hand counted', async () => {
+  it('says back in the preview the planned day, the urgent mark, the lines and the note, the product in hand counted', async () => {
     vitest.useFakeTimers({ toFake: ['Date'] });
     vitest.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     atWidth('phone');
     const drawn = openApp('/orders/new', { as: LAN, language: 'vi' });
     await chooseCustomer(FIRST.name);
-    await user.click(await next());
     const planned = await dayPills(vi.orders.deliverOn);
     await user.click(planned.getByRole('button', { name: vi.fields.presetTomorrow }));
     await user.click(screen.getByRole('switch', { name: vi.orders.urgentSwitch }));
     await user.click(await next());
+    expect(screen.getByText(vi.orders.urgent)).toBeTruthy();
     await chooseProduct(named(PRODUCT.name));
     await user.type(screen.getByLabelText(vi.orders.quantity), '3');
-    await user.click(await next());
+    await user.type(screen.getByRole('textbox', { name: vi.orders.note }), 'gọi trước');
+    const sheet = await preview();
 
-    const summary = () => screen.getByRole('main').textContent;
-    expect(await screen.findByText(stage(4))).toBeTruthy();
+    const summary = () => screen.getByRole('dialog').textContent;
     expect(summary()).toContain(shownDay(addDays(DEMO_TODAY, 1), 'vi'));
-    expect(screen.getByText(vi.orders.urgent)).toBeTruthy();
+    expect(sheet.getByText(vi.orders.urgent)).toBeTruthy();
     expect(summary()).toContain(`3 ${PRODUCT.unit}`);
-    await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
+    expect(sheet.getByText('gọi trước')).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: vi.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder.mock.calls[0]?.[0]).toMatchObject({
       deliverOn: addDays(DEMO_TODAY, 1),
       urgent: true,
+      note: 'gọi trước',
       lines: [{ productId: PRODUCT.id, quantity: 3 }],
     });
+  });
+
+  it('closes the preview at its ✕ and at the phone’s back, the order as it was', async () => {
+    atWidth('phone');
+    openApp('/orders/new', {
+      as: LAN,
+      language: 'vi',
+      beside: <Back />,
+    });
+    await chooseCustomer(FIRST.name);
+    await user.click(await next());
+    await chooseProduct(named(PRODUCT.name));
+
+    await user.click((await preview()).getByRole('button', { name: vi.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText(stage(2))).toBeTruthy();
+
+    await preview();
+    await user.click(screen.getByText('browser back'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText(stage(2))).toBeTruthy();
+    expect(screen.getByText(FIRST.name)).toBeTruthy();
+  });
+
+  it('keeps all that was typed where the save is refused, the preview shut and the refusal said', async () => {
+    atWidth('phone');
+    openApp('/orders/new', { as: LAN, language: 'vi', cue: 'createOrder:403' });
+    await chooseCustomer(FIRST.name);
+    await user.click(await next());
+    await chooseProduct(named(PRODUCT.name));
+    await keepFromPreview();
+
+    expect((await screen.findByRole('alert')).textContent).toContain(vi.orders.saveForbidden);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText(stage(2))).toBeTruthy();
+    expect(screen.getByText(FIRST.name)).toBeTruthy();
+    expect(screen.getByText(PRODUCT.name, { exact: false })).toBeTruthy();
+    // and the preview opens again
+    await preview();
   });
 });

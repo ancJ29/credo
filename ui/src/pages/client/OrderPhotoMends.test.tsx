@@ -271,7 +271,6 @@ describe('a form whose photos are on their way', () => {
     if (name === 'a new order') {
       await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
       await user.type(screen.getByLabelText(new RegExp(`^${words.orders.walkInName}`)), 'Mai');
-      await user.click(screen.getByRole('switch', { name: words.orders.noProducts }));
     }
     await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
     choosing([png('new')]);
@@ -296,7 +295,7 @@ describe('a form whose photos are on their way', () => {
 });
 
 describe('the small ones beside them', () => {
-  it('keeps the switch off for products typed on an order set back to a draft', async () => {
+  it('takes up the products typed on an order set back to a draft', async () => {
     atWidth('wide');
     const kv = memory();
     const api = await drawn(`/orders/${ID}`, { confirm: true, kv });
@@ -310,8 +309,7 @@ describe('the small ones beside them', () => {
     await api.root(() => api.reopenOrder(ID, { version: api.version }));
     api.again();
     // from 768 a draft's form is open, and takes up what was kept by itself
-    const off = await screen.findByRole('switch', { name: words.orders.noProducts }, SLOW);
-    expect((off as HTMLInputElement).checked).toBe(false);
+    await screen.findByRole('button', { name: words.orders.saveDraft }, SLOW);
     expect(screen.getAllByText(new RegExp(DEMO_PRODUCTS[0].name)).length).toBeGreaterThan(0);
   });
 
@@ -324,12 +322,11 @@ describe('the small ones beside them', () => {
     expect(quantity()).toBeNull();
   });
 
-  it('offers no switch on an order with lines once the setting is off, its words still read', async () => {
+  it('reads an order’s words over its lines once the setting is off, with no box to type them', async () => {
     atWidth('wide');
     await drawn(`/orders/${ID}`, { lined: true, off: true });
-    await user.click(await screen.findByRole('button', { name: words.orders.message }, SLOW));
-    expect(await screen.findByText(new RegExp(TEXT))).toBeTruthy();
-    expect(screen.queryByRole('switch', { name: words.orders.noProducts })).toBeNull();
+    expect(await screen.findByText(new RegExp(TEXT), undefined, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: words.orders.message })).toBeNull();
   });
 
   it.each([
@@ -381,7 +378,7 @@ describe('the small ones beside them', () => {
     const page = { api: {}, byMessage: true, shrinkOrderPhoto: shrink } as unknown as PageProps;
     const client = new QueryClient();
     const { result } = renderHook(
-      () => useOrderMessage(page, null, { noLines: true, message: '', photos: [] }),
+      () => useOrderMessage(page, null, { message: '', photos: [] }),
       {
         wrapper: ({ children }: { children: ReactNode }) =>
           createElement(QueryClientProvider, { client }, children),
@@ -424,7 +421,7 @@ function making() {
     }
   };
   const message = () =>
-    renderHook(() => useOrderMessage(page, null, { noLines: true, message: '', photos: [] }), {
+    renderHook(() => useOrderMessage(page, null, { message: '', photos: [] }), {
       wrapper,
     });
   return { kv, page, shrink, wrapper, finish, message };
@@ -565,7 +562,6 @@ describe('“Bỏ” lets the photos of the unsaved work go', () => {
     const api = await drawn('/orders/new', { kv });
     await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
     await user.type(screen.getByLabelText(new RegExp(`^${words.orders.walkInName}`)), 'Mai');
-    await user.click(screen.getByRole('switch', { name: words.orders.noProducts }));
     await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
     choosing([png('new')]);
     await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
@@ -588,7 +584,6 @@ describe('“Bỏ” lets the photos of the unsaved work go', () => {
     const api = await drawn('/orders/new', { kv });
     await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
     await user.type(screen.getByLabelText(new RegExp(`^${words.orders.walkInName}`)), 'Mai');
-    await user.click(screen.getByRole('switch', { name: words.orders.noProducts }));
     await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
     choosing([png('new')]);
     await waitFor(() => expect(squares()).toHaveLength(1), SLOW);
@@ -615,7 +610,7 @@ describe('words pasted with no box in hand', () => {
     expect(theBox().value).toBe(`${TEXT}\n10\táo đen`);
     expect(squares()).toHaveLength(0);
     // a switch in hand is no text box either
-    fireEvent.paste(screen.getByRole('switch', { name: words.orders.noProducts }), cells);
+    fireEvent.paste(screen.getByRole('switch', { name: words.orders.walkIn }), cells);
     expect(theBox().value).toBe(`${TEXT}\n10\táo đen\n10\táo đen`);
   });
 
