@@ -56,17 +56,18 @@ export type TypedDraft = Omit<TypedForm, 'at'>;
 /** A new order by its form's own id, or an edit by the order's. */
 export type TypedKey = { form: 'new' | 'order'; id: string };
 
-/** What one store holds beside its keys: the write waiting for each key (the latest alone), and the new orders just
- * discarded, in memory alone, for "Nhập lại". */
+/** What one store holds beside its keys: the write waiting for each key (the latest alone), and in memory alone the new
+ * orders just discarded, for "Nhập lại", and those saved, so that their forms are never opened again. */
 type Beside = {
   waiting: Map<string, string | null>;
   discarded: Map<string, TypedForm>;
+  saved: Set<string>;
 };
 const besides = new WeakMap<KeyValue, Beside>();
 function besideOf(kv: KeyValue) {
   let beside = besides.get(kv);
   if (!beside) {
-    beside = { waiting: new Map(), discarded: new Map() };
+    beside = { waiting: new Map(), discarded: new Map(), saved: new Set() };
     besides.set(kv, beside);
   }
   return beside;
@@ -153,6 +154,12 @@ export function typedOrders(
       return put(keyOf(key), JSON.stringify(stamped(draft)));
     },
     remove: (key: TypedKey) => put(keyOf(key), null),
+    /** A new order's form once its order is saved: off the device, and remembered while the app is open. */
+    finish: (key: TypedKey) => {
+      beside.saved.add(keyOf(key));
+      return put(keyOf(key), null);
+    },
+    wasSaved: (id: string) => beside.saved.has(keyOf({ form: 'new', id })),
     /** Every one of a kind, the last changed first. */
     list: (form: TypedKey['form']) =>
       queued(kv, async () => {

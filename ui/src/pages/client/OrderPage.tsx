@@ -33,7 +33,7 @@ import { Loaded } from '../../frame/Loaded';
 import { useOrder } from '../../orders';
 import { PageState } from '../../components/organisms/PageState';
 import { UnsavedOrders } from '../../parts/UnsavedOrders';
-import { useTypedNew, useVisit } from '../../parts/useTypedOrder';
+import { useSpentForm, useTypedNew, useVisit } from '../../parts/useTypedOrder';
 import { usePhone } from '../../usePhone';
 
 /** A new order: the question about prices first while none is answered, then the form, and the order's own page once it is saved. With `?copy=<order id>` the form starts as a copy of that order; with `?typed=<form id>`, as it was left on this device. */
@@ -61,7 +61,8 @@ function NewVisit({
   const [from] = useState(() => params.get('copy'));
   const typed = useTypedNew(page, asked, fresh);
   const phone = usePhone();
-  if (!typed.ready)
+  const spent = useSpentForm(page, asked);
+  if (spent || !typed.ready)
     return (
       <>
         {phone && <StepsHead />}
@@ -205,10 +206,11 @@ function NewOrder({
               record: saved.record,
             });
           else putOrder(client, saved);
-          void navigate(
-            `/orders/${saved.record.id}`,
-            again ? beforeState('saved') : notMoved ? { state: { notMoved } } : undefined,
-          );
+          // in the form's place in the history: back never leads to the form just saved
+          void navigate(`/orders/${saved.record.id}`, {
+            replace: true,
+            ...(again ? beforeState('saved') : notMoved ? { state: { notMoved } } : {}),
+          });
         },
       },
     );

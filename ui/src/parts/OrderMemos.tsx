@@ -2,6 +2,7 @@ import {
   type Language,
   mayDelete,
   MEMO_DELETE_MS,
+  MEMO_LATE,
   MEMOS_MAX,
   NOTE_MAX,
   type OrderDoc,
@@ -230,11 +231,16 @@ export function OrderMemos({ page, doc }: { page: PageProps; doc: OrderDoc }) {
           problem={
             removal.outcome ? failedWords(t, t('memos.removeFailed'), removal.detail) : undefined
           }
-          acts={{
-            main: { label: t('setup.remove'), onClick: remove, busy: removal.busy },
-            others: [{ label: t('parts.cancel'), onClick: () => setAsked(null) }],
-            danger: true,
-          }}
+          acts={
+            // too late by the server's clock: no press can delete it any more, so the window offers the way out alone
+            removal.detail === MEMO_LATE
+              ? { main: { label: t('parts.close'), onClick: () => setAsked(null) } }
+              : {
+                  main: { label: t('setup.remove'), onClick: remove, busy: removal.busy },
+                  others: [{ label: t('parts.cancel'), onClick: () => setAsked(null) }],
+                  danger: true,
+                }
+          }
           confirm={{ tone: 'danger', icon: <IconTrash size={ICON_SIZES.mark} />, lines: [] }}
         >
           <Text className={classes.words}>{asked.text}</Text>

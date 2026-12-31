@@ -186,6 +186,30 @@ describe('a phone and an address added from the delivery', () => {
     });
   });
 
+  it.each([
+    ['takes a photo’s point off', true, {}],
+    ['keeps a point a person chose', false, { lat: 10.75, lng: 106.67 }],
+  ])('%s with the address it was beside, changed', async (_name, photo, left) => {
+    rights();
+    const point = { lat: 10.75, lng: 106.67 };
+    const photoPins = photo ? { photoPins: [point] } : {};
+    record.extra = { address: ADDRESS, ...point, ...photoPins };
+    const drawn = open({});
+    await fromMenu(words.contact.addPhone);
+    await windowOf();
+    await user.clear(box(words.lists.columns.address));
+    await user.type(box(words.lists.columns.address), '5 Lê Lợi');
+
+    await user.click(screen.getByRole('button', { name: words.parts.save }));
+
+    await waitFor(() => expect(drawn.api.saveCustomer).toHaveBeenCalledOnce());
+    expect(drawn.api.saveCustomer.mock.calls[0][1].extra).toEqual({
+      address: '5 Lê Lợi',
+      ...photoPins,
+      ...left,
+    });
+  });
+
   it('one missing: the act and the box are for that place alone, and a place the copy holds is never offered', async () => {
     rights();
     record.extra = { phone: '0909000111' };

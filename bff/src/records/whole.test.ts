@@ -895,6 +895,27 @@ describe('what stands beside a record', () => {
     );
   });
 
+  it('is refused with a 413 where it would take the list past its bound, and is still taken off a list past it', async () => {
+    const c = await held();
+    const memo = 'm'.repeat(1000);
+    await c.beside(memo);
+    await c.beside(memo);
+    // a save may take the list past the bound: only what adds is refused
+    await c.theirs(thing('b', 'x'.repeat(LIST_MAX_BYTES - 500)));
+
+    await expect(c.beside('n')).rejects.toMatchObject({
+      status: 413,
+      extra: { details: LIST_FULL },
+    });
+    await change(c.asking, THINGS, () => ({
+      beside: { id: 'a', fields: { memos: [memo] } },
+      answer: null,
+    }));
+
+    const [first] = (await readWhole(c.storage, THINGS)).records as { memos?: string[] }[];
+    expect(first.memos).toEqual([memo]);
+  });
+
   it('lands both of two written at once', async () => {
     const c = await held();
 
@@ -920,5 +941,17 @@ describe('what stands beside a record', () => {
     ).resolves.toMatchObject({ answer: null });
     const [first] = (await readWhole(c.storage, THINGS)).records as { memos?: string[] }[];
     expect(first.memos).toBeUndefined();
+  });
+
+  it('lets the failure stand where the answer was lost and the record it was written beside is gone', async () => {
+    const c = await held();
+    c.at.put = async (store, ...put) => {
+      await store.putRecord(...put);
+      c.at.put = undefined;
+      await change(c.asking, THINGS, () => ({ out: 'a', answer: null }));
+      return lost();
+    };
+
+    await expect(c.beside('n')).rejects.toThrow('did not answer');
   });
 });

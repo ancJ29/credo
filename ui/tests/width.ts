@@ -1,8 +1,10 @@
 import {
   CAMERA_QUERY,
   HOVER_QUERY,
+  PHONE_EITHER_WAY_QUERY,
   PHONE_QUERY,
   PRESS_QUERY,
+  SIDEWAYS_QUERY,
   TABLET_QUERY,
   WIDE_QUERY,
 } from '../src/design-system/tokens';
@@ -72,4 +74,6 @@ export const matchesNow = (query: string) =>
   (query === WIDE_QUERY && current === 'wide') ||
   (query === TABLET_QUERY && current === 'rows') ||
   (query === CAMERA_QUERY && (current === 'phone' || current === 'sideways')) ||
-  (query === PRESS_QUERY && current !== 'wide');
+  (query === PRESS_QUERY && current !== 'wide') ||
+  (query === SIDEWAYS_QUERY && current === 'sideways') ||
+  (query === PHONE_EITHER_WAY_QUERY && (current === 'phone' || current === 'sideways'));

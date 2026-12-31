@@ -172,7 +172,6 @@ describe('the order form on a phone', () => {
     };
     await chooseFirst(words.orders.customer);
     await next();
-    await next();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await chooseFirst(words.orders.product);
     // past the moment the form takes to move the focus on

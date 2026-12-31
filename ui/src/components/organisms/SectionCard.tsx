@@ -1,7 +1,7 @@
 import { Paper, Stack, Title } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { createContext, type ReactNode, useContext } from 'react';
-import { ICON_SIZES, PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, PHONE_EITHER_WAY_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { Fold } from '../atoms/Fold';
 import { IconAction } from '../atoms/IconAction';
@@ -47,7 +47,7 @@ export function SectionCard({
   failed?: boolean;
   unlined?: boolean;
 }) {
-  const phone = useMatches(null, PHONE_QUERY);
+  const phone = useMatches(null, PHONE_EITHER_WAY_QUERY);
   const sections = useContext(RecordSectionsContext);
   const none = line === '';
   const folded = fold !== undefined;

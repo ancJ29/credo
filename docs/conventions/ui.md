@@ -564,7 +564,8 @@ the words the box shows.
   sheet that reads the order whole, drawn by the parts that draw an order, a part with nothing left out; "Lưu" and "Lưu nháp"
   stand in it alone, it cannot be closed while it saves, the phone's back closes it, and a refused save closes it so that the
   message under the head is in view. From 768 the form is one page with no preview. A form with no product, word or photo cannot
-  be sent.
+  be sent. Once saved, the order's page takes the form's place in the history: a way back leads where the person came from,
+  never to the form, and a turn of the phone keeps the form, its open preview and the microphone's window.
 - **A copy of an order** (2026-12-31) is a new order that opens at step 1, since the days are never copied. It takes the buyer,
   the products at today's prices and the note; with no product, the customer's words, where the company takes orders by message.
   It takes no date, urgent mark, own field, photo or memo; photos left behind are said on that first visit. The copied note
