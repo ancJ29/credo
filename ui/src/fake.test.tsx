@@ -5742,6 +5742,50 @@ describe('the fake Api’s deliveries', () => {
     else expect(customer.extra).not.toHaveProperty('lat');
   });
 
+  it('an order and its delivery note keep the main address’s pin and none of the points photos gave the customer', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const main = { lat: 10.8, lng: 106.7 };
+    const other = { lat: 10.9, lng: 106.8 };
+    const copy = await api.customersCopy('');
+    if (!copy.changed) throw new Error('a copy held at no version is sent');
+    const { v, record } = copy.data.records.find(
+      ({ record }) => record.id === DEMO_CUSTOMERS[0].id,
+    )!;
+    await api.saveCustomer(record.id, {
+      version: v,
+      name: record.name,
+      extra: {
+        ...record.extra,
+        ...main,
+        addresses: [{ id: newId(), address: 'Kho', ...other }],
+        photoPins: [main, other],
+      },
+    });
+
+    const made = await firstMade(
+      api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: record.id,
+        lines: [{ productId: DEMO_PRODUCTS[1].id, quantity: 1 }],
+        extra: {},
+      }),
+    );
+    const id = deliveryId();
+    await confirmThenSend(api, made.record.id, {
+      id,
+      version: made.v,
+      driverId: DEMO_DELIVERIES[0].driver.id,
+      day: DEMO_TODAY,
+    });
+    const note = await deliveryAt(api, DEMO_TODAY, id);
+
+    for (const extra of [made.record.customer.extra, note.record.customer.extra]) {
+      expect(extra).toMatchObject(main);
+      expect(extra).not.toHaveProperty('photoPins');
+      expect(extra).not.toHaveProperty('addresses');
+    }
+  });
+
   it('A day’s copy is the same for everybody of the company, the requests made on it and the closed days for it; "no change" at the version it is at, until a write to that day', async () => {
     const yesterday = addDays(DEMO_TODAY, -1);
     for (const held of [tung, nam, as('EMP-0007'), { client: 'fake.session' }]) {

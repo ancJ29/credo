@@ -121,6 +121,23 @@ describe('the driver’s first good delivery photo of a customer nobody pinned',
     expect(refused.statusCode).toBe(403);
   });
 
+  it('leaves the points photos gave out of an order and its delivery note, which keep the main address’s pin', async () => {
+    const d = await setup();
+    await d.officeSets({
+      ...DOOR,
+      addresses: [{ id: newId(), address: 'Kho', ...ELSEWHERE }],
+      photoPins: [DOOR, ELSEWHERE],
+    });
+    const order = await d.w.made();
+    const note = await d.sent();
+
+    for (const extra of [order.record.customer.extra, note.record.customer.extra]) {
+      expect(extra).toMatchObject(DOOR);
+      expect(extra).not.toHaveProperty('photoPins');
+      expect(extra).not.toHaveProperty('addresses');
+    }
+  });
+
   it('enters customer.place on the customer, by the driver, with the record before and after and the note’s id', async () => {
     const d = await setup();
     const note = await d.sent();
