@@ -68,6 +68,7 @@ import { PinPlace } from './PinPlace';
 import { pinAlone, pinOn } from '../pin';
 import { oneLineBox } from '../oneLineBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
+import { useRecentCustomers } from './recentCustomers';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
 import { type TypedHandle, useFormStart, useKeepEdit, useKeepTyped } from './useTypedOrder';
@@ -228,6 +229,7 @@ function FormFields({
     row.counted,
   );
   const { pickableCustomers, pickableProducts } = usePickables(customers, products, prices);
+  const recent = useRecentCustomers(customers);
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
   const lastLine = lines.at(-1);
   const startUnit =
@@ -378,6 +380,7 @@ function FormFields({
           placeholder={t('orders.chooseCustomer')}
           required
           records={pickableCustomers}
+          recent={recent}
           value={customerId}
           onChange={setCustomerId}
           noMatch={t('lists.customers.noMatch')}

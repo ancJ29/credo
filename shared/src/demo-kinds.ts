@@ -110,6 +110,7 @@ export type DemoKind = {
       | 'usualPlaces'
       | 'deliverTomorrow'
       | 'orderByMessage'
+      | 'speakMessage'
       | 'changedMark'
       | 'deliverySlip'
     >;
@@ -2689,6 +2690,7 @@ const SPORTSWEAR: DemoKind = {
     deliverTomorrow: true,
     // a customer's list comes by Zalo or the phone, and is forwarded to whoever packs it
     orderByMessage: true,
+    speakMessage: true,
     // a driver on the road learns which note the office changed
     changedMark: true,
     // a customer nobody pinned is pinned where the first delivery is photographed

@@ -6,7 +6,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { CAMERA_QUERY, ICON_SIZES, TYPE } from '../design-system/tokens';
+import { CAMERA_QUERY, ICON_SIZES, PRESS, TYPE } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { hasWords, picturesOf, wordsWin } from './clipboard';
@@ -14,6 +14,8 @@ import { HoldForm, isClosed } from './HoldForm';
 import { MessagePhotos, UnsentPhotos } from './MessagePhotos';
 import { MessageContent } from './OrderMessage';
 import { PhotoSquares } from './PhotoSquares';
+import { SpokenArea } from './SpokenInput';
+import spoken from './SpokenInput.module.css';
 import type { MessageState } from './useOrderMessage';
 
 /** What a message holds, as the grey line of its fold says it: its lines and its photos; none for
@@ -40,7 +42,8 @@ const inTextBox = (target: EventTarget | null) =>
  * (where the browser has one to read, a secure page alone), take a picture (a phone) and choose some. A picture pasted
  * anywhere on the page, or dropped on the block, is added while the block is open and the form is not closed. Words
  * pasted, with a picture or without, go by the browser into the text box in hand, and with none in hand to the end of
- * this box, on a line of their own; those that come with a picture are taken in its place (`clipboard.ts`). */
+ * this box, on a line of their own; those that come with a picture are taken in its place (`clipboard.ts`). Where the
+ * company ticked it, a phone's box has a microphone at its end, which opens the window the words are said in. */
 export function MessageBox({
   state,
   labelled,
@@ -171,7 +174,8 @@ export function MessageBox({
         ]
       : []),
   ];
-  const words = (
+  /** The box and its presses, `microphone` at the box's end where there is one. */
+  const words = (microphone: ReactNode) => (
     <Stack gap="xs">
       <Textarea
         ref={setBox}
@@ -179,11 +183,18 @@ export function MessageBox({
         aria-label={labelled ? undefined : t('orders.message')}
         placeholder={t('orders.messageBox')}
         autosize
-        minRows={6}
+        minRows={3}
         maxRows={12}
         value={message}
         error={cut ? t('orders.messageCut', { max: MESSAGE_MAX }) : undefined}
         onChange={(event) => type(event.currentTarget.value)}
+        {...(microphone
+          ? {
+              rightSection: microphone,
+              rightSectionWidth: PRESS,
+              classNames: { section: spoken.end },
+            }
+          : {})}
       />
       {acts.length > 0 && <QuickActs label={t('orders.message')} acts={acts} />}
       {said && <FormMessage kind="warning">{t(said)}</FormMessage>}
@@ -213,37 +224,48 @@ export function MessageBox({
     </Stack>
   );
   return (
-    <div ref={root} onDrop={drop} onDragOver={(event) => event.preventDefault()}>
-      <input
-        ref={setTake}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        hidden
-        data-take
-        onChange={(event) => picked(event.currentTarget)}
-      />
-      <input
-        ref={setChoose}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        data-choose
-        onChange={(event) => picked(event.currentTarget)}
-      />
-      {phone ? (
-        <Stack gap="xs">
-          {words}
-          {pictures}
-        </Stack>
-      ) : (
-        <Grid>
-          <Grid.Col span={{ base: 12, md: 7 }}>{words}</Grid.Col>
-          <Grid.Col span={{ base: 12, md: 5 }}>{pictures}</Grid.Col>
-        </Grid>
+    // outside the width's own layout, so that the window stays through a turn of the phone
+    <SpokenArea
+      name={t('orders.message')}
+      value={message}
+      onChange={type}
+      maxLength={MESSAGE_MAX}
+      spoken={state.page.speaksMessage}
+    >
+      {(microphone) => (
+        <div ref={root} onDrop={drop} onDragOver={(event) => event.preventDefault()}>
+          <input
+            ref={setTake}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            data-take
+            onChange={(event) => picked(event.currentTarget)}
+          />
+          <input
+            ref={setChoose}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            data-choose
+            onChange={(event) => picked(event.currentTarget)}
+          />
+          {phone ? (
+            <Stack gap="xs">
+              {words(microphone)}
+              {pictures}
+            </Stack>
+          ) : (
+            <Grid>
+              <Grid.Col span={{ base: 12, md: 7 }}>{words(microphone)}</Grid.Col>
+              <Grid.Col span={{ base: 12, md: 5 }}>{pictures}</Grid.Col>
+            </Grid>
+          )}
+        </div>
       )}
-    </div>
+    </SpokenArea>
   );
 }
 

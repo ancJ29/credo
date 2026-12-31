@@ -25,6 +25,7 @@ import {
   SHOWN_GROUPS,
   slipOn,
   speaksToType,
+  speaksMessage,
   changesDriver,
   owesLate,
   repacksOnCorrect,
@@ -347,6 +348,17 @@ describe('speaking in place of typing', () => {
   });
 });
 
+describe('speaking what the customer sent', () => {
+  it('is on only where the company ticked it, and no key of one that never chose', () => {
+    const base = startingConfig('Hoa Sen');
+    expect(speaksMessage(tenantConfigSchema.parse({ ...base, speakMessage: true }))).toBe(true);
+    expect(speaksMessage(tenantConfigSchema.parse({ ...base, speakMessage: false }))).toBe(false);
+    expect(speaksMessage(tenantConfigSchema.parse({ ...base, speakToType: true }))).toBe(false);
+    expect(Object.keys(tenantConfigSchema.parse(base))).not.toContain('speakMessage');
+    expect(tenantConfigSchema.safeParse({ ...base, speakMessage: 'yes' }).success).toBe(false);
+  });
+});
+
 describe('A save that changes a group the company is not shown', () => {
   const stored = tenantConfigSchema.parse({
     name: 'Hoa Sen',
@@ -371,6 +383,7 @@ describe('A save that changes a group the company is not shown', () => {
       'usualPlaces',
       'deliverTomorrow',
       'orderByMessage',
+      'speakMessage',
       'customerTracking',
     ]);
     expect(GROUP_FIELDS.deliveries).toEqual([
@@ -417,6 +430,7 @@ describe('A save that changes a group the company is not shown', () => {
       'usualPlaces',
       'deliverTomorrow',
       'orderByMessage',
+      'speakMessage',
       'changedMark',
       'deliverySlip',
       'customerTracking',
