@@ -77,7 +77,8 @@ function settled(
   return saveOver(list, id, version, next);
 }
 
-/** The delivery requests' routes: a day's copy, the same for everybody of the company, and a request
+/** The delivery requests' routes: a day's copy, whole to who may see notes or orders and to anybody else the notes
+ * they carry (`COPY_RIGHTS`), and a request
  * delivered by its own driver or cancelled by the office. Each act writes the request and its order in
  * one call, so both stand or neither. It answers both, each as its list now holds it. */
 export function registerDeliveryRoutes(
@@ -425,6 +426,8 @@ export function registerDeliveryRoutes(
         ],
         (lookup) => {
           const found = mustFind(lookup(listOf('deliveries', id)), id);
+          // given to another since it was read: refused with no record, as the report is
+          if (own && found.record.driver.id !== who.employeeId) throw forbidden();
           if (found.v !== body.version) {
             if (statusOf(FLOW_KINDS, flow, 'request', found.record) === body.status) return [];
             throw conflict(found);

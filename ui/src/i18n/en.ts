@@ -834,7 +834,7 @@ export const en = {
     closed: 'This day is closed for that driver. Choose someone else.',
     failed: 'The driver was not changed. Try again.',
     forbidden: 'You may not change the driver.',
-    otherDriver: "This note is another driver's.",
+    otherDriver: 'This note is not yours.',
     photos: '{{count}} unsent photos are still on this device.',
     photosOne: '{{count}} unsent photo is still on this device.',
   },

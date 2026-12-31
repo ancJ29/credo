@@ -72,7 +72,7 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
     expect(Object.keys((await api.checkCopies({ products: plain })).moved)).toEqual(['products']);
 
     as(driver);
-    expect((await api.deliveriesCopy(DEMO_TODAY, '')).version).toMatch(/\.c$/);
+    expect((await api.deliveriesCopy(DEMO_TODAY, '')).version).toMatch(/\.c\.w$/);
     // the version the office holds is no copy for the warehouse, and the one the warehouse holds none for the office
     as(office);
     expect(await api.productsCopy(bare.version)).toMatchObject({ changed: true, version: plain });

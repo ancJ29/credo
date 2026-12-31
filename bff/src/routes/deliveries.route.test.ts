@@ -118,7 +118,7 @@ async function deliveryTenant(options: Parameters<typeof ordersTenant>[1] = {}) 
 }
 
 describe('A day’s copy', () => {
-  it('is the day’s list as it is stored, the same for everybody of the company whatever they may do, and empty for a day nothing was sent for', async () => {
+  it('is the day’s list as it is stored, whole to who may see notes or orders and a driver’s own notes to the driver, and empty for a day nothing was sent for', async () => {
     const d = await deliveryTenant();
     const mine = await d.sentTo();
     const other = await d.sentTo(d.nam);
@@ -127,17 +127,17 @@ describe('A day’s copy', () => {
     for (const reader of [d.w.office, { call: d.w.t.rootCall }]) {
       expect((await d.w.deliveriesOn(DAY, reader.call)).records).toEqual(stored);
     }
-    // who delivers is sent each delivery's total and no price of its lines, and who may neither no total either
-    for (const reader of [d.tung, d.nam]) {
+    // who delivers is sent the total of each delivery of their own and no price of its lines, and who carries
+    // none and may see neither is sent none
+    for (const [reader, own] of [
+      [d.tung, mine],
+      [d.nam, other],
+    ] as const) {
       const day = await d.w.deliveriesOn(DAY, reader.call);
-      expect(day.records).toEqual(withheldFrom(stored, 'collect'));
-      expect(day.records.map(({ record }) => record.total)).toEqual(
-        stored.map(({ record }) => record.total),
-      );
+      expect(day.records).toEqual(withheldFrom([own.request], 'collect'));
+      expect(day.records.map(({ record }) => record.total)).toEqual([own.request.record.total]);
     }
-    expect((await d.w.deliveriesOn(DAY, d.w.someone.call)).records).toEqual(
-      withheldFrom(stored, 'none'),
-    );
+    expect((await d.w.deliveriesOn(DAY, d.w.someone.call)).records).toEqual([]);
     expect(await d.w.deliveriesOn('2026-01-01', d.tung.call)).toEqual({ records: [] });
   });
 
@@ -188,7 +188,7 @@ describe('A day’s copy', () => {
     const [first] = day.records;
     const reply = await d.deliver(d.tung, first.record.id, first.v);
     const after = (await d.tung.call.get(url)).json<{ version: string }>().version;
-    expect(before).toBe(`${tag(before)}.c`);
+    expect(before).toBe(`${tag(before)}.c.w`);
     expect(savedDeliverySchema.parse(reply.json()).copy).toEqual({
       before: tag(before),
       after: tag(after),

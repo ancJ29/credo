@@ -95,7 +95,13 @@ export const closedDaySchema = storedRecordOf(CLOSED_DAY_KIND, reconciliationSch
  * the same shape, untouched. */
 export const storedDeliveriesSchema = storedOf(storedListOf(deliveryDocSchema));
 export type StoredDeliveries = z.infer<typeof storedDeliveriesSchema>;
-export const deliveriesCopySchema = copyReplyOf(storedDeliveriesSchema);
+/** A day's deliveries as a copy holds them: the stored list, and `othersWait` where the person is sent only their own
+ * part (`partSent`). Never stored. */
+export const deliveriesCopyDataSchema = storedOf(
+  storedListOf(deliveryDocSchema).extend({ othersWait: z.boolean().optional() }),
+);
+export type DeliveriesCopyData = z.infer<typeof deliveriesCopyDataSchema>;
+export const deliveriesCopySchema = copyReplyOf(deliveriesCopyDataSchema);
 export type DeliveriesCopy = z.infer<typeof deliveriesCopySchema>;
 
 /** A closed day as its day's list keeps it. */

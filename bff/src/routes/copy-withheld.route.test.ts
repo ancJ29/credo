@@ -4,13 +4,18 @@ import {
   copyRoute,
   customersCopySchema,
   dayCopy,
+  deliveriesCopyDataSchema,
+  deliveriesCopySchema,
+  deliveryRoutes,
   ordersCopySchema,
   productRoutes,
+  startingConfig,
   stockCopySchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, OFFICE_RIGHTS, ordersTenant } from '../../tests/orders';
+import { putPart } from '../../tests/settings';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -126,6 +131,103 @@ describe.each(KINDS)('The $name copy is sent to who holds a right to it', (kind)
     // and one without it, holding the plain tag, is sent the list read as empty
     const taken = await ask(clerk.call, { [kind.name]: given.moved[kind.name]!.version });
     expect(taken.moved[kind.name]?.data).toEqual({ records: [] });
+  });
+});
+
+describe('A day’s notes are sent in part to who may see neither notes nor orders', () => {
+  const name = dayCopy('deliveries', DAY);
+  const url = copyRoute(name);
+  const OTHER = { name: 'Bà Tư', phone: '0987654321', address: '99 Trần Phú' };
+
+  /** Two waiting notes of one day, each another driver's and another customer's, in a company that changes drivers. */
+  async function tenant() {
+    const w = await ordersTenant(cs);
+    await putPart(w.t.client, w.t.id, 'config', { ...startingConfig('Acme'), changeDriver: true });
+    const driverOne = await w.t.staff('DRV-3', { department: DRIVER });
+    const driverTwo = await w.t.staff('DRV-4', { department: DRIVER });
+    const mine = await w.confirmed(await w.made(), driverOne);
+    const theirs = await w.confirmed(
+      await w.made({ customerId: undefined, walkIn: OTHER }),
+      driverTwo,
+    );
+    const note = async (of: typeof mine) => await w.requestDoc(of.record.request!.id);
+    const give = async (of: typeof mine, driver: typeof driverOne) =>
+      expect(
+        (
+          await w.office.call.send('POST', deliveryRoutes.driver(of.record.request!.id), {
+            version: (await note(of)).v,
+            driverId: driver.employee.id,
+          })
+        ).statusCode,
+      ).toBe(200);
+    const ask = async (call: typeof w.office.call, version: string) =>
+      (await call.send('POST', COPIES_ROUTE, { held: { [name]: version } })).json<CopiesReply>()
+        .moved[name];
+    return { w, driverOne, driverTwo, mine, theirs, note, give, ask };
+  }
+  const partOf = (moved: { data?: unknown } | undefined) =>
+    deliveriesCopyDataSchema.parse(moved?.data);
+
+  it('a driver is sent their own notes and no other customer’s name, phone or address, by the route and by the ask', async () => {
+    const d = await tenant();
+    const { driverOne } = d;
+    const reply = await driverOne.call.get(url);
+    const sent = deliveriesCopySchema.parse(reply.json());
+    if (!sent.changed) throw new Error('whole');
+    const moved = await d.ask(driverOne.call, '');
+    for (const data of [sent.data, partOf(moved)]) {
+      expect(data.records.map(({ record }) => record.id)).toEqual([d.mine.record.request!.id]);
+      expect(data.othersWait).toBe(true);
+      expect(data).not.toHaveProperty('numbering');
+    }
+    for (const text of [reply.body, JSON.stringify(moved)]) {
+      for (const private_ of Object.values(OTHER)) expect(text).not.toContain(private_);
+    }
+    expect(sent.version).toMatch(/\.c\.w$/);
+    expect(moved?.version).toBe(sent.version);
+    expect((await driverOne.call.get(`${url}?version=${sent.version}`)).json()).toEqual({
+      changed: false,
+      version: sent.version,
+    });
+    expect(await d.ask(driverOne.call, sent.version)).toBeUndefined();
+  });
+
+  it('a note given to them, then taken away: each brings the day at the next ask', async () => {
+    const d = await tenant();
+    const { driverOne, driverTwo } = d;
+    const held = (await d.ask(driverOne.call, ''))!.version;
+
+    await d.give(d.theirs, driverOne);
+    const given = await d.ask(driverOne.call, held);
+    expect(partOf(given).records.map(({ record }) => record.id).sort()).toEqual(
+      [d.mine.record.request!.id, d.theirs.record.request!.id].sort(),
+    );
+    expect(partOf(given)).not.toHaveProperty('othersWait');
+
+    await d.give(d.theirs, driverTwo);
+    const taken = await d.ask(driverOne.call, given!.version);
+    expect(partOf(taken).records.map(({ record }) => record.id)).toEqual([
+      d.mine.record.request!.id,
+    ]);
+    expect(JSON.stringify(taken)).not.toContain(OTHER.name);
+  });
+
+  it('is sent whole to who may see orders alone, and a right given or taken away brings the whole or the part', async () => {
+    const d = await tenant();
+    const seer = await d.w.t.staff('SEER', { department: { 'orders.canView': true } });
+    const whole = await d.ask(seer.call, '');
+    expect(partOf(whole).records).toHaveLength(2);
+    expect(whole!.version).not.toContain('w');
+    // held by a driver, the whole version is no copy of theirs; held by the seer, the part's is none of theirs
+    const part = await d.ask(d.driverOne.call, whole!.version);
+    expect(partOf(part).records).toHaveLength(1);
+    expect(partOf(await d.ask(seer.call, part!.version)).records).toHaveLength(2);
+    // a list no write has made has no version to mark
+    const none = copyRoute(dayCopy('deliveries', '2026-01-01'));
+    expect((await d.driverOne.call.get(none)).json()).toMatchObject({
+      version: '',
+      data: { records: [] },
+    });
   });
 });
 

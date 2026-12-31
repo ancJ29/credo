@@ -1890,3 +1890,160 @@ describe('the days of a list a right keeps from a person', () => {
     }
   });
 });
+
+describe('a day of notes a person is sent only their own part of', () => {
+  const ME = demoId(5);
+  const DRIVER: UserView = {
+    name: 'Tung',
+    root: false,
+    person: ME,
+    permissions: { 'deliveries.canDeliver': true },
+  };
+  const SEES: UserView = {
+    name: 'Mai',
+    root: false,
+    person: ME,
+    permissions: { 'deliveries.canView': true },
+  };
+  const DAYS = ['2026-12-14', '2026-11-02'] as const;
+  const note = (n: number, driver: string): DeliveryDoc => ({
+    v: `n${n}`,
+    record: {
+      ...DEMO_DELIVERIES[0],
+      id: demoId(n),
+      state: 'waiting',
+      driver: { ...DEMO_DELIVERIES[0].driver, id: driver },
+    },
+  });
+  const mine = note(1, ME);
+  const theirs = note(2, demoId(6));
+  type Answer = DeliveriesCopy;
+  const whole = (): Answer => ({
+    changed: true,
+    version: VERSION,
+    data: { numbering: { deliveries: 2 }, records: [mine, theirs] },
+  });
+  const part = (): Answer => ({
+    changed: true,
+    version: `${VERSION}.w`,
+    data: { records: [mine], othersWait: true },
+  });
+  /** A whole day cut: the one record the person carries (read back, each kind of record migrated). */
+  const cut = {
+    version: `${VERSION}.w`,
+    records: [{ v: mine.v, record: { id: mine.record.id } }],
+    othersWait: true,
+  };
+
+  function visit(kv: KeyValue, user: UserView | null, answer: () => Answer = whole) {
+    const client = makeQueryClient();
+    const deliveriesCopy = vi.fn((_day: string, _version: string) => Promise.resolve(answer()));
+    const page = {
+      api: { deliveriesCopy },
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+    } as unknown as PageProps;
+    const persisters = copyPersisters(kv, 'acme', 'handle.secret');
+    persistCopies(client, persisters);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who), {
+      wrapper,
+      initialProps: user,
+    });
+    const open = (day: string, every = false) =>
+      renderHook(() => useCopy(dayCopy('deliveries', day), page, { every }), { wrapper });
+    const held = (day: string) =>
+      client.getQueryData<CopyData['deliveries']>([...COPIES.deliveries.key, day]);
+    return { client, deliveriesCopy, persisters, view, open, held };
+  }
+
+  const stored = (kv: { held: Map<string, string> }) =>
+    [...kv.held].filter(([key]) => key.includes('/deliveries/'));
+  const storedData = (kv: { held: Map<string, string> }) =>
+    stored(kv).map(([, text]) => (JSON.parse(text) as { state: { data: object } }).state.data);
+
+  async function left(answer: () => Answer) {
+    const kv = memory();
+    const before = visit(kv, null, answer);
+    for (const day of DAYS) before.open(day);
+    await waitFor(() => expect(stored(kv)).toHaveLength(DAYS.length));
+    return kv;
+  }
+
+  it('a whole day kept from before is cut as it is read, and asked at the part’s version, which no data answers', async () => {
+    const kv = await left(whole);
+    const { deliveriesCopy, persisters, open } = visit(kv, null, () => ({
+      changed: false,
+      version: `${VERSION}.w`,
+    }));
+    persisters.sends(DRIVER);
+    const page = open(DAYS[1]);
+    await waitFor(() => expect(page.result.current.status).toBe('ready'));
+    expect(page.result.current.data).toMatchObject(cut);
+    expect(deliveriesCopy).not.toHaveBeenCalled();
+
+    await act(() => page.result.current.check());
+
+    expect(deliveriesCopy).toHaveBeenCalledExactlyOnceWith(DAYS[1], `${VERSION}.w`);
+    expect(page.result.current.data).toMatchObject(cut);
+  });
+
+  it('a day no page reads is cut in the browser’s store, and none is read', async () => {
+    const kv = await left(whole);
+    const { deliveriesCopy } = visit(kv, DRIVER);
+    await waitFor(() => expect(storedData(kv)).toMatchObject([cut, cut]));
+    expect(deliveriesCopy).not.toHaveBeenCalled();
+  });
+
+  it('a right taken away with the app open cuts every day held, in memory and the store, each as checked when it was', async () => {
+    const kv = await left(whole);
+    const { view, open, held, client } = visit(kv, SEES);
+    const page = open(DAYS[0]);
+    await waitFor(() => expect(page.result.current.status).toBe('ready'));
+    const checked = client.getQueryState([...COPIES.deliveries.key, DAYS[0]])!.dataUpdatedAt;
+    page.unmount();
+
+    view.rerender(DRIVER);
+
+    await waitFor(() => expect(storedData(kv)).toMatchObject([cut, cut]));
+    expect(held(DAYS[0])).toMatchObject(cut);
+    expect(client.getQueryState([...COPIES.deliveries.key, DAYS[0]])!.dataUpdatedAt).toBe(checked);
+  });
+
+  it('a driver’s own days stay kept over a reload, drawn with no read', async () => {
+    const kv = memory();
+    const before = visit(kv, DRIVER, part);
+    for (const day of DAYS) before.open(day);
+    await waitFor(() => expect(stored(kv)).toHaveLength(DAYS.length));
+
+    const after = visit(kv, DRIVER, part);
+    await turns(3);
+    const page = after.open(DAYS[0]);
+    await waitFor(() => expect(page.result.current.status).toBe('ready'));
+    expect(page.result.current.data).toMatchObject(cut);
+    expect(after.deliveriesCopy).not.toHaveBeenCalled();
+    await after.persisters.restore('deliveries', [DAYS[1]], after.client);
+    expect(after.held(DAYS[1])).toMatchObject(cut);
+  });
+
+  it('a cut day is not drawn as the whole once the right is back: read whole, and never put back from the store', async () => {
+    const kv = await left(part);
+    const { open, deliveriesCopy, persisters, client, held } = visit(kv, SEES);
+    await persisters.restore('deliveries', [DAYS[1]], client);
+    expect(held(DAYS[1])).toBeUndefined();
+    const drawn = open(DAYS[0]);
+    await waitFor(() => expect(drawn.result.current.status).toBe('ready'));
+    expect(deliveriesCopy).toHaveBeenCalledExactlyOnceWith(DAYS[0], '');
+    expect(drawn.result.current.data?.records).toHaveLength(2);
+  });
+
+  it('a kept day that does not read leaves as the others are cut', async () => {
+    const kv = await left(whole);
+    const [first] = stored(kv)[0];
+    kv.held.set(first, 'not a copy');
+    visit(kv, DRIVER);
+    await waitFor(() => expect(storedData(kv)).toMatchObject([cut]));
+  });
+});

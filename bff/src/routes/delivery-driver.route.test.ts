@@ -17,12 +17,19 @@ import {
   savedDeliverySchema,
   startingConfig,
 } from '@credo/shared';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId } from '../ids';
+import { readFlowAndPresses } from '../records/flow';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, logTo, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
 import { personCalls } from '../../tests/staff';
+
+/** As it is, but a test may run something between a route's first read of a note and its write. */
+vi.mock('../records/flow', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../records/flow')>();
+  return { ...real, readFlowAndPresses: vi.fn(real.readFlowAndPresses) };
+});
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -78,6 +85,27 @@ async function changingTenant({ on = true } = {}) {
 }
 
 describe('A waiting delivery given to another driver', () => {
+  it('as its driver moves its step: the move is a 403 that carries no record of the note', async () => {
+    const d = await changingTenant();
+    const todo = await d.sentFor();
+    const { id } = todo.request.record;
+    const real = vi.mocked(readFlowAndPresses).getMockImplementation()!;
+    // the office gives the note away after the move has read it and found it its driver's
+    vi.mocked(readFlowAndPresses).mockImplementationOnce(async (storage) => {
+      expect((await d.change(id, todo.request.v, d.nam.employee.id)).statusCode).toBe(200);
+      return await real(storage);
+    });
+
+    const reply = await d.tung.call.send('POST', deliveryRoutes.status(id), {
+      version: todo.request.v,
+      status: 'left',
+    });
+
+    expect(reply.statusCode).toBe(403);
+    expect(reply.body).not.toContain(id);
+    expect(reply.json()).not.toHaveProperty('current');
+  });
+
   it('takes the mark of a change off, one note or a driver’s day: all of it is new to them', async () => {
     const d = await changingTenant();
     for (const give of [

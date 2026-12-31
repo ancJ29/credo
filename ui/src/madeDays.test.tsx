@@ -421,6 +421,27 @@ describe('the lists of the days they were made, read five days at a time', () =>
     expect(Object.keys(held.checkCopies.mock.calls[0][0])).toEqual(['deliveries/2026-12-01']);
   });
 
+  it('the minute’s ask names an old day where somebody else’s note still waits (`othersWait`), and none where nobody’s does', async () => {
+    vi.useFakeTimers();
+    const held = device();
+    for (const [day, others] of [
+      ['2026-12-01', { othersWait: true }],
+      ['2026-12-02', {}],
+    ] as const) {
+      held.client.setQueryData(
+        ['deliveries', day],
+        { version: `${A}.w`, records: [], ...others },
+        { updatedAt: new Date(2026, 11, 14, 8).getTime() },
+      );
+    }
+    vi.setSystemTime(new Date(2026, 11, 14, 9));
+
+    renderHook(() => useCopiesAsk(held.page, vi.fn()), { wrapper: held.wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(10));
+
+    expect(Object.keys(held.checkCopies.mock.calls[0][0])).toEqual(['deliveries/2026-12-01']);
+  });
+
   it('says the newest day it covers is the day of the window’s end where the delivery day is an old one, and leaves the device’s own list alone once the page is gone', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const held = device();

@@ -4,9 +4,9 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { changeRequests, deliveryAt } from '../../../tests/deliveries';
-import { openApp } from '../../../tests/open';
+import { openApp, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
-import { ApiError } from '../../api';
+import { type Api, ApiError } from '../../api';
 import type { KeyValue } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 
@@ -233,6 +233,15 @@ describe('a sign-out', () => {
   });
 });
 
+/** The days' copies without the note given to another, as its driver is sent them from then on (`partSent`). */
+const leaveOut = (spied: Spied, original: Api, gone: () => boolean = () => true) =>
+  spied.deliveriesCopy.mockImplementation(async (day, version) => {
+    const read = await original.deliveriesCopy(day, gone() ? '' : version);
+    if (!read.changed || !gone()) return read;
+    const records = read.data.records.filter(({ record }) => record.id !== waiting.id);
+    return { ...read, data: { ...read.data, records } };
+  });
+
 /** The driver's page of a note the office gave to another, in a company that changes drivers. */
 const givenAway = (heldStore: KeyValue) =>
   openApp(at(waiting), {
@@ -243,11 +252,7 @@ const givenAway = (heldStore: KeyValue) =>
         const read = await original.getConfig();
         return { ...read, config: { ...read.config, changeDriver: true } };
       });
-      changeRequests(spied, original, (request) =>
-        request.id === waiting.id
-          ? { ...request, driver: { ...request.driver, id: demoId(999), code: 'EMP-0099' } }
-          : request,
-      );
+      leaveOut(spied, original);
     },
   });
 
@@ -309,19 +314,8 @@ describe('a note given to another driver', () => {
           const read = await original.getConfig();
           return { ...read, config: { ...read.config, changeDriver: true } };
         });
-        // the office gives the note away while the press is on its way: the next read of its day says so
-        const given = (request: typeof waiting) =>
-          taken && request.id === waiting.id
-            ? { ...request, driver: { ...request.driver, id: demoId(999), code: 'EMP-0099' } }
-            : request;
-        changeRequests(
-          spied,
-          {
-            ...original,
-            deliveriesCopy: (day, version) => original.deliveriesCopy(day, taken ? '' : version),
-          },
-          given,
-        );
+        // the office gives the note away while the press is on its way: the next read of its day lacks it
+        leaveOut(spied, original, () => taken);
         spied.failDelivery.mockImplementation(() => {
           taken = true;
           return Promise.reject(new ApiError(403, true, null, null));
@@ -332,6 +326,27 @@ describe('a note given to another driver', () => {
     await userEvent.click(screen.getAllByRole('radio')[0]);
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.failMain }));
 
+    expect(await screen.findByText(words.driverChange.otherDriver)).toBeTruthy();
+    expect(screen.queryByText(waiting.customer.name)).toBeNull();
+  });
+});
+
+describe('a note the day still holds under another driver’s name', () => {
+  it('is not this person’s either: the page says so', async () => {
+    openApp(at(waiting), {
+      as: 'EMP-0005',
+      override: (spied, original) => {
+        spied.getConfig.mockImplementation(async () => {
+          const read = await original.getConfig();
+          return { ...read, config: { ...read.config, changeDriver: true } };
+        });
+        changeRequests(spied, original, (request) =>
+          request.id === waiting.id
+            ? { ...request, driver: { ...request.driver, id: demoId(999) } }
+            : request,
+        );
+      },
+    });
     expect(await screen.findByText(words.driverChange.otherDriver)).toBeTruthy();
     expect(screen.queryByText(waiting.customer.name)).toBeNull();
   });

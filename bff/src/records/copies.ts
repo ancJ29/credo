@@ -6,9 +6,11 @@ import {
   type HeldCopies,
   markedVersion,
   orderFieldsVersion,
+  partSent,
   personalVersion,
   type PriceSight,
   recordKeys,
+  sentInPart,
   WITHHELD_DATA,
   withheldVersion,
 } from '@credo/shared';
@@ -217,9 +219,13 @@ export async function movedOf(
           {
             name,
             version: told.version,
-            // A copy kept from the person is read as empty: no list is read for it.
-            data: async () =>
-              told.withheld ? WITHHELD_DATA : await versioned.data(storage, tags, setup, reader),
+            // A copy kept from the person is read as empty, and no list is read for it, or in part.
+            data: async () => {
+              const read = async () => await versioned.data(storage, tags, setup, reader);
+              if (!told.withheld) return await read();
+              const list = sentInPart(name) ? await read() : WITHHELD_DATA;
+              return partSent(name, list, reader?.employeeId);
+            },
           },
         ];
   });
