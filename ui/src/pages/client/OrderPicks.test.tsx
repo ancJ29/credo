@@ -1006,6 +1006,58 @@ describe('a choice’s options on an order’s table', () => {
   });
 });
 
+describe('a product deleted while a new order is typed', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps its line in view with the words the form held, and “Xóa” lets the order be saved', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const [gone, stays] = DEMO_PRODUCTS;
+    let remove = () => Promise.resolve();
+    atWidth('wide');
+    const drawn = openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: (api, original, device) => {
+        ticked(api, original);
+        // the root's press, as from another device: each call reads who is signed in as it starts
+        remove = async () => {
+          const read = await byRoot(device, () => original.productsCopy(''));
+          if (!read.changed) return;
+          const held = read.data.records.find(({ record }) => record.id === gone.id)!;
+          await byRoot(device, () => original.deleteProduct(gone.id, held.v));
+        };
+      },
+    });
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: /^Khách hàng/ }),
+      named(DEMO_CUSTOMERS[0].name),
+    );
+    await chooseProduct(0);
+    await user.type(await box('Đen, M'), '2');
+    await chooseProduct(1);
+    await user.type(await box('Đen, M'), '3');
+
+    await act(remove);
+    checkAgain();
+    const note = words.orders.productGone.replace('{{code}}', gone.code);
+    expect(await screen.findByText(note)).toBeTruthy();
+    expect(screen.getByText(`${gone.code} · ${gone.name}`)).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', { name: words.orders.removeLine.replace('{{name}}', gone.name) }),
+    );
+    expect(screen.queryByText(note)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder.mock.calls[0][0].lines.map((line) => line.productId)).toEqual([
+      stays.id,
+    ]);
+  });
+});
+
 describe('what a card says of its price', () => {
   it.each([
     ['says a product has no price where prices are required', true],

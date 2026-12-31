@@ -197,6 +197,12 @@ function FormFields({
   const noLines =
     byMessage.switches &&
     hasNoProducts(doc, figured(lines), productId, byMessage.message, byMessage.photos);
+  // every product the form has held, in its last words: a line whose product is deleted meanwhile is still drawn
+  const [seen, setSeen] = useState({ of: products, all: products });
+  if (seen.of !== products) {
+    const left = seen.all.filter((was) => !products.some((one) => one.id === was.id));
+    setSeen({ of: products, all: [...products, ...left] });
+  }
   const moved = movedOf(doc, products);
   // A field unticked under the open form takes its cells off the lines, whose save would be refused for ever.
   const stillTaken = judged ? keptLines(lines, productFields, doc) : lines;
@@ -447,6 +453,7 @@ function FormFields({
       page={page}
       doc={doc}
       products={products}
+      seen={seen.all}
       pickableProducts={pickableProducts}
       lines={lines}
       setLines={setLines}

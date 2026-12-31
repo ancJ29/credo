@@ -12,7 +12,7 @@ import { picksShown } from '@credo/shared';
 import { AddLineBox } from './AddLineBox';
 import { PickCard } from './PickCard';
 import { type movedOf, useLineHeadings, useLineRow } from './OrderParts';
-import type { Lines, pricedLines } from './orderFormState';
+import { type Lines, pricedLines } from './orderFormState';
 import type { usePickables } from './orderPickables';
 import { RecordPicker } from './RecordPicker';
 import type { Card, LinePicks } from './useLinePicks';
@@ -22,6 +22,7 @@ export function OrderFormLines({
   page,
   doc,
   products,
+  seen,
   pickableProducts,
   lines,
   setLines,
@@ -54,6 +55,8 @@ export function OrderFormLines({
   page: PageProps;
   doc: OrderDoc | null;
   products: readonly Product[];
+  /** Every product the form has held, those the list lacks now among them. */
+  seen: readonly Product[];
   pickableProducts: ReturnType<typeof usePickables>['pickableProducts'];
   lines: Lines;
   setLines: (lines: Lines) => void;
@@ -97,13 +100,17 @@ export function OrderFormLines({
   /** Whether the company requires a price: a line whose product has none says so. */
   const required = page.pricesRequired !== false;
   const removeLine = (id: string) => setLines(lines.filter((line) => line.productId !== id));
-  // A line whose product the list no longer holds is drawn from the line the draft was saved with,
-  // after the others and marked, so that it can be removed; it counts in no total.
-  const gone = (doc?.record.lines ?? []).filter(
-    (saved) =>
-      lines.some((line) => line.productId === saved.productId) &&
-      !products.some((one) => one.id === saved.productId),
-  );
+  // A line whose product the list no longer holds is drawn after the others and marked, in the words the form last
+  // held, else those the draft was saved with, so that it can be removed; it counts in no total.
+  const saved = doc?.record.lines ?? [];
+  const gone = lines
+    .filter((line) => !products.some((one) => one.id === line.productId))
+    .flatMap((line) => {
+      const was = seen.find((one) => one.id === line.productId);
+      return was
+        ? pricedLines([line], [was], doc, fields)
+        : saved.filter((one) => one.productId === line.productId);
+    });
   // the lines with something to choose stand as cards, in the order's order; the others as rows under them
   const tabled = priced.flatMap((line) => {
     const card = cards.card(line.productId);
