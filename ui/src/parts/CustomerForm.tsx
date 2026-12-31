@@ -229,6 +229,17 @@ export function CustomerForm({
   const photoLine = (address: string, pin: Pin | undefined) =>
     fromPhoto(customer.extra, savedPoint(pinOn, pin, address)) && <PhotoPlaceLine />;
 
+  /** An address's way to the map with the photo's line hugging it; alone, it stands as it is. */
+  const overLine = (link: ReactNode, line: ReactNode) =>
+    line ? (
+      <Stack gap={0}>
+        {link}
+        {line}
+      </Stack>
+    ) : (
+      link
+    );
+
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
   // Read at any width, a section with nothing says "Chưa có thông tin" (the head already says the name and the code).
@@ -327,8 +338,8 @@ export function CustomerForm({
             onPin={setPin}
             onAddress={setAddress}
             saved={pinOf(customer.extra)}
+            under={photoLine(address, pin)}
           />
-          {photoLine(address, pin)}
           <MapBox
             value={mapUrl}
             onChange={setMapUrl}
@@ -351,8 +362,8 @@ export function CustomerForm({
                 onPin={(next) => changeBook(place.id, { pin: next })}
                 onAddress={(address) => changeBook(place.id, { address })}
                 saved={firstBook.find(({ id }) => id === place.id)?.pin}
+                under={photoLine(place.address, place.pin)}
               />
-              {photoLine(place.address, place.pin)}
               <MapBox
                 value={place.mapUrl}
                 onChange={(value) => changeBook(place.id, { mapUrl: value })}
@@ -395,8 +406,7 @@ export function CustomerForm({
           {address !== '' && (
             <>
               {text(address)}
-              {linkTo(address, mapUrl, pin)}
-              {photoLine(address, pin)}
+              {overLine(linkTo(address, mapUrl, pin), photoLine(address, pin))}
             </>
           )}
           {book.map((place) => (
