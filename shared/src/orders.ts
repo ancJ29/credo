@@ -1023,6 +1023,11 @@ export const savedDeliverySchema = movedDeliverySchema.extend({
 });
 export type SavedDelivery = z.infer<typeof savedDeliverySchema>;
 
+/** Whether an order holds goods set aside or out: it says so, and it has a product. One with no products has none,
+ * though it may be stored with a word. */
+export const holdsGoods = (order: Pick<Order, 'goods' | 'lines'>): boolean =>
+  order.goods !== undefined && order.lines.length > 0;
+
 /** Whether an order may still be put right: confirmed, its goods neither set aside nor gone, no part delivered, and
  * its live delivery, if it has one, waiting at its stage's own status (nobody has started on it) and carrying the
  * whole order, not a part. `live` is the delivery the order names, as its list holds it; none where it is not read. */
@@ -1042,9 +1047,7 @@ export function correctable(
   live: Pick<DeliveryRequest, 'state' | 'status'> | null | undefined,
 ): boolean {
   if (order.state !== 'confirmed' || order.outside !== undefined) return false;
-  // an order with no products holds none, though one may be stored with a word
-  const holds = order.goods !== undefined && order.lines.length > 0;
-  if (holds || order.restGoods !== undefined || order.returning === true) return false;
+  if (holdsGoods(order) || order.restGoods !== undefined || order.returning === true) return false;
   if ((order.goodsOut?.length ?? 0) > 0 || (order.delivered?.length ?? 0) > 0) return false;
   if (order.request === null) return true;
   if (order.request.part !== undefined) return false;

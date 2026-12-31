@@ -14,6 +14,6 @@ export const dayAwaited = (order: Order) =>
 export const saidDay = (order: Order, owed: boolean | undefined) =>
   owed ? owedDayOf(order) : order.deliverOn;
 
-/** The day said, while a delivery is still awaited. */
-export const plannedDay = (order: Order, owed: boolean | undefined) =>
+/** The day said (`saidDay`) while a delivery is still awaited, else none. */
+export const awaitedDay = (order: Order, owed: boolean | undefined) =>
   dayAwaited(order) ? saidDay(order, owed) : undefined;

@@ -183,7 +183,12 @@ import { DICTIONARIES } from './i18n';
 import { createFakeApi, createFakePasskeys, fakeParts, parseCue } from './fake';
 import { CALL_RIGHTS } from './fakeRights';
 import { PasskeyNotGiven } from './passkeys';
-import { DEMO_OWN_LINE, DEMO_PREPARED_LINE, DEMO_TURNS } from '@credo/shared/demo';
+import {
+  DEMO_OWN_LINE,
+  DEMO_PREPARED_LINE,
+  DEMO_TURNS,
+  DEMO_WAREHOUSE_LINE,
+} from '@credo/shared/demo';
 
 const user = userEvent.setup({ delay: null });
 
@@ -8844,6 +8849,28 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     if (sentPlain.kind !== 'done' || !sentPlain.doc.request) throw new Error('the order was sent');
     expect(sentPlain.doc.request.record.order).not.toHaveProperty('orderedOn');
     expect(sentPlain.doc.request.record.customer.extra).not.toHaveProperty('mapUrl');
+  });
+
+  it('order-goods#5: an order by message whose driver has set off does not go back to draft, as at the BFF', async () => {
+    const api = createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => null },
+      cue: null,
+      line: DEMO_WAREHOUSE_LINE,
+    });
+    const read = await api.getConfig();
+    await api.saveConfig({ ...read.config, orderByMessage: true }, read.version);
+    const bare = await draftOf(api, { lines: [], noLines: true, message: { text: '3 bao' } });
+    const id = bare.record.id;
+    const sent = await confirmThenSend(api, id, give(id, bare.v));
+    if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the order was given');
+    const note = sent.doc.request.record.id;
+    await api.moveDeliveryStatus(note, {
+      version: await versionAt(api, TODAY, note),
+      status: 'left',
+    });
+    const out = await orderAt(api, TODAY, id);
+    expect(out.record).toMatchObject({ goods: 'out' });
+    expect((await api.reopenOrder(id, { version: out.v })).kind).toBe('conflict');
   });
 
   it('A confirmed order goes back to draft over its version: with a request waiting it is cancelled, with none it stands alone, and an order that cannot go back, or a version that moved, is answered as the BFF does', async () => {

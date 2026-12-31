@@ -363,6 +363,36 @@ describe('An order by message in a company that sets goods aside at the confirm'
     await press(orderRoutes.cancel(id));
     expect(await s.figures()).toEqual([10, 0]);
   });
+
+  it('order-goods#5: once its driver has set off it does not go back to draft, and nothing is written; before that it does', async () => {
+    const { s, id, press } = await spoken();
+    const send = async () => {
+      const reply = await s.w.office.call.send(
+        'POST',
+        orderRoutes.send(id),
+        s.w.sendBody({ v: await s.orderV(id), record: { day: DAY } }, s.driver),
+      );
+      expect(reply.statusCode).toBe(200);
+      return (await s.w.storedOrder(id)).request!.id;
+    };
+    await send();
+    await press(orderRoutes.reopen(id));
+    await press(orderRoutes.confirm(id));
+    const note = await send();
+    const left = await s.driver.call.send('POST', deliveryRoutes.status(note), {
+      version: (await s.w.requestDoc(note)).v,
+      status: 'left',
+    });
+    expect(left.statusCode).toBe(200);
+    const stored = async () => [await s.w.storedOrder(id), await s.w.requestDoc(note)];
+    const before = await stored();
+    expect(before[0]).toMatchObject({ goods: 'out' });
+    const refused = await s.w.office.call.send('POST', orderRoutes.reopen(id), {
+      version: await s.orderV(id),
+    });
+    expect(refused.statusCode).toBe(409);
+    expect(await stored()).toEqual(before);
+  });
 });
 
 describe('An order’s goods while the company keeps no stock', () => {

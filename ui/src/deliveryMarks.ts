@@ -1,3 +1,5 @@
+import { holdsGoods, type Order } from '@credo/shared';
+
 /** What the marks read of a delivery: its id (which says the day it was made), the day it is for and, where it is known, its state (an order's link to its delivery has none: the order's own state says it waits). */
 type Delivery = { id: string; day: string; state?: string };
 
@@ -21,7 +23,8 @@ export function heldDays(
   order: {
     state: string;
     request: unknown;
-    goods?: string;
+    goods?: Order['goods'];
+    lines: Order['lines'];
     confirmedOn?: string;
     outside?: unknown;
   },
@@ -30,7 +33,7 @@ export function heldDays(
   if (order.state !== 'confirmed' || order.request !== null || order.outside !== undefined) {
     return null;
   }
-  if (order.goods !== 'held' || order.confirmedOn === undefined) return null;
+  if (order.goods !== 'held' || !holdsGoods(order) || order.confirmedOn === undefined) return null;
   const days = Math.round((Date.parse(today) - Date.parse(order.confirmedOn)) / 86_400_000);
   return days >= HELD_DAYS ? days : null;
 }
