@@ -50,71 +50,13 @@ import {
 import { storedOf } from './stored';
 import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } from './wire';
 
-/** The settings a file brings, laid over the company's own: a file that names no choice about prices, about stock, about reconciling, no reasons for a delivery not made or a cancelled order, no ready numbers of a quantity, no shop's place, no choice about a place from a delivery photo, no paper slip, no choice about speaking in place of typing, or no mark letters (one written before the
- * choice, or by a company that had made none) leaves the company's as it is. */
+/** The settings a file brings, laid over the company's own: every setting the file leaves undefined (one written
+ * before the choice, or by a company that had made none) stays as the company has it. */
 export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): TenantConfig => {
-  const kept: Partial<TenantConfig> = {
-    ...(file.prices === undefined && held.prices !== undefined ? { prices: held.prices } : {}),
-    ...(file.stock === undefined && held.stock !== undefined ? { stock: held.stock } : {}),
-    ...(file.reconcile === undefined && held.reconcile !== undefined
-      ? { reconcile: held.reconcile }
-      : {}),
-    ...(file.failReasons === undefined && held.failReasons !== undefined
-      ? { failReasons: held.failReasons }
-      : {}),
-    ...(file.cancelReasons === undefined && held.cancelReasons !== undefined
-      ? { cancelReasons: held.cancelReasons }
-      : {}),
-    ...(file.quantityPicks === undefined && held.quantityPicks !== undefined
-      ? { quantityPicks: held.quantityPicks }
-      : {}),
-    ...(file.shopPlace === undefined && held.shopPlace !== undefined
-      ? { shopPlace: held.shopPlace }
-      : {}),
-    ...(file.placeFromPhoto === undefined && held.placeFromPhoto !== undefined
-      ? { placeFromPhoto: held.placeFromPhoto }
-      : {}),
-    ...(file.speakToType === undefined && held.speakToType !== undefined
-      ? { speakToType: held.speakToType }
-      : {}),
-    ...(file.changeDriver === undefined && held.changeDriver !== undefined
-      ? { changeDriver: held.changeDriver }
-      : {}),
-    ...(file.owedLate === undefined && held.owedLate !== undefined
-      ? { owedLate: held.owedLate }
-      : {}),
-    ...(file.repackOnCorrect === undefined && held.repackOnCorrect !== undefined
-      ? { repackOnCorrect: held.repackOnCorrect }
-      : {}),
-    ...(file.usualPlaces === undefined && held.usualPlaces !== undefined
-      ? { usualPlaces: held.usualPlaces }
-      : {}),
-    ...(file.orderMemos === undefined && held.orderMemos !== undefined
-      ? { orderMemos: held.orderMemos }
-      : {}),
-    ...(file.deliverTomorrow === undefined && held.deliverTomorrow !== undefined
-      ? { deliverTomorrow: held.deliverTomorrow }
-      : {}),
-    ...(file.orderByMessage === undefined && held.orderByMessage !== undefined
-      ? { orderByMessage: held.orderByMessage }
-      : {}),
-    ...(file.speakMessage === undefined && held.speakMessage !== undefined
-      ? { speakMessage: held.speakMessage }
-      : {}),
-    ...(file.changedMark === undefined && held.changedMark !== undefined
-      ? { changedMark: held.changedMark }
-      : {}),
-    ...(file.deliverySlip === undefined && held.deliverySlip !== undefined
-      ? { deliverySlip: held.deliverySlip }
-      : {}),
-    ...(file.customerTracking === undefined && held.customerTracking !== undefined
-      ? { customerTracking: held.customerTracking }
-      : {}),
-    ...(file.markLetters === undefined && held.markLetters !== undefined
-      ? { markLetters: held.markLetters }
-      : {}),
-  };
-  return Object.keys(kept).length === 0 ? file : { ...file, ...kept };
+  const kept = SETTINGS.filter((key) => file[key] === undefined && held[key] !== undefined);
+  return kept.length === 0
+    ? file
+    : { ...file, ...Object.fromEntries(kept.map((key) => [key, held[key]])) };
 };
 
 /** The name a settings file gives its own kind, so another file is never read as one. */

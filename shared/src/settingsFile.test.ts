@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tenantConfigSchema, type SettingsShown, type TenantConfig } from './config';
+import { SETTINGS, tenantConfigSchema, type SettingsShown, type TenantConfig } from './config';
 import type { ConfigDoc } from './wire';
 import {
   DEFAULT_NUMBERING,
@@ -192,6 +192,14 @@ describe('the settings file', () => {
     expect(
       settingsAfterFile({ ...config, reconcile: true }, { ...config, reconcile: false }).reconcile,
     ).toBe(true);
+  });
+
+  it('keeps every setting a file leaves undefined, whichever it is', () => {
+    for (const key of SETTINGS) {
+      const held = { ...config, [key]: 'held' };
+      const file = { ...config, [key]: undefined };
+      expect(settingsAfterFile(file, held)[key]).toBe('held');
+    }
   });
 
   it.each(['failReasons', 'cancelReasons'] as const)(
