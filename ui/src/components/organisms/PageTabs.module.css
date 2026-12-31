@@ -52,19 +52,16 @@
   color: var(--credo-day-white);
 }
 
-/* On a phone a tab with a count keeps 4 px each side and in its pill (after `.tab`'s 8 px, so it wins). */
+/* On a phone a tab with a count keeps 4 px each side in its pill. */
 @media (--phone) {
-  .counted {
-    padding-inline: 4px;
-  }
-
   .counted .pill {
     padding-inline: 4px;
   }
 
-  /* A count gives its row 6 px a side, so that the row's other names still stand in one. */
-  .list:has(.counted) .tab:not(.counted) {
-    padding-inline: 6px;
+  /* In a row with a count the room at a tab's sides shrinks as the text grows, 8 px at the normal size to 3 at the largest, so
+   * that its names still stand in one. */
+  .list:has(.counted) .tab {
+    padding-inline: clamp(3px, calc(8px - 17px * (var(--credo-scale, 1) - 1)), 8px);
   }
 }
 
