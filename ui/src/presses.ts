@@ -1,11 +1,13 @@
 import {
   type ActedOrder,
+  awaitsOutside,
   DEFAULT_LINE,
   flowOfLine,
   type FlowConfig,
   type FlowRecord,
   type Language,
   limitsPresses,
+  mayGive,
   mayPress,
   movesFrom,
   namedBy,
@@ -38,12 +40,13 @@ export function pressesAwaited(
 ): Press[] {
   if (order.state === 'draft') return [{ press: 'confirm' }];
   if (order.state !== 'confirmed') return [];
-  const outside = order.outside !== undefined;
   const awaited: Press[] = [];
   const moves = movesFrom(flow, 'order', order, ANYBODY, 'vi');
   const next = nextMoveFor(flow, 'order', order, moves);
   if (next) awaited.push({ press: 'move', kind: 'order', to: next.key });
-  if (order.request === null) awaited.push({ press: outside ? 'outsideDone' : 'send' });
+  const one = order as typeof order & Pick<Order, 'state'>;
+  if (mayGive(one)) awaited.push({ press: 'send' });
+  if (awaitsOutside(one)) awaited.push({ press: 'outsideDone' });
   return awaited;
 }
 

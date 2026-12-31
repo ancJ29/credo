@@ -1,7 +1,7 @@
 import { can, type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
 import { MessagePhotos } from './MessagePhotos';
 import { useFirstRows } from '../useFirstRows';
-import { dayAwaited, plannedDay } from './dayAwaited';
+import { dayAwaited, awaitedDay } from './dayAwaited';
 import { carrierFacts, deliveryDayFact, returnedLines } from './OrderSays';
 import { Box, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
@@ -171,7 +171,7 @@ export function OrderView({
   const notes = useDeliveredNotes(order);
   const none = <NoRequest page={viewer} order={order} />;
   // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does; with none, its "not chosen" word.
-  const day = request ? request.day : plannedDay(order, viewer.owedLate);
+  const day = request ? request.day : awaitedDay(order, viewer.owedLate);
   const planned = day === undefined ? t('orders.deliverOnNone') : shownDay(day, language);
   // Its row is for an order sent for a day, or one that may still be: not an outside delivery, nor one delivered in parts or whole with no live delivery.
   const cancelled = order.state === 'cancelled';
