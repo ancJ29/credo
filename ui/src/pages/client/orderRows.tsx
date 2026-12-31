@@ -89,7 +89,6 @@ export function orderRows({
       size="sm"
       word={words.of('order', order)}
       stepColour={words.colourOf('order', order)}
-      stepIcon={words.iconOf('order', order)}
       late={orderIsLate(order, today, owed)}
       urgent={orderIsUrgent(order)}
       held={heldDays(order, today)}

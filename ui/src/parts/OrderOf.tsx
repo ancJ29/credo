@@ -377,7 +377,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   status={doc.record.state}
                   statusWord={words.of('order', doc.record)}
                   statusColour={words.colourOf('order', doc.record)}
-                  statusIcon={words.iconOf('order', doc.record)}
                   // from 768 the day stands in the card, and the total in the goods' table
                   facts={
                     phone

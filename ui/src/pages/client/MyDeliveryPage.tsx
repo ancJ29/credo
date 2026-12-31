@@ -346,7 +346,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     status={request.state}
                     word={words.of('request', request)}
                     stepColour={words.colourOf('request', request)}
-                    stepIcon={words.iconOf('request', request)}
                   />
                 }
                 menu={menu}

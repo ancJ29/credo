@@ -183,7 +183,7 @@ describe('ActionButton', () => {
         <ActionButton meaning="main" actColour="info" actIcon="truck">
           Main
         </ActionButton>
-        <StatusBadge status="delivered" stepIcon="check" />
+        <StatusBadge status="delivered" />
         <NoteMark kind="late" />
       </>,
     );
@@ -196,7 +196,7 @@ describe('ActionButton', () => {
     const badge = container.querySelector<HTMLElement>('[data-status="delivered"]')!;
     expect(badge.getAttribute('style')).toContain(`--badge-height: ${scaledPx(26)}`);
     expect(badge.getAttribute('style')).toContain(`--badge-fz: ${scaledPx(13)}`);
-    expect(badge.querySelector('svg')?.getAttribute('width')).toBe('20');
+    expect(badge.querySelector('svg')).toBeNull();
     const mark = container.querySelector<HTMLElement>('[data-mark="late"]')!;
     expect(mark.style.getPropertyValue('--mark-fz')).toBe(scaledPx(11));
     expect(mark.style.getPropertyValue('--mark-height')).toBe(scaledPx(20));

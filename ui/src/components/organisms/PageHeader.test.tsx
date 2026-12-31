@@ -513,12 +513,6 @@ describe('PageHeader', () => {
       expect(document.querySelector('[data-status]')).toBeNull();
     });
 
-    it('a status’s icon is drawn in its chip, docked or not', () => {
-      drawn({ docked: true, status: 'inactive', statusIcon: 'package' });
-
-      expect(document.querySelector('[data-status="inactive"] svg')).not.toBeNull();
-    });
-
     it('is not drawn from 768: the way back is a link above the title, as without a card', () => {
       draw(
         <PageHeader

@@ -342,7 +342,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         status={one.state}
         word={words.of('request', one)}
         stepColour={words.colourOf('request', one)}
-        stepIcon={words.iconOf('request', one)}
       />
     );
     const delivered = deliveredWords(t, one, i18n.language as Language, page.user);
@@ -497,7 +496,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           status={one.state}
           statusWord={words.of('request', one)}
           statusColour={words.colourOf('request', one)}
-          statusIcon={words.iconOf('request', one)}
           facts=""
           back={{ href: back, children: t('reconcile.back'), parent: t('nav.short.deliveries') }}
           tags={

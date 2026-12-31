@@ -412,7 +412,6 @@ export function OrdersPage(page: PageProps) {
           memos={loaded.memos.get(quick.shown.id)}
           word={words.of('order', quick.shown)}
           colour={words.colourOf('order', quick.shown)}
-          icon={words.iconOf('order', quick.shown)}
           mayEdit={can(page.user, 'orders.canEdit')}
           customerTo={customerPathFor(page.user, quick.shown.customer)}
           onClose={quick.close}

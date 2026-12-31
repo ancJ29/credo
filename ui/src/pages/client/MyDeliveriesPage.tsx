@@ -102,7 +102,6 @@ export function MyDeliveriesPage(page: PageProps) {
     prices: seesPrices(page.user),
     word: (request) => words.of('request', request),
     colour: (request) => words.colourOf('request', request),
-    icon: (request) => words.iconOf('request', request),
   });
   const changed = useChangedNotes(page, Boolean(quick.sheet));
   const phone = usePhone();

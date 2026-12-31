@@ -29,7 +29,6 @@ const card = (
       cells={[]}
       word={() => undefined}
       colour={() => undefined}
-      icon={() => undefined}
       onQuick={vi.fn()}
       {...props}
     />,

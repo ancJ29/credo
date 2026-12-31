@@ -954,14 +954,9 @@ export const GUIDELINE: {
           line: 'The colour the company gave the step, one of its thirteen by name (the four meanings and the nine department hues): the chip is drawn in it in place of the state’s; none draws the state’s own.',
         },
         {
-          prop: 'stepIcon',
-          is: 'meaning',
-          line: 'The icon the company gave the step, one of the six by name: it is drawn before the word, in the chip’s size and hidden from a screen reader; none draws no icon.',
-        },
-        {
           prop: 'size',
           is: 'meaning',
-          line: 'The chip’s height: the usual (`md`, 26 px), the small of a list row (`sm`, 24) or the smallest, a chip inside a line (`xs`, 22); the words and the icon follow it.',
+          line: 'The chip’s height: the usual (`md`, 26 px), the small of a list row (`sm`, 24) or the smallest, a chip inside a line (`xs`, 22); the words follow it.',
         },
         {
           prop: 'size',
@@ -982,7 +977,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its word, the dictionary’s for the status, in the person’s language, unless the company’s own word is given.',
-        'Its look: Mantine’s light badge, in plain case at every width.',
+        'Its look: a light ground with dark words of the same colour, no edge and no icon, in plain case at every width.',
         'Its word is never cut: whole at every width, as a tag’s (a delivery request’s “waiting” at 768 too).',
       ],
       states: [
@@ -1111,11 +1106,6 @@ export const GUIDELINE: {
           prop: 'statusColour',
           is: 'meaning',
           line: 'The company’s own colour for where the record stands, one of its thirteen by name: the chip is drawn in it; none draws the status’s own.',
-        },
-        {
-          prop: 'statusIcon',
-          is: 'meaning',
-          line: 'The company’s own icon for where the record stands, one of its six by name: the chip draws it before the word; none draws no icon.',
         },
         {
           prop: 'subtitle',

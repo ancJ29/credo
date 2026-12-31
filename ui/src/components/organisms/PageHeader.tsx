@@ -1,7 +1,7 @@
 import { Group, Stack, Text, Title } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
-import type { FlowColour, FlowIcon } from '@credo/shared';
+import type { FlowColour } from '@credo/shared';
 import { useMatches } from '../../useMatches';
 import { BackLink } from '../atoms/BackLink';
 import { IconAction } from '../atoms/IconAction';
@@ -24,7 +24,6 @@ export function PageHeader({
   status,
   statusWord,
   statusColour,
-  statusIcon,
   subtitle,
   lead,
   back,
@@ -44,7 +43,6 @@ export function PageHeader({
   status?: Status;
   statusWord?: string | undefined;
   statusColour?: FlowColour | undefined;
-  statusIcon?: FlowIcon | undefined;
   subtitle?: ReactNode;
   lead?: ReactNode;
   back?: WayBack;
@@ -70,12 +68,7 @@ export function PageHeader({
     );
     // A locked record's chip stands on the unit's line, under the code, not beside the name.
     const locked = status === 'inactive' && (
-      <StatusBadge
-        status={status}
-        word={statusWord}
-        stepColour={statusColour}
-        stepIcon={statusIcon}
-      />
+      <StatusBadge status={status} word={statusWord} stepColour={statusColour} />
     );
     const line = (card.code || card.words || card.unit || locked) && (
       <Stack component="span" gap={4} align="flex-start">
@@ -146,7 +139,6 @@ export function PageHeader({
           status={status === 'active' || status === 'inactive' ? undefined : status}
           statusWord={statusWord}
           statusColour={statusColour}
-          statusIcon={statusIcon}
           subtitle={line}
           lead={lead}
           headAct={docked ? acts : undefined}
@@ -178,7 +170,6 @@ export function PageHeader({
             status={status}
             statusWord={statusWord}
             statusColour={statusColour}
-            statusIcon={statusIcon}
             subtitle={subtitle}
           />
         )}
@@ -196,7 +187,6 @@ export function PageHeader({
           status={status}
           statusWord={statusWord}
           statusColour={statusColour}
-          statusIcon={statusIcon}
           subtitle={subtitle}
           tag={tag}
         />
@@ -206,38 +196,21 @@ export function PageHeader({
   const titleStyle = level === 'list' && phone ? TYPE.listTitle : TYPE.pageTitle;
   const heading = titleless ? (
     status ? (
-      <StatusBadge
-        status={status}
-        word={statusWord}
-        stepColour={statusColour}
-        stepIcon={statusIcon}
-      />
+      <StatusBadge status={status} word={statusWord} stepColour={statusColour} />
     ) : null
   ) : headAct ? (
     // A phone's record: the title and its chip (the chip after the title where it fits, under it where the title is long) and, at the line's end and its top, the edit.
     <div className={classes.headRow} data-lead={lead ? '' : undefined}>
       <div className={classes.headTitle}>
         <Title {...titleStyle}>{drawnTitle ?? title}</Title>
-        {status && (
-          <StatusBadge
-            status={status}
-            word={statusWord}
-            stepColour={statusColour}
-            stepIcon={statusIcon}
-          />
-        )}
+        {status && <StatusBadge status={status} word={statusWord} stepColour={statusColour} />}
       </div>
       <div className={classes.headAct}>{headAct}</div>
     </div>
   ) : status ? (
     <Group gap="xs" align="center">
       <Title {...titleStyle}>{drawnTitle ?? title}</Title>
-      <StatusBadge
-        status={status}
-        word={statusWord}
-        stepColour={statusColour}
-        stepIcon={statusIcon}
-      />
+      <StatusBadge status={status} word={statusWord} stepColour={statusColour} />
     </Group>
   ) : tag ? (
     <Group gap="xs" align="center">
