@@ -6,6 +6,11 @@
   cursor: pointer;
 }
 
+/* The microphone of a box of many lines, at the end of its first line however long it grows. */
+.end {
+  align-items: flex-start;
+}
+
 /* Over the page and any window of it, as tall as what is in sight (the script's), so the foot stays above the keyboard. */
 .window {
   position: fixed;

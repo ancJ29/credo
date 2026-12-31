@@ -16,6 +16,7 @@ import {
   ORDER_RULES,
   OrderRulesSettings,
   PLACE_RULES,
+  SPEAK_RULES,
 } from './OrderRulesSettings';
 import { QuantityPicksSettings } from './QuantityPicksSettings';
 import { ReasonSettings } from './ReasonSettings';
@@ -124,6 +125,14 @@ export const OrderSettings = (page: PageProps) => (
       {ownReasons('cancelReasons', page)}
       <QuantityPicksSettings readKey={['picks-doc']} {...ownSettings(page)} />
       <OrderRulesSettings {...ORDER_RULES} readKey={['order-rules-doc']} {...ownSettings(page)} />
+      {/* drawn once orders take a message: its microphone stands on that box */}
+      {page.byMessage && (
+        <OrderRulesSettings
+          {...SPEAK_RULES}
+          readKey={['speak-message-doc']}
+          {...ownSettings(page)}
+        />
+      )}
       <TrackingSettings readKey={['tracking-doc']} {...ownSettings(page)} />
     </Stack>
   </OneSaveBar>
