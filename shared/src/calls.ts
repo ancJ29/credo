@@ -1,6 +1,6 @@
 /**
  * How long the back end's function runs before the host stops it, in milliseconds: the `Timeout` of
- * its function in `ops/env.yml` (10 s), written here until the deploy reads it. On ridge the
+ * its function in `ops/env.yml` (10 s), written here until the deploy reads it. The
  * function answers or stops by then, whatever the screen waits.
  */
 export const FUNCTION_LIMIT_MS = 10_000;

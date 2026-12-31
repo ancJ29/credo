@@ -11,6 +11,7 @@ import { BackLink } from '../../components/atoms/BackLink';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ICON_SIZES, RADII, TONES } from '../../design-system/tokens';
 import { type Pixels, readQr } from '../../qrRead';
+import { useSave } from '../../useSave';
 import { SignInFrame } from '../SignIn';
 
 /** How often the camera's picture is read, and how long the green tick stays before the first page opens. */
@@ -62,6 +63,8 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
   const [pasted, setPasted] = useState('');
   const video = useRef<HTMLVideoElement>(null);
   const busy = useRef(false);
+  // The press to sign in waits on it; a code's 401 is the code's, not a session's, so it signs nobody out.
+  const signing = useSave<never>({ onSignedOut: () => undefined });
   /** The text the camera last read that was refused or failed: not asked again while it stays in view. */
   const turnedAway = useRef<string | null>(null);
   /** The page's own end. The service has signed the device in by the time the tick shows, so a page
@@ -85,22 +88,30 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
     }
     if (busy.current) return;
     busy.current = true;
-    try {
-      const session = await api.signInQr(qr.id, qr.secret);
-      if (left.current) return onSession(session);
-      setTold(null);
-      setSignedIn(true);
-      const tick = setTimeout(() => handOn.current!(), TICK_MS);
-      handOn.current = () => {
-        clearTimeout(tick);
-        handOn.current = undefined;
-        onSession(session);
-      };
-    } catch (error) {
+    setTold(null);
+    let refused = false;
+    const done = await signing.run(async () => {
+      try {
+        return { kind: 'in' as const, session: await api.signInQr(qr.id, qr.secret) };
+      } catch (error) {
+        refused = error instanceof ApiError && error.status === SIGNED_OUT;
+        throw error;
+      }
+    });
+    if (!done) {
       busy.current = false;
       turnedAway.current = text;
-      setTold(error instanceof ApiError && error.status === SIGNED_OUT ? 'refused' : 'failed');
+      return setTold(refused ? 'refused' : 'failed');
     }
+    const { session } = done;
+    if (left.current) return onSession(session);
+    setSignedIn(true);
+    const tick = setTimeout(() => handOn.current!(), TICK_MS);
+    handOn.current = () => {
+      clearTimeout(tick);
+      handOn.current = undefined;
+      onSession(session);
+    };
   }
 
   async function readPicture(file: File) {
@@ -241,6 +252,7 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
                   meaning="main"
                   wide
                   disabled={pasted.trim() === ''}
+                  busy={signing.busy}
                   onClick={() => void enter(pasted)}
                 >
                   {t('auth.submit')}

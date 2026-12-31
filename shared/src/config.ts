@@ -96,7 +96,7 @@ export const markLettersAreDrawn = (letters: string): boolean => /^[A-ZĐ0-9]{1,
 export const pricesOn = (config: Pick<TenantConfig, 'prices'>) => config.prices !== false;
 
 /** Whether the company manages inventory: its choice, and on while it made none, so a company made before the choice works as it did.
- * The one reader of `stock`. It is not `keepsStock` of `flow-goods.ts`, which says whether a company's statuses hold goods. */
+ * The one reader of `stock`. */
 export const stockOn = (config: Pick<TenantConfig, 'stock'>) => config.stock !== false;
 
 /** Whether the company's office reconciles and closes drivers' days: its choice, and on while it made none, so a company made before the choice works as it did

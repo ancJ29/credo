@@ -18,7 +18,7 @@ import type { useShownInHand } from '../useShownInHand';
 import { NothingPicked } from './NothingPicked';
 import pickClasses from '../components/atoms/pickLines.module.css';
 import classes from './OrderCorrect.module.css';
-import type { Lines } from './orderFormState';
+import { joined, type Lines } from './orderFormState';
 import { QuantityBox } from './QuantityBox';
 import type { Picking } from './usePicking';
 
@@ -35,7 +35,8 @@ export const rowsOf = (lines: Lines, language: string): Row[] =>
   }));
 
 /** The lines a save asks: the rows whose figure reads (`typed`, one a row), with the row in hand taken in (`hand`):
- * a product the order holds takes its quantity, any other is a new line. */
+ * a product the order holds grows by its quantity (`joined`, which leaves a picked line as it is), any other is a new
+ * line. */
 export function askedOf(
   rows: readonly Row[],
   typed: readonly ReturnType<typeof quantityOf>[],
@@ -53,14 +54,7 @@ export function askedOf(
         ]
       : [];
   });
-  if (!hand) return asked;
-  return asked.some((line) => line.productId === hand.productId)
-    ? asked.map((line) =>
-        line.productId === hand.productId && !line.cells
-          ? { ...line, quantity: hand.quantity }
-          : line,
-      )
-    : [...asked, hand];
+  return hand ? joined(asked, hand.productId, hand.quantity) : asked;
 }
 
 /** The lines of a correction: each with its quantity to change, or where it is picked its figures and the press that

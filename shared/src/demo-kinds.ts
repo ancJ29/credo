@@ -87,33 +87,25 @@ export type DemoKind = {
   key: string;
   /** The question's words, one line. */
   words: string;
-  /** The company's own settings a kind sets where the company has not chosen: its colour, whether a price is required, its
-   * lists of reasons (a delivery not made, an order's cancel), left out for a kind that keeps credo's, and the shop's place,
-   * left out for a kind that puts no delivery note in order, and whether a driver may say a reason in place of typing it,
-   * left out for a kind that does not, and the ready numbers beside an order's quantity box, left out for a kind that
-   * offers none, the paper slip with the shop's phone on it, left out for a kind that prints none, and the three rules of an order (one past its day with no driver is late, a change of products takes it
-   * back a step, a customer's usual delivery address), each left out for a kind that does not use it, and whether a delivery
-   * not delivered may go to another driver, left out for a kind where it may not, and whether a delivery
-   * photo gives an unpinned customer their place, left out for a kind where it does not. */
+  /** The company's own settings a kind sets where the company has not chosen: its colour, whether a price is required, and
+   * any other it names, left out for a kind that does not use it. Not among them: the name and the look beside the colour,
+   * the languages, the stock (the seed's stock area) and Đối soát (`reconcile` below). */
   settings: Required<Pick<TenantConfig, 'colour' | 'prices'>> &
-    Pick<
+    Omit<
       TenantConfig,
-      | 'failReasons'
-      | 'cancelReasons'
-      | 'shopPlace'
-      | 'placeFromPhoto'
-      | 'speakToType'
-      | 'changeDriver'
-      | 'quantityPicks'
-      | 'owedLate'
-      | 'repackOnCorrect'
-      | 'usualPlaces'
-      | 'orderMemos'
-      | 'deliverTomorrow'
-      | 'orderByMessage'
-      | 'speakMessage'
-      | 'changedMark'
-      | 'deliverySlip'
+      | 'name'
+      | 'formattedName'
+      | 'description'
+      | 'markLetters'
+      | 'colour'
+      | 'whiteHeader'
+      | 'whiteMenu'
+      | 'menuIcons'
+      | 'languages'
+      | 'defaultLanguage'
+      | 'prices'
+      | 'stock'
+      | 'reconcile'
     >;
   staff: {
     /** Quyền chung: what every person of the company may do, the lowest layer. */
