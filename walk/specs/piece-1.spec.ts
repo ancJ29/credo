@@ -255,6 +255,8 @@ const documentExample = (words: (typeof DICTIONARIES)[Language], prefix: string)
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
+  // A phone's settings section has no company bar: what the header wears is read from 768.
+  const barred = width >= WIDTHS.tablet;
   /** What saving a group says, by the group's title. */
   const branded = words.settings.savedMark;
   await page.addInitScript((chosen) => localStorage.setItem('credo.language', chosen), language);
@@ -405,9 +407,11 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('radio', { name: words.settings.palettes.brick }).check();
   await page.getByRole('heading', { level: 2 }).click();
   // 13. The preview wears the typed name and Brick before any save, the header still the saved one.
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Minh Phát', exact: true }),
-  ).toBeVisible();
+  if (barred) {
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Minh Phát', exact: true }),
+    ).toBeVisible();
+  }
   await at('13-preview');
   await page.route(ROUTES.config, (route) =>
     route.request().method() === 'PUT'
@@ -450,7 +454,9 @@ async function walk(page: Page, language: Language, width: number) {
   // 4. Saved: the app shows the new name and colour.
   await saveButton(page, words).click();
   await expect(page.getByRole('status')).toHaveText(branded);
-  await expect(page.getByRole('heading', { level: 1, name: NEW_NAME })).toBeVisible();
+  if (barred) {
+    await expect(page.getByRole('heading', { level: 1, name: NEW_NAME })).toBeVisible();
+  }
   await at('4-saved');
 
   // 14. The formatted name and the description typed: their preview, and the preview's header and
@@ -482,8 +488,12 @@ async function walk(page: Page, language: Language, width: number) {
   // 15. Saved: the header shows the formatted name, read by the plain one.
   await saveButton(page, words).click();
   await expect(page.getByRole('status')).toHaveText(branded);
-  await expect(page.getByRole('heading', { level: 1, name: NEW_NAME, exact: true })).toBeVisible();
-  await expect(page.locator('header [aria-hidden="true"] b')).toBeVisible();
+  if (barred) {
+    await expect(
+      page.getByRole('heading', { level: 1, name: NEW_NAME, exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('header [aria-hidden="true"] b')).toBeVisible();
+  }
   await shutAdvanced();
   await at('15-formatted-saved');
 
@@ -497,7 +507,9 @@ async function walk(page: Page, language: Language, width: number) {
     buffer: Buffer.from(LIGHT_MARK),
   });
   await expect(light.getByRole('status')).toHaveText(words.settings.saved);
-  await expect(page.locator('header img')).toHaveAttribute('src', /logo-on-colour/);
+  if (barred) {
+    await expect(page.locator('header img')).toHaveAttribute('src', /logo-on-colour/);
+  }
   await inPreview(page, words, width, () =>
     expect(page.locator('[data-preview="header"] img')).toHaveAttribute('src', /logo-on-colour/),
   );
@@ -549,7 +561,9 @@ async function walk(page: Page, language: Language, width: number) {
   await at('22-icons');
 
   // 16. Signed out: the card shows the formatted name and the description. Signing in again
-  // returns to Settings, for the screens after.
+  // returns to Settings, for the screens after. A phone's section has no bar, so the person signs out
+  // from the Settings landing, whose bar holds their menu.
+  if (!barred) await openSettings(page, words, width, true);
   await page.getByRole('button', { name: ROOT.name, exact: true }).click();
   await userMenuRow(page, words.user.signOut).click();
   await expect(page.getByText(NEW_DESCRIPTION)).toBeVisible();
@@ -557,7 +571,9 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByLabel(words.auth.username, { exact: true }).fill(ROOT.name);
   await page.getByLabel(words.auth.password, { exact: true }).fill(ROOT.password);
   await page.getByRole('button', { name: words.auth.submit, exact: true }).click();
-  // Signing in again returns to the address the page was left at, the Branding group's.
+  // Signing in again returns to the address the page was left at, the Branding group's; a phone's
+  // was the landing, so the group is opened again.
+  if (!barred) await openGroup(page, words, width, 'branding');
   await expect(
     page.getByRole('heading', {
       level: 2,
@@ -590,7 +606,7 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('heading', { level: 2 }).click();
   await saveButton(page, words).click();
   await expect(page.getByRole('status')).toHaveText(branded);
-  await expect(page.locator('header')).toHaveAttribute('data-white', 'true');
+  if (barred) await expect(page.locator('header')).toHaveAttribute('data-white', 'true');
   await at('10-saved-white');
 
   // 11. The menu hidden to its icons: a PC's strip; a phone has its bar and no menu to hide. A company starts with
