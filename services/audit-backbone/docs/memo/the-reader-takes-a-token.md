@@ -10,7 +10,7 @@ keyed listener also reads any tenant's feeds with the key and the tenant in the
 path, without a token, as
 [the listener's memo](the-listener-is-the-boundary.md) says; credo's back end
 reads only those, and in credo nothing in production mints: only the local
-`pnpm local activity` and ridge's check on the box do, and the open port has
+`pnpm local activity` and fjord's check on the box do, and the open port has
 no door off the box.) The token
 reads one tenant for an hour, and the feeds take the tenant from it alone: a
 `clientId` in the query names nothing (`TestAFeedReadsTheTokensTenantAlone`).
@@ -40,7 +40,7 @@ contract in `ops/` (principle 4).
 **No rate limit.** The reader shares the box's CPU and disk with the writer,
 so a flood is an availability problem. A read without a token costs one HMAC,
 with one an indexed query. No proxy fronts the box, and the open port is reached
-from nowhere off it, so on ridge the flood cannot reach this reader; the bound in
+from nowhere off it, so on fjord the flood cannot reach this reader; the bound in
 front of every read today is the HTTP API's stage throttle on the back end's side
 (`ops/env.yml`'s `ApiStage`, 10 calls a second, bursts of 50). *Rejected:* a
 limiter in the binary, at a number never measured against a caller. **Trigger:** the owner's direction of

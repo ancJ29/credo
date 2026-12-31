@@ -702,12 +702,31 @@ describe('the waiting companies above the list', () => {
     expect(api.approveSignUp).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['no answer', new ApiError(null), words.operator.approveUnsure],
+    ['a throw that is no answer', new Error('lost'), words.operator.approveUnsure],
+    ['the server’s own failure', new ApiError(503), words.operator.approveUnsure],
+    ['a request no longer there', new ApiError(404), words.operator.approveGone],
+  ])(
+    'after %s, says what it can know of the approval and reads both lists again',
+    async (_name, refusal, said) => {
+      const api = apiOf({ approveSignUp: vi.fn(() => Promise.reject(refusal)) });
+      await screen.findByText(waiting.name);
+
+      await approve();
+
+      expect(await screen.findByText(said.replace('{{name}}', waiting.name))).toBeTruthy();
+      await waitFor(() => expect(api.listSignUps).toHaveBeenCalledTimes(2));
+      expect(api.listClients).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('keeps the request where the address was made meanwhile or the call fails, and says so', async () => {
     const api = apiOf({
       approveSignUp: vi
         .fn()
         .mockResolvedValueOnce({ kind: 'taken' })
-        .mockRejectedValueOnce(new ApiError(503)),
+        .mockRejectedValueOnce(new ApiError(400)),
     });
     await screen.findByText(waiting.name);
 

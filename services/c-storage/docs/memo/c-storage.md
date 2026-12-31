@@ -60,7 +60,7 @@ Drawn from [`server.go`](../../internal/server/server.go),
 | One save at a time | two saves at once losing one | [one writer](#one-writer-at-a-time) |
 | The file's version is checked at start | running on a file it cannot read | [the schema](#the-schema-version-is-checked-at-open) |
 | It listens on one address: loopback, or the box's private address when told | every interface answering, so a firewall is the only wall | [the listener](#the-listener-binds-one-address) |
-| ridge answers no public URL, for now | a stranger or a flood reaching it; it is reached by the BFF on the private address, and through a tunnel from the operator's Mac and the deploy job | [no public URL](#no-public-url-for-now) |
+| fjord answers no public URL, for now | a stranger or a flood reaching it; it is reached by the BFF on the private address, and through a tunnel from the operator's Mac and the deploy job | [no public URL](#no-public-url-for-now) |
 
 **No test catches** a save that does not name what it read, which still overwrites, or a copy
 taken by hand mid-write ([412](#a-write-on-a-moved-record-is-refused),
@@ -307,7 +307,7 @@ anything answers, never on a caller's request.
 
 *Decided* 2026-10-28, in [the ridge-app plan](../../../../docs/plans/2026-10-28-ridge-app.md#layer-four), step 4.
 `LISTEN_ADDR` names the one IP address the listener binds. Unset, it is `127.0.0.1`, so the local
-stack and every test stay on loopback. On ridge each release writes it from the stack's
+stack and every test stay on loopback. On fjord each release writes it from the stack's
 `BoxAddress` into `/etc/c-storage/listen.env`, which the unit reads, so the BFF in Lambda reaches
 the port on the private address.
 
@@ -356,7 +356,7 @@ The database file (`DB_PATH`) holds the records. Litestream, which the unit star
 its child, copies each committed change to the environment's own bucket about once a second, so a lost disk
 costs about a second of saves where it once cost everything since the last backup. The copy is not this
 service's: it is `ops/c-storage.service`'s and `ops/litestream.yml`'s, and its check and restore are
-[the runbook's](../../../../ops/README.md#restoring-the-records). Whether it has run on ridge is in
+[the runbook's](../../../../ops/README.md#restoring-the-records). Whether it has run on fjord is in
 [`docs/products.md`](../../../../docs/products.md); this section states what the scripts do, not what a drill has read back.
 
 - **The service reports two readings the copy's check needs**, behind the internal key: the free bytes of

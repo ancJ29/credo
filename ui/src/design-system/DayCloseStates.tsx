@@ -101,7 +101,6 @@ function Drivers() {
             cells={['customer', 'address', 'order', 'total', 'state']}
             word={() => undefined}
             colour={() => undefined}
-            icon={() => undefined}
             onQuick={NOTHING}
           />
         );

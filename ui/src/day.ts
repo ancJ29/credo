@@ -60,16 +60,9 @@ export function minuteOf(time: number, language: Language) {
   }).format(time);
 }
 
-/** A build's moment as the version's line says it: the clock, then the day and month, `17:02, 29/12`,
- * in the browser's time zone; the year is said only where it is not `now`'s. */
-export function momentOf(time: number, language: Language, now = Date.now()) {
-  const day =
-    new Date(time).getFullYear() !== new Date(now).getFullYear()
-      ? dayOf(time, language)
-      : language === 'vi'
-        ? shortDay(localDayOf(time))
-        : formatterOf(language, { day: 'numeric', month: 'short' }).format(time);
-  return `${minuteOf(time, language)}, ${day}`;
+/** A build's moment as the version's line says it: the clock, then the day, `17:02, 29/12/2026`, in the browser's time zone. */
+export function momentOf(time: number, language: Language) {
+  return `${minuteOf(time, language)}, ${dayOf(time, language)}`;
 }
 
 /** A time on a page about `day`: the clock alone where the time is that day's, else the day beside it. */

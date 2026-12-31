@@ -3,7 +3,7 @@ import type { DeliveryRequest, Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { namedDay, shortDay } from '../../day';
+import { namedDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useCollectWords, toCollectShown } from '../../number';
 import { readState, writeState } from '../../addressState';
@@ -81,7 +81,7 @@ export function myDeliveriesBack(lists: PageProps['lists']) {
   return query === '' ? '/my-deliveries' : `/my-deliveries?${query}`;
 }
 
-/** The signed-in driver's own requests as tabs by where each stands (each status of the waiting stage, "Đã giao", "Không giao"), each tab with its count once every day is read. A waiting tab holds every waiting request of the driver, of any day, in groups by how soon (late, today, tomorrow, later) and is narrowed by "Lọc"; the other two the last seven days, a group a day. Each is a card to open with its number, customer, address and the total to collect, and its day in the groups that hold more than one (late, later). */
+/** The signed-in driver’s own requests as tabs by where each stands (each status of the waiting stage, the delivered and the cancelled), each tab with its count once every day is read. A waiting tab holds every waiting request of the driver, of any day, in groups by how soon (late, today, tomorrow, later) and is narrowed by "Lọc"; the other two the last seven days, a group a day. Each is a card to open with its number, customer, address and the total to collect, and its day in the groups that hold more than one (late, later). */
 export function MyDeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const collectWords = useCollectWords();
@@ -102,7 +102,6 @@ export function MyDeliveriesPage(page: PageProps) {
     prices: seesPrices(page.user),
     word: (request) => words.of('request', request),
     colour: (request) => words.colourOf('request', request),
-    icon: (request) => words.iconOf('request', request),
   });
   const changed = useChangedNotes(page, Boolean(quick.sheet));
   const phone = usePhone();
@@ -165,7 +164,13 @@ export function MyDeliveriesPage(page: PageProps) {
             {request.number}
             {(dated || mark !== undefined) && ' ·'}
           </span>
-          {dated && <span>{t('myDeliveries.sinceShort', { date: shortDay(request.day) })}</span>}
+          {dated && (
+            <span>
+              {t('myDeliveries.sinceShort', {
+                date: shownDay(request.day, i18n.language as Language),
+              })}
+            </span>
+          )}
           {mark !== undefined && <span>{mark}</span>}
         </span>
         {request.state === 'cancelled' && request.cancelReason !== undefined && (

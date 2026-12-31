@@ -195,7 +195,7 @@ describe('the owner’s home, at every width and for every kind of person', () =
     expect(await screen.findByText(words.orders.yourTurn)).toBeTruthy();
   });
 
-  it('home-pages#8: a confirmed order whose delivery day has passed is "late", with its amber mark, and the row opens the list with that day', async () => {
+  it('home-pages#8: a confirmed order whose delivery day has passed is "late", with its count, and the row opens the list with that day', async () => {
     atWidth('phone');
     const late = {
       id: `O${DEMO_TODAY.replaceAll('-', '')}01ARZ3NDEKTSV4RRFFQ69G5FAV`,
@@ -211,8 +211,9 @@ describe('the owner’s home, at every width and for every kind of person', () =
     openApp('/home', { override: (spied) => holdOrders(spied, [late]) });
     await home();
     const row = (await screen.findByText(words.home.late)).closest('button')!;
-    // the count stands in the mark's own pill, with no second word
-    expect(row.querySelector('[data-mark="late"]')!.textContent).toBe('1');
+    // the count is a plain figure at the row's end, in no pill and with no second word
+    expect(within(row).getByText('1')).toBeTruthy();
+    expect(row.querySelector('[data-mark]')).toBeNull();
     expect(within(row).queryByText(words.orders.late)).toBeNull();
   });
 });

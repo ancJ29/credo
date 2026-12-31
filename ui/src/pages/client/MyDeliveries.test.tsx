@@ -55,7 +55,7 @@ const recent = (state: string) =>
   mine.filter((one) => one.state === state && one.day > addDays(DEMO_TODAY, -7));
 /** The delivery's day as the driver's page says it (today is the demo's). */
 const dayWords = (day: string) => {
-  const date = `${day.slice(8)}/${day.slice(5, 7)}`;
+  const date = shownDay(day, 'en');
   return day === DEMO_TODAY
     ? words.myDeliveries.forToday.replace('{{date}}', date)
     : day === addDays(DEMO_TODAY, 1)
@@ -64,9 +64,7 @@ const dayWords = (day: string) => {
 };
 /** The warning that the office moved the day, the photo kept. */
 const movedWords = (day: string) =>
-  words.myDeliveries.dayMoved
-    .replace('{{day}}', dayWords(day))
-    .replace('{{button}}', words.myDeliveries.send);
+  `${words.myDeliveries.dayMoved.replace('{{day}}', dayWords(day))} ${words.myDeliveries.dayMovedPress.replace('{{button}}', words.myDeliveries.send)}`;
 /** The card of a request in the list, by its number. */
 const cardOf = (number: string) =>
   screen.getByText(number).closest<HTMLElement>('[data-testid="driver-card"]')!;
@@ -322,7 +320,7 @@ describe('My deliveries', () => {
 
     const numbers = screen.getAllByText(/^GH-9003/).map((one) => one.textContent);
     expect(numbers).toEqual([dated(old.number), urgent.number, plain.number]);
-    const day = `${old.day.slice(8)}/${old.day.slice(5, 7)}`;
+    const day = shownDay(old.day, 'en');
     expect(
       within(cardOf(dated(old.number))).getByText(
         words.myDeliveries.sinceShort.replace('{{date}}', day),
@@ -590,7 +588,11 @@ describe('a request opened on the phone, as a card', () => {
     const bar = wayBack();
     expect(bar.getAttribute('href')).toBe('/my-deliveries');
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
-    expect(screen.getByText(words.myDeliveries.forToday.replace('{{date}}', '04/11'))).toBeTruthy();
+    expect(
+      screen.getByText(
+        words.myDeliveries.forToday.replace('{{date}}', shownDay('2026-11-04', 'en')),
+      ),
+    ).toBeTruthy();
     expect(screen.getByText(waiting.customer.name)).toBeTruthy();
     expect(screen.getByRole('link', { name: words.myDeliveries.mapButton })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: words.myDeliveries.goods })).toBeTruthy();
@@ -1005,6 +1007,60 @@ describe('Delivered, when it goes wrong', () => {
     expect(drawn.api.deliver).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
     await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledOnce());
+  });
+
+  it('A report that met a newer note says it only until that note is shown', async () => {
+    const later = addDays(waiting.day, 2);
+    openApp(at(waiting), {
+      as: TUNG,
+      override: (spied) =>
+        spied.failDelivery.mockResolvedValue({
+          kind: 'conflict',
+          current: { v: demoId(9000), record: { ...waiting, day: later } },
+        }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: words.myDeliveries.fail }));
+    await userEvent.click(screen.getAllByRole('radio')[0]);
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.failMain }));
+
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
+
+    expect(await screen.findByText(dayWords(later))).toBeTruthy();
+    expect(screen.queryByText(words.orders.conflict)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.showTheirs })).toBeNull();
+  });
+
+  it('A move met while no photo is held names no press to report: the foot offers none', async () => {
+    const later = addDays(waiting.day, 2);
+    let office = false;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    openApp(at(waiting), {
+      as: TUNG,
+      override: (spied, original) =>
+        spied.checkCopies.mockImplementation(async (held) => {
+          const read = await original.checkCopies(held);
+          const name = `deliveries/${madeOn(waiting.id)}`;
+          const moved = { v: demoId(9001), record: { ...waiting, day: later } };
+          return office && name in held
+            ? {
+                ...read,
+                moved: {
+                  ...read.moved,
+                  [name]: { version: demoId(9002), data: { records: [moved] } },
+                },
+              }
+            : read;
+        }),
+    });
+    await opened();
+
+    office = true;
+    vi.setSystemTime(Date.now() + 61_000);
+    window.dispatchEvent(new Event('visibilitychange'));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      words.myDeliveries.dayMoved.replace('{{day}}', dayWords(later)),
+    );
   });
 
   it('A move found by the asking for the photo’s address keeps the photo too', async () => {

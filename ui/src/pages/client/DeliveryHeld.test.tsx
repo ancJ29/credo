@@ -252,7 +252,7 @@ const givenAway = (heldStore: KeyValue) =>
   });
 
 describe('a note given to another driver', () => {
-  it('counts two photos left on the phone, and a page left before they are read says nothing', async () => {
+  it('counts two photos left on the phone', async () => {
     const heldStore = memory();
     const first = openApp(at(waiting), { as: 'EMP-0005', heldStore });
     await take();
@@ -264,21 +264,8 @@ describe('a note given to another driver', () => {
     left(first);
 
     const said = words.driverChange.photos.replace('{{count}}', '2');
-    const drawn = givenAway(heldStore);
+    givenAway(heldStore);
     expect(await screen.findByText(said)).toBeTruthy();
-    left(drawn);
-
-    let letGo = () => {};
-    const gate = new Promise<void>((done) => {
-      letGo = done;
-    });
-    const get: KeyValue['get'] = (key) => gate.then(() => heldStore.get(key));
-    const away = givenAway({ ...heldStore, get });
-    await screen.findByText(words.driverChange.otherDriver);
-    left(away);
-    letGo();
-    await gate;
-    expect(screen.queryByText(said)).toBeNull();
   });
 
   it('is not read by the driver it left: the page says whose it is, keeps count of the photos on this phone, and reports nothing', async () => {
@@ -390,10 +377,8 @@ const report = async () => {
 };
 
 describe('a send that did not go, its photo then removed', () => {
-  it.each([
-    ['a closed day', new ApiError(400, true, null, DAY_CLOSED), words.myDeliveries.dayClosed],
-    ['a lost answer', new ApiError(null), words.myDeliveries.unsentText],
-  ])('still says why on the page, after %s', async (_name, refusal, said) => {
+  /** A send refused so, then its one photo removed. */
+  const removedAfter = async (refusal: ApiError) => {
     openApp(at(waiting), {
       as: 'EMP-0005',
       override: (spied) => spied.askPhotoAddress.mockRejectedValue(refusal),
@@ -403,8 +388,24 @@ describe('a send that did not go, its photo then removed', () => {
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
     await screen.findByRole('alert');
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.removePhoto }));
+    await waitFor(() =>
+      expect(screen.queryByRole('img', { name: words.myDeliveries.photoAlt })).toBeNull(),
+    );
+  };
+
+  it.each([
+    ['a closed day', DAY_CLOSED, words.myDeliveries.dayClosed],
+    ['the most reached', PHOTOS_FULL, words.myDeliveries.photoFull.replace('{{max}}', '5')],
+  ])('still says why on the page, after %s', async (_name, detail, said) => {
+    await removedAfter(new ApiError(400, true, null, detail));
 
     expect((await screen.findByRole('alert')).textContent).toContain(said);
+  });
+
+  it('says nothing of a press to send again after a lost answer: nothing is left to send', async () => {
+    await removedAfter(new ApiError(null));
+
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

@@ -347,6 +347,25 @@ describe('an order’s payment section', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('closes each window on an answer with no order, as who may not see orders is answered', async () => {
+    const unseen = { kind: 'done' as const, doc: null };
+    const recordPayment = vi.fn<Api['recordPayment']>().mockResolvedValue(unseen);
+    const cancelPayment = vi.fn<Api['cancelPayment']>().mockResolvedValue(unseen);
+    drawn(orderOf({ payments: [payment()] }), { api: { recordPayment, cancelPayment } });
+
+    await user.click(screen.getByRole('button', { name: words.payments.record }));
+    await user.click(within(await dialog()).getByRole('button', { name: words.payments.record }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: words.payments.cancel }));
+    await user.click(
+      within(await dialog()).getByRole('button', { name: words.payments.cancelConfirm }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(recordPayment).toHaveBeenCalledOnce();
+    expect(cancelPayment).toHaveBeenCalledOnce();
+  });
+
   it('says to reload, in both windows, where the page is too old to save', async () => {
     const behind = () => Promise.reject(new ApiError(412, true, null, PAGE_BEHIND));
     drawn(orderOf({ payments: [payment()] }), {

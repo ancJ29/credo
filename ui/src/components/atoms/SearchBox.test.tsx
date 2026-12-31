@@ -106,7 +106,7 @@ describe('SearchBox', () => {
     expect(document.activeElement).toBe(box);
   });
 
-  it('draws its x light, at the inline size and in the placeholder’s grey, on a phone only', () => {
+  it('draws its x light, at the inline size and in the muted grey, on a phone only', () => {
     const box = (
       <SearchBox
         label="Search"
@@ -123,7 +123,7 @@ describe('SearchBox', () => {
     const mark = quiet.querySelector('svg.tabler-icon-x')!;
     expect(mark.getAttribute('width')).toBe('16');
     expect(mark.getAttribute('stroke-width')).toBe('1.5');
-    expect(quiet.getAttribute('style')).toContain('--mantine-color-placeholder');
+    expect(quiet.getAttribute('style')).toContain('--credo-text-muted');
     unmount();
     backToWide();
 

@@ -115,7 +115,6 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
   const words = useStatusWords(page);
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
   const colourOf = (request: DeliveryRequest) => words.colourOf('request', request);
-  const iconOf = (request: DeliveryRequest) => words.iconOf('request', request);
   const driver = requests.find((one) => one.driver.id === driverId)?.driver;
   const closed =
     closedCopy.data?.records.find(({ record }) => record.id === driverId)?.record ?? null;
@@ -203,13 +202,7 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
   const collects = seesCollect(page.user);
   const summed = collects && figures.collects;
   const badgeOf = (one: DeliveryRequest) => (
-    <StatusBadge
-      status={one.state}
-      word={wordOf(one)}
-      stepColour={colourOf(one)}
-      stepIcon={iconOf(one)}
-      size="sm"
-    />
+    <StatusBadge status={one.state} word={wordOf(one)} stepColour={colourOf(one)} size="sm" />
   );
   const back = deliveriesAddress(day);
   // The driver's name is a link to their page for whoever may open staff; anybody else reads one line of words.

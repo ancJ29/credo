@@ -99,7 +99,7 @@ const originsShape = {
  * so a deploy cannot go plain by omission. */
 const encodingShape = { BODY_ENCODING: bodyEncodingSchema.default('off') };
 
-/** The environment's name as `ops/app.sh <env>` gives it (`ridge`): the first part of every photo's key. A
+/** The environment's name as `ops/app.sh <env>` gives it (`fjord`): the first part of every photo's key. A
  * listener (a laptop, a test, a walk) defaults to `local`; the Lambda is refused without it, so a deploy
  * cannot file photos under a made-up name by omission. */
 const envNameShape = { ENV_NAME: envNameSchema.default('local') };

@@ -2,7 +2,6 @@ import {
   avatarLetters,
   type DeliveryRequest,
   type FlowColour,
-  type FlowIcon,
   type Language,
   numberOrder,
   type Reconciliation,
@@ -60,7 +59,6 @@ export function NotesCard({
   cells,
   word,
   colour,
-  icon,
   onQuick,
   user,
   stops,
@@ -99,7 +97,6 @@ export function NotesCard({
   cells: readonly Cell[];
   word: (note: DeliveryRequest) => string | undefined;
   colour: (note: DeliveryRequest) => FlowColour | undefined;
-  icon: (note: DeliveryRequest) => FlowIcon | undefined;
   onQuick: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -193,7 +190,6 @@ export function NotesCard({
             requests={notes}
             word={word}
             colour={colour}
-            icon={icon}
             today={today}
             cells={cells}
             label={driver.name}
@@ -234,7 +230,6 @@ export function NotesCard({
                   status={note.state}
                   word={word(note)}
                   stepColour={colour(note)}
-                  stepIcon={icon(note)}
                 />
               </span>
             </Link>

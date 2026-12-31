@@ -116,6 +116,18 @@ describe('An order’s own values changed on its page', () => {
     expect((await d.change(draft.record.id, draft.v, {})).statusCode).toBe(409);
   });
 
+  it('writes nothing, the waiting note included, for the values the order holds already', async () => {
+    const d = await fieldsTenant();
+    const todo = await d.w.confirmed(await d.w.made({ extra: VALUES }));
+
+    const again = savedOrderSchema.parse(
+      (await d.change(todo.record.id, todo.v, VALUES)).json<object>(),
+    );
+
+    expect(again.v).toBe(todo.v);
+    expect(again.request).toBeNull();
+  });
+
   it('writes the ticked ones again on a waiting note, drops the key when none is left, and moves nothing else', async () => {
     const d = await fieldsTenant();
     const todo = await d.w.confirmed(await d.w.made());

@@ -31,11 +31,12 @@ import { Link, useParams } from 'react-router';
 import { putDelivery, showDelivery } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct, useNextAct } from '../../parts/StatusMoves';
-import { dayOf, minuteOf, shortDay, shownDay } from '../../day';
+import { dayOf, minuteOf, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
+import { StepSays } from '../../parts/StepSays';
 import { deliveryReasons, useReason } from '../../parts/OrderParts';
 import { OrderMessage } from '../../parts/OrderMessage';
 import { ProofList } from '../../parts/ProofPhotos';
@@ -48,6 +49,7 @@ import { useSave } from '../../useSave';
 import { flowIconNode, ICON_SIZES, TYPE, WIDTHS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { BarPress } from '../../components/atoms/BarPress';
+import { useIconSizes } from '../../iconSizes';
 import { OpenPress } from '../../components/atoms/OpenPress';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import type { MenuAct } from '../../components/atoms/ActionMenu';
@@ -62,7 +64,6 @@ import { useOpenedNote } from '../../useChanged';
 import { LineRows } from '../../components/atoms/LineRows';
 import { CameraView } from '../../components/organisms/CameraView';
 import { BottomBar } from '../../components/organisms/BottomBar';
-import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { useCodesNow } from '../../codeNow';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -135,6 +136,7 @@ function OtherDriver({ page, id }: { page: PageProps; id: string }) {
 function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
+  const icons = useIconSizes();
   const collectWords = useCollectWords();
   const client = useQueryClient();
   const copy = useDelivery(page, { id }, { own: true });
@@ -155,7 +157,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
         },
       }
     : page;
-  const { busy, detail, outcome, run } = useSave<never>(acting);
+  const { busy, detail, outcome, run, clear: forget } = useSave<never>(acting);
   // "Không giao được": its own save, so the photo's message is not shared with it
   const failing = useSave<DeliveryDoc>(acting);
   /** Whether "Không giao được" is open with its reasons, and the one chosen or typed. */
@@ -215,6 +217,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           ? t('myDeliveries.photoFull', { max: PROOF_MAX })
           : // the network is named only where no answer came
             t(unanswered ? 'myDeliveries.unsentText' : 'myDeliveries.unsentAgain');
+  // The foot's press over held photos: the report, or its send again after one that did not go.
+  const resends = outcome !== null && detail !== DAY_CLOSED;
+  const reportAct = resends ? t('myDeliveries.resend') : deliverAct;
   // Photos still here after a send that failed, or on a note that no longer waits, stay in view over the foot. While
   // the note waits, what did not go is the report itself, said before anything about its photos; with "Không giao
   // được" open the foot is that report's, which says its own failure. A closed day is said of the photos alone once
@@ -254,7 +259,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
 
   const today = page.today();
   const dayWords = (day: string) => {
-    const date = shortDay(day);
+    const date = shownDay(day, language);
     return day === today
       ? t('myDeliveries.forToday', { date })
       : day === addDays(today, 1)
@@ -276,7 +281,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const list = myDeliveriesBack(page.lists);
   const back = (
     <Link to={list} className={classes.back} aria-label={t('myDeliveries.back')}>
-      <IconArrowLeft size={ICON_SIZES.bar} aria-hidden />
+      <IconArrowLeft size={icons.bar} aria-hidden />
     </Link>
   );
   const fix = useContactFix(page, request?.customer, request?.state === 'waiting');
@@ -346,7 +351,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     status={request.state}
                     word={words.of('request', request)}
                     stepColour={words.colourOf('request', request)}
-                    stepIcon={words.iconOf('request', request)}
                   />
                 }
                 menu={menu}
@@ -405,7 +409,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 photos={photos}
                 shown={photo}
                 onShow={setChosen}
-                onRemove={remove}
+                onRemove={(photoId) => {
+                  remove(photoId);
+                  // With the last photo gone there is nothing left to send again, but a closed day and the most
+                  // reached are still true.
+                  if (photos.length === 1 && detail !== DAY_CLOSED && detail !== PHOTOS_FULL)
+                    forget();
+                }}
                 alt={t(
                   request.state === 'cancelled'
                     ? 'myDeliveries.photoAltAny'
@@ -436,10 +446,11 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               )}
             {movedTo !== null && (
               <FormMessage kind="warning">
-                {t('myDeliveries.dayMoved', {
-                  day: dayWords(movedTo),
-                  button: deliverAct,
-                })}
+                {t('myDeliveries.dayMoved', { day: dayWords(movedTo) })}
+                {/* the foot holds the report's press only over held photos */}
+                {photos.length > 0 &&
+                  !reasonsOpen &&
+                  ` ${t('myDeliveries.dayMovedPress', { button: reportAct })}`}
               </FormMessage>
             )}
             {/* with photos held, the foot says it */}
@@ -551,19 +562,11 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   {t('myDeliveries.fail')}
                 </OpenPress>
                 {reasonsOpen && why.form}
-                <SaveMessage
-                  outcome={failing.outcome?.kind ?? null}
-                  words={{
-                    failed: t('myDeliveries.failFailed'),
-                    forbidden: t('myDeliveries.failForbidden'),
-                    conflict: t('orders.conflict'),
-                    reload: t('orders.showTheirs'),
-                  }}
-                  onReload={() =>
-                    failing.outcome?.kind === 'conflict' &&
-                    failing.outcome.current &&
-                    showDelivery(client, failing.outcome.current)
-                  }
+                <StepSays
+                  save={failing}
+                  failed={t('myDeliveries.failFailed')}
+                  forbidden={t('myDeliveries.failForbidden')}
+                  onTheirs={theirs}
                 />
               </>
             )}
@@ -663,7 +666,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   tone="success"
                   stepColour={deliverColour}
                   icon={
-                    outcome !== null && detail !== DAY_CLOSED ? (
+                    resends ? (
                       <IconRefresh size={ICON_SIZES.bar} aria-hidden />
                     ) : (
                       <IconCheck size={ICON_SIZES.bar} aria-hidden />
@@ -673,9 +676,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   disabled={busy || start.busy}
                   onClick={() => void send(doc!.v)}
                 >
-                  {outcome !== null && detail !== DAY_CLOSED
-                    ? t('myDeliveries.resend')
-                    : deliverAct}
+                  {reportAct}
                 </BarPress>
               </>
             )}

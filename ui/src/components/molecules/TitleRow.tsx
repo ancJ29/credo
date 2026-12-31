@@ -10,6 +10,7 @@ export type TitleBack = { to: string; label: string; words: string };
 /** See its gallery entry. */
 export function TitleRow({
   title,
+  heading,
   level = 'list',
   whole,
   back,
@@ -17,6 +18,8 @@ export function TitleRow({
   flush,
 }: {
   title?: string;
+  /** Drawn in the heading in place of the title's words. */
+  heading?: ReactNode;
   level?: 'list' | 'page';
   whole?: string;
   back?: TitleBack;
@@ -38,7 +41,7 @@ export function TitleRow({
       {acts && <div className={classes.acts}>{acts}</div>}
       {title && (
         <Title className={classes.title} {...(level === 'list' ? TYPE.listTitle : TYPE.pageTitle)}>
-          {whole === undefined ? title : <Unbroken title={title} piece={whole} />}
+          {heading ?? (whole === undefined ? title : <Unbroken title={title} piece={whole} />)}
         </Title>
       )}
     </div>

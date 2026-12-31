@@ -1,4 +1,4 @@
-import type { FlowColour, FlowIcon } from '@credo/shared';
+import type { FlowColour } from '@credo/shared';
 import { Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { BackLink } from '../components/atoms/BackLink';
@@ -36,7 +36,6 @@ export function OrderHead({
   status,
   statusWord,
   statusColour,
-  statusIcon,
   facts,
   menu,
   back,
@@ -50,7 +49,6 @@ export function OrderHead({
   status: Status;
   statusWord: string | undefined;
   statusColour: FlowColour | undefined;
-  statusIcon: FlowIcon | undefined;
   /** The day and total, drawn grey after the badge. */
   facts: string;
   /** The "⋯" menu. */
@@ -69,12 +67,7 @@ export function OrderHead({
   );
   const badge = (
     <>
-      <StatusBadge
-        status={status}
-        word={statusWord}
-        stepColour={statusColour}
-        stepIcon={statusIcon}
-      />
+      <StatusBadge status={status} word={statusWord} stepColour={statusColour} />
       {tags}
     </>
   );

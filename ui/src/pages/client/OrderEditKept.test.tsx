@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { pressMenuAct } from '../../../tests/orderMenu';
-import { openApp } from '../../../tests/open';
+import { openApp, type Spied } from '../../../tests/open';
+import { changeOrders } from '../../../tests/orders';
 import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
@@ -355,4 +356,69 @@ describe('a draft’s kept edit on an order confirmed since', () => {
       await waitFor(() => expect(kv.held.size).toBe(0), SLOW);
     },
   );
+});
+
+describe('a correction left typed, the order then taken back to a draft', () => {
+  it('says nothing changed in the company’s own fields, which nobody touched', async () => {
+    atWidth('wide');
+    const kv = memory();
+    const po = {
+      key: 'po',
+      label: { vi: 'Số PO', en: 'PO' },
+      kind: 'text' as const,
+      options: [],
+      inList: false,
+    };
+    /** The company has a field of its own on orders, which this one fills, as `real` answers the rest. */
+    const owned = (spied: Spied, real: Api) => {
+      spied.listFieldsCopy.mockImplementation(async (version) => {
+        const read = await real.listFieldsCopy(version);
+        if (read.changed) read.data.orders = [po];
+        return read;
+      });
+      changeOrders(spied, real, (doc) =>
+        doc.record.id === order.id
+          ? { ...doc, record: { ...doc.record, extra: { po: 'Đỏ' } } }
+          : doc,
+      );
+    };
+    let real!: Api;
+    const first = openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: kv,
+      override: (spied, original) => {
+        real = original;
+        owned(spied, original);
+      },
+    });
+    await pressMenuAct(user, words.orders.correct);
+    await user.type(await noteBox(), 'x');
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    first.unmount();
+
+    const read = await real.ordersCopy(madeOn(order.id)!, '');
+    const held = read.changed && read.data.records.find(({ record }) => record.id === order.id);
+    if (!held) throw new Error('the order is not on its day');
+    await real.reopenOrder(order.id, { version: held.v });
+
+    openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: kv,
+      override: (spied) => {
+        for (const name of Object.keys(spied) as (keyof Api)[]) {
+          const call = real[name].bind(real) as (...sent: unknown[]) => never;
+          spied[name].mockImplementation(call);
+        }
+        // the fake's own calls, taken before the mocks above stand in for them
+        owned(spied, { ...real });
+      },
+    });
+    await waitFor(async () => expect((await noteBox()).value).toBe(`${order.note ?? ''}x`), SLOW);
+    expect((await screen.findByRole<HTMLInputElement>('textbox', { name: /^Số PO/ })).value).toBe(
+      'Đỏ',
+    );
+    expect(screen.queryByText(words.orders.moved)).toBeNull();
+  });
 });

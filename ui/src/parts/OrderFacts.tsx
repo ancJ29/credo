@@ -121,7 +121,6 @@ export function OrderFacts({
                     status={note.state}
                     word={words.of('request', note)}
                     stepColour={words.colourOf('request', note)}
-                    stepIcon={words.iconOf('request', note)}
                   />
                 )}
                 {delivered && <Caption>{deliveredWords(t, note, language, viewer.user)}</Caption>}

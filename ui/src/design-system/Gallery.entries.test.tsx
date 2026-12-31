@@ -503,17 +503,13 @@ describe('Gallery', () => {
     expect(sticky(lines)).toEqual([]);
   });
 
-  it('Panel draws a plain panel and a named one, in the picked language', () => {
+  it('Panel draws what it holds with no heading, in the picked language', () => {
     open(`${BASE}/organisms/panel`);
 
-    expect(stateNames()).toEqual(['No title', 'Named']);
-    const { vi } = DICTIONARIES;
+    expect(stateNames()).toEqual(['No title']);
     const plain = within(part().getByRole('figure', { name: 'No title' }));
     expect(plain.queryByRole('heading')).toBeNull();
     expect(plain.getByText(SAMPLES.vi.changesKept)).toBeDefined();
-    const named = within(part().getByRole('figure', { name: 'Named' }));
-    expect(named.getByLabelText(vi.services.storage)).toBeDefined();
-    expect(plain.queryByLabelText(vi.services.storage)).toBeNull();
   });
 
   it('Choices draws the tick boxes, the switches, the one-of-many list and the segmented pick, each in the settings page’s and the permission editor’s words', () => {

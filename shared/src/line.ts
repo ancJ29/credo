@@ -1,11 +1,14 @@
 import { z } from 'zod';
-import { type FlowConfig, flowKeySchema, flowStatusSchema, type GoodsWord } from './flow-config';
+import {
+  type FlowConfig,
+  flowKeySchema,
+  flowStatusSchema,
+  type GoodsWord,
+  LINE_STEPS_MAX,
+} from './flow-config';
 
 // A company's order and delivery steps as one line, the thing its settings store. `flowOfLine` makes of it
 // the config the engine runs; that config is never stored or sent.
-
-/** How many steps of its own a shop's line may hold. */
-export const LINE_STEPS_MAX = 15;
 
 /** The order's keys and the note's that are credo's: no step of a shop's own takes one. */
 const CREDO_KEYS: readonly string[] = [

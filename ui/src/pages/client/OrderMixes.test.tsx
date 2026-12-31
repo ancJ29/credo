@@ -65,7 +65,7 @@ type Row = {
   places: [string[], string];
 };
 
-const PLAIN = ['Đơn gấp', 'Khách lẻ'];
+const PLAIN = [words.orders.urgentSwitch, words.orders.walkIn];
 const STANDARD_REASONS = ['Khách đổi ý', 'Khách không nhận', 'Hết hàng'];
 const OWN_FIRST: Row['places'] = [['1 Đường Chính', '2 Kho Phụ'], '1 Đường Chính'];
 const BARE: Omit<Row, 'priceAsked'> = {
@@ -126,22 +126,25 @@ describe.each(DEMO_KINDS)('the settings of the $key shop', ({ key, settings }) =
     await choose(user, await customerBox(), named(BUYER.name));
     expect(namesOf('switch')).toEqual(row.switches);
     expect(namesOf('textbox')).toEqual([
-      'Ngày đặt',
-      'Ngày giao dự kiến',
+      words.orders.day,
+      words.orders.deliverOn,
       ...(row.message ? [words.orders.message] : []),
-      'Số lượng',
-      'Ghi chú đơn hàng',
+      words.orders.quantity,
+      words.orders.note,
     ]);
     expect(deliveryBox()).toBe(row.delivery);
     expect(readyNumbers()).toEqual(row.picks);
     expect(screen.queryAllByRole('button', { name: words.orders.message })).toHaveLength(0);
-    expect(buttons(['Lưu nháp', 'Lưu'])).toEqual(['Lưu nháp', 'Lưu']);
+    expect(buttons([words.orders.saveDraft, words.orders.saveOrder])).toEqual([
+      words.orders.saveDraft,
+      words.orders.saveOrder,
+    ]);
     await addProductLine('Hàng chưa giá');
     expect(headings().includes(PRICE)).toBe(row.priceAsked);
     expect(screen.queryAllByText(words.lists.products.noPrice)).toHaveLength(
       row.priceAsked ? 1 : 0,
     );
-  }, 30_000);
+  });
 
   it('a confirmed order’s page from 768', async () => {
     const { shop, customerId } = await ofKind(settings);
@@ -149,20 +152,26 @@ describe.each(DEMO_KINDS)('the settings of the $key shop', ({ key, settings }) =
     atWidth('wide');
     shop.draw(`/orders/${id}`);
     await screen.findByRole('button', { name: words.person.moreActs }, SLOW);
-    const presses = ['Xác nhận', 'Tạo phiếu giao', 'Giao ngoài', 'Đánh dấu gấp', 'Hủy'];
+    const presses = [
+      'Xác nhận',
+      words.orders.confirm,
+      words.orders.outside,
+      words.orders.urgentOn,
+      words.parts.cancel,
+    ];
     expect(buttons(presses)).toEqual(presses);
     expect(headings()).toContain(PRICE);
     expect(screen.queryAllByText(LATE)).toHaveLength(row.late ? 1 : 0);
 
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));
     expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
-      'Sửa đơn',
-      'Sao chép đơn',
-      'Chuyển về nháp',
+      words.orders.correct,
+      words.orders.copy,
+      words.flow.button.order.reopen,
     ]);
     await user.keyboard('{Escape}');
 
-    await user.click(screen.getByRole('button', { name: 'Hủy' }));
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
     const cancel = await screen.findByRole('dialog');
     const offered = [...new Set([...row.reasons, ...STANDARD_REASONS])].filter(
       (reason) => within(cancel).queryByText(reason) !== null,
@@ -171,7 +180,7 @@ describe.each(DEMO_KINDS)('the settings of the $key shop', ({ key, settings }) =
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    await user.click(screen.getByRole('button', { name: 'Tạo phiếu giao' }));
+    await user.click(screen.getByRole('button', { name: words.orders.confirm }));
     const give = within(await screen.findByRole('dialog'));
     await give.findAllByRole('radio', {}, SLOW);
     const [listed, chosen] = row.places;
@@ -182,5 +191,5 @@ describe.each(DEMO_KINDS)('the settings of the $key shop', ({ key, settings }) =
     await waitFor(async () =>
       expect((await address(chosen)).getAttribute('aria-checked')).toBe('true'),
     );
-  }, 30_000);
+  });
 });

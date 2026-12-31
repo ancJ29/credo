@@ -99,7 +99,6 @@ export function orderRows({
     size: 'sm' as const,
     word: words.of('order', order),
     stepColour: words.colourOf('order', order),
-    stepIcon: words.iconOf('order', order),
   });
   const marked = (order: Order) => <StatusMarked oneLine {...chipOf(order)} {...flagsOf(order)} />;
   /** How many of the found each day holds, the urgent ones aside (their group counts them): every width says the day's count, not the page's. */

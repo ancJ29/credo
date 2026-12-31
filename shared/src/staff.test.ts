@@ -409,12 +409,16 @@ describe('what credo’s operator reads of a client’s staff setup', () => {
     expect(clientStaffSetupReplySchema.parse(read).people).toEqual(people);
     for (const bad of [
       { ...doc },
-      { ...doc, people },
       { ...doc, people: { departments: { d1: -1 }, positions: {} } },
       { ...doc, people: { departments: { d1: 1.5 }, positions: {} } },
       { ...doc, people: { departments: {}, positions: {}, names: [] } },
     ])
       expect(clientStaffSetupReplySchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('reads an answer of a back end that says nothing of who presses as naming nobody', () => {
+    const older = { ...doc, people: { departments: {}, positions: {} } };
+    expect(clientStaffSetupReplySchema.parse(older).stepsSet).toBe(false);
   });
 });
 

@@ -24,6 +24,7 @@ import { numberOf, useCollectWords } from '../number';
 import type { PageProps } from '../page';
 import { CallAndMap } from '../parts/CallAndMap';
 import { CustomerCard, NoteHead, StatusBox } from '../parts/DeliveryNote';
+import { shownDay } from '../day';
 import { deliveryReasons } from '../parts/OrderParts';
 import { PageShell } from '../parts/PageShell';
 import { DAY, linesOf, noteOf, PHOTO } from './noteSample';
@@ -53,7 +54,9 @@ function DriverDelivery({ step }: { step: Step }) {
     step === 'delivered'
       ? t('orders.deliveredAt', { time: '10:42', day: '27/11/2026' })
       : undefined;
-  const dayWords = delivered ? undefined : t('myDeliveries.forToday', { date: DAY.slice(8) });
+  const dayWords = delivered
+    ? undefined
+    : t('myDeliveries.forToday', { date: shownDay(DAY, language) });
   const taken = step === 'photo' || step === 'failed';
   const photos = taken
     ? (step === 'photo' ? ['first', 'second'] : ['first']).map((id) => ({ id, picture: PHOTO }))
