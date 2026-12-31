@@ -11,7 +11,7 @@ import { HttpError } from '../errors';
 import { customerLink, entryOf, everyRight, guarded, linkedOn } from '../guard';
 import { giveLink, removeLink } from '../records/customer-link';
 import { CUSTOMER_LIST } from '../records/lists';
-import { readSettings } from '../records/settings';
+import { readTicked } from '../records/config';
 import { trackedOrdersOf } from '../records/tracked-orders';
 import { mustFind, readWhole } from '../records/whole';
 import { codeOf, idOf } from './request';
@@ -45,8 +45,7 @@ export function registerTrackingRoutes(
     guarded(mayLink, { audit: 'customer.link', target: ':id' }),
     async (request): Promise<CustomerLinkReply> => {
       const entry = entryOf(request);
-      const config = (await readSettings(request.storage))?.part('config')?.record;
-      if (!config || !trackingOn(config)) {
+      if (!(await readTicked(request.storage, trackingOn))) {
         throw new HttpError(400, 'Bad request', { details: TRACKING_OFF });
       }
       const customer = await namedCustomer(request);
