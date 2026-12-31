@@ -348,7 +348,7 @@ export function AddPersonDialog({
                 )}
             </>
           )}
-          <Fold title={t('addPerson.more')} open={short && foldRefused} last={phone}>
+          <Fold title={t('addPerson.more')} open={short && foldRefused}>
             <Stack>
               {short && (
                 <>

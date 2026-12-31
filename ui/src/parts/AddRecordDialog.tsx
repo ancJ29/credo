@@ -555,7 +555,7 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
           onChange={(event) => change({ name: event.currentTarget.value })}
         />
         <entry.Boxes {...boxes} />
-        <Fold title={t('lists.more')} reveal={moreOpen} last={phone}>
+        <Fold title={t('lists.more')} reveal={moreOpen}>
           <Stack>
             <TextInput
               ref={codeBox}

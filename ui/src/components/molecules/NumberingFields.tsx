@@ -2,6 +2,7 @@ import { type Numbering, numberingSchema } from '@credo/shared';
 import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OPENED_MS } from '../../design-system/tokens';
 
 /** What a numbering is while typed: each box as typed. */
 export type NumberingDraft = { prefix: string; digits: string };
@@ -9,9 +10,6 @@ export type NumberingDraft = { prefix: string; digits: string };
 /** The numbering as typed, when it is one the BFF would take: the prefix in capitals, the digits as a number. */
 export const numberingTyped = ({ prefix, digits }: NumberingDraft) =>
   numberingSchema.safeParse({ prefix: prefix.trim().toUpperCase(), digits: Number(digits) });
-
-/** How long a fold takes to open round the box a refusal points at. */
-const OPENED_MS = 250;
 
 /** See its gallery entry. */
 export function NumberingFields({

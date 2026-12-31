@@ -1,10 +1,7 @@
 import { Alert, Stack } from '@mantine/core';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TONES } from '../../design-system/tokens';
-
-/** How long a fold takes to open round a message that opened it, before the message is where it will stay. */
-const OPENED_MS = 250;
+import { OPENED_MS, TONES } from '../../design-system/tokens';
 
 /** See its gallery entry. */
 export function FormMessage({
