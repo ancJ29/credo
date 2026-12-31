@@ -5,7 +5,6 @@ import {
   correctionStands,
   PICKS_REFUSED,
   correctOrderRequestSchema,
-  type DeliveryRequest,
   FLOW_KINDS,
   goneProduct,
   unpricedProduct,
@@ -39,18 +38,9 @@ import { findFiled, listOf } from '../records/filed';
 import { readFlowAndPresses } from '../records/flow';
 import { readSettings } from '../records/settings';
 import { PRODUCT_LIST } from '../records/lists';
-import {
-  change,
-  changeAll,
-  movedOf,
-  mustFind,
-  part,
-  readWhole,
-  saveOver,
-  type Step,
-} from '../records/whole';
+import { change, mustFind, readWhole, saveOver } from '../records/whole';
 import { mustHaveArrived } from '../records/order-photos';
-import { pressOrder } from './press-order';
+import { mendOrder, pressOrder } from './press-order';
 import { mustTakeMessage } from '../records/orders';
 import { filedIdOf, type Deps } from './request';
 
@@ -261,7 +251,6 @@ export function registerOrderStatusRoutes(
     orderRoutes.urgent(':id'),
     guarded(right('orders.canEdit'), { audit: 'order.urgent', target: ':id' }),
     async (request) => {
-      const entry = entryOf(request);
       const body = parse(urgentOrderRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
@@ -270,30 +259,24 @@ export function registerOrderStatusRoutes(
         const { urgent: _was, ...rest } = record;
         return (body.urgent ? { ...rest, urgent: true } : rest) as R;
       };
-      const orderPart = part(listOf('orders', id), (list, lookup) => {
-        const found = mustFind(list, id);
-        const live = link
-          ? lookup(listOf('deliveries', link.id)).records.find(
-              ({ record }) => record.id === link.id,
-            )?.record
-          : undefined;
-        if (!orderOpen(asShown(found.record, live))) throw conflict(found);
-        return saveOver(list, id, body.version, flagged);
-      });
-      const done = link
-        ? await changeAll(request, [
-            orderPart,
-            part(listOf('deliveries', link.id), (list): Step<DeliveryRequest, undefined> => {
-              const found = list.records.find(({ record }) => record.id === link.id);
-              if (!found || found.record.state !== 'waiting') return { answer: undefined };
-              const order = flagged(found.record.order);
-              if (order.urgent === found.record.order.urgent) return { answer: undefined };
-              return { put: [{ ...found.record, order }], answer: undefined };
-            }),
-          ] as const)
-        : await changeAll(request, [orderPart] as const);
-      const [saved, moved] = done as [(typeof done)[0], (typeof done)[1] | undefined];
-      return { ...entered(request, entry, saved), request: moved ? movedOf(moved) : null };
+      return await mendOrder(
+        request,
+        held.record,
+        (list, lookup) => {
+          const found = mustFind(list, id);
+          const live = link
+            ? lookup(listOf('deliveries', link.id)).records.find(
+                ({ record }) => record.id === link.id,
+              )?.record
+            : undefined;
+          if (!orderOpen(asShown(found.record, live))) throw conflict(found);
+          return saveOver(list, id, body.version, flagged);
+        },
+        (note) => {
+          const order = flagged(note.order);
+          return order.urgent === note.order.urgent ? undefined : { ...note, order };
+        },
+      );
     },
   );
 
