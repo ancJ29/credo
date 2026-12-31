@@ -704,6 +704,7 @@ describe('the waiting companies above the list', () => {
 
   it.each([
     ['no answer', new ApiError(null), words.operator.approveUnsure],
+    ['a throw that is no answer', new Error('lost'), words.operator.approveUnsure],
     ['the server’s own failure', new ApiError(503), words.operator.approveUnsure],
     ['a request no longer there', new ApiError(404), words.operator.approveGone],
   ])(

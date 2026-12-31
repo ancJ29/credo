@@ -1,6 +1,6 @@
 import { DEFAULT_LINE, type Line } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_EMPLOYEES } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { changeRequests } from '../../../tests/deliveries';
@@ -212,6 +212,11 @@ describe('a note the office marked delivered', () => {
 
     expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
     expect(screen.getByRole('tab', { name: words.orders.proofTitle })).toBeTruthy();
+
+    // a picture that then does not load is read again at its own press
+    fireEvent.error(screen.getByRole('img', { name: words.orders.proofAlt }));
+    await user.click(await screen.findByRole('button', { name: words.common.retry }));
+    expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
   });
 
   it('reads who marked it on its driver’s own page, with no photo', async () => {
