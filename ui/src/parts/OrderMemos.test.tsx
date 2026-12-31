@@ -70,7 +70,7 @@ describe('the box of an order’s memos', () => {
     expect(screen.getByText(/Thiếu 2 áo/)).toBeTruthy();
     expect(bins()).toHaveLength(1);
     expect(screen.getByRole('tab', { name: new RegExp(`^${words.memos.tab} ?1$`) })).toBeTruthy();
-    expect(sent(api)).toEqual([{ id: expect.any(String), text: 'Thiếu 2 áo\nđen' }]);
+    expect(sent(api).map((memo) => memo.text)).toEqual(['Thiếu 2 áo\nđen']);
   });
 
   it('keeps the words of a save that failed, the same memo pressed again and a new one once changed', async () => {
@@ -174,6 +174,51 @@ describe('the box of an order’s memos', () => {
   });
 });
 
+describe('an order’s memos from 768', () => {
+  it('stand in their tab, the writer’s name a link, the question closed with nothing deleted', async () => {
+    const { api } = await opened({ width: 'wide' });
+    await user.type(await box(), 'x');
+    await user.click(save());
+    await waitFor(() => expect(bins()).toHaveLength(1));
+    expect(screen.getByRole('link', { name: person(OFFICE).name })).toBeTruthy();
+
+    await user.click(bins()[0]);
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: words.parts.cancel }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(bins()[0]);
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    expect(api.deleteOrderMemo).not.toHaveBeenCalled();
+    expect(bins()).toHaveLength(1);
+  });
+
+  it('are written by an owner with no person, and say when the order holds the most', async () => {
+    let fake!: Api;
+    atWidth('wide');
+    openApp(`/orders/${confirmed.id}?tab=memos`, {
+      language: 'vi',
+      override: (spied, original, device) => {
+        fake = original;
+        ticked()(spied, original, device);
+      },
+    });
+    await user.type(await screen.findByRole('textbox', { name: words.memos.write }, SLOW), 'x');
+    await user.click(save());
+    await waitFor(() => expect(bins()).toHaveLength(1));
+    for (let n = 1; n < MEMOS_MAX; n += 1) {
+      await fake.addOrderMemo(confirmed.id, { id: newId(), text: `${n}` });
+    }
+    await user.type(await box(), 'y');
+    await user.click(save());
+
+    expect(await screen.findByText(words.memos.full)).toBeTruthy();
+  });
+});
+
 describe('a company that keeps no memos', () => {
   it.each(['phone', 'wide'] as const)('draws no tab and asks nothing, %s', async (width) => {
     const { api } = await opened({ on: false, width });
@@ -205,6 +250,31 @@ describe('a company that keeps no memos', () => {
     expect(await screen.findByText('Đổi 10 cái đỏ')).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: words.memos.write })).toBeNull();
     expect(bins()).toHaveLength(0);
+  });
+});
+
+describe('an order that holds the most memos', () => {
+  it('says so in place of the box', async () => {
+    open(`/orders/${confirmed.id}?tab=memos`, 'phone', (spied, original, device) => {
+      ticked()(spied, original, device);
+      spied.ordersCopy.mockImplementation(async (day, version) => {
+        const reply = await original.ordersCopy(day, version);
+        if (!reply.changed) return reply;
+        const memos = Array.from({ length: MEMOS_MAX }, (_, n) => ({
+          id: newId(),
+          at: n,
+          by: { id: null, code: null, name: 'Lê Quốc Bảo' },
+          text: `ghi chú ${n}`,
+        }));
+        const records = reply.data.records.map((one) =>
+          one.record.id === confirmed.id ? { ...one, memos } : one,
+        );
+        return { ...reply, data: { ...reply.data, records } };
+      });
+    });
+
+    expect(await screen.findByText(words.memos.full, {}, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: words.memos.write })).toBeNull();
   });
 });
 

@@ -52,8 +52,7 @@ async function shop() {
     doc: { record: { id: string } },
     over: { id?: string; text?: string } = {},
     call: Call = o.office.call,
-  ) =>
-    call.send('POST', orderRoutes.memos(doc.record.id), { id: newId(), text: WORDS, ...over });
+  ) => call.send('POST', orderRoutes.memos(doc.record.id), { id: newId(), text: WORDS, ...over });
   const remove = (doc: { record: { id: string } }, memo: string, call: Call = o.office.call) =>
     call.send('DELETE', orderRoutes.memo(doc.record.id, memo));
   /** The order's entry as the store holds it. */

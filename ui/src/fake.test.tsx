@@ -5539,7 +5539,11 @@ describe('the fake Api’s orders and delivery requests', () => {
       cancelOrder: (api) => api.cancelOrder(order.id, { version: OLD }),
       reopenOrder: (api) => api.reopenOrder(sent.id, { version: OLD }),
       markOrderUrgent: (api) => api.markOrderUrgent(order.id, { version: OLD, urgent: true }),
-      addOrderMemo: (api) => api.addOrderMemo(order.id, { id: newId(), text: 'x' }),
+      addOrderMemo: async (api) => {
+        // the company ticks memos, once: a later save meets the version moved
+        await api.saveConfig({ ...DEMO_CONFIG, orderMemos: true }, 'v1');
+        return await api.addOrderMemo(order.id, { id: newId(), text: 'x' });
+      },
       deleteOrderMemo: (api) => api.deleteOrderMemo(order.id, newId()),
       recordPayment: (api) =>
         api.recordPayment(sent.id, { id: newId(), amount: 1, day: DEMO_TODAY, method: 'cash' }),

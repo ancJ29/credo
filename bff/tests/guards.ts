@@ -121,6 +121,8 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/orders/:id/return': 'orders.canEdit',
   'POST /api/orders/:id/payments': 'payments.canEdit',
   'POST /api/orders/:id/payments/:paymentId/cancel': 'payments.canEdit',
+  'POST /api/orders/:id/memos': 'orders.canView',
+  'DELETE /api/orders/:id/memos/:memoId': 'orders.canView',
   'GET /api/orders/:id/history': 'orders.canView',
   'GET /api/orders/:id/photos': 'orders.canView',
   'POST /api/orders/:id/photo-address': ['orders.canCreate', 'orders.canEdit'],
