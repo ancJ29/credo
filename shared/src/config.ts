@@ -60,6 +60,8 @@ export type TenantConfig = {
   orderByMessage?: boolean;
   /** Whether a person on a phone may say what the customer sent, the box's microphone opening full screen (`true`); absent or `false`, the box has none. Read through `speaksMessage`. */
   speakMessage?: boolean;
+  /** Whether a row of the orders' list says the pieces, the products and the delivery day (`true`); absent or `false`, a row says neither. Read through `saysGoods`. */
+  rowGoods?: boolean;
   /** Whether a delivery note can be printed as the slip that goes with the goods (`on`), with the phone printed on it, kept while the tick is off; absent, no slip anywhere. Read through `slipOn`. */
   deliverySlip?: DeliverySlip;
   /** Whether a customer may follow their own unfinished orders by a private link (`on`), with the phone customers call, kept while the tick is off; absent, no link anywhere. Read through `trackingOn` (`tracking.ts`). */
@@ -111,6 +113,9 @@ export const speaksToType = (config: Pick<TenantConfig, 'speakToType'>) =>
  * `speakMessage`. */
 export const speaksMessage = (config: Pick<TenantConfig, 'speakMessage'>) =>
   config.speakMessage === true;
+
+/** Whether a row of the orders' list says the goods and the delivery day: on only where the company ticked it. The one reader of `rowGoods`. */
+export const saysGoods = (config: Pick<TenantConfig, 'rowGoods'>) => config.rowGoods === true;
 
 /** The mark of a change of driver refused in a company that has not turned it on. */
 export const CHANGE_DRIVER_OFF = 'change-driver-off';
@@ -296,6 +301,7 @@ const configShape = {
   deliverTomorrow: z.boolean().optional(),
   orderByMessage: z.boolean().optional(),
   speakMessage: z.boolean().optional(),
+  rowGoods: z.boolean().optional(),
   changedMark: z.boolean().optional(),
   deliverySlip: deliverySlipSchema.optional(),
   customerTracking: customerTrackingSchema.optional(),
@@ -412,6 +418,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   deliverTomorrow: 'orders',
   orderByMessage: 'orders',
   speakMessage: 'orders',
+  rowGoods: 'orders',
   changedMark: 'deliveries',
   deliverySlip: 'deliveries',
   customerTracking: 'orders',

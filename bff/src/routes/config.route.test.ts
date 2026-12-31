@@ -649,6 +649,7 @@ describe('A change to a group the company is not shown is refused, whoever sends
     ['usualPlaces', true],
     ['orderMemos', true],
     ['deliverTomorrow', true],
+    ['rowGoods', true],
     ['orderByMessage', true],
     ['speakMessage', true],
     ['quantityPicks', [5, 10]],

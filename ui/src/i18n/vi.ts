@@ -806,6 +806,7 @@ export const vi: Dictionary = {
     orderByMessage: 'Cho phép tạo đơn không cần nhập sản phẩm',
     orderByMessageStock: 'Đơn không nhập sản phẩm thì không trừ tồn kho.',
     speakMessage: 'Có thể nói nội dung khách đặt trên điện thoại',
+    rowGoods: 'Danh sách đơn ghi số lượng và sản phẩm',
   },
   photoPlace: {
     setting: 'Vị trí từ ảnh giao hàng',

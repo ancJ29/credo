@@ -234,6 +234,7 @@ describe('the settings file', () => {
     'deliverTomorrow',
     'orderByMessage',
     'speakMessage',
+    'rowGoods',
     'changedMark',
     'placeFromPhoto',
   ] as const)(

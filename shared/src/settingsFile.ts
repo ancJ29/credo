@@ -100,6 +100,9 @@ export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): Tenan
     ...(file.speakMessage === undefined && held.speakMessage !== undefined
       ? { speakMessage: held.speakMessage }
       : {}),
+    ...(file.rowGoods === undefined && held.rowGoods !== undefined
+      ? { rowGoods: held.rowGoods }
+      : {}),
     ...(file.changedMark === undefined && held.changedMark !== undefined
       ? { changedMark: held.changedMark }
       : {}),

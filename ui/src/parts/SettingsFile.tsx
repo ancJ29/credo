@@ -91,6 +91,7 @@ const RULES = {
   deliverTomorrow: { word: 'settings.file.switch' },
   orderByMessage: { word: 'settings.file.switch' },
   speakMessage: { word: 'settings.file.switch' },
+  rowGoods: { word: 'settings.file.switch' },
   changedMark: { word: 'settings.file.switch' },
   deliverySlip: { word: 'settings.file.slip' },
   customerTracking: { word: 'settings.file.slip' },

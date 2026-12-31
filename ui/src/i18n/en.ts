@@ -809,6 +809,7 @@ export const en = {
     orderByMessage: 'An order may be created without typing its products',
     orderByMessageStock: 'An order with no products takes nothing out of stock.',
     speakMessage: 'What the customer sent can be spoken on a phone',
+    rowGoods: 'The orders’ list says pieces and products',
   },
   photoPlace: {
     setting: 'Location from delivery photos',

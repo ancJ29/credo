@@ -112,6 +112,7 @@ export type DemoKind = {
       | 'deliverTomorrow'
       | 'orderByMessage'
       | 'speakMessage'
+      | 'rowGoods'
       | 'changedMark'
       | 'deliverySlip'
     >;
@@ -2694,6 +2695,8 @@ const SPORTSWEAR: DemoKind = {
     // a customer's list comes by Zalo or the phone, and is forwarded to whoever packs it
     orderByMessage: true,
     speakMessage: true,
+    // many orders of one customer are told apart in the list by their goods
+    rowGoods: true,
     // a driver on the road learns which note the office changed
     changedMark: true,
     // a customer nobody pinned is pinned where the first delivery is photographed

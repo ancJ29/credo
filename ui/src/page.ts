@@ -69,6 +69,8 @@ export type PageProps = {
   speaks?: boolean;
   /** Whether a person on a phone may say what the customer sent (`speaksMessage` of the settings); none as off. */
   speaksMessage?: boolean;
+  /** Whether a row of the orders' list says the goods and the delivery day (`saysGoods` of the settings); none as off. */
+  rowGoods?: boolean;
   /** Whether a delivery not delivered may go to another driver (`changesDriver` of the settings); none as off. */
   changesDriver?: boolean;
   /** Whether an order past its planned delivery day with no driver is late (`owesLate` of the settings); none where the page is shown without the app (as off). */

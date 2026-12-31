@@ -119,6 +119,13 @@ const NAMED = [
     'off: the root may not set it',
   ],
   [
+    'rowGoods',
+    'orders',
+    'pieces and products on the orders’ list',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+  [
     'changedMark',
     'deliveries',
     'the mark on a changed note for its driver',
