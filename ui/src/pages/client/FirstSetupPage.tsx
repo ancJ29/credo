@@ -12,6 +12,7 @@ import { FirstSetupForm, type Outcome } from '../../parts/FirstSetupForm';
 import { PageShell } from '../../parts/PageShell';
 import { mineOf, useStaff } from '../../sees';
 import { useAskedHere, useFirstSetupHeld } from '../../useFirstSetup';
+import { useOnScreen } from '../../useOnScreen';
 import { useSave } from '../../useSave';
 
 /** What the page reads of the staff until she touches anything, and holds after: the press empties the staff copy, and the form must not go with it. */
@@ -46,14 +47,7 @@ export function FirstSetupPage(page: PageProps) {
   const write = useSave<null>(page);
   const outcome: Outcome = write.busy ? 'busy' : write.outcome ? 'failed' : 'idle';
   const finishing = useRef(false);
-  /** Whether the page is still the one on screen: an answer that lands after she left settles what the app holds and goes nowhere. */
-  const here = useRef(true);
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
+  const here = useOnScreen();
   const [landed, setLanded] = useState(false);
   const begun = view?.state === 'begun';
 

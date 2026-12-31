@@ -491,6 +491,9 @@ export const vi: Dictionary = {
     approvedIntro: 'Gửi cho {{contactName}}. Mật khẩu chỉ hiện một lần.',
     ownerPhone: 'Số điện thoại đăng nhập',
     approveFailed: 'Không duyệt được {{name}}. Vui lòng thử lại.',
+    approveUnsure: 'Chưa chắc đã duyệt được {{name}}. Vui lòng thử lại.',
+    approveGone:
+      '{{name}} không còn chờ duyệt. Nếu công ty đã được tạo, hãy đặt mật khẩu mới ở trang công ty.',
   },
   team: {
     add: 'Thêm quản trị viên',
@@ -2423,7 +2426,8 @@ export const vi: Dictionary = {
     photoField: 'Ảnh xác nhận giao hàng',
     unusable: 'Ảnh này không dùng được. Hãy chụp ảnh khác.',
     dayClosed: 'Ngày giao này đã chốt sổ. Hãy báo văn phòng đổi ngày giao.',
-    dayMoved: 'Văn phòng vừa đổi ngày giao sang {{day}}. Bấm “{{button}}” để giao.',
+    dayMoved: 'Văn phòng vừa đổi ngày giao sang {{day}}.',
+    dayMovedPress: 'Bấm “{{button}}” để giao.',
     deliver: 'Chụp ảnh giao hàng',
     toDo: 'Cần bạn giao',
     since: 'Từ ngày {{day}}',

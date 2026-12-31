@@ -493,6 +493,9 @@ export const en = {
     approvedIntro: 'Send these to {{contactName}}. The password is only shown once.',
     ownerPhone: 'Sign-in phone number',
     approveFailed: "Couldn't approve {{name}}. Please try again.",
+    approveUnsure: '{{name}} may not have been approved. Please try again.',
+    approveGone:
+      '{{name}} is no longer waiting. If the company was made, set a new password on its page.',
   },
   team: {
     add: 'Add operator',
@@ -2443,7 +2446,8 @@ export const en = {
     photoField: 'Delivery photo proof',
     unusable: "Couldn't use this photo. Please take another.",
     dayClosed: 'This delivery day is reconciled. Ask the office to change the delivery day.',
-    dayMoved: 'The office just changed the delivery day to {{day}}. Press “{{button}}” to deliver.',
+    dayMoved: 'The office just changed the delivery day to {{day}}.',
+    dayMovedPress: 'Press “{{button}}” to deliver.',
     deliver: 'Take the delivery photo',
     toDo: 'For you to deliver',
     since: 'Since {{day}}',
