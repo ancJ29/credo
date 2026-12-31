@@ -88,6 +88,9 @@ export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): Tenan
     ...(file.usualPlaces === undefined && held.usualPlaces !== undefined
       ? { usualPlaces: held.usualPlaces }
       : {}),
+    ...(file.orderMemos === undefined && held.orderMemos !== undefined
+      ? { orderMemos: held.orderMemos }
+      : {}),
     ...(file.deliverTomorrow === undefined && held.deliverTomorrow !== undefined
       ? { deliverTomorrow: held.deliverTomorrow }
       : {}),

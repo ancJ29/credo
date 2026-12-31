@@ -145,6 +145,8 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
     right: 'orders.canDelete',
     sees: 'orders.canView',
   },
+  addOrderMemo: { routes: ['POST /orders/:id/memos'], right: 'orders.canView' },
+  deleteOrderMemo: { routes: ['DELETE /orders/:id/memos/:memoId'], right: 'orders.canView' },
   recordPayment: { routes: ['POST /orders/:id/payments'], right: 'payments.canEdit' },
   cancelPayment: {
     routes: ['POST /orders/:id/payments/:paymentId/cancel'],

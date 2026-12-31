@@ -37,6 +37,7 @@ const WORD = {
   'order.return': 'history.by.orderReturn',
   'order.payment': 'history.by.orderPayment',
   'order.paymentCancel': 'history.by.orderPaymentCancel',
+  'order.memoDelete': 'history.by.orderMemoDelete',
   'order.outside': 'history.by.orderOutside',
   'order.outside-done': 'history.by.orderOutsideDone',
   'order.carrier': 'history.by.orderCarrier',

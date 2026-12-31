@@ -44,8 +44,9 @@ import type { PageProps } from '../page';
 import { CopyFailed } from './CopyAge';
 import { PageShell } from './PageShell';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { RecordSections } from '../components/organisms/SectionCard';
+import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import { OrderView } from './OrderView';
+import { OrderMemos } from './OrderMemos';
 import { OrderMarks } from './OrderSays';
 
 /** What a draft's save left, said once: saved, failed (a deleted record named), not allowed, or over someone else's newer order, which its act shows. */
@@ -520,6 +521,14 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 underBox={lonePlace === 'box' && lonePress && <Group>{lonePress}</Group>}
               />
             )}
+            {/* From 768 a draft's form has no tabs: its memos stand in a card under it, outside the form. */}
+            {!phone && keptForm && kept.ready && (page.memos || doc.memos?.length) ? (
+              <RecordSections editing={false}>
+                <SectionCard title={t('memos.title')}>
+                  <OrderMemos key={doc.record.id} page={page} doc={doc} />
+                </SectionCard>
+              </RecordSections>
+            ) : null}
             {phone && !correcting && cancelRow}
             <AddingPerson page={page} choice={choice} />
           </PageShell>

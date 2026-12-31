@@ -1,0 +1,5 @@
+/* A memo's words as typed: its line breaks kept, and a run with no space broken rather than pushed off the page. */
+.words {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

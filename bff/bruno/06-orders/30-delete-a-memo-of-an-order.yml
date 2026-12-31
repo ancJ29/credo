@@ -1,0 +1,25 @@
+info:
+  name: Delete a memo of an order
+  type: http
+  seq: 30
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/orders/:id/memos/:memoId"
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+    - name: memoId
+      value: "01JABCDEFGHJKMNPQRSTVWXYZ1"
+      type: path
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A memo deleted by whoever wrote it, within 5 minutes by the server's clock: another person's is a 403, the owner's asking too, and a later one a 400. One gone already is answered as it stands.

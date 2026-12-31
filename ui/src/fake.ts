@@ -131,6 +131,16 @@ import {
   orderFieldsVersion,
   ORDER_FIELDS_MARK,
   withoutOrderFields,
+  withoutMemos,
+  keepsMemos,
+  mayDelete,
+  MEMO_LATE,
+  type MemoRequest,
+  memoRequestSchema,
+  MEMOS_FULL,
+  MEMOS_MAX,
+  MEMOS_OFF,
+  type OrderMemo,
   saveOrderFieldsRequestSchema,
   saveDeliveryFieldsRequestSchema,
   type SaveDeliveryFieldsRequest,
@@ -627,7 +637,10 @@ const jsonOf = (raw: string | null): unknown => {
 /** One of the company's lists kept whole, as the BFF keeps it: its records in the order added, each with
  * its version, the last numbers given, and the version of the list, which every write moves. */
 function wholeList<Held extends { id: string }>(seed: Held[]) {
-  const docs = new Map(seed.map((record) => [record.id, { v: newVersion(), record }]));
+  type Entry = { v: string; record: Held; memos?: OrderMemo[] };
+  const docs = new Map<string, Entry>(
+    seed.map((record) => [record.id, { v: newVersion(), record }]),
+  );
   const numbering: Record<string, number> = {};
   let version = seed.length > 0 ? newVersion() : '';
   const moved = () => {
@@ -656,9 +669,20 @@ function wholeList<Held extends { id: string }>(seed: Held[]) {
           },
     /** One write: each record in the place of the one of its id, or after the last. */
     put: (records: Held[]) => {
-      const made = records.map((record) => ({ v: newVersion(), record }));
+      // what stands beside a record, an order's memos, stays through its save
+      const made = records.map((record) => ({
+        ...docs.get(record.id),
+        v: newVersion(),
+        record,
+      }));
       for (const doc of made) docs.set(doc.record.id, doc);
       return { docs: structuredClone(made), copy: moved() };
+    },
+    /** An order's memos written beside it, its version as it was; none leaves no field. */
+    memos: (id: string, memos: OrderMemo[]) => {
+      const { memos: _was, ...rest } = docs.get(id)!;
+      docs.set(id, memos.length === 0 ? rest : { ...rest, memos });
+      return moved();
     },
     remove: (id: string) => {
       docs.delete(id);
@@ -1350,11 +1374,19 @@ export function createFakeApi({
     const handle = device.authId();
     return handle ? orderFieldsSentTo(signedInUser(handle)) : true;
   };
+  /** Whether the signed-in person is sent an order's memos. */
+  const memosNow = () => {
+    const handle = device.authId();
+    return handle ? can(signedInUser(handle), 'orders.canView') : true;
+  };
   /** An answer as the BFF sends it to the person signed in. */
   const asSentNow = <T>(value: T) =>
-    withoutOrderFields(
-      withoutPersonal(withheldFrom(value, sightOf()), personalNow()),
-      orderFieldsNow(),
+    withoutMemos(
+      withoutOrderFields(
+        withoutPersonal(withheldFrom(value, sightOf()), personalNow()),
+        orderFieldsNow(),
+      ),
+      memosNow(),
     );
 
   /** A list's copy as the person is sent it: where a right keeps it from them (`COPY_RIGHTS`), the list read as
@@ -4978,6 +5010,44 @@ export function createFakeApi({
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
+
+    addOrderMemo: (id, request: MemoRequest) =>
+      call<OrderResult>('addOrderMemo', () => {
+        if (!memoRequestSchema.safeParse(request).success) throw new ApiError(400);
+        const day = dayOfOrder(id);
+        const list = ordersAt(day);
+        const found = orderAt(day, id);
+        const memos = found.memos ?? [];
+        // a press again of the same memo is answered as it stands
+        if (memos.some((one) => one.id === request.id)) {
+          return { kind: 'done', doc: { ...standing(list, id), request: null } };
+        }
+        if (!keepsMemos(config)) throw new ApiError(400, true, null, MEMOS_OFF);
+        if (memos.length >= MEMOS_MAX) throw new ApiError(400, true, null, MEMOS_FULL);
+        const memo = { id: request.id, at: stamp(), by: stockBy(), text: request.text.trim() };
+        const copy = list.memos(id, [...memos, memo]);
+        enter('order.memo', id, found.record, found.record);
+        return { kind: 'done', doc: { ...structuredClone(list.at(id)!), copy, request: null } };
+      }),
+
+    deleteOrderMemo: (id, memoId: string) =>
+      call<OrderResult>('deleteOrderMemo', () => {
+        const day = dayOfOrder(id);
+        const list = ordersAt(day);
+        const found = orderAt(day, id);
+        const memos = found.memos ?? [];
+        const held = memos.find((one) => one.id === memoId);
+        if (!held) return { kind: 'done', doc: { ...standing(list, id), request: null } };
+        const { id: mine } = stockBy();
+        if (held.by.id !== mine) throw new ApiError(403);
+        if (!mayDelete(held, mine, stamp())) throw new ApiError(400, true, null, MEMO_LATE);
+        const copy = list.memos(
+          id,
+          memos.filter((one) => one !== held),
+        );
+        enter('order.memoDelete', id, found.record, found.record);
+        return { kind: 'done', doc: { ...structuredClone(list.at(id)!), copy, request: null } };
+      }),
 
     recordPayment: (id, request: PaymentRequest) =>
       call<OrderResult>(

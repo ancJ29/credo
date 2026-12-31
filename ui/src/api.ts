@@ -82,6 +82,7 @@ import {
   type PaymentRequest,
   type CancelPaymentRequest,
   type OutsideOrderRequest,
+  type MemoRequest,
   type MendCarrierRequest,
   type OfficeDeliveredRequest,
   type OutsideDoneRequest,
@@ -1919,6 +1920,16 @@ export function createApi({
     /** An order marked urgent, or taken off, over the version read. */
     async markOrderUrgent(id: string, request: UrgentOrderRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.urgent(id), request);
+    },
+
+    /** A memo written beside an order, by its own id (a press again is the same memo); no version. */
+    async addOrderMemo(id: string, request: MemoRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.memos(id), request);
+    },
+
+    /** One's own memo of an order deleted, shortly after it was written. */
+    async deleteOrderMemo(id: string, memoId: string): Promise<OrderResult> {
+      return await orderWrite('DELETE', orderRoutes.memo(id, memoId), undefined);
     },
 
     /** A payment recorded against an order, by its own id (a press again is the same payment); no version. */

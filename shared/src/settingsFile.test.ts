@@ -230,6 +230,7 @@ describe('the settings file', () => {
     'owedLate',
     'repackOnCorrect',
     'usualPlaces',
+    'orderMemos',
     'deliverTomorrow',
     'orderByMessage',
     'speakMessage',

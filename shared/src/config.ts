@@ -50,6 +50,8 @@ export type TenantConfig = {
   repackOnCorrect?: boolean;
   /** Whether a customer may have a usual delivery address (`true`). Read through `keepsUsualPlaces`. */
   usualPlaces?: boolean;
+  /** Whether staff may write memos on an order (`true`); absent or `false`, no tab and no box, but memos already written are still read. Read through `keepsMemos`. */
+  orderMemos?: boolean;
   /** Whether a new order's form, and a copy's, opens with the planned delivery day set to the day after it is opened (`true`); absent or `false`, the box opens empty. Read through `deliversTomorrow`. */
   deliverTomorrow?: boolean;
   /** Whether a driver is shown which of their notes changed since they last opened it (`true`); absent or `false`, no mark. Read through `marksChanged`. */
@@ -127,6 +129,9 @@ export const repacksOnCorrect = (config: Pick<TenantConfig, 'repackOnCorrect'>) 
 /** Whether a customer may have a usual delivery address: on only where the company ticked it. The one reader of `usualPlaces`. */
 export const keepsUsualPlaces = (config: Pick<TenantConfig, 'usualPlaces'>) =>
   config.usualPlaces === true;
+
+/** Whether staff may write memos on an order: on only where the company ticked it. The one reader of `orderMemos`. */
+export const keepsMemos = (config: Pick<TenantConfig, 'orderMemos'>) => config.orderMemos === true;
 
 /** Whether a new order opens with delivery set to tomorrow: on only where the company ticked it. The one reader of `deliverTomorrow`. */
 export const deliversTomorrow = (config: Pick<TenantConfig, 'deliverTomorrow'>) =>
@@ -287,6 +292,7 @@ const configShape = {
   owedLate: z.boolean().optional(),
   repackOnCorrect: z.boolean().optional(),
   usualPlaces: z.boolean().optional(),
+  orderMemos: z.boolean().optional(),
   deliverTomorrow: z.boolean().optional(),
   orderByMessage: z.boolean().optional(),
   speakMessage: z.boolean().optional(),
@@ -402,6 +408,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   owedLate: 'orders',
   repackOnCorrect: 'orders',
   usualPlaces: 'orders',
+  orderMemos: 'orders',
   deliverTomorrow: 'orders',
   orderByMessage: 'orders',
   speakMessage: 'orders',
