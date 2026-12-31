@@ -105,7 +105,6 @@ export const vi: Dictionary = {
   },
   settings: {
     title: 'Cài đặt',
-    basics: 'Thông tin cơ bản',
     name: 'Tên công ty',
     logo: 'Logo',
     logoNone: 'Chưa tải lên logo',
@@ -1047,10 +1046,6 @@ export const vi: Dictionary = {
     pickReset: 'Về mặc định',
   },
   addPerson: {
-    basic: 'Thông tin cơ bản',
-    contacts: 'Thông tin liên hệ',
-    noteCard: 'Ghi chú nội bộ',
-    madeCard: 'Thông tin đăng nhập',
     title: 'Thêm nhân viên',
     name: 'Họ và tên',
     code: 'Mã nhân viên',

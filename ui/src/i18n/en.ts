@@ -104,7 +104,6 @@ export const en = {
   },
   settings: {
     title: 'Settings',
-    basics: 'Basic information',
     name: 'Company name',
     logo: 'Logo',
     logoNone: 'No logo uploaded',
@@ -1050,10 +1049,6 @@ export const en = {
     pickReset: 'Back to default',
   },
   addPerson: {
-    basic: 'Basic information',
-    contacts: 'Contact details',
-    noteCard: 'Internal notes',
-    madeCard: 'Sign-in credentials',
     title: 'Add staff member',
     name: 'Full name',
     code: 'Staff code',

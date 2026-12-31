@@ -614,7 +614,7 @@ function SectionTitleSample({ bare }: { bare?: boolean }) {
   return (
     <SectionTitle
       icon={bare ? undefined : <IconBuilding size={ICON_SIZES.inline} />}
-      label={t('settings.basics')}
+      label={t('person.basic')}
     />
   );
 }
@@ -682,7 +682,7 @@ function SectionCardSample({
       line={fold ? words.shop : undefined}
       bare={bare}
       icon={asWritten ? undefined : <IconBuilding size={ICON_SIZES.inline} />}
-      title={asWritten ? words.shop : t('settings.basics')}
+      title={asWritten ? words.shop : t('person.basic')}
       asWritten={asWritten}
     >
       <DetailField label={t('staff.colName')} value={words.shop} />
@@ -1265,21 +1265,11 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The form page',
     description:
-      'A form that adds a record, drawn from parts only: the way back above the title, fields in titled blocks two a row, a refusal on its field and a whole form’s above the blocks, one main at the foot, and what was made.',
-    drawnFrom: [
-      'PageShell',
-      'PageHeader',
-      'SectionCard',
-      'FieldPair',
-      'PasswordBox',
-      'Fields',
-      'Choices',
-      'FormMessage',
-      'ActionButton',
-    ],
+      'A form that saves one thing: adding a person as the staff list does it, in the app’s own window over the list (the name, what else in a fold, and once added the made-up sign-in shown once), and a page of one block, as the own password’s: the head with its way back, the words under it, the fields and one main.',
+    drawnFrom: ['PageHeader', 'Dialog', 'PageState', 'PasswordBox', 'ActionButton'],
     useWhen: [
-      'You are about to build a page where someone fills in fields and saves one record.',
-      'You need a page that says what it made after the save.',
+      'You are about to build an add, or a page where someone fills in a few fields and saves.',
+      'You need to say what an add made.',
     ],
     dontUseWhen: [
       'A page that lists records: that is the list page’s.',
@@ -1287,11 +1277,11 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'The list page',
     mustHave: [
-      'The way back above the title.',
-      'Fields in titled blocks, two a row.',
-      'A field’s refusal on its field, a whole form’s above the blocks.',
+      'An add is a window over its list, never a page.',
+      'A page’s way back above its title.',
+      'A field’s refusal on its field, a whole form’s said once by the form.',
       'One main at the foot.',
-      'After a save, what was made.',
+      'After an add, what was made, in the same window.',
     ],
     states: FormPageStates,
   },
@@ -1409,8 +1399,8 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The menu page',
     description:
-      'The page of rows a phone opens from its bar’s last place, drawn from parts only at the phone’s width: the pages the bar leaves out first, then the person’s own links and sign-out last, each a row in a group of plain rows.',
-    drawnFrom: ['PageHeader', 'MenuGroup', 'MenuRow'],
+      'The page of rows a phone opens from its bar’s last place, drawn from parts only at the phone’s width: “My profile” and then the pages the bar leaves out in one group, the language and the text size in another, and sign-out last, each a row in a group of plain rows.',
+    drawnFrom: ['PageHeader', 'MenuGroup', 'MenuRow', 'LanguageRow', 'TextSizeChoice'],
     useWhen: [
       'You are about to build the page a phone’s bar opens for what it has no room for.',
       'You need a page whose whole content is a few places to go and one act.',
@@ -1422,7 +1412,7 @@ export const ENTRIES: Entry[] = [
     instead: 'The list page',
     mustHave: [
       'The phone’s width.',
-      'The pages first, the person’s links and sign-out last.',
+      '“My profile” and the pages first, the language and the text size next, sign-out last.',
       'Each place or act a MenuRow.',
     ],
     states: MenuPageStates,
