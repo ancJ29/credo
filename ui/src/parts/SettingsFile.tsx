@@ -272,6 +272,12 @@ export function problemLine(
             count: problem.count,
             max: problem.most,
           });
+    case 'picksMost':
+      return t('settings.file.picksMost', {
+        part: partName(t, problem.part),
+        count: problem.count,
+        max: problem.most,
+      });
     case 'missing':
       return t('settings.file.missing', { setting: itemName(t, problem.part, problem.setting) });
     case 'invalid': {

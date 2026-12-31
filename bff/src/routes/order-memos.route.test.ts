@@ -323,9 +323,9 @@ describe('A person who may not see orders', () => {
       });
 
     const replies = [await deliver(), await deliver(), await fail(), await fail()];
-    // the report that writes the order answers its entry
+    // the report that writes the order answers none of it to a driver who may not see orders
     for (const written of [replies[0], replies[2]]) {
-      expect(savedDeliverySchema.parse(written.json()).order).not.toBeNull();
+      expect(savedDeliverySchema.parse(written.json()).order).toBeNull();
     }
     for (const reply of replies) {
       expect(reply.statusCode).toBe(200);

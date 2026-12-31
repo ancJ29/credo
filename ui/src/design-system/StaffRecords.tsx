@@ -248,13 +248,6 @@ function IconActionSample({ name }: { name: string }) {
       icon={<IconQrcode size={ICON_SIZES.button} />}
       onClick={NOTHING}
     />
-  ) : name === 'An open act' ? (
-    <IconAction
-      expanded
-      label={t('person.openQr')}
-      icon={<IconPencil size={ICON_SIZES.button} />}
-      onClick={NOTHING}
-    />
   ) : name === 'An act' ? (
     <IconAction
       label={t('person.openQr')}

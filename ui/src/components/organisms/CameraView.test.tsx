@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { DICTIONARIES } from '../../i18n';
@@ -172,5 +173,35 @@ describe('the camera view', () => {
 
     draw(<CameraView camera={undefined} contained {...nobody()} />, 'en');
     expect(screen.getByRole('dialog').className).toContain('contained');
+  });
+
+  it('holds the focus from its opening, and after "take it again" puts it on the shutter', async () => {
+    const feed = feedOf('data:image/png;base64,AAAA');
+    const camera = () => Promise.resolve(feed);
+    function Page() {
+      const [picture, setPicture] = useState<string>();
+      return (
+        <CameraView
+          camera={camera}
+          {...nobody()}
+          onShot={() => setPicture('data:image/png;base64,BBBB')}
+          taken={
+            picture ? { picture, onUse: vi.fn(), onRetake: () => setPicture(undefined) } : undefined
+          }
+        />
+      );
+    }
+    draw(<Page />, 'vi');
+    const dialog = screen.getByRole('dialog');
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+    const shutter = screen.getByRole('button', { name: vi_.shutter });
+    await vi.waitFor(() => expect(shutter.hasAttribute('disabled')).toBe(false));
+    await userEvent.click(shutter);
+    await userEvent.click(screen.getByRole('button', { name: vi_.retake }));
+
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: vi_.shutter })),
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { countingHop, runMeasure, type Size } from './measure';
 import { freePort } from './running/processes';
 import { listening } from './stack';
@@ -109,9 +109,25 @@ describe('pnpm measure', () => {
     expect(cellsOf(out)).toEqual([]);
     expect(err).toEqual([
       expect.stringMatching(
-        /^measure stopped while adding the orders: 0 of 14: POST \/api\/orders was refused with 400: /,
+        /^measure stopped while adding the orders: 0 of 14: POST \/api\/orders answered 400/,
       ),
     ]);
+  });
+
+  it('ends 1 at an answer that does not open, naming the call', async () => {
+    const real = fetch;
+    vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) =>
+      String(input).endsWith('/api/request')
+        ? Promise.resolve(new Response('not sealed'))
+        : real(input, init),
+    );
+    try {
+      const { status, err } = await run();
+      expect(status).toBe(1);
+      expect(err).toEqual([expect.stringMatching(/: POST \/api\/\S+: the answer did not open$/)]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('ends 1 when it is interrupted, saying so', async () => {

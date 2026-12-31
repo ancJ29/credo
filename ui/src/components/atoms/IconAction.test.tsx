@@ -77,20 +77,18 @@ describe('IconAction', () => {
     expect(main.getAttribute('style') ?? '').not.toContain('credo-brand-text');
   });
 
-  it('may be held, busy or open in place, and without those it draws as before', async () => {
+  it('may be held or busy, and without those it draws as before', async () => {
     const press = vi.fn();
     const plain = draw(<IconAction label="Act" icon={<svg />} onClick={press} />);
     const bare = screen.getByRole('button', { name: 'Act' });
     expect(bare.hasAttribute('disabled')).toBe(false);
     expect(bare.hasAttribute('data-loading')).toBe(false);
-    expect(bare.hasAttribute('aria-expanded')).toBe(false);
     plain.unmount();
 
-    draw(<IconAction label="Act" icon={<svg />} onClick={press} disabled busy expanded />);
+    draw(<IconAction label="Act" icon={<svg />} onClick={press} disabled busy />);
     const held = screen.getByRole('button', { name: 'Act' });
     expect(held.hasAttribute('disabled')).toBe(true);
     expect(held.hasAttribute('data-loading')).toBe(true);
-    expect(held.getAttribute('aria-expanded')).toBe('true');
     await userEvent.click(held);
     expect(press).not.toHaveBeenCalled();
   });

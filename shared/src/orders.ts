@@ -732,6 +732,8 @@ export const deliveryRequestSchema = z
     cancelReason: cancelReasonSchema.optional(),
     /** Its own driver could not make it: written by the driver's report alone, none on a delivery cancelled in any other way. */
     failed: z.literal(true).optional(),
+    /** Cancelled by the close of its driver's day: written by the close alone, and what the closed day names. */
+    byClose: z.literal(true).optional(),
     /** A mark an earlier release wrote, which nothing reads: kept so that a note stored with it is read. */
     first: z.literal(true).optional(),
     /** The order's note as it was when the order was given. */

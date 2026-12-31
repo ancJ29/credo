@@ -130,8 +130,8 @@ export function CustomerForm({
   const [own, setOwn] = useState(firstOwn);
   const [tried, setTried] = useState(false);
   const codeBox = useCodeBox({ first: customer.code, kind: 'customers', tried, taken, holderOf });
-  /** The bag the save would send is past the most `extra` may hold. */
-  const [tooLong, setTooLong] = useState(false);
+  /** The presses refused because the bag the save would send is past the most `extra` may hold. */
+  const [tooLong, setTooLong] = useState(0);
   // A link typed beside no address would be dropped: it holds the save.
   const urlAlone = linkAlone(address, mapUrl, textIn(customer.extra['mapUrl']));
   const placeAlone = (place: Book[number]) =>
@@ -173,7 +173,7 @@ export function CustomerForm({
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setTried(true);
-    setTooLong(false);
+    setTooLong(0);
     if (
       !nameValue.success ||
       !codeBox.valid ||
@@ -218,7 +218,7 @@ export function CustomerForm({
     // An address taken away or emptied takes the choice with it.
     if (kept.some(({ id }) => id === usual)) withBook['usualPlace'] = usual;
     // Thirty long texts pass the bag's bound: said here, where a save would only say it failed.
-    if (!extraIsValid(withBook)) return setTooLong(true);
+    if (!extraIsValid(withBook)) return setTooLong(tooLong + 1);
     codeBox.send();
     onSave({ code: codeBox.normal, name: name.trim(), extra: withBook });
   };
@@ -465,8 +465,8 @@ export function CustomerForm({
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        {tooLong && (
-          <FormMessage reveal kind="error">
+        {tooLong > 0 && (
+          <FormMessage reveal={tooLong} kind="error">
             {t('lists.tooLong')}
           </FormMessage>
         )}

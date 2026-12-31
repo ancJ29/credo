@@ -31,7 +31,7 @@ export function Fold({
   danger?: boolean;
   open?: boolean;
   startOpen?: boolean;
-  reveal?: boolean;
+  reveal?: boolean | number;
   ruled?: boolean;
   last?: boolean;
   /** The first of a window's folds: no line over it, its space alone parts it from what stands above. */
@@ -40,12 +40,13 @@ export function Fold({
   children: ReactNode;
 }) {
   const lineId = useId();
-  const [chosen, setChosen] = useState(startOpen === true || reveal === true);
-  // A fold told to reveal opens once as `reveal` turns true; its next turn after a false opens it again.
-  const [revealed, setRevealed] = useState(reveal === true);
-  if ((reveal === true) !== revealed) {
-    setRevealed(reveal === true);
-    if (reveal === true) setChosen(true);
+  const times = Number(reveal ?? 0);
+  const [chosen, setChosen] = useState(startOpen === true || times > 0);
+  // A fold told to reveal opens once as `reveal` turns true, and again each time a count of refusals rises.
+  const [revealed, setRevealed] = useState(times);
+  if (times !== revealed) {
+    setRevealed(times);
+    if (times > 0) setChosen(true);
   }
   const held = open === true;
   const lineShown = line && !held && !chosen;

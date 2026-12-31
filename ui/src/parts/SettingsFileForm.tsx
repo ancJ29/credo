@@ -9,9 +9,11 @@ import {
   pictureCopies,
   picturesAgainst,
   picturesOf,
+  picksProblems,
   readSettingsFile,
   settingsAfterFile,
   STAFF_PARTS,
+  staffConfig,
   staffPartsOf,
   type ClientConfiguration,
   type ClientFlowReply,
@@ -350,14 +352,28 @@ export function SettingsFileForm({
     ...(merged && merged.fieldCount > MAX_CUSTOM_FIELDS
       ? [{ kind: 'fieldsMost' as const, count: merged.fieldCount, most: MAX_CUSTOM_FIELDS }]
       : []),
+    ...(file?.customFields
+      ? picksProblems(
+          'customFields',
+          mergeFields(staffConfig(docs.staff.setup).customFields, file.customFields),
+        )
+      : []),
     ...(Object.keys(LIST_FIELD_PARTS) as ListFieldPart[]).flatMap((part) => {
-      const list = LIST_FIELD_PARTS[part];
-      const count = file?.[part]
-        ? mergeFields(docs[list].setup.customFields, file[part]).length
-        : 0;
-      return count > MAX_CUSTOM_FIELDS
-        ? [{ kind: 'fieldsMost' as const, count, most: MAX_CUSTOM_FIELDS, part }]
-        : [];
+      if (!file?.[part]) return [];
+      const fields = mergeFields(docs[LIST_FIELD_PARTS[part]].setup.customFields, file[part]);
+      return [
+        ...(fields.length > MAX_CUSTOM_FIELDS
+          ? [
+              {
+                kind: 'fieldsMost' as const,
+                count: fields.length,
+                most: MAX_CUSTOM_FIELDS,
+                part,
+              },
+            ]
+          : []),
+        ...picksProblems(part, fields),
+      ];
     }),
     ...pressesProblems(file?.presses, {
       stored: docs.presses.presses,

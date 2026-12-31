@@ -27,7 +27,7 @@ import {
   type UserView,
 } from '@credo/shared';
 import { QueryClientProvider, replaceEqualDeep } from '@tanstack/react-query';
-import { Fragment, type ReactElement, Suspense, lazy, useState } from 'react';
+import { Fragment, type ReactElement, Suspense, lazy, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
 import { type Api, ApiError } from './api';
@@ -222,17 +222,29 @@ function ClientRoutes({
   ]);
 }
 
-/** The one ask that keeps the copies current, for as long as someone is signed in, whatever page is open. */
+/** The one ask that keeps the copies current, for as long as someone is signed in, whatever page is open. Its answer
+ * says who the person is, handed on with the session that asked. */
 function CopiesAsk({
   page,
+  session,
   onUser,
   onBuild,
 }: {
   page: PageProps;
-  onUser: (user: UserView) => void;
+  session: () => string | null;
+  onUser: (user: UserView, asked: string | null) => void;
   onBuild: (build: string) => void;
 }) {
-  useCopiesAsk(page, onUser, onBuild);
+  const sent = useRef<string | null>(null);
+  const checkCopies: Api['checkCopies'] = (held) => {
+    sent.current = session();
+    return page.api.checkCopies(held);
+  };
+  useCopiesAsk(
+    { ...page, api: { ...page.api, checkCopies } },
+    (user) => onUser(user, sent.current),
+    onBuild,
+  );
   return null;
 }
 
@@ -340,24 +352,45 @@ function ClientAppBody({
         sweepSeen(heldStore, Date.now()),
       ]),
   );
+  /** By person, the session this view last knew them signed in with. Their stores on the device are made for it:
+   * another tab may sign them out, or another person in, while this one still draws them. */
+  const [sessions] = useState(() => new Map<string, string | null>());
+  const drawn = user && keptBy(user);
+  const [known, setKnown] = useState<string | null>(null);
+  if (known !== drawn) {
+    setKnown(drawn);
+    if (drawn !== null) sessions.set(drawn, device.authId());
+  }
+  const aliveFor = (who: UserView) => () => device.authId() === sessions.get(keptBy(who));
   /** One person's photos not sent yet, in this company alone. */
   const heldBy = (who: UserView) =>
-    heldStore && heldPhotos(heldStore, { company: String(code), person: keptBy(who) });
+    heldStore &&
+    heldPhotos(heldStore, { company: String(code), person: keptBy(who) }, Date.now, aliveFor(who));
   /** Where no store is kept on the device, the pictures of an order last as long as the page. */
   const [inPage] = useState(memoryKeyValue);
   /** One person's photos of orders not sent yet, in this company alone. */
   const orderPhotosOf = (who: UserView) =>
-    orderPhotos(heldStore ?? inPage, { company: String(code), person: keptBy(who) });
+    orderPhotos(
+      heldStore ?? inPage,
+      { company: String(code), person: keptBy(who) },
+      Date.now,
+      aliveFor(who),
+    );
   /** Which changes of their notes one person has opened, in this company alone. */
   const seenBy = (who: UserView) =>
-    seenChanges(heldStore ?? inPage, { company: String(code), person: keptBy(who) });
+    seenChanges(
+      heldStore ?? inPage,
+      { company: String(code), person: keptBy(who) },
+      Date.now,
+      aliveFor(who),
+    );
   /** What one person typed on orders and has not saved, in this company alone. */
   const typedBy = (who: UserView) =>
     heldStore &&
     typedOrders(
       heldStore,
       { company: String(code), person: keptBy(who) },
-      { alive: () => device.authId() !== null },
+      { alive: aliveFor(who) },
     );
 
   if (!doc) {
@@ -396,16 +429,28 @@ function ClientAppBody({
   };
   // A language the company stopped offering gives way to its default.
   const language = languageShown(config, chosen);
-  /** Every sign-out is of a person drawn in the signed-in view, whose lists are forgotten with the copies. */
-  const signedOut = (who: UserView) => {
+  /** What this view holds of a person goes with them: their lists are forgotten with the copies. */
+  const letGo = (who: UserView) => {
     // No copy of the staff stays in the browser past a sign-out, or comes before a sign-in.
     endCopies(queries);
     void clearCopies(copyStore);
     queries.clear();
     device.forgetLists(keptBy(who));
+    setup.take();
+  };
+  /** Every sign-out is of a person drawn in the signed-in view. */
+  const signedOut = (who: UserView) => {
+    letGo(who);
     device.clearAuthId();
     setUser(null);
-    setup.take();
+  };
+
+  /** What an answer says of who is signed in with `session`: another person than the one drawn (another tab signed
+   * them in) signs this view out of the first, the session held left to the second; the same person under a new
+   * session (signed in again in another tab) has their stores made for it. */
+  const answered = (asked: UserView, now: UserView, session: string | null) => {
+    if (keptBy(now) !== keptBy(asked)) letGo(asked);
+    else sessions.set(keptBy(now), session);
   };
 
   async function submit(name: string, password: string, remember: boolean) {
@@ -452,8 +497,11 @@ function ClientAppBody({
   /** A 403 says what this person may do changed: who they are is read again, and the menu and
    * the page are drawn from it. */
   async function readAgain(who: UserView) {
+    const session = device.authId();
     try {
-      setUser((await api.me()).user);
+      const { user: now } = await api.me();
+      answered(who, now, session);
+      setUser(now);
     } catch (error) {
       if (error instanceof ApiError && error.status === SIGNED_OUT) signedOut(who);
     }
@@ -461,8 +509,10 @@ function ClientAppBody({
 
   /** Who the copies' ask says this person is now: the menu and the page are drawn from it where it differs.
    * An answer that ends after the person signed out, or was read again, is left: it speaks of `asked`. */
-  const told = (asked: UserView) => (now: UserView) =>
+  const told = (asked: UserView) => (now: UserView, session: string | null) => {
+    answered(asked, now, session);
     setUser((held) => (held === asked ? replaceEqualDeep(held, now) : held));
+  };
 
   function signOut(who: UserView) {
     // The device is signed out whether or not the service hears, so it is signed out first and the call
@@ -480,6 +530,7 @@ function ClientAppBody({
   const replaced = (session: SessionReply) => {
     device.setAuthId(session.authId, device.remembered());
     void clearCopies(copyStore);
+    sessions.set(keptBy(session.user), session.authId);
     setUser(session.user);
   };
 
@@ -653,9 +704,15 @@ function ClientAppBody({
           }}
         />
       ) : user ? (
-        <ErrorBoundary reloadOnly>
+        // keyed by the person: nothing one person typed or opened is drawn for the next
+        <ErrorBoundary key={keptBy(user)} reloadOnly>
           {behind && <Refusal />}
-          <CopiesAsk page={pageFor(user)} onUser={told(user)} onBuild={noteBuild} />
+          <CopiesAsk
+            page={pageFor(user)}
+            session={device.authId}
+            onUser={told(user)}
+            onBuild={noteBuild}
+          />
           <OwnShell
             page={pageFor(user)}
             brand={brand}

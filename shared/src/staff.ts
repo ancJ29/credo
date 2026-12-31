@@ -385,7 +385,8 @@ export type StaffSetupDoc = z.infer<typeof staffSetupDocSchema>;
  * many people work in each unit, by the unit's id (counts, never a person), and whether the company
  * names who presses any step, never who. */
 export const clientStaffSetupReplySchema = staffSetupDocSchema.extend({
-  stepsSet: z.boolean(),
+  // a field an answer gained: the older half sends none
+  stepsSet: z.boolean().default(false),
   people: z.strictObject({
     departments: z.record(z.string(), z.number().int().min(0)),
     positions: z.record(z.string(), z.number().int().min(0)),

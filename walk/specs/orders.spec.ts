@@ -43,6 +43,7 @@ import {
   steadyLine,
   unfold,
   WIDTHS,
+  CLOCK,
 } from '../support';
 
 /**
@@ -81,10 +82,6 @@ const delivered = DEMO_DELIVERIES.find(
 const readProduct = DEMO_PRODUCTS.find(
   (one) => typeof one.extra['note'] === 'string' && one.extra['note'] !== '',
 )!;
-/** The data set's today at ten in the morning, in this Mac's time zone. */
-const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
-const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
-
 /** What the stack's seed door answers: a client made from the data set, with its first passwords. */
 type Seeded = { code: string; rootPassword: string; people: Record<string, string> };
 

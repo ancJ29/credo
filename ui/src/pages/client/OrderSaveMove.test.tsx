@@ -6,6 +6,7 @@ import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
+import { turns } from '../../../tests/turn';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -164,5 +165,36 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
     await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(plain.api.createOrder).toHaveBeenCalledOnce());
     expect(plain.api.createOrder.mock.calls[0]?.[0].urgent).toBeUndefined();
+  });
+
+  it('an answer that lands after the person went to another page leaves them there, and the order is saved', async () => {
+    atWidth('wide');
+    let answer = () => {};
+    const held = new Promise<void>((done) => {
+      answer = done;
+    });
+    let saved: Promise<unknown> | undefined;
+    const drawn = openApp('/orders/new', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) =>
+        spied.createOrder.mockImplementation((request) => {
+          const done = held.then(() => original.createOrder(request));
+          saved = done;
+          return done;
+        }),
+    });
+    await filled();
+    await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    await user.click(screen.getAllByRole('link', { name: words.nav.customers })[0]);
+    const there = await screen.findByRole('heading', { level: 2, name: words.nav.customers });
+
+    answer();
+    await saved;
+    await turns(20);
+
+    expect(there.isConnected).toBe(true);
+    expect(screen.queryByRole('heading', { level: 2, name: ordered })).toBeNull();
   });
 });

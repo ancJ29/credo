@@ -289,21 +289,31 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         </OrderMessage>
       ),
     };
+    // Drawn where the read failed too: a note with no tab is one with no photos. A retry keeps the tab while it reads.
     const photos: PageTab[] =
       (one.state === 'cancelled' || one.markedBy !== undefined) &&
-      photographed.data &&
-      photographed.data.photos.length > 0
+      (photographed.status === 'failed' ||
+        (opened === 'photos' && photographed.status === 'loading') ||
+        (photographed.data?.photos.length ?? 0) > 0)
         ? [
             {
               value: 'photos',
               label: t('orders.proofTitle'),
               panel: (
-                <ProofList
-                  photos={photographed.data.photos}
-                  onRetry={() => void photographed.check()}
-                  cancelled={one.state === 'cancelled'}
-                  grid
-                />
+                <Loaded
+                  status={photographed.status}
+                  onRetry={() => {
+                    setOpened('photos');
+                    photographed.reload();
+                  }}
+                >
+                  <ProofList
+                    photos={photographed.data?.photos ?? []}
+                    onRetry={() => void photographed.check()}
+                    cancelled={one.state === 'cancelled'}
+                    grid
+                  />
+                </Loaded>
               ),
             },
           ]

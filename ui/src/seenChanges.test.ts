@@ -44,3 +44,18 @@ describe('the changes a driver has opened, on the device', () => {
     expect((await kv.keys()).sort()).toEqual(['held|demo|lan|d1', 'seen|demo|lan|new']);
   });
 });
+
+describe('a note opened once the session held is another', () => {
+  it('is written nowhere, what was opened before still answered', async () => {
+    const kv = memoryKeyValue();
+    await seenChanges(kv, lan, () => NOW).open('d1', 10);
+    const gone = seenChanges(
+      kv,
+      lan,
+      () => NOW,
+      () => false,
+    );
+    expect(await gone.open('d1', 20)).toBe(10);
+    expect(await gone.read()).toEqual({ d1: 10 });
+  });
+});

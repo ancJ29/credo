@@ -477,21 +477,20 @@ function DataTableSample({ state: { name } }: { state: PartState }) {
 /** A table with a total line, and one whose name opens a page. */
 export const DataTableStates = platesOf('DataTable', (state) => <DataTableSample state={state} />);
 
-/** A panel at each of its states, drawn by the part itself: unnamed and named, over a line. */
-function PanelSample({ state: { name } }: { state: PartState }) {
-  const { t } = useTranslation();
+/** A panel drawn by the part itself, over a line. */
+function PanelSample() {
   const words = SAMPLES[useLanguage()];
   return (
     <Stack w={474} maw="100%">
-      <Panel label={name === 'Named' ? t('services.storage') : undefined}>
+      <Panel>
         <Text>{words.changesKept}</Text>
       </Panel>
     </Stack>
   );
 }
 
-/** A panel with no name, and one named by its label. */
-export const PanelStates = platesOf('Panel', (state) => <PanelSample state={state} />);
+/** A panel, over what it holds. */
+export const PanelStates = platesOf('Panel', () => <PanelSample />);
 
 /** A menu row at each of its states, drawn by the part itself: a way on to an address, and an act with no icon or arrow. */
 function MenuRowSample({ state: { name } }: { state: PartState }) {
@@ -1270,13 +1269,12 @@ function SettingSwitchSample({ name }: { name: string }) {
         checked={on}
         onChange={setOn}
         start={name === 'At the row’s end'}
-        named={name === 'Named only'}
       />
     </Stack>
   );
 }
 
-/** The switch after its word, at the row's end, and named for a reader of the screen only. */
+/** The switch after its word, and at the row's end. */
 export const SettingSwitchStates = platesOf('SettingSwitch', ({ name }) => (
   <SettingSwitchSample name={name} />
 ));

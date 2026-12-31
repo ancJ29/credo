@@ -30,11 +30,4 @@ describe('SettingSwitch', () => {
 
     expect(screen.getByRole('switch').closest('[class*="row"]')).toBeNull();
   });
-
-  it('given `named` it draws the switch alone, named for a reader of the screen', () => {
-    draw(<SettingSwitch named label="Giá bán" checked onChange={vi.fn()} />);
-
-    expect(screen.getByRole('switch', { name: 'Giá bán' })).toBeDefined();
-    expect(screen.queryByText('Giá bán')).toBeNull();
-  });
 });

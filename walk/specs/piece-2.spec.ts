@@ -33,6 +33,7 @@ import {
   virtualAuthenticator,
   WIDTHS,
   staffOf,
+  CLOCK,
 } from '../support';
 
 /**
@@ -1282,8 +1283,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // The phone's walk: a QR code opened on a phone that is signed out.
   // The person lands on the home page, blank for now; the clock is the data set's today as the other walks have it.
-  const [year, month, day] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
-  await page.clock.setFixedTime(new Date(year, month - 1, day, 10, 0, 0));
+  await page.clock.setFixedTime(CLOCK);
   await open(page, language, { path: qrAddress(page, false), out: true });
   await expect(
     page.getByRole('heading', { level: 2, name: words.nav.home, exact: true }),

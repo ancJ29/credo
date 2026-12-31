@@ -59,7 +59,7 @@ async function run(
   const app = options.app ?? standInApp();
   const storage = options.storage ?? memoryStorage().storage;
   const status = await runCloseMeasure(
-    options.argv ?? ['Measure-A'],
+    options.argv ?? ['Measure-A', 'fjord'],
     options.env ?? ENV,
     {
       out: (line) => out.push(line),
@@ -121,7 +121,7 @@ describe('pnpm close-measure', () => {
     expect(out.some((line) => /close of 2026-12-22 for 5 notes.*ms, answered 200/.test(line))).toBe(
       true,
     );
-    expect(out.at(-1)).toContain('--log-group-name /aws/lambda/credo-ridge-bff');
+    expect(out.at(-1)).toContain('--log-group-name /aws/lambda/credo-fjord-bff');
     expect(out.at(-1)).toContain('--filter-pattern REPORT');
   });
 
@@ -155,7 +155,7 @@ describe('pnpm close-measure', () => {
   });
 
   it('refuses a missing or a second code, a code that is not one, and a missing connection', async () => {
-    for (const argv of [[], ['a-b', 'c'], ['x']]) {
+    for (const argv of [[], ['a-b'], ['a-b', 'No Env'], ['a-b', 'fjord', 'c'], ['x', 'fjord']]) {
       const { status, err } = await run({ argv });
       expect(status).toBe(2);
       expect(err.join('\n')).toContain('usage: close-measure <code>');
@@ -218,7 +218,7 @@ describe('pnpm close-measure', () => {
   it('reaches c-storage by the environment where no stand-in is handed, and names the part that failed', async () => {
     const out: string[] = [];
     const err: string[] = [];
-    const status = await runCloseMeasure(['measure-a'], ENV, {
+    const status = await runCloseMeasure(['measure-a', 'fjord'], ENV, {
       out: (line) => out.push(line),
       err: (line) => err.push(line),
       interrupt: new AbortController().signal,

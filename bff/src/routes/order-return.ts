@@ -22,6 +22,7 @@ import { findFiled, listOf } from '../records/filed';
 import { PRODUCT_LIST } from '../records/lists';
 import { stockParts } from '../records/stock';
 import { changeAll, mustFind, part, readWhole } from '../records/whole';
+import { orderActSent } from './order-sent';
 import { pressOrder } from './press-order';
 import { filedIdOf, type Deps } from './request';
 
@@ -42,21 +43,23 @@ export function registerOrderReturnRoutes(
       const body = parse(receivedBackRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
-      return pressOrder(
-        request,
-        held.record,
-        (lookup) => {
-          const found = mustFind(lookup(listOf('orders', id)), id);
-          if (found.record.returning !== true) {
-            if (found.v !== body.version) return [];
-            throw conflict(found);
-          }
-          if (found.v !== body.version) throw conflict(found);
-          const { returning: _back, ...next } = found.record;
-          return [{ kind: 'order', id, touch: next }];
-        },
-        { now, dateNow },
-        byItself(),
+      return await orderActSent(request, () =>
+        pressOrder(
+          request,
+          held.record,
+          (lookup) => {
+            const found = mustFind(lookup(listOf('orders', id)), id);
+            if (found.record.returning !== true) {
+              if (found.v !== body.version) return [];
+              throw conflict(found);
+            }
+            if (found.v !== body.version) throw conflict(found);
+            const { returning: _back, ...next } = found.record;
+            return [{ kind: 'order', id, touch: next }];
+          },
+          { now, dateNow },
+          byItself(),
+        ),
       );
     },
   );

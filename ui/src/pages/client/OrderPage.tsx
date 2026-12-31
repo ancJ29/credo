@@ -25,6 +25,7 @@ import { PricesAsk } from '../../parts/PricesAsk';
 import { NotThere } from '../../parts/NotThere';
 import { beforeState, type NotMoved, useNotMoved } from '../../useBefore';
 import { usePresses } from '../../presses';
+import { useOnScreen } from '../../useOnScreen';
 import { useRecordEdit } from '../../useRecordEdit';
 import { type PageProps, refusal } from '../../page';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -117,6 +118,7 @@ function NewOrder({
   useRereadOnRefused(record.detail);
   const presses = usePresses(page);
   const phone = usePhone();
+  const here = useOnScreen();
   /** The add's own id, made at the first press from the form's id and this device's date, kept on the device before the
    * call, and sent at every press after it: a press again after a lost answer or a reload, midnight between, is the same
    * order, found on its first day. Dropped when the BFF refuses it, so the next press makes it anew from the date as it
@@ -208,6 +210,7 @@ function NewOrder({
               record: saved.record,
             });
           else putOrder(client, saved);
+          if (!here.current) return;
           // in the form's place in the history: back never leads to the form just saved
           void navigate(`/orders/${saved.record.id}`, {
             replace: true,

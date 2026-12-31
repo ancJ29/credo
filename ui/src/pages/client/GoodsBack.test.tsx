@@ -149,6 +149,21 @@ describe('an order whose goods are on their way back', () => {
     await waitFor(() => expect(screen.queryByText(words.orders.returning)).toBeNull());
   });
 
+  it('takes an answer with no order, as who may not see orders is answered, and says no failure', async () => {
+    const drawn = openApp(`/orders/${order.id}`, {
+      language: 'vi',
+      override: (spied, original) => {
+        returning(spied, original);
+        spied.receiveOrderBack.mockResolvedValue({ kind: 'done', doc: null });
+      },
+    });
+    await heading(order.number);
+    await user.click(await screen.findByRole('button', { name: words.orders.receivedBack }));
+
+    await waitFor(() => expect(drawn.api.receiveOrderBack).toHaveBeenCalledOnce());
+    expect(screen.queryByText(words.orders.receivedBackFailed)).toBeNull();
+  });
+
   it('says it to a person who may not count stock with no press, and says nothing of an order whose goods did not leave', async () => {
     const drawn = openApp(`/orders/${order.id}`, {
       as: OFFICE,

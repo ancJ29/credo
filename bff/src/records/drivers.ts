@@ -13,7 +13,7 @@ import { closedDayOf } from './closed-days';
 import { readFlowAndPresses } from './flow';
 import { readOwnerId } from './owner';
 import type { TenantStorage } from './records';
-import { readSettings } from './settings';
+import { readTicked } from './config';
 import { asOwner, readEmployee } from './staff-list';
 import { readSetup } from './staff-records';
 
@@ -31,8 +31,7 @@ export async function driverOf(storage: TenantStorage, id: string): Promise<Driv
  * person: whoever may give an order to a driver, else a 403, so that a list on the give is not passed by here. */
 export async function mustChangeDriver(request: FastifyRequest) {
   const { storage } = request;
-  const config = (await readSettings(storage))?.part('config')?.record;
-  if (!config || !changesDriver(config)) {
+  if (!(await readTicked(storage, changesDriver))) {
     throw new HttpError(400, 'Bad request', { details: CHANGE_DRIVER_OFF });
   }
   mustBegin(whoOf(request), await readFlowAndPresses(storage), { press: 'send' });
