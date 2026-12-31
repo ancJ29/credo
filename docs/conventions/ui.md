@@ -558,8 +558,9 @@ the words the box shows.
   order keeps its own page** (decided 2026-12-22; revisit only at the partners' word). A switch for a case that is rare
   ("khách lẻ") keeps the box it would hide off the screen.
 - **A new order on a phone** (2026-12-31) is two steps under a head that stays in view: "‹", "Đơn hàng mới" with "Bước 1/2" under
-  it, and "Hủy" in red words at the end, which asks nothing (the list offers "Nhập lại"). Step 1 is the customer and the days;
-  step 2, whose head also says for whom ("Sửa" leads back) and for when, is what the customer sent, the products, the note and
+  it, and "Hủy" in red words at the end, which asks nothing (the list offers "Nhập lại"). The arrow and the words at the end
+  stand at the page's own edges; the step is a caption; a copied order's number is never broken. Step 1 is the customer and the days;
+  step 2, whose head also says for whom, the day under the name and "Sửa" beside them, leading back, is what the customer sent, the products, the note and
   the company's own fields. One press is pinned at the foot: "Tiếp: Nhập thông tin", then "Tiếp: Xem trước". **The preview** is a
   sheet that reads the order whole, drawn by the parts that draw an order, a part with nothing left out; "Lưu" and "Lưu nháp"
   stand in it alone, it cannot be closed while it saves, the phone's back closes it, and a refused save closes it so that the
