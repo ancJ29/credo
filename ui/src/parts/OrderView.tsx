@@ -1,18 +1,12 @@
-import {
-  can,
-  type Language,
-  type OrderDoc,
-  type Product,
-  orderDayOf,
-  owedDayOf,
-} from '@credo/shared';
+import { can, type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
 import { MessagePhotos } from './MessagePhotos';
 import { useFirstRows } from '../useFirstRows';
-import { dayAwaited } from './dayAwaited';
+import { dayAwaited, plannedDay } from './dayAwaited';
+import { carrierFacts, deliveryDayFact, returnedLines } from './OrderSays';
 import { Box, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { dayOf, shownDay } from '../day';
+import { shownDay } from '../day';
 import { useMoney } from '../number';
 import {
   LinesTable,
@@ -177,18 +171,12 @@ export function OrderView({
   const notes = useDeliveredNotes(order);
   const none = <NoRequest page={viewer} order={order} />;
   // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does; with none, its "not chosen" word.
-  // Where the company counts what it owes, the day of a note since lost is the last one said, and it is the one shown.
-  const said = viewer.owedLate ? owedDayOf(order) : order.deliverOn;
-  const planned =
-    said !== undefined && request === null && dayAwaited(order)
-      ? shownDay(said, language)
-      : request
-        ? shownDay(request.day, language)
-        : t('orders.deliverOnNone');
+  const day = request ? request.day : plannedDay(order, viewer.owedLate);
+  const planned = day === undefined ? t('orders.deliverOnNone') : shownDay(day, language);
   // Its row is for an order sent for a day, or one that may still be: not an outside delivery, nor one delivered in parts or whole with no live delivery.
   const cancelled = order.state === 'cancelled';
   const dayAsked = !cancelled && outside === undefined && (request !== null || dayAwaited(order));
-  const returned = (order.returns ?? []).reduce((sum, { lines }) => sum + lines.length, 0);
+  const returned = returnedLines(order);
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. Why an order was cancelled stands in its box under the head.
   const noteBlock =
@@ -305,21 +293,10 @@ export function OrderView({
         {dayAsked && (
           <div className={classes.days}>
             <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />
-            {/* once delivered it is the day it was, under the delivery note's word */}
             <LiveNote page={viewer} order={order} sees={mayOpenRequest}>
-              {(note) => {
-                const done = order.state === 'fulfilled';
-                const at = done ? note?.deliveredAt : undefined;
-                return (
-                  <DetailField
-                    label={t(done ? 'orders.noteDay' : 'orders.deliverOn')}
-                    value={at === undefined ? planned : dayOf(at, language)}
-                    act={
-                      onMoveDay && { words: t('orders.moveDay'), onPress: onMoveDay, pencil: true }
-                    }
-                  />
-                );
-              }}
+              {(note) => (
+                <DetailField {...deliveryDayFact(t, language, order, note, planned, onMoveDay)} />
+              )}
             </LiveNote>
           </div>
         )}
@@ -340,33 +317,9 @@ export function OrderView({
                 {outside.how === 'counter' ? (
                   <Text>{t('orders.outsideCounter')}</Text>
                 ) : (
-                  <>
-                    <DetailField
-                      label={t('orders.outsideCarrierName')}
-                      value={outside.carrier}
-                      act={
-                        onMend && {
-                          words: t('orders.changeCarrier'),
-                          onPress: () => onMend('carrier'),
-                          pencil: true,
-                        }
-                      }
-                    />
-                    {/* a code not there yet is said to whoever may add it, and to nobody else */}
-                    {(outside.code !== undefined || onMend) && (
-                      <DetailField
-                        label={t('orders.outsideCode')}
-                        value={outside.code ?? t('orders.noCode')}
-                        act={
-                          onMend && {
-                            words: t('orders.changeCode'),
-                            onPress: () => onMend('code'),
-                            pencil: true,
-                          }
-                        }
-                      />
-                    )}
-                  </>
+                  carrierFacts(t, outside, onMend).map(({ key, ...fact }) => (
+                    <DetailField key={key} {...fact} />
+                  ))
                 )}
               </Stack>
             ) : (

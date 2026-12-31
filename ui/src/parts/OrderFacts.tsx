@@ -8,13 +8,14 @@ import { StatusBadge } from '../components/atoms/StatusBadge';
 import { PageTabs, type PageTab } from '../components/organisms/PageTabs';
 import { type Fact, type FactGroup, RecordFacts } from '../components/organisms/RecordFacts';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { dayOf, shownDay } from '../day';
+import { shownDay } from '../day';
 import { useStatusWords } from '../flow';
 import { type PageProps, useLoad } from '../page';
 import { ReturnedLines } from './CustomerReturn';
 import { DeliveredParts, type OrderGoesTo } from './DeliveredOrder';
 import { deliveredWords, OrderCancelledBox } from './DeliveryNote';
 import { hasParts, NoRequest } from './OrderParts';
+import { carrierFacts, deliveryDayFact, returnedLines } from './OrderSays';
 import type { PaymentsShown } from './OrderPayments';
 import { staffPathFor } from './personPaths';
 import { ProofPhotos } from './ProofPhotos';
@@ -73,11 +74,10 @@ export function OrderFacts({
   const { request, outside } = order;
   const cancelled = order.state === 'cancelled';
   const parted = hasParts(order);
-  const returned = (order.returns ?? []).reduce((sum, { lines }) => sum + lines.length, 0);
+  const returned = returnedLines(order);
   const none = <NoRequest page={viewer} order={order} />;
-  const done = order.state === 'fulfilled';
-  const at = done ? note?.deliveredAt : undefined;
-  const delivered = request !== null && at !== undefined;
+  const delivered =
+    request !== null && order.state === 'fulfilled' && note?.deliveredAt !== undefined;
   // the photo of a delivery the office marked is there only where its driver took one
   const marked = note?.markedBy !== undefined;
   const photographed = useLoad(
@@ -121,43 +121,17 @@ export function OrderFacts({
                     stepIcon={words.iconOf('request', note)}
                   />
                 )}
-                {delivered && <Caption>{deliveredWords(t, note!, language, viewer.user)}</Caption>}
+                {delivered && <Caption>{deliveredWords(t, note, language, viewer.user)}</Caption>}
               </Stack>
             ),
           }),
     };
-  const carried: (Fact | false)[] =
+  const carried: Fact[] =
     outside === undefined
       ? []
       : outside.how === 'counter'
         ? [{ key: 'counter', label: t('orders.outside'), value: t('orders.outsideCounter') }]
-        : [
-            {
-              key: 'carrier',
-              label: t('orders.outsideCarrierName'),
-              value: outside.carrier,
-              ...(onMend && {
-                act: {
-                  words: t('orders.changeCarrier'),
-                  onPress: () => onMend('carrier'),
-                  pencil: true,
-                },
-              }),
-            },
-            // a code not there yet is said to whoever may add it, and to nobody else
-            (outside.code !== undefined || !!onMend) && {
-              key: 'code',
-              label: t('orders.outsideCode'),
-              value: outside.code ?? t('orders.noCode'),
-              ...(onMend && {
-                act: {
-                  words: t('orders.changeCode'),
-                  onPress: () => onMend('code'),
-                  pencil: true,
-                },
-              }),
-            },
-          ];
+        : carrierFacts(t, outside, onMend);
   const groups: FactGroup[] = [
     {
       key: 'customer',
@@ -180,12 +154,7 @@ export function OrderFacts({
         },
         dayAsked && {
           key: 'deliverOn',
-          // once delivered it is the day it was, under the delivery note's word
-          label: t(done ? 'orders.noteDay' : 'orders.deliverOn'),
-          value: at === undefined ? planned : dayOf(at, language),
-          ...(onMoveDay && {
-            act: { words: t('orders.moveDay'), onPress: onMoveDay, pencil: true },
-          }),
+          ...deliveryDayFact(t, language, order, note, planned, onMoveDay),
         },
         driver,
         sent,
