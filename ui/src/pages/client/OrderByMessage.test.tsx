@@ -265,8 +265,9 @@ describe('a company that takes orders with no products', () => {
     expect(screen.getByText(words.orders.noProducts)).toBeTruthy();
     const create = vi.spyOn(api, 'createOrder');
     await pressMenuAct(user, words.orders.copy);
+    // the number is its own piece of the head's line
     await screen.findByText(
-      new RegExp(words.orders.copiedFrom.replace('{{number}}', '')),
+      new RegExp(words.orders.copiedFrom.replace('{{number}}', '').trim()),
       {},
       SLOW,
     );
@@ -536,6 +537,13 @@ describe('the photos of what a customer sent', () => {
     await user.click(next());
     const preview = within(await screen.findByRole('dialog', { name: words.orders.preview }));
     expect(preview.getAllByRole('img', { name: /^Ảnh \d+$/ })).toHaveLength(2);
+    // a photo opens whole from the preview, in a window of its own over it
+    await user.click(preview.getAllByRole('img', { name: /^Ảnh \d+$/ })[0]);
+    const whole = await screen.findByRole('dialog', { name: 'Ảnh 1' }, SLOW);
+    expect(within(whole).getByRole('img', { name: 'Ảnh 1' })).toBeTruthy();
+    await user.click(within(whole).getByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ảnh 1' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: words.orders.preview })).toBeTruthy();
     await user.click(preview.getByRole('button', { name: words.orders.saveOrder }));
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce(), SLOW);
     expect(drawn.api.orderPhotoSent).toHaveBeenCalledTimes(2);

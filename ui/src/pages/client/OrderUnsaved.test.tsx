@@ -49,6 +49,15 @@ describe('a new order typed and not saved', () => {
     expect((await pressBox(words.orders.customer)).textContent).toContain(customer.name);
   });
 
+  it('leaves at "Hủy" with nothing said where nothing was typed', async () => {
+    atWidth('phone');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi', plain: true, heldStore: memory() });
+    await pressBox(words.orders.customer);
+    await user.click(screen.getByText(words.parts.cancel));
+    await screen.findByRole('heading', { level: 2, name: words.nav.orders }, SLOW);
+    expect(screen.queryByText(words.orders.letGoDone)).toBeNull();
+  });
+
   it('comes back after "Hủy", is offered on the next new order, and goes only once "Bỏ" is confirmed', async () => {
     const kv = memory();
     const open = () =>

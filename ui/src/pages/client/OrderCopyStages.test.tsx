@@ -142,7 +142,8 @@ describe.each(ways)('an order in steps on a phone, gone back with %s', (_way, ba
   it('leaves nothing on the device for a copy nobody touched', async () => {
     const kv = memory();
     open(`/orders/new?copy=${source.id}`, kv);
-    await stage(1);
+    // the number copied from stands beside the step
+    expect((await stage(1)).textContent).toContain(source.number);
     await next();
     await stage(2);
     await user.click(back());

@@ -71,6 +71,23 @@ describe('the box of an order’s memos', () => {
     expect(bins()).toHaveLength(1);
     expect(screen.getByRole('tab', { name: new RegExp(`^${words.memos.tab} ?1$`) })).toBeTruthy();
     expect(sent(api).map((memo) => memo.text)).toEqual(['Thiếu 2 áo\nđen']);
+
+    // who and when first, the bin at that line's end, then the words
+    const follows = (before: Node, after: Node) =>
+      Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const who = screen.getAllByText(person(OFFICE).name, { exact: false }).at(-1)!;
+    expect(follows(who, bins()[0])).toBe(true);
+    expect(follows(bins()[0], screen.getByText(/Thiếu 2 áo/))).toBe(true);
+
+    // a line between two memos, none above the first
+    const lines = () => within(screen.getByRole('tabpanel')).queryAllByRole('separator');
+    expect(lines()).toHaveLength(0);
+    await user.type(await box(), 'đủ rồi');
+    await user.click(save());
+    await waitFor(() => expect(bins()).toHaveLength(2));
+    expect(lines()).toHaveLength(1);
+    expect(follows(screen.getByText('đủ rồi'), lines()[0])).toBe(true);
+    expect(follows(lines()[0], screen.getByText(/Thiếu 2 áo/))).toBe(true);
   });
 
   it('keeps the words of a save that failed, the same memo pressed again and a new one once changed', async () => {

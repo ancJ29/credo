@@ -359,3 +359,99 @@ describe('the preview', () => {
     expect(drawn.api.createOrder).not.toHaveBeenCalled();
   });
 });
+
+describe('the preview of an order for a chosen customer', () => {
+  it('gives their name as no link and the map alone, and draws no part with nothing', async () => {
+    await atStepTwo(memory());
+    await pick(words.orders.product, PRODUCT.name);
+    await user.click(way(words.orders.toPreview));
+    const sheet = within(await screen.findByRole('dialog', { name: words.orders.preview }));
+    expect(sheet.getByText(CUSTOMER.name)).toBeTruthy();
+    expect(sheet.queryByRole('link', { name: CUSTOMER.name })).toBeNull();
+    expect(sheet.getByRole('link', { name: words.myDeliveries.mapButton })).toBeTruthy();
+    expect(sheet.queryByRole('link', { name: words.myDeliveries.call })).toBeNull();
+    for (const part of [words.orders.message, words.orders.note, words.orders.deliverOn])
+      expect(sheet.queryByText(part)).toBeNull();
+  });
+});
+
+describe('what stands under the head at one step alone', () => {
+  it('has the unsaved orders and a customer gone at step 1, the lines left out at step 2', async () => {
+    const kv = memory();
+    await atStepTwo(kv);
+    await pick(words.orders.product, PRODUCT.name);
+    await user.click(way(words.orders.addLine));
+    await waitFor(() => expect(keptOf(kv)?.typed.boxes).toHaveProperty('lines.length', 1));
+    const { id } = keptOf(kv);
+    cleanup();
+    // another order kept, offered as unsaved
+    await atStepTwo(kv);
+    await waitFor(() => expect(kv.held.size).toBe(2));
+    cleanup();
+    atWidth('phone');
+    openApp(`/orders/new?typed=${id}`, {
+      as: OFFICE,
+      language: 'vi',
+      heldStore: kv,
+      override: (spied, original, device) => {
+        ticked(spied, original, device);
+        spied.customersCopy.mockImplementation(async (version) => {
+          const read = await original.customersCopy(version);
+          if (!read.changed) return read;
+          const records = read.data.records.filter(({ record }) => record.id !== CUSTOMER.id);
+          return { ...read, data: { ...read.data, records } };
+        });
+        spied.productsCopy.mockImplementation(async (version) => {
+          const read = await original.productsCopy(version);
+          if (!read.changed) return read;
+          const records = read.data.records.filter(({ record }) => record.id !== PRODUCT.id);
+          return { ...read, data: { ...read.data, records } };
+        });
+      },
+    });
+    const left = words.orders.copyLeftOut.replace('{{count}}', '1');
+    expect(await screen.findByText(words.orders.customerLost, {}, SLOW)).toBeTruthy();
+    expect(screen.getByText(words.orders.unsaved)).toBeTruthy();
+    expect(screen.queryByText(left)).toBeNull();
+
+    await pick(words.orders.customer, DEMO_CUSTOMERS[1].name);
+    await user.click(way(words.orders.stepNext));
+    expect(await screen.findByText(left, {}, SLOW)).toBeTruthy();
+    expect(screen.queryByText(words.orders.customerLost)).toBeNull();
+    expect(screen.queryByText(words.orders.unsaved)).toBeNull();
+  });
+});
+
+describe('the title, before the form can be drawn', () => {
+  const never = () => new Promise<never>(() => undefined);
+  it.each([
+    [
+      'the device is read',
+      '?typed=held',
+      { ...memory(), get: never, keys: never },
+      () => undefined,
+    ],
+    [
+      'the lists are read',
+      '',
+      memory(),
+      (api: Spied) => api.customersCopy.mockImplementation(never),
+    ],
+    [
+      'the copied order is read',
+      `?copy=${copied.id}`,
+      memory(),
+      (api: Spied) => api.ordersCopy.mockImplementation(never),
+    ],
+  ])('stands in its place while %s', async (_name, query, kv, hold) => {
+    atWidth('phone');
+    openApp(`/orders/new${query}`, {
+      as: OFFICE,
+      language: 'vi',
+      heldStore: kv,
+      override: (spied) => void hold(spied),
+    });
+    expect(await screen.findByRole('heading', { name: words.orders.newTitle }, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.orders.stepNext })).toBeNull();
+  });
+});
