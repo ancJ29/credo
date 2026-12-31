@@ -3,6 +3,7 @@ import { Button } from '@mantine/core';
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { flowTone, STATUS_BUTTON } from '../../design-system/tokens';
+import { useSizedIcon } from '../../iconSizes';
 import classes from './BarPress.module.css';
 
 /** See its gallery entry. */
@@ -26,6 +27,7 @@ export function BarPress({
   auto?: boolean;
 }) {
   const { plain, white } = STATUS_BUTTON;
+  const sized = useSizedIcon();
   const solid = tone === 'success' || tone === 'danger' ? flowTone(stepColour ?? tone) : undefined;
   const style = (
     tone === 'plain'
@@ -39,7 +41,7 @@ export function BarPress({
   const shared = {
     className: auto ? `${classes.press} ${classes.auto}` : classes.press,
     style: styled,
-    leftSection: icon,
+    leftSection: sized(icon),
     'data-tone': tone,
     disabled,
   } as const;

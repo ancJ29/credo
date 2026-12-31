@@ -12,10 +12,6 @@ import {
 export const goodsWordIsValid = (word: unknown): word is GoodsWord =>
   typeof word === 'string' && Object.hasOwn(GOODS, word);
 
-/** Whether a company keeps stock: its orders' goods table holds a word other than `free` at some status. */
-export const keepsStock = (config: FlowConfig) =>
-  Object.values(config.kinds['order']?.goods ?? {}).some((word) => word !== 'free');
-
 /** The statuses as the engine runs them while the company keeps no stock: no kind holds a goods table. The stored config is
  * not changed; a config with no table is returned as it is. */
 export const withoutGoods = (config: FlowConfig): FlowConfig =>

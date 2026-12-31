@@ -18,6 +18,7 @@ import {
   staffOf,
   steadyLine,
   WIDTHS,
+  CLOCK,
 } from '../support';
 
 /**
@@ -38,9 +39,6 @@ const driverId = DEMO_EMPLOYEES.find((one) => one.code === DRIVER)!.id;
 const waiting = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === DRIVER,
 )!;
-/** The data set's today at ten in the morning, in this Mac's time zone. */
-const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
-const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
 /** The camera's file: the data set's first drawn picture. */
 const PHOTO = {
   name: 'photo.png',

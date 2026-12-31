@@ -1868,7 +1868,7 @@ export function createApi({
       return await orderWrite('PUT', orderRoutes.one(id), request);
     },
 
-    /** A draft confirmed with its driver and day, the order and its request made together; or with the version alone, the order confirmed and nothing sent. */
+    /** A draft confirmed with the version alone, the order confirmed and nothing sent. */
     async confirmOrder(id: string, request: ConfirmAloneRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.confirm(id), request);
     },

@@ -64,22 +64,26 @@ describe('the mark of a note changed since its driver last opened it', () => {
     atWidth('phone');
     const heldStore = memoryKeyValue();
     open('/my-deliveries', [changed(first, 10, 'goods')], { heldStore });
-    await waitFor(async () => expect(marks((await cards())[0])).toEqual(['Vừa đổi']));
+    await waitFor(async () =>
+      expect(marks((await cards())[0])).toEqual([words.myDeliveries.changedMark]),
+    );
 
     await user.click((await cards())[0]);
 
     await goodsHead();
-    await waitFor(() => expect(marks()).toEqual(['Vừa đổi']));
+    await waitFor(() => expect(marks()).toEqual([words.myDeliveries.changedMark]));
     expect((await goodsHead()).parentElement!.querySelector('[data-mark="changed"]')).toBeTruthy();
     await user.click(await back());
     await cards();
     await waitFor(() => expect(marks()).toEqual([]));
 
     open('/my-deliveries', [changed(first, 20, 'day')], { heldStore });
-    await waitFor(async () => expect(marks((await cards())[0])).toEqual(['Vừa đổi']));
+    await waitFor(async () =>
+      expect(marks((await cards())[0])).toEqual([words.myDeliveries.changedMark]),
+    );
     await user.click((await cards())[0]);
     await goodsHead();
-    await waitFor(() => expect(marks()).toEqual(['Vừa đổi']));
+    await waitFor(() => expect(marks()).toEqual([words.myDeliveries.changedMark]));
     expect(dayLine().parentElement!.querySelector('[data-mark="changed"]')).toBeTruthy();
     expect((await goodsHead()).parentElement!.querySelector('[data-mark="changed"]')).toBeNull();
   });
@@ -87,18 +91,27 @@ describe('the mark of a note changed since its driver last opened it', () => {
   it('is on the home’s big card and its row', async () => {
     atWidth('phone');
     open('/', [changed(first, 10, 'day'), changed(second, 10, 'goods')]);
-    await waitFor(() => expect(marks()).toEqual(['Vừa đổi', 'Vừa đổi']));
+    await waitFor(() =>
+      expect(marks()).toEqual([words.myDeliveries.changedMark, words.myDeliveries.changedMark]),
+    );
   });
 
   it('is in the quick view until it is closed, which is a seeing too', async () => {
     atWidth('rows');
     open('/my-deliveries', [changed(first, 10, 'day', 'goods')]);
-    await waitFor(async () => expect(marks((await cards())[0])).toEqual(['Vừa đổi']));
+    await waitFor(async () =>
+      expect(marks((await cards())[0])).toEqual([words.myDeliveries.changedMark]),
+    );
 
     await user.click((await cards())[0]);
 
     const sheet = await screen.findByRole('dialog');
-    await waitFor(() => expect(marks(sheet)).toEqual(['Vừa đổi', 'Vừa đổi']));
+    await waitFor(() =>
+      expect(marks(sheet)).toEqual([
+        words.myDeliveries.changedMark,
+        words.myDeliveries.changedMark,
+      ]),
+    );
     await user.click(within(sheet).getByRole('button', { name: words.parts.close }));
     await waitFor(() => expect(marks()).toEqual([]));
   });
@@ -106,9 +119,11 @@ describe('the mark of a note changed since its driver last opened it', () => {
   it('is cleared for the visit where the device keeps no store', async () => {
     atWidth('phone');
     open('/my-deliveries', [changed(first, 10, 'goods')], { heldStore: null });
-    await waitFor(async () => expect(marks((await cards())[0])).toEqual(['Vừa đổi']));
+    await waitFor(async () =>
+      expect(marks((await cards())[0])).toEqual([words.myDeliveries.changedMark]),
+    );
     await user.click((await cards())[0]);
-    await waitFor(() => expect(marks()).toEqual(['Vừa đổi']));
+    await waitFor(() => expect(marks()).toEqual([words.myDeliveries.changedMark]));
     await user.click(await back());
     await cards();
     await waitFor(() => expect(marks()).toEqual([]));
@@ -120,19 +135,25 @@ describe('the mark of a note changed since its driver last opened it', () => {
     open('/my-deliveries', [changed(first, 10, 'goods')], {
       heldStore: { get: refuse, set: refuse, del: refuse, keys: refuse },
     });
-    await waitFor(async () => expect(marks((await cards())[0])).toEqual(['Vừa đổi']));
+    await waitFor(async () =>
+      expect(marks((await cards())[0])).toEqual([words.myDeliveries.changedMark]),
+    );
     await user.click((await cards())[0]);
     await goodsHead();
-    await waitFor(() => expect(marks()).toEqual(['Vừa đổi']));
+    await waitFor(() => expect(marks()).toEqual([words.myDeliveries.changedMark]));
     await user.click(await back());
-    await waitFor(async () => expect(marks((await cards())[0])).toEqual(['Vừa đổi']));
+    await waitFor(async () =>
+      expect(marks((await cards())[0])).toEqual([words.myDeliveries.changedMark]),
+    );
   });
 
   it('keeps nothing of what was opened on the device after a sign-out', async () => {
     const heldStore = memoryKeyValue();
     const seen = async () => (await heldStore.keys()).filter((key) => key.startsWith('seen|'));
     open('/my-deliveries', [changed(first, 10, 'goods')], { heldStore });
-    await waitFor(async () => expect(marks((await cards())[0])).toEqual(['Vừa đổi']));
+    await waitFor(async () =>
+      expect(marks((await cards())[0])).toEqual([words.myDeliveries.changedMark]),
+    );
     await user.click((await cards())[0]);
     await waitFor(async () => expect(await seen()).toHaveLength(1));
     const sheet = await screen.findByRole('dialog');

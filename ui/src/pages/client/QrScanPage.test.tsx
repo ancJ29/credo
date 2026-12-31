@@ -331,6 +331,26 @@ describe('the QR scan page', () => {
     );
   });
 
+  it('a press to sign in waits on its answer, and the last refusal does not stand over the new try', async () => {
+    openApp('/login/qr', {
+      out: true,
+      override: (spied) =>
+        spied.signInQr
+          .mockRejectedValueOnce(new ApiError(401))
+          .mockImplementation(() => new Promise(() => {})),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
+    await user.type(await screen.findByRole('textbox', { name: words.qrScan.paste }), LINK);
+    const press = screen.getByRole('button', { name: words.auth.submit });
+    await userEvent.click(press);
+    expect(await screen.findByText(words.qrSignIn.refusedText)).toBeTruthy();
+
+    await userEvent.click(press);
+
+    await waitFor(() => expect(press.getAttribute('data-loading')).toBe('true'));
+    expect(screen.queryByText(words.qrSignIn.refusedText)).toBeNull();
+  });
+
   it('a picture the browser cannot draw is no code', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null);
     scan();

@@ -278,6 +278,17 @@ describe('RecordList', () => {
     ]);
   });
 
+  it('draws the one act of a menu that cannot run as a button that is not pressed', () => {
+    list([
+      item('a', {
+        quick: [],
+        menu: [{ label: 'Print', icon: <svg />, onClick: vi.fn(), disabled: true }],
+      }),
+    ]);
+
+    expect(screen.getByRole('button', { name: 'Print' }).hasAttribute('disabled')).toBe(true);
+  });
+
   it('a main quick act is drawn filled as an icon in the table', () => {
     const main = [{ label: 'Approve', icon: <svg />, onClick: vi.fn(), main: true }];
     atWidth('wide');

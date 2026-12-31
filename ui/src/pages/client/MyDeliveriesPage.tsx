@@ -81,7 +81,7 @@ export function myDeliveriesBack(lists: PageProps['lists']) {
   return query === '' ? '/my-deliveries' : `/my-deliveries?${query}`;
 }
 
-/** The signed-in driver's own requests as tabs by where each stands (each status of the waiting stage, "Đã giao", "Không giao"), each tab with its count once every day is read. A waiting tab holds every waiting request of the driver, of any day, in groups by how soon (late, today, tomorrow, later) and is narrowed by "Lọc"; the other two the last seven days, a group a day. Each is a card to open with its number, customer, address and the total to collect, and its day in the groups that hold more than one (late, later). */
+/** The signed-in driver’s own requests as tabs by where each stands (each status of the waiting stage, the delivered and the cancelled), each tab with its count once every day is read. A waiting tab holds every waiting request of the driver, of any day, in groups by how soon (late, today, tomorrow, later) and is narrowed by "Lọc"; the other two the last seven days, a group a day. Each is a card to open with its number, customer, address and the total to collect, and its day in the groups that hold more than one (late, later). */
 export function MyDeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const collectWords = useCollectWords();
