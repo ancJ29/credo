@@ -196,7 +196,7 @@ describe.each(['phone', 'wide'] as const)('every order setting on, at the width 
     expect(await held(shop)).toBe(before + 3000);
     await pageGives(shop, id, width);
     expect(await correctItem()).toBeNull();
-  }, 30_000);
+  });
 
   it('an order by message: saved and confirmed, nothing set aside, given', async () => {
     const shop = await allOn(AT_CONFIRM);
@@ -209,7 +209,7 @@ describe.each(['phone', 'wide'] as const)('every order setting on, at the width 
     });
     expect(await held(shop)).toBe(before);
     await pageGives(shop, id, width);
-  }, 30_000);
+  });
 
   it('an order by message with stock that leaves at delivery: given, moved on, corrected and taken back', async () => {
     const shop = await allOn(AT_DELIVERY);
@@ -234,7 +234,7 @@ describe.each(['phone', 'wide'] as const)('every order setting on, at the width 
       SLOW,
     );
     expect((await theOrder(shop, id)).record.status).not.toBe('accepted');
-  }, 30_000);
+  });
 
   it('an order of products with stock that leaves at delivery: given, corrected and taken back', async () => {
     const shop = await allOn(AT_DELIVERY);
@@ -256,7 +256,7 @@ describe.each(['phone', 'wide'] as const)('every order setting on, at the width 
       SLOW,
     );
     expect((await theOrder(shop, id)).record.status).not.toBe('accepted');
-  }, 30_000);
+  });
 });
 
 it('an order by message in a company that sets stock aside at the confirm still offers “Nhập sản phẩm”', async () => {
@@ -269,7 +269,7 @@ it('an order by message in a company that sets stock aside at the confirm still 
   atWidth('wide');
   shop.draw(`/orders/${id}`);
   expect(await screen.findByRole('button', { name: words.orders.typeProducts }, SLOW)).toBeTruthy();
-}, 30_000);
+});
 
 it('sizes with the ready numbers and repack: the grid offers the numbers, and a changed pick takes the order back', async () => {
   const shop = await allOn(AT_DELIVERY);
@@ -320,7 +320,7 @@ it('sizes with the ready numbers and repack: the grid offers the numbers, and a 
   await user.click(grid.getByRole('button', { name: /^Xong/ }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByText(RETURNS)).toBeTruthy();
-}, 30_000);
+});
 
 it('late with a carrier: an order past its day says so until it is gone with a carrier', async () => {
   const shop = await allOn(AT_DELIVERY);
@@ -338,7 +338,7 @@ it('late with a carrier: an order past its day says so until it is gone with a c
   shop.draw(`/orders/${gone.id}`);
   await screen.findByRole('button', { name: words.person.moreActs }, SLOW);
   expect(screen.queryByText(LATE)).toBeNull();
-}, 30_000);
+});
 
 it('who sets off, with a carrier: the send by carrier is kept from whoever may not press “Bắt đầu giao”', async () => {
   const shop = await allOn(AT_DELIVERY);
@@ -367,7 +367,7 @@ it('who sets off, with a carrier: the send by carrier is kept from whoever may n
   const manager = await goOutside();
   expect(manager.getByRole('radio', { name: words.orders.outsideCounter })).toBeTruthy();
   expect(manager.queryByRole('radio', carrier)).toBeNull();
-}, 30_000);
+});
 
 it('a private link: its press stands on the customer’s page until turned off, the order’s form and page alike with and without', async () => {
   const shop = await allOn(AT_DELIVERY);
@@ -399,7 +399,7 @@ it('a private link: its press stands on the customer’s page until turned off, 
   const off = await seen();
   expect([on.press, off.press]).toEqual([true, false]);
   expect([off.page, off.form]).toEqual([on.page, on.form]);
-}, 30_000);
+});
 
 // ---- the settings turned off over the orders written ----------------------------------------------------
 
@@ -447,4 +447,4 @@ it('every order setting turned off again: a draft of each sort opens and saves, 
     SLOW,
   );
   expect((await theOrder(shop, confirmed.id)).record.status).toBe('accepted');
-}, 30_000);
+});

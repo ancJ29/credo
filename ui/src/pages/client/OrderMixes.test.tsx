@@ -144,7 +144,7 @@ describe.each(DEMO_KINDS)('the settings of the $key shop', ({ key, settings }) =
     expect(screen.queryAllByText(words.lists.products.noPrice)).toHaveLength(
       row.priceAsked ? 1 : 0,
     );
-  }, 30_000);
+  });
 
   it('a confirmed order’s page from 768', async () => {
     const { shop, customerId } = await ofKind(settings);
@@ -191,5 +191,5 @@ describe.each(DEMO_KINDS)('the settings of the $key shop', ({ key, settings }) =
     await waitFor(async () =>
       expect((await address(chosen)).getAttribute('aria-checked')).toBe('true'),
     );
-  }, 30_000);
+  });
 });

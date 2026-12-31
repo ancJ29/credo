@@ -1,4 +1,5 @@
-/** The limit of one of the UI's tests (`vitest.config.ts`). A test with a longer one of its own says it in its call. */
+/** The limit of one of the UI's tests (`vitest.config.ts`). A test that does not fit it is cut in two, never given a longer
+ * one (qa.md rule 6). */
 export const TEST_LIMIT = 20_000;
 
 /**

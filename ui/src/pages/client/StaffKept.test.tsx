@@ -143,7 +143,7 @@ describe('the staff copy kept in the browser', () => {
 
     await waitFor(() => expect(store.held.has(key)).toBe(false));
     expect(home.api.staffCopy).not.toHaveBeenCalled();
-  }, 30_000);
+  });
 
   it('A store that throws still opens the app of a person without the right', async () => {
     const refuse = () => Promise.reject(new Error('no storage'));
