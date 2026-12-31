@@ -34,11 +34,13 @@ import { sealedFetch } from './ridge-seal';
 import { Refused } from './root-password';
 
 const USAGE =
-  'usage: close-measure <code> (the new company to make: its code must be free; the connection in C_STORAGE_URL, INTERNAL_ACCESS_KEY, SERVICE_CODE and SERVICE_ACCESS_KEY, the app address in APP_ORIGIN)';
+  'usage: close-measure <code> <environment> (the new company to make: its code must be free; the environment’s name, whose function’s log holds the close’s time; the connection in C_STORAGE_URL, INTERNAL_ACCESS_KEY, SERVICE_CODE and SERVICE_ACCESS_KEY, the app address in APP_ORIGIN)';
 /** The run ends by itself after this long, whatever it is doing. */
 const LIMIT_MS = 15 * 60_000;
-/** The function whose REPORT line says the close's time, memory used and billed duration: ridge's. */
-const FUNCTION_LOG_GROUP = '/aws/lambda/credo-ridge-bff';
+/** The log group of an environment's function, whose REPORT line says the close's time, memory used and billed duration. */
+const functionLogGroup = (environment: string) => `/aws/lambda/credo-${environment}-bff`;
+/** An environment's name, as its stack and its function carry it. */
+const ENVIRONMENT = /^[a-z][a-z0-9-]*$/;
 const DEVICE = 'device-close-measure';
 const PRICE = 50_000;
 
@@ -161,8 +163,8 @@ async function heldBesides(storage: CStorageClient, tenantId: string) {
 }
 
 /**
- * `pnpm close-measure <code>`: one close of a driver's day timed on ridge's function, a company with 90 days of
- * orders at 200 a day. Through a tunnel to ridge's store (the connection in the environment, as `ridge` has it),
+ * `pnpm close-measure <code> <environment>`: one close of a driver's day timed on that environment's function, a company with 90 days of
+ * orders at 200 a day. Through a tunnel to the environment's store (the connection in the process's environment),
  * it makes the company `<code>` (refused where the code is taken, so every record in it is its own, and again
  * where it holds any record besides the two making it writes), writes each day's list of orders whole in one
  * call, a line a day, and today's list of one driver's 200 delivered notes, whose orders span the days. Then it
@@ -171,8 +173,7 @@ async function heldBesides(storage: CStorageClient, tenantId: string) {
  * ends by itself after 15 minutes.
  *
  * Exit 0 the close answered, 1 it was refused or a part failed or the run was stopped, 2 an argument or a
- * code that is taken. Never run against anything but the tunnel of ridge; the one-off that opens it is
- * `one-off/<stamp>-close-measure.sh`.
+ * code that is taken. Never run against anything but a tunnel to the environment named.
  */
 export async function runCloseMeasure(
   argv: string[],
@@ -192,9 +193,14 @@ export async function runCloseMeasure(
 ): Promise<number> {
   let doing = 'reading the arguments';
   try {
-    const [asked, ...extra] = argv;
+    const [asked, environment = '', ...extra] = argv;
     const code = normaliseClientCode(asked ?? '');
-    if (extra.length > 0 || !clientCodeSchema.safeParse(code).success) throw new Refused(USAGE);
+    if (
+      extra.length > 0 ||
+      !ENVIRONMENT.test(environment) ||
+      !clientCodeSchema.safeParse(code).success
+    )
+      throw new Refused(USAGE);
     const storageEnv = readStorageEnv(env);
     const origin = readAppOrigin(env);
     const storage =
@@ -266,7 +272,7 @@ export async function runCloseMeasure(
     );
     io.out(`the company is ${code}; delete it in the console when the run is read`);
     io.out(
-      `the function's REPORT lines since the press: aws logs filter-log-events --log-group-name ${FUNCTION_LOG_GROUP} --start-time ${pressed - 1000} --filter-pattern REPORT --query 'events[].message' --output text`,
+      `the function's REPORT lines since the press: aws logs filter-log-events --log-group-name ${functionLogGroup(environment)} --start-time ${pressed - 1000} --filter-pattern REPORT --query 'events[].message' --output text`,
     );
     if (reply === null || reply.status >= 300) {
       io.err(`the close was not accepted: ${reply === null ? 'no answer' : reply.text}`);
