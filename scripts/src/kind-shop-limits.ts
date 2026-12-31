@@ -5,7 +5,9 @@ import {
   ADDRESS_MAX,
   type ActivityClient,
   CANCEL_REASON_MAX,
+  type CopyName,
   copyRoute,
+  dayCopy,
   type CStorageClient,
   type CustomField,
   DEFAULT_LINE,
@@ -33,6 +35,7 @@ import {
   type StoredCustomers,
   type StoredProducts,
   vietnamDay,
+  type StoredOrders,
 } from '@credo/shared';
 import { companyCalls, ownSteps, pictures } from './days-make';
 import { type PhotoSink, sendPicture } from './running/photo-store';
@@ -170,7 +173,7 @@ export async function makeLimits({
       const added = fields.filter((field) => !held.some((one) => one.key === field.key));
       await call('PUT', route, root, { setup: { customFields: [...held, ...added] }, version });
     }
-    const copy = async <T>(name: 'staff' | 'customers' | 'products' | 'list-fields') =>
+    const copy = async <T>(name: CopyName) =>
       (await call<{ data: T }>('GET', copyRoute(name), root)).data;
 
     const { record: held } = (await copy<StoredCustomers>('customers')).records[0] ?? {
@@ -303,13 +306,13 @@ export async function makeLimits({
         kept.push(await sendPicture(photos, picture, Date.now(), address, note.point));
       }
       await call('POST', deliveryRoutes.deliver(note.id), driving, { version: v, photos: kept });
-      const failed = await call<SavedDelivery>(
-        'POST',
-        deliveryRoutes.fail(stopped.note.id),
-        driving,
-        { version: stopped.note.v, reason: filledTo(WORDS.notDelivered, CANCEL_REASON_MAX) },
-      );
-      version = failed.order!.v;
+      await call('POST', deliveryRoutes.fail(stopped.note.id), driving, {
+        version: stopped.note.v,
+        reason: filledTo(WORDS.notDelivered, CANCEL_REASON_MAX),
+      });
+      // a driver is answered no order: its version is read as the office reads it
+      const { records } = await copy<StoredOrders>(dayCopy('orders', today));
+      version = records.find(({ record }) => record.id === stopped.id)!.v;
     }
     await call('POST', orderRoutes.cancel(stopped.id), root, {
       version,
