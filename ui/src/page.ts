@@ -26,7 +26,7 @@ export type Maps = {
     at: Point,
     zoom: number,
     moved: (at: Point, zoom: number) => void,
-  ) => Promise<{ stop: () => void }>;
+  ) => Promise<{ stop: () => void; move: (to: Point, zoom: number) => void }>;
 };
 
 /** What the paper says of the shop, as the settings and the branding hold it, and the language the paper is written in: the company's default one, since the customer reads it. */

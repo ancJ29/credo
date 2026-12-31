@@ -67,6 +67,24 @@ describe('the order form state', () => {
     expect(buyerOf(customer).pin).toEqual({ lat: 10.5, lng: 106.5, address: '9 Lê Lợi' });
   });
 
+  it('sends the buyer’s point over another address only where the company pins', () => {
+    const pin = { lat: 10.5, lng: 106.5, address: '9 Lê Lợi' };
+    const typed = {
+      ...boxes,
+      walkInOn: true,
+      buyer: { name: 'An', phone: '', address: 'Chợ cũ', mapUrl: '', pin },
+    };
+    const context = { doc: null, madeDay: '2026-12-20', copyFrom: undefined, urgent: false };
+    const sent = (pins: boolean) =>
+      saveOf(typed, typed.lines, { ...context, repriced: false, pins }).request;
+    expect(sent(true)).toMatchObject({
+      walkIn: { address: 'Chợ cũ', lat: 10.5, lng: 106.5 },
+    });
+    expect(sent(false)).toEqual(
+      expect.objectContaining({ walkIn: { name: 'An', address: 'Chợ cũ' } }),
+    );
+  });
+
   it('counts the delivery’s first day from the day made where the order’s day is emptied', () => {
     const made = '2026-12-20';
     expect(dayRange('orders.deliverDateRange', made, '', 'vi')).toEqual(

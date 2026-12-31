@@ -68,7 +68,7 @@ import { AddRecordDialog } from './AddRecordDialog';
 import { OrderFormMore } from './OrderFormMore';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { PinPlace } from './PinPlace';
-import { pinOn } from '../pin';
+import { pinAlone, pinOn } from '../pin';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
@@ -316,7 +316,8 @@ function FormFields({
     buyer.name.trim() !== '' &&
     (buyer.phone === '' || phoneIsValid(buyer.phone)) &&
     mapUrlTyped(buyer.mapUrl) &&
-    !urlAlone;
+    !urlAlone &&
+    !(pinOn(page) && pinAlone(buyer.address, buyer.pin));
   const orderedReady = orderableOn(madeDay, orderedOn);
   const deliverReady = deliverOn === '' || plannableOn(madeDay, orderedOn || madeDay, deliverOn);
   // a moved price is a change a save makes, though nothing was typed
@@ -352,6 +353,7 @@ function FormFields({
       copyFrom: start.from?.id,
       urgent: !existing && urgent,
       repriced,
+      pins: pinOn(page) !== undefined,
     });
     onSave(request, changed, confirmNow);
   };
@@ -413,6 +415,9 @@ function FormFields({
             address={buyer.address}
             pin={buyer.pin}
             onPin={(pin) => setBuyer({ ...buyer, pin })}
+            onAddress={(address) => setBuyer((was) => ({ ...was, address }))}
+            saved={buyerOf(doc?.record.customer).pin}
+            tried
           />
           <MapBox
             value={buyer.mapUrl}

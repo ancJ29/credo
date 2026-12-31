@@ -1,10 +1,11 @@
 /**
- * The place of a delivery's photo in words: the phone's own call to OpenStreetMap's public reverse lookup (Nominatim).
+ * A point in words, for a delivery's photo and for the address written beside a place chosen on the map: the phone's own call to OpenStreetMap's public reverse lookup (Nominatim).
  * Its usage policy is read at https://operations.osmfoundation.org/policies/nominatim/ and met here: the page's origin
  * identifies the application (a browser cannot set its User-Agent, and the call sets no referrer policy of its own),
  * at most one call a second and one at a time and an answer kept and never asked for again at the same door (both by
  * `lookups.ts`, the queue this shares with an address's lookup), the credit
- * "© OpenStreetMap" drawn on the photo, one reverse lookup a shot and never a bulk or a grid. The address is this one
+ * "© OpenStreetMap" drawn on the photo and on the map the point was chosen on, one reverse lookup a shot, one at the
+ * press that takes a place beside an empty address box, and never a bulk or a grid. The address is this one
  * constant, so a switch to another service, which the service may ask for, is this line and a release.
  */
 import { MAX_PLACE_WORDS } from '@credo/shared';

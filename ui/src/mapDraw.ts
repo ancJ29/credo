@@ -45,6 +45,9 @@ export const draw: Maps['draw'] = (box, at, zoom, moved) =>
     }, STYLE_MS);
     void map.once('style.load', () => {
       clearTimeout(late);
-      resolve({ stop: () => void map.remove() });
+      resolve({
+        stop: () => void map.remove(),
+        move: ({ lat, lng }, level) => void map.jumpTo({ center: [lng, lat], zoom: level }),
+      });
     });
   });

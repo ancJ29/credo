@@ -2,7 +2,7 @@
    foot's presses, one height from a tablet up. */
 .frame {
   position: relative;
-  height: calc(100dvh - 21rem);
+  height: calc(100dvh - 24.5rem);
   min-height: 16rem;
 }
 

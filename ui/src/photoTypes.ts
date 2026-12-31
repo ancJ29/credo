@@ -27,7 +27,10 @@ export type PlaceReader = () => Promise<PlaceReading>;
 
 /** The place of a fix in words (a street, a ward, a city) in a language, or none where a lookup gave nothing; the page's
  * lookup never fails. */
-export type PlaceWords = (place: PhotoPlace, language: Language) => Promise<string | null>;
+export type PlaceWords = (
+  place: Pick<PhotoPlace, 'lat' | 'lng'>,
+  language: Language,
+) => Promise<string | null>;
 
 /** What is written on a delivery's photo, line by line: the note and the driver, the place, the date and time by the
  * phone's clock, and the credit where the place's words came from OpenStreetMap. */

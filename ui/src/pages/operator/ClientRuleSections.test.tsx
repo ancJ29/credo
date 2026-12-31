@@ -139,36 +139,44 @@ describe('a client’s rules of delivery notes, saved by the operator in its roo
   );
 
   it(
-    'holds a shop’s address that has no pin, and takes the place off once the address is emptied',
+    'keeps the shop’s pin over a changed address, holds an emptied one beside it, and takes the place off once both are gone',
     SLOW,
     async () => {
       const { api } = open('delivery', SHOP);
       await user.type(await address(), ' B');
+      expect(screen.getByText(words.pin.moved)).toBeTruthy();
 
-      await user.click(save());
-
-      expect(await screen.findByText(words.shop.needsPin)).toBeTruthy();
-      expect(api.setClientSettings).not.toHaveBeenCalled();
-      await user.click(undo());
-      expect((await address()).value).toBe(SHOP.address);
-
-      // the same place typed another way keeps its pin
-      await user.clear(await address());
-      await user.type(await address(), '12 LÊ LỢI');
       await user.click(save());
 
       await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledTimes(1));
       expect(api.setClientSettings.mock.calls[0][1].config.shopPlace).toEqual({
         ...SHOP,
-        address: '12 LÊ LỢI',
+        address: `${SHOP.address} B`,
       });
       await user.clear(await address());
+      await user.click(save());
+
+      expect(await screen.findByText(words.pin.needsAddress)).toBeTruthy();
+      expect(api.setClientSettings).toHaveBeenCalledTimes(1);
+      await user.click(screen.getByRole('button', { name: words.pin.change }));
+      await user.click(await screen.findByRole('button', { name: words.pin.remove }));
       await user.click(save());
 
       await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledTimes(2));
       expect(api.setClientSettings.mock.calls[1][1].config).not.toHaveProperty('shopPlace');
     },
   );
+
+  it('holds a shop’s address typed with no pin', SLOW, async () => {
+    const { api } = open('delivery');
+    await user.type(await address(), 'B');
+    await user.click(save());
+
+    expect(await screen.findByText(words.shop.needsPin)).toBeTruthy();
+    expect(api.setClientSettings).not.toHaveBeenCalled();
+    await user.click(undo());
+    expect((await address()).value).toBe('');
+  });
 
   it(
     'puts every section back when undone, and says a save over newer settings until reloaded',
@@ -178,7 +186,7 @@ describe('a client’s rules of delivery notes, saved by the operator in its roo
       const change = async () => {
         await user.click(await speak());
         await user.click(await driver());
-        await user.clear(await address());
+        await user.type(await address(), ' B');
       };
       const was = [(await speak()).checked, (await driver()).checked, SHOP.address];
       const drawn = async () => [

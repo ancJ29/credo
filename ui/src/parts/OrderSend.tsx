@@ -8,7 +8,6 @@ import {
   type OrderCustomer,
   type OrderLine,
   type Pin,
-  pinnedAt,
   pointOf,
   samePlace,
   SEND_AHEAD_DAYS,
@@ -47,7 +46,7 @@ import { DayPick } from './DayPick';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { ownMapOf } from './OrderParts';
 import { PinPlace } from './PinPlace';
-import { type PinOn, pinOn } from '../pin';
+import { pinAlone, type PinOn, pinOn } from '../pin';
 import classes from './OrderParts.module.css';
 import { RecordPicker } from './RecordPicker';
 import { useListFields } from '../listFields';
@@ -301,7 +300,8 @@ export function useSendBoxes(
   const typedOk =
     (typedPlace === '' ? options.length === 0 && !lost : typedPlace.length <= ADDRESS_MAX) &&
     mapUrlTyped(choice.placeMap) &&
-    !linkAlone(typedPlace, choice.placeMap);
+    !linkAlone(typedPlace, choice.placeMap) &&
+    !pinAlone(typedPlace, choice.placePin);
   const chosen = options.find((one) => one.key === key && key.startsWith('p'));
   const place =
     key === 'other'
@@ -310,7 +310,7 @@ export function useSendBoxes(
         : {
             address: typedPlace,
             ...(choice.placeMap.trim() ? { mapUrl: choice.placeMap.trim() } : {}),
-            ...pinnedAt(choice.placePin, typedPlace),
+            ...(choice.placePin && pointOf(choice.placePin)),
           }
       : chosen
         ? {
@@ -422,6 +422,8 @@ function PlaceBoxes({ places }: { places: Places }) {
         address={places.text}
         pin={places.pin}
         onPin={(next) => places.onPin?.(next)}
+        onAddress={places.onText}
+        tried
         onWindow={places.onPinWindow}
       />
       <MapBox
