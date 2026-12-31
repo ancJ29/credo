@@ -808,6 +808,7 @@ export const en = {
     deliverTomorrow: 'A new order starts with delivery set to tomorrow',
     orderByMessage: 'An order may be created without typing its products',
     orderByMessageStock: 'An order with no products takes nothing out of stock.',
+    speakMessage: 'What the customer sent can be spoken on a phone',
   },
   photoPlace: {
     setting: 'Location from delivery photos',
@@ -2013,6 +2014,7 @@ export const en = {
     address: 'Address: {{address}}',
     details: 'Order details',
     chooseCustomer: 'Name or phone number',
+    recent: 'Recent',
     lines: 'Products',
     product: 'Product',
     chooseProduct: 'Product name',

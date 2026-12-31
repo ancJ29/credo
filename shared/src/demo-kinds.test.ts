@@ -587,6 +587,7 @@ describe('the kinds of company a seed fills', () => {
         orderMemos: true,
         deliverTomorrow: true,
         orderByMessage: true,
+        speakMessage: true,
         changedMark: true,
         placeFromPhoto: true,
         deliverySlip: { on: true, phone: '0907500001' },
@@ -599,6 +600,7 @@ describe('the kinds of company a seed fills', () => {
         'orderMemos',
         'deliverTomorrow',
         'orderByMessage',
+        'speakMessage',
         'changedMark',
         'placeFromPhoto',
       ] as const) {

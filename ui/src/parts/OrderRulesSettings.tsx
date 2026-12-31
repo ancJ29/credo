@@ -6,6 +6,7 @@ import {
   keepsMemos,
   keepsUsualPlaces,
   ordersByMessage,
+  speaksMessage,
   owesLate,
   placesFromPhoto,
   repacksOnCorrect,
@@ -33,6 +34,7 @@ const READ = {
   orderMemos: keepsMemos,
   deliverTomorrow: deliversTomorrow,
   orderByMessage: ordersByMessage,
+  speakMessage: speaksMessage,
   changeDriver: changesDriver,
   changedMark: marksChanged,
   placeFromPhoto: placesFromPhoto,
@@ -61,6 +63,13 @@ export const ORDER_RULES: Section = {
   ],
 };
 
+/** Settings > Orders' microphone on the box of what the customer sent, only where orders take a message. */
+export const SPEAK_RULES: Section = {
+  title: 'speakSetting.title',
+  rules: [{ key: 'speakMessage', label: 'orderRules.speakMessage' }],
+  needs: ordersByMessage,
+};
+
 /** Settings > Delivery notes' change of driver. */
 export const DRIVER_RULES: Section = {
   title: 'driverChange.setting',
@@ -86,6 +95,7 @@ const ticksOf = (config: TenantConfig, rules: Section['rules']): Ticks =>
 /** The line under a rule's tick, by the company's settings, where a person would not know what the tick does not do. */
 const UNDER: Partial<Record<Rule, (config: TenantConfig) => ParseKeys | undefined>> = {
   orderByMessage: (config) => (stockOn(config) ? 'orderRules.orderByMessageStock' : undefined),
+  speakMessage: () => 'speakSetting.hint',
 };
 
 type FormProps = Section & {

@@ -805,6 +805,7 @@ export const vi: Dictionary = {
     deliverTomorrow: 'Đơn mới chọn sẵn ngày giao là ngày mai',
     orderByMessage: 'Cho phép tạo đơn không cần nhập sản phẩm',
     orderByMessageStock: 'Đơn không nhập sản phẩm thì không trừ tồn kho.',
+    speakMessage: 'Có thể nói nội dung khách đặt trên điện thoại',
   },
   photoPlace: {
     setting: 'Vị trí từ ảnh giao hàng',
@@ -1999,6 +2000,7 @@ export const vi: Dictionary = {
     address: 'Địa chỉ: {{address}}',
     details: 'Chi tiết đơn hàng',
     chooseCustomer: 'Tên hoặc số điện thoại',
+    recent: 'Gần đây',
     lines: 'Sản phẩm',
     product: 'Sản phẩm',
     chooseProduct: 'Tên sản phẩm',

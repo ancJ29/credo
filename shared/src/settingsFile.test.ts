@@ -233,6 +233,7 @@ describe('the settings file', () => {
     'orderMemos',
     'deliverTomorrow',
     'orderByMessage',
+    'speakMessage',
     'changedMark',
     'placeFromPhoto',
   ] as const)(

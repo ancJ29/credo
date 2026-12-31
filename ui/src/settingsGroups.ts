@@ -67,6 +67,7 @@ export const FIELD_WORDS = {
   orderMemos: 'orderRules.orderMemos',
   deliverTomorrow: 'orderRules.deliverTomorrow',
   orderByMessage: 'orderRules.orderByMessage',
+  speakMessage: 'orderRules.speakMessage',
   changedMark: 'changedMark.setting',
   deliverySlip: 'slip.setting',
   customerTracking: 'track.setting',

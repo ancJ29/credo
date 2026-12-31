@@ -25,6 +25,7 @@ import {
   ORDER_RULES,
   OrderRulesSettings,
   PLACE_RULES,
+  SPEAK_RULES,
 } from '../../parts/OrderRulesSettings';
 import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { QuantityPicksSettings } from '../../parts/QuantityPicksSettings';
@@ -124,6 +125,7 @@ function ClientDocumentSetupForm({
   const readSettings = () => api.getClientSettings(client.code);
   const queries = useQueryClient();
   const photoPlaceKey = ['client-photo-place', client.code];
+  const speakMessageKey = ['client-speak-message', client.code];
   /** What every section saved with the client's settings is wired to. */
   const settings = { read: readSettings, save: clientCalls(api, client.code).save, onSignedOut };
 
@@ -198,8 +200,13 @@ function ClientDocumentSetupForm({
           <OrderRulesSettings
             {...ORDER_RULES}
             readKey={['client-order-rules', client.code]}
+            // the message's microphone is drawn only where orders take a message: its section reads again
+            onSaved={() => queries.invalidateQueries({ queryKey: speakMessageKey })}
             {...settings}
           />
+        )}
+        {kind === 'orders' && (
+          <OrderRulesSettings {...SPEAK_RULES} readKey={speakMessageKey} {...settings} />
         )}
         {kind === 'orders' && (
           <TrackingSettings readKey={['client-tracking', client.code]} {...settings} />

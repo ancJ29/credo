@@ -220,6 +220,7 @@ describe('seed: the settings area', () => {
     ['orderMemos', 'memos on orders'],
     ['deliverTomorrow', 'new orders set to deliver tomorrow'],
     ['orderByMessage', 'orders with no products'],
+    ['speakMessage', 'speaking what the customer sent'],
     ['changedMark', 'the mark on a changed note for its driver'],
     ['placeFromPhoto', 'a place from a delivery photo'],
   ] as const)(

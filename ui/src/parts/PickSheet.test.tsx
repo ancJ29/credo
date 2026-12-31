@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -66,5 +66,81 @@ describe('the sheet of a phone’s pick box', () => {
     const dialog = await sheet({ foot });
     expect(foot).toHaveBeenCalled();
     expect(within(dialog).queryByRole('button', { name: words.parts.done })).toBeNull();
+  });
+});
+
+describe('the sheet with rows that stand first', () => {
+  const names = (dialog: HTMLElement) =>
+    within(dialog)
+      .getAllByRole('radio')
+      .map((row) => row.textContent);
+  const group = (dialog: HTMLElement, name: string) =>
+    within(dialog).queryByRole('radiogroup', { name });
+  const more = (dialog: HTMLElement, count: number) =>
+    within(dialog).queryByRole('button', { name: `Xem thêm ${count}` });
+
+  it.each([
+    ['the setting left out', {}],
+    ['none to stand first', { recent: () => [] }],
+    ['only values no row has', { recent: () => ['gone'] }],
+  ])('with %s is the list as before: its rows in order, then "Xem thêm"', async (_, props) => {
+    const dialog = await sheet({ rows: rows(60), ...props });
+    const list = within(dialog).getByRole('radiogroup', { name: 'Nơi' });
+    const body = list.parentElement!;
+    expect([...body.children]).toEqual([list, more(dialog, 10)!.parentElement]);
+    expect(names(dialog)).toEqual(rows(50).map(({ label }) => label));
+    expect(within(dialog).queryByText(words.orders.recent)).toBeNull();
+  });
+
+  it('draws them first under "Gần đây", and the others under them at "Xem thêm", 50 at a time', async () => {
+    const dialog = await sheet({ rows: rows(120), recent: () => ['70', 'gone', '2'] });
+    expect(names(dialog)).toEqual(['Kho 71', 'Kho 3']);
+    expect(within(dialog).getByText(words.orders.recent)).toBeTruthy();
+    await user.click(more(dialog, 50)!);
+    expect(names(dialog).slice(0, 5)).toEqual(['Kho 71', 'Kho 3', 'Kho 1', 'Kho 2', 'Kho 4']);
+    expect(names(dialog)).toHaveLength(52);
+    await user.click(more(dialog, 50)!);
+    await user.click(more(dialog, 18)!);
+    expect(names(dialog)).toHaveLength(120);
+    expect(new Set(names(dialog)).size).toBe(120);
+  });
+
+  it('keeps a chosen row that is none of them above them, in view and with the focus', async () => {
+    const dialog = await sheet({ rows: rows(20), chosen: '9', recent: () => ['1'] });
+    expect(names(dialog)).toEqual(['Kho 10', 'Kho 2']);
+    const chosen = within(dialog).getByRole('radio', { name: 'Kho 10' });
+    await waitFor(() => expect(document.activeElement).toBe(chosen));
+    await user.click(more(dialog, 18)!);
+    expect(names(dialog)).toHaveLength(20);
+  });
+
+  it('draws a chosen row that is one of them in its place alone', async () => {
+    const dialog = await sheet({ rows: rows(20), chosen: '1', recent: () => ['0', '1'] });
+    expect(names(dialog)).toEqual(['Kho 1', 'Kho 2']);
+    expect(group(dialog, 'Nơi')).toBeNull();
+  });
+
+  it('finds every row from the first letter, and comes back to them as the search is emptied', async () => {
+    const dialog = await sheet({ rows: rows(20), recent: () => ['1'] });
+    const search = within(dialog).getByRole('searchbox', { name: words.parts.search });
+    expect(document.activeElement).not.toBe(search);
+    await user.type(search, 'k');
+    expect(names(dialog)).toHaveLength(20);
+    expect(group(dialog, words.orders.recent)).toBeNull();
+    await user.clear(search);
+    expect(names(dialog)).toEqual(['Kho 2']);
+  });
+
+  it('is the whole list where it is of 8 or fewer', async () => {
+    const dialog = await sheet({ rows: rows(8), recent: () => ['5'] });
+    expect(names(dialog)).toHaveLength(8);
+    expect(group(dialog, words.orders.recent)).toBeNull();
+  });
+
+  it('asks which stand first once, as it opens', async () => {
+    const recent = vi.fn(() => ['1']);
+    const dialog = await sheet({ rows: rows(20), recent });
+    await user.click(more(dialog, 19)!);
+    expect(recent).toHaveBeenCalledOnce();
   });
 });
