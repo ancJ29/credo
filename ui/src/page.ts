@@ -83,6 +83,9 @@ export type PageProps = {
   deliverTomorrow?: boolean;
   /** Which changes of their notes this person has opened on this device, where the company marks a changed note for its driver (`marksChanged` of the settings); none while off, or where the page is shown without the app (no mark). */
   seen?: SeenChangeStore | undefined;
+  /** Which cancelled notes this person has opened on this device, for a driver who takes the goods first (the line's
+   * `left.first`); none where the page is shown without the app (nothing is told). */
+  told?: SeenChangeStore | undefined;
   /** Whether customers may follow their orders by a private link (`trackingOn` of the settings); none as off. */
   tracks?: boolean;
   /** Whether an order may be written with no products (`ordersByMessage` of the settings); none as off. */

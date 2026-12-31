@@ -2313,6 +2313,7 @@ export const vi: Dictionary = {
       ask: 'Câu hỏi ở bước này',
       parted: 'Tên khi mới giao một phần',
       records: 'Ghi nhận lúc hàng rời cửa hàng',
+      first: 'Lấy hàng rồi mới báo giao',
       leftOff:
         'Bước “{{name}}” sẽ không còn. Phiếu đang ở bước đó sẽ hiện là bước đứng trước, đơn trở về bước đã có trước khi giao.',
       leftOffNote: 'Bước “{{name}}” sẽ không còn. Phiếu đang ở bước đó sẽ hiện là bước đứng trước.',
@@ -2464,6 +2465,13 @@ export const vi: Dictionary = {
     unsentText: 'Kiểm tra mạng rồi bấm Gửi lại.',
     toList: 'Về danh sách',
     takePhoto: 'Chụp ảnh',
+    takeNotes: '{{act}} · {{count}} phiếu',
+    noteCancelled: 'Phiếu {{number}} đã hủy',
+    noteMoved: '{{number}} đã thay đổi. Xem lại rồi bấm lại.',
+    noteGone: '{{number}}: phiếu đã hủy.',
+    notesUnsent: 'Chưa ghi được {{count}} phiếu. Kiểm tra mạng rồi bấm lại.',
+    finish: 'Xong, {{act}}',
+    tick: 'Chọn phiếu {{number}}',
   },
   camera: {
     title: 'Máy ảnh',

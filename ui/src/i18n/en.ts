@@ -2331,6 +2331,7 @@ export const en = {
       ask: 'The question at this step',
       parted: 'Name while delivered in part',
       records: 'Record when the goods leave the shop',
+      first: 'The goods are taken before a delivery is reported',
       leftOff:
         'The step “{{name}}” goes. Notes standing at it will read as the step before, and orders as the step they had before the give.',
       leftOffNote: 'The step “{{name}}” goes. Notes standing at it will read as the step before.',
@@ -2484,6 +2485,13 @@ export const en = {
     unsentText: 'Check the network, then press Send again.',
     toList: 'Back to the list',
     takePhoto: 'Take a photo',
+    takeNotes: '{{act}} · {{count}} notes',
+    noteCancelled: 'Note {{number}} cancelled',
+    noteMoved: '{{number}} has changed. Look again, then press again.',
+    noteGone: '{{number}}: cancelled.',
+    notesUnsent: '{{count}} notes not recorded. Check the network, then press again.',
+    finish: 'Done, {{act}}',
+    tick: 'Choose note {{number}}',
   },
   camera: {
     title: 'Camera',

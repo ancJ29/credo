@@ -38,6 +38,9 @@ function BarPresses() {
       <BarPress tone="danger" stepColour="warning" icon={<IconCircleX size={ICON_SIZES.bar} />}>
         {t('myDeliveries.failMain')}
       </BarPress>
+      <BarPress tone="outline" auto>
+        {t('myDeliveries.fail')}
+      </BarPress>
     </>
   );
 }

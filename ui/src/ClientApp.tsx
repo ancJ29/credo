@@ -584,6 +584,7 @@ function ClientAppBody({
     speaksMessage: speaksMessage(config),
     tracks: trackingOn(config),
     seen: marksChanged(config) ? seenBy(who) : undefined,
+    told: seenBy(who),
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.
     ...(config.prices === undefined && pricesShown && can(who, 'settings.canEdit')
       ? { choosePrices: (on: boolean) => choosePrices(who, on) }

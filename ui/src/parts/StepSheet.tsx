@@ -22,6 +22,8 @@ export type StepDraft = {
   orderName?: { value: Words; hint: Words };
   /** Whether the shop records that the goods left, on the two sheets that ask it. */
   records?: boolean;
+  /** Whether the driver takes the goods before reporting, at the step "the goods left". */
+  first?: boolean;
   /** How an order's step is gone by, under "Cách đi": a side step (none for "confirmed", which is never one),
    * the one step orders are given from, where what is not delivered goes back, and the question its presses answer. */
   ways?: { aside?: boolean; giveFrom: boolean; rest: boolean; ask: Words };
@@ -89,6 +91,7 @@ export function StepSheet({
   const [colour, setColour] = useState(draft.colour);
   const [orderName, setOrderName] = useState(draft.orderName?.value);
   const [records, setRecords] = useState(draft.records);
+  const [first, setFirst] = useState(draft.first);
   const [ways, setWays] = useState(draft.ways);
   const [parted, setParted] = useState(draft.parted);
   const [removing, setRemoving] = useState(false);
@@ -129,6 +132,7 @@ export function StepSheet({
         ? {}
         : { orderWord: blank(orderName) ? null : filled(orderName) }),
       ...(records === undefined || records === draft.records ? {} : { records }),
+      ...(first === undefined || first === draft.first ? {} : { first }),
       ...(parted === undefined || parted === draft.parted
         ? {}
         : { parted: blank(parted) ? null : filled(parted) }),
@@ -230,6 +234,14 @@ export function StepSheet({
               checked={records}
               onChange={setRecords}
             />
+            {/* said of the step: gone with it */}
+            {first !== undefined && records && (
+              <Checkbox
+                label={t('flow.sheet.first')}
+                checked={first}
+                onChange={({ currentTarget }) => setFirst(currentTarget.checked)}
+              />
+            )}
             {draft.records === true &&
               !records &&
               offLines.map((line) => (

@@ -2924,9 +2924,9 @@ export const ENTRIES: Entry[] = [
     name: 'BarPress',
     kind: 'Buttons',
     description:
-      "A press of a page's bottom bar: 52 high at the least, growing with the text size, corners 12, words 16 at weight 700, breaking onto a further line where the bar is too narrow for them, its icon before them. The main one wears the company's colour, the plain one the office's grey, a success and a danger the status colours' solids (a success in the colour the company gave its act, where it gave one). A link where it has an address; one as wide as its words where it is `auto`, not the rest of the bar.",
+      "A press of a page's bottom bar: 52 high at the least, growing with the text size, corners 12, words 16 at weight 700, breaking onto a further line where the bar is too narrow for them, its icon before them. The main one wears the company's colour, the plain one the office's grey, a success and a danger the status colours' solids (a success in the colour the company gave its act, where it gave one), an outline one the danger's ink in a red line, for a second act beside the filled one. A link where it has an address; one as wide as its words where it is `auto`, not the rest of the bar.",
     props:
-      "tone: 'main' | 'plain' | 'success' | 'danger' · stepColour?: FlowColour | undefined · icon: ReactNode · children: string · to?: string · onClick?: () => void · disabled?: boolean | undefined · auto?: boolean",
+      "tone: 'main' | 'plain' | 'success' | 'danger' | 'outline' · stepColour?: FlowColour | undefined · icon?: ReactNode · children: string · to?: string · onClick?: () => void · disabled?: boolean | undefined · auto?: boolean",
     useWhen: [
       'A page with no app bar holds its acts in its own bottom bar, as the driver’s delivery.',
     ],
@@ -3751,11 +3751,11 @@ export const ENTRIES: Entry[] = [
     description:
       "The foot of a page that has no bar of its own under it: the message over the acts, the one main act and the quiet one beside it. From a tablet's width it is the page's last block, one row at the end with the quiet act first and the main one last, each as wide as its words; on a phone the main act then the quiet one stand one under another at full width, pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered, and the frame is told it is drawn so that the app's bar is left out under it for as long as it is; the box being typed in is scrolled clear of it, where the focus moves into a box, the keyboard opens or its height changes, and never while the page is only read. The reading order is the seen order.",
     props:
-      "message?: ReactNode · main: ReactNode · quiet?: ReactNode · /** Pinned at every width, from a tablet's over the page's column and clear of the side menu. */ · pinned?: boolean · /** On a phone the two acts share one row, the main one taking what the other leaves. */ · oneRow?: boolean",
+      "message?: ReactNode · main: ReactNode · quiet?: ReactNode · /** Pinned at every width, from a tablet's over the page's column and clear of the side menu. */ · pinned?: boolean · /** On a phone the two acts share one row, the main one taking what the other leaves. */ · oneRow?: boolean · /** On a phone pinned over the company's bar, which stays. */ · overBar?: boolean",
     useWhen: ['A full-screen form with its own foot: the quick naming, the first setup.'],
     dontUseWhen: [
       'A form edited in place whose changes are counted: that is SaveBar’s.',
-      'A page under the phone’s menu bar: its act is its own ActionButton in the page.',
+      'A page under the phone’s menu bar whose act can stand in the page: that is ActionButton’s. A press that must stay in reach over that bar is the foot’s `overBar`.',
     ],
     instead: 'SaveBar',
     states: PageFootStates,

@@ -2714,6 +2714,11 @@ export const GUIDELINE: {
         },
         { prop: 'pinned', is: 'meaning', line: 'That it is pinned at every width.' },
         { prop: 'oneRow', is: 'meaning', line: 'That on a phone the two acts share one row.' },
+        {
+          prop: 'overBar',
+          is: 'meaning',
+          line: 'That on a phone it is pinned over the company’s bar, which stays.',
+        },
       ],
       decides: [{ what: 'The gap between its lines.', from: [{ table: 'SPACING', key: 'xs' }] }],
       fixes: [
@@ -4968,14 +4973,18 @@ export const GUIDELINE: {
         {
           prop: 'tone',
           is: 'meaning',
-          line: 'Whether the press is the page’s main act, the office’s plain one, a success or a danger.',
+          line: 'Whether the press is the page’s main act, the office’s plain one, a success, a danger, or the outlined red one beside the filled press.',
         },
         {
           prop: 'stepColour',
           is: 'meaning',
           line: 'The colour name of the status a success or a danger moves to; none keeps the tone’s own.',
         },
-        { prop: 'icon', is: 'content', line: 'The icon before the words, never its size.' },
+        {
+          prop: 'icon',
+          is: 'content',
+          line: 'The icon before the words, never its size; none draws the words alone.',
+        },
         { prop: 'children', is: 'content', line: 'The press’s words.' },
         {
           prop: 'to',
@@ -5001,7 +5010,7 @@ export const GUIDELINE: {
       states: [
         {
           name: 'Each tone',
-          line: 'Four presses: the company’s colour, the office’s grey, a status’s success and danger.',
+          line: 'Five presses: the company’s colour, the office’s grey, a status’s success and danger, the outlined red one.',
         },
         {
           name: 'A link, a disabled press and one as wide as its words',

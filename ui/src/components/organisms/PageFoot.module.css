@@ -17,6 +17,12 @@
   border-top: var(--credo-bar-line);
 }
 
+/* On a phone over the company's bar, which stays: AppShell's variable gives the bar's height. */
+.overBar {
+  bottom: calc(var(--app-shell-footer-offset, 0px) + var(--lift, 0px));
+  padding-bottom: var(--mantine-spacing-sm);
+}
+
 /* Pinned from a tablet's width: from the side menu's edge to the right. */
 .besideMenu {
   inset-inline-start: var(--app-shell-navbar-offset, 0);

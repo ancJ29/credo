@@ -2,6 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { PHONE_QUERY } from '../../design-system/tokens';
+import { FootingContext } from '../../footing';
 import { clearOf, coveredBy, PageFoot } from './PageFoot';
 
 const realMatchMedia = window.matchMedia.bind(window);
@@ -193,4 +194,24 @@ describe('the box being typed in', () => {
     expect(scroll).not.toHaveBeenCalled();
     scroll.mockRestore();
   });
+});
+
+describe('a foot over the company’s bar', () => {
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])(
+    'tells the frame a foot of its own is drawn unless it is over the bar (%s)',
+    (overBar, told) => {
+      onPhone();
+      const lend = vi.fn(() => () => undefined);
+      draw(
+        <FootingContext.Provider value={lend}>
+          <PageFoot overBar={overBar} main={<button>Save</button>} />
+        </FootingContext.Provider>,
+      );
+      expect(lend).toHaveBeenCalledTimes(told);
+      expect(screen.getByTestId('page-foot').textContent).toContain('Save');
+    },
+  );
 });

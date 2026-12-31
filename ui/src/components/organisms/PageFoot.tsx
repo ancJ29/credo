@@ -72,6 +72,7 @@ export function PageFoot({
   quiet,
   pinned = false,
   oneRow = false,
+  overBar = false,
 }: {
   message?: ReactNode;
   main: ReactNode;
@@ -80,10 +81,12 @@ export function PageFoot({
   pinned?: boolean;
   /** On a phone the two acts share one row, the main one taking what the other leaves. */
   oneRow?: boolean;
+  /** On a phone pinned over the company's bar, which stays. */
+  overBar?: boolean;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
   const covered = useCovered(phone);
-  useOwnFoot(phone);
+  useOwnFoot(phone && !overBar);
   const { ref: measure, height } = useElementSize();
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   const ref = useCallback(
@@ -119,7 +122,12 @@ export function PageFoot({
       <div aria-hidden style={{ height }} />
       <div
         ref={ref}
-        className={[classes.foot, classes.pinned, !phone && classes.besideMenu]
+        className={[
+          classes.foot,
+          classes.pinned,
+          !phone && classes.besideMenu,
+          phone && overBar && classes.overBar,
+        ]
           .filter(Boolean)
           .join(' ')}
         style={{ '--lift': `${covered}px` } as CSSProperties}

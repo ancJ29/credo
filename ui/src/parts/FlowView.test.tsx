@@ -63,7 +63,7 @@ describe('the page of a company’s line', () => {
     expect(stepOf('order', 'Chờ kiểm hàng').getByText('Xác nhận')).toBeTruthy();
     expect(stepOf('order', 'Sẵn sàng giao').getByText('Đã đóng gói xong')).toBeTruthy();
     expect(stepOf('request', 'Chờ lấy hàng').getByText('Giao')).toBeTruthy();
-    expect(stepOf('request', 'Đang giao').getByText('Bắt đầu giao')).toBeTruthy();
+    expect(stepOf('request', 'Đang giao').getByText('Đã lấy hàng')).toBeTruthy();
     // no words of the company's: credo's own
     expect(stepOf('order', 'Nháp').getByText(words.flow.button.order.reopen)).toBeTruthy();
     expect(stepOf('request', 'Đã hủy').getByText('Hủy đơn')).toBeTruthy();

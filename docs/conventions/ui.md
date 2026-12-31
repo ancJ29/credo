@@ -711,7 +711,7 @@ the words the box shows.
 - **A map of statuses** (the flow page: one card a kind, steps numbered from 1, a badge and the button each step wears) shows the
   button in the company's colour per step. A side step is drawn a step in from the path. A step's sheet holds how the step is gone by
   under a closed fold "Cách đi" (ticks: a side step, orders given from this step alone, what is not delivered comes back here; a box
-  for the question asked there), and at "Đã giao" a box for the name of an order delivered in part.
+  for the question asked there), and at "Đã giao" a box for the name of an order delivered in part. At the step "the goods left", under the switch that records it, a tick: the driver takes the goods before reporting (`left.first`), gone with the step.
 - **A new settings group** is an entry of `SHOWN_GROUPS` in `shared/src/config.ts`, a row of `ui/src/settingsGroups.ts` and a tick on
   the operator's ticks page; a new company's root sees Branding alone (`STARTING_SHOWN`).
 - **A list a company writes** (its reasons, `ReasonSettings` in `ui/src/parts/ReasonSettings.tsx`) is a box a line with its
@@ -813,6 +813,17 @@ note, a held photo's too. A row that wraps never starts its next line with the d
   exception to "a list is never bordered cards", section 4.1). **A control with nothing to narrow is not drawn:** "Lọc" only
   where the tab holds a note or a filter is set, "Chỉ gấp" only where a note is urgent or it is on (2026-12-26). A phone's filter
   is a sheet of radios. The home marks every late delivery, the rows under the big card too.
+- **Where the driver takes the goods first** (the line's `left.first`, off; 2026-12-31), what they hold and what is still at
+  the shop are never mixed. The tabs are the waiting steps' and "Đã giao"; the cancelled of the last seven days are its last
+  card, with their reasons, not in its count. At the step before the goods leave each card has a tick of its own, a finger's
+  size, beside the part that opens the note; one note waiting alone is ticked as the list is first read, never again. One
+  press, "<the step's button> · n phiếu", stands over the company's bar, which stays; the notes are written one by one, a note
+  cancelled or changed said by its number while the next goes on, and no answer stops there with the rest still ticked. A card
+  on its way ends with "Gọi khách" and "Bản đồ", outside its link. A cancelled note the driver did not end themselves stands
+  over the waiting tabs until its page is opened on that device (`ui/src/parts/TakeNotes.tsx`). On the note, nothing is
+  reported before the goods are taken: the foot is that press alone, held photos or not; then the outlined red "Không giao
+  được" beside the filled press, and over a held photo "Xong, đã giao" alone. The reasons open in the page under a head that
+  folds them again.
 - **A sorted day's stops wear their numbers** and "Đã xếp lúc"; a note with no location counts and is last. The driver moves
   none.
 - **The company's own values** of the note stand under the memo for the driver, name over value with no section's name,
@@ -947,6 +958,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
 | Orders with no products (`orderByMessage`), off (2026-12-30)                                                                                          | the box of what the customer sent, open over the products (no switch: an order with no product and a word or a photo is sent as one with none, 2026-12-31), and that content wherever the products are read; an order that holds one is read with the setting off too | `ui/src/parts/OrderMessage.tsx`                                       |
 | What the customer sent said in place of typed (`speakMessage`), off, and only where `orderByMessage` is on (2026-12-31) | the tick under Orders; on a phone a microphone at the end of the box, which opens the full screen of the driver's reason, line breaks kept and the words added to the box's own; the box still takes typing and a long-press paste; from 768, and off, no microphone | `ui/src/parts/SpokenInput.tsx`, `ui/src/parts/OrderMessageBoxes.tsx` |
+| A driver who takes the goods first (the line's `left.first`), off (2026-12-31) | the driver's ticks, press and tabs, "Gọi khách" on a card on its way, the cancelled note told, the note's foot (4.10); the tick in the step's sheet (4.6) | `shared/src/line.ts`, `ui/src/driverTabs.ts` |
 | A mark on a changed note (`changedMark`), off (2026-12-30) | the driver's "Vừa đổi" on their list and home, and on the note beside the day or the goods that changed | `ui/src/useChanged.ts` |
 | Ready quantities (`quantityPicks`), none saved                                                                                                       | the presses under the line in hand                                                                                                                                               | `ui/src/parts/QuantityBox.tsx`                                        |
 | A product's own field picked on the order (`pickedOnOrder`)                                                                                          | the grid of boxes and the line's picks, on the order, the note and the give                                                                                                      | `ui/src/parts/PickGrid.tsx`                                           |
