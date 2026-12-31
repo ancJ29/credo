@@ -20,6 +20,7 @@ import {
   NOTE_MAX,
   orderRoutes,
   type PhotoAddressReply,
+  pointOf,
   PICK_CELLS_MAX,
   type Product,
   PROOF_MAX,
@@ -257,7 +258,12 @@ export async function makeLimits({
         });
       }
       const { v, request } = order.saved();
-      return { id: order.id, v, note: request && { id: request.record.id, v: request.v } };
+      const note = request && {
+        id: request.record.id,
+        v: request.v,
+        point: pointOf(request.record.customer.extra),
+      };
+      return { id: order.id, v, note };
     };
 
     const full = {
@@ -289,12 +295,12 @@ export async function makeLimits({
       const images = await pictures();
       const kept: string[] = [];
       for (let at = 0; at < PROOF_MAX; at += 1) {
-        kept.push(
-          await sendPicture(photos, images[at % images.length], Date.now(), async (body) => {
-            const url = deliveryRoutes.photoAddress(note.id);
-            return (await call<PhotoAddressReply>('POST', url, driving, body)).url;
-          }),
-        );
+        const address = async (body: object) => {
+          const url = deliveryRoutes.photoAddress(note.id);
+          return (await call<PhotoAddressReply>('POST', url, driving, body)).url;
+        };
+        const picture = images[at % images.length];
+        kept.push(await sendPicture(photos, picture, Date.now(), address, note.point));
       }
       await call('POST', deliveryRoutes.deliver(note.id), driving, { version: v, photos: kept });
       const failed = await call<SavedDelivery>(

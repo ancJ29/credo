@@ -123,8 +123,8 @@ export async function confirmPhoto(
 }
 
 /** The names of a delivery's photo objects as its link keeps them, in order, each with who took the photo and
- * when where the link names a record of the photo (a link from before the record has none). None where no
- * address was asked for. */
+ * when, and at which point, where the link names a record of the photo (a link from before the record has none).
+ * None where no address was asked for. */
 export async function readPhotos(storage: TenantStorage, id: string) {
   const keys = recordKeys.tenant(storage.tenantId);
   const { entries } = await entriesOf(storage, id);
@@ -134,11 +134,17 @@ export async function readPhotos(storage: TenantStorage, id: string) {
   for (const { name, photo } of entries.filter((one) => !one.pending)) {
     const stored = photo ? await storage.getRecord(keys.photo(photo)) : null;
     const record = stored ? parsed(storedPhotoRecordSchema, 'a photo', stored) : null;
-    // The place is in the record and in no answer; a record with no source is a file's.
+    // Of the place only its point is answered; a record with no source is a file's.
+    const place = record?.place && { lat: record.place.lat, lng: record.place.lng };
     read.push({
       name,
       taken: record
-        ? { by: record.by.name, at: record.takenAt, source: record.source ?? ('file' as const) }
+        ? {
+            by: record.by.name,
+            at: record.takenAt,
+            source: record.source ?? ('file' as const),
+            ...(place ? { place } : {}),
+          }
         : null,
     });
   }
@@ -160,7 +166,7 @@ export type PhotoFiling = {
   /** The phone's clock; the back end's `receivedAt` where the page sent none. */
   takenAt: number | undefined;
   receivedAt: number;
-  /** How the picture was made, and where (or why not), as the page said; kept as sent, shown to no one. */
+  /** How the picture was made, and where (or why not), as the page said; kept as sent. */
   source: PhotoSource | undefined;
   place: PhotoPlace | undefined;
   /** The place in words, as the page's lookup gave them; only beside a place. */
