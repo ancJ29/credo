@@ -58,9 +58,10 @@
     padding-inline: 4px;
   }
 
-  /* A count gives its row 3 px a side, so that its names still stand in one at the largest text. */
+  /* In a row with a count the room at a tab's sides shrinks as the text grows, 8 px at the normal size to 3 at the largest, so
+   * that its names still stand in one. */
   .list:has(.counted) .tab {
-    padding-inline: 3px;
+    padding-inline: clamp(3px, calc(8px - 17px * (var(--credo-scale, 1) - 1)), 8px);
   }
 }
 
