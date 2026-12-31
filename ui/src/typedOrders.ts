@@ -116,7 +116,8 @@ async function typedAt(kv: KeyValue, key: string, now: number) {
 }
 
 /** What one person typed on orders and has not saved, kept on the device. Every read takes the scope, never a bare
- * id. `alive` says whether anybody is still signed in: nothing is written once nobody is. */
+ * id. `alive` says whether the session held is still the one the store was made for: nothing is written once it is
+ * not, whether nobody or another person is signed in, from this tab or from another. */
 export function typedOrders(
   kv: KeyValue,
   scope: HeldScope,
@@ -125,9 +126,9 @@ export function typedOrders(
   const prefix = scopeKey(PREFIX, scope);
   const beside = besideOf(kv);
   const visit = visitOf(kv, prefix);
-  const photos = orderPhotos(kv, scope, now);
+  const photos = orderPhotos(kv, scope, now, alive);
   const keyOf = ({ form, id }: TypedKey) => `${prefix}${form}|${id}`;
-  /** Whether this store's person has not signed out since it was made. */
+  /** Whether this store's person has not signed out since it was made, and their session is still the one held. */
   const open = () => visit.open() && alive();
   /** A change to one key: one that comes while a write is under way waits, the latest alone. */
   const put = (key: string, text: string | null) => {

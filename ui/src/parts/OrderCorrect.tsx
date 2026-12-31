@@ -17,11 +17,18 @@ import { againOver, boxesOf } from '../orderFollow';
 import { useListFields, useRereadOnRefused } from '../listFields';
 import { rewritten } from '../pickGrid';
 import { seesPrices } from '../sees';
-import { plainNumberOf, quantityOf } from '../number';
+import { quantityOf } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { useShownInHand } from '../useShownInHand';
-import { type FormBoxes, keptLines, linesOf, quantityRow, rowInHand } from './orderFormState';
+import {
+  type FormBoxes,
+  joined,
+  keptLines,
+  linesOf,
+  quantityRow,
+  rowInHand,
+} from './orderFormState';
 import { usePhone } from '../usePhone';
 import { NothingPicked } from './NothingPicked';
 import { PickingWindow } from './PickingWindow';
@@ -40,7 +47,7 @@ const NO_CUSTOMERS: Customer[] = [];
 
 /**
  * "Sửa đơn" on a confirmed order whose goods are not yet set aside (`correctable`): one press opens the order's lines, each with
- * its quantity to change or its line to remove, a row to add a product (one the order holds takes the new quantity), the
+ * its quantity to change or its line to remove, a row to add a product (one the order holds grows by the quantity, `joined`), the
  * note and, where the company takes such orders, what the customer sent. The save puts the order and its waiting delivery right together, and the one who acts next is told. A newer order
  * that lands under the open form is followed part by part (`useOrderFollow`): what was typed stays and what changed is
  * said. Once it can no longer be changed (`locked`) the form stays, its save closed.
@@ -73,6 +80,8 @@ export function OrderCorrect({
   const prices = seesPrices(page.user);
   const products = useCopy('products', page, { every: true });
   const ofProducts = useListFields('products', page);
+  // no box of a correction: the kept edit holds what the order says of them, for the draft's form to compare
+  const ofOrders = useListFields('orders', page);
   const save = useSave<OrderDoc>(page);
   useRereadOnRefused(save.detail);
   const [open, setOpen] = useState(false);
@@ -217,11 +226,15 @@ export function OrderCorrect({
   const picked = () =>
     rows.some((row) => row.productId === productId && row.cells) && picking.start(productId);
   const addRow = () => {
-    const text = plainNumberOf(held, language);
+    const counted = boxes.lines.map((line) => ({ ...line, quantity: line.quantity || 0 }));
+    const [grown] = rowsOf(
+      joined(counted, productId, held).filter((line) => line.productId === productId),
+      language,
+    );
     setRows(
       rows.some((row) => row.productId === productId)
-        ? rows.map((row) => (row.productId === productId && !row.cells ? { ...row, text } : row))
-        : [...rows, { productId, text }],
+        ? rows.map((row) => (row.productId === productId ? grown : row))
+        : [...rows, grown],
     );
     setProductId('');
     setProductText('');
@@ -234,7 +247,7 @@ export function OrderCorrect({
     own: {},
     addRow: { productId, productText, quantityText },
     grid: picking.kept,
-    fields: [],
+    fields: ofOrders.fields,
     differs:
       changed ||
       bad ||
