@@ -403,6 +403,8 @@ export const GUIDELINE: {
       previewColumnWide: 'The same column from 60 rem. `SIZES.previewColumnWide`.',
       orderNameLeast:
         'The least an order line’s product name is drawn wide before it wraps. `SIZES.orderNameLeast`.',
+      orderBadge:
+        'The least width the status badge keeps beside the customer’s name on a phone’s order row. `SIZES.orderBadge`.',
       flowMain:
         'The flow editor’s first card’s basis, grown by the text size, so the cards stack when the row is narrower. `SIZES.flowMain`.',
       flowSide: 'The flow editor’s other cards’ basis, grown by the text size. `SIZES.flowSide`.',

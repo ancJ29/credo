@@ -2,7 +2,6 @@
 export const en = {
   app: { name: 'Credo' },
   common: {
-    addShort: 'Add',
     loading: 'Loading...',
     retry: 'Try again',
     loadFailed: 'Unable to load page. Please try again.',
@@ -17,6 +16,7 @@ export const en = {
     nothingFound: 'No results found',
     phoneOnly: 'This address is for a phone only.',
     turnUpright: 'Turn the phone upright',
+    addShort: 'Add',
   },
   places: {
     view: 'View map',

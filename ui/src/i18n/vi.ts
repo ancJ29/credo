@@ -3,7 +3,6 @@ import type { Dictionary } from './en.ts';
 export const vi: Dictionary = {
   app: { name: 'Credo' },
   common: {
-    addShort: 'Thêm',
     loading: 'Đang tải...',
     retry: 'Thử lại',
     loadFailed: 'Không thể tải trang. Vui lòng thử lại.',
@@ -18,6 +17,7 @@ export const vi: Dictionary = {
     nothingFound: 'Không tìm thấy kết quả',
     phoneOnly: 'Đường dẫn này chỉ dùng trên điện thoại.',
     turnUpright: 'Vui lòng xoay dọc điện thoại để sử dụng app',
+    addShort: 'Thêm',
   },
   places: {
     view: 'Xem bản đồ',

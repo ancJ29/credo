@@ -191,6 +191,8 @@ export const SIZES = {
   previewColumnWide: 300,
   /** The least an order line's product name is drawn wide before it wraps. */
   orderNameLeast: 160,
+  /** The least width the status badge keeps beside a name on a phone's order row. */
+  orderBadge: 126,
   /** The flow editor's first card's basis and the other cards' basis, grown by the text size. */
   flowMain: 620,
   flowSide: 360,
@@ -484,7 +486,6 @@ export const MENU_WASHES = { 'menu-hover': 5, 'menu-current': 10 } as const;
 /** The lengths in px that the page and part stylesheets draw, each by its number: a stylesheet reads `var(--credo-px-12)` (`1.5` is `1_5`), never the number, so a length is written once, here (C1). */
 const PIXELS = [
   1, 1.5, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 66, 72,
-  126,
 ] as const;
 const PIXEL_VALUES: Record<string, string> = Object.fromEntries(
   PIXELS.map((length) => [`px-${String(length).replace('.', '_')}`, `${length}px`]),
@@ -497,6 +498,7 @@ const SIZE_VARS = [
   'previewColumn',
   'previewColumnWide',
   'orderNameLeast',
+  'orderBadge',
   'flowMain',
   'flowSide',
   'moneyCard',
