@@ -144,6 +144,10 @@ export const flowStatusSchema = z.strictObject({
   act: z.strictObject({ vi: wordSchema, en: wordSchema }).optional(),
   /** Kept readable so no stored company breaks; it no longer changes a look: the button that brings a record here is drawn in the status's own `colour`. */
   actColour: z.enum(FLOW_COLOURS).optional(),
+  /** A step beside the path: reached from the step before it, left to the step after it or back. The path passes it by. */
+  aside: z.literal(true).optional(),
+  /** The question the presses of a record standing here answer, said over them. */
+  ask: z.strictObject({ vi: wordSchema, en: wordSchema }).optional(),
 });
 const kindConfigSchema = z.strictObject({
   statuses: z.array(flowStatusSchema).max(FLOW_LIMITS.statuses),
@@ -156,6 +160,12 @@ const kindConfigSchema = z.strictObject({
   given: flowKeySchema.optional(),
   /** The status a carrier's send lands the order on: a status of the confirmed stage, or `null` for none (the order keeps its step). Not set, the given one (`outsideSentAt`). */
   carrierSent: flowKeySchema.nullable().optional(),
+  /** The one status a record is given, or sent outside, from; none, any. */
+  giveFrom: flowKeySchema.optional(),
+  /** The status what is left goes to once a part is delivered; none, where the record stood at the give. */
+  rest: flowKeySchema.optional(),
+  /** How a record with a part delivered reads until it is whole, under the key `parted`; none, its status. */
+  parted: flowStatusSchema.pick({ word: true, colour: true, icon: true }).optional(),
 });
 export const flowRuleSchema = z.strictObject({
   key: flowKeySchema,

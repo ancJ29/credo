@@ -10,5 +10,5 @@ request:
 
 docs:
   content: |-
-    A customer's private link to their own orders. "Give a link" keeps what follows `#` in the address, which "The customer's orders" sends as its handle. The company must have "Khách xem đơn chưa xong bằng một link" ticked in its settings of orders.
+    A customer's private link to their own orders. "Give a link" keeps what follows `#` in the address, which "The customer's orders" sends as its handle. The company must have "Khách xem đơn chưa xong bằng một đường dẫn" ticked in its settings of orders.
   type: text/markdown

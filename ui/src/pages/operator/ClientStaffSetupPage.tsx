@@ -9,7 +9,9 @@ import { companyAddress, STAFF_ROW, switchesLine } from '../../companyGroups';
 import { type ClientFormProps, type OperatorPageProps, useLoad } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { StaffForm } from '../../parts/StaffSettings';
+import { usePhone } from '../../usePhone';
 import { useSave } from '../../useSave';
+import classes from '../../parts/settings.module.css';
 import { useRootTag } from './useRootTag';
 
 /** The root's own form of the staff setup, drawn over a client's: a save goes by the operator's call, in the root's place, with the people in each unit as counts. */
@@ -34,6 +36,7 @@ function ClientStaffSetupForm({
     { fresh: true },
   );
   const { hash } = useLocation();
+  const phone = usePhone();
   // An address ending `#own` brings the custom fields into view once, when the setup is first drawn: not again at a save or a re-read.
   useEffect(() => {
     if (hash === '#own') document.getElementById('own')?.scrollIntoView?.();
@@ -63,6 +66,18 @@ function ClientStaffSetupForm({
       : save.detail === UNIT_HELD
         ? 'unitHeld'
         : 'refused';
+  const itemsRow = (
+    <MenuGroup framed={false} last={!phone}>
+      <MenuRow
+        even
+        to={companyAddress(client.code, STAFF_ROW.id)}
+        icon={STAFF_ROW.icon}
+        line={items.data ? switchesLine(items.data.switches, t) : undefined}
+      >
+        {t(STAFF_ROW.name)}
+      </MenuRow>
+    </MenuGroup>
+  );
   return (
     <StaffForm
       key={doc.version}
@@ -76,18 +91,16 @@ function ClientStaffSetupForm({
       credoLine={false}
       stepsSet={doc.stepsSet}
       lead={
-        <SettingsSection title={t('setup.extraTitle')} split>
-          <MenuGroup framed={false} last>
-            <MenuRow
-              even
-              to={companyAddress(client.code, STAFF_ROW.id)}
-              icon={STAFF_ROW.icon}
-              line={items.data ? switchesLine(items.data.switches, t) : undefined}
-            >
-              {t(STAFF_ROW.name)}
-            </MenuRow>
-          </MenuGroup>
-        </SettingsSection>
+        // On a phone the row stands alone among the folds, with their one line under it: its name says it all.
+        phone ? (
+          <div className={classes.rowAlone} data-fold="true">
+            {itemsRow}
+          </div>
+        ) : (
+          <SettingsSection title={t('setup.extraTitle')} split>
+            {itemsRow}
+          </SettingsSection>
+        )
       }
       saving={save.busy}
       outcome={save.outcome ? (save.outcome.kind === 'conflict' ? 'conflict' : failed) : said}

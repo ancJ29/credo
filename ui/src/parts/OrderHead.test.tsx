@@ -10,7 +10,6 @@ const head = (over: Partial<Parameters<typeof OrderHead>[0]> = {}) => (
     status="confirmed"
     statusWord="Mới"
     statusColour="info"
-    statusIcon="file-plus"
     facts="19/12/2026 · 1.200.000"
     menu={<button type="button">menu</button>}
     back={{ href: '/orders', children: 'Đơn hàng', parent: 'Đơn hàng' }}

@@ -3,7 +3,7 @@ import type { DeliveryRequest, Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { namedDay, shortDay } from '../../day';
+import { namedDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useCollectWords, toCollectShown } from '../../number';
 import { readState, writeState } from '../../addressState';
@@ -102,7 +102,6 @@ export function MyDeliveriesPage(page: PageProps) {
     prices: seesPrices(page.user),
     word: (request) => words.of('request', request),
     colour: (request) => words.colourOf('request', request),
-    icon: (request) => words.iconOf('request', request),
   });
   const changed = useChangedNotes(page, Boolean(quick.sheet));
   const phone = usePhone();
@@ -165,7 +164,13 @@ export function MyDeliveriesPage(page: PageProps) {
             {request.number}
             {(dated || mark !== undefined) && ' ·'}
           </span>
-          {dated && <span>{t('myDeliveries.sinceShort', { date: shortDay(request.day) })}</span>}
+          {dated && (
+            <span>
+              {t('myDeliveries.sinceShort', {
+                date: shownDay(request.day, i18n.language as Language),
+              })}
+            </span>
+          )}
           {mark !== undefined && <span>{mark}</span>}
         </span>
         {request.state === 'cancelled' && request.cancelReason !== undefined && (

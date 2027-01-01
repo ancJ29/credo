@@ -1,5 +1,6 @@
-import { passwordIsValid, type SessionReply } from '@credo/shared';
+import { PASSWORD_CHECKS, passwordIsValid, type SessionReply } from '@credo/shared';
 import { Box, Stack } from '@mantine/core';
+import { CheckList } from '../../components/atoms/CheckList';
 import { PasswordBox } from '../../components/atoms/PasswordBox';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -87,8 +88,8 @@ export function OwnPasswordPage(props: Props) {
                 />
                 <PasswordBox
                   label={t('ownPassword.new')}
+                  rules={t('person.passwordHint')}
                   required
-                  description={t('person.passwordHint')}
                   autoComplete="new-password"
                   error={under('invalid')}
                   value={typed.next}
@@ -101,6 +102,12 @@ export function OwnPasswordPage(props: Props) {
                   error={under('mismatch')}
                   value={typed.again}
                   onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
+                />
+                <CheckList
+                  lines={PASSWORD_CHECKS.map(({ key, met }) => ({
+                    text: t(`person.passwordRules.${key}`),
+                    met: met(typed.next),
+                  }))}
                 />
                 <Box mt={phone ? 'md' : undefined}>
                   <ActionButton meaning="main" submit wide={phone} busy={save.busy}>

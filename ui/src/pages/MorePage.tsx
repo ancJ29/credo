@@ -59,8 +59,8 @@ export function MorePage({ home }: { home: string }) {
                 ))}
               </MenuGroup>
             )}
-            {/* A group with no row would be two lines around nothing. */}
-            {(languages.length > 1 || phone || links.length > 0) && (
+            {/* A group with no row would be two lines around nothing; the language's row is a phone's alone. */}
+            {(phone || links.length > 0) && (
               <MenuGroup framed={false}>
                 {languages.length > 1 && (
                   <LanguageRow

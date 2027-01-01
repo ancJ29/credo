@@ -138,7 +138,7 @@ function DepartmentTicks({
 }) {
   const { t } = useTranslation();
   return setup.departments.length === 0 ? (
-    <Text {...TYPE.caption}>{t('setup.none')}</Text>
+    <Text {...TYPE.caption}>{t('setup.emptyDepartments')}</Text>
   ) : (
     <TickList
       items={setup.departments.map((department) => ({
@@ -173,7 +173,7 @@ export function DriversForm({
   /** A fold's grey line: the departments ticked. */
   const lineOf = (names: readonly string[]) =>
     setup.departments.length === 0
-      ? t('setup.none')
+      ? t('setup.emptyDepartments')
       : names.join(', ') || t('settings.prices.unset');
   /** The people the right gives through a position or their own rights, outside the departments ticked (the
    * owner is always one, and is not counted). Once a department is ticked a person with no department is no

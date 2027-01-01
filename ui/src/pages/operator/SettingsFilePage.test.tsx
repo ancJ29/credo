@@ -842,7 +842,19 @@ describe('a client’s settings as a file, for the operator', () => {
       );
 
       expect(
-        await screen.findByText(file.pressGiven.replace('{{step}}', 'Given (order/given)')),
+        await screen.findByText(
+          /Given \(order\/given\) is where a given order goes\. List .*\(request\/waiting\)\.$/,
+        ),
+      ).toBeTruthy();
+      expect(bar()).toBeNull();
+    });
+
+    it('a list for the step the goods left on is asked for on the note’s own step, and nothing is saved', async () => {
+      open();
+      await choose(presses({ 'order/left': ['Kho'] }));
+
+      expect(
+        await screen.findByText(/order\/left.* is where a given order goes\. List .*request\/left/),
       ).toBeTruthy();
       expect(bar()).toBeNull();
     });

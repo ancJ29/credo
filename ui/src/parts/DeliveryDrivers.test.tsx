@@ -22,7 +22,7 @@ const save = () => screen.getByRole('button', { name: words.settings.save });
 async function ready() {
   await screen.findByRole('heading', { level: 3, name: words.drivers.title });
   await box('Giao hàng');
-  await screen.findByText(/^Hiện có thể chỉ định: /);
+  await screen.findByText(/^Chỉ định được: /);
 }
 const named = (text: string) => words.drivers.names.replace('{{names}}', text);
 
@@ -102,7 +102,7 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
       expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       await waitFor(() =>
         expect(
-          screen.getByText(/^Hiện có thể chỉ định: /).textContent?.split(', ').length,
+          screen.getByText(/^Chỉ định được: /).textContent?.split(', ').length,
         ).toBeGreaterThan(2),
       );
       const sent = api.saveStaffSetup.mock.calls[0]?.[0];
@@ -311,7 +311,7 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
     async () => {
       openApp(PATH, { ...company, empty: true, noStaff: true });
       expect(await screen.findByText(words.drivers.everybody)).toBeTruthy();
-      expect(screen.getByText(words.setup.none)).toBeTruthy();
+      expect(screen.getByText(words.setup.emptyDepartments)).toBeTruthy();
       const drivers = screen
         .getByRole('heading', { level: 3, name: words.drivers.title })
         .closest('section')!;
@@ -345,7 +345,7 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
     it('is named where the company has ticked no department', SLOW, async () => {
       withBase(false);
       expect(
-        await screen.findByText(new RegExp(`^Hiện có thể chỉ định: .*${NO_DEPARTMENT}`)),
+        await screen.findByText(new RegExp(`^Chỉ định được: .*${NO_DEPARTMENT}`)),
       ).toBeTruthy();
     });
 
@@ -355,7 +355,7 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
       async () => {
         withBase(true);
         await ready();
-        const line = screen.getByText(/^Hiện có thể chỉ định: /).textContent ?? '';
+        const line = screen.getByText(/^Chỉ định được: /).textContent ?? '';
         expect(line).toContain('Võ Thanh Tùng');
         expect(line).not.toContain(NO_DEPARTMENT);
         expect(screen.queryByText(/người khác được chỉ định nhờ vị trí/)).toBeNull();

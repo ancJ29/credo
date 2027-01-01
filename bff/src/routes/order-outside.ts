@@ -3,6 +3,7 @@ import {
   orderRoutes,
   mayGoOutside,
   awaitsOutside,
+  givesNow,
   outsideSentAt,
   officeDeliveredRequestSchema,
   awaitsOffice,
@@ -58,7 +59,7 @@ export function registerOrderOutsideRoutes(
             if (sameValue(found.record.outside, body.outside)) return [];
             throw conflict(found);
           }
-          if (!mayGoOutside(found.record)) throw conflict(found);
+          if (!mayGoOutside(found.record) || !givesNow(flow, found.record)) throw conflict(found);
           const { dropped: _dropped, ...rest } = found.record;
           const next: Order = { ...rest, outside: body.outside };
           const sentAt = outsideSentAt(flow);

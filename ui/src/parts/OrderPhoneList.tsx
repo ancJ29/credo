@@ -5,10 +5,10 @@ import { ORDER_ROWS, TYPE, WEIGHTS } from '../design-system/tokens';
 import { lineParts } from '../lineParts';
 import classes from './OrderPhoneList.module.css';
 
-/** One status chip: its key, its word, the orders it would keep and the `solid` of its colour. */
-export type OrderChip = { value: string; label: string; count: number; solid: string };
+/** One status chip: its key, its word and the orders it would keep. */
+export type OrderChip = { value: string; label: string; count: number };
 
-/** The phone's row of status chips under the search: "Tất cả" first, then a chip a status, each a dot in the status's colour beside its word and count. Pressing one toggles it in the filter's statuses (`onChoose`, with its key; "Tất cả" gives '' and clears them), several may be chosen and each is dark; "Tất cả" is dark while none is. The scrollbar is hidden. */
+/** The phone's row of statuses under the search: "Tất cả" first, then a status each, its word and count in plain words. Pressing one toggles it in the filter's statuses (`onChoose`, with its key; "Tất cả" gives '' and clears them), several may be chosen and each is in the brand's colour with a line under it; "Tất cả" is so while none is. The scrollbar is hidden. */
 export function OrderChips({
   all,
   chips,
@@ -22,7 +22,7 @@ export function OrderChips({
   onChoose: (value: string) => void;
   label: string;
 }) {
-  const one = (value: string, word: string, count: number, solid: string) => {
+  const one = (value: string, word: string, count: number) => {
     const on = value === '' ? chosen.length === 0 : chosen.includes(value);
     return (
       <button
@@ -31,15 +31,7 @@ export function OrderChips({
         className={classes.chip}
         aria-pressed={on}
         onClick={() => onChoose(value)}
-        style={
-          {
-            '--dot': on ? ORDER_ROWS.chosen.text : solid,
-            '--chip-on-bg': ORDER_ROWS.chosen.bg,
-            '--chip-on-text': ORDER_ROWS.chosen.text,
-          } as CSSProperties
-        }
       >
-        <span className={classes.dot} aria-hidden />
         <Text component="span" size="sm" fw={WEIGHTS.emphasis} inherit>
           {word}
         </Text>
@@ -49,13 +41,13 @@ export function OrderChips({
   };
   return (
     <div className={classes.chips} role="group" aria-label={label}>
-      {one('', all.label, all.count, ORDER_ROWS.muted)}
-      {chips.map(({ value, label: word, count, solid }) => one(value, word, count, solid))}
+      {one('', all.label, all.count)}
+      {chips.map(({ value, label: word, count }) => one(value, word, count))}
     </div>
   );
 }
 
-/** One order's row: where it opens, the customer (whole, wrapping), the grey line under it as its parts (it breaks between them, never inside one), the total (none where the person sees no prices), the payment words on a line of their own under it (none where there is nothing to ask) and the status badge with its marks. */
+/** One order's row: where it opens, the customer (whole, wrapping) with the status badge on the name's first line, the marks under them where there are any, the grey line as its parts (it breaks between them, never inside one) with the total (none where the person sees no prices) and the payment words at its end, and, where the company's rows say the goods, the products, the delivery day and why the last note was cancelled. */
 export type OrderRow = {
   key: string;
   to: string;
@@ -64,6 +56,8 @@ export type OrderRow = {
   total?: string | undefined;
   payment?: string | undefined;
   badge: ReactNode;
+  marks?: ReactNode;
+  goods?: { products: string; day?: string | undefined; dropped?: string | undefined } | undefined;
   /** An order marked urgent and not finished: its row on the red ground. */
   urgent?: boolean;
 };
@@ -90,34 +84,8 @@ export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
           <Text component="h3" className={classes.head} size="xs" fw={WEIGHTS.emphasis}>
             {title}
           </Text>
-          {rows.map(({ key: row, to, name, line, total, payment, badge, urgent }) => (
-            <Link
-              key={row}
-              to={to}
-              className={urgent === true ? `${classes.row} ${classes.urgent}` : classes.row}
-            >
-              <span className={classes.left}>
-                <Text component="span" className={classes.name} {...TYPE.rowTitle}>
-                  {name}
-                </Text>
-                <Text component="span" className={classes.line} size="sm">
-                  {lineParts(line, classes.part)}
-                </Text>
-              </span>
-              <span className={classes.right}>
-                {total !== undefined && (
-                  <Text component="span" className={classes.total} size="sm" {...TYPE.bodyStrong}>
-                    {total}
-                  </Text>
-                )}
-                {payment !== undefined && (
-                  <Text component="span" className={classes.payment} size="sm">
-                    {payment}
-                  </Text>
-                )}
-                {badge}
-              </span>
-            </Link>
+          {rows.map(({ key: row, ...order }) => (
+            <Row key={row} {...order} />
           ))}
           {more && (
             <button type="button" className={classes.more} onClick={more.onPress}>
@@ -127,5 +95,65 @@ export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
         </section>
       ))}
     </div>
+  );
+}
+
+function Row({
+  to,
+  name,
+  line,
+  total,
+  payment,
+  badge,
+  marks,
+  goods,
+  urgent,
+}: Omit<OrderRow, 'key'>) {
+  return (
+    <Link to={to} className={urgent === true ? `${classes.row} ${classes.urgent}` : classes.row}>
+      <span className={classes.top}>
+        <Text component="span" className={classes.name} {...TYPE.rowTitle}>
+          {name}
+        </Text>
+        <span className={classes.badge}>{badge}</span>
+      </span>
+      {marks && <span className={classes.marks}>{marks}</span>}
+      <span className={classes.codeLine}>
+        <Text component="span" className={classes.line} size="sm">
+          {lineParts(line, classes.part)}
+        </Text>
+        {(total !== undefined || payment !== undefined) && (
+          <span className={classes.money}>
+            {total !== undefined && (
+              <Text component="span" className={classes.total} size="sm" {...TYPE.bodyStrong}>
+                {total}
+              </Text>
+            )}
+            {payment !== undefined && (
+              <Text component="span" className={classes.payment} size="sm">
+                {payment}
+              </Text>
+            )}
+          </span>
+        )}
+      </span>
+      {goods && (
+        <>
+          <Text component="span" className={classes.goods} size="sm">
+            {goods.products}
+          </Text>
+          {goods.day !== undefined && (
+            <Text component="span" className={classes.goods} size="sm">
+              {goods.day}
+            </Text>
+          )}
+          {goods.dropped !== undefined && (
+            <Text component="span" className={classes.dropped} size="sm">
+              {goods.dropped}
+            </Text>
+          )}
+        </>
+      )}
+    </Link>
   );
 }

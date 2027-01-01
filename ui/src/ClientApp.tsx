@@ -14,6 +14,7 @@ import {
   changesDriver,
   marksChanged,
   owesLate,
+  saysGoods,
   repacksOnCorrect,
   keepsUsualPlaces,
   deliversTomorrow,
@@ -582,6 +583,7 @@ function ClientAppBody({
     deliverTomorrow: deliversTomorrow(config),
     byMessage: ordersByMessage(config),
     speaksMessage: speaksMessage(config),
+    rowGoods: saysGoods(config),
     tracks: trackingOn(config),
     seen: marksChanged(config) ? seenBy(who) : undefined,
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.

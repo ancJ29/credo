@@ -26,6 +26,7 @@ import {
   slipOn,
   speaksToType,
   speaksMessage,
+  saysGoods,
   changesDriver,
   owesLate,
   repacksOnCorrect,
@@ -276,6 +277,7 @@ describe('the rules of an order', () => {
     ['usualPlaces', keepsUsualPlaces],
     ['orderMemos', keepsMemos],
     ['deliverTomorrow', deliversTomorrow],
+    ['rowGoods', saysGoods],
     ['orderByMessage', ordersByMessage],
     ['changedMark', marksChanged],
   ] as const)('%s is off until the company ticks it, and an older record is read', (key, reads) => {
@@ -387,6 +389,7 @@ describe('A save that changes a group the company is not shown', () => {
       'deliverTomorrow',
       'orderByMessage',
       'speakMessage',
+      'rowGoods',
       'customerTracking',
     ]);
     expect(GROUP_FIELDS.deliveries).toEqual([
@@ -435,6 +438,7 @@ describe('A save that changes a group the company is not shown', () => {
       'deliverTomorrow',
       'orderByMessage',
       'speakMessage',
+      'rowGoods',
       'changedMark',
       'deliverySlip',
       'customerTracking',

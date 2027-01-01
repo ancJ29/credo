@@ -14,11 +14,22 @@
   cursor: pointer;
 }
 
+/* A phone's, beside the search box and drawn as it is: the same grey, no edge, 40 high in a press of 44. */
+.quiet {
+  border: calc(2px * var(--credo-scale, 1)) solid transparent;
+  background: var(--credo-surface-sunken) padding-box;
+}
+
 /* Set: the brand's tint and line, never red; with no chip row or count line on the list, this is the narrowing's sign. */
 .set {
   border-color: var(--mantine-color-brand-filled);
   background: var(--credo-brand-tint);
   color: var(--credo-on-brand-tint);
+}
+
+.quiet.set {
+  border-color: transparent;
+  background: var(--credo-brand-tint) padding-box;
 }
 
 .number {

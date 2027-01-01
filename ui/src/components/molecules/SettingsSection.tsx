@@ -6,8 +6,9 @@ import { Caption } from '../atoms/Caption';
 import { Fold } from '../atoms/Fold';
 import classes from './SettingsSection.module.css';
 
-/** How a section folds on a phone: the grey line of what it holds, and whether it is opened. */
-type Folded = { line?: string | undefined; opens?: boolean | number };
+/** How a section folds on a phone: the grey line of what it holds, whether that line may take two lines, and
+ * whether it is opened. */
+type Folded = { line?: string | undefined; lineTwo?: boolean; opens?: boolean | number };
 
 /** See its gallery entry. */
 export function SettingsSection({
@@ -31,7 +32,14 @@ export function SettingsSection({
   if (phone && fold && title !== undefined) {
     return (
       <section id={id} className={classes.section} data-fold="true">
-        <Fold title={title} line={fold.line} titleProps={TYPE.rowTitle} ruled reveal={fold.opens}>
+        <Fold
+          title={title}
+          line={fold.line}
+          lineTwo={fold.lineTwo}
+          titleProps={TYPE.rowTitle}
+          ruled
+          reveal={fold.opens}
+        >
           {children}
         </Fold>
       </section>

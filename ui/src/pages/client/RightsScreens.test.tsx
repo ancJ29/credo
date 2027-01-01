@@ -176,8 +176,8 @@ describe('an order’s steps follow its own rights', () => {
     // from 768 the card of facts: the number as the press, its day and driver facts of their own
     const row = await screen.findByRole('link', { name: new RegExp(number) });
     expect(row.getAttribute('href')).toBe(requestAt(sent.request!));
-    expect(screen.getByRole('main').textContent).toContain(
-      `${words.orders.noteDay}${shownDay(sent.request!.day, 'en')}`,
+    expect(screen.getByRole('main').textContent).toMatch(
+      new RegExp(`${words.orders.noteDay}\\d\\d:\\d\\d · ${shownDay(sent.request!.day, 'en')}`),
     );
     expect(screen.getAllByText(new RegExp(sent.request!.driver.name)).length).toBeGreaterThan(0);
   });

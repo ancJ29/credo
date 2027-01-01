@@ -2,7 +2,6 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
-import { ORDER_ROWS } from '../design-system/tokens';
 import {
   OrderChips,
   OrderPhoneList,
@@ -12,8 +11,8 @@ import {
 } from './OrderPhoneList';
 
 const chips: OrderChip[] = [
-  { value: 'draft', label: 'Draft', count: 2, solid: '#6d7580' },
-  { value: 'confirmed', label: 'New', count: 5, solid: '#2f6fb0' },
+  { value: 'draft', label: 'Draft', count: 2 },
+  { value: 'confirmed', label: 'New', count: 5 },
 ];
 
 const row = (key: string, more: Partial<OrderRow> = {}): OrderRow => ({
@@ -50,15 +49,13 @@ describe('OrderChips', () => {
     ).toEqual(['All7', 'Draft2', 'New5']);
   });
 
-  it('marks the chosen chip pressed, the others not, and paints its dot white and the others’ in their colour', () => {
+  it('marks the chosen chip pressed and the others not', () => {
     drawChips(['confirmed']);
-    const [all, draft, chosen] = screen.getAllByRole('button');
-    expect(chosen.getAttribute('aria-pressed')).toBe('true');
-    expect(all.getAttribute('aria-pressed')).toBe('false');
-    expect(draft.getAttribute('aria-pressed')).toBe('false');
-    expect(chosen.style.getPropertyValue('--dot')).toBe(ORDER_ROWS.chosen.text);
-    expect(draft.style.getPropertyValue('--dot')).toBe(chips[0].solid);
-    expect(all.style.getPropertyValue('--dot')).toBe(ORDER_ROWS.muted);
+    expect(screen.getAllByRole('button').map((one) => one.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'true',
+    ]);
   });
 
   it('says the status pressed, and "" for All', async () => {
@@ -99,17 +96,40 @@ describe('OrderPhoneList', () => {
     expect(screen.getAllByRole('region')).toHaveLength(2);
   });
 
-  it('draws the payment words on a line of their own under the total, and a row without them as before', () => {
+  it('draws the payment words after the total at the code line’s end, and a row without them as before', () => {
     draw(
       <OrderPhoneList
         groups={[{ key: 'g', title: 'Day', rows: [row('a', { payment: 'Not paid' }), row('b')] }]}
       />,
     );
     const [owing, other] = screen.getAllByRole('link');
-    const right = (link: HTMLElement) =>
-      [...link.lastElementChild!.children].map((one) => one.textContent);
-    expect(right(owing)).toEqual(['1,000 VND', 'Not paid', 'New']);
-    expect(right(other)).toEqual(['1,000 VND', 'New']);
+    expect(owing.textContent).toContain('1,000 VNDNot paid');
+    expect(other.textContent).not.toContain('Not paid');
+  });
+
+  it('draws the marks and the goods of a row that has them, and nothing of them on one that has none', () => {
+    const goods = { products: 'Shirts and 2 more', day: 'Deliver today', dropped: 'Note lost.' };
+    draw(
+      <OrderPhoneList
+        groups={[
+          {
+            key: 'g',
+            title: 'Day',
+            rows: [
+              row('a', { marks: <span>Urgent</span>, goods }),
+              row('b', { goods: { products: 'No products typed' } }),
+              row('c'),
+            ],
+          },
+        ]}
+      />,
+    );
+    const [full, bare, plain] = screen.getAllByRole('link');
+    expect(full.textContent).toContain('NewUrgent');
+    expect(full.textContent).toContain('Shirts and 2 moreDeliver todayNote lost.');
+    expect(bare.textContent).toContain('No products typed');
+    expect(bare.textContent).not.toContain('Deliver');
+    expect(plain.textContent).toBe('Customer cNewDH-c · Driver1,000 VND');
   });
 
   it('draws no total where the person sees no prices', () => {

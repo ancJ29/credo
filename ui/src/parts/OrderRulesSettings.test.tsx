@@ -46,10 +46,11 @@ describe('the company’s rules of an order, ticked in Settings', () => {
     expect((await late()).checked).toBe(false);
     await user.click(await late());
     await user.click(tomorrow());
+    await user.click(screen.getByRole('checkbox', { name: words.orderRules.rowGoods }));
     await press();
     expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(save.mock.calls).toEqual([
-      [{ ...DEMO_CONFIG, owedLate: true, deliverTomorrow: true }, 'v1'],
+      [{ ...DEMO_CONFIG, owedLate: true, deliverTomorrow: true, rowGoods: true }, 'v1'],
     ]);
     expect(tomorrow().checked).toBe(true);
     expect(onSaved).toHaveBeenCalledTimes(1);
