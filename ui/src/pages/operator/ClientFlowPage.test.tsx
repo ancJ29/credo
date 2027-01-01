@@ -260,6 +260,10 @@ describe('who presses each step, on the operator’s page of a company’s statu
 
     expect(await screen.findByText(who.outside)).toBeTruthy();
     expect(screen.queryByText(line(who.everybody))).toBeNull();
+    // the delivery's report is its driver's alone, which is no default to leave out
+    const driver = new RegExp(`${who.driverOnly}$`);
+    expect(screen.getByText(driver)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: driver })).toBeNull();
     expect(first.api.getClientStaffSetup).toHaveBeenCalledWith(DEMO_CODE);
     first.unmount();
 
