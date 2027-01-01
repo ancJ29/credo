@@ -95,10 +95,10 @@ describe('the mark of a photo still on the device', () => {
     const mark = () => screen.queryByText(words.myDeliveries.notSentMark);
     const drawn = draw(view(waiting), 'vi');
     drawn.rerender(view(delivered));
-    await act(async () => answers[1]!([delivered.id]));
+    await act(() => Promise.resolve(answers[1]([delivered.id])));
     expect(mark()).toBeTruthy();
 
-    await act(async () => answers[0]!([]));
+    await act(() => Promise.resolve(answers[0]([])));
     expect(mark()).toBeTruthy();
 
     drawn.rerender(view(waiting));

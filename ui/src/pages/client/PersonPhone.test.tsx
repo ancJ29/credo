@@ -56,9 +56,7 @@ describe('a person’s folded personal section', () => {
     openApp(at('EMP-0003'));
     await heading('EMP-0003');
     await user.click(screen.getByRole('button', { name: words.person.edit }));
-    await user.click(
-      within(await section(words.fields.personalCard)).getByRole('button'),
-    );
+    await user.click(within(await section(words.fields.personalCard)).getByRole('button'));
 
     const birth = await screen.findByLabelText(words.fields.birthDate);
     const start = screen.getByLabelText(words.fields.startDate);
