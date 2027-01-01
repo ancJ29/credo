@@ -9,6 +9,7 @@ import {
   unpartedStatusOf,
 } from '@credo/shared';
 import { useOrderOf } from './useOrderOf';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box, Text } from '@mantine/core';
 import { IconCopy, IconHistory, IconMessages, IconPencil } from '@tabler/icons-react';
@@ -121,6 +122,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     historyOver,
     openHistory,
     closeHistory,
+    dropTab,
     record,
     before,
     drafting,
@@ -184,6 +186,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   );
   // A draft's form, kept while something typed stands in it, even once the order is no draft any more.
   const keptForm = !correcting && (drafting ? !phone || editing : typed);
+  // The browser's forward may ask for the history while a form stands, which shows none: the word leaves the address,
+  // or the history would open by itself once the form is saved.
+  const asksUnseen = historyOver && (correcting || keptForm);
+  useEffect(() => {
+    if (asksUnseen) dropTab();
+  }, [asksUnseen, dropTab]);
   // An edit that came back: a draft's form takes it, a confirmed order's correction its lines and note.
   const mayGoOn = drafting || (!correctLocked && !!kept.kept && linesAndNoteAlone(kept.kept));
   const unsavedEdit = doc && kept.came && kept.kept && !correcting && !(phone && keptForm) && (

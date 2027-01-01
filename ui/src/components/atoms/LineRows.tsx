@@ -36,7 +36,7 @@ export function LineRows({
 }) {
   return (
     // `underLine`: the rows stand under a line already (a tab's), so the first draws none of its own.
-    <Stack gap={0} data-under={underLine || undefined}>
+    <Stack gap={0} role="list" data-under={underLine || undefined}>
       {rows.map(({ key, name, line, figure, picks, note, after, end }) => {
         const sum = figure !== undefined && (
           <Text {...TYPE.bodyStrong} className={classes.figure}>
@@ -45,7 +45,12 @@ export function LineRows({
         );
         const later = after !== undefined && <Warning text={after} />;
         return (
-          <div key={key} className={classes.row} data-picks={picks ? true : undefined}>
+          <div
+            key={key}
+            role="listitem"
+            className={classes.row}
+            data-picks={picks ? true : undefined}
+          >
             <Stack gap={0} className={classes.name}>
               <Text {...TYPE.bodyStrong}>{name}</Text>
               {line !== undefined && <Text {...TYPE.caption}>{line}</Text>}
@@ -70,9 +75,13 @@ export function LineRows({
           </div>
         );
       })}
-      {more && <div className={classes.row}>{more}</div>}
+      {more && (
+        <div role="listitem" className={classes.row}>
+          {more}
+        </div>
+      )}
       {total && (
-        <div className={classes.row}>
+        <div role="listitem" className={classes.row}>
           <Text {...TYPE.bodyStrong}>{total.name}</Text>
           <Text {...TYPE.bodyStrong} className={classes.figure}>
             {total.figure}

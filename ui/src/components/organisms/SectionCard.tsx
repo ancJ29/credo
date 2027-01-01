@@ -105,7 +105,8 @@ export function SectionCard({
       <Stack
         component="section"
         gap="xs"
-        py="md"
+        pt="md"
+        pb={unlined ? 0 : 'md'}
         style={unlined ? undefined : { borderBottom: '1px solid var(--credo-border)' }}
       >
         {figure === undefined ? (

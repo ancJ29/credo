@@ -2360,4 +2360,23 @@ describe('a walk-in buyer with no name', () => {
     const named = { name: walkIn.name, phone: walkIn.phone };
     expect(orderAddedAs({ ...sent, walkIn: named }, stored)).toBe(false);
   });
+
+  it('is the same add pressed again whatever language its name was written in, by its phone and place', () => {
+    const [order] = DEMO_ORDERS;
+    const stored = { ...order, customer: walkInCopyOf(walkIn) };
+    const sent = {
+      walkIn: { ...walkIn, name: 'Walk-in customer · 0903-111-001' },
+      lines: order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: order.extra,
+    };
+    expect(orderAddedAs(sent, stored)).toBe(true);
+    const other = { ...sent.walkIn, phone: '0903111002' };
+    expect(orderAddedAs({ ...sent, walkIn: other }, stored)).toBe(false);
+    const placed = { ...sent.walkIn, address: '12 Lê Lợi' };
+    expect(orderAddedAs({ ...sent, walkIn: placed }, stored)).toBe(false);
+    // a name given stays compared
+    const given = { name: 'Anh Ba', phone: walkIn.phone };
+    const held = { ...order, customer: walkInCopyOf(given) };
+    expect(orderAddedAs({ ...sent, walkIn: { ...given, name: 'Chị Tư' } }, held)).toBe(false);
+  });
 });

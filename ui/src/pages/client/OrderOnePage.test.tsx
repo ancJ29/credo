@@ -1,4 +1,10 @@
-import type { Order, OrderDoc, OrderLine, OrderMemo } from '@credo/shared';
+import {
+  type Order,
+  type OrderDoc,
+  type OrderLine,
+  type OrderMemo,
+  walkInCopyOf,
+} from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -76,6 +82,9 @@ function Browser() {
       <button type="button" onClick={() => void navigate(-1)}>
         browser back
       </button>
+      <button type="button" onClick={() => void navigate(1)}>
+        browser forward
+      </button>
       <output data-testid="address">{pathname + search}</output>
     </>
   );
@@ -98,10 +107,19 @@ describe('an order on a phone is one page', () => {
     expect(screen.getByText(words.orders.deliverOn).parentElement!.textContent).toContain(
       shownDay(sent.request!.day, 'vi'),
     );
+    // each figure in its own line's row
     for (const line of TEN) {
-      expect(screen.getByRole('link', { name: new RegExp(`${line.name}$`) })).toBeTruthy();
-      expect(times(String(line.quantity))).toBeGreaterThan(0);
+      const link = screen.getByRole('link', { name: new RegExp(`${line.name}$`) });
+      const row = link.closest('[role="listitem"]')!;
+      expect(
+        within(row as HTMLElement).getByText(new RegExp(`^${line.quantity} cái`)),
+      ).toBeTruthy();
     }
+    // the ten, said as one list of ten
+    const goods = screen.getByRole('link', { name: new RegExp(`${TEN[0].name}$`) });
+    expect(
+      within(goods.closest<HTMLElement>('[role="list"]')!).getAllByRole('listitem'),
+    ).toHaveLength(TEN.length);
     expect(screen.getByText('1.055 cái')).toBeTruthy();
     expect(screen.queryByRole('tab')).toBeNull();
   });
@@ -150,6 +168,40 @@ describe('an order on a phone is one page', () => {
     await heading(unsent.number);
     const said = await screen.findByText(/xe hỏng/);
     expect(said.textContent).toContain('GH-261231-009');
+  });
+
+  it('says no note was cancelled of an order that keeps neither the day it was confirmed nor a cancel', async () => {
+    open(at(unsent), {
+      override: changed(unsent.id, (one) => ({ ...one, confirmedOn: undefined })),
+    });
+    await heading(unsent.number);
+    await screen.findByText(words.orders.deliverOn);
+    expect(screen.queryByText(words.orders.notSent)).toBeNull();
+    expect(screen.queryByText(words.orders.noRequest)).toBeNull();
+    expect(within(screen.getByRole('main')).queryByText(words.orders.sentTitle)).toBeNull();
+  });
+
+  it('says a note cancelled with no reason was cancelled', async () => {
+    open(at(unsent), {
+      override: changed(unsent.id, (one) => ({ ...one, dropped: { number: 'GH-261231-009' } })),
+    });
+    await heading(unsent.number);
+    expect(await screen.findByText(words.orders.notSent)).toBeTruthy();
+  });
+
+  it('says the phone of a buyer with no name once', async () => {
+    const phone = '0903111001';
+    const customer = walkInCopyOf({
+      name: 'Khách lẻ · 0903-111-001',
+      unnamed: true,
+      phone,
+      address: '12 Lê Lợi',
+    });
+    open(at(unsent), { override: changed(unsent.id, (one) => ({ ...one, customer })) });
+    await heading(unsent.number);
+    await screen.findByText(/12 Lê Lợi/);
+    expect(times('0903-111-001')).toBe(1);
+    expect(times(words.orders.walkIn)).toBe(1);
   });
 
   it('draws the note’s first three lines', async () => {
@@ -278,6 +330,22 @@ describe('an order’s history on a phone', () => {
     },
   );
 
+  it('leaves the address where the browser’s forward asks for it over a correction', async () => {
+    await fromList();
+    await pressMenuAct(user, words.history.title);
+    await waitFor(() => expect(history()).toBeTruthy());
+    back();
+    await waitFor(() => expect(history()).toBeNull());
+    await pressMenuAct(user, words.orders.correct);
+    await screen.findByRole('button', { name: words.orders.correctSave });
+
+    fireEvent.click(screen.getByText('browser forward'));
+
+    await waitFor(() => expect(address()).toBe(at(sent)));
+    expect(history()).toBeNull();
+    expect(screen.getByRole('button', { name: words.orders.correctSave })).toBeTruthy();
+  });
+
   it('is not offered while a draft is edited or an order corrected, whose form stands in the page’s place', async () => {
     const app = open(at(draft));
     await heading(draft.number);
@@ -311,6 +379,20 @@ describe('an order from 768', () => {
       expect(history()).toBeNull();
       const more = screen.queryByRole('button', { name: words.person.moreActs });
       if (more) expect(await menuAct(user, words.history.title)).toBeNull();
+    },
+  );
+
+  it.each(['rows', 'wide'] as const)(
+    'at %s draws the facts’ card and the goods’ total row as before',
+    async (width) => {
+      atWidth(width);
+      open(at(sent));
+      await heading(sent.number);
+      expect(await screen.findByText(sent.customer.name)).toBeTruthy();
+      expect(screen.getByText(words.orders.deliverOn)).toBeTruthy();
+      const rows = within(await screen.findByRole('table')).getAllByRole('row');
+      expect(rows).toHaveLength(sent.lines.length + 2);
+      expect(rows.at(-1)!.textContent).toContain(words.orders.total);
     },
   );
 });

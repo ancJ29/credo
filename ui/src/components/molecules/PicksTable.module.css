@@ -21,13 +21,18 @@
   text-align: center;
   vertical-align: middle;
   font-weight: inherit;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .table .name {
   width: calc((var(--credo-px-64) + var(--credo-px-20)) * var(--credo-scale, 1));
   padding-inline-start: 0;
   text-align: start;
+}
+
+/* A figure is never parted; a word wraps between words, its column never narrower than the word. */
+.table td {
+  white-space: nowrap;
 }
 
 .table thead th {
@@ -65,7 +70,11 @@
   padding: 0.3mm 1mm;
   text-align: center;
   font-weight: inherit;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+.paper td {
+  white-space: nowrap;
 }
 
 .paper .name {

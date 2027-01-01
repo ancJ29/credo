@@ -155,6 +155,18 @@ describe('a size and a colour picked on an order’s line', () => {
     expect(drawn.api.saveProduct).not.toHaveBeenCalled();
   });
 
+  it('a quantity typed before a product that has something to choose is kept on its line', async () => {
+    open('/orders/new');
+    await user.type(
+      await screen.findByRole('textbox', { name: new RegExp(`^${words.orders.quantity}`) }),
+      '5',
+    );
+    await chooseProduct(0);
+
+    expect(await screen.findByText(`5 ${DEMO_PRODUCTS[0].unit}`)).toBeTruthy();
+    expect(screen.getByText(nothing)).toBeTruthy();
+  });
+
   it('a figure of 100 typed and the foot pressed at once saves 100, the sum said on the way', async () => {
     const id = '01AAAAAAAAAAAAAAAAAAAAAAAB';
     atWidth('phone');

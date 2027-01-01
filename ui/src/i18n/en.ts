@@ -1547,7 +1547,7 @@ export const en = {
     rangeNext: 'Next',
     rangeBack: 'Back',
     dayClear: 'Clear the day',
-    dayNone: 'No day yet',
+    dayNone: 'No day',
     dayOther: 'Other day',
     wheelDay: 'Day',
     wheelMonth: 'Month',

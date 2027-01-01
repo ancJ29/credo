@@ -1633,7 +1633,8 @@ describe('cancelling and sending again', () => {
     expect(
       screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
     ).toBe(true);
-    expect(screen.getByText(words.orders.notSent)).toBeTruthy();
+    expect(screen.getByText(words.orders.noRequest)).toBeTruthy();
+    expect(screen.queryByText(words.orders.notSent)).toBeNull();
     await userEvent.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
     await choose(
       userEvent,

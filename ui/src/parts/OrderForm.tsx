@@ -356,7 +356,8 @@ function FormFields({
       urgent: !existing && urgent,
       repriced,
       pins: pinOn(page) !== undefined,
-      ...(mayUnnamed ? { walkInWord: t('orders.walkIn') } : {}),
+      // written into the order: the company's language, whatever the writer reads
+      ...(mayUnnamed ? { walkInWord: t('orders.walkIn', { lng: page.companyLanguage }) } : {}),
     });
 
   const chosen = customers.find((one) => one.id === customerId);

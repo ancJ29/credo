@@ -422,8 +422,9 @@ export function noRequestOf(t: TFunction, order: Order) {
         : t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
     }
   }
-  if (order.state !== 'confirmed' || neverGiven(order)) return t('orders.noRequest');
-  return dropped?.reason === undefined
+  // a note is said to be cancelled only where the order keeps that it was
+  if (order.state !== 'confirmed' || dropped === undefined) return t('orders.noRequest');
+  return dropped.reason === undefined
     ? t('orders.notSent')
     : t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
 }

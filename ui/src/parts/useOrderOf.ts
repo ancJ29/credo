@@ -72,8 +72,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
       },
       { state: { under: tab } },
     );
-  const closeHistory = () => {
-    if (under !== undefined) return void navigate(-1);
+  const dropTab = () =>
     setParams(
       (was) => {
         const kept = new URLSearchParams(was);
@@ -82,7 +81,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
       },
       { replace: true },
     );
-  };
+  const closeHistory = () => (under === undefined ? dropTab() : void navigate(-1));
   const onTab = (next: string) =>
     setParams(
       (was) => {
@@ -226,6 +225,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     historyOver: over,
     openHistory,
     closeHistory,
+    dropTab,
     record,
     before,
     drafting,

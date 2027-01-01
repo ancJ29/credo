@@ -98,7 +98,7 @@ export function DeliverySheet({
         <>
           <PersonName
             quiet
-            name={customer.name}
+            name={buyerCalled(t, customer).name}
             to={user && customerPathFor(user, customer)}
             onClick={onClose}
           />

@@ -1904,8 +1904,9 @@ export const orderAddedAs = (
 ) =>
   (row.walkIn !== undefined
     ? isWalkIn(record.customer) &&
-      record.customer.name === row.walkIn.name &&
       record.customer.unnamed === row.walkIn.unnamed &&
+      // A buyer with no name is their phone and place: the name written for them is in whatever language the app spoke.
+      (row.walkIn.unnamed === true || record.customer.name === row.walkIn.name) &&
       sameValue(record.customer.extra, walkInCopyOf(row.walkIn).extra)
     : row.customerId === customerIdOf(record.customer)) &&
   row.lines.length === record.lines.length &&

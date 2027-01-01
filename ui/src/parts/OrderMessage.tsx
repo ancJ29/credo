@@ -32,7 +32,8 @@ export function MessageText({
     const watch = new ResizeObserver(() => setCut(node.scrollHeight > node.clientHeight));
     watch.observe(node);
     return () => watch.disconnect();
-  }, []);
+    // again as the words change: the box may keep its height while its end is cut
+  }, [text]);
   return (
     <>
       <Text ref={box} className={classes.text} lineClamp={open ? undefined : lines}>

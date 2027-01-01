@@ -27,7 +27,6 @@ import {
   linesLine,
   movedOf,
   NoRequest,
-  noRequestOf,
   useDeliveredNotes,
   useLineHeadings,
   useLineRow,
@@ -210,13 +209,12 @@ export function OrderOnPhone({
     )
   ) : undefined;
   // A lost delivery note is said beside the day; that none was made is said by the status and the foot.
-  const said = noRequestOf(t, order);
   const lost =
     order.state === 'confirmed' &&
     !request &&
     outside === undefined &&
-    said !== t('orders.noRequest') &&
-    said !== t('orders.restNotGiven');
+    // between its parts only a cancel with its reason is said; a note cancelled before any part, with or without one
+    (parted ? order.dropped?.reason : order.dropped) !== undefined;
   // A delivered order's delivery, and an order's parts, stand in a fold under the goods; a live note beside its day.
   const live = !done && outside === undefined && sentRow !== undefined;
   const folded = outside !== undefined || parted || (done && request !== null);

@@ -583,6 +583,7 @@ function ClientAppBody({
     memos: keepsMemos(config),
     deliverTomorrow: deliversTomorrow(config),
     walkInNoName: walksInUnnamed(config),
+    companyLanguage: config.defaultLanguage,
     byMessage: ordersByMessage(config),
     speaksMessage: speaksMessage(config),
     rowGoods: saysGoods(config),

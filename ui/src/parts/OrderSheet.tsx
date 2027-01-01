@@ -118,7 +118,7 @@ export function OrderSheet({
       }
       line={
         <>
-          <PersonName name={customer.name} to={customerTo} onClick={onClose} />
+          <PersonName name={buyerCalled(t, customer).name} to={customerTo} onClick={onClose} />
           {` · ${shownDay(orderDayOf(order), language)}`}
           {prices && order.total !== undefined && ` · ${money(order.total)}`}
         </>

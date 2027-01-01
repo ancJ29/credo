@@ -61,8 +61,9 @@ export function PicksTable({
           <thead>
             <tr>
               <td className={classes.name} />
-              {columns.map((column) => (
-                <th key={column} scope="col" className={classes.column}>
+              {/* keyed by place: two values of one line may read the same */}
+              {columns.map((column, at) => (
+                <th key={at} scope="col" className={classes.column}>
                   {column}
                 </th>
               ))}
@@ -74,13 +75,13 @@ export function PicksTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.name}>
+            {rows.map((row, line) => (
+              <tr key={line}>
                 <th scope="row" className={classes.name}>
                   {row.name}
                 </th>
                 {columns.map((column, at) => (
-                  <td key={column} className={classes.column}>
+                  <td key={at} className={classes.column}>
                     {figure(row.figures[at])}
                   </td>
                 ))}

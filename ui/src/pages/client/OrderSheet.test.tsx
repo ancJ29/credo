@@ -200,7 +200,10 @@ describe('the orders’ quick view', () => {
     openApp('/orders', { as: LAN, language: 'vi', override: listing(unsent) });
     await user.click(await numberOf(unsent));
 
-    expect((await sheetOf(unsent)).getByText(words.orders.notSent)).toBeTruthy();
+    const sheet = await sheetOf(unsent);
+    // no note was ever made of it, whatever day it was confirmed on
+    expect(sheet.getByText(words.orders.noRequest)).toBeTruthy();
+    expect(sheet.queryByText(words.orders.notSent)).toBeNull();
   });
 
   it('says the planned day of an order with no request, nothing delivered and not done, and none otherwise; a walk-in buyer’s order wears its tag', async () => {

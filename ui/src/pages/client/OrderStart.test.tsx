@@ -110,6 +110,30 @@ describe('a walk-in buyer who gives a phone and no name', () => {
     expect(saved.kind === 'done' && isUnnamed(saved.doc.record.customer)).toBe(true);
   });
 
+  it('is written in the company’s language by somebody who reads the app in another', async () => {
+    const en = DICTIONARIES.en;
+    const drawn = openApp('/orders/new', {
+      language: 'en',
+      override: (spied, original) =>
+        spied.getConfig.mockImplementation(async () => {
+          const read = await original.getConfig();
+          return { ...read, config: { ...read.config, walkInNoName: true } };
+        }),
+    });
+    await user.click(await screen.findByRole('switch', { name: en.orders.walkIn }, SLOW));
+    await saves(drawn, { walkInNoName: true });
+    await user.type(
+      screen.getByRole('textbox', { name: new RegExp(`^${en.lists.columns.phone}`) }),
+      PHONE,
+    );
+    await user.click(screen.getByRole('combobox', { name: new RegExp(`^${en.orders.product}`) }));
+    await user.click(await screen.findByRole('option', { name: named(CEMENT.name) }));
+    await user.click(screen.getByRole('button', { name: en.orders.saveDraft }));
+
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(vi.mocked(drawn.api.createOrder).mock.calls[0][0].walkIn?.name).toBe(WRITTEN);
+  });
+
   it('is asked a name, as before, by a company that did not turn it on, which has no "Chưa hẹn" either', async () => {
     atWidth('phone');
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
@@ -232,9 +256,23 @@ describe('an order of a buyer with no name, wherever it is read', () => {
       driverId: DEMO_DELIVERIES[0].driver.id,
       day: DEMO_TODAY,
     });
-    expect(reply.kind).toBe('done');
-    return { shop, note };
+    if (reply.kind !== 'done') throw new Error('not sent');
+    const { number, request } = reply.doc.record;
+    return { shop, note, number, noteNumber: request!.number };
   }
+
+  it.each([
+    ['the order', '/orders', 'number'],
+    ['its note', '/deliveries', 'noteNumber'],
+  ] as const)('says the phone once in the quick view of %s', async (_what, path, key) => {
+    const made = await sent();
+    made.shop.draw(path);
+    await user.click(await screen.findByRole('link', { name: made[key] }, SLOW));
+
+    const sheet = await screen.findByRole('dialog', {}, SLOW);
+    await within(sheet).findByText(/0903-111-001/);
+    expect(sheet.textContent.split('0903-111-001')).toHaveLength(2);
+  });
 
   it('says "Khách lẻ" once on the note’s card, the phone beside no tag', async () => {
     const { shop, note } = await sent();

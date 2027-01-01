@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { textIn } from '../listSheet';
 import { useMoney } from '../number';
+import { byLetters } from '../order';
 import type { Pickable } from './RecordPicker';
 
 /** The lines an order's boxes offer customers and products by. */
@@ -26,7 +27,7 @@ export function usePickables(customers: Customer[], products: Product[], prices:
         })
 
         // A to Z, as Vietnamese orders its letters
-        .toSorted((a, b) => a.name.localeCompare(b.name, 'vi')),
+        .toSorted((a, b) => byLetters(a.name, b.name)),
     [customers],
   );
   const pickableProducts = useMemo(
