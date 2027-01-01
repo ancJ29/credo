@@ -69,11 +69,18 @@ export function holdsTyped(typed: string, words: readonly string[], phone: strin
   });
 }
 
-/** How a searched `Select` or `MultiSelect` finds its options (the theme gives it to every one): `holdsTyped` over the words the option shows and over the `phone` of a choice that carries one. No box of the app groups its options. */
+/** How a searched `Select` or `MultiSelect` finds its options (the theme gives it to every one): `holdsTyped` over the words the option shows and over the `phone` of a choice that carries one; an option with no phone is also found by every typed word among its own, so that one of digits and dashes ("40 - 41") is not read as a phone. No box of the app groups its options. */
 export const typedOptions: OptionsFilter = ({ options, search }) =>
-  (options as (ComboboxItem & { phone?: string })[]).filter(({ label, phone = '' }) =>
-    holdsTyped(search, [label], phone),
-  );
+  (options as (ComboboxItem & { phone?: string })[]).filter(({ label, phone = '' }) => {
+    if (holdsTyped(search, [label], phone)) return true;
+    const text = folded(label);
+    return (
+      phone === '' &&
+      folded(search)
+        .split(/\s+/)
+        .every((word) => text.includes(word))
+    );
+  });
 
 /** The rows found, those whose name or code (`named`) holds every word typed before those found by the rest, such as a phone; each group in the order given. */
 export function namedFirst<Row>(

@@ -1105,6 +1105,56 @@ describe('a draft’s line whose figures are all erased', () => {
   });
 });
 
+describe('a draft’s figures erased, the form left and opened again', () => {
+  it('shows none chosen as before, and “Lưu” leaves the product out', async () => {
+    const order = DEMO_ORDERS.find((one) => one.state === 'draft' && one.lines.length > 1)!;
+    const [first, ...rest] = order.lines;
+    const name = DEMO_PRODUCTS.find((one) => one.id === first.productId)!.name;
+    const said = words.orders.leftOut.replace('{{name}}', name);
+    const kv = memory();
+    const visit = () => {
+      atWidth('wide');
+      return openApp(`/orders/${order.id}`, {
+        as: 'EMP-0001',
+        language: 'vi',
+        heldStore: kv,
+        override: (api, original) => {
+          linesOf(order, (held) => [
+            pickedLine(held[0], [cell('M', 20), cell('L', 10)]),
+            ...held.slice(1),
+          ])(api, original);
+          // the first product alone has something to choose: one card, which stands open
+          api.productsCopy.mockImplementation(async (version) => {
+            const read = await original.productsCopy(version);
+            if (read.changed)
+              for (const { record } of read.data.records)
+                record.extra =
+                  record.id === first.productId ? { size: ['M', 'L'], colour: ['Đen'] } : {};
+            return read;
+          });
+        },
+      });
+    };
+    const drawn = visit();
+    await user.clear(await box('Đen, M'));
+    await user.clear(await box('Đen, L'));
+    await waitFor(() => expect([...kv.held.values()].join()).toContain('"quantity":0'));
+    expect(screen.getByText(said)).toBeTruthy();
+    drawn.unmount();
+
+    const again = visit();
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.getByText(nothing)).toBeTruthy();
+    expect((await box('Đen, M')).value).toBe('');
+    expect((await box('Đen, L')).value).toBe('');
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(again.api.saveOrder).toHaveBeenCalledOnce());
+    expect(again.api.saveOrder.mock.calls[0][1].lines.map((line) => line.productId)).toEqual(
+      rest.map((line) => line.productId),
+    );
+  });
+});
+
 describe('what a card says of its price', () => {
   it.each([
     ['says a product has no price where prices are required', true],
