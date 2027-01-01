@@ -176,7 +176,7 @@ bucket and role, the back end's function with its role, groups and two log group
 screens and the distribution in front of them, the role its deploys take, an optional night stop and a loop of the added boxes. The back end is given the home box's address and keys
 (`bff/src/env.ts`'s `storageShape`). When the environment has more boxes, it is given the others in `STORAGE_BOXES`.
 How many boxes fjord runs is in [`products.md`](products.md). An environment may sleep its boxes at night (fjord does,
-22:00 to 9:00 +07), and every company's call then meets a stopped box and answers 503
+01:00 to 08:00 +07), and every company's call then meets a stopped box and answers 503
 ([the BFF's memo](memo/bff.md#a-c-storage-that-cannot-answer-is-a-503-never-a-401); the night stop is
 [the runbook's](../ops/README.md#fjord-asleep-at-night)). The network under every environment
 and the account's GitHub provider are stacks of their own, for reasons that are not about tenants.
