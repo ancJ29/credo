@@ -3568,7 +3568,7 @@ export const ENTRIES: Entry[] = [
     name: 'RecordActs',
     kind: 'Buttons',
     description:
-      'A record\'s acts in the head from 768, one row: each act of the list (the ones that are not `only` a phone\'s) as a framed button with its icon and words, a `tight` one as `TightAct` is; then the edit, the main act, or "stop" in a quiet button, as tall as the read head\'s edit, while editing.',
+      "A record's acts in the head from 768, one row: each act of the list (the ones that are not `only` a phone's) as a framed button with its icon and words, a `tight` one as `TightAct` is; then the edit, the main act, or \"stop\" in a quiet button, as tall as the read head's edit, while editing.",
     props: 'acts: QuickAct[] · edit?: EditAct',
     useWhen: ['A record’s page lists its acts in its head, from 768, beside the title.'],
     dontUseWhen: [

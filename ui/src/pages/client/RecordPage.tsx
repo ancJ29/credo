@@ -215,10 +215,7 @@ function Record<D extends { v: string }, V>({
     return (
       <Loaded status={status} onRetry={copy.reload}>
         <Stack gap="md">
-          <RecordHead
-            back={back}
-            title={heading}
-          >
+          <RecordHead back={back} title={heading}>
             {edit && (
               <div data-act="press">
                 <ActionButton

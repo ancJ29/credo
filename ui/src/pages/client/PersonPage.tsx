@@ -604,10 +604,7 @@ function PersonForm({
   if (reading)
     return (
       <Stack gap="md">
-        <RecordHead
-          back={{ href: backTo, children: t('staff.title') }}
-          title={title}
-        >
+        <RecordHead back={{ href: backTo, children: t('staff.title') }} title={title}>
           {edit && (
             <div data-act="press">
               <ActionButton
