@@ -4,8 +4,9 @@ const HOLD_MS = 500;
 const HOLD_PX = 48;
 
 /** Holds off the second tap of a double tap on a foot's press (a page's foot, the bottom bar, the camera's). It listens on the window, ahead of the app, since the
- * press that would take it may stand outside the foot, and the foot may be gone. A press made with no pointer (a key, the
- * code's own) has no `detail` and is neither held nor holds. */
+ * press that would take it may stand outside the foot, and the foot may be gone. A tap elsewhere ends it: what comes
+ * after is no second tap of a double tap ("Sửa", a switch, "Lưu" where "Sửa" was). A press made with no pointer (a key,
+ * the code's own) has no `detail`: it is neither held nor holds, and ends nothing. */
 export function holdSecondTap(first: MouseEvent) {
   if (first.detail === 0 || !(first.target as Element).closest('button, a')) return;
   const { clientX, clientY } = first;
@@ -15,11 +16,8 @@ export function holdSecondTap(first: MouseEvent) {
     const since = event.timeStamp - from;
     // a clock that went back is no later tap of this press
     if (since < 0 || since >= HOLD_MS) return off();
-    if (
-      event.detail === 0 ||
-      Math.hypot(event.clientX - clientX, event.clientY - clientY) > HOLD_PX
-    )
-      return;
+    if (event.detail === 0) return;
+    if (Math.hypot(event.clientX - clientX, event.clientY - clientY) > HOLD_PX) return off();
     event.preventDefault();
     event.stopPropagation();
   };

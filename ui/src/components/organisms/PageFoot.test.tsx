@@ -107,6 +107,40 @@ describe('PageFoot', () => {
     expect((pinned.previousElementSibling as HTMLElement).getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('has the room under it as soon as it is drawn, and follows a height that changes by itself', () => {
+    onPhone();
+    let tall = 73;
+    let tell = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(measure: () => void) {
+          tell = measure;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    // jsdom lays nothing out: the foot is as tall as said
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return { height: this.dataset.testid === 'page-foot' ? tall : 0 } as DOMRect;
+      });
+    draw(<PageFoot main={<button>Save</button>} />);
+    const room = () =>
+      (screen.getByTestId('page-foot').previousElementSibling as HTMLElement).style.height;
+
+    expect(room()).toBe('73px');
+    tall = 130;
+    act(() => tell());
+    expect(room()).toBe('130px');
+
+    rect.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it('follows the keyboard: lifted by what the visual viewport leaves covered, as it resizes or scrolls, and back when it is gone', () => {
     onPhone();
     const keys = viewport(window.innerHeight);

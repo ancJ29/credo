@@ -433,7 +433,7 @@ From the top:
    answers it, or what the last press was refused with. The other presses are in "⋯", even where one alone. **The office's
    report of a delivery in the driver's place ("Đã giao") is in "⋯" on a phone, never at the foot** (2027-01-01: it is for
    good, and at the foot it reads as the next thing to do); a carrier's delivery stays at the foot. Where nobody may press,
-   there is no foot. A second tap where a press of a phone's foot, bar or camera was, within half a second, takes nothing; a
+   there is no foot. A second tap where a press of a phone's foot, bar or camera was, within half a second and with no tap elsewhere between, takes nothing; a
    press meant again and again (the sort page's "Hoàn tác") is not held. A person's or a customer's name on a record is bold and links to their page (the order's customer,
    2026-12-20). A row left with no quick act is not drawn. **From 768 a lone menu act is its own press in the row of the record's other presses,
    under no line of its own. From 768 to 1200, head acts that do not fit beside the picture stand under the whole head in one

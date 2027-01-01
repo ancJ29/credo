@@ -9,7 +9,7 @@ import {
   unpartedStatusOf,
 } from '@credo/shared';
 import { useOrderOf } from './useOrderOf';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box, Text } from '@mantine/core';
 import { IconCopy, IconHistory, IconMessages, IconPencil } from '@tabler/icons-react';
@@ -97,6 +97,17 @@ function AddingPerson({ page, choice }: { page: PageProps; choice: SendChoice })
           choice.add(adding.window, added.employee.id, added.employee.name, already),
       }}
     />
+  );
+}
+
+/** What a press came to, brought into view where it appeared on a phone. The width it appeared at is kept: a phone
+ * turned upright, or a window made narrow, some time later brings an old message into view no more. */
+function DoneSaid({ phone, children }: { phone: boolean; children: ReactNode }) {
+  const [reveal] = useState(phone);
+  return (
+    <FormMessage kind="success" reveal={reveal}>
+      {children}
+    </FormMessage>
   );
 }
 
@@ -467,7 +478,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           <CopyFailed failed={copy.checkFailed} />
           {/* a cancel is said by the badge and the box under the head */}
           {done && done.what !== 'cancelled' && (
-            <FormMessage key={done.v} kind="success" reveal={phone}>
+            <DoneSaid key={done.v} phone={phone}>
               <NamedIn
                 quiet
                 sentence={t(`orders.done.${done.what}`, {
@@ -481,7 +492,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     : undefined
                 }
               />
-            </FormMessage>
+            </DoneSaid>
           )}
           {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
           <SaveSays

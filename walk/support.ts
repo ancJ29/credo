@@ -296,8 +296,8 @@ const describeMove = (difference: Exclude<Difference, { kind: 'equal' }>) =>
 
 /** The one way a picture is taken. The pointer is parked in the corner first (a button under it is
  * drawn hovered, and which one depends on where the last click left it) and the page is scrolled to
- * the top (a fixed bar is drawn where the scroll left it), once no button loader is on the page, and no focus scrolls it from there while
- * it is shot (`focusWithoutScroll`). Then full-page shots, animations off and
+ * the top (a fixed bar is drawn where the scroll left it), once no button loader is on the page, and nothing the app does scrolls it from there while
+ * it is shot (`holdScroll`). Then full-page shots, animations off and
  * the caret hidden and a table's hover scrollbar not drawn, until two in a row are equal (the same bytes, or the same pixel for pixel by the raw reader), at most ten, or a
  * red naming the pixels between the last two. The picture is written to
  * `CREDO_SHOTS_DIR/<screen>-<language>-<width>.png`; `walk/run.sh` compares folders and bases, this
@@ -324,7 +324,7 @@ export async function shot(
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
   await page.mouse.move(0, 0);
   await page.evaluate(() => window.scrollTo(0, 0));
-  const focusAsBefore = await focusWithoutScroll(page);
+  const scrollAsBefore = await holdScroll(page);
   const name = `${screen}-${language}-${width}.png`;
   const dir = required('CREDO_SHOTS_DIR', 'walk/run.sh gives it the folder for the pictures');
   const take = () =>
@@ -343,7 +343,7 @@ export async function shot(
     const difference = comparePngs(last, next);
     if (difference.kind === 'equal') {
       await writeFile(join(dir, name), next);
-      await focusAsBefore();
+      await scrollAsBefore();
       return;
     }
     moved = describeMove(difference);
@@ -353,21 +353,26 @@ export async function shot(
 }
 
 /**
- * Makes every focus the page gives keep its scroll, until the function answered is called. A full-page
- * picture makes the page 1 px wide for an instant, so a part drawn by width is mounted again, and one that
- * takes the focus as it is mounted (the box of a refused code) takes it again: in one pass that scrolled the
- * page under the picture, with the header across its middle, and in the next it did not. The box keeps its
- * focus and its ring either way.
+ * Holds the page's scroll against the app, until the function answered is called: every focus keeps it,
+ * and a part that brings itself into view does nothing. A full-page picture of a page taller than its
+ * window makes the page 1 px wide for an instant, so what is drawn by width is drawn again, and what
+ * scrolls as it is drawn scrolls again: a box that takes the focus (a refused code's), a message brought
+ * into view. In one pass that scrolled the page under the picture, with the header across its middle,
+ * and in the next it did not. The box keeps its focus and its ring either way.
  */
-async function focusWithoutScroll(page: Page): Promise<() => Promise<void>> {
+async function holdScroll(page: Page): Promise<() => Promise<void>> {
   const restore = await page.evaluateHandle(() => {
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the element it is given
-    const own = HTMLElement.prototype.focus;
+    /* eslint-disable @typescript-eslint/unbound-method -- each is called on the element it is given */
+    const focus = HTMLElement.prototype.focus;
+    const reveal = Element.prototype.scrollIntoView;
+    /* eslint-enable @typescript-eslint/unbound-method */
     HTMLElement.prototype.focus = function (options) {
-      own.call(this, { ...options, preventScroll: true });
+      focus.call(this, { ...options, preventScroll: true });
     };
+    Element.prototype.scrollIntoView = () => {};
     return () => {
-      HTMLElement.prototype.focus = own;
+      HTMLElement.prototype.focus = focus;
+      Element.prototype.scrollIntoView = reveal;
     };
   });
   return async () => {

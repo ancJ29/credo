@@ -582,7 +582,7 @@ async function walk(page: Page, language: Language, width: number) {
   // switch is off, so screens 1 to 9 keep the coloured frame; the menu is closed and the switch made
   // after screen 11.
   // From 768 the window is made as tall as the page for this screen: a full-page picture of a taller page makes it 1 px
-  // wide for an instant (`focusWithoutScroll` of support.ts), a phone's width, where a settings section has no company
+  // wide for an instant (`shot` of support.ts), a phone's width, where a settings section has no company
   // bar, so the header and its open menu were unmounted and the menu came back closed. The width is unchanged and the
   // window is put back after.
   await page.evaluate(() => window.scrollTo(0, 0));

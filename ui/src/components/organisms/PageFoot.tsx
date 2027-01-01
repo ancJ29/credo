@@ -1,5 +1,12 @@
-import { useElementSize } from '@mantine/hooks';
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { PHONE_QUERY, WIDTHS } from '../../design-system/tokens';
 import { useOwnFoot } from '../../footing';
 import { holdSecondTap } from '../holdSecondTap';
@@ -27,6 +34,32 @@ function useCovered(on: boolean) {
     };
   }, [on]);
   return covered;
+}
+
+/** The pinned foot's height, the room the page keeps under it. Read as each draw ends, before the paint, as the bottom
+ * bar's is: a size observer's report alone comes a frame later, and a picture or a scroll met the old room. The observer
+ * is for a height that changes with no draw of the foot (a face that loads, a turn of the phone, a line that wraps). */
+function useHeight() {
+  const node = useRef<HTMLDivElement | null>(null);
+  // the same node as state, so that the observer and the box kept clear follow a foot that comes or goes
+  const [foot, setFoot] = useState<HTMLDivElement | null>(null);
+  const [height, setHeight] = useState(0);
+  const ref = useCallback((next: HTMLDivElement | null) => {
+    node.current = next;
+    setFoot(next);
+  }, []);
+  const measure = useCallback(
+    () => setHeight(node.current?.getBoundingClientRect().height ?? 0),
+    [],
+  );
+  useLayoutEffect(measure);
+  useLayoutEffect(() => {
+    if (!foot) return undefined;
+    const watch = new ResizeObserver(measure);
+    watch.observe(foot);
+    return () => watch.disconnect();
+  }, [foot, measure]);
+  return { ref, foot, height };
 }
 
 /** What a person types in. */
@@ -90,15 +123,7 @@ export function PageFoot({
   const phone = useMatches(null, PHONE_QUERY);
   const covered = useCovered(phone);
   useOwnFoot(phone && !overBar);
-  const { ref: measure, height } = useElementSize();
-  const [foot, setFoot] = useState<HTMLElement | null>(null);
-  const ref = useCallback(
-    (node: HTMLDivElement | null) => {
-      measure(node);
-      setFoot(node);
-    },
-    [measure],
-  );
+  const { ref, foot, height } = useHeight();
   useBoxClear(foot, phone, covered, height);
   // A phone's presses, one or two: the second at the left, the main one at the right, equal halves; one a line, the main
   // on top, where a name does not fit its half; one alone the whole width, its name broken where it is long (the
