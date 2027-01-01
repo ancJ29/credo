@@ -117,6 +117,32 @@ describe('the owner’s home, at every width and for every kind of person', () =
     expect(tag.closest('button')!.textContent).not.toMatch(DUE);
   });
 
+  it('home-pages#4b: a driver’s cash to hand in is said only once today’s closes are read: not while they are read, not where the read failed, which the home says, and not for a closed day', async () => {
+    atWidth('phone');
+    const { id, name } = person(TUNG);
+    const row = async () => (await screen.findByText(name)).closest('button')!;
+    const unread = openApp('/home', {
+      override: (spied) => spied.closedDaysCopy.mockImplementation(() => new Promise(() => {})),
+    });
+    await home();
+    await waitFor(async () => expect((await row()).textContent).toContain('delivered'));
+    expect((await row()).textContent).not.toMatch(DUE);
+    unread.unmount();
+
+    const failed = openApp('/home', {
+      override: (spied) => spied.closedDaysCopy.mockRejectedValue(new ApiError(503)),
+    });
+    await home();
+    expect(await screen.findByText(words.common.dayMissed)).toBeTruthy();
+    expect((await row()).textContent).not.toMatch(DUE);
+    failed.unmount();
+
+    openApp('/home', { override: closedAre([closeOf({ id, name }, { toCollect: 7000 })]) });
+    await home();
+    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
+    expect((await row()).textContent).not.toMatch(DUE);
+  });
+
   it('no-prices: a company whose delivered notes hold no total reads no sum, not "0", beside a driver and an open day', async () => {
     atWidth('phone');
     openApp('/home', {

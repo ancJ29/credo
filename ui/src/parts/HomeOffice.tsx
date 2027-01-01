@@ -140,7 +140,10 @@ export function useHomeToday(page: PageProps, shown = true) {
     todays,
     open,
     reconciles,
+    // whether today's closes are known: a day not read is no day left open
+    closesRead: !reconciles || closedOn[DAYS_BACK].closed !== undefined,
     failed: copy.checkFailed || closes.heldFailed,
+    missed: closes.dayMissed,
     empty: made.whole && todays.length === 0 && open.length === 0,
   };
 }
@@ -155,8 +158,8 @@ export type HomeTodayRead = NonNullable<ReturnType<typeof useHomeToday>>;
 export function HomeToday({ today }: { today: HomeTodayRead }) {
   const { t } = useTranslation();
   const money = useMoney();
-  const { collects, day, made, todays, open, reconciles, failed } = today;
-  const failure = <CopyFailed failed={failed} />;
+  const { collects, day, made, todays, open, reconciles, closesRead, failed, missed } = today;
+  const failure = <CopyFailed failed={failed} missed={missed} />;
   if (todays.length === 0 && open.length === 0) {
     return made.whole ? null : (
       <HomeBlock title={t('home.today')}>
@@ -173,7 +176,10 @@ export function HomeToday({ today }: { today: HomeTodayRead }) {
       key: driver.id,
       name: driver.name,
       line: made.whole
-        ? [t('orders.notesOfDone', { n, done }), closed ? undefined : due(held, toCollect)]
+        ? [
+            t('orders.notesOfDone', { n, done }),
+            closed || !closesRead ? undefined : due(held, toCollect),
+          ]
             .filter(Boolean)
             .join(' · ')
         : undefined,
