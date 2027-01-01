@@ -62,19 +62,23 @@ export function useClientPresses({
       write.clear();
       setAsked({ key, press, record, title });
     };
+    const notes = [
+      ...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []),
+      // said in the line itself where the step's two buttons are named alike, else under it
+      ...(press.press === 'outsideDone' && !twin ? [t('flow.who.outside')] : []),
+      ...driver,
+    ];
+    // a company with no department has nothing to choose, unless a list is there to take off
+    const choice = departments.length > 0 || list !== undefined;
+    // with nothing to choose the line would repeat the default on every step, so it is not drawn
+    if (!choice && notes.length === 0) return null;
     return (
       <StepLine
-        who={who}
+        who={choice ? who : undefined}
         press={namedPress(step, button, press, named)}
         outside={twin}
-        notes={[
-          ...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []),
-          // said in the line itself where the step's two buttons are named alike, else under it
-          ...(press.press === 'outsideDone' && !twin ? [t('flow.who.outside')] : []),
-          ...driver,
-        ]}
-        // a company with no department has nothing to choose, unless a list is there to take off
-        onOpen={departments.length === 0 && list === undefined ? undefined : open}
+        notes={notes}
+        onOpen={choice ? open : undefined}
       />
     );
   };
