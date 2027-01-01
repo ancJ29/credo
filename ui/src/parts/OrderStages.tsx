@@ -22,7 +22,7 @@ export type Stage = { key: string; ready: boolean; body: ReactNode };
 
 /** How long after "Tiếp" the last step's presses take nothing: the second tap of a double tap lands on the save, which
  * stands where "Tiếp" stood. */
-export const STEP_GUARD_MS = 500;
+const STEP_GUARD_MS = 500;
 
 /** The address's steps of a new order on a phone (`?step=N`, one history entry each). */
 export function useStages({
