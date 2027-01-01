@@ -113,8 +113,11 @@ describe('the owner’s home, at every width and for every kind of person', () =
     const { id, name } = person(TUNG);
     openApp('/home', { override: closedAre([closeOf({ id, name }, { toCollect: 7000 })]) });
     await home();
-    const tag = await screen.findByText(words.reconcile.closedTitle);
-    expect(tag.closest('button')!.textContent).not.toMatch(DUE);
+    const row = async () =>
+      (await screen.findByText(words.reconcile.closedTitle)).closest('button')!;
+    // the row's line is drawn once every day is read
+    await waitFor(async () => expect((await row()).textContent).toContain('delivered'));
+    expect((await row()).textContent).not.toMatch(DUE);
   });
 
   it('home-pages#4b: a driver’s cash to hand in is said only once today’s closes are read: not while they are read, not where the read failed, which the home says, and not for a closed day', async () => {
@@ -140,6 +143,7 @@ describe('the owner’s home, at every width and for every kind of person', () =
     openApp('/home', { override: closedAre([closeOf({ id, name }, { toCollect: 7000 })]) });
     await home();
     expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
+    await waitFor(async () => expect((await row()).textContent).toContain('delivered'));
     expect((await row()).textContent).not.toMatch(DUE);
   });
 
