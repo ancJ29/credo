@@ -22,10 +22,7 @@ import {
   type FormBoxes,
   type Lines,
   heldBy,
-  joined,
   keptLines,
-  rowInHand,
-  quantityRow,
   figured,
   hasNoProducts,
   pricedLines,
@@ -50,12 +47,13 @@ import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { seesPrices } from '../sees';
-import { plainNumberOf, quantityOf, useMoney } from '../number';
+import { useMoney } from '../number';
 import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
 import { linesLine, movedOf } from './OrderParts';
 import { OrderFormLines } from './OrderFormLines';
 import { useLinePicks } from './useLinePicks';
+import { useAddRow } from './useAddRow';
 import { useConfirmsAlone } from './OrderSteps';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { useListFields } from '../listFields';
@@ -168,14 +166,8 @@ function FormFields({
   /** A new order's note box on a phone, a line until it is asked for; it stays once open, emptied or not. */
   const [noteOpen, setNoteOpen] = useState(note !== '');
   const noteInput = useRef<HTMLTextAreaElement>(null);
-  const [productId, setProductId] = useState(start.productId);
-  /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
-  const [quantityText, setQuantityText] = useState(start.quantityText);
-  const typedQuantity = quantityOf(quantityText, language);
-  // a quantity taken up again was left already: a wrong one says so as the form opens
-  const [boxLeft, setBoxLeft] = useState(start.quantityText !== '');
-  /** What the product's box holds as text while no product is chosen: a name typed and never chosen is refused, not dropped at the save; its error shows once the box is left. */
-  const [productText, setProductText] = useState(start.productText);
+  const add = useAddRow(phone, language, start);
+  const { productId, productText, quantityText, inHand, badProduct, badQuantity } = add;
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The customer or product just chosen was saved by an earlier press of its window, with other content than the last press sent: said above the form. */
   const [savedBefore, setSavedBefore] = useState<string | null>(null);
@@ -225,18 +217,9 @@ function FormFields({
   });
   // a product with something to choose stands in the order as a card at once: none is ever in hand in the add row
   if (!taken && productId !== '' && cards.has(productId)) {
-    cards.take(productId, typedQuantity.kind === 'quantity' ? typedQuantity.value : 0);
-    setProductId('');
-    setProductText('');
-    setQuantityText('');
-    setBoxLeft(false);
+    cards.take(productId, add.typed.kind === 'quantity' ? add.typed.value : 0);
+    add.clear();
   }
-  const row = quantityRow(phone, productId, typedQuantity, language);
-  const { inHand, badProduct, badQuantity, quantity } = rowInHand(
-    productId,
-    productText,
-    row.counted,
-  );
   const { pickableCustomers, pickableProducts } = usePickables(customers, products, prices);
   const recent = useRecentCustomers(customers);
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
@@ -339,18 +322,9 @@ function FormFields({
   const deliverReady = deliverOn === '' || plannableOn(madeDay, orderedOn || madeDay, deliverOn);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
-  /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"), without a thousands mark. */
-  const leaveQuantity = () => {
-    setBoxLeft(true);
-    if (typedQuantity.kind === 'quantity')
-      setQuantityText(plainNumberOf(typedQuantity.value, language));
-  };
-
   const addLine = () => {
-    setLines(joined(lines, productId, quantity));
-    setProductId('');
-    setQuantityText('');
-    setBoxLeft(false);
+    setLines(add.into(lines));
+    add.clear();
   };
 
   /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
@@ -363,7 +337,7 @@ function FormFields({
   };
   /** What a save sends, the row in hand with it, and the rows it changes. */
   const asked = () =>
-    saveOf(boxes, inHand ? joined(lines, productId, quantity) : lines, {
+    saveOf(boxes, inHand ? add.into(lines) : lines, {
       doc,
       madeDay,
       copyFrom: start.from?.id,
@@ -472,20 +446,20 @@ function FormFields({
       productId={productId}
       productText={productText}
       onProduct={(id) => {
-        setProductId(id);
+        add.setProductId(id);
         // a product with something to choose becomes a card, or opens the one it has; any other goes on to the
         // quantity, on a phone at a press alone: there the focus stays on the product's press, and no keyboard opens
         if (id !== '' && !cards.has(id) && !phone) focusSoon(quantityBox);
       }}
-      onProductText={setProductText}
+      onProductText={add.setProductText}
       onNewProduct={(typed) => open('product', typed)}
-      quantityHidden={row.hidden}
+      quantityHidden={add.hidden}
       quantityBox={quantityBox}
       quantityText={quantityText}
-      onQuantityText={setQuantityText}
-      onQuantityEnter={() => setBoxLeft(false)}
-      onQuantityLeave={leaveQuantity}
-      quantityBad={badQuantity && boxLeft}
+      onQuantityText={add.setQuantityText}
+      onQuantityEnter={add.enter}
+      onQuantityLeave={add.leave}
+      quantityBad={add.saysBad}
       addDisabled={productId === '' || badQuantity}
       onAdd={addLine}
       inHand={inHand}
@@ -757,7 +731,7 @@ function FormFields({
           onAdded={(added, already) => {
             if (openWindow.current !== adding.window) return;
             setSavedBefore(already ? added.record.name : null);
-            setProductId(added.record.id);
+            add.setProductId(added.record.id);
             close();
             // on a phone, back to the product's press: no keyboard by itself
             focusSoon(phone ? productBox : quantityBox);
