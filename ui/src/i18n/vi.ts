@@ -792,7 +792,6 @@ export const vi: Dictionary = {
   },
   quantityPicks: {
     title: 'Số lượng gợi ý',
-    hint: 'Tối đa 6 số, cách nhau bằng dấu phẩy. Để trống thì không gợi ý.',
     bad: 'Số gợi ý chưa đúng. Ví dụ: 10, 20, 50',
   },
   orderRules: {
@@ -949,7 +948,6 @@ export const vi: Dictionary = {
   shop: {
     title: 'Vị trí cửa hàng',
     box: 'Địa chỉ cửa hàng',
-    hint: 'Có vị trí này thì xếp tự động được theo đường ngắn nhất.',
     needsPin: 'Ghim vị trí trên bản đồ để lưu.',
   },
   documents: {

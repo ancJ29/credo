@@ -794,7 +794,6 @@ export const en = {
   },
   quantityPicks: {
     title: 'Suggested quantities',
-    hint: 'Up to 6 numbers, separated by commas. Leave empty for none.',
     bad: 'These numbers are not right. Example: 10, 20, 50',
   },
   orderRules: {
@@ -952,7 +951,6 @@ export const en = {
   shop: {
     title: 'Shop location',
     box: 'Shop address',
-    hint: 'With it, stops can be sorted by the shortest way.',
     needsPin: 'Pin the location on the map to save.',
   },
   documents: {
