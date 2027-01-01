@@ -88,6 +88,7 @@ export function OwnPasswordPage(props: Props) {
                 />
                 <PasswordBox
                   label={t('ownPassword.new')}
+                  rules={t('person.passwordHint')}
                   required
                   autoComplete="new-password"
                   error={under('invalid')}

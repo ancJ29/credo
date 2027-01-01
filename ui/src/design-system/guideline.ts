@@ -3778,6 +3778,11 @@ export const GUIDELINE: {
       takes: [
         { prop: 'label', is: 'content', line: 'The field’s name.' },
         { prop: 'description', is: 'content', line: 'A hint under the label.' },
+        {
+          prop: 'rules',
+          is: 'content',
+          line: 'A new password’s rules, said with the box to a reader of the screen and not drawn.',
+        },
         { prop: 'error', is: 'content', line: 'What is wrong with what was typed.' },
         { prop: 'leftSection', is: 'content', line: 'An icon at the start of the box.' },
         {
