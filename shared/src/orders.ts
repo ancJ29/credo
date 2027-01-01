@@ -199,6 +199,8 @@ export const ORDER_KIND: RecordKind = {
     { version: '20261230-0904-2f2c', migrate: null },
     // Who made an order whose message names a photo (`madeBy`): a page of before would save the order without it.
     { version: '20261230-1027-5bec', migrate: null },
+    // The link says where what is left goes (`after`): a page of before would save the order without it.
+    { version: '20261231-1733-94bf', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -291,6 +293,8 @@ export const requestLinkSchema = z.strictObject({
   driver: driverSchema,
   /** The status the order stood at when it was given, which it goes back to when only a part of it is delivered; none is the stage's own. */
   from: flowKeySchema.optional(),
+  /** Where the company says what is left goes once a part is delivered, as it said at the give; in place of `from` then. */
+  after: flowKeySchema.optional(),
   /** The part this delivery carries, where it is less than the whole rest: the lines of the order set at the order's own word while the rest is held at the word of `from`; none is the whole rest. */
   part: z.array(goodsPartSchema).max(LINES_MAX).optional(),
   /** Set where the give took the order to the company's given step: a note cancelled then takes it back to `from`; none is a give that left the order's step as it was. */
@@ -945,8 +949,12 @@ export function afterPart(
   // an order delivered whole in one delivery keeps the shape it always had; the last of several parts is kept with the rest
   if (isWhole(next)) return order.delivered === undefined ? order : next;
   const { status: _status, ...rest } = next;
-  const from = next.request?.from;
-  return { ...rest, ...(from === undefined ? {} : { status: from }), request: null };
+  const at = next.request?.after ?? next.request?.from;
+  return {
+    ...rest,
+    ...(at === undefined || at === 'confirmed' ? {} : { status: at }),
+    request: null,
+  };
 }
 
 /** An order whose rest is cancelled: it keeps what its parts delivered, its amounts and total worked out again, and

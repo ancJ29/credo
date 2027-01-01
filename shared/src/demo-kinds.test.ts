@@ -628,17 +628,38 @@ describe('the kinds of company a seed fills', () => {
       expect(sportswear).not.toHaveProperty('reconcile');
     });
 
-    it('goes "Chờ soạn hàng", "Có hàng", keeps its step while the note waits, then "Đang giao" and "Hoàn tất", no goods touched', () => {
+    it('goes by the shop’s own eleven names, given from "Sẵn sàng giao" alone, the rest of a part back at "Chờ hàng", no goods touched', () => {
       const flow = sportswear.flow!;
       expect(checkLine(flow.line)).toEqual({ line: flow.line });
-      const { draft, confirmed, steps, given, left, delivered, stock } = flow.line;
+      const { draft, confirmed, steps, given, left, delivered, cancelled, stock } = flow.line;
       expect([draft, confirmed, ...steps].map((look) => [look?.word.vi, look?.act?.vi])).toEqual([
         ['Nháp', undefined],
-        ['Chờ soạn hàng', 'Xác nhận'],
-        ['Có hàng', 'Soạn'],
+        ['Chờ kiểm hàng', 'Xác nhận'],
+        ['Chờ hàng', 'Chờ hàng'],
+        ['Có hàng, chưa kiểm', 'Có hàng'],
+        ['Thiếu hàng', 'Thiếu hàng'],
+        ['Chờ đóng gói', 'Đã kiểm đủ'],
+        ['Sẵn sàng giao', 'Đã đóng gói xong'],
       ]);
-      expect(given?.order).toBeUndefined();
-      expect([given?.note?.word.vi, given?.note?.act?.vi]).toEqual(['Chờ lấy hàng', 'Giao']);
+      expect(steps.map(({ key, aside }) => [key, aside])).toEqual([
+        ['awaited', true],
+        ['found', undefined],
+        ['short', true],
+        ['counted', undefined],
+        ['prepared', undefined],
+      ]);
+      expect(confirmed?.ask?.vi).toBe('Có hàng cho đơn này không?');
+      expect(steps.find(({ key }) => key === 'found')?.ask?.vi).toBe('Hàng có đủ số lượng không?');
+      expect([flow.line.giveFrom, flow.line.rest, flow.line.parted?.word.vi]).toEqual([
+        'prepared',
+        'awaited',
+        'Giao 1 phần',
+      ]);
+      expect([given?.order?.word.vi, given?.note?.word.vi, given?.note?.act?.vi]).toEqual([
+        'Chờ lấy hàng',
+        'Chờ lấy hàng',
+        'Giao',
+      ]);
       expect([left?.note.word.vi, left?.note.act?.vi, left?.order?.word.vi]).toEqual([
         'Đang giao',
         'Bắt đầu giao',
@@ -648,10 +669,16 @@ describe('the kinds of company a seed fills', () => {
         delivered?.order?.word.vi,
         delivered?.note?.word.vi,
         delivered?.note?.act?.vi,
-      ]).toEqual(['Hoàn tất', 'Đã giao', 'Đã giao']);
+        cancelled?.order?.word.vi,
+        cancelled?.order?.act?.vi,
+      ]).toEqual(['Đã giao', 'Đã giao', 'Đã giao', 'Đã hủy', 'Hủy đơn']);
       expect(stock).toBeUndefined();
-      // the staff prepare, give and report a delivery in a driver's place
+      // the staff take the order's own steps, give and report a delivery in a driver's place
       expect(flow.presses).toEqual({
+        'order/awaited': 'Nhân viên',
+        'order/found': 'Nhân viên',
+        'order/short': 'Nhân viên',
+        'order/counted': 'Nhân viên',
         'order/prepared': 'Nhân viên',
         'request/waiting': 'Nhân viên',
         'request/left': 'Giao hàng',
@@ -673,15 +700,18 @@ describe('the kinds of company a seed fills', () => {
       const steps = [
         of('order', 'draft'),
         of('order', 'confirmed'),
+        of('order', 'awaited'),
+        of('order', 'found'),
+        of('order', 'short'),
+        of('order', 'counted'),
         of('order', 'prepared'),
         of('request', 'waiting'),
         of('order', 'left'),
+        of('order', 'parted'),
         of('request', 'delivered'),
         of('order', 'cancelled'),
       ];
       expect(new Set(steps).size).toBe(steps.length);
-      // "info" is credo's own for a confirmed order: no step of this shop takes it
-      expect(steps).not.toContain('info');
     });
 
     it('leaves "Bắt đầu giao" to the driver: the office is not offered it, nor a carrier’s send, the owner is, and the counter stays the staff’s', () => {

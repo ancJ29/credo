@@ -460,8 +460,11 @@ collects nothing, so no money to collect is drawn on it anywhere. The driver's o
 
 **An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,
 2026-12-26) follows the note's. The head holds the number, "⋯", the badge with its marks, the day it was placed and the total,
-then the step's presses; never the customer. Below a computer's width the urgent mark is an act of "⋯", so that the
-row of presses stays one row. "Thông tin" opens with the customer's card. **While a delivery
+then the step's presses; never the customer. **Where the company's step asks a question** (`ask`, 2026-12-31), it stands over
+the presses that answer it, for whoever may press one while no note lives; a side step's press is a plain one beside the next.
+**An order delivered in part** of a company that names that reading says it on its badge, "Phần còn lại: <step>" under it.
+An order gets no give and no "Giao ngoài" from a step the company does not give from. Below a computer's width the urgent mark
+is an act of "⋯", so that the row of presses stays one row. "Thông tin" opens with the customer's card. **While a delivery
 note is live, or once it was delivered, the card says that note's address, phone and map,** where the goods go, for whoever may
 see deliveries, and so does the order's quick view; else the order's own (2026-12-28: an order said the shop's address in Đà Lạt
 while its note went to a coach office). Under it the day placed stands beside
@@ -708,7 +711,9 @@ the words the box shows.
   a phone. A preview that says it holds unsaved changes draws every part from the draft, the generated icons too. On a tablet a preview that is not the form's own folds as on a phone or sits beside the form; the first box starts near the title.
 - **A window opened from a line is titled with what tells that line from its neighbours.**
 - **A map of statuses** (the flow page: one card a kind, steps numbered from 1, a badge and the button each step wears) shows the
-  button in the company's colour per step.
+  button in the company's colour per step. A side step is drawn a step in from the path. A step's sheet holds how the step is gone by
+  under a closed fold "Cách đi" (ticks: a side step, orders given from this step alone, what is not delivered comes back here; a box
+  for the question asked there), and at "Đã giao" a box for the name of an order delivered in part.
 - **A new settings group** is an entry of `SHOWN_GROUPS` in `shared/src/config.ts`, a row of `ui/src/settingsGroups.ts` and a tick on
   the operator's ticks page; a new company's root sees Branding alone (`STARTING_SHOWN`).
 - **A list a company writes** (its reasons, `ReasonSettings` in `ui/src/parts/ReasonSettings.tsx`) is a box a line with its
@@ -932,7 +937,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | Reconciling on or off (`reconcile`)                                                                                                                  | the close of a driver's day and the closed days                                                                                                                                  | `ui/src/pages/client/DriverDayPage.tsx`                               |
 | The company's reasons (`failReasons`, `cancelReasons`; none saved: credo's three; a saved line that is credo's own is read in the reader's language) | the choices under the driver's "Không giao được" and in the office's cancel of a note and of an order, each ending in "Lý do khác"                                               | `deliveryReasons` and `orderReasons` in `ui/src/parts/OrderParts.tsx` |
 | Which settings groups the company is shown (`shared/src/settings-shown.ts`)                                                                          | the landing's rows and each group's page                                                                                                                                         | `ui/src/companySections.ts`, `ui/src/settingsGroups.ts`               |
-| The order's and the delivery's steps as one line (`shared/src/line.ts`, `shared/src/flow-setting.ts`)                                                | status badges everywhere, an order's step buttons, the step's colour and icon, the day's delivery notes                                                                          | `StatusBadge`, `MoveRow`, `ui/src/parts/FlowView.tsx`                 |
+| The order's and the delivery's steps as one line (`shared/src/line.ts`, `shared/src/flow-setting.ts`)                                                | status badges everywhere, an order's step buttons, the step's colour and icon, the day's delivery notes; a side step, the question a step asks, the one step an order is given from, where the rest of a part goes and how it reads, each off | `StatusBadge`, `MoveRow`, `ui/src/parts/FlowView.tsx`                 |
 | The staff setup (departments, positions, which personal items, its own fields)                                                                       | the staff list's columns, a person's page, the quick view, the add dialog, the import                                                                                            | `ui/src/sees.ts`, `ui/src/parts/staffTable.tsx`                       |
 | A company's own fields on customers and products (`shared/src/extra.ts`)                                                                             | list columns, the record's section, forms, the import                                                                                                                            | `ui/src/listFields.ts`, `ui/src/listColumns.ts`                       |
 | A company's own fields of orders and of delivery notes                                                                                               | the order's form, page and quick view; the note's pages and quick views, the driver's too; the give's window                                                                     | `ui/src/parts/RecordOwn.tsx`, `ui/src/parts/NoteOwn.tsx`              |

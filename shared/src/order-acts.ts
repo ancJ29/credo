@@ -8,6 +8,8 @@ import {
   mayReopen,
   type Order,
 } from './orders';
+import { givesNow } from './orders-flow';
+import type { FlowConfig } from './flow-config';
 import type { Press } from './presses';
 
 // The acts an order's page offers by where the order stands, one list the page and the tests read. A company's own steps
@@ -45,10 +47,23 @@ export const ORDER_ACTS: Readonly<
   cancelRest: { press: { press: 'cancel' }, rule: mayCancelRest },
 };
 
-/** The acts offered on an order to a person who `may` make these presses. */
-export const orderActs = (order: ActedOrder, may: (press: Press) => boolean): Set<OfferedAct> =>
-  new Set(
+/** The acts that give an order away: to a driver, over the counter or to a carrier. */
+const GIVES: readonly OfferedAct[] = ['give', 'counter', 'carrier'];
+
+/** The acts offered on an order to a person who `may` make these presses, under the company's `flow`: no give from a
+ * step it does not give from (`givesNow`). */
+export const orderActs = (
+  order: ActedOrder & { status?: string | undefined },
+  may: (press: Press) => boolean,
+  flow?: FlowConfig,
+): Set<OfferedAct> => {
+  const gives = !flow || givesNow(flow, order as unknown as Order);
+  return new Set(
     (Object.keys(ORDER_ACTS) as OfferedAct[]).filter(
-      (act) => ORDER_ACTS[act].rule(order) && may(ORDER_ACTS[act].press),
+      (act) =>
+        ORDER_ACTS[act].rule(order) &&
+        (gives || !GIVES.includes(act)) &&
+        may(ORDER_ACTS[act].press),
     ),
   );
+};

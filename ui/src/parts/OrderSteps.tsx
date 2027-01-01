@@ -1,4 +1,5 @@
 import {
+  FLOW_KINDS,
   type Language,
   newFiledId,
   orderDayOf,
@@ -8,6 +9,7 @@ import {
   restOf,
   type SavedOrder,
   type SendOrderRequest,
+  statusOf,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -18,6 +20,7 @@ import type { RowAct, RowTake } from '../components/molecules/MoveRow';
 import { Dialog } from '../components/organisms/Dialog';
 import { Loaded } from '../frame/Loaded';
 import {
+  backMovesFor,
   nextMoveFor,
   useFlow,
   useGiveAct,
@@ -232,12 +235,19 @@ export function OrderStatusRow({
   const rest = restOf(order);
   const resting = hasParts(order);
   const confirming = order.state === 'draft';
-  // a confirmed order's filled button is its next step while it has one, the give plain beside it
-  const hasNext =
-    nextMoveFor(flow, 'order', order, presses.moves('order', order, i18n.language as Language)) !==
-    undefined;
   // while it is another's turn, every press of the row is a second act: none is filled
   const turn = presses.turnOf(order);
+  // the question the presses of this step answer, for whoever may press one, while no note lives
+  const answers = presses.moves('order', order, i18n.language as Language);
+  const forward = answers.length - backMovesFor(flow, 'order', order, answers).length;
+  const asked =
+    turn === null && order.state === 'confirmed' && order.request === null && forward > 0
+      ? flow.kinds['order'].statuses.find(
+          ({ key }) => key === statusOf(FLOW_KINDS, flow, 'order', order),
+        )?.ask?.[i18n.language as Language]
+      : undefined;
+  // a confirmed order's filled button is its next step while it has one, the give plain beside it
+  const hasNext = nextMoveFor(flow, 'order', order, answers) !== undefined;
   const giveMain = turn === null && (confirming || (filled && !hasNext));
   // an order never given is given as a first send reads: "Giao đơn này"
   const first = neverGiven(order);
@@ -472,6 +482,8 @@ export function OrderStatusRow({
     <>
       {/* beside the buttons, at whichever side the row puts them */}
       {turn !== null && (inline ? <Text data-act="turn">{turn}</Text> : <Text>{turn}</Text>)}
+      {asked !== undefined &&
+        (inline ? <Text data-act="turn">{asked}</Text> : <Text>{asked}</Text>)}
       <OrderMoves
         page={page}
         doc={doc}

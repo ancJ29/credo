@@ -3,6 +3,7 @@ import {
   awaitsOutside,
   DEFAULT_LINE,
   flowOfLine,
+  givesNow,
   type FlowConfig,
   type FlowRecord,
   type Language,
@@ -45,7 +46,7 @@ export function pressesAwaited(
   const next = nextMoveFor(flow, 'order', order, moves);
   if (next) awaited.push({ press: 'move', kind: 'order', to: next.key });
   const one = order as typeof order & Pick<Order, 'state'>;
-  if (mayGive(one)) awaited.push({ press: 'send' });
+  if (mayGive(one) && givesNow(flow, one)) awaited.push({ press: 'send' });
   if (awaitsOutside(one)) awaited.push({ press: 'outsideDone' });
   return awaited;
 }
@@ -138,7 +139,7 @@ export function usePresses(page: PageProps) {
     on,
     may,
     /** The acts an order offers this person (`ORDER_ACTS`). */
-    acts: (order: ActedOrder & FlowRecord) => orderActs(order, (press) => may(press, order)),
+    acts: (order: ActedOrder & FlowRecord) => orderActs(order, (press) => may(press, order), flow),
     moves: (kind: 'order' | 'request', record: FlowRecord, language: Language) =>
       movesFor(user, flow, kind, record, language, { presses, department: who.department }),
     /** Whether the order's next press names the reader; null where no step it asks has a list. */

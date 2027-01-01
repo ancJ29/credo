@@ -105,7 +105,7 @@ type Who = ReturnType<typeof persons>[number]['who'];
 function orderButtons({ config, presses }: Company, who: Who, record: object): string[] {
   const order = record as unknown as Order;
   const at = record as FlowRecord;
-  const acts = orderActs(order, (press) => mayPress(presses, config, who, press, at));
+  const acts = orderActs(order, (press) => mayPress(presses, config, who, press, at), config);
   const out: [string, boolean][] = [
     ['confirm', acts.has('confirm')],
     ['give', acts.has('give')],
