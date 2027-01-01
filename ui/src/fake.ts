@@ -130,7 +130,6 @@ import {
   noteFieldsOf,
   orderFieldsSentTo,
   orderFieldsVersion,
-  ORDER_FIELDS_MARK,
   withoutOrderFields,
   withoutMemos,
   keepsMemos,
@@ -1491,11 +1490,10 @@ export function createFakeApi({
     held: string,
     ask: (tag: string) => Reply,
   ): Reply => {
-    const sent = orderFieldsNow();
-    const mark = `.${ORDER_FIELDS_MARK}`;
-    const mine = sent ? held : held.endsWith(mark) ? held.slice(0, -mark.length) : NO_TAG;
-    const reply = sentFor(mine, ask);
-    return { ...reply, version: orderFieldsVersion(reply.version, sent) };
+    // A version held needs no mark taken off: who is not sent the fields is not sent the copy either (`COPY_RIGHTS`),
+    // so `sentByRight` reads it for them with no version.
+    const reply = sentFor(held, ask);
+    return { ...reply, version: orderFieldsVersion(reply.version, orderFieldsNow()) };
   };
 
   /** The box each company made since the page loaded was put on; the data set's are on the home box. */
@@ -1930,9 +1928,8 @@ export function createFakeApi({
   const priced = (request: SaveOrderRequest, held: readonly OrderLine[] = []) => {
     const customer = request.walkIn
       ? walkInCopyOf(request.walkIn)
-      : request.customerId === undefined
-        ? undefined
-        : customers.at(request.customerId)?.record;
+      : // Every caller's body names a customer or a walk-in buyer, one of the two, as the schema holds it.
+        customers.at(request.customerId as string)?.record;
     const lines = priceLines(
       request.lines,
       products.records(),
