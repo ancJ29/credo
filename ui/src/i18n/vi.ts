@@ -2260,7 +2260,7 @@ export const vi: Dictionary = {
   payments: {
     filter: 'Thanh toán',
     title: 'Thanh toán',
-    state: { unpaid: 'Chưa ghi thu', partial: 'Đã thu 1 phần', paid: 'Đã thu tiền' },
+    state: { unpaid: 'Chưa ghi thu', partial: 'Đã thu một phần', paid: 'Đã thu tiền' },
     summary: 'Đã thu {{paid}} · Còn {{left}}',
     left: 'Còn {{left}}',
     summaryOver: 'Đã thu {{paid}} / {{total}} · Thu thừa {{over}}',
