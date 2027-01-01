@@ -13,6 +13,7 @@
 // - who sets off and a carrier: the send by carrier asks the list of "Bắt đầu giao".
 // - sizes and repack, sizes and the ready numbers: a line picked in its grid is offered the company's numbers,
 //   and a changed pick takes the order back.
+// - row goods and any order: the orders' list says each order's products.
 import { DEFAULT_LINE, GROUP_FIELDS, type Line, type TenantConfig } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY } from '@credo/shared/demo';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
@@ -58,6 +59,7 @@ const ALL_ON = {
   orderByMessage: true,
   speakMessage: true,
   orderMemos: true,
+  rowGoods: true,
   customerTracking: { on: true, phone: '0907500001' },
 } satisfies Partial<TenantConfig>;
 const WITH = { ...ALL_ON, prices: true, stock: true };
@@ -399,6 +401,16 @@ it('a private link: its press stands on the customer’s page until turned off, 
   const off = await seen();
   expect([on.press, off.press]).toEqual([true, false]);
   expect([off.page, off.form]).toEqual([on.page, on.form]);
+});
+
+it('row goods: a computer’s list of orders has “Sản phẩm” and names the order’s product', async () => {
+  const shop = await allOn(AT_DELIVERY);
+  await written(shop, {}, true);
+  atWidth('wide');
+  shop.draw('/orders');
+  const table = await screen.findByRole('table', { name: words.nav.orders }, SLOW);
+  expect(screen.getByRole('columnheader', { name: words.nav.products })).toBeTruthy();
+  await waitFor(() => expect(table.textContent).toContain(CEMENT.name), SLOW);
 });
 
 // ---- the settings turned off over the orders written ----------------------------------------------------
