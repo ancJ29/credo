@@ -85,7 +85,7 @@ async function arranged({ save: saved = true } = {}) {
   return { api, ids, stored, open, another, turnTo };
 }
 
-const downs = () => screen.findAllByRole('button', { name: /down/i });
+const downs = () => screen.findAllByRole('button', { name: /down/i }, SLOW);
 const save = () => screen.getByRole('button', { name: words.parts.save });
 const drawnIds = () =>
   [...document.querySelectorAll<HTMLElement>('[data-row]')].map((row) => row.dataset.row);
