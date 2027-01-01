@@ -17,7 +17,7 @@ import { entryOf, guarded, right } from '../guard';
 import { actorOf } from '../records/actor';
 import { listOf } from '../records/filed';
 import { readTicked } from '../records/config';
-import { change, mustFind } from '../records/whole';
+import { answered, change, mustFind } from '../records/whole';
 import { type Deps, filedIdOf, paramsOf } from './request';
 
 /** A write of an order's memos, beside its record: the order's version stays, so no press on the order made
@@ -46,7 +46,7 @@ async function memoWrite(
   const { doc, wrote } = saved.answer;
   if (wrote) entry.saved(doc.record, doc.record);
   else request.audit = [];
-  return { ...doc, copy: saved.copy, request: null };
+  return { ...answered(doc), copy: saved.copy, request: null };
 }
 
 /** The memos staff leave each other on an order, in every state of it, for whoever may see orders

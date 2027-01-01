@@ -9,7 +9,7 @@ import {
 } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
 import { conflict } from './errors';
-import type { Changed, Doc } from './records/whole';
+import { answered, type Changed, type Doc } from './records/whole';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -181,7 +181,7 @@ export function entered<R>(
 ) {
   if (doc === was) request.audit = [];
   else entry.saved(was.record, doc.record);
-  return { ...doc, copy };
+  return { ...answered(doc), copy };
 }
 
 /** An add pressed again after its answer was lost, whose id is a record the list holds: it enters
