@@ -18,6 +18,13 @@
   min-width: 155px;
 }
 
+/* On a tablet the selects yield with the search, so that the line stays one with the clear press drawn. */
+@media (--tablet) {
+  .slot {
+    flex: 1 1 0;
+  }
+}
+
 .more {
   flex: 0 0 auto;
 }
