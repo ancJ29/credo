@@ -3,6 +3,7 @@ import {
   isHexColour,
   markLettersAreDrawn,
   languagesAreValid,
+  pricesOn,
   reconcileOn,
   sameValue as sameShared,
   type SettingsShown,
@@ -244,14 +245,7 @@ export const GROUPS = [
     status: 'ready',
     page: PricesPage,
     fields: ['prices'],
-    summary: (config, t) =>
-      t(
-        config.prices === undefined
-          ? 'settings.prices.unset'
-          : config.prices
-            ? 'settings.prices.required'
-            : 'settings.prices.optional',
-      ),
+    summary: (config, t) => t(pricesOn(config) ? 'settings.prices.on' : 'settings.prices.off'),
     problem: () => null,
   },
   {

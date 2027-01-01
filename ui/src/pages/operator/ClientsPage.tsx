@@ -161,7 +161,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       key: one.code,
       title: one.name,
       subtitle: one.code,
-      line: [one.code, one.contactName, whole].join(' · '),
+      line: [one.code, one.contactName, whole, asked].join(' · '),
       cells: [[one.contactName, phoneShown(one.contactPhone)], asked],
       call: `tel:${normalisePhone(one.contactPhone)}`,
       quick: [

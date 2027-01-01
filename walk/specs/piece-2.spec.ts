@@ -875,7 +875,6 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.signIn);
-  await unfold(words.person.passkeysTitle);
   await expect(page.getByText(words.person.passkeysCount)).toBeVisible();
   await at('staff-31-person-passkeys');
 

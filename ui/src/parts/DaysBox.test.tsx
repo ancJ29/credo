@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { plain } from '../../tests/markup';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
@@ -207,6 +207,10 @@ describe('the range box', () => {
   });
 
   it('holds no range at all while it is given none: its placeholder, a pick makes the range, and closing it unpicked changes nothing', async () => {
+    // with no range the calendar opens on today's month: the clock stands in the month the days below are in
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(new Date(2026, 11, 18, 10, 0));
     const { field, onChange } = box({ day: null, to: null, placeholder: 'Chọn ngày' });
     expect(field.textContent).toBe('Chọn ngày');
     fireEvent.click(field);

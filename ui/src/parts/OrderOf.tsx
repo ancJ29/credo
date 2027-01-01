@@ -5,6 +5,8 @@ import {
   type EmployeeDoc,
   type Language,
   type SavedOrder,
+  shownStatusOf,
+  unpartedStatusOf,
 } from '@credo/shared';
 import { useOrderOf } from './useOrderOf';
 import { useTranslation } from 'react-i18next';
@@ -243,6 +245,18 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       }
     : undefined;
 
+  // Below a PC the urgent mark is in the menu, so that the row of acts stays one row.
+  const urgentActs =
+    !wide && urgent.act
+      ? [
+          {
+            label: urgent.act.word,
+            icon: urgent.act.icon,
+            onClick: urgent.act.onPress,
+            disabled: urgent.act.disabled,
+          },
+        ]
+      : [];
   // The "⋯" menu: the copy, the correction and the move back to draft at every width; a phone adds the edit of a draft first.
   const menuActs = phone
     ? [
@@ -256,19 +270,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             ]
           : []),
         ...correctActs,
-        ...(urgent.act
-          ? [
-              {
-                label: urgent.act.word,
-                icon: urgent.act.icon,
-                onClick: urgent.act.onPress,
-                disabled: urgent.act.disabled,
-              },
-            ]
-          : []),
+        ...urgentActs,
         ...orderActs,
       ]
-    : [...correctActs, ...orderActs];
+    : [...correctActs, ...urgentActs, ...orderActs];
 
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
   // A confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
@@ -310,7 +315,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       inline={!phone}
       unsaved={typed && drafting}
       filled={!otherMain && !backMain}
-      urgent={phone ? undefined : urgent.act}
+      urgent={wide ? urgent.act : undefined}
       lone={lonePlace === 'row' ? lone : undefined}
       outside={outside}
       back={back}
@@ -406,6 +411,15 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     ) : undefined
                   }
                   tags={<OrderMarks order={doc.record} page={page} />}
+                  rest={
+                    shownStatusOf(words.flow, doc.record) === 'parted'
+                      ? t('orders.restAt', {
+                          step:
+                            words.named('order', unpartedStatusOf(words.flow, doc.record)) ??
+                            stateWord(doc.record.state),
+                        })
+                      : undefined
+                  }
                   buttons={correcting ? undefined : acts}
                 />
               </Box>

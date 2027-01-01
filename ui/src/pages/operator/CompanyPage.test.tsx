@@ -174,7 +174,7 @@ describe('one company’s settings, for the operator', () => {
     open();
 
     expect((await row(words.settings.group.prices.name)).textContent).toContain(
-      words.settings.prices.required,
+      words.settings.prices.on,
     );
     expect((await row(words.settings.group.stock.name)).textContent).toContain(
       words.settings.stock.on,

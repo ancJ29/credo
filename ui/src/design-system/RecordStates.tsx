@@ -57,7 +57,7 @@ function RecordActsSample({ state }: { state: 'A person’s acts' | 'Editing' | 
       {state === 'A person’s acts' ? (
         <RecordActs acts={acts} edit={edit(false)} />
       ) : state === 'Editing' ? (
-        <RecordActs acts={acts} edit={edit(true)} keepPlace />
+        <RecordActs acts={[]} edit={edit(true)} />
       ) : (
         <RecordActs
           acts={[

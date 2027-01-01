@@ -1501,6 +1501,52 @@ describe('an order delivered in parts', () => {
     expect(sent.record.total! + second.total!).toBe(done.total);
   });
 
+  it('gives an order, to a driver or outside, from the step the company names alone, 409 with the order as it is; a part delivered sends what is left to the step it names', async () => {
+    const { w, give, deliver, docOf, confirmAlone } = await parts(async (one) => {
+      await putPart(one.t.client, one.t.id, 'line', {
+        ...DEMO_PREPARED_LINE,
+        steps: [
+          { key: 'awaited', aside: true, word: { vi: 'Chờ hàng', en: 'Awaited' } },
+          ...DEMO_PREPARED_LINE.steps,
+        ],
+        giveFrom: 'prepared',
+        rest: 'awaited',
+      });
+    });
+    const id = (await w.made()).record.id;
+    await confirmAlone(id);
+
+    const early = await give(id, 'send');
+    expect(early.statusCode).toBe(409);
+    expect(early.json<{ current: OrderDoc }>().current.record).toEqual(await w.storedOrder(id));
+    for (const outside of [{ how: 'counter' }, { how: 'carrier', carrier: 'GHN' }]) {
+      const refused = await w.office.call.send('POST', orderRoutes.outside(id), {
+        version: (await docOf(id)).v,
+        outside,
+      });
+      expect(refused.statusCode, outside.how).toBe(409);
+    }
+    expect(await w.storedOrder(id)).toMatchObject({ state: 'confirmed', request: null });
+
+    const packed = await w.office.call.send('POST', orderRoutes.status(id), {
+      version: (await docOf(id)).v,
+      status: 'prepared',
+    });
+    expect(packed.statusCode).toBe(200);
+    const given = await give(id, 'send', { lines: [{ productId: w.ids.cement, quantity: 6 }] });
+    expect(given.statusCode).toBe(200);
+    expect((await w.storedOrder(id)).request).toMatchObject({ from: 'prepared', after: 'awaited' });
+
+    await deliver(id);
+    expect(await w.storedOrder(id)).toMatchObject({
+      state: 'confirmed',
+      status: 'awaited',
+      request: null,
+    });
+    // and from there, no give again before the goods are packed
+    expect((await give(id, 'send')).statusCode).toBe(409);
+  });
+
   it('part-give#2: refuses a part past a line’s rest, a product that is not the order’s, and half of one, 400, writing nothing', async () => {
     const { w, give, confirmAlone } = await parts();
     const draft = await w.made();

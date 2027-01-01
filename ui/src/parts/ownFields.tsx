@@ -157,20 +157,21 @@ export function OwnFieldsCard({
   newer: (key: string) => string | undefined;
   onChange: (values: Record<string, string>) => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const language = i18n.language as Language;
   const shown = fields.map((field) => ({
     field,
     value: ownValueShown(field, values[field.key], language),
   }));
-  const count = shown.filter(({ value }) => value !== '').length;
+  const filled = shown.filter(({ value }) => value !== '');
   return (
     <SectionCard
       fold="own"
       failed={refused.length > 0 || fields.some((field) => newer(field.key) !== undefined)}
       icon={<IconBuilding size={ICON_SIZES.inline} />}
       title={title}
-      line={count > 0 ? t(count === 1 ? 'person.heldCountOne' : 'person.heldCount', { count }) : ''}
+      line={filled.map(({ field }) => field.label[language]).join(', ')}
+      lineTwo
     >
       {editing ? (
         fields.map((field) => (
@@ -196,7 +197,7 @@ export function OwnFieldsCard({
                 badge={field.kind === 'choice'}
               />
             ))}
-          {lean && count === 0 && <NothingYet />}
+          {lean && filled.length === 0 && <NothingYet />}
         </FieldPair>
       )}
     </SectionCard>

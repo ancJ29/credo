@@ -49,12 +49,15 @@ describe('ActList', () => {
     expect(screen.getByRole('heading', { level: 4, name: 'Saved' })).toBeTruthy();
   });
 
-  it('on a phone draws the time under the act’s words, not at the row’s end', () => {
+  it('on a phone ends the title’s line with the time and gives who a line of its own', () => {
     atWidth('phone');
-    draw(<ActList acts={[{ id: 'a', kind: 'person', title: 'Saved', at: '09:30 14/02/2027' }]} />);
+    const who = <span>Lan</span>;
+    const act = { id: 'a', kind: 'person' as const, title: 'Saved', at: '09:30', object: who };
+    draw(<ActList acts={[act]} />);
 
-    const time = screen.getByText('09:30 14/02/2027');
-    expect(time.parentElement?.getAttribute('style') ?? '').not.toContain('space-between');
+    const line = screen.getByText('09:30').parentElement!;
+    expect(line.textContent).toBe('Saved09:30');
+    expect(line.nextElementSibling?.textContent).toBe('Lan');
   });
 
   it('puts the rows of one day under one heading, a line between rows of a day and none beside a heading', () => {

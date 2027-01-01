@@ -95,6 +95,8 @@ export function FlowPath({
         key={key}
         className={number === null ? `${classes.item} ${classes.exits}` : classes.item}
         data-last={last ? 'true' : undefined}
+        // a side step is drawn a step in from the path
+        data-aside={stepAt(kind, key)!.aside}
       >
         <span className={classes.dot}>
           <Swatch hue={flowTone(colour)?.tint} ink={flowTone(colour)?.text} place="step">

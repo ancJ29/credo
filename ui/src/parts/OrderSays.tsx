@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { Tag } from '../components/atoms/Tag';
 import type { FieldAct } from '../components/molecules/DetailField';
-import { dayOf } from '../day';
+import { dayOf, minuteOf } from '../day';
 import { heldDays } from '../deliveryMarks';
 import { orderIsLate } from '../orderFilter';
 import type { PageProps } from '../page';
@@ -73,7 +73,7 @@ export function deliveryDayFact(
   const at = done ? note?.deliveredAt : undefined;
   return {
     label: t(done ? 'orders.noteDay' : 'orders.deliverOn'),
-    value: at === undefined ? planned : dayOf(at, language),
+    value: at === undefined ? planned : `${minuteOf(at, language)} · ${dayOf(at, language)}`,
     ...pencil(t('orders.moveDay'), onMoveDay),
   };
 }

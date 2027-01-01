@@ -1170,8 +1170,11 @@ describe('a driver without the right to see the lists', () => {
     await userEvent.click(cardOf(waiting.number));
 
     const sheet = within(await screen.findByRole('dialog'));
-    expect(sheet.getByText(codeOfCustomer(waiting.customer))).toBeTruthy();
+    // the driver reads what the delivery needs: no driver, no order's number, no customer's code
     expect(sheet.getByText(`${item.code} · ${item.name}`)).toBeTruthy();
+    expect(sheet.queryByText(codeOfCustomer(waiting.customer))).toBeNull();
+    expect(sheet.queryByText(waiting.driver.name)).toBeNull();
+    expect(sheet.queryByText(waiting.order.number)).toBeNull();
     expect(drawn.api.customersCopy).not.toHaveBeenCalled();
     expect(drawn.api.productsCopy).not.toHaveBeenCalled();
     expect(drawn.api.staffCopy).not.toHaveBeenCalled();
