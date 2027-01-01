@@ -132,7 +132,10 @@ describe('a note the office marked delivered', () => {
         ),
     });
 
-    expect(await screen.findAllByText(said)).not.toHaveLength(0);
+    // under the badge who marked it; the time is the delivery day's
+    expect(await screen.findByText(words.orders.markedBy.replace('{{name}}', MARKED.name)));
+    expect(screen.getByText(`${minuteOf(at, 'vi')} · ${dayOf(at, 'vi')}`)).toBeTruthy();
+    expect(screen.queryByText(said)).toBeNull();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
   });
 
@@ -150,7 +153,9 @@ describe('a note the office marked delivered', () => {
 
     const link = await screen.findByRole('link', { name: MARKED.name });
     expect(link.getAttribute('href')).toBe(`/staff/${delivered.driver.id}`);
-    expect(link.parentElement!.textContent).toBe(said);
+    expect(link.parentElement!.textContent).toBe(
+      words.orders.markedBy.replace('{{name}}', MARKED.name),
+    );
   });
 
   it('names a marker who holds no person’s record in words, with no link', async () => {

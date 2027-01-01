@@ -1226,7 +1226,7 @@ export const GUIDELINE: {
         {
           prop: 'asWritten',
           is: 'meaning',
-          line: 'Whether the title is a record’s own name: it is then drawn as written, never in capitals.',
+          line: 'Whether the title is drawn as written, never in capitals: a record’s own name, or a plain section’s title among a form’s boxes.',
         },
         { prop: 'children', is: 'content', line: 'What the section holds.' },
         {
@@ -1253,6 +1253,11 @@ export const GUIDELINE: {
           prop: 'line',
           is: 'content',
           line: 'The grey line under the folded title; empty, the page’s `nothing` words in italic.',
+        },
+        {
+          prop: 'lineTwo',
+          is: 'meaning',
+          line: 'That the grey line names several things and may take two lines.',
         },
         {
           prop: 'call',
@@ -3453,6 +3458,11 @@ export const GUIDELINE: {
           line: 'The fold holds nothing: its line is set in italic.',
         },
         {
+          prop: 'lineTwo',
+          is: 'meaning',
+          line: 'The line names several things and may take two lines.',
+        },
+        {
           prop: 'titleProps',
           is: 'content',
           line: 'The name’s text style, a row title for a section of a list.',
@@ -3758,6 +3768,11 @@ export const GUIDELINE: {
       takes: [
         { prop: 'label', is: 'content', line: 'The field’s name.' },
         { prop: 'description', is: 'content', line: 'A hint under the label.' },
+        {
+          prop: 'rules',
+          is: 'content',
+          line: 'A new password’s rules, said with the box to a reader of the screen and not drawn.',
+        },
         { prop: 'error', is: 'content', line: 'What is wrong with what was typed.' },
         { prop: 'leftSection', is: 'content', line: 'An icon at the start of the box.' },
         {
@@ -5701,11 +5716,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The record’s edit: whether it is on, the words that start and stop it and what each press does; none draws none.',
         },
-        {
-          prop: 'keepPlace',
-          is: 'meaning',
-          line: 'That the record is being edited: the acts keep their place unseen and unpressable, so “stop” stands where the edit stood.',
-        },
       ],
       decides: [
         { what: 'The gap between the acts.', from: [{ table: 'SPACING', key: 'xs' }] },
@@ -5723,7 +5733,7 @@ export const GUIDELINE: {
         },
         {
           name: 'Editing',
-          line: 'The quiet “stop” where the edit stood, the others’ places kept unseen.',
+          line: 'The quiet “stop” alone, where the read head’s edit stood.',
         },
         { name: 'A locked person', line: 'The unlock, a framed button, and no edit.' },
       ],
@@ -5859,7 +5869,7 @@ export const GUIDELINE: {
         { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
       ],
       fixes: [
-        'One line that never runs past the page’s margin: the search takes the free width and is never drawn narrower than its least, so a row of many filters moves its filters into “More” rather than squeeze it; where even that leaves no room (a search or a filter set at 1280, with “Clear filters” after the columns), the last control wraps under the row.',
+        'One line that never runs past the page’s margin: the search takes the free width and is never drawn narrower than its least, so a row of many filters moves its filters into “More” rather than squeeze it; on a tablet a select yields its width with the search, so that the line stays one with the clear button drawn; where even that leaves no room (a search or a filter set at 1280, with “Clear filters” after the columns), the last control wraps under the row.',
         'Which filters sit in the row is the stylesheet’s, by width (the break at 1200 px): a filter is drawn once at each width, the row’s copy and the popover’s copy each shown at theirs.',
         '“More” (a sliders icon and the word) is drawn only where filters are left over; a badge on it counts the left-over filters that are set and is hidden at none; its name for a reader of the screen says the count.',
         'The popover (a `ButtonPopover`) stacks the left-over filters, each under its name, full width; a change applies at once; it closes as `ButtonPopover` does, the focus going back to “More”.',

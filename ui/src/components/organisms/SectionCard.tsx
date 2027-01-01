@@ -30,6 +30,7 @@ export function SectionCard({
   bare,
   fold,
   line,
+  lineTwo,
   call,
   failed,
   unlined,
@@ -43,6 +44,7 @@ export function SectionCard({
   bare?: boolean;
   fold?: string | true;
   line?: string;
+  lineTwo?: boolean;
   call?: Call;
   failed?: boolean;
   unlined?: boolean;
@@ -76,6 +78,7 @@ export function SectionCard({
           reveal={failed}
           line={none ? sections?.nothing : line}
           lineEmpty={none && sections?.nothing !== undefined}
+          lineTwo={lineTwo}
           call={
             call && (
               <IconAction
@@ -111,9 +114,10 @@ export function SectionCard({
     );
   }
   if (plain) {
+    // `asWritten` in a form's fold: a row title in sentence case over boxes spaced as the form's own.
     return (
-      <Stack component="section" gap="xs" pt="lg">
-        <Title order={3} {...TYPE.groupLabel}>
+      <Stack component="section" gap={asWritten ? undefined : 'xs'} pt="lg">
+        <Title order={3} {...(asWritten ? TYPE.rowTitle : TYPE.groupLabel)}>
           {title}
         </Title>
         {children}

@@ -120,7 +120,13 @@ export const orderStatusChoices = (
   turns: boolean,
 ): FilterChoice[] => [
   ...(turns ? [{ value: ORDER_TURN, label: t('orders.yourTurn') }] : []),
-  ...flowRows(FLOW_KINDS, flow, 'order').map(({ key }) => ({ value: key, label: wordOf(key) })),
+  // an order delivered in part reads so, where the company names it: one more choice, before the ends
+  ...flowRows(FLOW_KINDS, flow, 'order')
+    .flatMap(({ key }) => [
+      ...(key === 'fulfilled' && flow.kinds['order'].parted ? ['parted'] : []),
+      key,
+    ])
+    .map((key) => ({ value: key, label: wordOf(key) })),
 ];
 
 /** The presets each range names: the order's own date looks back, the delivery days both ways. */

@@ -162,7 +162,7 @@ export const StepSheetStates = [
         name="A delivery step"
         draft={DELIVERY}
         offLines={['Không còn bước này nữa.']}
-        unnamedLines={['Đơn đang ở bước này sẽ hiện lại bước đã có trước khi giao.']}
+        unnamedLines={['Đơn ở bước này sẽ hiện lại bước trước khi giao.']}
       />
     ),
   },

@@ -245,12 +245,26 @@ const exitsOf = (kind: keyof typeof FLOW_KINDS): readonly string[] =>
   FLOW_KINDS[kind].ends.slice(1);
 
 /** A kind's steps from first to last, as its path draws them: stage after stage, each stage's own step
- * and then the company's; no exit. */
+ * and then the company's; no exit, and no step beside the path. */
 function pathOf(kind: keyof typeof FLOW_KINDS, flow: FlowConfig): string[] {
   const steps = [...statusStages(FLOW_KINDS, flow, kind)];
+  const asides = new Set(
+    flow.kinds[kind]?.statuses.filter(({ aside }) => aside).map(({ key }) => key),
+  );
   return Object.keys(FLOW_KINDS[kind].stands)
     .filter((stage) => !exitsOf(kind).includes(stage))
-    .flatMap((stage) => steps.filter(([, of]) => of === stage).map(([step]) => step));
+    .flatMap((stage) => steps.filter(([, of]) => of === stage).map(([step]) => step))
+    .filter((step) => !asides.has(step));
+}
+
+/** An order's place on its path; at a step beside it, the place of the step before. -1 off the path. */
+function placeOf(flow: FlowConfig, path: string[], order: FlowRecord): number {
+  const status = statusOf(FLOW_KINDS, flow, 'order', order);
+  const statuses = flow.kinds['order']?.statuses ?? [];
+  const at = statuses.findIndex(({ key }) => key === status);
+  if (!statuses[at]?.aside) return path.indexOf(status);
+  const before = statuses.slice(0, at).findLast(({ key }) => path.includes(key))?.key;
+  return path.indexOf(before ?? order.state);
 }
 
 /** Where the delivery begins on the order's path: the first of the steps a give and a carrier's send land
@@ -306,7 +320,7 @@ function stepsLed(flow: FlowConfig, to: string, order: FlowRecord, note: FlowRec
     ({ when, then }) => when.kind === 'request' && when.status === to && then.link === 'order',
   );
   const path = pathOf('order', flow);
-  const from = path.indexOf(statusOf(FLOW_KINDS, flow, 'order', order));
+  const from = placeOf(flow, path, order);
   const landed = rule ? path.indexOf(rule.then.status) : -1;
   if (from < 0 || landed <= from) return [];
   const own = path[landed] === givenAt(flow) ? landed : landed + 1;
@@ -326,7 +340,7 @@ export function stepsPassed(
     return note ? stepsLed(flow, press.to, at, note) : [];
   }
   const path = pathOf('order', flow);
-  const from = path.indexOf(statusOf(FLOW_KINDS, flow, 'order', at));
+  const from = placeOf(flow, path, at);
   if (from < 0) return [];
   return path
     .slice(from + 1, Math.max(from + 1, passedTo(flow, path, press)))

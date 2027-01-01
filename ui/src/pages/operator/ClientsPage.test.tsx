@@ -441,14 +441,16 @@ describe('the waiting companies above the list', () => {
     ).toBeTruthy();
   });
 
-  it('on a tablet’s row, says the address, the owner’s name and the number', async () => {
+  it('on a tablet’s row, says the address, the owner’s name, the number and the day asked', async () => {
     atWidth('rows');
     apiOf();
 
     await screen.findByRole('heading', { level: 3, name: words.operator.waitingTitle });
 
     expect(
-      screen.getByText(`${waiting.code} · ${waiting.contactName} · 0903-\u2060555-\u2060012`),
+      screen.getByText(
+        `${waiting.code} · ${waiting.contactName} · 0903-\u2060555-\u2060012 · 3 Nov 2026`,
+      ),
     ).toBeTruthy();
   });
 

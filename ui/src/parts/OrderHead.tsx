@@ -1,5 +1,5 @@
 import type { FlowColour } from '@credo/shared';
-import { Title } from '@mantine/core';
+import { Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { BackLink } from '../components/atoms/BackLink';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
@@ -41,6 +41,7 @@ export function OrderHead({
   back,
   stopEdit,
   tags,
+  rest,
   buttons,
 }: {
   number: string;
@@ -57,6 +58,8 @@ export function OrderHead({
   /** A phone editing a draft: the "Cancel" that ends it, in the title row. */
   stopEdit?: ReactNode;
   tags?: ReactNode;
+  /** Under the badge of an order delivered in part: where the rest stands. */
+  rest?: string | undefined;
   buttons: ReactNode;
 }) {
   const phone = usePhone();
@@ -82,6 +85,7 @@ export function OrderHead({
           </div>
           {facts !== '' && <span className={classes.day}>{facts}</span>}
         </div>
+        {rest !== undefined && <Text>{rest}</Text>}
         <ActRow>
           {buttons}
           {menu && <div data-act="menu">{menu}</div>}
@@ -105,6 +109,7 @@ export function OrderHead({
           {badge}
           <span>{facts}</span>
         </div>
+        {rest !== undefined && <Text>{rest}</Text>}
       </div>
       <div className={classes.buttons}>{buttons}</div>
     </div>

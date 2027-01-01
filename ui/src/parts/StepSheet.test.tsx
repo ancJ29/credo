@@ -65,3 +65,81 @@ describe('the sheet of a step', () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ word: { vi: 'Ready', en: 'Ready' } });
   });
 });
+
+describe('the sheet of an order’s step: how it goes', () => {
+  const WAYS: StepDraft = {
+    ...DRAFT,
+    ways: { aside: false, giveFrom: false, rest: false, ask: { vi: '', en: '' } },
+  };
+  const openWays = async (draft: StepDraft = WAYS) => {
+    const onSave = vi.fn();
+    draw(<StepSheet draft={draft} languages={['vi']} onSave={onSave} onClose={vi.fn()} />, 'vi');
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.ways }));
+    // the fold opens in its own time
+    await screen.findByRole('checkbox', { name: words.flow.sheet.rest });
+    return onSave;
+  };
+  const tick = (name: string) => screen.getByRole('checkbox', { name });
+
+  it('saves only what was ticked and typed', async () => {
+    const onSave = await openWays();
+
+    await user.click(tick(words.flow.sheet.giveFrom));
+    await user.click(tick(words.flow.sheet.rest));
+    await user.type(box(words.flow.sheet.ask), 'Đủ chưa?');
+    await save();
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({
+      giveFrom: true,
+      rest: true,
+      ask: { vi: 'Đủ chưa?', en: 'Đủ chưa?' },
+    });
+  });
+
+  it('offers no give from a side step, and takes the tick off one made so', async () => {
+    const onSave = await openWays({ ...WAYS, ways: { ...WAYS.ways!, giveFrom: true } });
+
+    await user.click(tick(words.flow.sheet.aside));
+    expect(screen.queryByRole('checkbox', { name: words.flow.sheet.giveFrom })).toBeNull();
+    await save();
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ aside: true, giveFrom: false });
+  });
+
+  it('takes a question off a box left empty, and never offers the confirm as a side step', async () => {
+    const onSave = await openWays({
+      ...DRAFT,
+      ways: { giveFrom: false, rest: false, ask: { vi: 'Đủ?', en: 'Đủ?' } },
+    });
+    expect(screen.queryByRole('checkbox', { name: words.flow.sheet.aside })).toBeNull();
+
+    await user.clear(box(words.flow.sheet.ask));
+    await save();
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ ask: null });
+  });
+
+  it('takes the name of an order delivered in part off a box left empty', async () => {
+    const onSave = vi.fn();
+    const draft: StepDraft = { ...DRAFT, parted: { vi: 'Một phần', en: 'Một phần' } };
+    draw(<StepSheet draft={draft} languages={['vi']} onSave={onSave} onClose={vi.fn()} />, 'vi');
+
+    await user.clear(box(words.flow.sheet.parted));
+    await save();
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ parted: null });
+  });
+
+  it('has a box for the name of an order delivered in part, where the step asks it', async () => {
+    const onSave = vi.fn();
+    const draft: StepDraft = { ...DRAFT, parted: { vi: '', en: '' } };
+    draw(<StepSheet draft={draft} languages={['vi']} onSave={onSave} onClose={vi.fn()} />, 'vi');
+
+    await user.type(box(words.flow.sheet.parted), 'Giao 1 phần');
+    await save();
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({
+      parted: { vi: 'Giao 1 phần', en: 'Giao 1 phần' },
+    });
+  });
+});

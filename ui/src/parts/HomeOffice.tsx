@@ -142,7 +142,10 @@ export function useHomeToday(page: PageProps, shown = true) {
     todays,
     open,
     reconciles,
+    // whether today's closes are known: a day not read is no day left open
+    closesRead: !reconciles || closedOn[DAYS_BACK].closed !== undefined,
     failed: copy.checkFailed || closes.heldFailed,
+    missed: closes.dayMissed,
     empty: made.whole && todays.length === 0 && open.length === 0,
   };
 }
@@ -150,15 +153,15 @@ export type HomeTodayRead = NonNullable<ReturnType<typeof useHomeToday>>;
 
 /**
  * "Lịch giao hàng hôm nay" on the home: a row a driver who holds a note of today (how many notes and how many delivered, the cash to
- * bring back or "Đã chốt sổ" once the day is closed), each opening that driver's day (the day's notes list where the company does not reconcile, which reads no close); under it "Chưa chốt sổ", a row for each
+ * hand in or "Đã chốt sổ" once the day is closed), each opening that driver's day (the day's notes list where the company does not reconcile, which reads no close); under it "Chưa chốt sổ", a row for each
  * driver and day of the six days before that delivered something and was never closed. No count and no sum is drawn before every
  * day is read.
  */
 export function HomeToday({ today }: { today: HomeTodayRead }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
-  const { collects, day, made, todays, open, reconciles, failed } = today;
-  const failure = <CopyFailed failed={failed} />;
+  const { collects, day, made, todays, open, reconciles, closesRead, failed, missed } = today;
+  const failure = <CopyFailed failed={failed} missed={missed} />;
   if (todays.length === 0 && open.length === 0) {
     return made.whole ? null : (
       <HomeBlock title={t('home.today')}>
@@ -167,23 +170,29 @@ export function HomeToday({ today }: { today: HomeTodayRead }) {
     );
   }
   const notes = todays.reduce((sum, row) => sum + row.notes, 0);
+  /** The cash a driver is to hand in, said to whoever is drawn it, where there is any. */
+  const due = (held: boolean, toCollect: number) =>
+    collects && held && toCollect > 0 ? t('home.dueCash', { amount: money(toCollect) }) : undefined;
   const rowsOfToday: HomeRow[] = todays.map(
     ({ driver, notes: n, done, toCollect, collects: held, closed }) => ({
       key: driver.id,
       name: driver.name,
-      line: made.whole ? t('orders.notesOfDone', { n, done }) : undefined,
-      side: closed ? (
-        <Tag meaning="success">{t('reconcile.closedTitle')}</Tag>
-      ) : collects && held && made.whole ? (
-        money(toCollect)
-      ) : undefined,
+      line: made.whole
+        ? [
+            t('orders.notesOfDone', { n, done }),
+            closed || !closesRead ? undefined : due(held, toCollect),
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : undefined,
+      side: closed ? <Tag meaning="success">{t('reconcile.closedTitle')}</Tag> : undefined,
       to: reconciles ? driverDayPath(day, driver.id) : deliveriesAddress(day),
     }),
   );
   const rowsOpen: HomeRow[] = open.map(({ day: one, driver, toCollect, collects: held }) => ({
     key: `${one}-${driver.id}`,
     name: `${driver.name} · ${shownDay(one, i18n.language as Language)}`,
-    side: collects && held ? money(toCollect) : undefined,
+    line: due(held, toCollect),
     to: driverDayPath(one, driver.id),
   }));
   return (

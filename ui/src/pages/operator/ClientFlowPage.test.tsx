@@ -248,20 +248,34 @@ describe('who presses each step, on the operator’s page of a company’s statu
     expect(screen.getByText(who.nobody)).toBeTruthy();
   });
 
-  it('draws the lines as words for a company with no department', async () => {
-    const { api } = open({
-      override: (spied) =>
-        spied.getClientStaffSetup.mockResolvedValue({
-          setup: { departments: [], positions: [], extra: {} },
-          version: '',
-          people: { departments: {}, positions: {} },
-          stepsSet: false,
-        }),
-    });
+  it('draws no line of who may press for a company with no department, keeps a step’s other notes, and keeps the line where a list is held', async () => {
+    const none = (spied: Spied) =>
+      spied.getClientStaffSetup.mockResolvedValue({
+        setup: { departments: [], positions: [], extra: {} },
+        version: '',
+        people: { departments: {}, positions: {} },
+        stepsSet: false,
+      });
+    const first = open({ override: none });
 
-    expect((await screen.findAllByText(line(who.everybody))).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: line(who.everybody) })).toBeNull();
-    expect(api.getClientStaffSetup).toHaveBeenCalledWith(DEMO_CODE);
+    expect(await screen.findByText(who.outside)).toBeTruthy();
+    expect(screen.queryByText(line(who.everybody))).toBeNull();
+    // the delivery's report is its driver's alone, which is no default to leave out
+    const driver = new RegExp(`${who.driverOnly}$`);
+    expect(screen.getByText(driver)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: driver })).toBeNull();
+    expect(first.api.getClientStaffSetup).toHaveBeenCalledWith(DEMO_CODE);
+    first.unmount();
+
+    open({
+      override: (spied) => {
+        none(spied);
+        spied.getClientPresses.mockResolvedValue(held);
+      },
+    });
+    expect(
+      (await screen.findAllByRole('button', { name: /^Who may press/ })).length,
+    ).toBeGreaterThan(0);
   });
 });
 

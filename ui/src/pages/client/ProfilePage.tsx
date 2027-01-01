@@ -327,6 +327,11 @@ export function ProfilePage({
     <SectionCard
       record
       fold="personal"
+      line={personal
+        .flat()
+        .map(({ label }) => label)
+        .join(', ')}
+      lineTwo
       icon={<IconId size={ICON_SIZES.inline} />}
       title={t('fields.personalCard')}
     >
