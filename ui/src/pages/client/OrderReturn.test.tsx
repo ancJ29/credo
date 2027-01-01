@@ -44,6 +44,9 @@ describe('a customer’s return of a delivered order', () => {
       atWidth(width);
       const drawn = openApp(`/orders/${done.id}`, { language: 'vi' });
       await heading();
+      // a phone's "⋯" holds it
+      if (width === 'phone')
+        await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
       await user.click(await act());
       // nothing typed: nothing to press yet
       const window = await screen.findByRole('dialog');

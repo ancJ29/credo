@@ -611,14 +611,14 @@ describe('the staff list on a phone', () => {
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
   });
 
-  it('a press on a row opens the person’s page, and the dock’s back returns to the list with the address as it was left', async () => {
+  it('a press on a row opens the person’s page, and the way back returns to the list with the address as it was left', async () => {
     await phone(staffAt({ department: '~' }));
 
     await user.click(rowOf('Bùi Ngọc Anh'));
     expect(await screen.findByRole('heading', { level: 2, name: 'Bùi Ngọc Anh' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-    // the dock's back goes in the history, to the list as it was left
-    await user.click(screen.getByRole('button', { name: words.dock.back }));
+    // the way back on top leads to the list as it was left
+    await user.click(within(screen.getByTestId('record-top')).getByRole('link'));
 
     await screen.findByRole('button', { name: new RegExp(`^${words.staff.filterButton}`) });
     expect(people()).toHaveLength(1);

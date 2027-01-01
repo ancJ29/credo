@@ -1061,8 +1061,9 @@ describe('Gallery', () => {
         expect(row.textContent).toContain(
           en.orders.byDriver.replace('{{name}}', SAMPLES.en.people[1].name),
         );
+        // the take-away is the page's last press, over the foot's one
         const buttons = onPhone.getAllByRole('button');
-        expect(buttons.at(-1)!.textContent).toBe(en.orders.cancelOrder);
+        expect(buttons.at(-2)!.textContent).toBe(en.orders.cancelOrder);
       });
 
       it('asks the step in a dialog over a draft: the driver and the day, the main held until a driver is picked', () => {

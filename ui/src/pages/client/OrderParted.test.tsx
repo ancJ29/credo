@@ -9,11 +9,12 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { changeCopy, openApp, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const vi = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -102,6 +103,9 @@ const openFold = async (name: string) => {
 };
 /** The order's tabs: the information holds the delivery request, the products the lines. */
 const openTab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('an order given in parts, on a phone', () => {
   it('part-give#3: gives 1 of 2, delivers it, gives the rest, delivers it, and the order is fulfilled', async () => {

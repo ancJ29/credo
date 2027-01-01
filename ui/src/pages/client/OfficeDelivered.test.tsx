@@ -2,7 +2,7 @@ import { DEFAULT_LINE, type Line } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { changeRequests } from '../../../tests/deliveries';
 import { byRoot, openApp, saves, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -10,6 +10,7 @@ import { type Api, ApiError } from '../../api';
 import { dayOf, minuteOf } from '../../day';
 import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -52,6 +53,9 @@ const flowIs = (line: Line | undefined) => (spied: Spied, original: Api, device:
   );
   if (line) saves(line)(spied, original, device);
 };
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('the order page’s report of a delivery, in the driver’s place', () => {
   it.each([

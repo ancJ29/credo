@@ -11,6 +11,7 @@ import type { Api } from '../api';
 import { DICTIONARIES } from '../i18n';
 import { choose, named } from '../../tests/choose';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
+import { unhurried } from '../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -74,6 +75,9 @@ const card = () => within(document.querySelector<HTMLElement>('[data-part="recor
 const folded = () => screen.findByRole('button', { name: words.own.title });
 
 beforeEach(hideByWidthNow);
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('an order’s own values on its page', () => {
   it('draws nothing where the company has no field', SLOW, async () => {

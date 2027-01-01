@@ -334,11 +334,11 @@ describe('a delivery request opened on a phone', () => {
     const drawn = openApp(at(waiting), { as: LAN });
 
     expect(await heading(title(waiting))).toBeTruthy();
-    // the phone has the floating back and no link above the title
+    // the phone has its way back in the top row and no link above the title
+    const back = within(screen.getByTestId('record-top')).getByRole('link');
     expect(
-      within(screen.getByRole('main')).queryByText(words.reconcile.back, { selector: 'a' }),
-    ).toBeNull();
-    expect(screen.getByRole('button', { name: words.dock.back })).toBeTruthy();
+      within(screen.getByRole('main')).getAllByRole('link', { name: words.reconcile.back }),
+    ).toEqual([back]);
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
     // the "⋯" menu, a sheet on a phone, holds the driver's call and the copy of the number
     await userEvent.click(screen.getByRole('button', { name: words.orders.requestActs }));
@@ -382,7 +382,7 @@ describe('a delivery request opened on a phone', () => {
     });
 
     expect(await heading(title(cancelled))).toBeTruthy();
-    expect(screen.getByRole('button', { name: words.dock.back })).toBeTruthy();
+    expect(within(screen.getByTestId('record-top')).getByRole('link')).toBeTruthy();
     expect(screen.queryByRole('group', { name: words.orders.requestActs })).toBeNull();
     expect(screen.queryByRole('button', { name: words.orders.cancelRequest })).toBeNull();
   });

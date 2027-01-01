@@ -178,8 +178,8 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     openApp('/deliveries', { as: LAN, language: 'vi', ...listing(waiting) });
     await user.click(await numberOf(waiting));
 
-    // a phone's record page draws the dock, whose back is its way out
-    await screen.findByRole('button', { name: words.dock.back });
+    // a phone's record page draws the top row, whose way back is its way out
+    await screen.findByTestId('record-top');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

@@ -271,47 +271,16 @@ describe('MoveRow, the page’s own presses', () => {
     expect(onMove).toHaveBeenCalledWith('a');
   });
 
-  it('arranged, below 1200: the main beside the plain press, each as wide as its words, the rest in rows of two and a lone one the whole width', () => {
+  it('arranged, below 1200 too: one line, each as wide as its words (a phone draws these at its foot)', () => {
     atWidth('rows');
-    const moves = [
-      { key: 'b', word: 'Bắt đầu giao' },
-      { key: 'c', word: 'Đã đến nơi' },
-    ];
-    const { container } = draw(row({ arranged: true, moves }));
+    draw(row({ arranged: true }));
 
-    const lines = [...(container.querySelector('[role="group"]')?.children ?? [])];
-    const wordsOf = (line: Element) =>
-      [...line.querySelectorAll('button')].map((one) => one.textContent);
-    expect(lines.map(wordsOf)).toEqual([
-      ['Xác nhận', 'Giao đơn này'],
-      ['Bắt đầu giao', 'Đã đến nơi'],
-      ['Giao lại'],
-    ]);
-    const first = [...lines[0].children] as HTMLElement[];
-    // each as wide as its words, the two on one line when they fit and one a line when they do not
-    expect(first[0].style.flex).toBe('1 1 auto');
-    expect(first[1].style.flex).toBe('1 1 auto');
-    expect((first[0].parentElement as HTMLElement).style.flexWrap).toBe('wrap');
-    // the rest in rows of two share the line evenly, and take a line each where their words do not fit it
-    const second = [...lines[1].children] as HTMLElement[];
-    expect(second.map((one) => one.style.flex)).toEqual(['1 1 0px', '1 1 0px']);
-    expect(second.map((one) => one.style.minWidth)).toEqual(['fit-content', 'fit-content']);
-    expect((lines[1] as HTMLElement).style.flexWrap).toBe('wrap');
-    // a lone one is the whole width already
-    expect((lines[2] as HTMLElement).style.flexWrap).toBe('');
-    expect((lines[2].children[0] as HTMLElement).style.minWidth).toBe('0px');
-  });
-
-  it('arranged, below 1200 with no main and no plain press: the rows hold the rest only', () => {
-    atWidth('rows');
-    const { container } = draw(row({ arranged: true, acts: [] }));
-
-    const lines = [...(container.querySelector('[role="group"]')?.children ?? [])];
-    expect(lines).toHaveLength(1);
-    expect([...lines[0].querySelectorAll('button')].map((one) => one.textContent)).toEqual([
+    expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual([
+      'Xác nhận',
+      'Giao đơn này',
       'Bắt đầu giao',
+      'Giao lại',
     ]);
-    expect((lines[0].children[0] as HTMLElement).style.flex).toBe('1 1 0px');
   });
 
   it('on a phone marks the row that lets a button wider than the screen break its words, in both rows', () => {

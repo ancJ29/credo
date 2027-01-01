@@ -36,7 +36,7 @@ const heading = (number: string) =>
     level: 2,
     name: vi.orders.orderTitle.replace('{{number}}', number),
   });
-/** The names of the status row's buttons, in the order they stand (the next move filled, the moves, the cancel last); none where the row is not drawn. */
+/** The names of the foot's presses, in the order they stand (the second, then the main one); none where no foot is drawn. */
 const moves = () => {
   const group = screen.queryByRole('group', { name: vi.orders.statusMoves });
   return group ? [...group.querySelectorAll('button, a')].map((act) => act.textContent) : [];
@@ -117,12 +117,11 @@ describe('an order on a phone, read', () => {
     openApp(at(sentToday), { as: LAN, language: 'vi' });
     const title = await heading(sentToday.number);
 
-    const dockOf = screen.getByTestId('record-dock');
-    const backs = screen.queryAllByRole('link', { name: vi.orders.back });
-    expect(backs.filter((link) => !dockOf.contains(link))).toEqual([]);
-    const dock = within(dockOf);
-    expect(dock.getByRole('button', { name: vi.dock.back })).toBeTruthy();
-    expect(dock.getByRole('link', { name: vi.nav.orders }).getAttribute('href')).toBe('/orders');
+    const top = within(screen.getByTestId('record-top'));
+    const back = top.getByRole('link', { name: vi.orders.back });
+    expect(back.textContent).toBe(vi.nav.orders);
+    expect(back.getAttribute('href')).toBe('/orders');
+    expect(screen.getAllByRole('link', { name: vi.orders.back })).toEqual([back]);
     const head = title.closest('[class*="_head_"]')!.textContent ?? '';
     // a company that sets nothing names a confirmed order's first status "Mới"
     expect(head).toContain('Mới');
@@ -283,7 +282,8 @@ describe('an order on a phone, its steps', () => {
     // the give asks the driver and the day in a dialog
     const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', confirmed: true });
     await heading(draftToday.number);
-    expect(moves()).toEqual([vi.orders.confirm, vi.orders.outside]);
+    // the second at the left, the main at the right
+    expect(moves()).toEqual([vi.orders.outside, vi.orders.confirm]);
     expect(cancelIsLast()).toBe(true);
 
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
