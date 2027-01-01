@@ -256,6 +256,7 @@ export function BrandingPage({
                   t('settings.foldFrame', { colour: colourName }),
                   ...switchesOn.map((field) => t(`settings.${field}`)),
                 ].join(' · '),
+                lineTwo: true,
                 opens: !isHexColour(draft.colour),
               }}
             >
