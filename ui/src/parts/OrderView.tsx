@@ -62,10 +62,10 @@ export function OrderView({
   const goodsFields = useListFields('products', viewer).fields;
   const prices = seesPrices(viewer.user);
   const notes = useDeliveredNotes(order);
-  // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does; with none, its "not chosen" word.
+  // The planned day shows while no delivery is live and something is still to deliver; once sent, the delivery's own day does; with none, its "not chosen" word.
   const day = request ? request.day : awaitedDay(order, viewer.owedLate);
   const planned = day === undefined ? t('orders.deliverOnNone') : shownDay(day, language);
-  // Its row is for an order sent for a day, or one that may still be: not an outside delivery, nor one delivered in parts or whole with no live delivery.
+  // Its row is for an order sent for a day, or one that may still be: not an outside delivery, nor one done with no live delivery.
   const cancelled = order.state === 'cancelled';
   const dayAsked = !cancelled && outside === undefined && (request !== null || dayAwaited(order));
   // Drawn where the company keeps memos, and where an order holds some already.

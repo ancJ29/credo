@@ -19,7 +19,7 @@ const saying = (spied: Spied, original: Api) => {
 
 /** The line of the delivery day a row says. */
 const DAY = new RegExp(
-  `^(${words.orders.noDayYet}|${words.orders.deliversToday}|${words.orders.deliversTomorrow}|Giao \\d{2}/\\d{2}/\\d{4})$`,
+  `^(${words.orders.noDeliverDay}|${words.orders.deliversToday}|${words.orders.deliversTomorrow}|Giao \\d{2}/\\d{2}/\\d{4})$`,
 );
 
 const rows = () => screen.getAllByRole('region').flatMap((day) => within(day).getAllByRole('link'));

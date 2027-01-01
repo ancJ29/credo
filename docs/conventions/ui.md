@@ -412,7 +412,8 @@ From the top:
    "Hủy", and "‹" stays only where what was typed is kept (an order's draft). The driver's note, whose own foot holds the way
    back, has no top row. A page that failed or is not there keeps the bottom bar as its way out, with no app bar at its address.
    A record is marked once in `ui/src/nav.ts` (`record: true`). A finished page keeps the named way back alone, never an arrow
-   beside it.
+   beside it. **A page opened by a press opens at its top** (a new path; `useOpensAtTop`, in the frame, 2027-01-01): the
+   browser's back and forward keep their scroll, and another tab, filter or screen over the same path does not move it.
 2. **The head** (`PageHeader`, and on a phone the record's card). The picture (a person), the name, the code in the code face
    (`RecordCode`; a record named by its number draws no code line) and the one or two facts that identify it. The first card
    repeats no name, code, department or position (2026-12-20). The head's identifying facts are not said again in the first
@@ -488,7 +489,7 @@ first field's values run across in the product's own order, the last field's dow
 where there is none, never 0, and a total a row where there are two columns or more. Where its place is too narrow for
 its columns it reads as text, a colour a line with its total at the end. On the paper it is in millimetres and a page's
 end never parts it from its line. Where one line of text is enough (a folded card of the form, a correction, a give, the
-history) it stays text (`PickLines`). A phone's list of goods is one everywhere (`LineRows`), inside the page's edges.
+history) it stays text (`PickLines`). A phone's list of goods is one everywhere (`LineRows`), inside the page's edges. Where a line holds no price (or the reader sees none) and no act, its quantity with the unit stands bold at the row's end, on the name's line, with nothing grey under the name; with a price, "10 cái × 120.000 đ" is under the name and the sum at the end (2027-01-01).
 
 **An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,
 2026-12-26) follows the note's. The head holds the number, "⋯", the badge with its marks, the day it was placed and the total,
@@ -501,9 +502,9 @@ note is live, or once it was delivered, the card says that note's address, phone
 see deliveries, and so does the order's quick view; else the order's own (2026-12-28: an order said the shop's address in Đà Lạt
 while its note went to a coach office). **On a phone it is one page** (`OrderOnPhone` in `ui/src/parts/OrderOnPhone.tsx`;
 2027-01-01, "yes, thank you" to one page with "Nội bộ" beside it and "Lịch sử" under "⋯"; it replaces the three tabs of
-2026-12-19). Under the card stands the delivery day with its pencil, only while a delivery day is asked, and once delivered
+2026-12-19). Under the card stands the delivery day with its pencil, only while a delivery day is asked (the rest's too, of an order delivered in part, at every width), and once delivered
 "Ngày giao", the time and the day it was; beside it, while a note lives, its number (a link for whoever may open it) and its
-driver, and where one was cancelled the sentence that says so, the row's whole width. That no note was made is not said:
+driver under it (the number on the day's own line and in its size, its "›" after it; the day's cell as narrow as the day needs, one over the other where the two do not fit), and where one was cancelled the sentence that says so, the row's whole width. That no note was made is not said:
 the status and the foot say it. The day placed is the head's, "Đặt …", and so is the total. Then the order's note, where there
 is one, its first three lines and then "Xem hết"; then "Sản phẩm", with the pieces a unit beside its title where there are two
 products or more, every table open and no row of the total (rule 10's exception). With no product it says so, and what the

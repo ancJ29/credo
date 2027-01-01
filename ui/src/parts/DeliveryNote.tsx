@@ -444,7 +444,8 @@ export function NoteInfo({
   );
 }
 
-/** The "Sản phẩm" tab: a row a line, its name over "quantity unit × price" and its amount at the right, and where the reader sees the total, its own row last. */
+/** The "Sản phẩm" tab: a row a line, its name over "quantity unit × price" and its amount at the right (with no price,
+ * the quantity and its unit at the right and nothing under the name), and where the reader sees the total, its own row last. */
 export function NoteLines({
   request,
   codes,
@@ -465,28 +466,29 @@ export function NoteLines({
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const first = useFirstRows(request.lines.length);
-  const rows: LineRow[] = request.lines.map((line) => ({
-    key: line.productId,
-    name: (
-      <PersonName
-        quiet
-        name={`${codes('products', { id: line.productId, code: line.code })} · ${line.name}`}
-        to={user && productPathFor(user, line.productId)}
-      />
-    ),
-    line:
-      prices && line.price !== undefined
-        ? t('orders.lineEach', {
-            quantity: numberOf(line.quantity, i18n.language),
-            unit: line.unit,
-            price: money(line.price),
-          })
-        : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
-    figure: prices && line.amount !== undefined ? money(line.amount) : undefined,
-    picks: line.picks && (
-      <PicksTable table={picksTable(line.picks, i18n.language as Language, fields)} />
-    ),
-  }));
+  const rows: LineRow[] = request.lines.map((line) => {
+    const quantity = numberOf(line.quantity, i18n.language);
+    // With no price the quantity is what the row is read for, so it stands at the row's end.
+    const sum = prices && line.amount !== undefined ? money(line.amount) : undefined;
+    return {
+      key: line.productId,
+      name: (
+        <PersonName
+          quiet
+          name={`${codes('products', { id: line.productId, code: line.code })} · ${line.name}`}
+          to={user && productPathFor(user, line.productId)}
+        />
+      ),
+      line:
+        sum === undefined
+          ? undefined
+          : t('orders.lineEach', { quantity, unit: line.unit, price: money(line.price!) }),
+      figure: sum ?? `${quantity} ${line.unit}`,
+      picks: line.picks && (
+        <PicksTable table={picksTable(line.picks, i18n.language as Language, fields)} />
+      ),
+    };
+  });
   const drawn = rows.slice(0, first.shown);
   return (
     <Stack gap="xs" align="stretch">

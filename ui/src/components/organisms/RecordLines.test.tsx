@@ -53,6 +53,51 @@ const edited = (onPress: () => void) =>
     act: { words: 'Remove', label: `Remove ${line.name}`, onPress },
   }));
 
+describe('RecordLines with no price', () => {
+  const counted = lines.map((line) => ({
+    ...line,
+    each: `${line.quantity} ${line.unit}`,
+    sum: '',
+  }));
+  const rowOf = (name: string) => screen.getByText(name).closest('[role="listitem"]')!;
+
+  it('says the quantity once, at the row’s end, with nothing under the name', () => {
+    atWidth('phone');
+    draw(<RecordLines headings={headings} lines={counted} total={total} totalShown={false} />);
+
+    expect(screen.getByText('12 box').parentElement).toBe(rowOf('Sticky rice'));
+    expect(rowOf('Sticky rice').textContent).toBe('Sticky rice12 box');
+  });
+
+  it('keeps the grey line and the sum where the row holds a price', () => {
+    atWidth('phone');
+    draw(<RecordLines headings={headings} lines={[lines[0], counted[1]]} total={total} />);
+
+    expect(rowOf('Sticky rice').textContent).toBe('Sticky rice12 box × 40,000 VND480,000 VND');
+    expect(rowOf(LONG).textContent).toBe(`${LONG}3 tin`);
+    expect(screen.getByText('3 tin').parentElement).toBe(rowOf(LONG));
+  });
+
+  it('keeps the quantity under the name where the row has an act at its end', () => {
+    atWidth('phone');
+    const acted = counted.map((line) => ({
+      ...line,
+      act: { words: 'Remove', label: `Remove ${line.name}`, onPress: () => {} },
+    }));
+    draw(
+      <RecordLines
+        headings={headings}
+        lines={acted}
+        total={total}
+        prices={false}
+        totalShown={false}
+      />,
+    );
+
+    expect(screen.getByText('12 box').parentElement).not.toBe(rowOf('Sticky rice'));
+  });
+});
+
 describe('RecordLines', () => {
   it('on a phone draws the lines as rows in order, the name over its grey line, the total last, and no table', () => {
     atWidth('phone');

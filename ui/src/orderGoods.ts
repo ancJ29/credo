@@ -26,7 +26,7 @@ function productsOf(t: TFunction, lines: readonly OrderLine[]) {
 function dayLineOf(t: TFunction, order: Order, today: string, language: Language) {
   if (order.state === 'fulfilled' || order.state === 'cancelled') return undefined;
   const day = owedDayOf(order);
-  if (day === undefined) return t('orders.noDayYet');
+  if (day === undefined) return t('orders.noDeliverDay');
   if (day === today) return t('orders.deliversToday');
   if (day === addDays(today, 1)) return t('orders.deliversTomorrow');
   return t('orders.deliversOn', { day: shownDay(day, language) });

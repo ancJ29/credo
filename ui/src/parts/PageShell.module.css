@@ -9,6 +9,12 @@
   min-height: calc(100dvh + var(--credo-press) + 2 * var(--mantine-spacing-md));
 }
 
+/* With a foot the view is filled by what stands above the press alone, so the press is one more of itself and the page's side twice lower: the foot's room in the flow, and what is drawn after the press (a closed window's place), never leave its edge in sight along the foot's top (2027-01-01). */
+.record:has(> [data-testid='page-foot']):has([data-last-press]) {
+  min-height: calc(100vh + 2 * (var(--credo-press) + 2 * var(--mantine-spacing-md)));
+  min-height: calc(100dvh + 2 * (var(--credo-press) + 2 * var(--mantine-spacing-md)));
+}
+
 .record :has([data-last-press]) {
   display: flex;
   flex-direction: column;

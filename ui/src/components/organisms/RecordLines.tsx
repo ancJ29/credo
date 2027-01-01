@@ -166,11 +166,13 @@ export function RecordLines({
       total={totalShown ? { name: total.label, figure: total.amount } : undefined}
       rows={lines.map(({ key, name, to, each, sum, note, after, act, picks, open }) => {
         const last = atEnd(open);
+        // No price and nothing to press: the quantity is what the row is read for, so it stands at the row's end.
+        const counted = !last && !act && !(prices && sum);
         return {
           key,
           name: <PersonName quiet name={name} to={to} />,
-          line: each,
-          figure: prices ? sum : undefined,
+          line: counted ? undefined : each,
+          figure: counted ? each : prices ? sum : undefined,
           note,
           picks:
             picks &&
@@ -243,7 +245,8 @@ export type RecordLine = {
   price: string;
   quantity: string;
   amount: string;
-  /** The phone’s grey line under the name: the quantity, its unit and its price. */
+  /** The phone’s grey line under the name: the quantity, its unit and its price. A row with no `sum` shown and no act
+   * says it at its end instead, so it is then the quantity and its unit alone. */
   each: string;
   /** The phone’s amount at the row’s end, with its unit. */
   sum: string;

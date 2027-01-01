@@ -1,6 +1,8 @@
 import { can, type CustomField, type Language, type OrderDoc, type Product } from '@credo/shared';
-import { Box, Stack, Text } from '@mantine/core';
+import { Box, Stack, Text, UnstyledButton } from '@mantine/core';
+import { IconChevronRight } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { Caption } from '../components/atoms/Caption';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
@@ -11,6 +13,8 @@ import { RecordLines } from '../components/organisms/RecordLines';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import { type CodesNow, useCodesNow } from '../codeNow';
 import { useCopy } from '../copies';
+import { TYPE } from '../design-system/tokens';
+import { useIconSizes } from '../iconSizes';
 import { useListFields } from '../listFields';
 import { piecesOf } from '../orderGoods';
 import type { PageProps } from '../page';
@@ -178,6 +182,7 @@ export function OrderOnPhone({
   const { record: order } = doc;
   const { request, outside } = order;
   const codes = useCodesNow(viewer, ['products']);
+  const icons = useIconSizes();
   const ownFields = useListFields('orders', viewer).fields;
   const goodsFields = useListFields('products', viewer).fields;
   const prices = seesPrices(viewer.user);
@@ -192,6 +197,22 @@ export function OrderOnPhone({
         to={staffPathFor(viewer.user, request.driver.id)}
       />
     );
+  // Beside its day a live note's number stands on the day's own line and in its size, its driver under it.
+  const noteCell = request && (
+    <Stack gap="sm" align="flex-start">
+      {mayOpenRequest ? (
+        <UnstyledButton component={Link} to={`/deliveries/${request.id}`} className={classes.note}>
+          <Text {...TYPE.fieldValuePhone} span>
+            {request.number}
+          </Text>
+          <IconChevronRight size={icons.field} className={classes.go} aria-hidden />
+        </UnstyledButton>
+      ) : (
+        <Text {...TYPE.fieldValuePhone}>{request.number}</Text>
+      )}
+      <Text>{driver()}</Text>
+    </Stack>
+  );
   const sentRow = request ? (
     mayOpenRequest ? (
       <Stack gap="xs">
@@ -216,7 +237,7 @@ export function OrderOnPhone({
     // between its parts only a cancel with its reason is said; a note cancelled before any part, with or without one
     (parted ? order.dropped?.reason : order.dropped) !== undefined;
   // A delivered order's delivery, and an order's parts, stand in a fold under the goods; a live note beside its day.
-  const live = !done && outside === undefined && sentRow !== undefined;
+  const live = !done && outside === undefined && noteCell !== null;
   const folded = outside !== undefined || parted || (done && request !== null);
   const rest =
     request || lost ? null : (
@@ -278,7 +299,7 @@ export function OrderOnPhone({
                 )}
               </LiveNote>
             )}
-            {live && <DetailField label={t('orders.sentTitle')}>{sentRow}</DetailField>}
+            {live && <DetailField label={t('orders.sentTitle')}>{noteCell}</DetailField>}
             {lost && (
               <div className={classes.across}>
                 <DetailField

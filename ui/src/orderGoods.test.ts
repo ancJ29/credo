@@ -56,7 +56,7 @@ describe('orderGoods', () => {
     expect(goods({ deliverOn: TODAY }).day).toBe('Giao hôm nay');
     expect(goods({ deliverOn: '2027-01-01' }).day).toBe('Giao ngày mai');
     expect(goods({ deliverOn: '2027-01-04' }).day).toBe('Giao 04/01/2027');
-    expect(goods().day).toBe('Chưa có ngày giao');
+    expect(goods().day).toBe('Chưa hẹn ngày giao');
   });
 
   it('says no day once the order is delivered or cancelled', () => {

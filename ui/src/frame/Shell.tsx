@@ -31,6 +31,7 @@ import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { usePhone } from '../usePhone';
 import { useCameFrom } from '../cameFrom';
+import { useOpensAtTop } from '../opensAtTop';
 import { FootingContext } from '../footing';
 import { RecordPageContext } from '../recordPage';
 import { asTextSize, textSizeChoices, useTextSize } from '../textSize';
@@ -216,6 +217,7 @@ export function Shell({
   const phone = usePhone();
   // What each place of the history drew, for a record's way back.
   useCameFrom();
+  useOpensAtTop();
   const icons = useIconSizes();
   // The bottom bar's icons: the phone's step grown by the text size's scale.
   const tabIcon = Math.round(PHONE_ICON_SIZES.tab * useTextScale());

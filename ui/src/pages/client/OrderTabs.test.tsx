@@ -136,10 +136,13 @@ describe('the order page’s tabs', () => {
     }
   });
 
-  it('says the not-chosen word for an order with no day, and no row once delivered with none live', async () => {
+  it('says the not-chosen word for an order with no day, the rest’s day of one delivered in parts, and no row once done', async () => {
     atWidth('wide');
     const cases = [
-      { change: (one: typeof unsent) => ({ ...one, delivered: [PART] }), row: null },
+      {
+        change: (one: typeof unsent) => ({ ...one, delivered: [PART] }),
+        row: shownDay(PLANNED, 'vi'),
+      },
       { change: (one: typeof unsent) => ({ ...one, state: 'fulfilled' as const }), row: null },
       {
         change: (one: typeof unsent) => ({ ...one, deliverOn: undefined }),
@@ -160,7 +163,6 @@ describe('the order page’s tabs', () => {
       } else {
         const field = (await screen.findByText(words.orders.deliverOn)).parentElement!;
         expect(within(field).getByText(row)).toBeTruthy();
-        expect(within(field).queryByText(shownDay(PLANNED, 'vi'))).toBeNull();
       }
       view.unmount();
     }

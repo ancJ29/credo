@@ -2001,7 +2001,6 @@ export const en = {
     andMore: 'and {{n}} more',
     deliversToday: 'Deliver today',
     deliversTomorrow: 'Deliver tomorrow',
-    noDayYet: 'No delivery day',
     newTitle: 'New order',
     copy: 'Copy order',
     copiedFrom: 'Copied from {{number}}',

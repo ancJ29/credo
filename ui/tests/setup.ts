@@ -45,6 +45,8 @@ if (typeof window !== 'undefined') {
     value: { addEventListener() {}, removeEventListener() {} },
   });
   Element.prototype.scrollIntoView = () => {};
+  // nor does it scroll: the frame puts a page opened by a press at its top.
+  window.scrollTo = () => {};
 }
 
 afterEach(() => {

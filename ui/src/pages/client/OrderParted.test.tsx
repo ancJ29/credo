@@ -188,6 +188,28 @@ describe('an order given in parts, on a phone', () => {
     expect(screen.queryByText(vi.orders.noRequest)).toBeNull();
   });
 
+  it.each(['phone', 'wide'] as const)(
+    'says the day planned for the rest, and no day once the rest is cancelled (%s)',
+    async (width) => {
+      const { api, give, deliver, reread, lastGive } = story(width);
+      await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
+      await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+      await deliver((await lastGive('sendOrder')).request.id);
+      await reread();
+      await screen.findByRole('button', { name: vi.orders.giveRest });
+
+      expect(screen.getByText(vi.orders.deliverOn)).toBeTruthy();
+
+      await user.click(await screen.findByRole('button', { name: vi.orders.cancelRest }));
+      await user.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: vi.orders.cancelRest,
+        }),
+      );
+      await waitFor(() => expect(screen.queryByText(vi.orders.deliverOn)).toBeNull());
+    },
+  );
+
   it('failed-back: while the rest’s goods are on their way back the order offers "Đã nhận lại hàng" and no cancel of the rest, which comes back once they are received', async () => {
     const { api, give, deliver, reread, lastGive } = story('phone', 'prepared');
     await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');

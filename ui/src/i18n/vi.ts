@@ -1987,7 +1987,6 @@ export const vi: Dictionary = {
     andMore: 'và {{n}} mẫu khác',
     deliversToday: 'Giao hôm nay',
     deliversTomorrow: 'Giao ngày mai',
-    noDayYet: 'Chưa có ngày giao',
     newTitle: 'Đơn hàng mới',
     copy: 'Sao chép đơn',
     copiedFrom: 'Sao chép từ {{number}}',

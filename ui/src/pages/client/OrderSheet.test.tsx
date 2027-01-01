@@ -206,7 +206,7 @@ describe('the orders’ quick view', () => {
     expect(sheet.queryByText(words.orders.notSent)).toBeNull();
   });
 
-  it('says the planned day of an order with no request, nothing delivered and not done, and none otherwise; a walk-in buyer’s order wears its tag', async () => {
+  it('says the planned day of an order with no request and not done, the rest’s of one delivered in parts, and none otherwise; a walk-in buyer’s order wears its tag', async () => {
     if (!unsent) throw new Error('no such order in the data set');
     const planned = { ...unsent, deliverOn: '2027-01-15' };
     const part = {
@@ -218,7 +218,7 @@ describe('the orders’ quick view', () => {
     const walkIn = { ...draft, customer: { walkIn: true as const, name: 'Anh Ba', extra: {} } };
     const cases = [
       { order: planned, said: true },
-      { order: { ...planned, delivered: [part] }, said: false },
+      { order: { ...planned, delivered: [part] }, said: true },
       { order: { ...planned, state: 'fulfilled' as const }, said: false },
       // with a carrier no day is planned any more, as on the order's page
       {

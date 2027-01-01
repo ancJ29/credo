@@ -1,13 +1,40 @@
-/* The day the order was placed and the day it is delivered side by side, as a delivery note draws its own pair; one over the other only where the width cannot hold both. */
+/* The day the order was placed and the day it is delivered side by side, as a delivery note draws its own pair; one over the other only where the width cannot hold both. The day's cell is as wide as the day and its pencil need, the delivery note's takes the rest, so that a driver's name stands whole. */
 .days {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--mantine-spacing-md);
 }
 
+.days > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.days > :first-child {
+  flex: 0 0 auto;
+}
+
 /* A sentence that takes the pair's whole width: a cancelled delivery note's. */
-.across {
-  grid-column: 1 / -1;
+.days > .across {
+  flex-basis: 100%;
+}
+
+/* A live delivery note's number on its day's line: as high as that line, its press reaching over and under it. */
+.note {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--credo-px-4);
+}
+
+.note::after {
+  content: '';
+  position: absolute;
+  inset: calc((100% - var(--credo-press)) / 2) 0;
+}
+
+.go {
+  color: var(--mantine-color-dimmed);
 }
 
 @media (--phone) {
