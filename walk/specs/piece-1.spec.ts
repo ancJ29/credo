@@ -23,6 +23,7 @@ import {
   userMenuRow,
   versionButton,
   WIDTHS,
+  holdStill,
   leaveStep,
   unfold,
   unfoldRights,
@@ -580,18 +581,54 @@ async function walk(page: Page, language: Language, width: number) {
   // 5. The language switched, from the header's button: its picture is taken here, while every
   // switch is off, so screens 1 to 9 keep the coloured frame; the menu is closed and the switch made
   // after screen 11.
-  await openLanguageMenu(page, words, width);
-  await expect(
-    languageChoice(page, LANGUAGE_NAMES[language === 'vi' ? 'en' : 'vi'], width),
-  ).toBeVisible();
-  // On a phone More is under the sheet, and its version is the fake's commit or the stack's: masked.
-  // Held by ui/src/parts/FrameVersion.test.tsx ("says the version with the commit’s first seven characters, in the language shown, and dev as it is").
-  await at('5-language-menu', [versionButton(page, words.user.version)]);
-  await page.keyboard.press('Escape');
-  // The menu, or on a phone the sheet, is closed again with nothing chosen.
-  await expect(
-    width < WIDTHS.tablet ? page.getByRole('dialog') : page.getByRole('menuitem'),
-  ).toHaveCount(0);
+  // From 768 the window is made as tall as the page for this screen: a full-page picture of a taller page makes it 1 px
+  // wide for an instant (`focusWithoutScroll` of support.ts), a phone's width, where a settings section has no company
+  // bar, so the header and its open menu were unmounted and the menu came back closed. The width is unchanged and the
+  // window is put back after.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const windowBefore = page.viewportSize();
+  if (!windowBefore) throw new Error('5-language-menu: the page has no viewport to restore');
+  try {
+    if (barred) {
+      await page.setViewportSize({
+        width: windowBefore.width,
+        height: await page.evaluate(() => document.documentElement.scrollHeight),
+      });
+      await page.evaluate(
+        () =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          ),
+      );
+    }
+    await openLanguageMenu(page, words, width);
+    const choice = languageChoice(page, LANGUAGE_NAMES[language === 'vi' ? 'en' : 'vi'], width);
+    await expect(choice).toBeVisible();
+    // The dropdown's place holds still across three frames before the picture.
+    if (barred) {
+      await holdStill(
+        page.getByRole('menu'),
+        (dropdown) => {
+          const r = dropdown.getBoundingClientRect();
+          return `${dropdown.getAttribute('data-position')}/${[r.x, r.y, r.width, r.height].map(Math.round).join(',')}`;
+        },
+        3,
+        120,
+      );
+    }
+    // On a phone More is under the sheet, and its version is the fake's commit or the stack's: masked.
+    // Held by ui/src/parts/FrameVersion.test.tsx ("says the version with the commit’s first seven characters, in the language shown, and dev as it is").
+    await at('5-language-menu', [versionButton(page, words.user.version)]);
+    // A menu closed during the shots fails on this line, not as a moved picture.
+    await expect(choice).toBeVisible();
+    await page.keyboard.press('Escape');
+    // The menu, or on a phone the sheet, is closed again with nothing chosen.
+    await expect(
+      width < WIDTHS.tablet ? page.getByRole('dialog') : page.getByRole('menuitem'),
+    ).toHaveCount(0);
+  } finally {
+    await page.setViewportSize(windowBefore);
+  }
   // A phone read the menu on the More page: back to the group it left.
   if (width < WIDTHS.tablet) await page.goBack();
 
