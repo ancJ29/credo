@@ -75,6 +75,8 @@ export function PersonalCard({
       fold={fold}
       failed={refused.length > 0 || Object.keys(newer).length > 0}
       plain={plain}
+      // Inside a form, no small capitals over the boxes' own labels.
+      asWritten={plain}
       icon={<IconId size={ICON_SIZES.inline} />}
       title={t('fields.personalCard')}
     >

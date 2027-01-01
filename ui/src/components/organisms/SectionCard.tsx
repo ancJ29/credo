@@ -114,9 +114,10 @@ export function SectionCard({
     );
   }
   if (plain) {
+    // `asWritten` in a form's fold: a row title in sentence case over boxes spaced as the form's own.
     return (
-      <Stack component="section" gap="xs" pt="lg">
-        <Title order={3} {...TYPE.groupLabel}>
+      <Stack component="section" gap={asWritten ? undefined : 'xs'} pt="lg">
+        <Title order={3} {...(asWritten ? TYPE.rowTitle : TYPE.groupLabel)}>
           {title}
         </Title>
         {children}

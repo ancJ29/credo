@@ -1236,7 +1236,7 @@ export const GUIDELINE: {
         {
           prop: 'asWritten',
           is: 'meaning',
-          line: 'Whether the title is a record’s own name: it is then drawn as written, never in capitals.',
+          line: 'Whether the title is drawn as written, never in capitals: a record’s own name, or a plain section’s title among a form’s boxes.',
         },
         { prop: 'children', is: 'content', line: 'What the section holds.' },
         {
