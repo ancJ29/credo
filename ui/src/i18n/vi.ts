@@ -189,7 +189,7 @@ export const vi: Dictionary = {
     rootTag: 'Quản trị',
     unsaved: '● Chưa lưu',
     foldPictures: 'Đã tải lên {{count}} ảnh',
-    foldFrame: 'Màu {{colour}} · bật {{count}} tùy chọn',
+    foldFrame: 'Màu {{colour}}',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (mặc định)',
     group: {

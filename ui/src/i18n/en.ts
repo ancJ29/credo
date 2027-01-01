@@ -189,7 +189,7 @@ export const en = {
     rootTag: 'Admin',
     unsaved: '● Unsaved',
     foldPictures: 'Pictures uploaded: {{count}}',
-    foldFrame: 'Color {{colour}} · options on: {{count}}',
+    foldFrame: 'Color {{colour}}',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (default)',
     group: {
