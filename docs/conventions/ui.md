@@ -358,6 +358,9 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
 - **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are plain words with their counts, the chosen in
   the brand's text with a line under its own width, scrolling sideways, each 44 px tall (2026-12-31). They are not drawn while a drawer filter other than the status is set; a search
   alone keeps them (2026-12-22): one way of narrowing shows at a time.
+- **A searched select finds by the words its choices show, every typed word in any order, with no accents and no case;
+  a customer's filter finds by the name and the phone, never the address or the code** (the human, 2027-01-01), in the
+  bar and in a phone's drawer (`typedOptions`, `ui/src/listSearch.ts`).
 - **From 768 every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in
   the Vietnamese order.** "Tất cả …" is a value in the text colour, never grey placeholder (`CountSelect`). A date range is
   pressed, never typed: in the calendar from 768, on the wheels on a phone. A long list in a phone's filter drawer is the
@@ -701,8 +704,9 @@ the words the box shows.
   chosen row is tinted and in view. **One choice: a press on a row is the whole answer.** Several: ticks, sent at "Xong"
   alone. ✕, a press outside and a pull down change nothing. **A search stands only past 8 choices and is never focused by
   the app:** the keyboard opens when the person presses it, the rows and the foot staying above it. The first 50 rows are
-  drawn, then "Xem thêm". **A new order's customers open on the five of the newest orders** (2026-12-31), under "Gần đây",
-  the chosen customer above them where it is none of the five, the others at "Xem thêm" under them; the search finds
+  drawn, then "Xem thêm". **A customer's picker looks in the name and the phone alone, never the code or the address,
+  here and in the typed box from 768** (the human, 2027-01-01). **A new order's customers open on the five of the newest
+  orders** (2026-12-31), under "Gần đây", the chosen customer above them where it is none of the five, the others at "Xem thêm" under them; the search finds
   everybody. With no order held by the device, or 8 customers or fewer, the list is whole. The row that adds stays at the sheet's foot, naming the typed words. A carrier's name is chosen
   from those used before, "Tên khác" turning the sheet into one box; with none used before it is a box to type in. Words
   of one's own (a field of kind words) are typed. From 768 the boxes are Mantine's.

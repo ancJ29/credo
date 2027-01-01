@@ -22,6 +22,7 @@ import { PALETTES, paletteOfColour } from './palettes';
 import { BRAND_GRADIENT, HEADER_GROUND, themeOf } from './appTheme';
 import classes from './theme.module.css';
 import { deptColour, FRAME_VALUES, RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
+import { typedOptions } from '../listSearch';
 
 const user = userEvent.setup({ delay: null });
 
@@ -471,10 +472,12 @@ describe('every drop-down of the app: Mantine’s Select and MultiSelect', () =>
       allowDeselect: false,
       checkIconPosition: 'right',
       nothingFoundMessage: 'Nothing found',
+      filter: typedOptions,
     });
     expect(components?.MultiSelect?.defaultProps).toEqual({
       checkIconPosition: 'right',
       nothingFoundMessage: 'Nothing found',
+      filter: typedOptions,
     });
   });
 

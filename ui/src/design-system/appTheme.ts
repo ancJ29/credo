@@ -28,6 +28,7 @@ import {
   type VariantColorsResolver,
 } from '@mantine/core';
 import { DAY_FORMAT, readDay } from '../day';
+import { typedOptions } from '../listSearch';
 import { buildPalette, greysOf, neutralOf, tenOf } from './brandPalette';
 import { gradientOf, onBrand, type Pick, beforeOf } from './onBrand';
 import classes from './theme.module.css';
@@ -160,13 +161,15 @@ export const themeOf = (colour: string, nothingFound = '') => {
       // A drop-down box is Mantine's Select (one value) or MultiSelect (a list), never the browser's own: the chosen option
       // carries a check on its right, an option is 44 px or more below 1200 (rule 26), a chosen option is never pressed off
       // (an empty value is an option of its own, or `clearable`), and a search with no match says so.
-      // A list of the company's own values (departments, positions, a choice's options) is `searchable` at its use.
+      // A list of the company's own values (departments, positions, a choice's options) is `searchable` at its use, and
+      // finds by `typedOptions`.
       Select: Select.extend({
         classNames: { option: classes.pressOption },
         defaultProps: {
           allowDeselect: false,
           checkIconPosition: 'right',
           nothingFoundMessage: nothingFound,
+          filter: typedOptions,
         },
       }),
       // A date box is Mantine's DateInput, never the browser's own (S25): typed or picked as day, month and year, the calendar's
@@ -181,7 +184,11 @@ export const themeOf = (colour: string, nothingFound = '') => {
       }),
       MultiSelect: MultiSelect.extend({
         classNames: { option: classes.pressOption },
-        defaultProps: { checkIconPosition: 'right', nothingFoundMessage: nothingFound },
+        defaultProps: {
+          checkIconPosition: 'right',
+          nothingFoundMessage: nothingFound,
+          filter: typedOptions,
+        },
       }),
       // A hint sits below its input, so a row of fields shares one input line whichever carry a hint.
       InputWrapper: Input.Wrapper.extend({

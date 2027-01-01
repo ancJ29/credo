@@ -6,7 +6,7 @@ import { useMoney } from '../number';
 import { byLetters } from '../order';
 import type { Pickable } from './RecordPicker';
 
-/** The lines an order's boxes offer customers and products by. */
+/** What an order's boxes offer customers and products by: each one's line, and the words it is found by, a customer by name and phone alone. */
 export function usePickables(customers: Customer[], products: Product[], prices: boolean) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -21,7 +21,7 @@ export function usePickables(customers: Customer[], products: Product[], prices:
             name: one.name,
             code: one.code,
             line: [phoneText, one.code].filter(Boolean).join(' · '),
-            words: [one.name, one.code, phoneText, textIn(one.extra['address'])],
+            words: [one.name, phoneText],
             phone: phoneText,
           };
         })

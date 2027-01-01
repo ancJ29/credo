@@ -10,7 +10,8 @@ import { useIconSizes } from '../../iconSizes';
 import { useMatches } from '../../useMatches';
 
 // One choice of a filter: its key and its words, and, for a department, `slot` its colour slot (the pill then draws a dot in the colour of its name's words and avatars, `--credo-dept-<slot>`).
-export type FilterChoice = { value: string; label: string; slot?: number };
+/** `phone`: a choice is found by it too, and no line shows it. */
+export type FilterChoice = { value: string; label: string; slot?: number; phone?: string };
 
 // One filter of the drawer: its key, its name, its choices, the key of the choice applied now, and the key "Clear filters" sets it back to (none: that filter is a view, and the clear leaves it). A `multi` filter lets several choices be on at once: its `chosen` and its draft are their keys joined by a comma (none is ''), the choice whose key is '' ("All") clears them, and a press on another toggles it. Its `kind` says how its section is drawn.
 type BaseGroup = {
