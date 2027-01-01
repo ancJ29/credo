@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router';
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { addDays, isWalkIn, normalisePhone, type OrderDoc, phoneShown } from '@credo/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -714,16 +713,6 @@ describe('a draft on a phone', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(vi.orders.saveForbidden);
   });
 });
-
-/** The browser's own Back, beside the app. */
-function Back() {
-  const navigate = useNavigate();
-  return (
-    <button type="button" onClick={() => void navigate(-1)}>
-      browser back
-    </button>
-  );
-}
 
 const FIRST = DEMO_CUSTOMERS[0];
 const PRODUCT = DEMO_PRODUCTS[0];

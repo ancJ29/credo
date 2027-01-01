@@ -705,9 +705,7 @@ function FormFields({
           }
           first={notices?.first}
           start={start}
-          save={
-            confirmPress ? { main: confirmPress, quiet: keepPress } : { main: keepPress }
-          }
+          save={confirmPress ? { main: confirmPress, quiet: keepPress } : { main: keepPress }}
         />
       ) : (
         <>

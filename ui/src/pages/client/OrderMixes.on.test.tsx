@@ -89,10 +89,7 @@ async function theOrder({ api }: Shop, id: string) {
 }
 
 /** Step 1's way on. */
-const next = () =>
-  user.click(
-    screen.getByRole('button', { name: words.orders.stepNext }),
-  );
+const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 
 /** A new order filled and saved by the form's "Lưu", which confirms it at once. */
 async function formSaves(shop: Shop, width: Width, byMessage: boolean) {

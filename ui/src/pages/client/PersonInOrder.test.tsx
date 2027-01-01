@@ -65,10 +65,7 @@ const CONFIRMS = new RegExp(`^(${words.orders.confirmAlone}|Chốt đơn)$`);
 type Options = { override?: (spied: Spied, original: Api) => void };
 
 /** Step 1's way on. */
-const next = () =>
-  user.click(
-    screen.getByRole('button', { name: words.orders.stepNext }),
-  );
+const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 
 /** A new owner who went straight to her first order and saved it as a draft: alone in her company, her order read. At every width she confirms it and "Giao đơn này" opens the window that asks the driver. On a phone the new order is filled in two steps. */
 async function draft(width: Width, { override }: Options = {}) {

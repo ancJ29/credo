@@ -32,10 +32,7 @@ const optionNamed = async (name: string | RegExp) =>
 /** What a phone's box holds. */
 const chosen = async (label: string) => (await pressBox(label)).textContent;
 /** Step 1's way on. */
-const next = () =>
-  user.click(
-    screen.getByRole('button', { name: words.orders.stepNext }),
-  );
+const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 const dialogOf = async (title: string) =>
   within(await screen.findByRole('dialog', { name: starting(title) }));
 

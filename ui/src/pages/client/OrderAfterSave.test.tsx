@@ -255,5 +255,4 @@ describe('a turn of the phone while the order is typed', () => {
     turned();
     await said();
   });
-
 });

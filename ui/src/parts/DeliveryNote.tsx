@@ -156,10 +156,7 @@ export function CustomerCard({
       letters={initialsOf(customer.name)}
       name={
         <Group gap="xs">
-          <PersonName
-            name={customer.name}
-            to={customerPathFor(page.user, customer)}
-          />
+          <PersonName name={customer.name} to={customerPathFor(page.user, customer)} />
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </Group>
       }

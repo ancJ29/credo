@@ -267,9 +267,7 @@ describe('step 2’s save', () => {
           }),
         ),
     });
-    expect(
-      await screen.findByRole('button', { name: words.orders.saveDraft }, SLOW),
-    ).toBeTruthy();
+    expect(await screen.findByRole('button', { name: words.orders.saveDraft }, SLOW)).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: saveOrder })).toBeNull());
   });
 
