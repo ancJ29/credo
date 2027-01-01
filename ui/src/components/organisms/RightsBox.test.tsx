@@ -120,9 +120,9 @@ describe('RightsBox', () => {
     expect(document.querySelector('[data-head-dot]')).toBeNull();
   });
 
-  it('with `fold` on a phone says it depends on the department where every right does, not "no permissions"', () => {
+  it('with `fold` on a phone says it depends on the department where one right does and the rest are refused, not "no permissions"', () => {
     atWidth('phone');
-    box({ fold: true, reading: true, shown: () => undefined });
+    box({ fold: true, reading: true, shown: (id) => (id === 'staff.canView' ? undefined : false) });
 
     expect(screen.getByText(words.dependsDepartment)).toBeTruthy();
     expect(screen.queryByText(words.none)).toBeNull();

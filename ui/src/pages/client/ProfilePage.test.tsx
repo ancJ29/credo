@@ -85,6 +85,25 @@ describe('the profile page on a phone', () => {
     expect(document.querySelector('a[href^="tel:"]')).toBeNull();
   });
 
+  it('names the filled personal fields in the folded section’s grey line, and no value', async () => {
+    atWidth('phone');
+    openApp('/me', {
+      as: lan.code,
+      override: holding(lan, { 'staff.canView': true, 'staff.canSeePersonal': true }),
+    });
+    await heading(lan.name);
+
+    const line = (
+      await screen.findByRole('heading', {
+        level: 3,
+        name: new RegExp(`^${words.fields.personalCard}`),
+      })
+    ).textContent;
+    expect(line).toContain(words.fields.idCard);
+    expect(line).not.toContain(words.fields.licenceNumber);
+    expect(line).not.toContain('000100000001');
+  });
+
   it('opens the full record from its act, and the passkeys page from the other', async () => {
     atWidth('phone');
     openApp('/me', { as: lan.code });

@@ -73,7 +73,7 @@ describe('the window of a customer’s link', () => {
     const box = await open();
     await user.click(box);
     expect(box.selectionEnd).toBe(box.value.length);
-    expect(box.value).toContain('gửi bạn link theo dõi đơn hàng:');
+    expect(box.value).toContain('gửi bạn đường dẫn theo dõi đơn hàng:');
     expect(box.value).toContain(`/track?client-code=demo#${customer.id}.`);
     expect(window_().getByText(words.anyone)).toBeTruthy();
     expect(window_().getByText(/^Dùng được đến \d\d\/\d\d\/\d{4}$/)).toBeTruthy();

@@ -4,7 +4,7 @@ import {
   IconAlertTriangle,
   IconArrowLeft,
   IconCheck,
-  IconMenu2,
+  IconEqual,
   IconLock,
   IconMinus,
   IconPlus,
@@ -29,7 +29,7 @@ function useGapLook(gap: number | null) {
   if (gap === null)
     return {
       kind: 'empty',
-      icon: IconMenu2,
+      icon: IconEqual,
       words: t('reconcile.gapEmpty'),
       amount: '',
     };

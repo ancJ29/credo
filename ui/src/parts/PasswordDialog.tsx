@@ -84,6 +84,7 @@ export function PasswordDialog({
             <>
               <PasswordBox
                 label={t('person.passwordNew')}
+                rules={t('person.passwordHint')}
                 required
                 autoComplete="new-password"
                 value={typed.first}
