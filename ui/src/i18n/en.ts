@@ -610,7 +610,7 @@ export const en = {
   },
   nothing: {
     title: 'No accessible pages',
-    text: 'You are signed in, but no permissions have been granted to your account. Contact your administrator.',
+    text: 'You are signed in, but no permissions have been granted to your account. Ask your company admin for access.',
   },
   permissions: {
     staff_canView: 'View staff directory',
@@ -1490,7 +1490,7 @@ export const en = {
   qrSignIn: {
     busyTitle: 'Signing you in...',
     refusedTitle: 'Invalid or expired QR code',
-    refusedText: 'The code has expired or was already used. Ask your administrator for a new one.',
+    refusedText: 'The code has expired or was already used. Ask your company admin for a new one.',
     password: 'Sign in with password instead',
   },
   invite: {

@@ -610,7 +610,7 @@ export const vi: Dictionary = {
   },
   nothing: {
     title: 'Chưa có trang khả dụng',
-    text: 'Bạn đã đăng nhập nhưng tài khoản chưa được cấp quyền nào. Vui lòng liên hệ tài khoản quản trị.',
+    text: 'Bạn đã đăng nhập nhưng tài khoản chưa được cấp quyền nào. Nhờ quản trị công ty cấp quyền.',
   },
   permissions: {
     staff_canView: 'Xem danh sách nhân viên',
@@ -1481,7 +1481,7 @@ export const vi: Dictionary = {
   qrSignIn: {
     busyTitle: 'Đang đăng nhập...',
     refusedTitle: 'Mã QR không hợp lệ hoặc đã hết hạn',
-    refusedText: 'Mã đã hết hạn hoặc đã dùng. Nhờ tài khoản quản trị tạo mã mới.',
+    refusedText: 'Mã đã hết hạn hoặc đã dùng. Nhờ quản trị công ty tạo mã mới.',
     password: 'Đăng nhập bằng mật khẩu',
   },
   invite: {
