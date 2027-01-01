@@ -6491,6 +6491,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Whether the goods above end with a line, so the closed fold under them draws none of its own.',
         },
+        {
+          prop: 'firstWords',
+          is: 'meaning',
+          line: 'Whether the closed fold says the message’s first words in grey under its title.',
+        },
         { prop: 'children', is: 'content', line: 'The goods, where there are lines.' },
       ],
       decides: [

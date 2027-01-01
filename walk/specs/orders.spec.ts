@@ -283,7 +283,7 @@ async function walk(page: Page, language: Language, width: number) {
   const pick = (label: string, option: string) => choose(page, label, option);
   const line = (option: string, quantity: string) => addOrderLine(page, words, option, quantity);
   /** An order opened from the list of orders: below 1200 the press on its row (a link) goes to the page; from 1200 the number opens the quick view, whose foot leads on to the page (its title reads as the page's, so a step then waits for what only the page has). */
-  // On a phone the order's delivery section is a closed fold (Thông tin): a press on its title opens it before what it holds is read.
+  // On a phone a delivered order's delivery is a closed fold: a press on its title opens it before what it holds is read.
   const openDelivery = async () => {
     if (width < WIDTHS.tablet)
       await page.getByRole('button', { name: words.orders.sentTitle, exact: true }).click();
@@ -527,9 +527,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', yesterdays.number)),
   ).toBeVisible();
-  // On a phone the read says the moved price in its goods (the Sản phẩm tab), before the confirm; from 768 the form does.
-  if (width < WIDTHS.tablet)
-    await page.getByRole('tab', { name: words.orders.lines, exact: true }).click();
+  // On a phone the read says the moved price in its goods, in view, before the confirm; from 768 the form does.
   await expect(moved).toBeVisible();
   await at('orders-13-moved-price');
 
@@ -603,7 +601,7 @@ async function walk(page: Page, language: Language, width: number) {
   await absent(page.getByRole('button', { name: words.lists.stock.receive, exact: true }));
   await at('orders-18-product-read');
 
-  // 19. A confirmed order: its state and its request as a link (in the Thông tin tab's fold on a phone, in the card from 768), and no
+  // 19. A confirmed order: its state and its request as a link (beside its day on a phone, in the card from 768), and no
   // cancel, no send again and no pencil.
   await open(page, language, { path: '/orders', as: WAREHOUSE });
   await openOrder(waiting.order.number);
@@ -614,7 +612,6 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.locator('[data-status="confirmed"]').getByText(statusOf('confirmed'), { exact: true }),
   ).toBeVisible();
-  await openDelivery();
   await expect(numbered(page, waiting.number)).toBeVisible();
   await absent(page.getByRole('button', { name: words.orders.cancelOrder, exact: true }));
   await absent(page.getByRole('button', { name: words.orders.sendAgain, exact: true }));

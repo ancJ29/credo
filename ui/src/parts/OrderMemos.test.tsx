@@ -3,6 +3,7 @@ import { DEMO_CONFIG, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pressMenuAct } from '../../tests/orderMenu';
 import { byRoot, openApp, person, type Spied } from '../../tests/open';
 import { SLOW } from '../../tests/wait';
 import { atWidth, hideByWidthNow, type Width } from '../../tests/width';
@@ -174,10 +175,10 @@ describe('the box of an order’s memos', () => {
 
     expect(await screen.findByText(words.memos.none)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-    await user.click(screen.getByRole('tab', { name: words.history.title }));
+    await pressMenuAct(user, words.history.title);
     expect(await screen.findByText(words.history.by.orderMemoDelete, {}, SLOW)).toBeTruthy();
-
-    await user.click(screen.getByRole('tab', { name: words.memos.tab }));
+    await user.click(screen.getByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.type(await box(), 'trễ rồi');
     await user.click(save());
     await waitFor(() => expect(bins()).toHaveLength(1));
@@ -251,9 +252,15 @@ describe('an order’s memos from 768', () => {
 
 describe('a company that keeps no memos', () => {
   it.each(['phone', 'wide'] as const)('draws no tab and asks nothing, %s', async (width) => {
-    const { api } = await opened({ on: false, width });
+    const { api } = open(`/orders/${confirmed.id}?tab=memos`, width, ticked(false));
 
-    expect(await screen.findByRole('tab', { name: words.history.title })).toBeTruthy();
+    // from 768 the history is a tab beside the goods; a phone then has its one page and no tab
+    if (width === 'wide') {
+      expect(await screen.findByRole('tab', { name: words.history.title })).toBeTruthy();
+    } else {
+      await screen.findByRole('heading', { level: 3, name: words.orders.lines }, SLOW);
+      expect(screen.queryByRole('tab')).toBeNull();
+    }
     expect(screen.queryByRole('tab', { name: words.memos.tab })).toBeNull();
     expect(screen.queryByRole('textbox', { name: words.memos.write })).toBeNull();
     expect(api.addOrderMemo).not.toHaveBeenCalled();

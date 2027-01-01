@@ -40,9 +40,9 @@ const TEN: OrderLine[] = Array.from({ length: 10 }, (_, n) => ({
 const MEMO: OrderMemo = {
   id: demoId(7100),
   at: Date.parse(`${DEMO_TODAY}T09:00:00Z`),
-  by: 'Lan',
+  by: { id: null, code: null, name: 'Lan' },
   text: 'Thiếu 2 áo đen',
-} as OrderMemo;
+};
 
 /** The order `id` read as `change` leaves it. */
 const changed =
@@ -63,7 +63,7 @@ const heading = (number: string) =>
     name: words.orders.orderTitle.replace('{{number}}', number),
   });
 
-const times = (text: string) => document.body.textContent!.split(text).length - 1;
+const times = (text: string) => document.body.textContent.split(text).length - 1;
 const tabs = () => screen.queryAllByRole('tab').map((one) => one.textContent);
 const history = () => screen.queryByRole('dialog', { name: new RegExp(words.history.title) });
 
@@ -173,8 +173,7 @@ describe('an order on a phone is one page', () => {
     });
     await heading(sent.number);
     await screen.findByText('1.055 cái');
-    expect(times('đ ')).toBe(0);
-    expect(document.body.textContent).not.toMatch(/\d\u00a0?đ(?![a-zà-ỹ])/i);
+    expect(document.body.textContent).not.toMatch(/\d\sđ(?![a-zà-ỹ])/i);
     expect(screen.queryByRole('button', { name: words.payments.title })).toBeNull();
   });
 

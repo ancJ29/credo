@@ -81,11 +81,6 @@ const chooseDriver = (name: string) => pickRow(user, vi.orders.driver, named(nam
 const callLink = () => screen.findByRole('link', { name: vi.myDeliveries.call });
 /** The goods' title: drawn once the order's one page is read. */
 const goodsTitle = () => screen.findByRole('heading', { level: 3, name: vi.orders.lines });
-/** On a phone a section under the goods is a closed fold: a press on its title opens it (left alone where it is open). */
-const openFold = async (name: string) => {
-  const press = await screen.findByRole('button', { name });
-  if (press.getAttribute('aria-expanded') === 'false') await user.click(press);
-};
 const panel = () => screen.getByRole('main');
 /** The order read as the api gives it, then changed by `change`. */
 const changing = (change: (doc: OrderDoc) => OrderDoc) => (spied: Spied, original: Api) =>

@@ -1,6 +1,5 @@
 import { can, type CustomField, type Language, type OrderDoc, type Product } from '@credo/shared';
 import { Box, Stack, Text } from '@mantine/core';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Caption } from '../components/atoms/Caption';
 import { MenuRow } from '../components/atoms/MenuRow';
@@ -12,7 +11,6 @@ import { RecordLines } from '../components/organisms/RecordLines';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import { type CodesNow, useCodesNow } from '../codeNow';
 import { useCopy } from '../copies';
-import { shownDay } from '../day';
 import { useListFields } from '../listFields';
 import { piecesOf } from '../orderGoods';
 import type { PageProps } from '../page';

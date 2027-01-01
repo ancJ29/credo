@@ -1961,11 +1961,11 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(await page.findByRole('button', { name: words.lists.products.delete })).toBeDefined();
   });
 
-  it('draws a draft read: Confirm on the page, the correction in “⋯”, the tabs and the take-away', async () => {
+  it('draws a draft read: Confirm on the page, the correction in “⋯”, the goods in view and the take-away', async () => {
     const onPhone = stateOf('A draft on a phone');
     expect(onPhone.getByText(words.orders.state.draft)).toBeDefined();
     expect(onPhone.getByRole('button', { name: words.orders.confirm })).toBeDefined();
-    expect(onPhone.getByRole('tab', { name: words.orders.lines })).toBeDefined();
+    expect(onPhone.getByRole('heading', { level: 3, name: words.orders.lines })).toBeDefined();
     expect(onPhone.getByRole('button', { name: words.orders.cancelOrder })).toBeDefined();
     fireEvent.click(onPhone.getByRole('button', { name: words.person.moreActs }));
     await waitFor(() =>

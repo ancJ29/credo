@@ -233,7 +233,7 @@ describe('the order page’s tabs', () => {
     });
     expect(await screen.findByText(sent.lines[0].name, { exact: false })).toBeTruthy();
     expect(screen.queryByText(words.orders.total)).toBeNull();
-    expect(document.body.textContent).not.toMatch(/\d\u00a0?đ(?![a-zà-ỹ])/i);
+    expect(document.body.textContent).not.toMatch(/\d\sđ(?![a-zà-ỹ])/i);
   });
 
   it('on a phone draws a draft’s goods while the products’ copy is still on its way', async () => {

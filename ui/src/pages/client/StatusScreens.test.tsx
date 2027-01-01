@@ -17,6 +17,7 @@ import {
 } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { pressMenuAct } from '../../../tests/orderMenu';
 import { Link } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { holdOrders } from '../../../tests/orders';
@@ -423,7 +424,7 @@ describe('the story of an order and its delivery, on a phone', () => {
     await goTo('the order');
     await waitFor(() => expect(chips()).toEqual(['Hoàn tất']));
     expect(screen.queryByRole('group', { name: vi.orders.statusMoves })).toBeNull();
-    await user.click(await screen.findByRole('tab', { name: vi.history.title }));
+    await pressMenuAct(user, vi.history.title);
     const titles = await screen.findAllByRole('heading', {
       name: /Chuyển sang|tự động|Đã giao/,
     });

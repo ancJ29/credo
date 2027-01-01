@@ -107,7 +107,7 @@ export function OrderSample({
               status={unconfirmed ? 'draft' : 'confirmed'}
               statusWord={undefined}
               statusColour={undefined}
-              facts={`${shownDay(DAY, i18n.language as 'vi' | 'en')} · ${money(total)}`}
+              facts={`${t('orders.orderedOnRow', { day: shownDay(DAY, i18n.language as 'vi' | 'en') })} · ${money(total)}`}
               menu={null}
               back={{ href: '#', children: t('orders.back'), parent: t('nav.orders') }}
               buttons={null}

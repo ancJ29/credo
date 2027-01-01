@@ -21,6 +21,27 @@ describe('SectionCard', () => {
     expect(section?.textContent).toContain('Inside');
   });
 
+  it('draws a figure at the end of a phone’s open row, and the title as before without one', () => {
+    atWidth('phone');
+    const drawn = (figure?: string) =>
+      render(
+        <MantineProvider env="test">
+          <SectionCard record title="Goods" figure={figure}>
+            <p>Inside</p>
+          </SectionCard>
+        </MantineProvider>,
+      );
+    const title = () => screen.getByRole('heading', { name: 'Goods', level: 3 });
+    const plain = drawn();
+    // the title stands on the section itself, no row around it
+    expect(title().parentElement!.tagName).toBe('SECTION');
+    plain.unmount();
+
+    drawn('134 cái');
+    expect(title().parentElement!.textContent).toBe('Goods134 cái');
+    expect(title().parentElement!.tagName).not.toBe('SECTION');
+  });
+
   it('with no icon draws its title alone, no tile', () => {
     render(
       <MantineProvider env="test">
