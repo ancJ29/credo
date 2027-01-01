@@ -80,6 +80,7 @@ describe('a page opened by a press', () => {
     scrolled.mockClear();
 
     for (const name of ['its tab', 'its history', 'its filter']) await press(name);
+    expect(scrolled).not.toHaveBeenCalled();
     await press('saved');
     scrolled.mockClear();
     await press('back');
