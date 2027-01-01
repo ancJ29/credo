@@ -91,6 +91,16 @@ describe('a line’s picks as a table', () => {
     expect(line.parentElement!.textContent).toBe('Trắng: M\u00a01010');
   });
 
+  it('says no total as text either, where one column does not fit', () => {
+    measured.width = 50;
+    draw(<PicksTable table={tableOf(['Xanh dương đậm phối trắng'])} />, 'vi');
+    expect(screen.queryByRole('table')).toBeNull();
+    const line = screen.getByText('Đen: Xanh dương đậm phối trắng\u00a010', {
+      normalizer: (text) => text,
+    });
+    expect(line.parentElement!.textContent).not.toContain('1010');
+  });
+
   it('keeps the table on the paper up to the columns its width holds, then reads as text', () => {
     measured.width = 100;
     const eight = [...SIX, '4XL', '5XL'];

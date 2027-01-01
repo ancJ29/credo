@@ -2,9 +2,24 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
-import { HeldPhotosStates, OpenPressStates } from './DeliveryStates';
+import {
+  HeldPhotosStates,
+  LineRowsStates,
+  OpenPressStates,
+  PickLinesStates,
+  PicksTableStates,
+} from './DeliveryStates';
 
 describe('The delivery parts’ states', () => {
+  it.each(
+    [...LineRowsStates, ...PickLinesStates, ...PicksTableStates].map(
+      ({ name, node }) => [name, node] as const,
+    ),
+  )('draws “%s”', (_name, node) => {
+    const { container } = draw(node);
+    expect(container.textContent).not.toBe('');
+  });
+
   it('the press that opens the reasons opens and closes where it is pressed', async () => {
     draw(OpenPressStates[0].node);
     const press = screen.getByRole('button');

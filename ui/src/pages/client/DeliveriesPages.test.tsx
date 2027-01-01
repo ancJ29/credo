@@ -1120,6 +1120,21 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     expect(map()).toBeTruthy();
   });
 
+  it('reads a picked line on the driver’s own page as its table', async () => {
+    const mine = today.find((one) => one.state === 'waiting' && one.driver.code === 'EMP-0005')!;
+    const picks = {
+      fields: [{ key: 'size', label: { vi: 'Cỡ', en: 'Size' } }],
+      cells: [{ of: { size: 'M' }, quantity: mine.lines[0].quantity }],
+    };
+    const [line, ...rest] = mine.lines;
+    openApp(`/my-deliveries/${mine.id}`, {
+      as: 'EMP-0005',
+      override: (spied) => holdRequests(spied, [{ ...mine, lines: [{ ...line, picks }, ...rest] }]),
+    });
+    expect(await screen.findByRole('columnheader', { name: 'M' })).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: 'Size' })).toBeTruthy();
+  });
+
   it('draws no address in the quick view of a customer who holds none', async () => {
     atWidth('wide');
     openApp('/deliveries', {
