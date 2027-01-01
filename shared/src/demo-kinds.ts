@@ -2665,10 +2665,10 @@ const SPORTSWEAR_FLOW: DemoFlow = {
       note: {
         word: { vi: 'Chờ lấy hàng', en: 'To pick up' },
         act: { vi: 'Giao', en: 'Deliver' },
-        colour: 'hue-6',
+        colour: 'hue-5',
         icon: 'clock',
       },
-      order: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' }, colour: 'hue-6', icon: 'clock' },
+      order: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' }, colour: 'hue-5', icon: 'clock' },
     },
     left: {
       // the driver takes the goods first: nothing is reported before
@@ -2676,10 +2676,10 @@ const SPORTSWEAR_FLOW: DemoFlow = {
       note: {
         word: ON_ITS_WAY,
         act: { vi: 'Đã lấy hàng', en: 'Picked up' },
-        colour: 'hue-5',
+        colour: 'hue-6',
         icon: 'truck-delivery',
       },
-      order: { word: ON_ITS_WAY, colour: 'hue-5', icon: 'truck-delivery' },
+      order: { word: ON_ITS_WAY, colour: 'hue-6', icon: 'truck-delivery' },
     },
     delivered: {
       note: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },

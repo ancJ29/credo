@@ -6019,7 +6019,7 @@ export const GUIDELINE: {
       fixes: [
         'Mantine’s `MultiSelect` with no pills: its box says `all`, the one choice’s words or `many(count)`, always in the text’s colour and never as a grey placeholder (rule 36).',
         'A ✕ clears the choice while any is chosen.',
-        'It is as wide as its longest words, so none is cut (rule 33); its list is Mantine’s, a press below 1200 a press tall.',
+        'It is as wide as its longest words, so none is cut (rule 33), but in a tablet’s filter bar, where it fills its place and its value ends in “…”; its list is Mantine’s, a press below 1200 a press tall.',
       ],
       states: [
         { name: 'None chosen', line: 'The “all” words, no ✕.' },

@@ -2140,7 +2140,7 @@ export const ENTRIES: Entry[] = [
     name: 'CountSelect',
     kind: 'Fields',
     description:
-      'A filter’s select that takes several choices and never grows: Mantine’s `MultiSelect` with no pills, its box saying `all` while none is chosen, the one choice’s words for one, and `many(count)` for more ("3 trạng thái"), always in the text’s colour; a ✕ clears the choice while any is chosen. It is as wide as its longest words, so none is cut. Where it stands in a popover (`inPopover`) its list draws inside it, so a press on a choice is no press outside.',
+      'A filter’s select that takes several choices and never grows: Mantine’s `MultiSelect` with no pills, its box saying `all` while none is chosen, the one choice’s words for one, and `many(count)` for more ("3 trạng thái"), always in the text’s colour; a ✕ clears the choice while any is chosen. It is as wide as its longest words, so none is cut, but in a tablet’s filter bar, where it fills its place and its value ends in “…”. Where it stands in a popover (`inPopover`) its list draws inside it, so a press on a choice is no press outside.',
     props:
       'label: string · all: string · many: (count: number) => string · data: Choice[] · value: string[] · onChange: (value: string[]) => void · inPopover?: boolean',
     useWhen: [

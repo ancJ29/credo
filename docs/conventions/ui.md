@@ -215,7 +215,7 @@ A sheet's own length is one screen, and it scrolls inside.
   became 2 lines"; the wrapping kept on 2026-12-19 is replaced). Tabs credo names keep short names, so that four fit with room
   at "Rất lớn" ("Ảnh", not "Bằng chứng giao hàng"). Tabs a company names (its own steps, on the driver's list) are a tally: one
   row of equal columns, each count large over its name, a long name breaking inside its own column (`PageTabs` with `tally`,
-  `ui/src/components/organisms/PageTabs.tsx`), since no row of words holds names nobody at credo chose (question 1 of 1.1). In a row of words with a count, the room at a tab's sides
+  `ui/src/components/organisms/PageTabs.tsx`), since no row of words holds names nobody at credo chose (question 1 of 1.1). In every row of words, with a count or without, the room at a tab's sides
   on a phone shrinks as the text grows alone, from 8 px a side at the normal size to 3 at the largest.
 
 | Kind of screen                                      | First view, no scroll                                                                                                                                                       | Behind a fold                                                                                                                                        | Tabs                                                                                                                                      | Sheets                                                                 | Parts                                                                                                                                       |

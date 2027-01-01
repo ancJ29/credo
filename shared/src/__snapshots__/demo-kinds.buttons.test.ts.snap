@@ -254,12 +254,12 @@ order | found | Có hàng, chưa kiểm | hue-2 | Có hàng
 order | short | Thiếu hàng | warning | Thiếu hàng
 order | counted | Chờ đóng gói | hue-3 | Đã kiểm đủ
 order | prepared | Sẵn sàng giao | hue-7 | Đã đóng gói xong
-order | given | Chờ lấy hàng | hue-6 | Giao
-order | left | Đang giao | hue-5 | -
-request | waiting | Chờ lấy hàng | hue-6 | -
+order | given | Chờ lấy hàng | hue-5 | Giao
+order | left | Đang giao | hue-6 | -
+request | waiting | Chờ lấy hàng | hue-5 | -
 request | delivered | Đã giao | success | Đã giao
 request | cancelled | - | danger | -
-request | left | Đang giao | hue-5 | Đã lấy hàng"
+request | left | Đang giao | hue-6 | Đã lấy hàng"
 `;
 
 exports[`what a person of the sportswear shop is drawn > on an order and on a note at every step 1`] = `
