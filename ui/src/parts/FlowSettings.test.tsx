@@ -633,6 +633,49 @@ describe('Settings › Statuses and rules: how a step is gone by', () => {
     expect(screen.getByText(words.flow.sheet.restGoes)).toBeTruthy();
   });
 
+  it('refuses one name for an order delivered whole and one delivered in part, whichever of the two is typed', async () => {
+    const done = { word: { vi: 'Đã giao', en: 'Delivered' } };
+    const line: Line = {
+      steps: [],
+      delivered: { note: done, order: done },
+      parted: { word: { vi: 'Giao 1 phần', en: 'In part' } },
+    };
+    const { api } = openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+    const said = (name: string) => words.flow.sheet.sameName.replace('{{name}}', name);
+
+    await open('Delivered');
+    await retype(box(words.flow.sheet.parted, 'English'), 'Delivered');
+    await save();
+    expect(sheet().getByText(said('Delivered'))).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await open('Delivered');
+    await retype(box(words.flow.sheet.orderName, 'English'), 'In part');
+    await save();
+    expect(sheet().getByText(said('In part'))).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // the step's own name, which the order reads too
+    await open('Delivered');
+    await retype(box(words.flow.sheet.name, 'English'), 'In part');
+    await save();
+    expect(sheet().getByText(said('In part'))).toBeTruthy();
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // neither name typed: the step saves
+    await open('Delivered');
+    await user.type(box(words.flow.sheet.button, 'English'), 'Hand over');
+    await save();
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalled());
+  });
+
   it('saves what is ticked and typed under “How it goes”, and a part’s name no step reads already', async () => {
     const { api } = openApp(PATH, { ownStatuses: true });
     await ready();
