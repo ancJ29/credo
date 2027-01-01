@@ -456,6 +456,9 @@ describe('the driver’s page of a note whose goods come in colours', () => {
         })),
     });
 
-    expect((await screen.findAllByText(/Colour: Red/)).length).toBeGreaterThan(0);
+    // one field alone: one row named by the field, a column for each value
+    expect((await screen.findAllByRole('columnheader', { name: 'Red' })).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('rowheader', { name: 'Colour' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('cell', { name: '1' }).length).toBeGreaterThan(0);
   });
 });
