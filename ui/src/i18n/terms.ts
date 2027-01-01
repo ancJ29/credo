@@ -124,8 +124,12 @@ export const TERMS: Term[] = [
   {
     thing: 'a delivery note',
     use: 'phiếu giao',
-    variants: [/đơn giao/i],
+    variants: [/đơn giao/i, /lượt giao/i],
     kept: [
+      {
+        at: 'history.by.deliveryCancel',
+        why: 'a key of the partner’s words file, changed when it is back',
+      },
       {
         at: 'nav.myDeliveries',
         why: "the driver's menu name, in the partner's words file, changed when it is back",
