@@ -67,7 +67,7 @@ function ClientStaffSetupForm({
         ? 'unitHeld'
         : 'refused';
   const itemsRow = (
-    <MenuGroup framed={false} last={!phone}>
+    <MenuGroup framed={false} last>
       <MenuRow
         even
         to={companyAddress(client.code, STAFF_ROW.id)}
