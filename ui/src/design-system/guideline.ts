@@ -6348,18 +6348,13 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'On a page that is folds already, one field folds too.',
         },
-        {
-          prop: 'open',
-          is: 'meaning',
-          line: 'Where a record is read whole, the values stand open however many.',
-        },
         { prop: 'act', is: 'content', line: 'The press that changes the values, for who may.' },
       ],
       decides: [
         { what: 'The fold’s title on a phone.', from: [{ table: 'TYPE', key: 'rowTitle' }] },
       ],
       fixes: [
-        'Up to three fields stand open; more stand in one fold, unless the values read are asked to stand open.',
+        'Up to three fields stand open; more stand in one fold.',
         'A field with no value is left out of what is read.',
       ],
       states: [
@@ -6368,7 +6363,6 @@ export const GUIDELINE: {
         { name: 'Thirty boxes in a fold', line: 'One fold as long as a row, closed.' },
         { name: 'Three values read', line: 'Name over value, two a row from 768.' },
         { name: 'Thirty values in a fold', line: 'One fold, its grey line the number held.' },
-        { name: 'Thirty values open', line: 'Every value under the section’s name, no fold.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/parts/RecordOwn.test.tsx' },

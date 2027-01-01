@@ -35,7 +35,6 @@ import {
 import { messageHold, OrderMessageBoxes } from './OrderMessageBoxes';
 import { useOrderMessage } from './useOrderMessage';
 import { OrderStages, type Stage, StepsHead, useStages } from './OrderStages';
-import { OrderPreview } from './OrderPreview';
 import { Stack, Textarea, TextInput } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
@@ -585,7 +584,7 @@ function FormFields({
       ),
     },
   ];
-  const steps = useStages({ stages, typed: kept, saving, failed: notices?.failed === true });
+  const steps = useStages({ stages, typed: kept });
   // A new order may be saved and confirmed at once where the order page's own press on a draft is the plain confirm (a company that confirms first), by whoever may make it.
   const confirmsAlone = useConfirmsAlone(page);
   const confirmNow = !existing && confirmsAlone;
@@ -727,34 +726,11 @@ function FormFields({
     </Stack>
   );
   // The draft's status buttons are the page's row (`OrderStatusRow`), not the form's; `onDirty` tells the page when its confirm waits for a save.
-  return (
-    <>
-      {messageHold(byMessage, saving, main)}
-      {/* outside the closed form: its press stays while photos go */}
-      {staged && steps.previewOpen && (
-        <OrderPreview
-          page={page}
-          request={asked().request}
-          madeDay={madeDay}
-          customers={customers}
-          products={products}
-          fields={fields}
-          productFields={productFields}
-          squares={byMessage.squares}
-          onRetry={byMessage.again}
-          confirmNow={confirmNow}
-          saving={saving}
-          disabled={cannotSave}
-          onSave={save}
-          onClose={steps.closePreview}
-        />
-      )}
-    </>
-  );
+  return messageHold(byMessage, saving, main);
 }
 
-/** What a new order's page says inside the form on a phone, under its head, and whether its last save did not go. */
-export type Notices = { says: ReactNode; first: ReactNode; failed: boolean };
+/** What a new order's page says inside the form on a phone, under its head. */
+export type Notices = { says: ReactNode; first: ReactNode };
 
 /** The company's lists an order picks from, as the browser's copies of them, each checked at every
  * open (this page has no age line); the form is drawn when both are in. */

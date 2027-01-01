@@ -234,15 +234,7 @@ function NewOrder({
         onSave={create}
         copy={start}
         typed={typed.handle}
-        notices={
-          phone
-            ? {
-                says,
-                first: unsaved,
-                failed: record.outcome !== null && record.outcome !== 'saved',
-              }
-            : undefined
-        }
+        notices={phone ? { says, first: unsaved } : undefined}
       />
     </Stack>
   );
