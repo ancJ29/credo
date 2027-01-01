@@ -158,6 +158,22 @@ describe('a note the office marked delivered', () => {
     );
   });
 
+  it('links the name to their page on the note’s own page too, where they have one', async () => {
+    atWidth('wide');
+    openApp(`/deliveries/${delivered.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id
+            ? { ...marked(request), markedBy: { id: delivered.driver.id, name: MARKED.name } }
+            : request,
+        ),
+    });
+
+    const link = await screen.findByRole('link', { name: MARKED.name });
+    expect(link.getAttribute('href')).toBe(`/staff/${delivered.driver.id}`);
+  });
+
   it('names a marker who holds no person’s record in words, with no link', async () => {
     atWidth('phone');
     openApp(`/orders/${delivered.order.id}`, {
