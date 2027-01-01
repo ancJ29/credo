@@ -277,9 +277,10 @@ function Tone({
 /** A person’s card with its acts. */
 export const CustomerBoxStates: { name: string; node: ReactNode }[] = [
   { name: 'With its acts', node: <Customer /> },
+  { name: 'The address and the phone in one run', node: <Customer joined /> },
 ];
 
-function Customer() {
+function Customer({ joined }: { joined?: boolean }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { person, phone, address } = SAMPLES[language];
@@ -287,7 +288,8 @@ function Customer() {
     <CustomerBox
       letters="VA"
       name={person}
-      lines={[address, phone]}
+      lines={joined ? [`${address} · ${phone}`] : [address, phone]}
+      whole={joined ? phone : undefined}
       acts={
         <ActionButton meaning="other" wide icon={<IconPhone size={ICON_SIZES.button} />}>
           {t('myDeliveries.call')}

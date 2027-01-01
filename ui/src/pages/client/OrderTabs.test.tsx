@@ -1,6 +1,6 @@
 import { phoneShown } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
@@ -57,7 +57,7 @@ describe('the order page’s tabs', () => {
         );
     const open = (kept: boolean) =>
       openApp(`/orders/${unsent.id}`, { as: 'EMP-0001', language: 'vi', override: filled(kept) });
-    const card = () => within(screen.getByRole('tabpanel'));
+    const card = () => within(screen.getByRole('main'));
 
     atWidth('phone');
     // the order holds neither: the card says the ones the list has, in view with no fold
@@ -107,19 +107,19 @@ describe('the order page’s tabs', () => {
   it('opens on the first tab whatever tab the address names, and on the one it names where there is one', async () => {
     const selected = async (name: string) =>
       (await screen.findByRole('tab', { name })).getAttribute('aria-selected');
-    // a phone's first tab is the information; from 768 the facts stand over the tabs, the goods first
-    for (const [width, first] of [
-      ['phone', words.orders.tabInfo],
-      ['wide', words.orders.lines],
-    ] as const) {
-      atWidth(width);
-      const view = openApp(`/orders/${order.id}?tab=nonsense`, { as: 'EMP-0001', language: 'vi' });
-      expect(await selected(first)).toBe('true');
-      view.unmount();
-      const named = openApp(`/orders/${order.id}?tab=history`, { as: 'EMP-0001', language: 'vi' });
-      expect(await selected(words.history.title)).toBe('true');
-      named.unmount();
-    }
+    // from 768 the facts stand over the tabs, the goods first; a phone has one page and no tab
+    atWidth('wide');
+    const view = openApp(`/orders/${order.id}?tab=nonsense`, { as: 'EMP-0001', language: 'vi' });
+    expect(await selected(words.orders.lines)).toBe('true');
+    view.unmount();
+    const named = openApp(`/orders/${order.id}?tab=history`, { as: 'EMP-0001', language: 'vi' });
+    expect(await selected(words.history.title)).toBe('true');
+    named.unmount();
+
+    atWidth('phone');
+    openApp(`/orders/${order.id}?tab=nonsense`, { as: 'EMP-0001', language: 'vi' });
+    await screen.findByRole('heading', { level: 3, name: words.orders.lines });
+    expect(screen.queryByRole('tab')).toBeNull();
   });
 
   it('says the planned delivery day in the information of an order with no delivery, nothing delivered, and not done, phone and wide', async () => {
@@ -179,8 +179,10 @@ describe('the order page’s tabs', () => {
     for (const width of ['wide', 'phone'] as const) {
       atWidth(width);
       const view = openApp(`/orders/${unsent.id}`, { as: 'EMP-0001', language: 'vi' });
-      await screen.findByRole('tab', { name: words.orders.lines });
-      expect((await screen.findAllByText(words.orders.day)).length).toBeGreaterThan(0);
+      await screen.findAllByText(unsent.customer.name);
+      await waitFor(() =>
+        expect(screen.queryAllByText(words.orders.day).length > 0).toBe(width === 'wide'),
+      );
       expect(screen.queryByText(/^KH-/)).toBeNull();
       expect(screen.queryByText(words.orders.note)).toBeNull();
       expect(screen.queryByText(words.fields.noneChosen)).toBeNull();
@@ -192,7 +194,7 @@ describe('the order page’s tabs', () => {
     }
   });
 
-  it('says a written note in its own section, the payments and the note closed folds on a phone and open from 768', async () => {
+  it('says a written note in its own section, the payments a closed fold on a phone and open from 768', async () => {
     const NOTE = 'Giao trước 9 giờ';
     const noted = planned((one) => ({ ...one, note: NOTE }));
     atWidth('phone');
@@ -201,11 +203,11 @@ describe('the order page’s tabs', () => {
       language: 'vi',
       override: noted,
     });
-    for (const title of [words.payments.title, words.orders.note]) {
-      // the fold, not the payments' press of the same start
-      const press = await screen.findByRole('button', { name: title });
-      expect(press.getAttribute('aria-expanded')).toBe('false');
-    }
+    // the payments are a closed fold; the note stands in view
+    const press = await screen.findByRole('button', { name: words.payments.title });
+    expect(press.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('heading', { level: 3, name: words.orders.note })).toBeTruthy();
+    expect(screen.getByText(NOTE)).toBeTruthy();
     // the days are in view, the planned one among them
     expect(screen.getByText(words.orders.deliverOn).parentElement!.textContent).toContain(
       shownDay(PLANNED, 'vi'),
@@ -229,10 +231,9 @@ describe('the order page’s tabs', () => {
           user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
         }),
     });
-    const total = await screen.findByText(words.orders.total);
-    const rows = [...total.closest('div')!.parentElement!.children] as HTMLElement[];
-    expect(within(rows[0]).getByText(sent.lines[0].name, { exact: false })).toBeTruthy();
-    expect(rows.at(-1)!.textContent).toContain(words.orders.total);
+    expect(await screen.findByText(sent.lines[0].name, { exact: false })).toBeTruthy();
+    expect(screen.queryByText(words.orders.total)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\d\u00a0?đ(?![a-zà-ỹ])/i);
   });
 
   it('on a phone draws a draft’s goods while the products’ copy is still on its way', async () => {

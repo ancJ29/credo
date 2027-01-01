@@ -1621,6 +1621,7 @@ function draftStates() {
 function orderStates() {
   return [
     { name: 'An order on a phone', node: <OrderSample />, phone: true as const },
+    { name: 'An order with memos on a phone', node: <OrderSample memos />, phone: true as const },
     { name: 'Confirming on a phone', node: <OrderSample confirming />, phone: true as const },
   ];
 }

@@ -5,6 +5,11 @@
   gap: var(--mantine-spacing-md);
 }
 
+/* A sentence that takes the pair's whole width: a cancelled delivery note's. */
+.across {
+  grid-column: 1 / -1;
+}
+
 @media (--phone) {
   .days {
     padding-bottom: var(--mantine-spacing-md);

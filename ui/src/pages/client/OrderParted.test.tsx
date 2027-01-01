@@ -96,13 +96,12 @@ function story(width: 'phone' | 'wide' = 'phone', ownStatuses?: 'prepared') {
   return { api, give, deliver, reread, lastGive };
 }
 
-/** On a phone a section of the information tab is a closed fold: a press on its title opens it (left alone where it is open). */
+/** On a phone a section under the goods is a closed fold: a press on its title opens it (left alone where it is open). */
 const openFold = async (name: string) => {
   const press = await screen.findByRole('button', { name });
   if (press.getAttribute('aria-expanded') === 'false') await user.click(press);
 };
 /** The order's tabs: the information holds the delivery request, the products the lines. */
-const openTab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
 
 // a test presses faster than a hand: a foot's second tap is held off
 beforeEach(unhurried);
@@ -121,11 +120,9 @@ describe('an order given in parts, on a phone', () => {
 
     // delivered, the order is still open: what was delivered is said on its line, and what is left is given again
     await reread();
-    await openTab(vi.orders.lines);
     expect(await screen.findAllByText(`Đã giao 1/${line.quantity} ${unit}`)).not.toHaveLength(0);
     expect(screen.queryByRole('button', { name: vi.orders.sendAgain })).toBeNull();
     // between the parts the order lists the delivered part, a link to its delivery, and says the rest is not given: never that no request was made
-    await openTab(vi.orders.tabInfo);
     await openFold(vi.orders.sentTitle);
     expect(
       (
@@ -147,7 +144,6 @@ describe('an order given in parts, on a phone', () => {
       expect(document.querySelector('[data-status]')?.textContent).toBe(vi.orders.state.fulfilled),
     );
     expect(screen.queryByRole('button', { name: vi.orders.giveRest })).toBeNull();
-    await openTab(vi.orders.tabInfo);
     await openFold(vi.orders.sentTitle);
     // both parts are listed, the rest says nothing more
     for (const part of [first.request, rest.request])
@@ -179,7 +175,6 @@ describe('an order given in parts, on a phone', () => {
       expect(document.querySelector('[data-status]')?.textContent).toBe(vi.orders.state.fulfilled),
     );
     // the delivered part stays reachable, and the order says the rest was cancelled, never that no request was made
-    await openTab(vi.orders.tabInfo);
     await openFold(vi.orders.sentTitle);
     expect((await screen.findAllByText(vi.orders.restCancelled)).length).toBeGreaterThan(0);
     // nothing is left to cancel

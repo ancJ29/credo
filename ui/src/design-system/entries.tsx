@@ -667,10 +667,13 @@ function SectionCardSample({
   fold,
   bare,
   asWritten,
+  figure,
 }: {
   record?: boolean;
   plain?: boolean;
   asWritten?: boolean;
+  /** A figure at the title's end. */
+  figure?: string;
   /** Folded as a record's register row, the grey line under the title being the shop's name. */
   fold?: true;
   bare?: boolean;
@@ -684,6 +687,7 @@ function SectionCardSample({
       fold={fold}
       line={fold ? words.shop : undefined}
       bare={bare}
+      figure={figure}
       icon={asWritten ? undefined : <IconBuilding size={ICON_SIZES.inline} />}
       title={asWritten ? words.shop : t('person.basic')}
       asWritten={asWritten}
@@ -3072,8 +3076,8 @@ export const ENTRIES: Entry[] = [
     name: 'CustomerBox',
     kind: 'Marks',
     description:
-      "A person's card on a sunken ground: their round letters, their name, under it each line in plain text, then their acts. Its words wrap, never cut.",
-    props: 'letters: string · name: ReactNode · lines: string[] · acts: ReactNode',
+      "A person's card on a sunken ground: their round letters, their name, under it each line in plain text, then their acts. Its words wrap, never cut; `whole`, a run of a line (a phone number), is never broken across two lines.",
+    props: 'letters: string · name: ReactNode · lines: string[] · whole?: string · acts: ReactNode',
     useWhen: ['A delivery shows its customer: their name, where and how to reach them.'],
     dontUseWhen: [
       'A person beside their name in a list: that is PersonAvatar’s.',
@@ -3275,9 +3279,9 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      "A bordered block: a section title over what it holds. No edit mode. Given `asWritten`, the title is a record’s own name (data): the card draws it as written, in `TYPE.rowTitle`, never in capitals, and with no icon. Given `record`, the section is one of a record’s page: on a phone it is the register's open row, its title in `TYPE.rowTitle` (sentence case, still a level-3 heading) over what it holds with a thin line under it edge to edge (`unlined` draws none, where what it holds ends in a line of its own), no fold, no small capitals, tile or padding box; from 768 it is the card. Given `plain`, it is drawn plain at every width, its title in small grey capitals over what it holds (given `asWritten` too, in `TYPE.rowTitle` and with the form’s own gap: a section among a form’s boxes), for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `fold`, on a phone the section is a record's register row (`record` too): its title row is a press of 44 px that opens and closes what it holds, the rows one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`); `bare` draws it with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Its fold is what `RecordSections` sets once: open while the record is edited (unless `RecordSections` folds the edit, then it is closed until pressed, and a section whose box is refused, `failed`, opens and stays as chosen), open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept. Given `call` (the words and the `tel:` address of the number the line says), the folded row draws a call glyph after its number (`Fold`); the line is drawn only while the row is folded.",
+      "A bordered block: a section title over what it holds. No edit mode. Given `asWritten`, the title is a record’s own name (data): the card draws it as written, in `TYPE.rowTitle`, never in capitals, and with no icon. Given `record`, the section is one of a record’s page: on a phone it is the register's open row, its title in `TYPE.rowTitle` (sentence case, still a level-3 heading) over what it holds with a thin line under it edge to edge (`unlined` draws none, where what it holds ends in a line of its own; `figure` stands at the title’s end, a sum of pieces), no fold, no small capitals, tile or padding box; from 768 it is the card. Given `plain`, it is drawn plain at every width, its title in small grey capitals over what it holds (given `asWritten` too, in `TYPE.rowTitle` and with the form’s own gap: a section among a form’s boxes), for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `fold`, on a phone the section is a record's register row (`record` too): its title row is a press of 44 px that opens and closes what it holds, the rows one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`); `bare` draws it with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Its fold is what `RecordSections` sets once: open while the record is edited (unless `RecordSections` folds the edit, then it is closed until pressed, and a section whose box is refused, `failed`, opens and stays as chosen), open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept. Given `call` (the words and the `tel:` address of the number the line says), the folded row draws a call glyph after its number (`Fold`); the line is drawn only while the row is folded.",
     props:
-      'icon?: ReactNode · title: string · asWritten?: boolean · children: ReactNode · record?: boolean · plain?: boolean · bare?: boolean · fold?: string | true · line?: string · lineTwo?: boolean · call?: Call · failed?: boolean · unlined?: boolean',
+      'icon?: ReactNode · title: string · asWritten?: boolean · children: ReactNode · record?: boolean · plain?: boolean · bare?: boolean · fold?: string | true · line?: string · lineTwo?: boolean · call?: Call · failed?: boolean · unlined?: boolean · figure?: string',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -3292,6 +3296,11 @@ export const ENTRIES: Entry[] = [
       {
         name: 'A record’s, on a phone',
         node: <SectionCardSample record />,
+        phone: true as const,
+      },
+      {
+        name: 'A record’s, a figure at its title’s end, on a phone',
+        node: <SectionCardSample record figure="134" />,
         phone: true as const,
       },
       {

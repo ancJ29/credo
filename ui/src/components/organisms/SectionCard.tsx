@@ -1,4 +1,4 @@
-import { Paper, Stack, Title } from '@mantine/core';
+import { Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { createContext, type ReactNode, useContext } from 'react';
 import { ICON_SIZES, PHONE_EITHER_WAY_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
@@ -34,6 +34,7 @@ export function SectionCard({
   call,
   failed,
   unlined,
+  figure,
 }: {
   icon?: ReactNode;
   title: string;
@@ -48,6 +49,7 @@ export function SectionCard({
   call?: Call;
   failed?: boolean;
   unlined?: boolean;
+  figure?: string | undefined;
 }) {
   const phone = useMatches(null, PHONE_EITHER_WAY_QUERY);
   const sections = useContext(RecordSectionsContext);
@@ -106,9 +108,18 @@ export function SectionCard({
         py="md"
         style={unlined ? undefined : { borderBottom: '1px solid var(--credo-border)' }}
       >
-        <Title order={3} {...TYPE.rowTitle}>
-          {title}
-        </Title>
+        {figure === undefined ? (
+          <Title order={3} {...TYPE.rowTitle}>
+            {title}
+          </Title>
+        ) : (
+          <Group justify="space-between" align="baseline" gap="xs">
+            <Title order={3} {...TYPE.rowTitle}>
+              {title}
+            </Title>
+            <Text {...TYPE.bodyStrong}>{figure}</Text>
+          </Group>
+        )}
         {children}
       </Stack>
     );

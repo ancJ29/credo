@@ -146,14 +146,19 @@ export function CustomerCard({
   page,
   customer,
   acts,
+  joined = false,
 }: {
   page: PageProps;
   customer: OrderCustomer;
   acts: ReactNode;
+  /** The address and the phone in one run: an order's page on a phone, where the destination is not the subject. */
+  joined?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
+  const number = phone === '' ? '' : phoneShown(phone);
+  const parts = [address, number].filter((part) => part !== '');
   return (
     <CustomerBox
       letters={initialsOf(customer.name)}
@@ -163,7 +168,8 @@ export function CustomerCard({
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </Group>
       }
-      lines={[address, phone === '' ? '' : phoneShown(phone)].filter((part) => part !== '')}
+      lines={joined && parts.length > 0 ? [parts.join(' · ')] : parts}
+      whole={joined ? number : undefined}
       acts={acts}
     />
   );

@@ -127,7 +127,7 @@ describe('an order with no price on its page', () => {
       level: 2,
       name: words.orders.orderTitle.replace('{{number}}', confirmed.number),
     });
-    await user.click(screen.getByRole('tab', { name: words.orders.lines }));
+    await screen.findByRole('heading', { level: 3, name: words.orders.lines });
     await waitFor(() => expect(screen.queryByText(words.orders.total)).toBeNull());
     expect(screen.queryByText(/\d\.\d{3}\.\d{3}/)).toBeNull();
   });

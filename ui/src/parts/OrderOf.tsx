@@ -11,7 +11,7 @@ import {
 import { useOrderOf } from './useOrderOf';
 import { useTranslation } from 'react-i18next';
 import { Box, Text } from '@mantine/core';
-import { IconCopy, IconMessages, IconPencil } from '@tabler/icons-react';
+import { IconCopy, IconHistory, IconMessages, IconPencil } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
@@ -50,6 +50,7 @@ import { PageShell } from './PageShell';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import { OrderView } from './OrderView';
+import { OrderHistoryOver } from './OrderOnPhone';
 import { OrderMemos } from './OrderMemos';
 import { OrderMarks } from './OrderSays';
 
@@ -117,6 +118,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     i18n,
     tab,
     onTab,
+    historyOver,
+    openHistory,
+    closeHistory,
     record,
     before,
     drafting,
@@ -273,13 +277,19 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         ]
       : [];
   const menuActs = [...editActs, ...correctActs, ...urgentActs, ...orderActs];
-  /** A phone's "⋯": the foot's other presses stand after the edit and the correction. */
+  const historyAct = {
+    label: t('history.title'),
+    icon: <IconHistory size={ICON_SIZES.button} />,
+    onClick: openHistory,
+  };
+  /** A phone's "⋯": the foot's other presses stand after the edit and the correction, the history last. */
   const phoneMenu = (rest: MenuAct[]) => [
     ...editActs,
     ...correctActs,
     ...rest,
     ...urgentActs,
     ...orderActs,
+    historyAct,
   ];
 
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
@@ -385,7 +395,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 facts={
                   phone
                     ? [
-                        shownDay(orderDayOf(order.record), i18n.language as Language),
+                        t('orders.orderedOnRow', {
+                          day: shownDay(orderDayOf(order.record), i18n.language as Language),
+                        }),
                         ...(seesPrices(page.user) && order.record.total !== undefined
                           ? [money(order.record.total)]
                           : []),
@@ -561,6 +573,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           {phone && !correcting && cancelRow}
           <AddingPerson page={page} choice={choice} />
         </PageShell>
+        {historyOver && !correcting && !keptForm && (
+          <OrderHistoryOver page={page} doc={order} onClose={closeHistory} />
+        )}
       </Box>
     );
   }

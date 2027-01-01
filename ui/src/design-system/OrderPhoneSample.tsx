@@ -32,8 +32,16 @@ const PAGE = {
   onForbidden: NOTHING,
 } as unknown as PageProps;
 
-/** An order as the office's page draws it on a phone (`OrderPage`), from its parts: the head (the number, the badge, the customer, "⋯" and the status buttons), the order's tabs (`OrderView`) and the take-away last. `draft` is one still to be confirmed; `confirming` asks the confirm's driver and day in its dialog. */
-export function OrderSample({ confirming, draft }: { confirming?: boolean; draft?: boolean }) {
+/** An order as the office's page draws it on a phone (`OrderPage`), from its parts: the head (the number, the badge, the customer, "⋯" and the status buttons), the order's one page (`OrderView`) and the take-away last. `draft` is one still to be confirmed; `memos` is a company that keeps memos, with the tab "Nội bộ"; `confirming` asks the confirm's driver and day in its dialog. */
+export function OrderSample({
+  confirming,
+  draft,
+  memos,
+}: {
+  confirming?: boolean;
+  draft?: boolean;
+  memos?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const language = useLanguage();
   const words = SAMPLES[language];
@@ -130,7 +138,7 @@ export function OrderSample({ confirming, draft }: { confirming?: boolean; draft
           <OrderView
             doc={doc}
             mayOpenRequest
-            viewer={PAGE}
+            viewer={memos ? { ...PAGE, memos: true } : PAGE}
             sayMoved={draft === true}
             tab={tab}
             onTab={setTab}

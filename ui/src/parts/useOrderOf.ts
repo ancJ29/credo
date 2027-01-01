@@ -10,7 +10,7 @@ import { letPhotosGo, sendOrderPhotos } from '../orderPhotos';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useSendChoice } from './OrderSend';
 import { type Asking, type Done, useSteps } from './OrderSteps';
 import { putDoc, putOrder } from '../copies';
@@ -55,7 +55,34 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const { i18n } = useTranslation();
   // The open tab is in the address (`?tab=`), so a phone's way back returns to it.
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') ?? 'info';
+  const asked = params.get('tab') ?? 'info';
+  const routed = useLocation().state as { edit?: unknown; under?: unknown } | null;
+  // On a phone the history is a screen over the page, an entry of its own in the browser's history, which holds the tab
+  // under it; an address kept from the old tab holds none, and the page's first tab is under it.
+  const over = phone && asked === 'history';
+  const under = typeof routed?.under === 'string' ? routed.under : undefined;
+  const tab = over ? (under ?? 'info') : asked;
+  const navigate = useNavigate();
+  const openHistory = () =>
+    setParams(
+      (was) => {
+        const kept = new URLSearchParams(was);
+        kept.set('tab', 'history');
+        return kept;
+      },
+      { state: { under: tab } },
+    );
+  const closeHistory = () => {
+    if (under !== undefined) return void navigate(-1);
+    setParams(
+      (was) => {
+        const kept = new URLSearchParams(was);
+        kept.delete('tab');
+        return kept;
+      },
+      { replace: true },
+    );
+  };
   const onTab = (next: string) =>
     setParams(
       (was) => {
@@ -66,7 +93,6 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
       { replace: true },
     );
   // A draft opens editing where the address's state says so (the quick view's "Sửa đơn"); from 768 its form is open anyway.
-  const routed = useLocation().state as { edit?: unknown } | null;
   const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
   useRereadOnRefused(record.detail);
   // An add pressed again that met its earlier press opened this page: said until the order is saved here.
@@ -197,6 +223,9 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     i18n,
     tab,
     onTab,
+    historyOver: over,
+    openHistory,
+    closeHistory,
     record,
     before,
     drafting,

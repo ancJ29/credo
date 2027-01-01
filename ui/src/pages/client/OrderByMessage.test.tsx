@@ -159,7 +159,9 @@ const next = () =>
   screen.getByRole('button', {
     name: new RegExp(`^(${words.orders.stepNext}|${words.orders.saveDraft})$`),
   });
+/** The goods of a phone's one page, waited for by their title. */
 const tab = async (name: string) => user.click(await screen.findByRole('tab', { name }, SLOW));
+const goodsRead = () => screen.findByRole('heading', { level: 3, name: words.orders.lines }, SLOW);
 
 /** The clipboard as a browser gives it on a secure page. */
 function clipboard(read: () => Promise<unknown>) {
@@ -258,7 +260,7 @@ describe('a company that takes orders with no products', () => {
   it('a draft reads as what was sent, and its copy takes the words, saved with no product', async () => {
     atWidth('phone');
     const api = await held(`/orders/${ID}`);
-    await tab(words.orders.lines);
+    await goodsRead();
     expect(await screen.findByText(/10 áo đen/)).toBeTruthy();
     expect(screen.getByText(words.orders.noProducts)).toBeTruthy();
     const create = vi.spyOn(api, 'createOrder');
@@ -288,7 +290,7 @@ describe('a company that takes orders with no products', () => {
   ])('an order %s offers no copy', async (_what, how) => {
     atWidth('phone');
     await held(`/orders/${ID}`, how);
-    await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
+    await goodsRead();
     expect(await menuAct(user, words.orders.copy)).toBeNull();
   });
 
@@ -476,7 +478,7 @@ describe('a company that takes orders with no products', () => {
   ] as const)('%s', async (_name, width, line) => {
     atWidth(width);
     await held(`/orders/${ID}`, { lined: true, confirm: true });
-    if (width === 'phone') await tab(words.orders.lines);
+    if (width === 'phone') await goodsRead();
     const fold = await screen.findByRole('button', { name: words.orders.message }, SLOW);
 
     expect(fold.closest<HTMLElement>('[data-fold-item]')!.style.borderTop.slice(0, 3)).toBe(line);
@@ -534,7 +536,7 @@ describe('the photos of what a customer sent', () => {
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce(), SLOW);
     expect(drawn.api.orderPhotoSent).toHaveBeenCalledTimes(2);
     expect(drawn.api.createOrder.mock.calls[0][0].message?.photos).toHaveLength(2);
-    await tab(words.orders.lines);
+    await goodsRead();
     await waitFor(() => expect(squares()).toHaveLength(2), SLOW);
     // sent: the device keeps none
     expect([...kv.held.keys()].filter((key) => key.startsWith('held-order'))).toEqual([]);
@@ -548,7 +550,7 @@ describe('the photos of what a customer sent', () => {
       await screen.findByText(new RegExp(words.orders.photosNotArrived), undefined, SLOW),
     ).toBeTruthy();
     expect(drawn.api.confirmOrder).not.toHaveBeenCalled();
-    await tab(words.orders.lines);
+    await goodsRead();
     expect(await screen.findByText(counted(words.orders.photosUnsent, 2), undefined, SLOW));
     await user.click(screen.getByRole('button', { name: words.orders.photosSendAgain }));
     await waitFor(() => expect(drawn.api.orderPhotoSent).toHaveBeenCalledTimes(2), SLOW);
@@ -662,7 +664,7 @@ describe('the photos where they are read', () => {
     atWidth('phone');
     const api = await held(`/orders/${ID}`, { pictured: true });
     vi.spyOn(api, 'getOrderPhotos').mockRejectedValueOnce(new ApiError(503));
-    await tab(words.orders.lines);
+    await goodsRead();
     expect(await screen.findByText(words.orders.proofMissing, undefined, SLOW)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.common.retry }));
     await waitFor(() => expect(squares()).toHaveLength(1), SLOW);

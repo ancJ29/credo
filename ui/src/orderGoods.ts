@@ -7,7 +7,7 @@ import { numberOf } from './number';
 const NAMED = 2;
 
 /** The pieces of the lines a unit, in the order the units first come: "150 cái, 20 đôi". */
-function piecesOf(lines: readonly OrderLine[], language: Language) {
+export function piecesOf(lines: readonly OrderLine[], language: Language) {
   const sums = new Map<string, number>();
   for (const { unit, quantity } of lines) sums.set(unit, (sums.get(unit) ?? 0) + quantity);
   return [...sums].map(([unit, sum]) => `${numberOf(sum, language)} ${unit}`).join(', ');

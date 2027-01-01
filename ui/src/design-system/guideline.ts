@@ -1232,6 +1232,11 @@ export const GUIDELINE: {
         },
         { prop: 'children', is: 'content', line: 'What the section holds.' },
         {
+          prop: 'figure',
+          is: 'content',
+          line: 'A figure at the end of the title of a record’s open row on a phone (a sum of pieces).',
+        },
+        {
           prop: 'record',
           is: 'meaning',
           line: 'Whether it is a section of one record’s page: on a phone it is then the register’s open row, its title in sentence case with a thin line under it.',
@@ -5316,6 +5321,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The lines under the name, in plain text: where and how to reach them.',
         },
+        {
+          prop: 'whole',
+          is: 'content',
+          line: 'The run of a line that is never broken across two lines: a phone number.',
+        },
         { prop: 'acts', is: 'content', line: 'The acts under the words.' },
       ],
       decides: [
@@ -5329,6 +5339,10 @@ export const GUIDELINE: {
       ],
       states: [
         { name: 'With its acts', line: 'The name and each line wrap, the acts under them.' },
+        {
+          name: 'The address and the phone in one run',
+          line: 'One run that wraps, the number whole.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/CustomerBox.test.tsx' },
