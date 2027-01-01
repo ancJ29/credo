@@ -119,6 +119,9 @@ describe('the mark of a photo still on the device', () => {
 
     drawn.rerender(view(waiting));
     expect(mark()).toBeNull();
+    // the device holds none for this one
+    await act(() => Promise.resolve(answers[2]([])));
+    expect(mark()).toBeNull();
   });
 });
 
