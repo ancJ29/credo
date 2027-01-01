@@ -66,11 +66,18 @@ export function DeliverySheet({
   // Seen by the note's own driver alone, and marked as on their page.
   const changed = useOpenedNote(own ? page : undefined, request);
   const { customer, deliveredAt } = request;
-  // The driver's row says where a photo is still on this device: the view says the same.
-  const [unsent, setUnsent] = useState(false);
+  // The driver's row says where a photo is still on this device: the view says the same, once the device has answered
+  // for this note, and lets go of an answer for a note no longer shown.
+  const [unsent, setUnsent] = useState<string>();
   const held = own ? page?.held : undefined;
   useEffect(() => {
-    void held?.deliveries().then((ids) => setUnsent(ids.includes(request.id)));
+    let live = true;
+    void held?.deliveries().then((ids) => {
+      if (live) setUnsent(ids.includes(request.id) ? request.id : undefined);
+    });
+    return () => {
+      live = false;
+    };
   }, [held, request.id]);
   /** A field's value: the words, or with a page to go to their link, which closes the view. */
   const linked = (name: string, to: string | undefined) =>
@@ -84,7 +91,7 @@ export function DeliverySheet({
       tags={
         <>
           <StatusBadge status={request.state} word={word} stepColour={colour} stepIcon={icon} />
-          {unsent && <NoteMark kind="unsent" />}
+          {unsent === request.id && <NoteMark kind="unsent" />}
           {page && isLate(request, page.today()) && <NoteMark kind="late" />}
           {isUrgent(request) && <NoteMark kind="urgent" />}
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}

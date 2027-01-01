@@ -1,15 +1,18 @@
-import type { OrderCustomer } from '@credo/shared';
+import type { DeliveryRequest, OrderCustomer } from '@credo/shared';
 import { addDays, customerIdOf, MADE_DAYS } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
 import { changeCodes } from '../../../tests/codes';
 import { openApp, person } from '../../../tests/open';
+import { draw } from '../../../tests/render';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { dayOf, minuteOf } from '../../day';
 import { DICTIONARIES } from '../../i18n';
+import type { PageProps } from '../../page';
+import { DeliverySheet } from '../../parts/DeliverySheet';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -47,6 +50,38 @@ const listing = (...requests: typeof todays) => ({
 });
 
 beforeEach(hideByWidthNow);
+
+describe('the mark of a photo still on the device', () => {
+  it('is drawn only once the device has answered for the note shown, and an answer for another note, come late, is let go', async () => {
+    const answers: ((ids: string[]) => void)[] = [];
+    const page = {
+      today: () => DEMO_TODAY,
+      held: { deliveries: () => new Promise<string[]>((answer) => answers.push(answer)) },
+    } as unknown as PageProps;
+    const view = (request: DeliveryRequest) => (
+      <DeliverySheet
+        own
+        page={page}
+        request={request}
+        codes={(_kind, kept) => kept.code}
+        fields={{ order: [], note: [] }}
+        onClose={() => {}}
+        onOpen={() => {}}
+      />
+    );
+    const mark = () => screen.queryByText(words.myDeliveries.notSentMark);
+    const drawn = draw(view(waiting), 'vi');
+    drawn.rerender(view(delivered));
+    await act(async () => answers[1]!([delivered.id]));
+    expect(mark()).toBeTruthy();
+
+    await act(async () => answers[0]!([]));
+    expect(mark()).toBeTruthy();
+
+    drawn.rerender(view(waiting));
+    expect(mark()).toBeNull();
+  });
+});
 
 describe('the deliveries’ quick view, from the day’s list', () => {
   it('opens on a plain press on a number with what the list holds and no call of its own, the money to collect said once, as “Tiền cần thu”', async () => {
