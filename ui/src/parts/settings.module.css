@@ -263,3 +263,8 @@
   gap: var(--mantine-spacing-md);
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* A menu row that stands alone among a phone's folds: one line under it and none over it. */
+.rowAlone > div {
+  border-top: 0;
+}
