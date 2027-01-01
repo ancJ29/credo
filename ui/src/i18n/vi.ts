@@ -1885,6 +1885,7 @@ export const vi: Dictionary = {
     undoDrop: 'Hoàn tác',
     pickTotal: 'Tổng',
     saveSum: 'Lưu · {{sum}}',
+    addNote: 'Thêm ghi chú',
     pickTooMany: 'Tối đa 100 ô có số lượng.',
     pickOnly: 'Chỉ còn {{n}}',
     pickLeft: 'Còn lại: {{cells}}',

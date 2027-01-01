@@ -37,9 +37,10 @@ import { useOrderMessage } from './useOrderMessage';
 import { OrderStages, type Stage, StepsHead, useStages } from './OrderStages';
 import { Stack, Textarea, TextInput } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
-import { IconListDetails, IconPackage } from '@tabler/icons-react';
+import { IconListDetails, IconPackage, IconPlus } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { flushSync } from 'react-dom';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -164,6 +165,9 @@ function FormFields({
   const [lines, setLines] = useState<Lines>(start.lines);
   const { note, setNote, copy: keptCopy } = useCopiedNote(start, { walkInOn, customerId, buyer });
   const byMessage = useOrderMessage(page, doc, start);
+  /** A new order's note box on a phone, a line until it is asked for; it stays once open, emptied or not. */
+  const [noteOpen, setNoteOpen] = useState(note !== '');
+  const noteInput = useRef<HTMLTextAreaElement>(null);
   const [productId, setProductId] = useState(start.productId);
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
   const [quantityText, setQuantityText] = useState(start.quantityText);
@@ -507,14 +511,23 @@ function FormFields({
   const staged = phone && !existing;
   const noteBox = (
     <Textarea
+      ref={noteInput}
       {...(staged
         ? { label: t('orders.note'), autosize: true, minRows: 2 }
         : { 'aria-label': t('orders.note'), rows: 3 })}
       maxLength={NOTE_MAX}
       value={note}
-      onChange={(event) => setNote(event.currentTarget.value)}
+      onChange={(event) => {
+        setNoteOpen(true);
+        setNote(event.currentTarget.value);
+      }}
     />
   );
+  // Drawn and focused inside the press, so that a phone opens its keyboard.
+  const addNote = () => {
+    flushSync(() => setNoteOpen(true));
+    noteInput.current!.focus();
+  };
 
   // A draft's two sections are the register's rows on a phone; a new order's, which has no register, are plain open rows.
   const sections = (
@@ -578,7 +591,18 @@ function FormFields({
       body: (
         <>
           {goodsPart}
-          {noteBox}
+          {noteOpen || note !== '' ? (
+            noteBox
+          ) : (
+            <ActionButton
+              meaning="quiet"
+              wide
+              icon={<IconPlus size={ICON_SIZES.button} />}
+              onClick={addNote}
+            >
+              {t('orders.addNote')}
+            </ActionButton>
+          )}
           <RecordOwn own={own} />
         </>
       ),

@@ -1898,6 +1898,7 @@ export const en = {
     undoDrop: 'Undo',
     pickTotal: 'Total',
     saveSum: 'Save · {{sum}}',
+    addNote: 'Add a note',
     pickTooMany: 'Up to 100 boxes with a quantity.',
     pickOnly: 'Only {{n}} left',
     pickLeft: 'Left: {{cells}}',
