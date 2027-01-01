@@ -121,7 +121,9 @@ describe('a customer’s own orders, by their link', () => {
     }
     await user.click(screen.getByRole('button', { name: words.part }));
     expect(screen.getByText(said(words.came, { came: 20, all: 50 }))).toBeTruthy();
-    expect(screen.getByText('Cỡ: M 50')).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: 'Cỡ', hidden: true })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'M', hidden: true })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '50', hidden: true })).toBeTruthy();
     expect(screen.getByText(said(words.carrier, { carrier: 'Viettel Post' }))).toBeTruthy();
     expect(screen.getByText(said(words.code, { code: 'VT123' }))).toBeTruthy();
     await user.click(screen.getByRole('button', { name: said(words.delivered, { day: '29/12' }) }));
