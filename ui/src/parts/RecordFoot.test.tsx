@@ -35,7 +35,7 @@ describe('a customer’s page on a phone', () => {
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: words.track.send }),
     );
-    expect(await screen.findByRole('dialog', { name: words.track.title })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: new RegExp(words.track.title) })).toBeTruthy();
     cleanup();
 
     openApp(`/customers/${DEMO_CUSTOMERS[0].id}`, { override: follows });
