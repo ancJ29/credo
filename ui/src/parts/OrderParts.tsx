@@ -207,8 +207,13 @@ export function LinesTable({
   );
 }
 
-/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). `unasked` leaves the question to a reader's voice, where the press above has said it; `spoken` lets the words be said on a phone. */
-export function useReason(reasons: readonly string[] | undefined, unasked = false, spoken = false) {
+/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). `unasked` leaves the question to a reader's voice, where the press above has said it; `spoken` lets the words be said on a phone; `asks` is the question where it is not a cancel's. */
+export function useReason(
+  reasons: readonly string[] | undefined,
+  unasked = false,
+  spoken = false,
+  asks?: string,
+) {
   const [chosen, setChosen] = useState('');
   const [typed, setTyped] = useState('');
   const reason = chosen === '' ? '' : chosen === OTHER ? typed.trim() : chosen;
@@ -219,6 +224,7 @@ export function useReason(reasons: readonly string[] | undefined, unasked = fals
       typed={typed}
       unasked={unasked}
       spoken={spoken}
+      asks={asks}
       onChosen={setChosen}
       onTyped={setTyped}
     />
@@ -241,6 +247,7 @@ function ReasonChoice({
   typed,
   unasked,
   spoken,
+  asks,
   onChosen,
   onTyped,
 }: {
@@ -249,14 +256,16 @@ function ReasonChoice({
   typed: string;
   unasked: boolean;
   spoken: boolean;
+  asks: string | undefined;
   onChosen: (value: string) => void;
   onTyped: (words: string) => void;
 }) {
   const { t } = useTranslation();
+  const question = asks ?? t('orders.cancelWhy');
   return (
     <Stack gap="xs">
       <Radio.Group
-        {...(unasked ? { 'aria-label': t('orders.cancelWhy') } : { label: t('orders.cancelWhy') })}
+        {...(unasked ? { 'aria-label': question } : { label: question })}
         value={chosen}
         onChange={onChosen}
       >

@@ -936,7 +936,7 @@ describe('Gallery', () => {
       const onPhone = phoneFrame('On a phone');
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.signIn }));
       expect(onPhone.getByRole('button', { name: en.person.emailChange })).toBeDefined();
-      expect(onPhone.getByText(en.person.passkeysTitle)).toBeDefined();
+      expect(onPhone.getByText(en.person.passkeysCount)).toBeDefined();
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.permissions }));
       await user.click(onPhone.getByRole('button', { name: en.permissions.area.staff }));
       expect(

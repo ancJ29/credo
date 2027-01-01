@@ -64,20 +64,6 @@ export function ActList({ acts }: { acts: ActLine[] }) {
             {act.at}
           </Text>
         );
-        // A phone's second line: who (or what) and when, wrapping only where a name is long.
-        const whoWhen = act.object ? (
-          <Group gap="xs" align="center">
-            <Group gap="xs" wrap="nowrap">
-              {act.object}
-              <Text {...TYPE.caption} aria-hidden>
-                ·
-              </Text>
-            </Group>
-            {when}
-          </Group>
-        ) : (
-          when
-        );
         const row = (
           <Group gap="sm" wrap="nowrap" align="flex-start" w="100%">
             <Box
@@ -97,20 +83,16 @@ export function ActList({ acts }: { acts: ActLine[] }) {
               <Icon size={icons.field} />
             </Box>
             <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
-              {phone ? (
-                <>
+              {/* The time ends the title's line at every width; who (or what) stands beside the title from the
+                  tablet and on a line of its own on a phone. */}
+              <Group justify="space-between" wrap="nowrap" align="flex-start" w="100%">
+                <Group gap="xs" align="center" style={{ minWidth: 0 }}>
                   {title}
-                  {whoWhen}
-                </>
-              ) : (
-                <Group justify="space-between" wrap="nowrap" align="flex-start" w="100%">
-                  <Group gap="xs" align="center" style={{ minWidth: 0 }}>
-                    {title}
-                    {act.object}
-                  </Group>
-                  {when}
+                  {!phone && act.object}
                 </Group>
-              )}
+                {when}
+              </Group>
+              {phone && act.object}
               {act.changed !== undefined && act.changed !== '' && <Text>{act.changed}</Text>}
             </Stack>
             {target !== undefined && (

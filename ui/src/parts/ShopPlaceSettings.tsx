@@ -2,7 +2,6 @@ import { ADDRESS_MAX, type ConfigDoc, pointOf, sameValue, type ShopPlace } from 
 import { Stack, Textarea } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Caption } from '../components/atoms/Caption';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import type { RecordOutcome } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
@@ -61,7 +60,6 @@ function ShopPlaceForm({ maps, words, saved, saving, outcome, onSave, onReload }
       >
         <Stack gap="sm">
           <SetupSays outcome={outcome} onReload={onReload} />
-          <Caption>{t('shop.hint')}</Caption>
           <Textarea
             label={t('shop.box')}
             maxLength={ADDRESS_MAX}

@@ -12,8 +12,8 @@
   min-width: 0;
 }
 
-/* From 768 the money card (400 px, held in view) beside the two lists. */
-@media (--from-tablet) {
+/* From 1200 the money card (400 px, held in view) beside the two lists; below, the lists under it. */
+@media (--wide) {
   .page {
     grid-template-columns: var(--credo-size-money-card) minmax(0, 1fr);
     gap: var(--mantine-spacing-md);
@@ -194,6 +194,7 @@
 
 .number {
   display: block;
+  white-space: nowrap;
   font-size: var(--credo-fs-0_8125rem);
   color: var(--credo-day-muted);
 }

@@ -163,8 +163,8 @@ export function RightsBox({
   ));
   if (fold === true && phone) {
     const given = [...box.first, ...box.second].filter(({ id }) => shown(id) === true);
-    // Nothing given for sure because every right follows the departments, which differ: the ticks' own words, never "none".
-    const depends = [...box.first, ...box.second].every(({ id }) => shown(id) === undefined);
+    // Nothing given for sure and a right follows the departments, which differ: the ticks' own words. "None" only where every right is refused.
+    const depends = [...box.first, ...box.second].some(({ id }) => shown(id) === undefined);
     const marked = [...box.first, ...box.second].some(({ id }) => dotted(id));
     return (
       <Stack gap={0} role="group" aria-label={box.title}>

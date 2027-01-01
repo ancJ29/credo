@@ -208,7 +208,7 @@ describe('the landing', () => {
     expect(cards().map((card) => card.textContent)).toEqual([
       `${words.group.branding.name}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
       `${words.group.languages.name}${said(words.summaryDefault, { name: 'Tiếng Việt' })}, English`,
-      `${words.group.prices.name}${words.prices.unset}`,
+      `${words.group.prices.name}${words.prices.on}`,
       `${words.group.stock.name}${words.stock.on}`,
     ]);
     // no group is still to come: the landing has no such heading

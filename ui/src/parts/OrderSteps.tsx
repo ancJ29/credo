@@ -206,7 +206,7 @@ export function OrderStatusRow({
   /** The press that marks the order urgent or takes the mark off, plain, after the give and the reopen; none draws none (a phone has it in the "⋯" menu). */
   urgent?: { word: string; icon: ReactNode; onPress: () => void };
   /** The one act that would have been alone in the "⋯" menu, a press of the row after the others. */
-  lone?: { label: string; icon?: ReactNode; onClick: () => void } | undefined;
+  lone?: { label: string; icon?: ReactNode; onClick: () => void; disabled?: boolean } | undefined;
   /** What a press of the page's that is not the row's own was left with (the urgent mark's): said where the row says its own. */
   says?: ReactNode;
   /** The page's "Giao ngoài" (`useOutside`): its press after the give, the finish of an order sent with a carrier ("Xác nhận đã giao", filled where the row's next step is not), the window, and what the last press said; none draws none. */
@@ -321,7 +321,8 @@ export function OrderStatusRow({
       key: 'lone',
       word: lone.label,
       symbol: lone.icon,
-      open: true,
+      // an act that waits for what was typed (the urgent mark) is held with the row
+      open: lone.disabled !== true,
       aside: true,
       onPress: lone.onClick,
     });

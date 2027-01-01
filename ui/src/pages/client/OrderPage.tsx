@@ -220,7 +220,8 @@ function NewOrder({
       },
     );
   const says = <SaveSays outcome={record.outcome} detail={record.detail} onReload={record.clear} />;
-  const unsaved = <UnsavedOrders page={page} open={typed.id} />;
+  // A kept order is offered on a new order alone: a copy is its own work, and what is kept stays on the device.
+  const unsaved = start || typed.found?.copy ? null : <UnsavedOrders page={page} open={typed.id} />;
   // On a phone the title and what is said stand in the form, under its head.
   return (
     <Stack gap="lg">

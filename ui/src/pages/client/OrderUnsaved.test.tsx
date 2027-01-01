@@ -1,5 +1,5 @@
-import { addDays, WRONG_DATE } from '@credo/shared';
-import { DEMO_CUSTOMERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
+import { addDays, isWalkIn, WRONG_DATE } from '@credo/shared';
+import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
@@ -121,6 +121,64 @@ describe('a new order typed and not saved', () => {
     await user.click(goOn);
     await waitFor(async () => expect((await customerBox()).value).toBe(customer.name), SLOW);
     expect(screen.getAllByText(product.name, { exact: false }).length).toBeGreaterThan(0);
+  });
+});
+
+describe('a kept order and a copy', () => {
+  const source = DEMO_ORDERS.find(
+    (one) => one.day === DEMO_TODAY && !isWalkIn(one.customer) && one.lines.length > 1,
+  )!;
+  const open = (path: string, kv: KeyValue) => {
+    atWidth('wide');
+    return openApp(path, { as: 'EMP-0001', language: 'vi', heldStore: kv });
+  };
+  /** A new order typed and left: what the device then holds of it, by its key. */
+  const keptOne = async (kv: ReturnType<typeof memory>) => {
+    const drawn = open('/orders/new', kv);
+    await user.type(await noteBox(), 'giữ lại');
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    drawn.unmount();
+    return [...kv.held][0];
+  };
+  const copied = () =>
+    screen.findByText(words.orders.copiedFrom.replace('{{number}}', source.number), {}, SLOW);
+
+  it('is not offered on the copy, before or after the copy is typed in and come back to', async () => {
+    const kv = memory();
+    const [key] = await keptOne(kv);
+    const copy = open(`/orders/new?copy=${source.id}`, kv);
+    await copied();
+    await user.type(await noteBox(), 'bản sao');
+    await waitFor(() => expect(kv.held.size).toBe(2), SLOW);
+    expect(screen.queryByText(words.orders.unsaved)).toBeNull();
+    copy.unmount();
+
+    const id = [...kv.held.keys()]
+      .find((one) => one !== key)!
+      .split('|')
+      .at(-1)!;
+    open(`/orders/new?copy=${source.id}&typed=${id}`, kv);
+    await copied();
+    await waitFor(async () => expect((await noteBox()).value).toContain('bản sao'), SLOW);
+    expect(screen.queryByText(words.orders.unsaved)).toBeNull();
+    expect(screen.queryByText(words.orders.unsavedMany.replace('{{count}}', '2'))).toBeNull();
+  });
+
+  it('stays as it was through a copy typed in, saved and left, and a new order still offers it', async () => {
+    const kv = memory();
+    const [key, text] = await keptOne(kv);
+    const copy = open(`/orders/new?copy=${source.id}`, kv);
+    await copied();
+    await user.type(await noteBox(), 'bản sao');
+    await waitFor(() => expect(kv.held.size).toBe(2), SLOW);
+    await press(words.orders.saveDraft);
+    await waitFor(() => expect(copy.api.createOrder).toHaveBeenCalledOnce(), SLOW);
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    expect(kv.held.get(key)).toBe(text);
+    copy.unmount();
+
+    open('/orders/new', kv);
+    await screen.findByText(words.orders.unsaved, {}, SLOW);
   });
 });
 
