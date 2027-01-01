@@ -15,6 +15,7 @@ import { OwnHead } from '../../parts/OwnHead';
 import { Loaded } from '../../frame/Loaded';
 import { type PageProps, useLoad } from '../../page';
 import { PasskeyAlreadyHere, type Passkeys } from '../../passkeys';
+import { usePhone } from '../../usePhone';
 import { useSave } from '../../useSave';
 
 /** How long the page keeps the options it asked: a challenge lives five minutes at the BFF, so
@@ -93,6 +94,8 @@ function Adder({
   root,
 }: Pick<Props, 'api' | 'passkeys' | 'onSignedOut'> & { held: boolean; root: boolean }) {
   const { t } = useTranslation();
+  // A phone's way back stands over the page, so no button repeats it.
+  const phone = usePhone();
   const save = useSave<never>({ onSignedOut });
   const [password, setPassword] = useState('');
   const [said, setSaid] = useState<Said | null>(null);
@@ -157,15 +160,17 @@ function Adder({
   );
   const acts = (
     <ActionRow>
+      {!phone && (
+        <ActionButton meaning="other" to="/passkeys">
+          {t('parts.cancel')}
+        </ActionButton>
+      )}
       <ActionButton
         meaning="main"
         busy={save.busy}
         {...(held ? { submit: true } : { onClick: () => void add() })}
       >
         {t('ownPasskey.submit')}
-      </ActionButton>
-      <ActionButton meaning="other" to="/passkeys">
-        {t('ownPasskeys.title')}
       </ActionButton>
     </ActionRow>
   );
@@ -174,11 +179,13 @@ function Adder({
     <Stack gap="md" maw={WIDTHS.column}>
       <FormMessage kind="success">{t('ownPasskey.added')}</FormMessage>
       <Text>{t('ownPasskey.addedText')}</Text>
-      <ActionRow>
-        <ActionButton meaning="other" to="/passkeys">
-          {t('ownPasskeys.title')}
-        </ActionButton>
-      </ActionRow>
+      {!phone && (
+        <ActionRow>
+          <ActionButton meaning="other" to="/passkeys">
+            {t('ownPasskeys.title')}
+          </ActionButton>
+        </ActionRow>
+      )}
     </Stack>
   ) : (
     <SettingsSection split wide>
