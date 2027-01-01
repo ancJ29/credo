@@ -40,14 +40,22 @@ describe('the order page’s urgent press', () => {
     expect(await press(words.orders.urgentOn)).toBeTruthy();
   });
 
-  it('is in the ⋯ menu on a phone, and a press there marks the order urgent', async () => {
-    atWidth('phone');
+  it.each(['phone', 'rows'] as const)('is in the ⋯ menu below a PC (%s), and a press there marks the order urgent', async (width) => {
+    atWidth(width);
     const drawn = openApp(at(open), { as: LAN, language: 'vi' });
     await titled(open);
+    expect(screen.queryByRole('button', { name: words.orders.urgentOn })).toBeNull();
 
     await user.click(await press(words.person.moreActs));
-    const sheet = within(await screen.findByRole('dialog', { name: words.person.moreActs }));
-    await user.click(sheet.getByRole('button', { name: words.orders.urgentOn }));
+    // a phone draws the menu as a sheet, a tablet as a menu
+    await user.click(
+      width === 'phone'
+        ? within(await screen.findByRole('dialog', { name: words.person.moreActs })).getByRole(
+            'button',
+            { name: words.orders.urgentOn },
+          )
+        : await screen.findByRole('menuitem', { name: words.orders.urgentOn }),
+    );
 
     await waitFor(() => expect(drawn.api.markOrderUrgent).toHaveBeenCalledOnce());
     expect(drawn.api.markOrderUrgent.mock.calls[0]?.[1].urgent).toBe(true);

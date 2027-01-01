@@ -51,6 +51,29 @@ const listing = (...requests: typeof todays) => ({
 
 beforeEach(hideByWidthNow);
 
+describe('the quick view’s marks', () => {
+  it('wears “late” and “urgent” beside the status, as the row does', () => {
+    draw(
+      <DeliverySheet
+        page={{ today: () => DEMO_TODAY } as unknown as PageProps}
+        request={{
+          ...waiting,
+          day: addDays(DEMO_TODAY, -1),
+          order: { ...waiting.order, urgent: true },
+        }}
+        codes={(_kind, kept) => kept.code}
+        fields={{ order: [], note: [] }}
+        onClose={() => {}}
+        onOpen={() => {}}
+      />,
+      'vi',
+    );
+
+    expect(screen.getByText(words.orders.late)).toBeTruthy();
+    expect(screen.getByText(words.orders.urgent)).toBeTruthy();
+  });
+});
+
 describe('the mark of a photo still on the device', () => {
   it('is drawn only once the device has answered for the note shown, and an answer for another note, come late, is let go', async () => {
     const answers: ((ids: string[]) => void)[] = [];
@@ -95,6 +118,7 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     ).toEqual([words.orders.tabInfo, words.orders.customer, words.orders.lines]);
     expect(sheet.getByText(waiting.order.number)).toBeTruthy();
     expect(sheet.getByText(codeOfCustomer(waiting.customer))).toBeTruthy();
+    expect(sheet.getByText(waiting.driver.name)).toBeTruthy();
     const rows = sheet.getAllByRole('listitem');
     expect(rows).toHaveLength(waiting.lines.length + 1);
     expect(rows.at(-1)!.textContent).toContain(words.orders.collectTotal);
