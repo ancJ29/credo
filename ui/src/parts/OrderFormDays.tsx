@@ -25,6 +25,7 @@ export function OrderFormDays({
   deliverReady,
   urgent,
   onUrgent,
+  mayHaveNoDay,
 }: {
   /** The day the order is typed in. */
   madeDay: string;
@@ -38,6 +39,8 @@ export function OrderFormDays({
   deliverReady: boolean;
   urgent: boolean;
   onUrgent: ((on: boolean) => void) | undefined;
+  /** "Chưa hẹn" is offered as an answer for the delivery day. */
+  mayHaveNoDay?: boolean | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const phone = usePhone();
@@ -65,6 +68,7 @@ export function OrderFormDays({
       w="100%"
       maw={WIDTHS.field}
       clearable
+      undated={mayHaveNoDay ? t('fields.dayNone') : undefined}
       minDate={orderedOn || madeDay}
       maxDate={addDays(madeDay, SEND_AHEAD_DAYS)}
       value={deliverOn || null}

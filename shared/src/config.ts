@@ -54,6 +54,8 @@ export type TenantConfig = {
   orderMemos?: boolean;
   /** Whether a new order's form, and a copy's, opens with the planned delivery day set to the day after it is opened (`true`); absent or `false`, the box opens empty. Read through `deliversTomorrow`. */
   deliverTomorrow?: boolean;
+  /** Whether a walk-in buyer may be saved with a phone and no name (`true`); absent or `false`, the name is asked. Read through `walksInUnnamed`. */
+  walkInNoName?: boolean;
   /** Whether a driver is shown which of their notes changed since they last opened it (`true`); absent or `false`, no mark. Read through `marksChanged`. */
   changedMark?: boolean;
   /** Whether an order may be written with no products, by what the customer sent (`true`); absent or `false`, an order holds at least one line. Read through `ordersByMessage`. */
@@ -141,6 +143,10 @@ export const keepsMemos = (config: Pick<TenantConfig, 'orderMemos'>) => config.o
 /** Whether a new order opens with delivery set to tomorrow: on only where the company ticked it. The one reader of `deliverTomorrow`. */
 export const deliversTomorrow = (config: Pick<TenantConfig, 'deliverTomorrow'>) =>
   config.deliverTomorrow === true;
+
+/** Whether a walk-in buyer needs no name, a phone being enough: on only where the company ticked it. The one reader of `walkInNoName`. */
+export const walksInUnnamed = (config: Pick<TenantConfig, 'walkInNoName'>) =>
+  config.walkInNoName === true;
 
 /** Whether a driver is shown that a note changed since they last opened it: on only where the company ticked it. The one reader of `changedMark`. */
 export const marksChanged = (config: Pick<TenantConfig, 'changedMark'>) =>
@@ -299,6 +305,7 @@ const configShape = {
   usualPlaces: z.boolean().optional(),
   orderMemos: z.boolean().optional(),
   deliverTomorrow: z.boolean().optional(),
+  walkInNoName: z.boolean().optional(),
   orderByMessage: z.boolean().optional(),
   speakMessage: z.boolean().optional(),
   rowGoods: z.boolean().optional(),
@@ -416,6 +423,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   usualPlaces: 'orders',
   orderMemos: 'orders',
   deliverTomorrow: 'orders',
+  walkInNoName: 'orders',
   orderByMessage: 'orders',
   speakMessage: 'orders',
   rowGoods: 'orders',

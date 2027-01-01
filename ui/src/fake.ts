@@ -84,6 +84,9 @@ import {
   markedNote,
   messagedAs,
   NO_LINES_REFUSED,
+  UNNAMED_REFUSED,
+  isUnnamed,
+  walksInUnnamed,
   type MessagePhotosReply,
   orderPhotoAddressRequestSchema,
   orderPhotoIsValid,
@@ -1978,6 +1981,12 @@ export function createFakeApi({
       lines: lines.lines,
       ...total,
     };
+  };
+  /** A walk-in buyer with no name, as the BFF holds it: a 400 while the company has not turned that on, but for a
+   * draft that is so already. */
+  const mustTakeUnnamed = (request: Pick<SaveOrderRequest, 'walkIn'>, held?: Order) => {
+    if (!request.walkIn?.unnamed || (held && isUnnamed(held.customer))) return;
+    if (!walksInUnnamed(config)) throw new ApiError(400, false, null, UNNAMED_REFUSED);
   };
   /** A save that asks for an order with no products, or sends the customer's message, as the BFF holds it: a 400 while
    * the company has not turned that on, but what the order `held` already holds is saved again. */
@@ -4328,6 +4337,7 @@ export function createFakeApi({
         )
           throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
         mustTakeMessage(request);
+        mustTakeUnnamed(request);
         const madeBy = request.message?.photos ? signedInUser(device.authId()!).person : undefined;
         // Priced before a number is drawn: an order refused uses up none.
         const goods = priced(request);
@@ -4390,6 +4400,7 @@ export function createFakeApi({
           )
             throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
           mustTakeMessage(request, found.record);
+          mustTakeUnnamed(request, found.record);
           const next: Order = datedAs(
             messagedAs(
               notedAs(

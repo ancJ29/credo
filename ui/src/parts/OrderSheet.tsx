@@ -1,6 +1,6 @@
 import type { CustomField, FlowColour, Language, Order, OrderMemo } from '@credo/shared';
 import { MessagePhotos } from './MessagePhotos';
-import { can, isWalkIn, orderDayOf } from '@credo/shared';
+import { can, orderDayOf } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useListFields } from '../listFields';
@@ -16,7 +16,7 @@ import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
 import { customerFields } from './customerFields';
 import { awaitedDay } from './dayAwaited';
-import { hasParts, LinesTable, NoRequest, useDeliveredNotes } from './OrderParts';
+import { hasParts, LinesTable, NoRequest, useDeliveredNotes, buyerCalled } from './OrderParts';
 import { lineParts } from '../lineParts';
 import classes from './OrderSheet.module.css';
 import { ownSection } from './ownFields';
@@ -113,7 +113,7 @@ export function OrderSheet({
         <>
           <StatusBadge status={order.state} word={word} stepColour={colour} />
           <OrderMarks order={order} page={page} />
-          {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
+          {buyerCalled(t, customer).tag && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }
       line={

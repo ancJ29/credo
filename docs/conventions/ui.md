@@ -425,9 +425,12 @@ From the top:
    đồ" sits under its address (2026-12-21). An act that asks for something (an order's "Sửa đơn", "Chuyển về
    nháp") is inside "⋯" at every width; **the change of one value is not there: it is the value's own pencil** (section 4.5); the status step that moves the record on is the main press: from 768 in the head's row, on a phone at the foot (`PageFoot`;
    2027-01-01, "yes"). The foot holds at most two, the next one at the right and the other at the left in equal halves, one a
-   line with the next on top where a name does not fit its half; over them the step's question, or what the last press was
-   refused with. The other presses are in "⋯", even where one alone. Where nobody may press, there is no foot. A second tap
-   where a press of the foot was, within half a second, takes nothing. A person's or a customer's name on a record is bold and links to their page (the order's customer,
+   line with the next on top where a name does not fit its half; over them the step's question where each press there
+   answers it, or what the last press was refused with. The other presses are in "⋯", even where one alone. **The office's
+   report of a delivery in the driver's place ("Đã giao") is in "⋯" on a phone, never at the foot** (2027-01-01: it is for
+   good, and at the foot it reads as the next thing to do); a carrier's delivery stays at the foot. Where nobody may press,
+   there is no foot. A second tap where a press of a phone's foot, bar or camera was, within half a second, takes nothing; a
+   press meant again and again (the sort page's "Hoàn tác") is not held. A person's or a customer's name on a record is bold and links to their page (the order's customer,
    2026-12-20). A row left with no quick act is not drawn. **From 768 a lone menu act is its own press in the row of the record's other presses,
    under no line of its own. From 768 to 1200, head acts that do not fit beside the picture stand under the whole head in one
    line; the main one never drops alone** (2026-12-27). **On a phone, at most four quick acts (the columns of `QuickActs`); the rest are in "⋯".**
@@ -603,7 +606,8 @@ the words the box shows.
   ("khách lẻ") keeps the box it would hide off the screen.
 - **A new order on a phone** (2026-12-31) is two steps under a head that stays in view: "‹", "Đơn hàng mới" with "Bước 1/2" under
   it, and "Hủy" in red words at the end, which asks nothing (the list offers "Nhập lại"). The arrow and the words at the end
-  stand at the page's own edges; the step is a caption; a copied order's number is never broken. Step 1 is the customer and the days;
+  stand at the page's own edges; the step is a caption; a copied order's number is never broken. Step 1 is the customer and the days
+  (below);
   step 2, whose head also says for whom, the day under the name and "Sửa" beside them, leading back, is what the customer sent, the products, the note and
   the company's own fields. The note is a line, "Thêm ghi chú", that opens its box with the cursor in it; a note already
   there (a kept order, a copy) stands open. The foot is pinned: at step 1 "Tiếp: Nhập thông tin", and **step 2's foot is the
@@ -613,6 +617,14 @@ the words the box shows.
   no product, word or photo cannot be sent. Once saved, the order's page takes the form's place in the history: a way back
   leads where the person came from, never to the form, and a turn of the phone keeps the form and the microphone's window.
   From 768 the form is one page.
+- **Whom the order is for and when it goes** (2027-01-01, every width): "Khách hàng" stands on a line with the switch "Khách
+  lẻ" at its end, and the box under it holds the chosen name in bold, the customers A to Z after the five recent ones; under
+  the box their phone and address, a line each, or that one is missing. "Khách lẻ" on, the boxes of the buyer stand in its
+  place. Where the company takes a buyer with no name (`walkInNoName`), the phone is enough: the order is named "Khách lẻ ·"
+  and the phone, and its card says "Khách lẻ" once, with no tag beside. Where a new order starts on tomorrow
+  (`deliverTomorrow`), the delivery day has a fourth answer, "Chưa hẹn" (from 768, what the empty box says), and the four
+  pills share the row, two rows of two at a large text size. An order with no day says "Chưa hẹn". The urgent switch is "Giao
+  gấp".
 - **A copy of an order** (2026-12-31) is a new order that opens at step 1, since the days are never copied. It takes the buyer,
   the products at today's prices and the note; with no product, the customer's words, where the company takes orders by message.
   It takes no date, urgent mark, own field, photo or memo; photos left behind are said on that first visit. The copied note
@@ -703,7 +715,8 @@ the words the box shows.
   record's bar counts its changed boxes, and gives no number where a whole set (a person's rights, a customer's other places)
   changed.
 - **A box that comes back holding a wrong value says so as the form opens.**
-- **A dialog's or page form's foot** is "Hủy" then the main act, at the end; on a phone both are full width, the main act first.
+- **A dialog's or page form's foot** is "Hủy" then the main act, at the end. On a phone a window's are full width, the main
+  act first; a page's foot is `PageFoot`'s two halves, the main act at the right.
   A record's save bar may keep its buttons at the width of their words on a phone (held for the partners). The sort page's
   foot is an exception: it stays at the screen's foot at every width, since a long day's end is out of view, and on a phone
   "Hoàn tác" at the left and "Lưu" at the right share one row (`PageFoot`, `pinned`).
@@ -822,7 +835,7 @@ feature decide one thing:** a list the size of a company's staff, read all day, 
 ### 4.9 Menus, sheets and popovers
 
 - **"⋯"** (`ui/src/components/atoms/ActionMenu.tsx`) holds two or more acts, the dangerous last in red; a popover from 768, a sheet
-  on a phone. One act is its own button.
+  on a phone. From 768 one act is its own button; on a phone's record page "⋯" holds it even where alone (section 4.4).
 - **A drop-down's list** never makes the page wider than the screen.
 - **A list or popover opened inside a window** stands above the window's title and foot. **A picture opened in a window** fills
   the window's width.
@@ -1006,7 +1019,8 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | A place from a delivery photo (`placeFromPhoto`), off, and only beside `shopPlace` (2026-12-31) | the tick under Delivery notes, drawn once the shop's place is set; "Vị trí lấy từ ảnh giao hàng." under an address so pinned; off, no report writes a place | `ui/src/parts/OrderRulesSettings.tsx`, `ui/src/parts/PhotoPlaceLine.tsx` |
 | Order rules (`owedLate`, `repackOnCorrect`, `usualPlaces`), each off                                                                                 | late with no driver; a correction goes back to the first step; a customer's usual delivery address                                                                               | `ui/src/parts/OrderRulesSettings.tsx`                                 |
 | Memos on an order (`orderMemos`), off (2026-12-31)                                                                                                   | a tab "Nội bộ" on an order's page (on a phone its one other tab, "Thông tin" beside it) and a section of its quick view; the box only while ticked                                                                                                                    | `ui/src/parts/OrderMemos.tsx`                                            |
-| A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
+| A walk-in buyer with no name (`walkInNoName`), off (2027-01-01) | the name is not asked where a phone is given; the order reads "Khách lẻ · " and the phone; off, the name is asked and the server refuses one without | `ui/src/parts/OrderForm.tsx` |
+| A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow, and "Chưa hẹn" is offered for the delivery day; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
 | Orders with no products (`orderByMessage`), off (2026-12-30)                                                                                          | the box of what the customer sent, open over the products (no switch: an order with no product and a word or a photo is sent as one with none, 2026-12-31), and that content wherever the products are read; an order that holds one is read with the setting off too | `ui/src/parts/OrderMessage.tsx`                                       |
 | What the customer sent said in place of typed (`speakMessage`), off, and only where `orderByMessage` is on (2026-12-31) | the tick under Orders; on a phone a microphone at the end of the box, which opens the full screen of the driver's reason, line breaks kept and the words added to the box's own; the box still takes typing and a long-press paste; from 768, and off, no microphone | `ui/src/parts/SpokenInput.tsx`, `ui/src/parts/OrderMessageBoxes.tsx` |
 | A driver who takes the goods first (the line's `left.first`), off (2026-12-31) | the driver's ticks, press and tabs, "Gọi khách" on a card on its way, the cancelled note told, the note's foot (4.10); the tick in the step's sheet (4.6) | `shared/src/line.ts`, `ui/src/driverTabs.ts` |

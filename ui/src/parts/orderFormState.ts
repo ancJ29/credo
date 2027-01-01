@@ -6,8 +6,11 @@ import {
   ORDER_BEHIND_DAYS,
   SEND_AHEAD_DAYS,
   amountOf,
+  isUnnamed,
   isWalkIn,
   normalisePhone,
+  phoneIsValid,
+  phoneShown,
   orderDayOf,
   QUANTITY_MAX,
   sameValue,
@@ -47,12 +50,16 @@ export type Buyer = {
 };
 const NO_BUYER: Buyer = { name: '', phone: '', address: '', mapUrl: '' };
 
-/** The buyer an order's customer copy holds, as the boxes hold them; none for a customer's copy. */
+/** The name written for a walk-in buyer who gave none: "Khách lẻ · 0903-111-001". */
+export const unnamedName = (word: string, phone: string) => `${word} · ${phoneShown(phone)}`;
+
+/** The buyer an order's customer copy holds, as the boxes hold them, the name box empty where none was given; none
+ * for a customer's copy. */
 export const buyerOf = (customer: OrderCustomer | undefined): Buyer => {
   if (!customer || !isWalkIn(customer)) return NO_BUYER;
   const pin = pinOf(customer.extra);
   return {
-    name: customer.name,
+    name: customer.unnamed ? '' : customer.name,
     phone: normalisePhone(textIn(customer.extra['phone'])),
     address: textIn(customer.extra['address']),
     mapUrl: textIn(customer.extra['mapUrl']),
@@ -123,15 +130,21 @@ export function copyStart({ record }: OrderDoc): CopyStart {
   };
 }
 
-/** Another buyer than a copied note's is chosen; with nobody chosen, none is. */
+/** Another buyer than a copied note's is chosen; with nobody chosen, none is. A buyer with no name is told by the
+ * phone, against an original with none, or where the company takes such a buyer (`mayUnnamed`). */
 export function otherBuyer(
   note: CarriedNote,
   { walkInOn, customerId, buyer }: Pick<FormBoxes, 'walkInOn' | 'customerId' | 'buyer'>,
+  mayUnnamed = false,
 ) {
   if (!walkInOn) return customerId !== '' && customerId !== note.customerId;
   const name = buyer.name.trim();
+  if (name === '') {
+    const told = note.name === '' || mayUnnamed;
+    return told && phoneIsValid(buyer.phone) && buyer.phone !== note.phone;
+  }
   // the same walk-in by the name, or by a phone whose name was put right
-  return name !== '' && name !== note.name && !(note.phone && buyer.phone === note.phone);
+  return name !== note.name && !(note.phone && buyer.phone === note.phone);
 }
 
 /** A card with nothing chosen holds the quantity 0: no line yet, which no save sends. */
@@ -352,18 +365,30 @@ export function saveOf(
     repriced: boolean;
     /** Whether the company pins (`pinOn`): the buyer's pin then stands whatever the address says. */
     pins?: boolean;
+    /** "Khách lẻ": given, a walk-in with a phone and no name is sent as unnamed, by a name written from the phone. */
+    walkInWord?: string;
   },
 ): { request: SaveOrderRequest & { copiedFrom?: string; urgent?: true }; changed: string[] } {
   const { doc, madeDay } = context;
   const lines = figured(sent);
   const { buyer, walkInOn, note, orderedOn, deliverOn } = boxes;
   const held = heldBy(boxes, madeDay);
+  const named = buyer.name.trim();
+  const word = context.walkInWord;
+  const unnamed = named === '' && buyer.phone !== '' && word !== undefined;
+  const was = doc?.record.customer;
+  // the saved name stands while its phone does, whatever language the page is read in now
+  const written =
+    unnamed && was && isUnnamed(was) && buyerOf(was).phone === buyer.phone
+      ? was.name
+      : unnamedName(word ?? '', buyer.phone);
   return {
     request: {
       ...(walkInOn
         ? {
             walkIn: {
-              name: buyer.name.trim(),
+              name: unnamed ? written : named,
+              ...(unnamed ? { unnamed: true as const } : {}),
               ...(buyer.phone ? { phone: buyer.phone } : {}),
               ...(buyer.address.trim() ? { address: buyer.address.trim() } : {}),
               ...(buyer.address.trim() && buyer.mapUrl.trim()

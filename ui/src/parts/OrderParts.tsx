@@ -3,6 +3,9 @@ import {
   can,
   CANCEL_REASON_MAX,
   type DeliveryRequest,
+  isUnnamed,
+  isWalkIn,
+  type OrderCustomer,
   reasonsOf,
   mapUrlIsValid,
   pointOf,
@@ -34,6 +37,15 @@ import { Dialog } from '../components/organisms/Dialog';
 import { textIn } from '../listSheet';
 import type { CodesNow } from '../codeNow';
 import { SpokenInput } from './SpokenInput';
+
+/** How a card and a tag say an order's customer: a walk-in buyer with no name is "Khách lẻ", said once. */
+export function buyerCalled(t: TFunction, customer: OrderCustomer) {
+  const unnamed = isUnnamed(customer);
+  return {
+    name: unnamed ? t('orders.walkIn') : customer.name,
+    tag: isWalkIn(customer) && !unnamed ? t('orders.walkIn') : undefined,
+  };
+}
 
 /** The address a delivery request's customer was kept with, empty where there is none. */
 export const addressOf = ({ customer }: DeliveryRequest) => textIn(customer.extra['address']);

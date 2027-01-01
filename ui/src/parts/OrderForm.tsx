@@ -1,6 +1,8 @@
 import {
   ADDRESS_MAX,
   can,
+  isUnnamed,
+  phoneShown,
   type Customer,
   type CustomField,
   type Language,
@@ -22,10 +24,8 @@ import {
   type FormBoxes,
   type Lines,
   heldBy,
-  joined,
+  unnamedName,
   keptLines,
-  rowInHand,
-  quantityRow,
   figured,
   hasNoProducts,
   pricedLines,
@@ -35,7 +35,7 @@ import {
 import { messageHold, OrderMessageBoxes } from './OrderMessageBoxes';
 import { useOrderMessage } from './useOrderMessage';
 import { OrderStages, type Stage, StepsHead, useStages } from './OrderStages';
-import { Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Box, Group, Input, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { IconListDetails, IconPackage, IconPlus } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -50,17 +50,19 @@ import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { seesPrices } from '../sees';
-import { plainNumberOf, quantityOf, useMoney } from '../number';
+import { useMoney } from '../number';
 import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
 import { linesLine, movedOf } from './OrderParts';
 import { OrderFormLines } from './OrderFormLines';
 import { useLinePicks } from './useLinePicks';
+import { useAddRow } from './useAddRow';
 import { useConfirmsAlone } from './OrderSteps';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
-import { ICON_SIZES, PHONE_EITHER_WAY_QUERY, WIDE_QUERY } from '../design-system/tokens';
+import { ICON_SIZES, PHONE_EITHER_WAY_QUERY, TYPE, WIDE_QUERY } from '../design-system/tokens';
+import { textIn } from '../listSheet';
 import { AddRecordDialog } from './AddRecordDialog';
 import { OrderFormMore } from './OrderFormMore';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
@@ -163,19 +165,21 @@ function FormFields({
   const [buyer, setBuyer] = useState<Buyer>(start.buyer);
   const nameBox = useRef<HTMLInputElement>(null);
   const [lines, setLines] = useState<Lines>(start.lines);
-  const { note, setNote, copy: keptCopy } = useCopiedNote(start, { walkInOn, customerId, buyer });
+  /** A walk-in may be saved with a phone and no name: the company's rule, and a draft that is so already. */
+  const mayUnnamed = page.walkInNoName === true || (doc !== null && isUnnamed(doc.record.customer));
+  /** The walk-in's boxes were left: what they lack is said from then on. */
+  const [buyerLeft, setBuyerLeft] = useState(false);
+  const {
+    note,
+    setNote,
+    copy: keptCopy,
+  } = useCopiedNote(start, { walkInOn, customerId, buyer }, mayUnnamed);
   const byMessage = useOrderMessage(page, doc, start);
   /** A new order's note box on a phone, a line until it is asked for; it stays once open, emptied or not. */
   const [noteOpen, setNoteOpen] = useState(note !== '');
   const noteInput = useRef<HTMLTextAreaElement>(null);
-  const [productId, setProductId] = useState(start.productId);
-  /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
-  const [quantityText, setQuantityText] = useState(start.quantityText);
-  const typedQuantity = quantityOf(quantityText, language);
-  // a quantity taken up again was left already: a wrong one says so as the form opens
-  const [boxLeft, setBoxLeft] = useState(start.quantityText !== '');
-  /** What the product's box holds as text while no product is chosen: a name typed and never chosen is refused, not dropped at the save; its error shows once the box is left. */
-  const [productText, setProductText] = useState(start.productText);
+  const add = useAddRow(phone, language, start);
+  const { productId, productText, quantityText, inHand, badProduct, badQuantity } = add;
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The customer or product just chosen was saved by an earlier press of its window, with other content than the last press sent: said above the form. */
   const [savedBefore, setSavedBefore] = useState<string | null>(null);
@@ -225,18 +229,9 @@ function FormFields({
   });
   // a product with something to choose stands in the order as a card at once: none is ever in hand in the add row
   if (!taken && productId !== '' && cards.has(productId)) {
-    cards.take(productId, typedQuantity.kind === 'quantity' ? typedQuantity.value : 0);
-    setProductId('');
-    setProductText('');
-    setQuantityText('');
-    setBoxLeft(false);
+    cards.take(productId, add.typed.kind === 'quantity' ? add.typed.value : 0);
+    add.clear();
   }
-  const row = quantityRow(phone, productId, typedQuantity, language);
-  const { inHand, badProduct, badQuantity, quantity } = rowInHand(
-    productId,
-    productText,
-    row.counted,
-  );
   const { pickableCustomers, pickableProducts } = usePickables(customers, products, prices);
   const recent = useRecentCustomers(customers);
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
@@ -330,7 +325,7 @@ function FormFields({
   const locked = latest !== null && latest.record.state !== 'draft';
   const urlAlone = linkAlone(buyer.address, buyer.mapUrl, buyerOf(doc?.record.customer).mapUrl);
   const buyerReady =
-    buyer.name.trim() !== '' &&
+    (buyer.name.trim() !== '' || (mayUnnamed && buyer.phone !== '')) &&
     (buyer.phone === '' || phoneIsValid(buyer.phone)) &&
     mapUrlTyped(buyer.mapUrl) &&
     !urlAlone &&
@@ -339,18 +334,9 @@ function FormFields({
   const deliverReady = deliverOn === '' || plannableOn(madeDay, orderedOn || madeDay, deliverOn);
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || repriced || inHand;
-  /** The box is left: its text is written anew the way it was understood ("2.5" is "2,5"), without a thousands mark. */
-  const leaveQuantity = () => {
-    setBoxLeft(true);
-    if (typedQuantity.kind === 'quantity')
-      setQuantityText(plainNumberOf(typedQuantity.value, language));
-  };
-
   const addLine = () => {
-    setLines(joined(lines, productId, quantity));
-    setProductId('');
-    setQuantityText('');
-    setBoxLeft(false);
+    setLines(add.into(lines));
+    add.clear();
   };
 
   /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
@@ -363,30 +349,46 @@ function FormFields({
   };
   /** What a save sends, the row in hand with it, and the rows it changes. */
   const asked = () =>
-    saveOf(boxes, inHand ? joined(lines, productId, quantity) : lines, {
+    saveOf(boxes, inHand ? add.into(lines) : lines, {
       doc,
       madeDay,
       copyFrom: start.from?.id,
       urgent: !existing && urgent,
       repriced,
       pins: pinOn(page) !== undefined,
+      ...(mayUnnamed ? { walkInWord: t('orders.walkIn') } : {}),
     });
 
+  const chosen = customers.find((one) => one.id === customerId);
+  const chosenPhone = textIn(chosen?.extra['phone']);
+  const chosenAddress = textIn(chosen?.extra['address']);
+  /** Whom the order is for, as the head and a folded section name them. */
+  const buyerNamed =
+    buyer.name.trim() ||
+    (mayUnnamed && buyer.phone ? unnamedName(t('orders.walkIn'), buyer.phone) : '');
   const customerPart = (
-    <>
-      <SettingSwitch
-        label={t('orders.walkIn')}
-        start={phone}
-        checked={walkInOn}
-        onChange={(on) => {
-          setWalkInOn(on);
-          // a phone opens no keyboard by itself: the focus stays on the switch
-          if (on && !phone) window.setTimeout(() => nameBox.current?.focus(), 60);
-        }}
-      />
+    <Stack gap={0}>
+      <Group justify="space-between" wrap="nowrap" gap="sm">
+        {/* the box's and the boxes' own labels name them to a reader */}
+        <Input.Label labelElement="div" required={!walkInOn} aria-hidden>
+          {t('orders.customer')}
+        </Input.Label>
+        <SettingSwitch
+          label={t('orders.walkIn')}
+          start
+          checked={walkInOn}
+          onChange={(on) => {
+            setWalkInOn(on);
+            // a phone opens no keyboard by itself: the focus stays on the switch
+            if (on && !phone) window.setTimeout(() => nameBox.current?.focus(), 60);
+          }}
+        />
+      </Group>
       {!walkInOn && (
         <RecordPicker
           label={t('orders.customer')}
+          labelHidden
+          strong
           placeholder={t('orders.chooseCustomer')}
           required
           records={pickableCustomers}
@@ -404,21 +406,48 @@ function FormFields({
           }
         />
       )}
+      {!walkInOn && chosen && (
+        <Stack gap={0} mt="xs">
+          {chosenPhone === '' && chosenAddress === '' ? (
+            <Text {...TYPE.caption}>{t('contact.none')}</Text>
+          ) : (
+            <>
+              <Text {...TYPE.caption}>
+                {chosenPhone === '' ? t('contact.noPhone') : phoneShown(chosenPhone)}
+              </Text>
+              <Text {...TYPE.caption}>
+                {chosenAddress === '' ? t('contact.noAddress') : chosenAddress}
+              </Text>
+            </>
+          )}
+        </Stack>
+      )}
       {walkInOn && (
-        <>
-          <TextInput
-            ref={nameBox}
-            label={t('orders.walkInName')}
-            required
-            maxLength={NAME_MAX}
-            value={buyer.name}
-            onChange={(event) => setBuyer({ ...buyer, name: event.currentTarget.value })}
-          />
-          <PhoneInput
-            label={t('lists.columns.phone')}
-            value={buyer.phone}
-            onChange={(phoneText) => setBuyer({ ...buyer, phone: phoneText })}
-          />
+        <Stack gap="md">
+          <Box
+            display="contents"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setBuyerLeft(true);
+            }}
+          >
+            <TextInput
+              ref={nameBox}
+              label={t('orders.walkInName')}
+              required={!mayUnnamed}
+              maxLength={NAME_MAX}
+              value={buyer.name}
+              onChange={(event) => setBuyer({ ...buyer, name: event.currentTarget.value })}
+            />
+            <PhoneInput
+              label={t('lists.columns.phone')}
+              required={mayUnnamed && buyer.name.trim() === ''}
+              value={buyer.phone}
+              onChange={(phoneText) => setBuyer({ ...buyer, phone: phoneText })}
+              {...(mayUnnamed && buyerLeft && buyer.name.trim() === '' && buyer.phone === ''
+                ? { error: t('orders.walkInNeeds') }
+                : {})}
+            />
+          </Box>
           <Textarea
             label={t('lists.columns.address')}
             maxLength={ADDRESS_MAX}
@@ -447,9 +476,9 @@ function FormFields({
               onPin: (pin) => setBuyer((was) => ({ ...was, pin })),
             }}
           />
-        </>
+        </Stack>
       )}
-    </>
+    </Stack>
   );
   const linesPart = (
     <OrderFormLines
@@ -472,20 +501,20 @@ function FormFields({
       productId={productId}
       productText={productText}
       onProduct={(id) => {
-        setProductId(id);
+        add.setProductId(id);
         // a product with something to choose becomes a card, or opens the one it has; any other goes on to the
         // quantity, on a phone at a press alone: there the focus stays on the product's press, and no keyboard opens
         if (id !== '' && !cards.has(id) && !phone) focusSoon(quantityBox);
       }}
-      onProductText={setProductText}
+      onProductText={add.setProductText}
       onNewProduct={(typed) => open('product', typed)}
-      quantityHidden={row.hidden}
+      quantityHidden={add.hidden}
       quantityBox={quantityBox}
       quantityText={quantityText}
-      onQuantityText={setQuantityText}
-      onQuantityEnter={() => setBoxLeft(false)}
-      onQuantityLeave={leaveQuantity}
-      quantityBad={badQuantity && boxLeft}
+      onQuantityText={add.setQuantityText}
+      onQuantityEnter={add.enter}
+      onQuantityLeave={add.leave}
+      quantityBad={add.saysBad}
       addDisabled={productId === '' || badQuantity}
       onAdd={addLine}
       inHand={inHand}
@@ -505,6 +534,7 @@ function FormFields({
       deliverReady={deliverReady}
       urgent={urgent}
       onUrgent={existing ? undefined : setUrgent}
+      mayHaveNoDay={page.deliverTomorrow}
     />
   );
   // A new order on a phone is filled in two steps (`?step=N`); a draft's form and any width from 768 are one page.
@@ -538,12 +568,7 @@ function FormFields({
         icon={<IconListDetails size={ICON_SIZES.inline} />}
         title={t('orders.details')}
         // a phone's folded draft names whom the order is for, beside its day
-        line={[
-          orderedReady ? shownDay(day, language) : '',
-          walkInOn
-            ? buyer.name.trim()
-            : pickableCustomers.find(({ id }) => id === customerId)?.name,
-        ]
+        line={[orderedReady ? shownDay(day, language) : '', walkInOn ? buyerNamed : chosen?.name]
           .filter(Boolean)
           .join(' · ')}
       >
@@ -703,9 +728,7 @@ function FormFields({
           steps={steps}
           stages={stages}
           who={{
-            name: walkInOn
-              ? buyer.name.trim()
-              : (customers.find((one) => one.id === customerId)?.name ?? ''),
+            name: walkInOn ? buyerNamed : (chosen?.name ?? ''),
             deliverOn,
             // an order typed for another day than today says so where it is saved
             orderedOn: orderedOn === madeDay ? '' : orderedOn,
@@ -757,7 +780,7 @@ function FormFields({
           onAdded={(added, already) => {
             if (openWindow.current !== adding.window) return;
             setSavedBefore(already ? added.record.name : null);
-            setProductId(added.record.id);
+            add.setProductId(added.record.id);
             close();
             // on a phone, back to the product's press: no keyboard by itself
             focusSoon(phone ? productBox : quantityBox);

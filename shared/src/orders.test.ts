@@ -96,6 +96,7 @@ import {
   GONE_CUSTOMER,
   notedAs,
   orderAddedAs,
+  isUnnamed,
   goneOf,
   goneProduct,
   newestOrdersFirst,
@@ -2332,5 +2333,31 @@ describe('an order with no lines, by what the customer sent', () => {
       JSON.stringify(withoutDriverNote({ ...bare, message: { text: 'secret' } })),
     ).not.toContain('secret');
     expect(withoutDriverNote(order)).toBe(order);
+  });
+});
+
+describe('a walk-in buyer with no name', () => {
+  const walkIn = { name: 'Khách lẻ · 0903-111-001', unnamed: true as const, phone: '0903111001' };
+
+  it('is kept marked, and asked only with a phone', () => {
+    const copy = walkInCopyOf(walkIn);
+    expect(copy.unnamed).toBe(true);
+    expect(isUnnamed(copy)).toBe(true);
+    expect(isUnnamed(walkInCopyOf({ name: 'An' }))).toBe(false);
+    expect(walkInRequestSchema.safeParse(walkIn).success).toBe(true);
+    expect(walkInRequestSchema.safeParse({ name: 'Khách lẻ', unnamed: true }).success).toBe(false);
+  });
+
+  it('is the same add pressed again only with the same mark', () => {
+    const [order] = DEMO_ORDERS;
+    const stored = { ...order, customer: walkInCopyOf(walkIn) };
+    const sent = {
+      walkIn,
+      lines: order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: order.extra,
+    };
+    expect(orderAddedAs(sent, stored)).toBe(true);
+    const named = { name: walkIn.name, phone: walkIn.phone };
+    expect(orderAddedAs({ ...sent, walkIn: named }, stored)).toBe(false);
   });
 });

@@ -2,19 +2,15 @@ import type { DeliveryDoc, SavedDelivery } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { MenuAct } from '../components/atoms/ActionMenu';
 import { orderedPresses, type Press, PressButton } from '../components/molecules/MoveRow';
 import { PageFoot } from '../components/organisms/PageFoot';
-import { flowIconNode, ICON_SIZES } from '../design-system/tokens';
 import type { PageProps } from '../page';
 import { usePhoneMoves } from './StatusMoves';
 
 /** What a delivery note's page on a phone draws of its presses. */
 export type NotePresses = {
-  /** The first two presses and what a press was refused with, pinned at the page's foot; none for a person with no press. */
+  /** The presses, two at the most (the press to the driver's page and the line's one step ahead), and what a press was refused with, pinned at the page's foot; none for a person with no press. */
   foot: ReactNode;
-  /** The other moves, for "⋯". */
-  menu: MenuAct[];
   /** What a press was refused with where no press is left for the foot: said under the head. */
   says: ReactNode;
 };
@@ -33,7 +29,7 @@ export function PhoneNotePresses({
   children,
 }: {
   page: PageProps;
-  doc: DeliveryDoc | null;
+  doc: DeliveryDoc;
   open: Press | undefined;
   /** Another step of the page is under way: every press waits. */
   busy: boolean;
@@ -48,7 +44,7 @@ export function PhoneNotePresses({
     page,
     'request',
     doc,
-    (status) => page.api.moveDeliveryStatus(doc!.record.id, { version: doc!.v, status }),
+    (status) => page.api.moveDeliveryStatus(doc.record.id, { version: doc.v, status }),
     false,
     onDone,
     onTheirs,
@@ -74,12 +70,6 @@ export function PhoneNotePresses({
         quiet={second && button(second)}
       />
     ),
-    menu: all.slice(2).map(({ word, icon, onPress }) => ({
-      label: word,
-      icon: icon && flowIconNode(icon, ICON_SIZES.button),
-      onClick: onPress!,
-      disabled: held,
-    })),
     says: main ? null : says,
   });
 }

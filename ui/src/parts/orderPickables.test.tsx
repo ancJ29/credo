@@ -38,3 +38,19 @@ test('a customer’s line is their phone and code', () => {
   const { result } = renderHook(() => usePickables(customers, [], false), { wrapper });
   expect(result.current.pickableCustomers[0]?.line).toBe('0912-345-678 · KH-001');
 });
+
+test('the customers stand A to Z, as Vietnamese orders them', () => {
+  const customers = ['Ðức', 'Bình', 'Ân', 'An'].map((name, at) => ({
+    id: String(at),
+    code: `KH-${at}`,
+    name,
+    extra: {},
+  }));
+  const { result } = renderHook(() => usePickables(customers, [], false), { wrapper });
+  expect(result.current.pickableCustomers.map(({ name }) => name)).toEqual([
+    'An',
+    'Ân',
+    'Bình',
+    'Ðức',
+  ]);
+});

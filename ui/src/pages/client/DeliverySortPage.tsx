@@ -387,6 +387,8 @@ function Sort(page: PageProps) {
           <SortStops key={key} view={view} busy={write.busy} onOrder={sortedAs} />
           <PageFoot
             pinned
+            // "Hoàn tác" takes back a step at each press, and is meant again and again
+            unheld
             message={problem}
             main={
               <ActionButton

@@ -3,8 +3,8 @@ import { DEMO_EMPLOYEES, DEMO_ORDERS } from '@credo/shared/demo';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { openApp, saves, type Spied } from '../../tests/open';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { byRoot, openApp, saves, type Spied } from '../../tests/open';
 import { changeOrders } from '../../tests/orders';
 import { unhurried } from '../../tests/taps';
 import { SLOW } from '../../tests/wait';
@@ -28,10 +28,32 @@ const given = DEMO_ORDERS.find(
   (one) => one.state === 'confirmed' && one.request !== null && ordinary(one),
 )!;
 const fulfilled = DEMO_ORDERS.find((one) => one.state === 'fulfilled')!;
+const note = given.request!;
+/** The confirmed order with no delivery, changed: its goods still out after its note was cancelled; part of it
+ * delivered; sent with a carrier. */
+const returning = {
+  request: null,
+  goods: 'out',
+  returning: true,
+  dropped: { number: note.number },
+} as const;
+const parted = {
+  delivered: [
+    {
+      id: note.id,
+      number: note.number,
+      day: unsent.day,
+      lines: [{ ...unsent.lines[0], quantity: 1 }],
+    },
+  ],
+};
+const carried = { outside: { how: 'carrier', carrier: 'GHN' } } as const;
+/** An order never given, as one confirmed on its page is: the day of the confirm kept. */
+const confirmedNow = { confirmedOn: unsent.day };
 const cancelled = DEMO_ORDERS.find((one) => one.state === 'cancelled')!;
 
 /** The steps an order may stand at under a line: credo's, and the line's own of a confirmed order. */
-function stepsOf(line: Line | undefined) {
+function stepsOf(line: Line | undefined): At[] {
   const own = line
     ? flowOfLine(line)
         .kinds.order.statuses.filter(({ stage, key }) => stage === 'confirmed' && key !== stage)
@@ -42,17 +64,20 @@ function stepsOf(line: Line | undefined) {
     { order: unsent },
     ...own.map((status) => ({ order: unsent, status })),
     { order: given },
+    { order: unsent, status: own.at(-1), record: returning },
+    { order: unsent, status: own.at(-1), record: parted },
+    { order: unsent, status: own.at(-1), record: carried },
     { order: fulfilled },
     { order: cancelled },
   ];
 }
-type At = ReturnType<typeof stepsOf>[number];
+type At = { order: (typeof DEMO_ORDERS)[number]; status?: string | undefined; record?: object };
 
 const OFFICE = 'EMP-0001';
 const LAN = DEMO_EMPLOYEES.find(({ code }) => code === OFFICE)!;
 
 function open(
-  { order, status }: At & { status?: string },
+  { order, status, record }: At,
   line: Line | undefined,
   as?: string,
   more?: (spied: Spied, original: Api, device: DeviceStore) => void,
@@ -62,14 +87,27 @@ function open(
     language: 'vi',
     override: (spied, original, device) => {
       if (line) saves(line)(spied, original, device);
-      if (status !== undefined)
+      if (status !== undefined || record !== undefined)
         changeOrders(spied, original, (doc: OrderDoc) =>
-          doc.record.id === order.id ? { ...doc, record: { ...doc.record, status } } : doc,
+          doc.record.id === order.id
+            ? { ...doc, record: { ...doc.record, ...(status && { status }), ...record } }
+            : doc,
         );
       more?.(spied, original, device);
     },
   });
 }
+
+/** A company that names Lan of the office at the note's "delivered": who of the office may report in the driver's
+ * place. */
+const reports = (spied: Spied, original: Api, device: DeviceStore) => {
+  void byRoot(device, () =>
+    original.savePresses({
+      presses: { 'request/delivered': { departments: [], people: [LAN.id], without: [] } },
+      version: null,
+    }),
+  );
+};
 
 /** A person who drives and may read orders: the office's own, carrying the given order's note. */
 const drives = (spied: Spied, original: Api) => {
@@ -128,7 +166,9 @@ async function fromTablet() {
       '[data-act="press"] button, [data-act="press"] a, [data-act="take"] button',
     ),
   );
-  return [...row, ...(await inMenu())];
+  // "Đã nhận lại hàng" stands in the goods' own box, outside the row
+  const received = screen.queryByRole('button', { name: words.orders.receivedBack });
+  return [...row, ...(received ? [received.textContent] : []), ...(await inMenu())];
 }
 
 /** Every press on the order, as a phone holds them: the foot's, "⋯"'s and the red press. */
@@ -172,7 +212,7 @@ describe.each(LINES)('an order’s presses under the line of %s', (_name, line) 
           // the history is a tab from 768 and the last act of a phone's "⋯"
           .filter((one) => one !== words.history.title)
           .sort();
-        const label = `${at.order.state} ${'status' in at ? at.status : ''}`;
+        const label = `${at.order.state} ${at.status ?? ''} ${JSON.stringify(at.record ?? {})}`;
         expect(phone, label).toEqual(wide);
         cleanup();
       }
@@ -230,6 +270,112 @@ describe('an order’s foot', () => {
 
     await waitFor(() => expect(screen.queryByTestId('page-foot')).toBeNull());
     expect(screen.getByRole('alert').textContent).toContain(words.orders.statusMoveForbidden);
+  });
+
+  // the foot's presses as drawn, the one at the left first: the main one is the last
+  const ASKED = 'Có hàng cho đơn này không?';
+  it.each<[string, At, string[], string[], boolean]>([
+    ['a draft', { order: draft }, ['Xác nhận'], ['Xác nhận'], false],
+    ['to check', { order: unsent }, ['Chờ hàng', 'Có hàng'], ['Chờ hàng', 'Có hàng'], true],
+    ['awaited', { order: unsent, status: 'awaited' }, ['Có hàng'], ['Có hàng'], false],
+    [
+      'in, not counted',
+      { order: unsent, status: 'found' },
+      ['Thiếu hàng', 'Đã kiểm đủ'],
+      ['Thiếu hàng', 'Đã kiểm đủ'],
+      true,
+    ],
+    ['short', { order: unsent, status: 'short' }, ['Đã kiểm đủ'], ['Đã kiểm đủ'], false],
+    [
+      'to pack',
+      { order: unsent, status: 'counted' },
+      ['Đã đóng gói xong'],
+      ['Đã đóng gói xong'],
+      false,
+    ],
+    [
+      'ready to deliver',
+      { order: unsent, status: 'prepared', record: confirmedNow },
+      ['Giao ngoài', 'Giao'],
+      ['Giao ngoài', 'Giao'],
+      false,
+    ],
+    ['given to a driver', { order: given, status: 'prepared' }, [], [], false],
+    [
+      'gone with a carrier',
+      { order: unsent, status: 'prepared', record: carried },
+      ['Đã giao'],
+      ['Đã giao'],
+      false,
+    ],
+    [
+      'delivered in part',
+      { order: unsent, status: 'prepared', record: parted },
+      [words.orders.giveRest],
+      [words.orders.giveRest],
+      false,
+    ],
+    [
+      'its goods coming back',
+      { order: unsent, status: 'prepared', record: returning },
+      [words.orders.sendAgain, words.orders.receivedBack],
+      [words.orders.sendAgain, words.orders.receivedBack],
+      false,
+    ],
+    // "Đã nhận lại hàng" answers no question, so the question is not said over it
+    [
+      'its goods coming back, to check',
+      { order: unsent, record: returning },
+      ['Chờ hàng', words.orders.receivedBack],
+      ['Chờ hàng', words.orders.receivedBack],
+      false,
+    ],
+    ['delivered', { order: fulfilled }, [], [], false],
+    ['cancelled', { order: cancelled }, [], [], false],
+  ])(
+    'holds the sportswear line’s two presses, %s, for the owner and for the office',
+    async (_name, at, owner, office, asked) => {
+      for (const [as, presses] of [
+        [undefined, owner],
+        [OFFICE, office],
+      ] as const) {
+        atWidth('phone');
+        open(at, line, as, reports);
+        await heading();
+        const foot = screen.queryByRole('group', { name: words.orders.statusMoves });
+        await waitFor(() =>
+          expect(textsOf(foot?.querySelectorAll('button, a') ?? [])).toEqual(presses),
+        );
+        expect(
+          screen.queryByText(ASKED) !== null || screen.queryByText(/đủ số lượng/) !== null,
+        ).toBe(asked);
+        cleanup();
+      }
+    },
+    SLOW.timeout,
+  );
+
+  it('brings a refused cancel into view where it took the last press', async () => {
+    atWidth('phone');
+    const shown = vi.fn();
+    Element.prototype.scrollIntoView = shown;
+    const { api } = open({ order: given }, line, OFFICE);
+    await heading();
+    const held = await api.me();
+    api.me.mockResolvedValue({ user: { ...held.user, permissions: { 'orders.canView': true } } });
+    api.cancelOrder.mockRejectedValue(new ApiError(403));
+    await user.click(
+      within(document.querySelector('[data-last-press]')!).getByRole('button', {
+        name: 'Hủy đơn',
+      }),
+    );
+    const sheet = within(await screen.findByRole('dialog'));
+    await user.click(sheet.getAllByRole('radio')[0]);
+    await user.click(sheet.getByRole('button', { name: 'Hủy đơn' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(words.orders.cancelOrderForbidden);
+    await waitFor(() => expect(shown.mock.instances).toContain(alert));
   });
 
   it('holds no window and no sheet inside it', async () => {

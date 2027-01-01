@@ -186,7 +186,7 @@ export function boxesOfRequest(request: SaveOrderRequest, drawn: OrderDoc): Form
     walkInOn: walkIn !== undefined,
     buyer: walkIn
       ? {
-          name: walkIn.name,
+          name: walkIn.unnamed ? '' : walkIn.name,
           phone: walkIn.phone ?? '',
           address: walkIn.address ?? '',
           mapUrl: walkIn.mapUrl ?? '',

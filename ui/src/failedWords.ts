@@ -9,6 +9,7 @@ import {
   PICKS_REFUSED,
   PHOTOS_UNSENT,
   NO_LINES_REFUSED,
+  UNNAMED_REFUSED,
   MEMOS_OFF,
   MEMOS_FULL,
   MEMO_LATE,
@@ -26,6 +27,7 @@ export function failedWords(t: TFunction, general: string, detail: string | null
   if (detail === PICKS_REFUSED) return t('orders.picksRefused');
   if (detail === PHOTOS_UNSENT) return t('orders.photosNotArrived');
   if (detail === NO_LINES_REFUSED) return t('orders.noLinesRefused');
+  if (detail === UNNAMED_REFUSED) return t('orders.walkInNameNeeded');
   if (detail === MEMOS_OFF) return t('memos.off');
   if (detail === MEMOS_FULL) return t('memos.full');
   if (detail === MEMO_LATE) return t('memos.late');

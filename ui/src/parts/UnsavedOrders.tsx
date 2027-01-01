@@ -16,6 +16,7 @@ import type { PageProps } from '../page';
 import type { TypedForm } from '../typedOrders';
 
 type Unsaved = { id: string; typed: TypedForm };
+import { unnamedName } from './orderFormState';
 
 /** The new orders typed on this device and not saved, the form open now left out: one stands open, more are one
  * fold. "Bỏ" asks first. */
@@ -34,7 +35,10 @@ export function UnsavedOrders({ page, open }: { page: PageProps; open: string })
   if (others.length === 0 || customers.status === 'loading') return null;
   const nameOf = ({ boxes }: TypedForm) =>
     (boxes.walkInOn
-      ? boxes.buyer.name.trim()
+      ? boxes.buyer.name.trim() ||
+        (page.walkInNoName && boxes.buyer.phone
+          ? unnamedName(t('orders.walkIn'), boxes.buyer.phone)
+          : '')
       : customers.data?.records.find(({ record }) => record.id === boxes.customerId)?.record
           .name) || t('orders.unsavedNobody');
   const rows = others.map(({ id, typed }, at) => {

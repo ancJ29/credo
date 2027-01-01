@@ -5,6 +5,7 @@ import {
   type Order,
   paymentStateShown,
   paymentStateOf,
+  isUnnamed,
 } from '@credo/shared';
 import { Group, Stack } from '@mantine/core';
 import type { TFunction } from 'i18next';
@@ -23,7 +24,7 @@ import { orderIsLate, orderIsUrgent } from '../../orderFilter';
 import { orderGoods } from '../../orderGoods';
 import { PaymentTag } from '../../parts/OrderPayments';
 import { groupsShown } from '../../paging';
-import { outsideTag } from '../../parts/OrderParts';
+import { outsideTag, buyerCalled } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
 import { PersonName } from '../../components/atoms/PersonName';
 import { customerPathFor, staffPathFor } from '../../parts/personPaths';
@@ -79,7 +80,7 @@ export function orderRows({
 }) {
   /** An order's customer cell: the name, with "Khách lẻ" beside it for a walk-in buyer. */
   const customerCell = (order: Order) =>
-    isWalkIn(order.customer) ? (
+    isWalkIn(order.customer) && !isUnnamed(order.customer) ? (
       <Group gap="xs" wrap="wrap">
         {order.customer.name}
         <Tag>{t('orders.walkIn')}</Tag>
@@ -136,7 +137,7 @@ export function orderRows({
         line: [
           order.number,
           said?.pieces,
-          isWalkIn(order.customer) ? t('orders.walkIn') : undefined,
+          buyerCalled(t, order.customer).tag,
           withDriver ? (order.request?.driver.name ?? outsideTag(t, order)) : undefined,
           withDriver && orderDayOf(order) !== order.day
             ? t('orders.orderedOnRow', { day: shownDay(orderDayOf(order), language) })

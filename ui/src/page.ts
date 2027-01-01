@@ -83,6 +83,8 @@ export type PageProps = {
   memos?: boolean;
   /** Whether a new order's form opens with delivery set to tomorrow (`deliversTomorrow` of the settings); none as off. */
   deliverTomorrow?: boolean;
+  /** Whether a walk-in buyer needs no name (`walksInUnnamed` of the settings); none as off. */
+  walkInNoName?: boolean;
   /** Which changes of their notes this person has opened on this device, where the company marks a changed note for its driver (`marksChanged` of the settings); none while off, or where the page is shown without the app (no mark). */
   seen?: SeenChangeStore | undefined;
   /** Which cancelled notes this person has opened on this device, for a driver who takes the goods first (the line's
