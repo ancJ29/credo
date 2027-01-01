@@ -61,10 +61,10 @@ export function BrandingPage({
     storedIcon('app-icon'),
   ].filter(Boolean).length;
   const noPicture = held === 0;
-  /** How many of the three switches of the frame are on. */
+  /** The switches of the frame that are on. */
   const switchesOn = (['whiteHeader', 'whiteMenu', 'menuIcons'] as const).filter(
     (field) => draft[field],
-  ).length;
+  );
   const { t } = useTranslation();
   const brand = isHexColour(draft.colour) ? draft.colour : config.colour;
   const letter = markLetter(draft.name, draft.markLetters);
@@ -252,7 +252,10 @@ export function BrandingPage({
               title={t('settings.frame')}
               split
               fold={{
-                line: t('settings.foldFrame', { colour: colourName, count: switchesOn }),
+                line: [
+                  t('settings.foldFrame', { colour: colourName }),
+                  ...switchesOn.map((field) => t(`settings.${field}`)),
+                ].join(' · '),
                 opens: !isHexColour(draft.colour),
               }}
             >

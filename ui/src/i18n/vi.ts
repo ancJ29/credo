@@ -134,8 +134,8 @@ export const vi: Dictionary = {
     defaultLanguage: 'Ngôn ngữ mặc định',
     prices: {
       switch: 'Quản lý giá bán',
-      required: 'Bắt buộc có giá',
-      optional: 'Giá không bắt buộc',
+      on: 'Đang bật',
+      off: 'Đang tắt',
       unset: 'Chưa chọn',
       askTitle: 'Quản lý giá bán?',
       askYes: 'Có, mỗi sản phẩm có giá',
@@ -189,7 +189,7 @@ export const vi: Dictionary = {
     rootTag: 'Quản trị',
     unsaved: '● Chưa lưu',
     foldPictures: 'Đã tải lên {{count}} ảnh',
-    foldFrame: 'Màu {{colour}} · bật {{count}} tùy chọn',
+    foldFrame: 'Màu {{colour}}',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (mặc định)',
     group: {
@@ -792,7 +792,6 @@ export const vi: Dictionary = {
   },
   quantityPicks: {
     title: 'Số lượng gợi ý',
-    hint: 'Tối đa 6 số, cách nhau bằng dấu phẩy. Để trống thì không gợi ý.',
     bad: 'Số gợi ý chưa đúng. Ví dụ: 10, 20, 50',
   },
   orderRules: {
@@ -949,7 +948,6 @@ export const vi: Dictionary = {
   shop: {
     title: 'Vị trí cửa hàng',
     box: 'Địa chỉ cửa hàng',
-    hint: 'Có vị trí này thì xếp tự động được theo đường ngắn nhất.',
     needsPin: 'Ghim vị trí trên bản đồ để lưu.',
   },
   documents: {

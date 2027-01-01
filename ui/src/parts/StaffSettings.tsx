@@ -573,7 +573,7 @@ const countOfPeople = (people: EmployeeDoc[] | null): CountOf | null =>
             (kind === 'departments' ? doc.employee.department : doc.employee.position)?.id === id,
         ).length;
 
-/** The root's page for what the company records of its people, in Settings: credo's switches in one plain sentence (on a phone a closed fold, its line the names that are on), departments and positions with the people in each, the company's own fields, the sign-in ways and the numbering. It keeps its own record and saves on its own version; an outcome that is not "saved" keeps what was typed. */
+/** The root's page for what the company records of its people, in Settings: credo's switches in one plain sentence (drawn open on a phone too: a fold of one sentence would give no more than its own line), departments and positions with the people in each, the company's own fields, the sign-in ways and the numbering. It keeps its own record and saves on its own version; an outcome that is not "saved" keeps what was typed. */
 export function StaffSettings(page: PageProps) {
   const { api } = page;
   const { t } = useTranslation();

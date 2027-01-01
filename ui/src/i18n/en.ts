@@ -133,8 +133,8 @@ export const en = {
     defaultLanguage: 'Default language',
     prices: {
       switch: 'Manage selling prices',
-      required: 'Prices required',
-      optional: 'Prices optional',
+      on: 'On',
+      off: 'Off',
       unset: 'Not chosen',
       askTitle: 'Manage selling prices?',
       askYes: 'Yes, every product has a price',
@@ -189,7 +189,7 @@ export const en = {
     rootTag: 'Admin',
     unsaved: '● Unsaved',
     foldPictures: 'Pictures uploaded: {{count}}',
-    foldFrame: 'Color {{colour}} · options on: {{count}}',
+    foldFrame: 'Color {{colour}}',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (default)',
     group: {
@@ -794,7 +794,6 @@ export const en = {
   },
   quantityPicks: {
     title: 'Suggested quantities',
-    hint: 'Up to 6 numbers, separated by commas. Leave empty for none.',
     bad: 'These numbers are not right. Example: 10, 20, 50',
   },
   orderRules: {
@@ -952,7 +951,6 @@ export const en = {
   shop: {
     title: 'Shop location',
     box: 'Shop address',
-    hint: 'With it, stops can be sorted by the shortest way.',
     needsPin: 'Pin the location on the map to save.',
   },
   documents: {

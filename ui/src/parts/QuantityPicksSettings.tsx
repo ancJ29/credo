@@ -2,7 +2,6 @@ import { type ConfigDoc, quantityPicksOf, quantityPicksSchema } from '@credo/sha
 import { Stack, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Caption } from '../components/atoms/Caption';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import type { RecordOutcome } from '../components/organisms/SaveMessage';
 import { WIDTHS } from '../design-system/tokens';
@@ -62,10 +61,10 @@ function PicksForm({ saved, saving, outcome, onSave, onReload }: FormProps) {
       >
         <Stack gap="sm">
           <SetupSays outcome={outcome} onReload={onReload} />
-          <Caption>{t('quantityPicks.hint')}</Caption>
           <TextInput
             aria-label={t('quantityPicks.title')}
             autoComplete="off"
+            placeholder="10, 20, 50"
             maw={WIDTHS.field}
             value={text}
             error={refused ? t('quantityPicks.bad') : undefined}
