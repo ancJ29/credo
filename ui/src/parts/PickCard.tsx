@@ -50,7 +50,7 @@ export function PickCard({
   texts: Record<string, string>;
   /** The products' own fields, whose options the table lacks are offered. */
   fields: readonly CustomField[];
-  focus?: { box: string; ask: number } | undefined;
+  focus?: { box: string; ask: number; done?: () => void } | undefined;
   /** The company's ready numbers. */
   picks?: readonly number[] | undefined;
   locked?: boolean;
@@ -72,6 +72,8 @@ export function PickCard({
     <Paper
       component="section"
       aria-labelledby={head}
+      data-card={code}
+      tabIndex={-1}
       className={classes.card}
       radius="md"
       p={SPACING.md}

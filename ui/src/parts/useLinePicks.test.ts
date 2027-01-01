@@ -41,13 +41,52 @@ describe('a table kept on the device, over the lines the form starts from', () =
     expect(adopted(lines, { productId: 'gone', texts: {} }, source).lines).toBe(lines);
   });
 
+  it('keeps the lines’ figures where the table now names its boxes anew', () => {
+    // typed as M 20 and L 30 on a product with sizes alone, which has two colours by now
+    const products = [product('one', { size: ['M', 'L'], colour: ['Đen', 'Trắng'] })];
+    const lines = [
+      {
+        productId: 'one',
+        quantity: 50,
+        cells: [
+          { of: { size: 'M' }, quantity: 20 },
+          { of: { size: 'L' }, quantity: 30 },
+        ],
+      },
+    ];
+    const kept = { productId: 'one', texts: { '["M"]': '20', '["L"]': '30' } };
+    const found = adopted(lines, kept, { ...source, products });
+    expect(found.lines).toBe(lines);
+    expect(Object.values(found.grid!.texts)).toEqual(['20', '30']);
+  });
+
+  it('never undoes the figure somebody else gave the line meanwhile', () => {
+    const lines = [{ productId: 'one', quantity: 9, cells: [cell('Đen', 9)] }];
+    const kept = { productId: 'one', texts: { '["FreeSize","Đen"]': '3' } };
+    const found = adopted(lines, kept, source);
+    expect(found.lines).toBe(lines);
+    expect(found.grid!.texts).toEqual({ '["FreeSize","Đen"]': '9' });
+  });
+
+  it('puts no line of the saved order back that was taken off meanwhile', () => {
+    const drawn = { record: { lines: [{ productId: 'one', quantity: 1 }] } } as unknown;
+    const kept = { productId: 'one', texts: { '["FreeSize","Đen"]': '3' } };
+    const found = adopted([], kept, { ...source, drawn: drawn as OrderDoc });
+    expect(found).toEqual({ lines: [], grid: undefined });
+  });
+
+  it('draws nothing of texts that fit no table where there is no line', () => {
+    const found = adopted([], { productId: 'one', texts: { '["XL"]': '1' } }, source);
+    expect(found).toEqual({ lines: [], grid: { productId: 'one', texts: {} } });
+  });
+
   it('takes a saved order’s own words for a line it holds', () => {
     const picks = {
       fields: [{ key: 'colour', label: { vi: 'Màu cũ', en: 'Old' } }],
       cells: [cell('Đen', 1)],
     };
     const drawn = { record: { lines: [{ productId: 'one', quantity: 1, picks }] } } as unknown;
-    const lines = [{ productId: 'one', quantity: 1, cells: [cell('Đen', 1)] }];
+    const lines = [{ productId: 'one', quantity: 3, cells: [cell('Đen', 3)] }];
     const found = adopted(
       lines,
       { productId: 'one', texts: { '["FreeSize","Đen"]': '3' } },

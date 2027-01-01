@@ -1,6 +1,7 @@
 import { can, type OrderDoc, type Product } from '@credo/shared';
-import { Group, Stack, Text, Title } from '@mantine/core';
+import { Group, Stack, Text, Title, VisuallyHidden } from '@mantine/core';
 import type { RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { RecordLines } from '../components/organisms/RecordLines';
@@ -135,6 +136,18 @@ export function OrderFormLines({
       }),
     ),
   ];
+  // "Bỏ mẫu này" and "Hoàn tác" go away with the press: the hand goes to what stands in their place
+  const dropCard = (id: string) => {
+    flushSync(() => cards.drop(id));
+    document.querySelector<HTMLElement>(`[data-dropped="${id}"] button`)?.focus();
+  };
+  const undoDrop = (id: string, code: string) => {
+    flushSync(() => cards.undo(id));
+    [...document.querySelectorAll<HTMLElement>('[data-card]')]
+      .find((card) => card.dataset['card'] === code)
+      ?.focus();
+  };
+  const lastDropped = products.find((one) => one.id === cards.dropped.at(-1)?.line.productId);
   const noteOf = (line: (typeof priced)[number]) => {
     const now = moved.get(line.productId);
     if (!prices) return undefined;
@@ -168,7 +181,7 @@ export function OrderFormLines({
       onTexts={(texts) => cards.type(line.productId, texts)}
       onOpen={() => cards.show(line.productId)}
       onAdd={(key, value) => cards.add(line.productId, key, value)}
-      onDrop={() => cards.drop(line.productId)}
+      onDrop={() => dropCard(line.productId)}
     />
   );
   const count = tabled.length + rows.length;
@@ -249,16 +262,20 @@ export function OrderFormLines({
             )}
         </Stack>
       )}
+      {/* there before anything is said in it, so that a product taken off is read out */}
+      <VisuallyHidden aria-live="polite">
+        {lastDropped ? t('orders.dropped', { name: lastDropped.name }) : ''}
+      </VisuallyHidden>
       {cards.dropped.map(({ line }) => {
-        const name = products.find((one) => one.id === line.productId)?.name;
+        const product = products.find((one) => one.id === line.productId);
         return (
-          name && (
-            <Group key={line.productId} gap="sm" wrap="wrap">
-              <Text>{t('orders.dropped', { name })}</Text>
+          product && (
+            <Group key={line.productId} gap="sm" wrap="wrap" data-dropped={line.productId}>
+              <Text>{t('orders.dropped', { name: product.name })}</Text>
               <ActionButton
                 meaning="quiet"
                 disabled={locked}
-                onClick={() => cards.undo(line.productId)}
+                onClick={() => undoDrop(line.productId, product.code)}
               >
                 {t('orders.undoDrop')}
               </ActionButton>

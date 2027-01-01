@@ -45,8 +45,8 @@ export function PickTable({
   picks?: readonly number[] | undefined;
   /** What is left in each box, by its id: a give's grid, where more is wrong. */
   most?: Record<string, number> | undefined;
-  /** The box that takes the hand, a new `ask` each time it is asked for. */
-  focus?: { box: string; ask: number } | undefined;
+  /** The box that takes the hand, a new `ask` each time it is asked for; `done` once it has it. */
+  focus?: { box: string; ask: number; done?: () => void } | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -73,11 +73,15 @@ export function PickTable({
   );
   const wanted = focus?.box;
   const ask = focus?.ask;
+  const done = focus?.done;
   useEffect(() => {
-    [...scope.current!.querySelectorAll<HTMLInputElement>('input')]
-      .find((input) => input.dataset.box === wanted)
-      ?.focus();
-  }, [wanted, ask]);
+    const box = [...scope.current!.querySelectorAll<HTMLInputElement>('input')].find(
+      (input) => input.dataset.box === wanted,
+    );
+    if (!box) return;
+    box.focus();
+    done?.();
+  }, [wanted, ask, done]);
   /** "Enter" goes on to the next box, from the last to the window's main press: it never submits from a box. */
   const next = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter') return;
