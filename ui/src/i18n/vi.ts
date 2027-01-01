@@ -774,7 +774,7 @@ export const vi: Dictionary = {
     everybody: 'Quyền chung cho phép mọi người được chỉ định làm tài xế.',
     besides: '{{count}} người khác được chỉ định nhờ vị trí hoặc quyền riêng, sửa ở',
     besidesOne: '{{count}} người khác được chỉ định nhờ vị trí hoặc quyền riêng, sửa ở',
-    names: 'Hiện có thể chỉ định: {{names}}',
+    names: 'Chỉ định được: {{names}}',
     nobody: 'Chưa có ai để chỉ định làm tài xế.',
     ownerAlways: 'Chủ cửa hàng luôn được chỉ định.',
     ownerInDepartment: 'Chủ cửa hàng đã vào phòng ban thì luôn được chỉ định.',

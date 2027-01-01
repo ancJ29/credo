@@ -776,7 +776,7 @@ export const en = {
       '{{count}} other people can be named through a position or their own rights, edited in',
     besidesOne:
       '{{count}} other person can be named through a position or their own rights, edited in',
-    names: 'Can be named now: {{names}}',
+    names: 'Can be named: {{names}}',
     nobody: 'Nobody can be named a driver yet.',
     ownerAlways: 'The owner can always be named.',
     ownerInDepartment: 'An owner in a department can always be named.',
