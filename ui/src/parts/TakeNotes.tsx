@@ -84,7 +84,10 @@ export function TakeFoot({
             disabled={going}
             onClick={onPress}
           >
-            {t('myDeliveries.takeNotes', { act, count })}
+            {t(count === 1 ? 'myDeliveries.takeNotesOne' : 'myDeliveries.takeNotes', {
+              act,
+              count,
+            })}
           </BarPress>
         )
       }

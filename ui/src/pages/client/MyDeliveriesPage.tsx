@@ -8,7 +8,7 @@ import {
   statusIcon,
   statusOf,
 } from '@credo/shared';
-import { Stack } from '@mantine/core';
+import { Stack, VisuallyHidden } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { namedDay, shownDay } from '../../day';
@@ -107,8 +107,10 @@ export function MyDeliveriesPage(page: PageProps) {
   const words = useStatusWords(page);
   const stateWord = useStateWord();
   const noteFields = useNoteFields(page);
+  const first = takesFirst(words.flow);
   const quick = useDeliveryQuick(all, codes, {
-    page,
+    // a cancelled note opened is written down only where one is told
+    page: first ? page : { ...page, told: undefined },
     user: page.user,
     fields: noteFields,
     own: true,
@@ -137,7 +139,6 @@ export function MyDeliveriesPage(page: PageProps) {
       ...(asked === null ? {} : { tab: asked }),
     });
   }, [page.lists, filter.day, filter.urgent, asked]);
-  const first = takesFirst(words.flow);
   // the cancelled the driver has not opened stand over the tabs of what is still to do
   const untold = useToldNotes(page, Boolean(quick.sheet));
   const told = first ? rowsOf('cancelled').filter(untold) : [];
@@ -152,7 +153,18 @@ export function MyDeliveriesPage(page: PageProps) {
     docs: made.docs,
     waiting: first ? rowsOf('waiting') : [],
     ready: first && made.whole,
+    reread: () => made.check(),
   });
+  // The press that took the notes goes away with them: the hand goes to the open tab, never from somewhere else.
+  const pageBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!take.last?.done) return;
+    const at = document.activeElement;
+    if (at && at !== document.body && !at.closest('[role="tablist"], [data-testid="page-foot"]')) {
+      return;
+    }
+    pageBox.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  }, [take.last, open]);
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -394,8 +406,19 @@ export function MyDeliveriesPage(page: PageProps) {
   }
 
   return (
-    <Stack gap="md" className={classes.page}>
+    <Stack gap="md" className={classes.page} ref={pageBox}>
       <PageHeader title={t('nav.myDeliveries')} />
+      {first && (
+        // there before anything is said in it, so that what comes is read out
+        <VisuallyHidden aria-live="polite">
+          {take.last && take.last.went > 0
+            ? t(take.last.went === 1 ? 'myDeliveries.takenOne' : 'myDeliveries.taken', {
+                act: takeAct,
+                count: take.last.went,
+              })
+            : ''}
+        </VisuallyHidden>
+      )}
       <CopyFailed failed={copies.checkFailed} />
       <Loaded status={copies.status} onRetry={copies.reload}>
         <PageTabs

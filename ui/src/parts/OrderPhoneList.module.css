@@ -41,6 +41,11 @@
   opacity: 0.75;
 }
 
+/* The chosen one's count keeps the brand's text whole: faded it reads too weakly. */
+.chip[aria-pressed='true'] .count {
+  opacity: 1;
+}
+
 .list {
   margin-inline: calc(-1 * var(--mantine-spacing-md));
 }

@@ -40,12 +40,17 @@ export function useOpenedNote(page: PageProps | undefined, request: DeliveryRequ
   const change = request?.corrected?.at;
   // a cancelled note opened is told no more
   const told = useRef(page?.told);
+  // none where the page writes no cancelled note down, which may be known only once the company's line is read
+  const tells = page?.told !== undefined;
+  useEffect(() => {
+    told.current = page?.told;
+  });
   const gone = request && toldOf(request) ? request : undefined;
   const goneId = gone?.id;
   const goneDay = gone?.day;
   useEffect(() => {
-    if (goneId !== undefined) void told.current?.openGone(goneId, goneDay!);
-  }, [goneId, goneDay]);
+    if (tells && goneId !== undefined) void told.current?.openGone(goneId, goneDay!);
+  }, [tells, goneId, goneDay]);
   useEffect(() => {
     if (!store.current || id === undefined) return;
     const held = store.current.open(id, change);

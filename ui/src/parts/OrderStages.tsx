@@ -120,7 +120,7 @@ export function StepsHead({
 }
 
 /** Whom the order is for and for when, said in the head once step 1 is left. */
-export type For = { name: string; deliverOn: string; urgent: boolean };
+export type For = { name: string; deliverOn: string; orderedOn: string; urgent: boolean };
 
 /** A new order on a phone, a step at a time under a head that stays: the step's boxes and, pinned at the foot, the way
  * on where they are valid (`ready`), which at the last step is the save. */
@@ -151,7 +151,7 @@ export function OrderStages({
   };
   /** The last step's presses, the form's own save: the main one, and the draft's beside it where the main one
    * confirms. */
-  save: { main: ReactNode; quiet?: ReactNode };
+  save: { message?: ReactNode; main: ReactNode; quiet?: ReactNode };
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -193,6 +193,11 @@ export function OrderStages({
                   {who.name}
                 </Text>
                 <Group gap="xs">
+                  {who.orderedOn !== '' && (
+                    <Text {...TYPE.caption}>
+                      {t('orders.orderedDay', { day: weekdayDay(who.orderedOn, language) })}
+                    </Text>
+                  )}
                   <Text {...TYPE.caption}>
                     {who.deliverOn === ''
                       ? t('orders.noDeliverDay')
@@ -228,7 +233,7 @@ export function OrderStages({
       </Stack>
       <div onClickCapture={steps.press}>
         {last ? (
-          <PageFoot main={save.main} quiet={save.quiet} />
+          <PageFoot message={save.message} main={save.main} quiet={save.quiet} />
         ) : (
           <PageFoot
             main={

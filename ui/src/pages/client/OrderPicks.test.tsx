@@ -111,8 +111,12 @@ describe('a size and a colour picked on an order’s line', () => {
     expect(screen.getByText(nothing)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.orders.dropProduct }));
     expect(screen.queryByText(nothing)).toBeNull();
-    await user.click(screen.getByRole('button', { name: words.orders.undoDrop }));
+    // the press gone, the hand is on the one that puts it back, and then on the card back
+    const undo = screen.getByRole('button', { name: words.orders.undoDrop });
+    expect(document.activeElement).toBe(undo);
+    await user.click(undo);
     expect(screen.getByText(nothing)).toBeTruthy();
+    expect(document.activeElement?.getAttribute('data-card')).toBe(DEMO_PRODUCTS[1].code);
 
     await user.click(
       screen.getByRole('button', { name: `Sửa size, màu: ${DEMO_PRODUCTS[0].name}` }),
@@ -1152,5 +1156,113 @@ describe('one field alone on an order’s table', () => {
       'XS{Enter}',
     );
     await waitFor(async () => expect(document.activeElement).toBe(await box('Size, XS')));
+  });
+});
+
+describe('a table open as its product gains a field', () => {
+  it('keeps the figures typed: they stand under no value, and the next one joins them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    atWidth('wide');
+    // sizes alone at first, both fields ticked; a colleague then fills the colours in
+    let colours: string[] = [];
+    const sized = (records: readonly { record: { extra: Record<string, unknown> } }[]) => {
+      for (const { record } of records) record.extra = { size: ['M', 'L'], colour: colours };
+    };
+    openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: (api, original) => {
+        ticked(api, original);
+        api.productsCopy.mockImplementation(async (version) => {
+          const read = await original.productsCopy(version);
+          if (read.changed) sized(read.data.records);
+          return read;
+        });
+        // the minute's ask answers the products anew
+        api.checkCopies.mockImplementation(async (held) => {
+          const asked = colours.length > 0 && 'products' in held ? { products: '' } : {};
+          const reply = await original.checkCopies({ ...held, ...asked });
+          const moved = reply.moved?.products;
+          if (moved) sized((moved.data as { records: Parameters<typeof sized>[0] }).records);
+          return reply;
+        });
+      },
+    });
+    await chooseProduct(0);
+    await user.type(await box('Size, M'), '20');
+    await user.type(await box('Size, L'), '30');
+
+    colours = ['Đen', 'Trắng'];
+    checkAgain();
+    await box('Đen, M');
+    const figures = () =>
+      screen
+        .getAllByRole<HTMLInputElement>('textbox', { name: /^(–|Đen|Trắng), (M|L)$/ })
+        .map((one) => one.value)
+        .filter((value) => value !== '');
+    expect(figures()).toEqual(['20', '30']);
+    await user.type(await box('Đen, M'), '5');
+    expect(screen.getByText(`55 ${DEMO_PRODUCTS[0].unit}`)).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  it('says by its name over the save a product chosen and given no figure', async () => {
+    atWidth('wide');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi', override: ticked });
+    const said = words.orders.leftOut.replace('{{name}}', DEMO_PRODUCTS[0].name);
+    await chooseProduct(0);
+    expect(screen.getByText(said)).toBeTruthy();
+    await user.type(await box('Đen, M'), '2');
+    expect(screen.queryByText(said)).toBeNull();
+  });
+
+  it('takes an option’s name typed as another for that option, and asks the hand for its box once', async () => {
+    const size = {
+      ...field('size', 'Size'),
+      kind: 'choices' as const,
+      options: [
+        { value: 'small', label: { vi: 'Nhỏ', en: 'Small' } },
+        { value: 'large', label: { vi: 'Lớn', en: 'Large' } },
+        { value: 'huge', label: { vi: 'Đại', en: 'Huge' } },
+      ],
+    };
+    const kv = memory();
+    atWidth('wide');
+    openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: kv,
+      override: (api, original) => {
+        ticked(api, original);
+        api.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          if (read.changed) read.data.products = [size];
+          return read;
+        });
+        api.productsCopy.mockImplementation(async (version) => {
+          const read = await original.productsCopy(version);
+          if (read.changed)
+            for (const { record } of read.data.records) record.extra = { size: ['large', 'huge'] };
+          return read;
+        });
+      },
+    });
+    await chooseProduct(0);
+    await user.click(
+      screen.getByRole('button', { name: words.orders.addPick.replace('{{name}}', 'size') }),
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: words.orders.otherPick.replace('{{name}}', 'Size') }),
+      'nhỏ{Enter}',
+    );
+    await waitFor(async () => expect(document.activeElement).toBe(await box('Size, Nhỏ')));
+    await user.keyboard('4');
+    await waitFor(() => expect([...kv.held.values()].join()).toContain('"size":"small"'));
+
+    await chooseProduct(1);
+    await user.click(screen.getByRole('button', { name: `Sửa size: ${DEMO_PRODUCTS[0].name}` }));
+    expect((await box('Size, Nhỏ')).value).toBe('4');
+    expect(document.activeElement).not.toBe(await box('Size, Nhỏ'));
   });
 });

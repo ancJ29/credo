@@ -1,7 +1,7 @@
 import type { CustomField, Language, OrderDoc, PickCell, Product } from '@credo/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Grid, namedIn, pickGrid, readGrid, textsIn, textsOf } from '../pickGrid';
+import { figuresOf, type Grid, namedIn, pickGrid, readGrid, textsIn, textsOf } from '../pickGrid';
 import type { OpenGrid } from '../typedOrders';
 import type { Lines } from './orderFormState';
 
@@ -76,8 +76,25 @@ const placed = (lines: Lines, line: Line): Lines =>
     ? lines.map((one) => (one.productId === line.productId ? line : one))
     : [...lines, line];
 
-/** A form as kept on the device, over what it starts from: the figures of the table last typed in are its line's. A
- * form kept with a table open in a window, whose product is no line yet, gets its line. */
+const boxIds = (grid: Grid) =>
+  new Set(grid.blocks.flatMap((block) => block.boxes.map((b) => b.id)));
+
+/** Whether every box a text is typed in is one the table has: a product that gained a field names its boxes anew. */
+const fits = (grid: Grid, texts: Record<string, string>) => {
+  const ids = boxIds(grid);
+  return Object.entries(texts).every(([id, text]) => text === '' || ids.has(id));
+};
+
+const sameFigures = (grid: Grid, one: readonly PickCell[], other: readonly PickCell[]) => {
+  const sorted = (cells: readonly PickCell[]) =>
+    JSON.stringify(Object.entries(figuresOf(grid, cells)).sort());
+  return sorted(one) === sorted(other);
+};
+
+/** A form as kept on the device, over what it starts from. The kept lines hold every good figure typed, so the kept
+ * texts stand only where they say what the line says (a wrong figure comes back with them): where they say other than
+ * the line does, a newer figure of somebody else's or a table that names its boxes anew, the boxes show the line's.
+ * A form kept with a table open in a window, whose product is no line yet, gets its line. */
 export function adopted(lines: Lines, grid: OpenGrid | undefined, source: Source) {
   if (!grid) return { lines, grid };
   const line = lines.find((one) => one.productId === grid.productId);
@@ -87,15 +104,26 @@ export function adopted(lines: Lines, grid: OpenGrid | undefined, source: Source
   const held = source.drawn?.record.lines.find((one) => one.productId === product.id)?.picks;
   // the window's boxes, named by the asked fields alone
   const asked = pickGrid(product.extra, source.fields, source.language, held, line?.cells)!;
-  const ids = new Set(table.blocks.flatMap((block) => block.boxes.map((box) => box.id)));
-  const texts = Object.keys(grid.texts).every((id) => ids.has(id))
+  const texts = fits(table, grid.texts)
     ? grid.texts
-    : textsIn(asked, table, grid.texts);
-  const read = readGrid(table, texts, source.language);
-  const plain = line && !line.cells ? line.quantity : 0;
+    : fits(asked, grid.texts)
+      ? textsIn(asked, table, grid.texts)
+      : null;
+  const read = texts && readGrid(table, texts, source.language);
+  if (texts && read && (!line || sameFigures(table, read.cells, line.cells ?? []))) {
+    // a line of the saved order that the kept form lacks was taken off meanwhile: it stays off
+    if (!line && source.drawn?.record.lines.some((one) => one.productId === product.id)) {
+      return { lines, grid: undefined };
+    }
+    const plain = line && !line.cells ? line.quantity : 0;
+    return {
+      lines: placed(lines, lineFrom(read, product.id, plain)),
+      grid: { productId: product.id, texts },
+    };
+  }
   return {
-    lines: placed(lines, lineFrom(read, product.id, plain)),
-    grid: { productId: product.id, texts },
+    lines,
+    grid: { productId: product.id, texts: textsOf(table, line?.cells ?? [], source.language) },
   };
 }
 
@@ -138,14 +166,21 @@ export function useLinePicks({
   }>();
   const [dropped, setDropped] = useState<{ line: Line; at: number }[]>([]);
 
-  const entryOf = (productId: string) => {
-    const entry = typed[productId];
-    return entry && entry.made === madeOf(lineOf(productId)) ? entry : undefined;
+  /** A line's table and what its boxes hold, where that is still the line's: a line changed from outside, and a table
+   * that names its boxes anew, drop the texts, and the boxes show the line's own figures. */
+  const liveOf = (productId: string) => {
+    const line = lineOf(productId);
+    const table = (texts?: Record<string, string>) =>
+      tableOf(source, productId, line, texts, added[productId]);
+    const held = typed[productId];
+    if (held && held.made === madeOf(line)) {
+      const grid = table(held.texts);
+      if (grid && fits(grid, held.texts)) return { line, grid, entry: held };
+    }
+    return { line, grid: table(), entry: undefined };
   };
   const card = (productId: string): Card | null => {
-    const line = lineOf(productId);
-    const entry = entryOf(productId);
-    const grid = tableOf(source, productId, line, entry?.texts, added[productId]);
+    const { line, grid, entry } = liveOf(productId);
     if (!grid) return null;
     const texts = entry?.texts ?? textsOf(grid, line?.cells ?? [], language);
     const read = readGrid(grid, texts, language);
@@ -154,7 +189,7 @@ export function useLinePicks({
   const show = (productId: string) => setOpenId(productId);
   const wrong = lines.find((line) => card(line.productId)?.wrong)?.productId;
   const keptId = wrong ?? (last !== undefined && lineOf(last) ? last : undefined);
-  const keptTexts = keptId === undefined ? undefined : entryOf(keptId)?.texts;
+  const keptTexts = keptId === undefined ? undefined : liveOf(keptId).entry?.texts;
   return {
     card,
     /** Whether the product has something to choose, so that it is a card and no quantity is typed for it. */
@@ -172,7 +207,7 @@ export function useLinePicks({
     type: (productId: string, texts: Record<string, string>) => {
       const line = lineOf(productId)!;
       const grid = card(productId)!.grid;
-      const plain = entryOf(productId)?.plain ?? (line.cells ? 0 : line.quantity);
+      const plain = liveOf(productId).entry?.plain ?? (line.cells ? 0 : line.quantity);
       const next = lineFrom(readGrid(grid, texts, language), productId, plain);
       setTyped((was) => ({ ...was, [productId]: { texts, made: madeOf(next), plain } }));
       setLines(placed(lines, next));
@@ -186,16 +221,25 @@ export function useLinePicks({
       const same = (one: string) =>
         one.toLocaleLowerCase(language) === value.toLocaleLowerCase(language);
       const at = grid.keys.indexOf(key);
+      // the name of one of the field's options, typed, is that option
+      const option = fields
+        .filter((field) => field.key === key)
+        .flatMap((field) => field.options)
+        .find((one) => same(one.label[language]));
+      const named = option?.value ?? value;
       // the side of the table the field is: the first across, the last down
       const found =
         at === grid.keys.length - 1 && grid.keys.length > 1
-          ? grid.blocks.find((block) => same(block.id) || same(block.name))?.id
-          : grid.blocks[0].boxes.find((box) => same(box.of[key] ?? '') || same(box.name))?.of[key];
-      const taken = found ?? value;
+          ? grid.blocks.find((block) => same(block.id) || same(block.name) || block.id === named)
+              ?.id
+          : grid.blocks[0].boxes.find(
+              (box) => same(String(box.of[key])) || same(box.name) || box.of[key] === named,
+            )?.of[key];
+      const taken = found ?? named;
       if (found === undefined) {
         setAdded((was) => ({
           ...was,
-          [productId]: { ...was[productId], [key]: [...(was[productId]?.[key] ?? []), value] },
+          [productId]: { ...was[productId], [key]: [...(was[productId]?.[key] ?? []), named] },
         }));
       }
       setAsked((was) => ({ productId, key, value: taken, ask: (was?.ask ?? 0) + 1 }));
@@ -206,14 +250,16 @@ export function useLinePicks({
       const box = grid.blocks
         .flatMap((block) => block.boxes)
         .find((one) => one.of[asked.key] === asked.value);
-      return box && { box: box.id, ask: asked.ask };
+      // asked once: the card folded and opened again takes no hand by itself
+      return box && { box: box.id, ask: asked.ask, done: () => setAsked(undefined) };
     },
     drop: (productId: string) => {
       const at = lines.findIndex((line) => line.productId === productId);
       setDropped((was) => [...was, { line: lines[at], at }]);
       setLines(lines.toSpliced(at, 1));
     },
-    dropped,
+    /** The products taken off that can be put back: none the order holds again. */
+    dropped: dropped.filter((one) => !lineOf(one.line.productId)),
     undo: (productId: string) => {
       const found = dropped.find((one) => one.line.productId === productId)!;
       setDropped((was) => was.filter((one) => one !== found));

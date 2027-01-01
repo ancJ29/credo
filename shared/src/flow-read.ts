@@ -174,7 +174,7 @@ export function mayMove(
 /** The statuses this person may move the record to from where it stands, by the company's map: none
  * where the company set no move, or the person may not move it. `word` is the company's, if any; `act` is the
  * act the company named for the button that brings a record there, if any: none for a stage's own status that one
- * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named; `actColour` and `icon` are the status's own, as its badge draws them, pressed or not.
+ * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named; `actColour` and `icon` are the status's own: its badge's colour and its button's icon, pressed or not.
  * `presses` are the company's lists, where it limits who presses a step. */
 export function movesFrom(
   flow: FlowConfig,

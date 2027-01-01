@@ -1658,7 +1658,7 @@ describe('A driver who takes the goods first', () => {
         way === 'deliver' ? 'delivered' : 'cancelled',
       );
       // the answer lost, the press sent again
-      expect((await report(way, version, photos)).statusCode).toBeLessThan(500);
+      expect((await report(way, version, photos)).statusCode).toBe(200);
     },
   );
 

@@ -208,32 +208,140 @@ describe('the notes a driver takes together', () => {
   });
 
   it.each([
-    [403, words.myDeliveries.failForbidden],
-    [500, words.myDeliveries.failFailed],
-  ])('stop at a refusal (%s) and say it', async (status, said) => {
+    [403, words.myDeliveries.noteForbidden, 0],
+    [500, words.myDeliveries.noteFailed, 1],
+  ])(
+    'say a note refused (%s) by its number and take the next',
+    async (status, said, stillTicked) => {
+      let calls = 0;
+      const { api } = open('/my-deliveries', {
+        override: (spied, original) => {
+          spied.moveDeliveryStatus.mockImplementation((id, body) => {
+            calls += 1;
+            return calls === 1
+              ? Promise.reject(new ApiError(status))
+              : original.moveDeliveryStatus(id, body);
+          });
+        },
+      });
+      await ready();
+      await takeAll();
+
+      const [refused] = waiting;
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        said.replace('{{number}}', refused.number),
+      );
+      expect(api.moveDeliveryStatus).toHaveBeenCalledTimes(waiting.length);
+      await waitFor(() => expect(screen.queryAllByRole('checkbox')).toHaveLength(1));
+      expect(ticked()).toHaveLength(stillTicked);
+    },
+  );
+
+  it('count no note answered "done" that is another’s by now', async () => {
+    const other = DEMO_DELIVERIES.find((one) => one.driver.code === ONE)!.driver;
     const { api } = open('/my-deliveries', {
-      override: (spied) => {
-        spied.moveDeliveryStatus.mockRejectedValue(new ApiError(status));
+      override: (spied, original) => {
+        spied.moveDeliveryStatus.mockImplementation(async (id, body) => {
+          const done = await original.moveDeliveryStatus(id, body);
+          if (done.kind !== 'done') return done;
+          const record = { ...done.doc.record, driver: other };
+          return { ...done, doc: { ...done.doc, record } };
+        });
       },
     });
     await ready();
     await takeAll();
 
-    expect((await screen.findByRole('alert')).textContent).toBe(said);
-    expect(api.moveDeliveryStatus).toHaveBeenCalledTimes(1);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      words.myDeliveries.noteOther.replace('{{number}}', waiting[0].number),
+    );
+    expect(api.moveDeliveryStatus).toHaveBeenCalledTimes(waiting.length);
+    expect(screen.getByRole('tab', { selected: true }).textContent).not.toContain('Đang giao');
   });
 
-  it('send nothing more once the person is signed out meanwhile', async () => {
-    const { api } = open('/my-deliveries', {
+  it('say one note not recorded in its own words', async () => {
+    open('/my-deliveries', {
       override: (spied) => {
-        spied.moveDeliveryStatus.mockRejectedValue(new ApiError(401));
+        spied.moveDeliveryStatus.mockRejectedValue(new ApiError(null));
+      },
+    });
+    await ready();
+    await user.click(tick(waiting[0].number));
+    await user.click(press(1)!);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      words.myDeliveries.notesUnsentOne.replace('{{count}}', '1'),
+    );
+  });
+
+  it('leave the hand where the person put it meanwhile', async () => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const { api } = open('/my-deliveries', {
+      override: (spied, original) => {
+        spied.moveDeliveryStatus.mockImplementation(async (id, body) => {
+          await held;
+          return original.moveDeliveryStatus(id, body);
+        });
       },
     });
     await ready();
     await takeAll();
+    const elsewhere = screen.getByRole('button', { name: words.nav.hideMenu });
+    elsewhere.focus();
+    answer();
 
-    await waitFor(() => expect(screen.queryByRole('tablist')).toBeNull());
-    expect(api.moveDeliveryStatus).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(api.moveDeliveryStatus).toHaveBeenCalledTimes(waiting.length));
+    await waitFor(() => expect(screen.queryAllByRole('checkbox')).toHaveLength(0));
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it('say the take as a status and put the hand on the open tab', async () => {
+    open('/my-deliveries?tab=waiting');
+    await ready();
+    await takeAll();
+
+    const said = words.myDeliveries.taken
+      .replace('{{act}}', 'Đã lấy hàng')
+      .replace('{{count}}', String(waiting.length));
+    await waitFor(() => expect(screen.getByText(said).getAttribute('aria-live')).toBe('polite'));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('tab', { selected: true }));
+      expect(document.activeElement?.textContent).toContain('Đang giao');
+    });
+  });
+
+  /** A note's page opened from the phone's list, and the way back taken. */
+  const openAndBack = async (number: string) => {
+    await user.click(screen.getByRole('link', { name: new RegExp(number) }));
+    const [back] = await screen.findAllByRole('link', { name: words.myDeliveries.back });
+    await user.click(back);
+    await ready();
+  };
+
+  it('keep their ticks as a note is opened and the list come back to', async () => {
+    atWidth('phone');
+    open('/my-deliveries');
+    await ready();
+    await user.click(tick(waiting[0].number));
+    await user.click(tick(waiting[1].number));
+    await openAndBack(waiting[2].number);
+
+    expect(ticked()).toHaveLength(2);
+    atWidth('wide');
+  });
+
+  it('leave a note waiting alone unticked once the driver unticked it', async () => {
+    atWidth('phone');
+    const [alone] = waitingOf(ONE);
+    open('/my-deliveries?tab=waiting', { as: ONE });
+    await ready();
+    await waitFor(() => expect(ticked()).toHaveLength(1));
+    await user.click(tick(alone.number));
+    await openAndBack(alone.number);
+
+    expect(ticked()).toHaveLength(0);
+    atWidth('wide');
   });
 });
 
@@ -302,6 +410,8 @@ describe('a note where the goods are taken first', () => {
 
     await screen.findByRole('button', { name: 'Đã giao' });
     await user.click(button(words.myDeliveries.fail)!);
+    expect(document.activeElement).toBe(button(words.myDeliveries.fail));
+    expect(document.activeElement?.getAttribute('aria-expanded')).toBe('true');
     // the reasons open in the page, under a head that folds them again
     expect(button(words.myDeliveries.failMain)).toBeTruthy();
     await user.click(button(words.myDeliveries.fail)!);
@@ -343,11 +453,27 @@ describe('a note where the goods are taken first', () => {
     const { api } = open(`/my-deliveries/${note.id}`, { as: ONE });
     await user.click(await screen.findByRole('button', { name: 'Đã lấy hàng' }));
     await screen.findByRole('button', { name: 'Đã giao' });
+    const bytes = Uint8Array.from(atob(DEMO_WALK_PROOF.split(',')[1]), (c) => c.charCodeAt(0));
+    for (const name of ['one.png', 'two.png']) {
+      await user.upload(
+        screen.getByLabelText(words.myDeliveries.photoField),
+        new File([bytes], name, { type: 'image/png' }),
+      );
+    }
+    // the second is drawn whole, the first as its thumb
+    await screen.findByRole('button', { name: /^Ảnh 1$/ });
+    await user.click(screen.getAllByRole('button', { name: words.myDeliveries.removePhoto })[0]);
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Ảnh 1$/ })).toBeNull());
+    expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
     await user.click(button(words.myDeliveries.fail)!);
     await user.click(await screen.findByRole('radio', { name: 'Khách không nhận' }));
     await user.click(button(words.myDeliveries.failMain)!);
 
     await waitFor(() => expect(api.failDelivery).toHaveBeenCalledOnce());
-    expect(api.failDelivery.mock.calls[0][1].photos).toEqual([]);
+    // the one still held was sent first, under its own id, and is the one named
+    expect(api.askPhotoAddress).toHaveBeenCalledOnce();
+    expect(api.failDelivery.mock.calls[0][1].photos).toEqual([
+      api.askPhotoAddress.mock.calls[0][1].id,
+    ]);
   });
 });

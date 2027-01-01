@@ -25,7 +25,8 @@ import {
   IconList,
   IconRefresh,
 } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
@@ -172,10 +173,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   );
   const { doc } = copy;
   const request = doc?.record;
-  const changed = useOpenedNote(page, request);
   const words = useStatusWords(page);
   // Where the goods are taken first, nothing is reported, delivered or not, until they are.
   const takes = takesFirst(words.flow);
+  // a cancelled note opened is written down only where one is told
+  const changed = useOpenedNote(takes ? page : { ...page, told: undefined }, request);
+  /** Holds the head of the reasons, which takes the hand as the foot's press opens them. */
+  const failHead = useRef<HTMLDivElement>(null);
   const untaken = request?.state === 'waiting' && !reportsNow(words.flow, request);
   // The reasons are open only while the delivery still waits: sent, or cancelled by the office meanwhile, the goods show again.
   const reasonsOpen = failOpen && request?.state === 'waiting' && !untaken;
@@ -584,14 +588,16 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 {/* Where the goods are taken first the foot holds this press beside "delivered": here it is the
                     head of its reasons, and the way to it over held photos. */}
                 {(!takes || reasonsOpen || (!untaken && photos.length > 0)) && (
-                  <OpenPress
-                    stepColour="danger"
-                    icon={<IconCircleX size={ICON_SIZES.button} aria-hidden />}
-                    open={reasonsOpen}
-                    onToggle={() => setFailOpen(!failOpen)}
-                  >
-                    {t('myDeliveries.fail')}
-                  </OpenPress>
+                  <div ref={failHead} style={{ display: 'contents' }}>
+                    <OpenPress
+                      stepColour="danger"
+                      icon={<IconCircleX size={ICON_SIZES.button} aria-hidden />}
+                      open={reasonsOpen}
+                      onToggle={() => setFailOpen(!failOpen)}
+                    >
+                      {t('myDeliveries.fail')}
+                    </OpenPress>
+                  </div>
                 )}
                 {reasonsOpen && why.form}
                 <StepSays
@@ -684,7 +690,14 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             ) : photos.length === 0 && takes ? (
               <>
                 {back}
-                <BarPress tone="outline" auto onClick={() => setFailOpen(true)}>
+                <BarPress
+                  tone="outline"
+                  auto
+                  onClick={() => {
+                    flushSync(() => setFailOpen(true));
+                    failHead.current!.querySelector('button')!.focus();
+                  }}
+                >
                   {t('myDeliveries.fail')}
                 </BarPress>
                 <BarPress
