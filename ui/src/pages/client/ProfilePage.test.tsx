@@ -100,7 +100,7 @@ describe('the profile page on a phone', () => {
       })
     ).textContent;
     expect(line).toContain(words.fields.idCard);
-    expect(line).not.toContain(words.fields.licence);
+    expect(line).not.toContain(words.fields.licenceNumber);
     expect(line).not.toContain('000100000001');
   });
 
