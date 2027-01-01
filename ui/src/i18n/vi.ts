@@ -252,7 +252,7 @@ export const vi: Dictionary = {
       flowRestFile: 'Khác',
       flowWhy: {
         shape: 'nội dung không đúng dạng của quy trình các bước',
-        key: 'khóa của một bước bị dùng hai lần, hoặc trùng khóa của Credo',
+        key: 'mã của một bước bị dùng hai lần, hoặc trùng mã của Credo',
         hold: 'giữ hàng từ một bước mà quy trình không có',
         out: 'xuất kho ở một bước mà quy trình không ghi nhận',
       },
