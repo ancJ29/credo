@@ -1236,7 +1236,7 @@ export const GUIDELINE: {
         {
           prop: 'asWritten',
           is: 'meaning',
-          line: 'Whether the title is a record’s own name: it is then drawn as written, never in capitals.',
+          line: 'Whether the title is drawn as written, never in capitals: a record’s own name, or a plain section’s title among a form’s boxes.',
         },
         { prop: 'children', is: 'content', line: 'What the section holds.' },
         {
@@ -1263,6 +1263,11 @@ export const GUIDELINE: {
           prop: 'line',
           is: 'content',
           line: 'The grey line under the folded title; empty, the page’s `nothing` words in italic.',
+        },
+        {
+          prop: 'lineTwo',
+          is: 'meaning',
+          line: 'That the grey line names several things and may take two lines.',
         },
         {
           prop: 'call',
@@ -3461,6 +3466,11 @@ export const GUIDELINE: {
           prop: 'lineEmpty',
           is: 'meaning',
           line: 'The fold holds nothing: its line is set in italic.',
+        },
+        {
+          prop: 'lineTwo',
+          is: 'meaning',
+          line: 'The line names several things and may take two lines.',
         },
         {
           prop: 'titleProps',
@@ -5711,11 +5721,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The record’s edit: whether it is on, the words that start and stop it and what each press does; none draws none.',
         },
-        {
-          prop: 'keepPlace',
-          is: 'meaning',
-          line: 'That the record is being edited: the acts keep their place unseen and unpressable, so “stop” stands where the edit stood.',
-        },
       ],
       decides: [
         { what: 'The gap between the acts.', from: [{ table: 'SPACING', key: 'xs' }] },
@@ -5733,7 +5738,7 @@ export const GUIDELINE: {
         },
         {
           name: 'Editing',
-          line: 'The quiet “stop” where the edit stood, the others’ places kept unseen.',
+          line: 'The quiet “stop” alone, where the read head’s edit stood.',
         },
         { name: 'A locked person', line: 'The unlock, a framed button, and no edit.' },
       ],
