@@ -74,6 +74,9 @@ const closeOf = (driver: { id: string; name: string }, over: Partial<Reconciliat
     ...over,
   }) as Reconciliation;
 
+/** The words of the cash a driver is to hand in, whatever the sum. */
+const DUE = new RegExp(words.home.dueCash.replace('{{amount}}', '[\\d,]+ VND'));
+
 describe('the owner’s home, at every width and for every kind of person', () => {
   it('home-pages#2: from 768 the blocks are cards of links and "Create order" is in the header; a driver’s day opens that driver’s close', async () => {
     for (const width of ['rows', 'wide'] as const) {
@@ -86,6 +89,7 @@ describe('the owner’s home, at every width and for every kind of person', () =
       expect(within(draft).getByText('3')).toBeTruthy();
       const driver = (await screen.findByText('Võ Thanh Tùng')).closest('a')!;
       expect(driver.getAttribute('href')).toMatch(/^\/deliveries\/[\d-]+\/drivers\//);
+      await waitFor(() => expect(driver.textContent).toMatch(DUE));
       drawn.unmount();
     }
   });
@@ -96,6 +100,12 @@ describe('the owner’s home, at every width and for every kind of person', () =
     await home();
     expect(await screen.findByRole('heading', { name: words.home.open })).toBeTruthy();
     expect(screen.queryByText(words.reconcile.closedTitle)).toBeNull();
+    // an open day's row says the cash as today's does
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button').filter((row) => DUE.test(row.textContent ?? '')).length,
+      ).toBeGreaterThan(1),
+    );
   });
 
   it('home-pages#4: a closed driver-day wears the tag in place of the cash', async () => {
@@ -103,7 +113,8 @@ describe('the owner’s home, at every width and for every kind of person', () =
     const { id, name } = person(TUNG);
     openApp('/home', { override: closedAre([closeOf({ id, name }, { toCollect: 7000 })]) });
     await home();
-    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
+    const tag = await screen.findByText(words.reconcile.closedTitle);
+    expect(tag.closest('button')!.textContent).not.toMatch(DUE);
   });
 
   it('no-prices: a company whose delivered notes hold no total reads no sum, not "0", beside a driver and an open day', async () => {
@@ -330,7 +341,7 @@ describe('the driver’s home', () => {
     ).toBeNull();
   });
 
-  it('home-pages#11: a note with no total says no cash is taken; an urgent next note wears its mark', async () => {
+  it('home-pages#11: a note with no total says no cash is taken; an urgent note wears its mark on the next one’s card and on its row', async () => {
     atWidth('phone');
     openApp('/home', {
       as: TUNG,
@@ -344,7 +355,9 @@ describe('the driver’s home', () => {
     });
     await home();
     expect(await screen.findAllByText(words.myDeliveries.noCollect)).not.toEqual([]);
-    expect(screen.getByText(words.orders.urgent)).toBeTruthy();
+    const marks = screen.getAllByText(words.orders.urgent);
+    expect(marks.length).toBeGreaterThan(1);
+    expect(marks.some((mark) => mark.closest('button') !== null)).toBe(true);
   });
 
   it('no-prices: notes with no total draw no money to collect, no sum under the count and none in a row', async () => {

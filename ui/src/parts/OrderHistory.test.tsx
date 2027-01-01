@@ -169,7 +169,7 @@ describe('the history of an order, on a phone', () => {
     });
     await user.click(await fold());
 
-    const titles = await screen.findAllByRole('heading', { name: /Giao hàng chuyển|Hủy lượt/ });
+    const titles = await screen.findAllByRole('heading', { name: /Giao hàng chuyển|Hủy phiếu giao/ });
     expect(titles.map((one) => one.textContent)).toEqual([
       vi.history.order.closed,
       vi.history.order.ruledRequest.replace('{{word}}', 'Đang giao'),

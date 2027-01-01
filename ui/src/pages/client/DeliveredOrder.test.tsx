@@ -251,11 +251,12 @@ describe('the order reads delivered', () => {
         await openFold(words.orders.sentTitle);
         expect(await screen.findByText(sentence(said))).toBeTruthy();
       } else {
-        // from 768 the driver is a fact of the head, the time its line, and the photo its own tab
+        // from 768 the driver is a fact of the head, the delivery day holds the time, and the photo its own tab
+        expect(await screen.findByText(`${minuteOf(at, 'vi')} · ${dayOf(at, 'vi')}`)).toBeTruthy();
         const line = words.orders.deliveredAt
           .replace('{{time}}', minuteOf(at, 'vi'))
           .replace('{{day}}', dayOf(at, 'vi'));
-        expect(await screen.findByText(line)).toBeTruthy();
+        expect(screen.queryByText(line)).toBeNull();
         expect(screen.getByRole('link', { name: delivered.driver.name })).toBeTruthy();
         await user.click(await screen.findByRole('tab', { name: words.orders.proofTitle }));
       }
