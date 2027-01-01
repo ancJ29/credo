@@ -11,6 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import { byRoot, openApp, type Spied } from '../../../tests/open';
 import { menuAct, pressMenuAct } from '../../../tests/orderMenu';
 import { draw, drawApp } from '../../../tests/render';
@@ -153,10 +154,10 @@ async function held(
 
 const theBox = () =>
   screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.orders.message });
-/** The step's way on: at step 2 it opens the preview, whose presses make the order. */
+/** The foot's press: step 1's way on, and at step 2 "Lưu nháp". */
 const next = () =>
   screen.getByRole('button', {
-    name: new RegExp(`^(${words.orders.stepNext}|${words.orders.toPreview})$`),
+    name: new RegExp(`^(${words.orders.stepNext}|${words.orders.saveDraft})$`),
   });
 const tab = async (name: string) => user.click(await screen.findByRole('tab', { name }, SLOW));
 
@@ -169,6 +170,7 @@ const items = (type: string, text: string) => () =>
     { types: [type], getType: () => Promise.resolve({ text: () => Promise.resolve(text) }) },
   ]);
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 afterEach(() => {
   Reflect.deleteProperty(navigator, 'clipboard');
@@ -199,10 +201,6 @@ describe('a company that takes orders with no products', () => {
     await user.type(theBox(), 'một{Enter}hai');
     expect(screen.queryByText(words.orders.needsGoods)).toBeNull();
     await user.click(next());
-    const preview = within(await screen.findByRole('dialog', { name: words.orders.preview }));
-    expect(preview.getByText(words.orders.noProducts)).toBeTruthy();
-    expect(preview.getByText(/một/).textContent).toBe('một\nhai');
-    await user.click(preview.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder.mock.calls[0][0]).toMatchObject({
       lines: [],
@@ -275,8 +273,6 @@ describe('a company that takes orders with no products', () => {
     await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
     expect(theBox().value).toBe(TEXT);
     await user.click(next());
-    const preview = within(await screen.findByRole('dialog', { name: words.orders.preview }));
-    await user.click(preview.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(create).toHaveBeenCalledOnce());
     expect(create.mock.calls[0][0]).toMatchObject({
       copiedFrom: ID,
@@ -534,17 +530,7 @@ describe('the photos of what a customer sent', () => {
     const window = await screen.findByRole('dialog', undefined, SLOW);
     expect(within(window).getByRole('img').getAttribute('referrerpolicy')).toBe('no-referrer');
     await user.keyboard('{Escape}');
-    await user.click(next());
-    const preview = within(await screen.findByRole('dialog', { name: words.orders.preview }));
-    expect(preview.getAllByRole('img', { name: /^Ảnh \d+$/ })).toHaveLength(2);
-    // a photo opens whole from the preview, in a window of its own over it
-    await user.click(preview.getAllByRole('img', { name: /^Ảnh \d+$/ })[0]);
-    const whole = await screen.findByRole('dialog', { name: 'Ảnh 1' }, SLOW);
-    expect(within(whole).getByRole('img', { name: 'Ảnh 1' })).toBeTruthy();
-    await user.click(within(whole).getByRole('button', { name: words.parts.close }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ảnh 1' })).toBeNull());
-    expect(screen.getByRole('dialog', { name: words.orders.preview })).toBeTruthy();
-    await user.click(preview.getByRole('button', { name: words.orders.saveOrder }));
+    await user.click(screen.getByRole('button', { name: words.orders.saveOrder }));
     await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce(), SLOW);
     expect(drawn.api.orderPhotoSent).toHaveBeenCalledTimes(2);
     expect(drawn.api.createOrder.mock.calls[0][0].message?.photos).toHaveLength(2);
@@ -557,7 +543,6 @@ describe('the photos of what a customer sent', () => {
   it('that do not go leave the order a draft, said with a press that sends them', async () => {
     const drawn = await withPhotos();
     drawn.api.putPhoto.mockRejectedValueOnce(new Error('no network'));
-    await user.click(next());
     await user.click(screen.getByRole('button', { name: words.orders.saveOrder }));
     expect(
       await screen.findByText(new RegExp(words.orders.photosNotArrived), undefined, SLOW),
@@ -637,7 +622,6 @@ describe('the photos of what a customer sent', () => {
   it('a new order whose confirm the server refuses for a photo says so', async () => {
     const drawn = await withPhotos();
     drawn.api.confirmOrder.mockRejectedValueOnce(new ApiError(400, false, null, PHOTOS_UNSENT));
-    await user.click(next());
     await user.click(screen.getByRole('button', { name: words.orders.saveOrder }));
     expect(
       await screen.findByText(new RegExp(words.orders.photosNotArrived), undefined, SLOW),

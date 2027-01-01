@@ -48,17 +48,19 @@ const lookOf = (flow: FlowConfig, kind: string, status: string) =>
     ? flow.kinds[kind].parted
     : flow.kinds[kind]?.statuses.find(({ key }) => key === status);
 
-/** Where an order stands, its part delivered aside: the step the give lands on where its note waits on an order given
- * before the company named that step, else where the engine reads it. */
+/** Where an order stands, its part delivered aside. For a company that names the step orders are given from
+ * (`giveFrom`), one whose note waits reads the step the give lands on while it stands at that step, where a correction's
+ * way back and forth leaves it, and where it was given from before the company named that step. Else where the engine
+ * reads it. */
 export function unpartedStatusOf(flow: FlowConfig, order: FlowRecord): string {
   const status = statusOf(FLOW_KINDS, flow, 'order', order);
-  const given = givenAt(flow);
+  const from = flow.kinds['order']?.giveFrom;
+  const given = from === undefined ? undefined : givenAt(flow);
   const link = (order as unknown as Order).request;
   return order.state === 'confirmed' &&
     given !== undefined &&
     link &&
-    !link.landed &&
-    status === (link.from ?? 'confirmed')
+    (status === from || (!link.landed && status === (link.from ?? 'confirmed')))
     ? given
     : status;
 }

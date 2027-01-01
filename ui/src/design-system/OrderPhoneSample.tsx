@@ -100,7 +100,6 @@ export function OrderSample({ confirming, draft }: { confirming?: boolean; draft
               status={unconfirmed ? 'draft' : 'confirmed'}
               statusWord={undefined}
               statusColour={undefined}
-              statusIcon={undefined}
               facts={`${shownDay(DAY, i18n.language as 'vi' | 'en')} · ${money(total)}`}
               menu={<ActionMenu label={t('person.moreActs')} acts={menu} />}
               back={{ href: '#', children: t('orders.back'), parent: t('nav.orders') }}

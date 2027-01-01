@@ -291,7 +291,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         onPhone ? (
           <ListTitleRow
             title={t('staff.title')}
-            add={add ? { label: t('staff.add'), to: addTo } : undefined}
+            add={
+              add ? { label: t('staff.add'), short: t('common.addShort'), to: addTo } : undefined
+            }
           />
         ) : undefined
       }

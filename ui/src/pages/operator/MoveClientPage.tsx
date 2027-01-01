@@ -149,7 +149,7 @@ function MoveForm({
         </PageState>
       ) : (
         <Stack gap="lg" maw={WIDTHS.column}>
-          <FormMessage kind="warning" standing title={client.code}>
+          <FormMessage kind="warning" standing>
             {t('operator.moveIntro')}
           </FormMessage>
           {problem !== null && (

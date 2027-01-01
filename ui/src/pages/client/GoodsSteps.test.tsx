@@ -70,6 +70,49 @@ describe('an order page under a line that gives from one step', () => {
     expect((await offered(words.orders.sendAgain))!.getAttribute('data-meaning')).toBe('main');
   });
 
+  it('asks at the goods found whether all are there, and counts from the step of a shortage', async () => {
+    atWidth('phone');
+    openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves(LINE) });
+    await screen.findByText(QUESTION);
+
+    await press('Có hàng');
+    await waitFor(() => expect(badges()).toEqual(['Có hàng, chưa kiểm']));
+    expect(screen.getByText('Hàng có đủ số lượng không?')).toBeTruthy();
+    const answers = (await row()).getAllByRole('button');
+    expect(
+      answers.slice(0, 2).map((one) => [one.textContent, one.getAttribute('data-look')]),
+    ).toEqual([
+      ['Đã kiểm đủ', 'filled'],
+      ['Thiếu hàng', 'outline'],
+    ]);
+
+    await press('Thiếu hàng');
+    await waitFor(() => expect(badges()).toEqual(['Thiếu hàng']));
+    expect(screen.queryByText('Hàng có đủ số lượng không?')).toBeNull();
+    expect((await offered('Đã kiểm đủ'))!.getAttribute('data-look')).toBe('filled');
+    expect(await offered('Có hàng')).toBeNull();
+    const filter = orderStatusChoices(flowOfLine(LINE), (key) => key, i18next.t, false);
+    expect(filter.map(({ value }) => value)).toContain('short');
+
+    await press('Đã kiểm đủ');
+    await waitFor(() => expect(badges()).toEqual(['Chờ đóng gói']));
+  });
+
+  it('fills the give, and no way past it, where a step follows the one orders are given from', async () => {
+    atWidth('phone');
+    const steps = [...LINE.steps, { key: 'labelled', word: { vi: 'Đã dán', en: 'Labelled' } }];
+    openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves({ ...LINE, steps }) });
+    await screen.findByText(QUESTION);
+
+    await press('Có hàng');
+    await press('Đã kiểm đủ');
+    await press('Đã đóng gói xong');
+    await waitFor(() => expect(badges()).toEqual(['Sẵn sàng giao']));
+    expect((await offered(words.orders.sendAgain))!.getAttribute('data-meaning')).toBe('main');
+    const past = words.orders.nextTo.replace('{{status}}', 'Đã dán');
+    expect((await offered(past))!.getAttribute('data-meaning')).toBe('other');
+  });
+
   it('says an order delivered in part reads so, with the step of the rest beside it', async () => {
     atWidth('phone');
     openApp(`/orders/${unsent.id}`, {

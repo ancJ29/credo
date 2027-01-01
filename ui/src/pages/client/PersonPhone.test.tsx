@@ -32,6 +32,38 @@ const basic = () => screen.queryByRole('heading', { level: 3, name: words.person
 // These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
 beforeEach(hideByWidthNow);
 
+describe('a person’s folded personal section', () => {
+  it('names the filled fields in its grey line and no value, and says nothing is kept where none is filled', async () => {
+    atWidth('phone');
+    const filled = openApp(at('EMP-0003'));
+    await heading('EMP-0003');
+    const line = (await section(words.fields.personalCard)).textContent;
+    for (const name of [words.fields.idCard, words.fields.birthDate, words.fields.startDate])
+      expect(line).toContain(name);
+    expect(line).not.toContain(words.fields.address);
+    expect(line).not.toContain('000100000003');
+    filled.unmount();
+
+    openApp(at('EMP-0004'));
+    await heading('EMP-0004');
+    expect((await section(words.fields.personalCard)).textContent).toBe(
+      `${words.fields.personalCard}${words.person.nothingYet}`,
+    );
+  });
+
+  it('asks the birth date before the start date in its edit', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0003'));
+    await heading('EMP-0003');
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    await user.click(within(await section(words.fields.personalCard)).getByRole('button'));
+
+    const birth = await screen.findByLabelText(words.fields.birthDate);
+    const start = screen.getByLabelText(words.fields.startDate);
+    expect(birth.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe('a person’s page on a phone', () => {
   it('the root, QR sign-in on, number on file: the sign-in acts in one row, with no call among them, and the edit as the title row’s pencil; no “…” menu', async () => {
     atWidth('phone');

@@ -936,7 +936,7 @@ describe('Gallery', () => {
       const onPhone = phoneFrame('On a phone');
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.signIn }));
       expect(onPhone.getByRole('button', { name: en.person.emailChange })).toBeDefined();
-      expect(onPhone.getByText(en.person.passkeysTitle)).toBeDefined();
+      expect(onPhone.getByText(en.person.passkeysCount)).toBeDefined();
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.permissions }));
       await user.click(onPhone.getByRole('button', { name: en.permissions.area.staff }));
       expect(
@@ -1956,7 +1956,7 @@ describe('Gallery', () => {
     const files = [
       ...new Set(named.map(({ name }) => fileOf(name, PARTS)!.split('/').pop())),
     ].sort();
-    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, ProductStock, MadeDays, StepPeople, StepSheet and StockChoices
+    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, ProductStock, MadeDays, StepPeople, StepSheet, StockChoices and PickTable
     expect(files).toEqual([
       'BrandPreview.tsx',
       'CopyAge.tsx',
@@ -1967,6 +1967,7 @@ describe('Gallery', () => {
       'MadeDays.tsx',
       'OrderMessage.tsx',
       'PageShell.tsx',
+      'PickTable.tsx',
       'PictureField.tsx',
       'ProductStock.tsx',
       'RecordOwn.tsx',
@@ -1985,6 +1986,7 @@ describe('Gallery', () => {
       'MadeDays',
       'OrderMessage',
       'PageShell',
+      'PickTable',
       'PictureField',
       'ProductStock',
       'RecordOwn',

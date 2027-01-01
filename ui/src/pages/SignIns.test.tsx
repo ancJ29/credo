@@ -902,6 +902,22 @@ describe('one’s own password', () => {
     );
   });
 
+  it('ticks each rule of the new password as it is typed, and says the rules with its box', async () => {
+    openApp('/password', { as: 'EMP-0001' });
+    const box = await screen.findByLabelText(starred(words.ownPassword.new));
+    const rule = (text: string) => screen.getByText(text).closest('li')!.getAttribute('data-met');
+    expect(rule(words.person.passwordRules.small)).toBe('false');
+
+    await user.type(box, 'abc');
+
+    expect(rule(words.person.passwordRules.small)).toBe('true');
+    expect(rule(words.person.passwordRules.capital)).toBe('false');
+    const said = box.getAttribute('aria-describedby')!.split(/ +/);
+    expect(said.map((id) => document.getElementById(id)?.textContent)).toContain(
+      words.person.passwordHint,
+    );
+  });
+
   it('C: Its section keeps the 18 rem head of a sentence and a body held to no width, as before the settings’ column', async () => {
     openApp('/password');
     const current = await screen.findByLabelText(starred(words.ownPassword.current));

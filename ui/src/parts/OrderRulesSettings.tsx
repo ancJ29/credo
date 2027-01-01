@@ -10,6 +10,7 @@ import {
   owesLate,
   placesFromPhoto,
   repacksOnCorrect,
+  saysGoods,
   stockOn,
   type TenantConfig,
 } from '@credo/shared';
@@ -35,6 +36,7 @@ const READ = {
   deliverTomorrow: deliversTomorrow,
   orderByMessage: ordersByMessage,
   speakMessage: speaksMessage,
+  rowGoods: saysGoods,
   changeDriver: changesDriver,
   changedMark: marksChanged,
   placeFromPhoto: placesFromPhoto,
@@ -60,6 +62,7 @@ export const ORDER_RULES: Section = {
     { key: 'deliverTomorrow', label: 'orderRules.deliverTomorrow' },
     { key: 'orderByMessage', label: 'orderRules.orderByMessage' },
     { key: 'orderMemos', label: 'orderRules.orderMemos' },
+    { key: 'rowGoods', label: 'orderRules.rowGoods' },
   ],
 };
 

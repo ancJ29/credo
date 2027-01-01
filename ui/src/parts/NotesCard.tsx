@@ -2,13 +2,12 @@ import {
   avatarLetters,
   type DeliveryRequest,
   type FlowColour,
-  type FlowIcon,
   type Language,
   numberOrder,
   type Reconciliation,
 } from '@credo/shared';
 import type { CSSProperties, ReactNode } from 'react';
-import { IconChevronRight, IconLock, IconSquarePlus } from '@tabler/icons-react';
+import { IconCash, IconChevronRight, IconLock } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { NoteMark } from '../components/atoms/NoteMark';
@@ -60,7 +59,6 @@ export function NotesCard({
   cells,
   word,
   colour,
-  icon,
   onQuick,
   user,
   stops,
@@ -99,7 +97,6 @@ export function NotesCard({
   cells: readonly Cell[];
   word: (note: DeliveryRequest) => string | undefined;
   colour: (note: DeliveryRequest) => FlowColour | undefined;
-  icon: (note: DeliveryRequest) => FlowIcon | undefined;
   onQuick: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -123,7 +120,7 @@ export function NotesCard({
       {closed ? (
         <IconLock size={icons.bar} aria-hidden />
       ) : (
-        <IconSquarePlus size={icons.bar} aria-hidden />
+        <IconCash size={icons.bar} aria-hidden />
       )}
       <span className={classes.closeText}>
         <span className={classes.closeName}>{t('reconcile.open')}</span>
@@ -193,7 +190,6 @@ export function NotesCard({
             requests={notes}
             word={word}
             colour={colour}
-            icon={icon}
             today={today}
             cells={cells}
             label={driver.name}
@@ -234,7 +230,6 @@ export function NotesCard({
                   status={note.state}
                   word={word(note)}
                   stepColour={colour(note)}
-                  stepIcon={icon(note)}
                 />
               </span>
             </Link>

@@ -55,7 +55,7 @@ const recent = (state: string) =>
   mine.filter((one) => one.state === state && one.day > addDays(DEMO_TODAY, -7));
 /** The delivery's day as the driver's page says it (today is the demo's). */
 const dayWords = (day: string) => {
-  const date = `${day.slice(8)}/${day.slice(5, 7)}`;
+  const date = shownDay(day, 'en');
   return day === DEMO_TODAY
     ? words.myDeliveries.forToday.replace('{{date}}', date)
     : day === addDays(DEMO_TODAY, 1)
@@ -320,7 +320,7 @@ describe('My deliveries', () => {
 
     const numbers = screen.getAllByText(/^GH-9003/).map((one) => one.textContent);
     expect(numbers).toEqual([dated(old.number), urgent.number, plain.number]);
-    const day = `${old.day.slice(8)}/${old.day.slice(5, 7)}`;
+    const day = shownDay(old.day, 'en');
     expect(
       within(cardOf(dated(old.number))).getByText(
         words.myDeliveries.sinceShort.replace('{{date}}', day),
@@ -588,7 +588,11 @@ describe('a request opened on the phone, as a card', () => {
     const bar = wayBack();
     expect(bar.getAttribute('href')).toBe('/my-deliveries');
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
-    expect(screen.getByText(words.myDeliveries.forToday.replace('{{date}}', '04/11'))).toBeTruthy();
+    expect(
+      screen.getByText(
+        words.myDeliveries.forToday.replace('{{date}}', shownDay('2026-11-04', 'en')),
+      ),
+    ).toBeTruthy();
     expect(screen.getByText(waiting.customer.name)).toBeTruthy();
     expect(screen.getByRole('link', { name: words.myDeliveries.mapButton })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: words.myDeliveries.goods })).toBeTruthy();
@@ -1166,8 +1170,11 @@ describe('a driver without the right to see the lists', () => {
     await userEvent.click(cardOf(waiting.number));
 
     const sheet = within(await screen.findByRole('dialog'));
-    expect(sheet.getByText(codeOfCustomer(waiting.customer))).toBeTruthy();
+    // the driver reads what the delivery needs: no driver, no order's number, no customer's code
     expect(sheet.getByText(`${item.code} · ${item.name}`)).toBeTruthy();
+    expect(sheet.queryByText(codeOfCustomer(waiting.customer))).toBeNull();
+    expect(sheet.queryByText(waiting.driver.name)).toBeNull();
+    expect(sheet.queryByText(waiting.order.number)).toBeNull();
     expect(drawn.api.customersCopy).not.toHaveBeenCalled();
     expect(drawn.api.productsCopy).not.toHaveBeenCalled();
     expect(drawn.api.staffCopy).not.toHaveBeenCalled();

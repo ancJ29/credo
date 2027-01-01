@@ -64,6 +64,13 @@
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
 }
 
+/* On a phone the button always takes a line of its own, whatever the length of the company's words. */
+@media (--phone) {
+  .aside {
+    flex-basis: 100%;
+  }
+}
+
 /* The button that leads to a step, drawn as the order's page draws it, never pressed here. */
 .preview {
   display: inline-flex;

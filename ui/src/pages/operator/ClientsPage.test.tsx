@@ -202,7 +202,7 @@ describe('ClientsPage', () => {
     }
   });
 
-  it('on a phone the title row holds the title and a “+” at its end, in place of a filled button; from 768 the button stays', async () => {
+  it('on a phone the title row holds the title and a “+” at its end with its short word; from 768 the button stays', async () => {
     atWidth('phone');
     const { unmount } = draw(
       <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />,
@@ -210,7 +210,7 @@ describe('ClientsPage', () => {
     expect(await screen.findByRole('button', { name: 'Bình An' })).toBeTruthy();
     const add = screen.getByRole('link', { name: words.operator.add });
     expect(add.getAttribute('href')).toBe('/operator/clients/new');
-    expect(add.textContent).toBe('');
+    expect(add.textContent).toBe(words.common.addShort);
     unmount();
 
     atWidth('rows');
@@ -441,14 +441,16 @@ describe('the waiting companies above the list', () => {
     ).toBeTruthy();
   });
 
-  it('on a tablet’s row, says the address, the owner’s name and the number', async () => {
+  it('on a tablet’s row, says the address, the owner’s name, the number and the day asked', async () => {
     atWidth('rows');
     apiOf();
 
     await screen.findByRole('heading', { level: 3, name: words.operator.waitingTitle });
 
     expect(
-      screen.getByText(`${waiting.code} · ${waiting.contactName} · 0903-\u2060555-\u2060012`),
+      screen.getByText(
+        `${waiting.code} · ${waiting.contactName} · 0903-\u2060555-\u2060012 · 3 Nov 2026`,
+      ),
     ).toBeTruthy();
   });
 

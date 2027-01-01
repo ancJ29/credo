@@ -245,6 +245,18 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       }
     : undefined;
 
+  // Below a PC the urgent mark is in the menu, so that the row of acts stays one row.
+  const urgentActs =
+    !wide && urgent.act
+      ? [
+          {
+            label: urgent.act.word,
+            icon: urgent.act.icon,
+            onClick: urgent.act.onPress,
+            disabled: urgent.act.disabled,
+          },
+        ]
+      : [];
   // The "⋯" menu: the copy, the correction and the move back to draft at every width; a phone adds the edit of a draft first.
   const menuActs = phone
     ? [
@@ -258,19 +270,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             ]
           : []),
         ...correctActs,
-        ...(urgent.act
-          ? [
-              {
-                label: urgent.act.word,
-                icon: urgent.act.icon,
-                onClick: urgent.act.onPress,
-                disabled: urgent.act.disabled,
-              },
-            ]
-          : []),
+        ...urgentActs,
         ...orderActs,
       ]
-    : [...correctActs, ...orderActs];
+    : [...correctActs, ...urgentActs, ...orderActs];
 
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
   // A confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
@@ -312,7 +315,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       inline={!phone}
       unsaved={typed && drafting}
       filled={!otherMain && !backMain}
-      urgent={phone ? undefined : urgent.act}
+      urgent={wide ? urgent.act : undefined}
       lone={lonePlace === 'row' ? lone : undefined}
       outside={outside}
       back={back}
@@ -379,7 +382,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   status={doc.record.state}
                   statusWord={words.of('order', doc.record)}
                   statusColour={words.colourOf('order', doc.record)}
-                  statusIcon={words.iconOf('order', doc.record)}
                   // from 768 the day stands in the card, and the total in the goods' table
                   facts={
                     phone

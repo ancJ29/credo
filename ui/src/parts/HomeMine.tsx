@@ -129,18 +129,20 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
       const slot = stops?.slot(one);
       const late = isLate(one, day);
       const mark = markOf(one);
+      const urgent = isUrgent(one);
       const moved = changed(one) !== undefined;
       const number = mark === undefined ? one.number : `${one.number} · ${mark}`;
       return {
         key: one.id,
         ...(slot ? { lead: <StopNumber n={slot.n} /> } : {}),
         name: one.customer.name,
-        // Every late one is marked, not only the card's: the number, then "Quá hạn" and, on a changed one, "Vừa đổi".
+        // Every late or urgent one is marked, not only the card's: the number, then "Quá hạn", "Gấp" and, on a changed one, "Vừa đổi".
         line:
-          late || moved ? (
+          late || urgent || moved ? (
             <span className={classes.marks}>
               <span>{number}</span>
               {late && <NoteMark kind="late" />}
+              {urgent && <NoteMark kind="urgent" />}
               {moved && <NoteMark kind="changed" />}
             </span>
           ) : (

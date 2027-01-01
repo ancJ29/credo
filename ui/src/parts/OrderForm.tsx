@@ -26,19 +26,21 @@ import {
   keptLines,
   rowInHand,
   quantityRow,
+  figured,
   hasNoProducts,
   pricedLines,
+  unitSums,
   saveOf,
 } from './orderFormState';
 import { messageHold, OrderMessageBoxes } from './OrderMessageBoxes';
 import { useOrderMessage } from './useOrderMessage';
 import { OrderStages, type Stage, StepsHead, useStages } from './OrderStages';
-import { OrderPreview } from './OrderPreview';
 import { Stack, Textarea, TextInput } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
-import { IconListDetails, IconPackage } from '@tabler/icons-react';
+import { IconListDetails, IconPackage, IconPlus } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { flushSync } from 'react-dom';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -53,8 +55,7 @@ import type { PageProps } from '../page';
 import { useMatches } from '../useMatches';
 import { linesLine, movedOf } from './OrderParts';
 import { OrderFormLines } from './OrderFormLines';
-import { PickingWindow } from './PickingWindow';
-import { usePicking } from './usePicking';
+import { useLinePicks } from './useLinePicks';
 import { useConfirmsAlone } from './OrderSteps';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { useListFields } from '../listFields';
@@ -164,6 +165,9 @@ function FormFields({
   const [lines, setLines] = useState<Lines>(start.lines);
   const { note, setNote, copy: keptCopy } = useCopiedNote(start, { walkInOn, customerId, buyer });
   const byMessage = useOrderMessage(page, doc, start);
+  /** A new order's note box on a phone, a line until it is asked for; it stays once open, emptied or not. */
+  const [noteOpen, setNoteOpen] = useState(note !== '');
+  const noteInput = useRef<HTMLTextAreaElement>(null);
   const [productId, setProductId] = useState(start.productId);
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
   const [quantityText, setQuantityText] = useState(start.quantityText);
@@ -194,32 +198,39 @@ function FormFields({
     window.setTimeout(() => box.current?.focus(), 60);
 
   const noLines =
-    byMessage.switches && hasNoProducts(doc, lines, productId, byMessage.message, byMessage.photos);
+    byMessage.switches &&
+    hasNoProducts(doc, figured(lines), productId, byMessage.message, byMessage.photos);
+  // every product the form has held, in its last words: a line whose product is deleted meanwhile is still drawn
+  const [seen, setSeen] = useState({ of: products, all: products });
+  if (seen.of !== products) {
+    const left = seen.all.filter((was) => !products.some((one) => one.id === was.id));
+    setSeen({ of: products, all: [...products, ...left] });
+  }
   const moved = movedOf(doc, products);
   // A field unticked under the open form takes its cells off the lines, whose save would be refused for ever.
   const stillTaken = judged ? keptLines(lines, productFields, doc) : lines;
-  if (stillTaken.some((line, at) => line !== lines[at])) setLines(stillTaken);
+  const taken = stillTaken.some((line, at) => line !== lines[at]);
+  if (taken) setLines(stillTaken);
   const priced = pricedLines(lines, products, doc, productFields);
   const repriced = priced.some((line) => moved.has(line.productId));
   // The total is drawn only where every line holds a price.
   const total = totalOf(priced);
-  const picking = usePicking({
+  const cards = useLinePicks({
     products,
     fields: productFields,
     drawn: doc,
     lines,
     setLines,
-    addRow: {
-      productId,
-      clear: () => {
-        setProductId('');
-        setProductText('');
-        setQuantityText('');
-        setBoxLeft(false);
-      },
-    },
     initial: start.grid,
   });
+  // a product with something to choose stands in the order as a card at once: none is ever in hand in the add row
+  if (!taken && productId !== '' && cards.has(productId)) {
+    cards.take(productId, typedQuantity.kind === 'quantity' ? typedQuantity.value : 0);
+    setProductId('');
+    setProductText('');
+    setQuantityText('');
+    setBoxLeft(false);
+  }
   const row = quantityRow(phone, productId, typedQuantity, language);
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(
     productId,
@@ -255,7 +266,7 @@ function FormFields({
     own: own.typedChanges,
     urgent,
     copy: keptCopy,
-    grid: picking.kept,
+    grid: cards.kept,
   };
   const differs = useKeepTyped(kept, boxes, addRowTyped, notInBoxes);
   const held = heldBy(boxes, madeDay);
@@ -265,7 +276,7 @@ function FormFields({
   // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
   // step would drop without a word, and a person who chose one by mistake can empty the box.
   const typedInAddRow = productId !== '' || productText !== '' || quantityText !== '';
-  const holding = dirty || typedInAddRow || picking.open !== null;
+  const holding = dirty || typedInAddRow || cards.blocked;
   const onDirty = existing?.onDirty;
   useEffect(() => {
     onDirty?.(holding);
@@ -291,13 +302,19 @@ function FormFields({
   const { changes } = useOrderFollow({
     drawn: doc,
     latest,
-    boxes,
+    // a card with nothing chosen is nothing typed: a line of theirs for its product takes its place
+    boxes: { ...boxes, lines: figured(lines) },
     own,
     initial: start.changes,
     draw: (next, newer) => {
       setDoc(newer);
       const put = <Key extends keyof FormBoxes>(key: Key) => setBox[key](next[key]);
       (Object.keys(setBox) as (keyof FormBoxes)[]).forEach(put);
+      const theirs = new Set(next.lines.map((line) => line.productId));
+      setLines([
+        ...next.lines,
+        ...lines.filter((line) => line.quantity === 0 && !theirs.has(line.productId)),
+      ]);
     },
   });
   const edited = {
@@ -305,7 +322,7 @@ function FormFields({
     boxes,
     own: own.typedChanges,
     addRow: addRowTyped,
-    grid: picking.kept,
+    grid: cards.kept,
     fields,
   };
   useKeepEdit({ keep: existing?.edit?.keep, differs: holding, ...edited });
@@ -329,10 +346,6 @@ function FormFields({
       setQuantityText(plainNumberOf(typedQuantity.value, language));
   };
 
-  /** A product picked meanwhile (a colleague's save) takes no quantity from the box: its grid opens instead. */
-  const picked = () =>
-    lines.some((line) => line.productId === productId && line.cells) && picking.start(productId);
-
   const addLine = () => {
     setLines(joined(lines, productId, quantity));
     setProductId('');
@@ -343,8 +356,7 @@ function FormFields({
   /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
   const save = (confirmNow?: true) => {
     // a refused box, or values too long together, holds the save and is said at the boxes
-    if (own.take() === null) return steps.closePreview();
-    if (inHand && picked()) return;
+    if (own.take() === null) return;
     if (inHand) addLine();
     const { request, changed } = asked();
     onSave(request, changed, confirmNow);
@@ -444,6 +456,7 @@ function FormFields({
       page={page}
       doc={doc}
       products={products}
+      seen={seen.all}
       pickableProducts={pickableProducts}
       lines={lines}
       setLines={setLines}
@@ -453,15 +466,16 @@ function FormFields({
       prices={prices}
       wide={wide}
       locked={locked}
-      picking={picking}
+      cards={cards}
+      fields={productFields}
       productBox={productBox}
       productId={productId}
       productText={productText}
       onProduct={(id) => {
         setProductId(id);
-        // a product with something to choose opens its grid; any other goes on to the quantity, on a phone at a press
-        // alone: there the focus stays on the product's press, and no keyboard opens by itself
-        if (id !== '' && !picking.start(id) && !phone) focusSoon(quantityBox);
+        // a product with something to choose becomes a card, or opens the one it has; any other goes on to the
+        // quantity, on a phone at a press alone: there the focus stays on the product's press, and no keyboard opens
+        if (id !== '' && !cards.has(id) && !phone) focusSoon(quantityBox);
       }}
       onProductText={setProductText}
       onNewProduct={(typed) => open('product', typed)}
@@ -473,9 +487,7 @@ function FormFields({
       onQuantityLeave={leaveQuantity}
       quantityBad={badQuantity && boxLeft}
       addDisabled={productId === '' || badQuantity}
-      onAdd={() => {
-        if (!picked()) addLine();
-      }}
+      onAdd={addLine}
       inHand={inHand}
       empty={page.byMessage === true ? (noLines ? null : t('orders.needsGoods')) : undefined}
     />
@@ -499,14 +511,23 @@ function FormFields({
   const staged = phone && !existing;
   const noteBox = (
     <Textarea
+      ref={noteInput}
       {...(staged
         ? { label: t('orders.note'), autosize: true, minRows: 2 }
         : { 'aria-label': t('orders.note'), rows: 3 })}
       maxLength={NOTE_MAX}
       value={note}
-      onChange={(event) => setNote(event.currentTarget.value)}
+      onChange={(event) => {
+        setNoteOpen(true);
+        setNote(event.currentTarget.value);
+      }}
     />
   );
+  // Drawn and focused inside the press, so that a phone opens its keyboard.
+  const addNote = () => {
+    flushSync(() => setNoteOpen(true));
+    noteInput.current!.focus();
+  };
 
   // A draft's two sections are the register's rows on a phone; a new order's, which has no register, are plain open rows.
   const sections = (
@@ -539,7 +560,7 @@ function FormFields({
             ? t('orders.noProducts')
             : linesLine(t, priced.length, prices && total !== undefined ? money(total) : null)
         }
-        failed={badQuantity || badProduct}
+        failed={badQuantity || badProduct || cards.blocked}
       >
         {goodsPart}
       </SectionCard>
@@ -562,20 +583,32 @@ function FormFields({
     {
       key: 'goods',
       ready:
-        (noLines || lines.length > 0 || inHand) &&
+        (noLines || figured(lines).length > 0 || inHand) &&
+        !cards.blocked &&
         !badQuantity &&
         !badProduct &&
         byMessage.making === 0,
       body: (
         <>
           {goodsPart}
-          {noteBox}
+          {noteOpen || note !== '' ? (
+            noteBox
+          ) : (
+            <ActionButton
+              meaning="quiet"
+              wide
+              icon={<IconPlus size={ICON_SIZES.button} />}
+              onClick={addNote}
+            >
+              {t('orders.addNote')}
+            </ActionButton>
+          )}
           <RecordOwn own={own} />
         </>
       ),
     },
   ];
-  const steps = useStages({ stages, typed: kept, saving, failed: notices?.failed === true });
+  const steps = useStages({ stages, typed: kept });
   // A new order may be saved and confirmed at once where the order page's own press on a draft is the plain confirm (a company that confirms first), by whoever may make it.
   const confirmsAlone = useConfirmsAlone(page);
   const confirmNow = !existing && confirmsAlone;
@@ -590,22 +623,26 @@ function FormFields({
       {t('parts.cancel')}
     </ActionButton>
   );
+  // A new order's "Lưu" on a phone says what the order holds, a unit at a time, the row in hand counted.
+  const sum = staged ? unitSums(asked().request.lines, products, language) : '';
+  // In the steps' foot the presses share one row, which gives each its width.
+  const full = phone && !staged;
   const confirmPress = confirmNow && (
     <ActionButton
       meaning="main"
       busy={saving}
-      wide={phone}
+      wide={full}
       disabled={cannotSave}
       onClick={() => save(true)}
     >
-      {t('orders.saveOrder')}
+      {sum === '' ? t('orders.saveOrder') : t('orders.saveSum', { sum })}
     </ActionButton>
   );
   const keepPress = (
     <ActionButton
       meaning={confirmNow ? 'other' : 'main'}
       busy={saving}
-      wide={phone}
+      wide={full}
       disabled={cannotSave}
       onClick={() => save()}
     >
@@ -668,10 +705,7 @@ function FormFields({
           }
           first={notices?.first}
           start={start}
-          onPreview={() => {
-            if (own.take() === null || (inHand && picked())) return;
-            steps.openPreview();
-          }}
+          save={confirmPress ? { main: confirmPress, quiet: keepPress } : { main: keepPress }}
         />
       ) : (
         <>
@@ -679,7 +713,6 @@ function FormFields({
           {phone ? submit : <ActionRow>{submit}</ActionRow>}
         </>
       )}
-      <PickingWindow picking={picking} picks={page.quantityPicks} locked={locked} />
       {adding?.kind === 'customer' && (
         <AddRecordDialog
           kind="customers"
@@ -715,34 +748,11 @@ function FormFields({
     </Stack>
   );
   // The draft's status buttons are the page's row (`OrderStatusRow`), not the form's; `onDirty` tells the page when its confirm waits for a save.
-  return (
-    <>
-      {messageHold(byMessage, saving, main)}
-      {/* outside the closed form: its press stays while photos go */}
-      {staged && steps.previewOpen && (
-        <OrderPreview
-          page={page}
-          request={asked().request}
-          madeDay={madeDay}
-          customers={customers}
-          products={products}
-          fields={fields}
-          productFields={productFields}
-          squares={byMessage.squares}
-          onRetry={byMessage.again}
-          confirmNow={confirmNow}
-          saving={saving}
-          disabled={cannotSave}
-          onSave={save}
-          onClose={steps.closePreview}
-        />
-      )}
-    </>
-  );
+  return messageHold(byMessage, saving, main);
 }
 
-/** What a new order's page says inside the form on a phone, under its head, and whether its last save did not go. */
-export type Notices = { says: ReactNode; first: ReactNode; failed: boolean };
+/** What a new order's page says inside the form on a phone, under its head. */
+export type Notices = { says: ReactNode; first: ReactNode };
 
 /** The company's lists an order picks from, as the browser's copies of them, each checked at every
  * open (this page has no age line); the form is drawn when both are in. */

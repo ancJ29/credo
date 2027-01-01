@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 
-/** The rows of a product's list of changes as their texts, newest first: the act's words, the order's code or the words that an order moved it, who, and the time. A row is the smallest block that holds its act's heading and its time; the day headings (one level above the acts') are no row. */
+/** The rows of a product's list of changes as their texts, newest first: the act's words, the order's code or the words that an order moved it, who, and the time. A row is the block that starts with the act's icon; the day headings (one level above the acts') are no row. */
 export function stockRows(): string[] {
   const changes = within(screen.getByTestId('stock-changes'));
   const headings = changes.getAllByRole('heading');
@@ -9,7 +9,7 @@ export function stockRows(): string[] {
     .filter((one) => Number(one.getAttribute('aria-level')) === level)
     .map((title) => {
       let row: HTMLElement = title;
-      while (row.parentElement && within(row).queryAllByTestId('history-when').length === 0) {
+      while (row.parentElement && row.firstElementChild?.getAttribute('aria-hidden') !== 'true') {
         row = row.parentElement;
       }
       return row.textContent ?? '';

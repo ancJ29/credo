@@ -1,5 +1,5 @@
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
@@ -127,10 +127,7 @@ describe('the company’s fields could not be read', () => {
       await screen.findByRole('combobox', { name: words.orders.product }),
       named(DEMO_PRODUCTS[0].name),
     );
-    const grid = within(await screen.findByRole('dialog'));
-    await user.type(grid.getByLabelText('M'), '2');
-    await user.click(grid.getByRole('button', { name: /^Thêm vào đơn/ }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), SLOW);
+    await user.type(await screen.findByRole('textbox', { name: 'Size, M' }, SLOW), '2');
     await user.type(await po(), 'A7');
     await waitFor(() => expect([...kv.held.values()].join()).toContain('A7'));
     const before = [...kv.held.values()].join();
@@ -146,7 +143,7 @@ describe('the company’s fields could not be read', () => {
     fields.failing = false;
     await user.click(again);
     expect((await po()).value).toBe('A7');
-    expect(document.body.textContent).toContain('Size: M\u00a02');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Size, M' }).value).toBe('2');
   });
 
   it('draws no form over it with no line either, the lists read before the line went', async () => {
@@ -162,10 +159,7 @@ describe('the company’s fields could not be read', () => {
       await screen.findByRole('combobox', { name: words.orders.product }),
       named(DEMO_PRODUCTS[0].name),
     );
-    const grid = within(await screen.findByRole('dialog'));
-    await user.type(grid.getByLabelText('M'), '2');
-    await user.click(grid.getByRole('button', { name: /^Thêm vào đơn/ }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), SLOW);
+    await user.type(await screen.findByRole('textbox', { name: 'Size, M' }, SLOW), '2');
     await waitFor(() => expect([...kv.held.values()].join()).toContain('cells'));
     const before = [...kv.held.values()].join();
     const way = `/orders/new?typed=${[...kv.held.keys()][0].split('|').at(-1)!}`;

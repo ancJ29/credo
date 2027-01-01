@@ -124,8 +124,12 @@ export const TERMS: Term[] = [
   {
     thing: 'a delivery note',
     use: 'phiếu giao',
-    variants: [/đơn giao/i],
+    variants: [/đơn giao/i, /lượt giao/i],
     kept: [
+      {
+        at: 'history.by.deliveryCancel',
+        why: 'a key of the partner’s words file, changed when it is back',
+      },
       {
         at: 'nav.myDeliveries',
         why: "the driver's menu name, in the partner's words file, changed when it is back",
@@ -137,7 +141,7 @@ export const TERMS: Term[] = [
   {
     thing: 'a web address',
     use: 'đường dẫn',
-    variants: [/liên kết/i, /sao chép địa chỉ/i, /địa chỉ này đã có người/i],
+    variants: [/liên kết/i, /sao chép địa chỉ/i, /địa chỉ này đã có người/i, /(?<!\{\{)\blink\b/i],
     kept: [
       {
         at: 'auth.passkeyRefused',

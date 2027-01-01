@@ -13,12 +13,14 @@
 // - who sets off and a carrier: the send by carrier asks the list of "Bắt đầu giao".
 // - sizes and repack, sizes and the ready numbers: a line picked in its grid is offered the company's numbers,
 //   and a changed pick takes the order back.
+// - row goods and any order: the orders' list says each order's products.
 import { DEFAULT_LINE, GROUP_FIELDS, type Line, type TenantConfig } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY } from '@credo/shared/demo';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import {
   BUYER,
   CEMENT,
@@ -43,6 +45,7 @@ const user = userEvent.setup({ delay: null });
 const DRIVER = DEMO_DELIVERIES[0].driver;
 const MANAGER = DEMO_EMPLOYEES.find(({ code }) => code === 'EMP-0001')!;
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 
 // ---- every order setting on, with prices and stock ------------------------------------------------------
@@ -58,6 +61,7 @@ const ALL_ON = {
   orderByMessage: true,
   speakMessage: true,
   orderMemos: true,
+  rowGoods: true,
   customerTracking: { on: true, phone: '0907500001' },
 } satisfies Partial<TenantConfig>;
 const WITH = { ...ALL_ON, prices: true, stock: true };
@@ -88,13 +92,8 @@ async function theOrder({ api }: Shop, id: string) {
   return read.data.records.find(({ record }) => record.id === id)!;
 }
 
-/** The step's way on: at step 2 it opens the preview. */
-const next = () =>
-  user.click(
-    screen.getByRole('button', {
-      name: new RegExp(`^(${words.orders.stepNext}|${words.orders.toPreview})$`),
-    }),
-  );
+/** Step 1's way on. */
+const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 
 /** A new order filled and saved by the form's "Lưu", which confirms it at once. */
 async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
@@ -132,8 +131,9 @@ async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
     // three bags at 95.000 đ
     expect(document.body.textContent).toContain('285.000');
   }
-  if (phone) await next();
-  await user.click(await screen.findByRole('button', { name: words.orders.saveOrder }));
+  await user.click(
+    await screen.findByRole('button', { name: new RegExp(`^${words.orders.saveOrder}( · |$)`) }),
+  );
   await screen.findByRole('button', { name: words.orders.confirm }, SLOW);
   return { id: create.mock.calls[0][0].id, drawn };
 }
@@ -399,6 +399,16 @@ it('a private link: its press stands on the customer’s page until turned off, 
   const off = await seen();
   expect([on.press, off.press]).toEqual([true, false]);
   expect([off.page, off.form]).toEqual([on.page, on.form]);
+});
+
+it('row goods: a computer’s list of orders has “Sản phẩm” and names the order’s product', async () => {
+  const shop = await allOn(AT_DELIVERY);
+  await written(shop, {}, true);
+  atWidth('wide');
+  shop.draw('/orders');
+  const table = await screen.findByRole('table', { name: words.nav.orders }, SLOW);
+  expect(screen.getByRole('columnheader', { name: words.nav.products })).toBeTruthy();
+  await waitFor(() => expect(table.textContent).toContain(CEMENT.name), SLOW);
 });
 
 // ---- the settings turned off over the orders written ----------------------------------------------------

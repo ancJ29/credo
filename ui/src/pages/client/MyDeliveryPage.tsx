@@ -32,7 +32,7 @@ import { Link, useParams } from 'react-router';
 import { putDelivery, showDelivery } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct, useNextAct } from '../../parts/StatusMoves';
-import { dayOf, minuteOf, shortDay, shownDay } from '../../day';
+import { dayOf, minuteOf, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
@@ -164,7 +164,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const failing = useSave<DeliveryDoc>(acting);
   /** Whether "Không giao được" is open with its reasons, and the one chosen or typed. */
   const [failOpen, setFailOpen] = useState(false);
-  const why = useReason(deliveryReasons(t, page.failReasons), true, page.speaks);
+  const why = useReason(
+    deliveryReasons(t, page.failReasons),
+    true,
+    page.speaks,
+    t('myDeliveries.failWhy'),
+  );
   const { doc } = copy;
   const request = doc?.record;
   const changed = useOpenedNote(page, request);
@@ -273,7 +278,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
 
   const today = page.today();
   const dayWords = (day: string) => {
-    const date = shortDay(day);
+    const date = shownDay(day, language);
     return day === today
       ? t('myDeliveries.forToday', { date })
       : day === addDays(today, 1)
@@ -368,7 +373,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     status={request.state}
                     word={words.of('request', request)}
                     stepColour={words.colourOf('request', request)}
-                    stepIcon={words.iconOf('request', request)}
                   />
                 }
                 menu={menu}

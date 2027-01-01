@@ -14,12 +14,14 @@ import {
   COPIES_ROUTE,
   type ConfigDoc,
   type CopiesReply,
+  copyRoute,
   customerPlaces,
   dayCopy,
   type DeliveryPhotoReply,
   type DeliveryRequest,
   deliveryRoutes,
   DEVICE_HEADER,
+  flowOfLine,
   madeOn,
   type Order,
   type OrderAct,
@@ -29,14 +31,16 @@ import {
   ROOT_ACTOR,
   ROUTES,
   type SessionReply,
+  shownStatusOf,
   storedDeliveriesSchema,
   storedOrdersSchema,
   type ListSetupDoc,
   vietnamAt,
+  vietnamDay,
 } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { makeDays, ownSteps } from './days-make';
+import { makeDays, ownSteps, standsOf } from './days-make';
 import { type DemoDays, planDays } from './days-plan';
 import { LOCAL_ROOT_PASSWORD, setUpShops } from './local-companies';
 import { createPhotoStore } from './running/photo-store';
@@ -188,7 +192,9 @@ describe('the days of a shop, made through the product’s own back end', () => 
 
     // the history of one order delivered, by the product's own route: the staff, then the driver, at the times planned
     const customers = WHOLE.customers.length + KIND.customers.records.length;
-    const note = notes.find((one) => one.state === 'delivered')!;
+    // delivered whole: one delivered in part waits for the rest
+    const whole = orders.filter((one) => one.state === 'fulfilled').map((one) => one.id);
+    const note = notes.find((one) => one.state === 'delivered' && whole.includes(one.order.id))!;
     const order = orders.find((one) => one.id === note.order.id)!;
     const lines = await history(order);
     expect(lines.map((line) => line.action)).toEqual([
@@ -488,6 +494,80 @@ describe('the days of a shop, made through the product’s own back end', () => 
     ]);
   }, 60_000);
 
+  it.each([
+    ['in the afternoon', NOW],
+    ['before the day’s work begins', vietnamAt(TODAY, '07:00')],
+  ])(
+    'leaves an order of the last two days at every name the line gives one, made %s',
+    async (_, now) => {
+      await up(false);
+
+      await makeDays({
+        storage: store.storage,
+        code: SHOP.code,
+        password: LOCAL_ROOT_PASSWORD,
+        days: { ...WHOLE, back: 2 },
+        now,
+        activity: clientOf(audit),
+        photos: sink(),
+      });
+
+      const { call, orders, notes, history } = await read();
+      const { data } = await call<{ data: { line: Line } }>('GET', copyRoute('list-fields'));
+      const flow = flowOfLine(data.line);
+      const { statuses, parted } = flow.kinds['order'];
+      // the names the company's line gives an order, the draft aside, and the one of a part delivered
+      const names = statuses.filter(({ stage }) => stage !== 'draft').map(({ key }) => key);
+      expect(parted).toBeDefined();
+      const recent = orders.filter((order) => order.day >= addDays(TODAY, -1));
+      const shown = new Set(recent.map((order) => shownStatusOf(flow, order)));
+      expect([...names, 'parted'].filter((name) => !shown.has(name))).toEqual([]);
+      // the one in part went through its day as an order does: given that day, some minutes between its acts, none
+      // later than the shop was made, with the parcels of what it carries
+      const part = recent.find((order) => order.delivered)!;
+      const note = notes.find((one) => one.id === part.delivered![0].id)!;
+      const acts = await history(part);
+      const times = [...new Set(acts.slice(1).map((line) => Date.parse(line.at)))];
+      const apart = times.slice(1).map((time, at) => (time - times[at]) / 60_000);
+      expect(Math.min(...apart)).toBeGreaterThanOrEqual(10);
+      expect(Math.max(...apart)).toBeLessThanOrEqual(40);
+      expect(times.at(-1)!).toBeLessThanOrEqual(now);
+      expect(note.day).toBe(vietnamDay(times.at(-1)!));
+      const pieces = part.delivered![0].lines.reduce((all, line) => all + line.quantity, 0);
+      expect(note.extra['parcels']).toBe(Math.max(1, Math.ceil(pieces / WHOLE.parcels!.pieces)));
+      // one beside the path was reached from the step before it, by the press a person makes
+      for (const [at, { key, aside }] of data.line.steps.entries()) {
+        if (!aside) continue;
+        // not one delivered in part, whose rest came back to this step
+        const one = recent.find((order) => order.status === key && !order.delivered)!;
+        const pressed = (await history(one)).flatMap((line) => line.status ?? []);
+        expect(pressed).toEqual(
+          [...data.line.steps.slice(0, at).filter((step) => !step.aside), { key }].map(
+            (step) => step.key,
+          ),
+        );
+      }
+    },
+    60_000,
+  );
+
+  it('leaves what it can where a day has fewer orders than names, a given note waiting where it has no step to set off by', async () => {
+    await up(false);
+    const call = await asRoot();
+    const word = (vi: string) => ({ vi, en: vi });
+    const line: Line = { steps: [{ key: 'packed', word: word('Đã soạn') }] };
+    const { version } = await call<{ version: string | null }>('GET', ROUTES.flowSetup);
+    await call('PUT', ROUTES.flowSetup, { line, version });
+
+    await make({ ...DAYS, back: 2, perDay: [2, 2], ready: undefined });
+
+    const { orders } = await read();
+    expect(orders.length).toBeGreaterThan(0);
+    expect(orders.length).toBeLessThanOrEqual(4);
+    // a note was given and waits: the order holds it still
+    expect(orders.some((order) => order.state === 'confirmed' && order.request)).toBe(true);
+  }, 60_000);
+
   it('goes through a company’s own steps, of the order and of the note', async () => {
     await up(false);
     const call = await asRoot();
@@ -613,6 +693,17 @@ describe('the days of a shop, made through the product’s own back end', () => 
       }),
     ).rejects.toThrow('POST /api/auth/sign-in answered 401');
   }, 60_000);
+});
+
+describe('where orders are left', () => {
+  const line: Line = { steps: [] };
+  const setOff = (setsOff: boolean) =>
+    standsOf(line, [], setsOff).filter((stand) => stand.then === 'left');
+
+  it('holds a note set off only where the note has such a step', () => {
+    expect(setOff(true)).toHaveLength(1);
+    expect(setOff(false)).toEqual([]);
+  });
 });
 
 describe('the steps a record goes through', () => {

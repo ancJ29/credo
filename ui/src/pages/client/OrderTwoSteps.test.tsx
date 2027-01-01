@@ -9,8 +9,10 @@ import {
 } from '@credo/shared/demo';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import { byRoot, openApp, type Spied } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
@@ -20,7 +22,7 @@ import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
 import type { TypedBoxes } from '../../typedOrders';
 
-/** What a new order on a phone keeps and sends, in its two steps and its preview. */
+/** What a new order on a phone keeps and sends, in its two steps. */
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -28,6 +30,24 @@ const OFFICE = 'EMP-0001';
 const CUSTOMER = DEMO_CUSTOMERS[0];
 const PRODUCT = DEMO_PRODUCTS[0];
 const copied = DEMO_ORDERS.find((one) => one.state === 'draft' && one.lines.length > 0)!;
+
+/** The company with one field of its own on orders, a number. */
+const ownNumber = (api: Spied, original: Api) => {
+  api.listFieldsCopy.mockImplementation(async (version) => {
+    const read = await original.listFieldsCopy(version);
+    if (read.changed)
+      read.data.orders = [
+        {
+          key: 'km',
+          label: { vi: 'Số km', en: 'Km' },
+          kind: 'number',
+          options: [],
+          inList: false,
+        },
+      ];
+    return read;
+  });
+};
 
 const ticked = (_spied: Spied, original: Api, device: DeviceStore) =>
   void byRoot(device, () => original.saveConfig({ ...DEMO_CONFIG, orderByMessage: true }, 'v1'));
@@ -59,7 +79,9 @@ const open = (path: string, kv: KeyValue) => {
   return openApp(path, { as: OFFICE, language: 'vi', heldStore: kv, override: ticked });
 };
 
-const way = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+// step 2's main press goes on to say what the order holds
+const saveOrder = new RegExp(`^${words.orders.saveOrder}( · |$)`);
+const way = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 const box = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.orders.message });
 const pick = async (label: string, name: string) => {
   await user.click(await screen.findByRole('button', { name: new RegExp(`^${label}`) }, SLOW));
@@ -76,13 +98,15 @@ async function atStepTwo(kv: KeyValue) {
   return drawn;
 }
 
-/** The preview opened and its "Lưu nháp" pressed. */
-async function keep() {
-  await user.click(way(words.orders.toPreview));
-  const sheet = within(await screen.findByRole('dialog', { name: words.orders.preview }));
-  await user.click(sheet.getByRole('button', { name: words.orders.saveDraft }));
+/** Step 2's "Lưu nháp" pressed. */
+const keep = () => user.click(way(words.orders.saveDraft));
+/** Where the app's address stands, drawn beside it. */
+function Address() {
+  return <output data-testid="address">{useLocation().search}</output>;
 }
+const address = () => screen.getByTestId('address').textContent;
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 
 describe('what is sent says no products exactly where there is a word and none', () => {
@@ -91,7 +115,8 @@ describe('what is sent says no products exactly where there is a word and none',
     const drawn = await atStepTwo(kv);
     await waitFor(() => expect(keptOf(kv)?.typed.boxes.customerId).toBe(CUSTOMER.id));
     expect(keptOf(kv).typed.boxes).not.toHaveProperty('noLines');
-    expect(way(words.orders.toPreview).disabled).toBe(true);
+    expect(way(words.orders.saveDraft).disabled).toBe(true);
+    expect(way(saveOrder).disabled).toBe(true);
     expect(drawn.api.createOrder).not.toHaveBeenCalled();
   });
 
@@ -168,61 +193,185 @@ describe('a draft kept by the app with the switch “no products”', () => {
   it('with nothing typed: the customer is there and the way on waits', async () => {
     await yesterdays(async () => {});
     expect(screen.getByText(CUSTOMER.name)).toBeTruthy();
-    expect(way(words.orders.toPreview).disabled).toBe(true);
+    expect(way(words.orders.saveDraft).disabled).toBe(true);
   });
 });
 
-describe('the preview’s save', () => {
-  it('cannot be pressed twice while it saves, nor its sheet closed', async () => {
+describe('step 2’s save', () => {
+  it.each(['saveDraft', 'saveOrder'] as const)(
+    'makes one order at two quick presses of “%s”, the press busy',
+    async (button) => {
+      const drawn = await atStepTwo(memory());
+      await user.type(box(), '10 bao');
+      drawn.api.createOrder.mockReturnValue(new Promise(() => undefined));
+      const press = way(words.orders[button]);
+      await user.dblClick(press);
+      await waitFor(() => expect(press.disabled).toBe(true));
+      await user.click(press);
+      expect(drawn.api.createOrder).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('keeps the lines, the message and the photos where it fails, says so, and saves them at the next press', async () => {
     const drawn = await atStepTwo(memory());
     await user.type(box(), '10 bao');
-    drawn.api.createOrder.mockReturnValue(new Promise(() => undefined));
-    await keep();
-    const sheet = within(screen.getByRole('dialog', { name: words.orders.preview }));
-    const press = sheet.getByRole<HTMLButtonElement>('button', { name: words.orders.saveDraft });
-    await waitFor(() => expect(press.disabled).toBe(true));
+    await pick(words.orders.product, PRODUCT.name);
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'a', { type: 'image/png' });
+    await user.upload(document.querySelector<HTMLInputElement>('input[data-choose]')!, file);
+    await screen.findByRole('img', { name: 'Ảnh 1' }, SLOW);
+    drawn.api.createOrder.mockRejectedValueOnce(new Error('no network'));
+    const press = way(saveOrder);
+    expect(press.textContent).toBe(words.orders.saveSum.replace('{{sum}}', `1 ${PRODUCT.unit}`));
     await user.click(press);
-    expect(drawn.api.createOrder).toHaveBeenCalledOnce();
-    expect(sheet.queryByRole('button', { name: words.parts.close })).toBeNull();
+    const said = await screen.findByRole('alert', {}, SLOW);
+    expect(said.textContent).toContain(words.orders.saveFailed);
+    expect(box().value).toBe('10 bao');
+    expect(screen.getByRole('img', { name: 'Ảnh 1' })).toBeTruthy();
+    const remove = words.orders.removeLine.replace('{{name}}', PRODUCT.name);
+    expect(screen.getByRole('button', { name: remove })).toBeTruthy();
+    await user.click(way(saveOrder));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledTimes(2));
+    const [first, again] = drawn.api.createOrder.mock.calls.map(([sent]) => sent);
+    expect(again).toEqual(first);
+    expect(again).toMatchObject({
+      lines: [{ productId: PRODUCT.id, quantity: 1 }],
+      message: { text: '10 bao' },
+    });
+    expect(again.message?.photos).toHaveLength(1);
   });
 
-  it('is opened by its address where all is ready, and its ✕ leaves it there', async () => {
+  it('sends nothing while a box of the company’s own is refused, which says so', async () => {
     atWidth('phone');
-    openApp(`/orders/new?copy=${copied.id}&step=2&preview=1`, { as: OFFICE, language: 'vi' });
-    const sheet = within(await screen.findByRole('dialog', { name: words.orders.preview }, SLOW));
-    await user.click(sheet.getByRole('button', { name: words.parts.close }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(way(words.orders.toPreview).disabled).toBe(false);
+    const drawn = openApp(`/orders/new?copy=${copied.id}&step=2`, {
+      as: OFFICE,
+      language: 'vi',
+      override: ownNumber,
+    });
+    await user.type(await screen.findByRole('textbox', { name: 'Số km' }, SLOW), 'abc');
+    await user.click(way(words.orders.saveDraft));
+    expect(drawn.api.createOrder).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Số km' }).getAttribute('aria-invalid')).toBe(
+      'true',
+    );
   });
 
-  it('does not open while a box of the company’s own is refused, which says so', async () => {
+  it('is “Lưu nháp” alone for who may not confirm', async () => {
     atWidth('phone');
     openApp(`/orders/new?copy=${copied.id}&step=2`, {
       as: OFFICE,
       language: 'vi',
-      override: (api: Spied, original: Api) => {
-        api.listFieldsCopy.mockImplementation(async (version) => {
-          const read = await original.listFieldsCopy(version);
-          if (read.changed)
-            read.data.orders = [
-              {
-                key: 'km',
-                label: { vi: 'Số km', en: 'Km' },
-                kind: 'number',
-                options: [],
-                inList: false,
-              },
-            ];
-          return read;
-        });
-      },
+      ownStatuses: 'warehouse',
+      override: (_spied: Spied, original: Api, device: DeviceStore) =>
+        void byRoot(device, () =>
+          original.savePresses({
+            presses: { 'order/confirmed': { departments: [], people: [], without: [] } },
+            version: null,
+          }),
+        ),
+    });
+    expect(await screen.findByRole('button', { name: words.orders.saveDraft }, SLOW)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: saveOrder })).toBeNull());
+  });
+
+  it('a save from 768 that finds a refused box sends nothing', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/orders/new?copy=${copied.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      override: ownNumber,
     });
     await user.type(await screen.findByRole('textbox', { name: 'Số km' }, SLOW), 'abc');
-    await user.click(way(words.orders.toPreview));
+    await user.click(way(words.orders.saveDraft));
+    expect(drawn.api.createOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe('a second tap on “Tiếp”, which lands on step 2’s save', () => {
+  /** The events' own clock, moved by the test alone. */
+  let now = 0;
+  beforeEach(() => {
+    now = 1000;
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now);
+  });
+
+  it.each(['saveOrder', 'saveDraft'] as const)(
+    'makes no order by “%s” within half a second, and one after it',
+    async (button) => {
+      atWidth('phone');
+      const drawn = openApp(`/orders/new?copy=${copied.id}`, { as: OFFICE, language: 'vi' });
+      await user.click(await screen.findByRole('button', { name: words.orders.stepNext }, SLOW));
+      const press = way(button === 'saveOrder' ? saveOrder : words.orders.saveDraft);
+      now += 499;
+      await user.click(press);
+      expect(press.disabled).toBe(false);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(drawn.api.createOrder).not.toHaveBeenCalled();
+      now += 1;
+      await user.click(press);
+      await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    },
+  );
+
+  it('is not waited for where step 2 is opened by its address', async () => {
+    atWidth('phone');
+    const drawn = openApp(`/orders/new?copy=${copied.id}&step=2`, { as: OFFICE, language: 'vi' });
+    await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }, SLOW));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+  });
+});
+
+describe('an address kept from the preview there was', () => {
+  it.each([
+    ['step 2 where step 1 is done', `?copy=${copied.id}&step=2&preview=1`, 2],
+    ['step 1 where nothing is chosen', '?step=2&preview=1', 1],
+  ])('opens %s, and is written without it', async (_name, query, step) => {
+    atWidth('phone');
+    openApp(`/orders/new${query}`, { as: OFFICE, language: 'vi', beside: <Address /> });
+    const said = words.orders.stepHead.replace('{{n}}', String(step)).replace('{{count}}', '2');
+    expect(await screen.findByText(new RegExp(`^${said}`), {}, SLOW)).toBeTruthy();
+    await waitFor(() => expect(address()).not.toContain('preview'));
+    expect(address()).toContain(`step=${step}`);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('textbox', { name: 'Số km' }).getAttribute('aria-invalid')).toBe(
-      'true',
-    );
+  });
+});
+
+describe('the note of a new order on a phone', () => {
+  const noteBox = () => screen.queryByRole('textbox', { name: words.orders.note });
+  const line = () => screen.queryByRole('button', { name: words.orders.addNote });
+
+  it('is a line that opens the box with the cursor in it, which stays open emptied, and is sent', async () => {
+    const drawn = await atStepTwo(memory());
+    await user.type(box(), '10 bao');
+    expect(noteBox()).toBeNull();
+    await user.click(line()!);
+    expect(noteBox()).toBe(document.activeElement);
+    expect(line()).toBeNull();
+    await user.keyboard('a');
+    await user.clear(noteBox()!);
+    expect(noteBox()).toBeTruthy();
+    await user.type(noteBox()!, 'gọi trước');
+    await keep();
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.createOrder.mock.calls[0][0]).toMatchObject({ note: 'gọi trước' });
+  });
+
+  it('stands open where a kept order holds one, and stays through step 1 and back', async () => {
+    const kv = memory();
+    await atStepTwo(kv);
+    await user.click(line()!);
+    await user.keyboard('nhớ gọi');
+    await waitFor(() => expect(keptOf(kv)?.typed.boxes).toHaveProperty('note', 'nhớ gọi'));
+    const { id } = keptOf(kv);
+    cleanup();
+    open(`/orders/new?typed=${id}&step=2`, kv);
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+    expect((noteBox() as HTMLTextAreaElement).value).toBe('nhớ gọi');
+    expect(line()).toBeNull();
+    await user.click(way(words.person.edit));
+    await user.click(way(words.orders.stepNext));
+    expect((noteBox() as HTMLTextAreaElement).value).toBe('nhớ gọi');
+    // the box does not take the cursor by itself
+    expect(noteBox()).not.toBe(document.activeElement);
   });
 });
 
@@ -289,89 +438,6 @@ describe('“‹” at step 1', () => {
     open('/orders/new', kv);
     await user.click(await screen.findByRole('button', { name: words.dock.back }, SLOW));
     expect(await screen.findAllByRole('link', { name: words.orders.new }, SLOW)).toBeTruthy();
-  });
-});
-
-describe('the preview', () => {
-  it('reads a walk-in buyer with their map, and offers “Lưu” and “Lưu nháp” where the order is confirmed at once', async () => {
-    atWidth('phone');
-    openApp('/orders/new', { as: OFFICE, language: 'vi', override: ticked });
-    await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
-    await user.type(screen.getByLabelText(new RegExp(`^${words.orders.walkInName}`)), 'Mai');
-    await user.type(
-      screen.getByRole('textbox', { name: words.lists.columns.address }),
-      '12 Lê Lợi',
-    );
-    await user.click(way(words.orders.stepNext));
-    await user.type(await screen.findByRole('textbox', { name: words.orders.message }, SLOW), 'áo');
-    await user.click(way(words.orders.toPreview));
-    const sheet = within(await screen.findByRole('dialog', { name: words.orders.preview }));
-    expect(sheet.getByText('Mai')).toBeTruthy();
-    expect(sheet.getByRole('link', { name: words.myDeliveries.mapButton })).toBeTruthy();
-    expect(sheet.queryByRole('link', { name: words.myDeliveries.call })).toBeNull();
-    expect(sheet.getByRole('button', { name: words.orders.saveOrder })).toBeTruthy();
-    expect(sheet.getByRole('button', { name: words.orders.saveDraft })).toBeTruthy();
-  });
-
-  it('offers “Lưu nháp” alone to who may not confirm', async () => {
-    atWidth('phone');
-    openApp(`/orders/new?copy=${copied.id}&step=2&preview=1`, {
-      as: OFFICE,
-      language: 'vi',
-      ownStatuses: 'warehouse',
-      override: (_spied: Spied, original: Api, device: DeviceStore) =>
-        void byRoot(device, () =>
-          original.savePresses({
-            presses: { 'order/confirmed': { departments: [], people: [], without: [] } },
-            version: null,
-          }),
-        ),
-    });
-    const sheet = within(await screen.findByRole('dialog', { name: words.orders.preview }, SLOW));
-    expect(sheet.getByRole('button', { name: words.orders.saveDraft })).toBeTruthy();
-    expect(sheet.queryByRole('button', { name: words.orders.saveOrder })).toBeNull();
-  });
-
-  it('a save from 768 that finds a refused box sends nothing', async () => {
-    atWidth('wide');
-    const drawn = openApp(`/orders/new?copy=${copied.id}`, {
-      as: OFFICE,
-      language: 'vi',
-      override: (api: Spied, original: Api) => {
-        api.listFieldsCopy.mockImplementation(async (version) => {
-          const read = await original.listFieldsCopy(version);
-          if (read.changed)
-            read.data.orders = [
-              {
-                key: 'km',
-                label: { vi: 'Số km', en: 'Km' },
-                kind: 'number',
-                options: [],
-                inList: false,
-              },
-            ];
-          return read;
-        });
-      },
-    });
-    await user.type(await screen.findByRole('textbox', { name: 'Số km' }, SLOW), 'abc');
-    await user.click(way(words.orders.saveDraft));
-    expect(drawn.api.createOrder).not.toHaveBeenCalled();
-  });
-});
-
-describe('the preview of an order for a chosen customer', () => {
-  it('gives their name as no link and the map alone, and draws no part with nothing', async () => {
-    await atStepTwo(memory());
-    await pick(words.orders.product, PRODUCT.name);
-    await user.click(way(words.orders.toPreview));
-    const sheet = within(await screen.findByRole('dialog', { name: words.orders.preview }));
-    expect(sheet.getByText(CUSTOMER.name)).toBeTruthy();
-    expect(sheet.queryByRole('link', { name: CUSTOMER.name })).toBeNull();
-    expect(sheet.getByRole('link', { name: words.myDeliveries.mapButton })).toBeTruthy();
-    expect(sheet.queryByRole('link', { name: words.myDeliveries.call })).toBeNull();
-    for (const part of [words.orders.message, words.orders.note, words.orders.deliverOn])
-      expect(sheet.queryByText(part)).toBeNull();
   });
 });
 

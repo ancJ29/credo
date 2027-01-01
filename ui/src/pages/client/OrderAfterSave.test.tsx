@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import { byRoot, editing, openApp, type Spied } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
@@ -69,7 +70,7 @@ const open = (
   });
 };
 
-const press = async (name: string) => {
+const press = async (name: string | RegExp) => {
   const button = await screen.findByRole<HTMLButtonElement>('button', { name }, SLOW);
   await waitFor(() => expect(button.disabled).toBe(false), SLOW);
   await user.click(button);
@@ -108,11 +109,12 @@ const travel = async (how: 'back' | 'forward', arrivals: number) => {
   await waitFor(() => expect(seen).toBe(arrivals), SLOW);
   window.removeEventListener('popstate', arrived);
 };
+// "Lưu" goes on to say what the order holds
+const saveOrder = new RegExp(`^${words.orders.saveOrder}( · |$)`);
 const saves = () =>
-  [words.orders.saveOrder, words.orders.saveDraft].flatMap((name) =>
-    screen.queryAllByRole('button', { name }),
-  );
+  [saveOrder, words.orders.saveDraft].flatMap((name) => screen.queryAllByRole('button', { name }));
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 afterEach(() => {
   cleanup();
@@ -150,7 +152,6 @@ describe('an order saved, then gone back from', () => {
       if (width === 'phone') await press(words.orders.stepNext);
       await user.type(await message(), '10 bao');
     }
-    if (width === 'phone') await press(words.orders.toPreview);
   }
 
   it.each([
@@ -169,13 +170,13 @@ describe('an order saved, then gone back from', () => {
     });
     await (copy ? titled(source.number) : list());
     await filled(copy, width);
-    await press(words.orders[button]);
+    await press(button === 'saveOrder' ? saveOrder : words.orders[button]);
     await waitFor(() => expect(api.createOrder).toHaveBeenCalledOnce(), SLOW);
     await waitFor(() => expect(window.location.pathname).toMatch(/^\/orders\/O/), SLOW);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), SLOW);
 
-    // on a phone the two steps left of the form are walked past; from 768 the order stands in its one entry
-    await travel('back', width === 'phone' ? 3 : 1);
+    // on a phone the step left of the form is walked past; from 768 the order stands in its one entry
+    await travel('back', width === 'phone' ? 2 : 1);
 
     await waitFor(
       () => expect(window.location.pathname).toBe(copy ? `/orders/${source.id}` : '/orders'),
@@ -188,7 +189,7 @@ describe('an order saved, then gone back from', () => {
       await (copy ? titled(source.number) : list());
     }
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryAllByRole('button', { name: words.orders.toPreview })).toEqual([]);
+    expect(screen.queryByRole('button', { name: words.orders.stepNext })).toBeNull();
     expect(saves()).toEqual([]);
     expect(api.createOrder).toHaveBeenCalledOnce();
   });
@@ -200,7 +201,6 @@ describe('an order saved, then gone back from', () => {
     await press(words.orders.stepNext);
     await user.type(await message(), '10 bao');
     const address = window.location.search;
-    await press(words.orders.toPreview);
     await press(words.orders.saveDraft);
     await waitFor(() => expect(window.location.pathname).toMatch(/^\/orders\/O/), SLOW);
     cleanup();
@@ -256,19 +256,5 @@ describe('a turn of the phone while the order is typed', () => {
     await saying();
     turned();
     await said();
-  });
-
-  it('keeps the preview open', async () => {
-    open('/orders/new');
-    await pickCustomer();
-    await press(words.orders.stepNext);
-    await user.type(await message(), '10 bao');
-    await press(words.orders.toPreview);
-    const sheet = await screen.findByRole('dialog', { name: words.orders.preview });
-    act(() => atWidth('sideways'));
-    expect(screen.getByRole('dialog', { name: words.orders.preview })).toBeTruthy();
-    expect(sheet.textContent).toContain('10 bao');
-    turned();
-    expect(screen.getByRole('dialog', { name: words.orders.preview })).toBeTruthy();
   });
 });

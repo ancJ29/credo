@@ -181,7 +181,18 @@ export function useStepEditor({
         : []),
       ...(parted ? [{ typed: parted, was: line.parted?.word }] : []),
     ];
-    const name = names.find(({ typed, was }) => read.some((word) => same(typed, word, was)));
+    // at the delivery's end the order's name and its name in part are judged against each other too
+    const parts = parted === undefined ? line.parted?.word : parted;
+    const twin = (() => {
+      if (row?.key !== 'delivered' || !parts) return undefined;
+      const was = wordOf('order', row.order!);
+      const whole = orderWord ?? (together ? word : undefined);
+      if (parted)
+        return same(parted, whole ?? was, line.parted?.word) ? { typed: parted } : undefined;
+      return whole && same(whole, parts, was) ? { typed: whole } : undefined;
+    })();
+    const name =
+      twin ?? names.find(({ typed, was }) => read.some((word) => same(typed, word, was)));
     if (name)
       return t('flow.sheet.sameName', { name: name.typed[i18n.language as Language].trim() });
     if (!act) return undefined;
@@ -239,6 +250,9 @@ export function useStepEditor({
     return {
       lines: [
         t('flow.sheet.removed', { name: wordOf('order', 'confirmed')[i18n.language as Language] }),
+        // the two rules of the line that go with the step
+        ...(line.giveFrom === key ? [t('flow.sheet.giveFromGoes')] : []),
+        ...(line.rest === key ? [t('flow.sheet.restGoes')] : []),
         ...(who === undefined ? [] : [t('flow.sheet.listGoes', { who })]),
       ],
       onRemove: () => void store(withoutStep(line, key)),

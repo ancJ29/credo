@@ -177,7 +177,7 @@ export function DataTable({
           <Table.Tfoot>
             <Table.Tr fw={WEIGHTS.emphasis}>
               {total.map((cell, index) => (
-                <Table.Td key={ids[index]} ta={side(index)}>
+                <Table.Td key={ids[index]} ta={side(index)} style={ONE_LINE}>
                   {cell}
                 </Table.Td>
               ))}
