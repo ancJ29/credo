@@ -24,8 +24,12 @@ import { holdRequests } from '../../../tests/deliveries';
 import { newId } from '../../ids';
 import { byRoot, openApp } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
+import { unhurried } from '../../../tests/taps';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const user = userEvent.setup({ delay: null });
 const vi = DICTIONARIES.vi;

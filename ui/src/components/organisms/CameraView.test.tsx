@@ -1,11 +1,15 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { unhurried } from '../../../tests/taps';
 import { DICTIONARIES } from '../../i18n';
 import type { Camera, CameraFeed } from '../../photoTypes';
 import { CameraView } from './CameraView';
+
+// a test presses faster than a hand: the camera's second tap is held off
+beforeEach(unhurried);
 
 const vi_ = DICTIONARIES.vi.camera;
 const failure = (name: string) => Object.assign(new Error('no camera'), { name });

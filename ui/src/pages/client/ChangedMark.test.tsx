@@ -2,13 +2,17 @@ import type { DeliveryRequest } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { holdRequests } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
+import { unhurried } from '../../../tests/taps';
 import { DICTIONARIES } from '../../i18n';
 import type { KeyValue } from '../../copies';
 import { memoryKeyValue, queued } from '../../heldPhotos';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const TUNG = 'EMP-0005';
 const words = DICTIONARIES.vi;

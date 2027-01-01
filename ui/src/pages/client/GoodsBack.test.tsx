@@ -2,12 +2,16 @@ import { madeOn, type OrderDoc } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { changeOrders } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });

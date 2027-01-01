@@ -8,9 +8,13 @@ import { changeRequests, daysRead, deliveryAt, holdRequests } from '../../../tes
 import { bareRequest } from '../../../tests/noPrices';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { changeOrders, orderAt as heldOrder } from '../../../tests/orders';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { dayOf, minuteOf } from '../../day';
 import { DICTIONARIES } from '../../i18n';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const words = DICTIONARIES.vi;
 /** A sentence whose name is its own link or bold part reads whole in the line that holds it. */
