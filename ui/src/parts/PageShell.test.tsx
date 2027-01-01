@@ -89,7 +89,7 @@ describe('PageShell', () => {
     expect(screen.queryByText('Body')).toBeNull();
   });
 
-  it('given a `card` and a way back to a kind’s list on a phone, it draws the card, the way back being the dock’s, and the stack close as a head’s is', () => {
+  it('given a `card` and a way back to a kind’s list on a phone, it draws the card under the top row, which holds the way back, and the stack close as a head’s is', () => {
     atWidth('phone');
     draw(
       <PageShell
@@ -103,15 +103,16 @@ describe('PageShell', () => {
       </PageShell>,
     );
 
-    expect(screen.queryByRole('link', { name: 'Back to staff' })).toBeNull();
+    const back = within(screen.getByTestId('record-top')).getByRole('link', {
+      name: 'Back to staff',
+    });
+    expect(back.textContent).toBe('Staff');
     expect(screen.getByText('NV-001')).toBeTruthy();
     const stack = screen.getByText('Body').closest('.mantine-Stack-root') as HTMLElement;
     expect(stack.style.getPropertyValue('--stack-gap')).toContain('xs');
-    expect(stack.style.getPropertyValue('padding-bottom')).toContain('--credo-press');
-    expect(screen.getByTestId('record-dock')).toBeTruthy();
   });
 
-  it('given a `card` and a way back that leads to no kind’s list (Settings), it keeps the title row’s way back and draws no dock', () => {
+  it('given a `card` and a way back that leads to no kind’s list (Settings), it keeps the title row’s way back and draws no top row', () => {
     atWidth('phone');
     draw(
       <PageShell
@@ -126,44 +127,62 @@ describe('PageShell', () => {
     );
 
     expect(screen.getByRole('link', { name: 'Back to settings' })).toBeTruthy();
-    expect(screen.queryByTestId('record-dock')).toBeNull();
+    expect(screen.queryByTestId('record-top')).toBeNull();
   });
 
-  it('draws the dock’s three presses named, the list’s being the kind’s, and no dock while the record edits, its cancel staying', () => {
+  const record = (editing: boolean, over: { kept?: boolean; ownBack?: boolean } = {}) => (
+    <PageShell
+      title="Order"
+      status="ready"
+      onRetry={NO_RETRY}
+      back={{ href: '/orders', children: 'Back to orders' }}
+      ownBack={over.ownBack}
+      foot={<button>Next</button>}
+      card={{
+        parent: 'Orders',
+        kept: over.kept,
+        more: { label: 'More', acts: [{ label: 'Copy', onClick: vi.fn() }] },
+        edit: { edit: 'Edit', stop: 'Cancel', editing, onEdit: vi.fn(), onStop: vi.fn() },
+      }}
+    >
+      <p>Body</p>
+    </PageShell>
+  );
+
+  it('on a phone a record holds the way back and "⋯" on top and the foot last; edited, "Hủy" alone and no foot', () => {
     atWidth('phone');
-    const page = (editing: boolean) => (
-      <PageShell
-        title="Order"
-        status="ready"
-        onRetry={NO_RETRY}
-        back={{ href: '/orders', children: 'Back to orders' }}
-        card={{
-          parent: 'Orders',
-          edit: {
-            edit: 'Edit',
-            stop: 'Cancel',
-            editing,
-            onEdit: vi.fn(),
-            onStop: vi.fn(),
-          },
-        }}
-      >
-        <p>Body</p>
-      </PageShell>
-    );
-    const { rerender } = draw(page(false));
-    const dock = within(screen.getByTestId('record-dock'));
-    expect(dock.getByRole('button', { name: 'Back' })).toBeTruthy();
-    expect(dock.getByRole('link', { name: 'Orders' }).getAttribute('href')).toBe('/orders');
-    expect(dock.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/home');
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+    const { rerender } = draw(record(false));
+    const top = within(screen.getByTestId('record-top'));
+    expect(top.getByRole('link', { name: 'Back to orders' }).getAttribute('href')).toBe('/orders');
+    expect(top.getByRole('button', { name: 'More' })).toBeTruthy();
+    const next = screen.getByRole('button', { name: 'Next' });
+    expect(screen.getByText('Body').compareDocumentPosition(next) & 4).toBe(4);
 
-    rerender(page(true));
-    expect(screen.queryByTestId('record-dock')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    rerender(record(true));
+    const edited = within(screen.getByTestId('record-top'));
+    expect(edited.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(edited.queryByRole('button', { name: 'More' })).toBeNull();
+    // the way back would drop what was typed
+    expect(edited.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
   });
 
-  it('on a phone with a card and a back, a record with no edit draws no title row at all', () => {
+  it('keeps the way back over an edit whose typed boxes are kept', () => {
+    atWidth('phone');
+    draw(record(true, { kept: true }));
+
+    expect(screen.getByRole('link', { name: 'Back to orders' })).toBeTruthy();
+  });
+
+  it('draws no top row for a page whose own foot holds the way back', () => {
+    atWidth('phone');
+    draw(record(false, { ownBack: true }));
+
+    expect(screen.queryByTestId('record-top')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('on a phone with a card and a back, a record with no other act has the way back alone on top', () => {
     atWidth('phone');
     draw(
       <PageShell
@@ -178,8 +197,8 @@ describe('PageShell', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Order' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Back to orders' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Edit|Cancel/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back to orders' })).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('on a phone a page a row of the More page opened has More before its title, and a page of the bar has none', () => {

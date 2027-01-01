@@ -5,8 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { ActionMenu } from '../components/atoms/ActionMenu';
-import { MoveRow } from '../components/molecules/MoveRow';
+import { PageFoot } from '../components/organisms/PageFoot';
 import { Dialog } from '../components/organisms/Dialog';
 import { shownDay } from '../day';
 import { useMoney } from '../number';
@@ -33,8 +32,16 @@ const PAGE = {
   onForbidden: NOTHING,
 } as unknown as PageProps;
 
-/** An order as the office's page draws it on a phone (`OrderPage`), from its parts: the head (the number, the badge, the customer, "⋯" and the status buttons), the order's tabs (`OrderView`) and the take-away last. `draft` is one still to be confirmed; `confirming` asks the confirm's driver and day in its dialog. */
-export function OrderSample({ confirming, draft }: { confirming?: boolean; draft?: boolean }) {
+/** An order as the office's page draws it on a phone (`OrderPage`), from its parts: the head (the number, the badge, the customer, "⋯" and the status buttons), the order's one page (`OrderView`) and the take-away last. `draft` is one still to be confirmed; `memos` is a company that keeps memos, with the tab "Nội bộ"; `confirming` asks the confirm's driver and day in its dialog. */
+export function OrderSample({
+  confirming,
+  draft,
+  memos,
+}: {
+  confirming?: boolean;
+  draft?: boolean;
+  memos?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const language = useLanguage();
   const words = SAMPLES[language];
@@ -93,55 +100,50 @@ export function OrderSample({ confirming, draft }: { confirming?: boolean; draft
       <Stack p="md">
         <PageShell
           title={t('orders.orderTitle', { number: NUMBER })}
-          back={{ href: '#', children: t('orders.back') }}
+          back={{ href: '/orders', children: t('orders.back') }}
           head={
             <OrderHead
               number={t('orders.orderTitle', { number: NUMBER })}
               status={unconfirmed ? 'draft' : 'confirmed'}
               statusWord={undefined}
               statusColour={undefined}
-              statusIcon={undefined}
-              facts={`${shownDay(DAY, i18n.language as 'vi' | 'en')} · ${money(total)}`}
-              menu={<ActionMenu label={t('person.moreActs')} acts={menu} />}
+              facts={`${t('orders.orderedOnRow', { day: shownDay(DAY, i18n.language as 'vi' | 'en') })} · ${money(total)}`}
+              menu={null}
               back={{ href: '#', children: t('orders.back'), parent: t('nav.orders') }}
-              buttons={
-                <MoveRow
-                  arranged
-                  label={t('orders.orderTitle', { number: NUMBER })}
-                  busy={false}
-                  moves={[]}
-                  main={
-                    unconfirmed ? undefined : { key: onTheWay.key, word: onTheWay.word[language] }
-                  }
-                  acts={
-                    unconfirmed
-                      ? [
-                          {
-                            key: 'confirm',
-                            word: t('orders.confirm'),
-                            main: true,
-                            onPress: () => setAsking(true),
-                          },
-                        ]
-                      : []
-                  }
-                  onMove={NOTHING}
-                />
+              buttons={null}
+            />
+          }
+          foot={
+            <PageFoot
+              label={t('orders.statusMoves')}
+              main={
+                <ActionButton
+                  meaning="main"
+                  tall
+                  wide
+                  onClick={unconfirmed ? () => setAsking(true) : NOTHING}
+                >
+                  {unconfirmed ? t('orders.confirm') : onTheWay.word[language]}
+                </ActionButton>
               }
             />
           }
-          card={{ words: customer.name, parent: t('nav.orders') }}
+          card={{
+            words: customer.name,
+            parent: t('nav.orders'),
+            more: { label: t('person.moreActs'), acts: menu },
+          }}
           status="ready"
         >
           <OrderView
             doc={doc}
             mayOpenRequest
-            viewer={PAGE}
+            viewer={memos ? { ...PAGE, memos: true } : PAGE}
             sayMoved={draft === true}
             tab={tab}
             onTab={setTab}
           />
-          <Stack gap={8} align="stretch">
+          <Stack gap={8} align="stretch" data-last-press>
             <ActionButton meaning="other" wide actColour="danger" actIcon="circle-x">
               {t('orders.cancelOrder')}
             </ActionButton>

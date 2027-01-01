@@ -10,7 +10,6 @@ const head = (over: Partial<Parameters<typeof OrderHead>[0]> = {}) => (
     status="confirmed"
     statusWord="Mới"
     statusColour="info"
-    statusIcon="file-plus"
     facts="19/12/2026 · 1.200.000"
     menu={<button type="button">menu</button>}
     back={{ href: '/orders', children: 'Đơn hàng', parent: 'Đơn hàng' }}
@@ -44,25 +43,16 @@ describe('initialsOf', () => {
 });
 
 describe('OrderHead', () => {
-  it('on a phone draws the number with the menu beside it, the badge and facts, and the buttons, and no way back', () => {
+  it('on a phone draws the number, the badge and facts and what stands under them, and no menu and no way back', () => {
     atWidth('phone');
     draw(head());
 
-    const title = screen.getByRole('heading', { level: 2, name: 'DH-261219-001' });
-    expect(within(title.parentElement!).getByRole('button', { name: 'menu' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'DH-261219-001' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'menu' })).toBeNull();
     expect(screen.getByText('Mới')).toBeTruthy();
     expect(screen.getByText('19/12/2026 · 1.200.000')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'press' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Đơn hàng' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'menu' })).toHaveLength(1);
-  });
-
-  it('on a phone editing a draft keeps the title row: the way back and the stop', () => {
-    atWidth('phone');
-    draw(head({ stopEdit: <button type="button">Hủy sửa</button> }));
-
-    expect(screen.getByRole('link', { name: 'Đơn hàng' }).getAttribute('href')).toBe('/orders');
-    expect(screen.getByRole('button', { name: 'Hủy sửa' })).toBeTruthy();
   });
 
   it('on a tablet keeps its link back above the head, and the menu in the row of acts', () => {

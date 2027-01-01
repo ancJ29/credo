@@ -1,8 +1,8 @@
-import { Group } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from 'react';
-import { PHONE_QUERY, SPACING, WIDTHS } from '../../design-system/tokens';
+import { PHONE_QUERY, WIDTHS } from '../../design-system/tokens';
 import { useOwnFoot } from '../../footing';
+import { holdSecondTap } from '../holdSecondTap';
 import { useMatches } from '../../useMatches';
 import { ActionRow } from '../atoms/ActionRow';
 import classes from './PageFoot.module.css';
@@ -71,19 +71,25 @@ export function PageFoot({
   main,
   quiet,
   pinned = false,
-  oneRow = false,
+  overBar = false,
+  unheld = false,
+  label,
 }: {
   message?: ReactNode;
   main: ReactNode;
   quiet?: ReactNode;
   /** Pinned at every width, from a tablet's over the page's column and clear of the side menu. */
   pinned?: boolean;
-  /** On a phone the two acts share one row, the main one taking what the other leaves. */
-  oneRow?: boolean;
+  /** On a phone pinned over the company's bar, which stays. */
+  overBar?: boolean;
+  /** Its presses are meant again and again at one place ("Hoàn tác"): a second tap is not held off. */
+  unheld?: boolean;
+  /** Names the presses as one group, for a reader of the screen. */
+  label?: string;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
   const covered = useCovered(phone);
-  useOwnFoot(phone);
+  useOwnFoot(phone && !overBar);
   const { ref: measure, height } = useElementSize();
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   const ref = useCallback(
@@ -94,22 +100,32 @@ export function PageFoot({
     [measure],
   );
   useBoxClear(foot, phone, covered, height);
-  const acts =
-    phone && oneRow ? (
-      <Group className={classes.oneRow} gap={SPACING.sm}>
-        {main}
-        {quiet}
-      </Group>
+  // A phone's presses, one or two: the second at the left, the main one at the right, equal halves; one a line, the main
+  // on top, where a name does not fit its half; one alone the whole width, its name broken where it is long (the
+  // stylesheet's).
+  const acts = phone ? (
+    <div className={classes.pair} role={label && 'group'} aria-label={label}>
+      {quiet && <div>{quiet}</div>}
+      <div>{main}</div>
+    </div>
+  ) : (
+    <ActionRow>
+      {quiet}
+      {main}
+    </ActionRow>
+  );
+  const grouped =
+    label && !phone ? (
+      <div role="group" aria-label={label}>
+        {acts}
+      </div>
     ) : (
-      <ActionRow>
-        {phone ? main : quiet}
-        {phone ? quiet : main}
-      </ActionRow>
+      acts
     );
   const lines = (
     <>
       {message}
-      {acts}
+      {grouped}
     </>
   );
   if (!phone && !pinned) return <div className={classes.foot}>{lines}</div>;
@@ -119,11 +135,17 @@ export function PageFoot({
       <div aria-hidden style={{ height }} />
       <div
         ref={ref}
-        className={[classes.foot, classes.pinned, !phone && classes.besideMenu]
+        className={[
+          classes.foot,
+          classes.pinned,
+          !phone && classes.besideMenu,
+          phone && overBar && classes.overBar,
+        ]
           .filter(Boolean)
           .join(' ')}
         style={{ '--lift': `${covered}px` } as CSSProperties}
         data-testid="page-foot"
+        onClickCapture={phone && !unheld ? (event) => holdSecondTap(event.nativeEvent) : undefined}
       >
         {phone ? (
           lines

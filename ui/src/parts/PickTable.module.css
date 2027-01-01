@@ -1,0 +1,102 @@
+/* A probe as wide as the press at this text size, taking no room. */
+.press {
+  height: 0;
+  margin-top: calc(-1 * var(--mantine-spacing-md));
+  visibility: hidden;
+}
+
+/* The table: the row's name, a box a column of the first field, the row's total where there are rows to total. */
+.table {
+  --pick-name: calc((var(--credo-px-64) + var(--credo-px-20)) * var(--credo-scale, 1));
+  --pick-total: calc(var(--credo-px-40) * var(--credo-scale, 1));
+  --pick-most: 1fr;
+  display: flex;
+  flex-direction: column;
+  gap: var(--credo-px-8);
+  font-size: var(--credo-fs-0_875rem);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--pick-name) repeat(var(--pick-columns), minmax(0, var(--pick-most)));
+  align-items: center;
+  gap: var(--credo-px-6);
+}
+
+.table[data-total] .row {
+  grid-template-columns:
+    var(--pick-name) repeat(var(--pick-columns), minmax(0, var(--pick-most)))
+    var(--pick-total);
+}
+
+@media (--from-tablet) {
+  .table {
+    --pick-most: calc(2 * var(--credo-px-48) * var(--credo-scale, 1));
+  }
+}
+
+.name,
+.column {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.column {
+  text-align: center;
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+
+/* The boxes of one block: as wide as the product's longest value asks (`--pick-letters`, its letters, 20 at most; a
+   longer one wraps), as many a row as fit. */
+.boxes {
+  --pick-least: max(
+    calc(var(--credo-px-64) * var(--credo-scale, 1)),
+    calc(var(--pick-letters) * 0.85ch)
+  );
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--pick-least), 100%), 1fr));
+  align-items: end;
+  gap: var(--credo-px-8);
+  font-size: var(--credo-fs-0_875rem);
+}
+
+@media (--from-tablet) {
+  .boxes {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(var(--pick-least), 100%), calc(2 * var(--credo-px-48) * var(--credo-scale, 1)))
+    );
+  }
+}
+
+.box {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.table .input {
+  height: var(--credo-px-48);
+}
+
+/* A box stays clear of the sticky foot and leaves room for its ready numbers as the keyboard scrolls to it. */
+.input {
+  text-align: center;
+  padding-inline: var(--credo-px-4);
+  scroll-margin-block: calc(3 * var(--credo-press)) calc(4 * var(--credo-press));
+}
+
+/* The box in hand: the one the minus, plus and ready numbers act on. */
+.input[data-hand='true'] {
+  outline: var(--credo-px-2) solid var(--credo-brand-text);
+  outline-offset: var(--credo-px-1);
+}
+
+/* A block left where the page cannot scroll: its ready numbers' height stays, nothing is seen, read or pressed. */
+.kept {
+  visibility: hidden;
+}

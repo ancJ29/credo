@@ -50,6 +50,8 @@ import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver, opensToDeliver } from '../../parts/OpenToDeliver';
+import { deliveryPath } from '../../parts/DayDeliveries';
+import { NotePhone, type NotePresses, PhoneNotePresses } from '../../parts/NotePhone';
 import { CancelAsk, deliveryReasons, LinesTable } from '../../parts/OrderParts';
 import { OrderMessage } from '../../parts/OrderMessage';
 import { OrderHistory } from '../../parts/OrderHistory';
@@ -73,7 +75,7 @@ import { usePullMark } from '../../usePull';
 import { useSlips } from '../../useSlips';
 import { toCollectShown, useCollectWords } from '../../number';
 
-/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks, the order it came from, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). On a phone the information tab holds the day, the driver, the customer's card with the address and the map for every reader, the memo for the driver and the money to collect, and the cancel ends the page. From 768 those stand in one card (`RecordFacts`) over the tabs, the order among them, and every act in one row under the head (`OrderHead`), the cancel at its end. A waiting note changes its day by the pencil beside it, for whoever may, in a small window; the cancel asks for a reason. */
+/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks, the order it came from, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). On a phone the information tab holds the day, the driver, the customer's card with the address and the map for every reader, the memo for the driver and the money to collect, and the cancel ends the page (`NotePhone`); its presses are the foot's and the top row's "⋯". From 768 those stand in one card (`RecordFacts`) over the tabs, the order among them, and every act in one row under the head (`OrderHead`), the cancel at its end. A waiting note changes its day by the pencil beside it, for whoever may, in a small window; the cancel asks for a reason. */
 export function DeliveryPage(page: PageProps) {
   const { id = '' } = useParams();
   const { t } = useTranslation();
@@ -175,9 +177,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const mayCancel =
     request?.state === 'waiting' && presses.may({ press: 'cancelNote' }) && doc !== null;
 
-  /** The page of a note read: on a phone one column with its information in a tab; from 768 the head, one row of acts, one card of facts and the tabs under it. */
-  function layout(note: DeliveryDoc, one: DeliveryRequest) {
-    const back = deliveriesBack(page.lists, one.day);
+  /** The note's other acts: the print and the "⋯" menu's. */
+  function menuOf(one: DeliveryRequest) {
     const printing: MenuAct[] =
       slips.may && one.state !== 'cancelled'
         ? [
@@ -208,7 +209,13 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       ...stepBack.acts,
     ];
     // The print is in a phone's menu; from 768 it is a press of the acts' row.
-    const menu = phone ? [...printing, ...others] : others;
+    return { printing, menu: phone ? [...printing, ...others] : others };
+  }
+
+  /** The page of a note read: on a phone one column with its information in a tab; from 768 the head, one row of acts, one card of facts and the tabs under it. */
+  function layout(note: DeliveryDoc, one: DeliveryRequest, atFoot: NotePresses) {
+    const back = deliveriesBack(page.lists, one.day);
+    const { printing, menu } = menuOf(one);
     // A "⋯" that would stand alone in the row over one or two acts is those acts, each a worded press.
     const offered = presses.moves('request', one, i18n.language as Language);
     const bare =
@@ -269,6 +276,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         >
           {phone ? (
             <NoteLines
+              fields={noteFields.goods}
               request={one}
               codes={codes}
               prices={prices}
@@ -277,6 +285,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             />
           ) : (
             <LinesTable
+              fields={noteFields.goods}
               lines={one.lines}
               total={one.total}
               codes={codes}
@@ -352,23 +361,9 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         status={one.state}
         word={words.of('request', one)}
         stepColour={words.colourOf('request', one)}
-        stepIcon={words.iconOf('request', one)}
       />
     );
     const delivered = deliveredWords(t, one, i18n.language as Language, page.user);
-    // A company's own steps for a note, where it set any: nothing is drawn for one that set none.
-    const moves = (
-      <DeliveryMoves
-        key={`moves:${note.v}`}
-        page={page}
-        doc={note}
-        busy={busy || stepBack.busy}
-        inline={!phone}
-        below={stepBack.says}
-        onDone={(saved) => putDelivery(client, saved)}
-        onTheirs={showTheirs}
-      />
-    );
     const says = (
       <>
         <StepSays
@@ -409,25 +404,41 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const tabbed = <PageTabs tabs={tabs} value={value} onChange={setOpened} />;
     if (phone)
       return (
-        <Stack gap="md">
-          <NoteHead
-            request={one}
-            today={page.today()}
-            badge={badge}
-            menu={menu}
-            delivered={delivered}
-            order={noteOrder(t, one, mayOpenOrder)}
-          />
-          <NoteStatusBox page={page} doc={note} />
-          {moves}
-          <OpenToDeliver page={page} request={one} />
-          {says}
-          {tabbed}
-          {/* the page's last red press: its shell keeps it off the dock */}
-          {cancelPress && <div data-last-press>{cancelPress}</div>}
-          {cancelAsk}
-        </Stack>
+        <NotePhone
+          head={
+            <NoteHead
+              request={one}
+              today={page.today()}
+              badge={badge}
+              delivered={delivered}
+              order={noteOrder(t, one, mayOpenOrder)}
+            />
+          }
+          box={<NoteStatusBox page={page} doc={note} />}
+          says={
+            <>
+              {atFoot.says}
+              {says}
+            </>
+          }
+          tabs={tabbed}
+          cancel={cancelPress}
+          cancelAsk={cancelAsk}
+        />
       );
+    // A company's own steps for a note, where it set any: nothing is drawn for one that set none.
+    const moves = (
+      <DeliveryMoves
+        key={`moves:${note.v}`}
+        page={page}
+        doc={note}
+        busy={busy || stepBack.busy}
+        inline
+        below={stepBack.says}
+        onDone={(saved) => putDelivery(client, saved)}
+        onTheirs={showTheirs}
+      />
+    );
     const facts = (filled: DeliveryRequest['customer']) => (
       <RecordFacts
         groups={[
@@ -507,7 +518,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           status={one.state}
           statusWord={words.of('request', one)}
           statusColour={words.colourOf('request', one)}
-          statusIcon={words.iconOf('request', one)}
           facts=""
           back={{ href: back, children: t('reconcile.back'), parent: t('nav.short.deliveries') }}
           tags={
@@ -555,6 +565,17 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     );
   }
 
+  // a phone draws the press to the driver's page at its foot, and the note's other acts in the top row's "⋯"
+  const toDriver =
+    request && opensToDeliver(page.user, request, wide)
+      ? {
+          key: 'driver',
+          word: t('myDeliveries.open'),
+          meaning: 'main' as const,
+          to: deliveryPath(request, true),
+        }
+      : undefined;
+
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {request === undefined || doc === null ? (
@@ -562,25 +583,47 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           {t('orders.requestNotThere')}
         </NotThere>
       ) : (
-        <PageShell
-          title={t('orders.requestTitle', { number: request.number })}
-          back={{ href: deliveriesBack(page.lists, request.day), children: t('reconcile.back') }}
-          card={{ parent: t('nav.short.deliveries') }}
-          // The page draws its own head, inside its columns; the shell keeps the floating back and the dock.
-          head={<></>}
-          status="ready"
-          onRetry={copy.reload}
+        <PhoneNotePresses
+          page={page}
+          doc={doc}
+          open={toDriver}
+          busy={busy}
+          back={stepBack}
+          onDone={(saved) => putDelivery(client, saved)}
+          onTheirs={showTheirs}
         >
-          {pulling}
-          <CopyFailed failed={copy.checkFailed} />
-          {layout(doc, request)}
-          {dayMove.window}
-          {driverChange.window}
-          {driverNote.window}
-          {notePin.window}
-          {ownWindow.window}
-          {slips.paper}
-        </PageShell>
+          {(atFoot) => (
+            <PageShell
+              title={t('orders.requestTitle', { number: request.number })}
+              back={{
+                href: deliveriesBack(page.lists, request.day),
+                children: t('reconcile.back'),
+              }}
+              card={{
+                parent: t('nav.short.deliveries'),
+                more: {
+                  label: t('orders.requestActs'),
+                  acts: menuOf(request).menu,
+                },
+              }}
+              // The page draws its own head, inside its columns; the shell keeps the top row and the foot.
+              head={<></>}
+              foot={phone && atFoot.foot}
+              status="ready"
+              onRetry={copy.reload}
+            >
+              {pulling}
+              <CopyFailed failed={copy.checkFailed} />
+              {layout(doc, request, atFoot)}
+              {dayMove.window}
+              {driverChange.window}
+              {driverNote.window}
+              {notePin.window}
+              {ownWindow.window}
+              {slips.paper}
+            </PageShell>
+          )}
+        </PhoneNotePresses>
       )}
     </Loaded>
   );

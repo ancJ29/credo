@@ -259,7 +259,7 @@ order | left | Đang giao | hue-6 | -
 request | waiting | Chờ lấy hàng | hue-5 | -
 request | delivered | Đã giao | success | Đã giao
 request | cancelled | - | danger | -
-request | left | Đang giao | hue-6 | Bắt đầu giao"
+request | left | Đang giao | hue-6 | Đã lấy hàng"
 `;
 
 exports[`what a person of the sportswear shop is drawn > on an order and on a note at every step 1`] = `

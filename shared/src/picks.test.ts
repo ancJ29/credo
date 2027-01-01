@@ -13,7 +13,16 @@ import {
   saveOrderRequestSchema,
   withoutRest,
 } from './orders';
-import { type PickCell, pickCellsSchema, picksOf, picksShown, sameCells } from './picks';
+import {
+  type PickCell,
+  pickCellsSchema,
+  picksOf,
+  type Picks,
+  picksShown,
+  picksTable,
+  sameCells,
+} from './picks';
+import { addQuantities } from './quantity';
 import type { Product } from './lists';
 
 const colour: CustomField = {
@@ -305,5 +314,106 @@ describe('an order’s lines with picks', () => {
     expect(withoutRest({ ...order(), delivered: [{ ...part, lines: priced() }] }).lines).toEqual(
       priced(),
     );
+  });
+});
+
+describe('the picks as a table', () => {
+  const words = (text: string) => ({ vi: text, en: text });
+  const fields: Picks['fields'] = [
+    { key: 'size', label: words('Cỡ') },
+    { key: 'colour', label: words('Màu'), names: { black: { vi: 'Đen', en: 'Black' } } },
+  ];
+  const cell = (of: Record<string, string>, quantity: number): PickCell => ({ of, quantity });
+  const table = (cells: PickCell[], own?: CustomField[]) =>
+    picksTable({ fields, cells }, 'vi', own);
+
+  it('puts the first field across and the last down, a figure only where the line holds one', () => {
+    expect(
+      table([
+        cell({ size: 'M', colour: 'black' }, 20),
+        cell({ size: 'L', colour: 'black' }, 30),
+        cell({ size: 'L', colour: 'Trắng' }, 5),
+      ]),
+    ).toEqual({
+      columns: ['M', 'L'],
+      rows: [
+        { name: 'Đen', figures: [20, 30], total: 50 },
+        { name: 'Trắng', figures: [undefined, 5], total: 5 },
+      ],
+      totalled: true,
+    });
+  });
+
+  it('joins the rows’ orders: M and XL in one row, L and XL in the next read M, L, XL', () => {
+    const cells = [
+      cell({ size: 'M', colour: 'a' }, 1),
+      cell({ size: 'XL', colour: 'a' }, 1),
+      cell({ size: 'L', colour: 'b' }, 1),
+      cell({ size: 'XL', colour: 'b' }, 1),
+      cell({ size: '3XL', colour: 'b' }, 1),
+    ];
+    expect(table(cells).columns).toEqual(['M', 'L', 'XL', '3XL']);
+  });
+
+  it('stands the columns in the field’s own options’ order, a value that is no option after them', () => {
+    const own: CustomField = {
+      key: 'size',
+      label: words('Cỡ'),
+      kind: 'choices',
+      options: ['S', 'M', 'L'].map((value) => ({ value, label: words(value) })),
+      inList: false,
+      pickedOnOrder: true,
+    };
+    const cells = [
+      cell({ size: 'Riêng', colour: 'a' }, 1),
+      cell({ size: 'L', colour: 'a' }, 2),
+      cell({ size: 'S', colour: 'a' }, 3),
+    ];
+    const made = table(cells, [own]);
+    expect(made.columns).toEqual(['S', 'L', 'Riêng']);
+    expect(made.rows[0].figures).toEqual([3, 2, 1]);
+  });
+
+  it('says no total with one column, nor with one field, which is one row named by it', () => {
+    expect(
+      table([
+        cell({ size: 'FreeSize', colour: 'a' }, 10),
+        cell({ size: 'FreeSize', colour: 'b' }, 20),
+      ]).totalled,
+    ).toBe(false);
+    expect(
+      picksTable(
+        { fields: [fields[0]], cells: [cell({ size: 'M' }, 1), cell({ size: 'L' }, 2)] },
+        'en',
+      ),
+    ).toEqual({
+      columns: ['M', 'L'],
+      rows: [{ name: 'Cỡ', figures: [1, 2], total: 3 }],
+      totalled: false,
+    });
+  });
+
+  it('heads a value a cell names none of with a dash', () => {
+    const made = table([cell({ size: 'M' }, 1), cell({ colour: 'black' }, 2)]);
+    expect(made.columns).toEqual(['M', '–']);
+    expect(made.rows.map((row) => row.name)).toEqual(['–', 'Đen']);
+  });
+
+  it('adds the rows up to the line’s quantity, with parts of a unit', () => {
+    let seed = 7;
+    const next = (bound: number) => (seed = (seed * 48271) % 2147483647) % bound;
+    for (let round = 0; round < 50; round += 1) {
+      const cells = ['S', 'M', 'L', 'XL'].flatMap((value) =>
+        ['a', 'b', 'c'].map((colour) => cell({ size: value, colour }, (next(5000) + 1) / 1000)),
+      );
+      const line = cells.reduce((sum, { quantity }) => addQuantities(sum, quantity), 0);
+      const rows = table(cells).rows;
+      expect(rows.reduce((sum, { total }) => addQuantities(sum, total), 0)).toBe(line);
+      for (const { figures, total } of rows) {
+        expect(figures.reduce<number>((sum, figure) => addQuantities(sum, figure ?? 0), 0)).toBe(
+          total,
+        );
+      }
+    }
   });
 });

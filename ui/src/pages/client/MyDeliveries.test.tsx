@@ -20,17 +20,21 @@ import {
 } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { daysRead, holdRequests, versionAt, wholeLine, windowFor } from '../../../tests/deliveries';
 import { DAYS_A_BATCH } from '../../copies';
 import { changeCodes } from '../../../tests/codes';
 import { openApp, person } from '../../../tests/open';
 import { refusedWith } from '../../../tests/refused';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { dayOf, minuteOf, shownDay } from '../../day';
 
 import { DICTIONARIES } from '../../i18n';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const words = DICTIONARIES.en;
 /** The word the badge draws for a status of a company that sets nothing: the default flow's own. */
@@ -55,7 +59,7 @@ const recent = (state: string) =>
   mine.filter((one) => one.state === state && one.day > addDays(DEMO_TODAY, -7));
 /** The delivery's day as the driver's page says it (today is the demo's). */
 const dayWords = (day: string) => {
-  const date = `${day.slice(8)}/${day.slice(5, 7)}`;
+  const date = shownDay(day, 'en');
   return day === DEMO_TODAY
     ? words.myDeliveries.forToday.replace('{{date}}', date)
     : day === addDays(DEMO_TODAY, 1)
@@ -320,7 +324,7 @@ describe('My deliveries', () => {
 
     const numbers = screen.getAllByText(/^GH-9003/).map((one) => one.textContent);
     expect(numbers).toEqual([dated(old.number), urgent.number, plain.number]);
-    const day = `${old.day.slice(8)}/${old.day.slice(5, 7)}`;
+    const day = shownDay(old.day, 'en');
     expect(
       within(cardOf(dated(old.number))).getByText(
         words.myDeliveries.sinceShort.replace('{{date}}', day),
@@ -588,7 +592,11 @@ describe('a request opened on the phone, as a card', () => {
     const bar = wayBack();
     expect(bar.getAttribute('href')).toBe('/my-deliveries');
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
-    expect(screen.getByText(words.myDeliveries.forToday.replace('{{date}}', '04/11'))).toBeTruthy();
+    expect(
+      screen.getByText(
+        words.myDeliveries.forToday.replace('{{date}}', shownDay('2026-11-04', 'en')),
+      ),
+    ).toBeTruthy();
     expect(screen.getByText(waiting.customer.name)).toBeTruthy();
     expect(screen.getByRole('link', { name: words.myDeliveries.mapButton })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: words.myDeliveries.goods })).toBeTruthy();

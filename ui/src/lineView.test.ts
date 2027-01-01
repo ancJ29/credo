@@ -127,6 +127,15 @@ describe('a step changed', () => {
     });
   });
 
+  it('says the driver takes the goods first at "the goods left" alone, and takes it off with the step', () => {
+    const at = (line: Line, changed: object) => change(line, 'request', 'left', changed);
+    const ticked = at(SPORTSWEAR, { first: true });
+    expect(ticked.left).toEqual({ ...SPORTSWEAR.left, first: true });
+    expect(at(ticked, { colour: 'hue-2' }).left).toHaveProperty('first', true);
+    expect(at(ticked, { first: false }).left).toEqual(SPORTSWEAR.left);
+    expect(at(ticked, { records: false })).not.toHaveProperty('left');
+  });
+
   it('renames a delivery step and the order’s name with it where they read the same', () => {
     const same = (kind: StepRow['kind']) => both(kind === 'order' ? 'Đang giao' : 'Đang giao');
     const next = withStep(

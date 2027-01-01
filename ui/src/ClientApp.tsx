@@ -14,6 +14,7 @@ import {
   changesDriver,
   marksChanged,
   owesLate,
+  saysGoods,
   repacksOnCorrect,
   keepsUsualPlaces,
   deliversTomorrow,
@@ -23,6 +24,7 @@ import {
   settingsShownOf,
   slipOn,
   trackingOn,
+  walksInUnnamed,
   type SessionReply,
   type UserView,
 } from '@credo/shared';
@@ -574,10 +576,14 @@ function ClientAppBody({
     usualPlaces: keepsUsualPlaces(config),
     memos: keepsMemos(config),
     deliverTomorrow: deliversTomorrow(config),
+    walkInNoName: walksInUnnamed(config),
+    companyLanguage: config.defaultLanguage,
     byMessage: ordersByMessage(config),
     speaksMessage: speaksMessage(config),
+    rowGoods: saysGoods(config),
     tracks: trackingOn(config),
     seen: marksChanged(config) ? seenBy(who) : undefined,
+    told: seenBy(who),
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.
     ...(config.prices === undefined && pricesShown && can(who, 'settings.canEdit')
       ? { choosePrices: (on: boolean) => choosePrices(who, on) }

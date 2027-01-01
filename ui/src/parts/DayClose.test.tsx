@@ -41,22 +41,22 @@ describe('the close’s confirm', () => {
   );
 });
 
-describe('the close’s bar on a phone', () => {
-  it('draws the close in the bar’s own press, off until a sum is typed, and the way back beside it', () => {
+describe('the close’s foot on a phone', () => {
+  it('draws the close alone, off until a sum is typed, and nothing for a closed day', () => {
     atWidth('phone');
     const onClose = vi.fn();
-    const bar = (off: boolean) => (
-      <DayBar back="/x" backLabel="Back" onClose={onClose} off={off} words="Chốt sổ ngày" />
+    const foot = (off: boolean, close: (() => void) | null) => (
+      <DayBar onClose={close} off={off} words="Chốt sổ ngày" />
     );
-    const { rerender } = draw(bar(true), 'vi');
+    const { rerender } = draw(foot(true, onClose), 'vi');
     const press = screen.getByRole('button', { name: 'Chốt sổ ngày' });
-    expect(press.className).toContain('press');
-    expect(press.getAttribute('data-tone')).toBe('main');
     expect(press.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('link', { name: 'Back' })).toBeTruthy();
-    rerender(bar(false));
+    expect(screen.queryByRole('link')).toBeNull();
+    rerender(foot(false, onClose));
     fireEvent.click(screen.getByRole('button', { name: 'Chốt sổ ngày' }));
     expect(onClose).toHaveBeenCalledOnce();
+    rerender(foot(false, null));
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 

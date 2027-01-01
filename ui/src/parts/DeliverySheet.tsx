@@ -1,6 +1,5 @@
-import type { DeliveryRequest, FlowColour, FlowIcon, Language } from '@credo/shared';
+import type { DeliveryRequest, FlowColour, Language } from '@credo/shared';
 import { MessagePhotos } from './MessagePhotos';
-import { isWalkIn } from '@credo/shared';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -11,7 +10,7 @@ import { Tag } from '../components/atoms/Tag';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { useOpenedNote } from '../useChanged';
 import { customerFields } from './customerFields';
-import { LinesTable } from './OrderParts';
+import { LinesTable, buyerCalled } from './OrderParts';
 import { OrderMessage } from './OrderMessage';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
@@ -28,7 +27,6 @@ export function DeliverySheet({
   request,
   word,
   colour,
-  icon,
   own,
   codes,
   prices = true,
@@ -47,7 +45,6 @@ export function DeliverySheet({
   /** The company's own word for where the delivery stands, where it has one. */
   word?: string | undefined;
   colour?: FlowColour | undefined;
-  icon?: FlowIcon | undefined;
   own?: boolean;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
@@ -90,18 +87,18 @@ export function DeliverySheet({
       whole={request.number}
       tags={
         <>
-          <StatusBadge status={request.state} word={word} stepColour={colour} stepIcon={icon} />
+          <StatusBadge status={request.state} word={word} stepColour={colour} />
           {unsent === request.id && <NoteMark kind="unsent" />}
           {page && isLate(request, page.today()) && <NoteMark kind="late" />}
           {isUrgent(request) && <NoteMark kind="urgent" />}
-          {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
+          {buyerCalled(t, customer).tag && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }
       line={
         <>
           <PersonName
             quiet
-            name={customer.name}
+            name={buyerCalled(t, customer).name}
             to={user && customerPathFor(user, customer)}
             onClick={onClose}
           />
@@ -178,6 +175,7 @@ export function DeliverySheet({
               }
             >
               <LinesTable
+                fields={fields.goods}
                 lines={request.lines}
                 total={toCollectShown(request)}
                 totalLabel={t('orders.collectTotal')}

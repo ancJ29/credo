@@ -37,6 +37,13 @@ const lines = [
 ];
 const total = { label: 'Total', amount: '675,000 VND' };
 
+/** The phone's rows, the total's the last. */
+const rowsShown = () =>
+  [
+    ...screen.getByText(lines[0].name).closest('p')!.parentElement!.parentElement!.parentElement!
+      .children,
+  ] as HTMLElement[];
+
 const user = userEvent.setup({ delay: null });
 const NOTE = 'Price updated to 410,000.';
 const edited = (onPress: () => void) =>
@@ -46,13 +53,58 @@ const edited = (onPress: () => void) =>
     act: { words: 'Remove', label: `Remove ${line.name}`, onPress },
   }));
 
+describe('RecordLines with no price', () => {
+  const counted = lines.map((line) => ({
+    ...line,
+    each: `${line.quantity} ${line.unit}`,
+    sum: '',
+  }));
+  const rowOf = (name: string) => screen.getByText(name).closest('[role="listitem"]')!;
+
+  it('says the quantity once, at the row’s end, with nothing under the name', () => {
+    atWidth('phone');
+    draw(<RecordLines headings={headings} lines={counted} total={total} totalShown={false} />);
+
+    expect(screen.getByText('12 box').parentElement).toBe(rowOf('Sticky rice'));
+    expect(rowOf('Sticky rice').textContent).toBe('Sticky rice12 box');
+  });
+
+  it('keeps the grey line and the sum where the row holds a price', () => {
+    atWidth('phone');
+    draw(<RecordLines headings={headings} lines={[lines[0], counted[1]]} total={total} />);
+
+    expect(rowOf('Sticky rice').textContent).toBe('Sticky rice12 box × 40,000 VND480,000 VND');
+    expect(rowOf(LONG).textContent).toBe(`${LONG}3 tin`);
+    expect(screen.getByText('3 tin').parentElement).toBe(rowOf(LONG));
+  });
+
+  it('keeps the quantity under the name where the row has an act at its end', () => {
+    atWidth('phone');
+    const acted = counted.map((line) => ({
+      ...line,
+      act: { words: 'Remove', label: `Remove ${line.name}`, onPress: () => {} },
+    }));
+    draw(
+      <RecordLines
+        headings={headings}
+        lines={acted}
+        total={total}
+        prices={false}
+        totalShown={false}
+      />,
+    );
+
+    expect(screen.getByText('12 box').parentElement).not.toBe(rowOf('Sticky rice'));
+  });
+});
+
 describe('RecordLines', () => {
   it('on a phone draws the lines as rows in order, the name over its grey line, the total last, and no table', () => {
     atWidth('phone');
     draw(<RecordLines headings={headings} lines={lines} total={total} />);
 
     expect(screen.queryByRole('table')).toBeNull();
-    const rows = screen.getAllByRole('listitem');
+    const rows = rowsShown();
     expect(rows).toHaveLength(3);
     expect(within(rows[0]).getByText('Sticky rice')).toBeDefined();
     expect(within(rows[0]).getByText('12 box × 40,000 VND')).toBeDefined();
@@ -65,7 +117,7 @@ describe('RecordLines', () => {
     atWidth('phone');
     draw(<RecordLines headings={headings} lines={lines} total={total} />);
 
-    const row = screen.getAllByRole('listitem')[1];
+    const row = rowsShown()[1];
     for (
       let el: Element | null = screen.getByText(LONG);
       el && el !== row.parentElement;
@@ -81,7 +133,7 @@ describe('RecordLines', () => {
     draw(<RecordLines headings={headings} lines={lines} total={total} rows />);
 
     expect(screen.queryByRole('table')).toBeNull();
-    const rows = screen.getAllByRole('listitem');
+    const rows = rowsShown();
     expect(rows).toHaveLength(3);
     expect(within(rows[0]).getByText('12 box × 40,000 VND')).toBeDefined();
     expect(rows[2].textContent).toBe('Total675,000 VND');
@@ -101,7 +153,7 @@ describe('RecordLines', () => {
     expect(rows).toHaveLength(4);
     expect(rows[1].textContent).toContain('Sticky rice');
     expect(rows[3].textContent).toBe('Total675,000 VND');
-    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.queryByText('12 box × 40,000 VND')).toBeNull();
   });
 
   it('on a phone says a line’s note under its grey line in the warning tone and puts its act under the amount, a press calling it', async () => {
@@ -109,11 +161,12 @@ describe('RecordLines', () => {
     const pressed = vi.fn();
     draw(<RecordLines headings={headings} lines={edited(pressed)} total={total} />);
 
-    const rows = screen.getAllByRole('listitem');
+    const rows = rowsShown();
     expect(within(rows[0]).getByText(NOTE).getAttribute('style') ?? '').toContain('warning-text');
     expect(within(rows[1]).queryByText(NOTE)).toBeNull();
     // the act is last in its row's end, under the amount
     const end = within(rows[0]).getByText('480,000 VND').parentElement!;
+    expect(end).not.toBe(rows[0]);
     expect(end.lastElementChild!.textContent).toBe('Remove');
     expect(within(rows[2]).queryByRole('button')).toBeNull();
 
@@ -246,7 +299,7 @@ describe('RecordLines', () => {
       />,
     );
 
-    const rows = screen.getAllByRole('listitem');
+    const rows = rowsShown();
     expect(rows).toHaveLength(2);
     expect(screen.queryByText('480,000 VND')).toBeNull();
     expect(screen.queryByText('Total')).toBeNull();
@@ -319,7 +372,7 @@ describe('RecordLines with picks', () => {
   it('on a phone draws them under the name, and their press at the row’s end', () => {
     atWidth('phone');
     draw(<RecordLines headings={headings} lines={picked} total={total} />);
-    const [first, second] = screen.getAllByRole('listitem');
+    const [first, second] = rowsShown();
     expect(within(first).getByText('Black: M 10')).toBeDefined();
     expect(within(first).getByRole('button', { name: 'Edit the sizes' })).toBeDefined();
     expect(within(second).queryByRole('button')).toBeNull();
@@ -339,6 +392,33 @@ describe('RecordLines with picks', () => {
     const cells = within(screen.getAllByRole('row')[1]).getAllByRole('cell');
     expect(cells[0].textContent).toBe(`Sticky rice${NOTE}Black: M 10`);
     expect(within(cells[cells.length - 1]).getAllByRole('button')).toHaveLength(2);
+  });
+});
+
+describe('RecordLines with a table of picks', () => {
+  const table = {
+    columns: ['M', 'L'],
+    rows: [{ name: 'Black', figures: [10, 2], total: 12 }],
+    totalled: true,
+  };
+  const picked = [{ ...lines[0], picks: table, after: 'Delivered 3/12' }, lines[1]];
+
+  it('from 768 gives it a row of its own under the line’s, across every column, the line after it', () => {
+    atWidth('wide');
+    draw(<RecordLines headings={headings} lines={picked} total={total} />);
+    const inner = screen.getAllByRole('table')[1];
+    const cell = inner.closest('td')!;
+    expect(cell.colSpan).toBe(5);
+    expect(cell.parentElement!.previousElementSibling!.textContent).not.toContain('Delivered');
+    expect(cell.textContent).toContain('Delivered 3/12');
+  });
+
+  it('on a phone draws it under the line’s name and figure, the line after it', () => {
+    atWidth('phone');
+    draw(<RecordLines headings={headings} lines={picked} total={total} />);
+    const row = rowsShown()[0];
+    expect(within(row).getByRole('table')).toBeDefined();
+    expect(row.lastElementChild!.textContent).toContain('Delivered 3/12');
   });
 });
 
@@ -364,7 +444,7 @@ describe('RecordLines with a press beside the picks', () => {
       draw(<RecordLines headings={headings} lines={beside(true)} total={total} />);
       const press = screen.getByRole('button', { name: 'Pick the sizes' });
       expect(press.hasAttribute('disabled')).toBe(true);
-      expect(press.closest('span')!.parentElement!.textContent).toBe('Nothing pickedPick');
+      expect(press.parentElement!.textContent).toBe('Nothing pickedPick');
       // no act column for it
       if (width === 'wide') expect(screen.getAllByRole('columnheader')).toHaveLength(5);
     },
@@ -374,7 +454,7 @@ describe('RecordLines with a press beside the picks', () => {
     const more = <button type="button">Show all</button>;
     atWidth('phone');
     const phone = draw(<RecordLines headings={headings} lines={lines} total={total} more={more} />);
-    const rows = screen.getAllByRole('listitem');
+    const rows = rowsShown();
     // after the lines and before the total
     expect(within(rows.at(-2)!).getByRole('button', { name: 'Show all' })).toBeDefined();
     phone.unmount();

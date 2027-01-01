@@ -17,9 +17,9 @@ export function BarPress({
   disabled,
   auto,
 }: {
-  tone: 'main' | 'plain' | 'success' | 'danger';
+  tone: 'main' | 'plain' | 'success' | 'danger' | 'outline';
   stepColour?: FlowColour | undefined;
-  icon: ReactNode;
+  icon?: ReactNode;
   children: string;
   to?: string;
   onClick?: () => void;
@@ -29,19 +29,27 @@ export function BarPress({
   const { plain, white } = STATUS_BUTTON;
   const sized = useSizedIcon();
   const solid = tone === 'success' || tone === 'danger' ? flowTone(stepColour ?? tone) : undefined;
+  const danger = tone === 'outline' ? flowTone('danger') : undefined;
   const style = (
     tone === 'plain'
       ? { '--button-bg': plain.bg, '--button-hover': plain.hover, '--button-color': plain.text }
-      : solid === undefined
-        ? {}
-        : { '--button-bg': solid.solid, '--button-hover': solid.hover, '--button-color': white }
+      : danger !== undefined
+        ? {
+            '--button-bg': 'transparent',
+            '--button-hover': danger.tint,
+            '--button-color': danger.text,
+            '--button-bd': `1px solid ${danger.solid}`,
+          }
+        : solid === undefined
+          ? {}
+          : { '--button-bg': solid.solid, '--button-hover': solid.hover, '--button-color': white }
   ) as CSSProperties;
   // Inline, since the bottom bar's first-child rule sets a width the class alone would lose to.
   const styled = auto ? { ...style, width: 'auto' } : style;
   const shared = {
     className: auto ? `${classes.press} ${classes.auto}` : classes.press,
     style: styled,
-    leftSection: sized(icon),
+    leftSection: icon === undefined ? undefined : sized(icon),
     'data-tone': tone,
     disabled,
   } as const;

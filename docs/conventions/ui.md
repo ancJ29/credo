@@ -31,7 +31,7 @@ made exact.
    mobile"): every page is designed at 390 first, and 768 and 1280 are laid out from it (a page made only for a computer, the import, is the one exception). The person came for a record, not for
    our frame. On a phone the first record starts within a thumb's reach
    of the app bar (about 210 px under it, decided 2026-12-12). The company's bar stands on the menu's own pages and "Khác" alone: every
-   form and record has the whole screen (2026-12-31). A record's own page has no bottom bar either (a dock floats at its foot, section 4.4).
+   form and record has the whole screen (2026-12-31). A record's own page has no bottom bar either (its way back stays on top and its next act at the foot, section 4.4).
 2. **One look, three layouts.** A phone, a tablet and a computer share the words, the colours and the parts. Each is laid out for
    what people do there; none is a shrunk copy of another. **A content decision made on the phone holds at every width unless the
    human says it is the phone's alone** (2026-12-20). What the phone drops as unneeded is dropped at every width; a wider
@@ -62,8 +62,9 @@ made exact.
     closed, their heads included; below that there is nothing. With one fold or one tab open it stays within about two screens
     (the longest fold counts; a second fold may be opened, and a tab closes the folds). Anything longer is split into folds of its
     own, tabs, or a step of its own. A list pages (`PAGE_SIZE`, then "Xem thêm") or is cut by its day or range, and a long list
-    inside a tab or a fold pages the same and does not count against this rule. **The measure:** a screen is the walk's 390
-    viewport, 800 high, at the text size "Thường" ("Rất lớn" runs about a third longer); a bar or dock fixed at the foot does not
+    inside a tab or a fold pages the same and does not count against this rule. **An order's goods count as such a list**: on a phone
+    every product's table stands open, the first 20 and then "Xem thêm" (2027-01-01). **The measure:** a screen is the walk's 390
+    viewport, 800 high, at the text size "Thường" ("Rất lớn" runs about a third longer); a bar or foot fixed at the screen's foot does not
     count. It is read in review. A record being edited and a settings page fold too (sections 4.4 and 4.6) (the human, 2026-12-22: "the user mainly use mobile / see what really necessary / don't use long content, but
     collapsible components, tabs, etc").
 
@@ -164,14 +165,16 @@ A phone held sideways is asked to be turned upright, on every page, by one line 
 - **Home first.** Every sign-in and `/` land on `/home`, "Trang chủ" first in the bar and in the side menu; a link's sign-in returns
   to its page (2026-12-18).
 - **The phone's bar** holds home and three pages, then "Khác" (`BAR_PAGES` in the shell); the rest are "Khác"'s rows, the first
-  being "Hồ sơ của tôi" (2026-12-22). A list opened from "Khác" (customers, products, a driver's deliveries) has no "‹ Khác" on a
+  being "Hồ sơ của tôi" (2026-12-22). The open page wears a 2 px line of the brand over it, its icon and word in the brand's
+  text, and no ground (2026-12-31). A list opened from "Khác" (customers, products, a driver's deliveries) has no "‹ Khác" on a
   phone: the bar's lit "Khác" is its way back. A page that is not a list keeps it (2026-12-21).
 - **A computer has no "Khác" page** (2026-12-04): what it holds is the side menu and the user menu.
 - **The company's bar on a phone** stands where the address is `/`, one of the menu's own pages or "Khác", and nowhere else
   (`headed` in the shell): a form, a record, a settings section and a person's own pages have the whole screen, and a page's
   sticky head then starts at the top (2026-12-31). From 768 it is on every page. A settings section and a person's own pages
   keep the bottom bar.
-- **The user menu** (header) holds the person's own pages and, on a phone, "Cỡ chữ". A control used rarely never takes the
+- **The user menu** (header) holds the person's own pages and, on a phone, "Cỡ chữ". Its press on a phone is one person icon,
+  no letter and no arrow, named by the person (2026-12-31); from 768 the letter and the name. A control used rarely never takes the
   phone's header: the language lives on "Khác" there, and the flag shows in the header from the small break up (2026-12-01).
   From 768 the user menu's own pages need no way back.
 - **"Cỡ chữ"** (Thường, Lớn, Rất lớn) is a phone's own: it scales text, spacing and icons together; the bottom bar's words stay
@@ -185,14 +188,14 @@ A phone held sideways is asked to be turned upright, on every page, by one line 
 ### 3.1 The phone first: first view, folds, tabs, sheets
 
 The phone decides what a page holds (rule 2); this is how it is chosen. The decisions it rests on are said where each belongs:
-the folds and the dock in 4.4, the steps of a long add in 4.5, the sheets in 4.9.
+the folds and the foot in 4.4, the steps of a long add in 4.5, the sheets in 4.9.
 
 **How "necessary" is decided** is rule 4's test. The first view of a record is named by role, the same for every kind:
 
 - the picture (a person only), the name and the code;
 - the state, only where it is the exception;
 - the one or two facts that identify the record (a call beside a phone number; an address with its map; an amount to collect);
-- the one next press: the step, filled (a record with no steps, a person, a customer or a product, has the pencil as its main act);
+- the one next press: the step, filled (a record with no steps, a person, a customer or a product, has "Sửa" as its main act). On a phone it is at the foot of the screen, fixed (2027-01-01, the human's "yes" to moving an order's next button there; replaces 2026-12-19's place on top);
 - at most four quick acts (the columns of `QuickActs`); the rest in "⋯".
 
 A company's own fields are not in the first view by default: they sit in their own folded section, and a company's setting may
@@ -203,7 +206,8 @@ whose right hides prices sees no money lines, section 7).
 a fold is a section of one kind of content (more fields, notes, photos). A fold's grey line gives the one or two values that tell
 the section apart, in the section's order; one that runs past a line ends in "…", and the open fold says it whole (a long note).
 A section of personal details or of a company's own fields names the filled ones, never their values, on two lines at most.
-A sheet's own length is one screen, and it scrolls inside.
+A sheet's own length is one screen, and it scrolls inside. **An order's page on a phone is the exception to the history being a tab**:
+it is one page, and its history is an act of "⋯" (section 4.4, 2027-01-01).
 
 - **A fold gives more than the page already says.** A section that would hold only what the head shows, or less than its own
   grey line, is no fold: its value stands as a plain field with its label, or is left out (2026-12-26: an order's fold "Khách
@@ -219,7 +223,7 @@ A sheet's own length is one screen, and it scrolls inside.
 | Kind of screen                                      | First view, no scroll                                                                                                                                                       | Behind a fold                                                                                                                                        | Tabs                                                                                                                                      | Sheets                                                                 | Parts                                                                                                                                       |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | List                                                | the title with "+", the search and "Lọc", the first record within a thumb's reach, each row's name whole                                                                    | nothing                                                                                                                                              | the status chips, only while nothing else narrows                                                                                         | the filters, a row's "⋯"                                               | `ListTitleRow`, `SearchRow`, `FilterDrawer`, `GroupedList`, `ListRow`, `ActionMenu`, `Pager`                                                |
-| Record page                                         | the card (above), the step press, the quick acts                                                                                                                            | every section, closed, its grey line saying what it holds; the danger zone last                                                                      | only where the record has more than one kind of content: facts first, at most four, short names, "Lịch sử" last, never repeating the head | "⋯" for the rest; an act that asks for something is a window; confirms | `PageShell`, `RecordSections` with `SectionCard`, `PageTabs`, `QuickActs`, `RecordActs`, `DangerZone`, `RecordDock`, `ActionMenu`, `Dialog` |
+| Record page                                         | the card (above), the step press, the quick acts                                                                                                                            | every section, closed, its grey line saying what it holds; the danger zone last                                                                      | only where the record has more than one kind of content: facts first, at most four, short names, "Lịch sử" last, never repeating the head | "⋯" for the rest; an act that asks for something is a window; confirms | `PageShell`, `RecordSections` with `SectionCard`, `PageTabs`, `QuickActs`, `RecordActs`, `DangerZone`, `RecordTop`, `PageFoot`, `ActionMenu`, `Dialog` |
 | Add                                                 | the few asked boxes and the foot, on one screen                                                                                                                             | "Thông tin thêm"; a longer add is steps (a shared part to make first: only the order's form has them today)                                         | none                                                                                                                                      | none                                                                   | `AddRecordDialog`, `Fold`                                                                                                                   |
 | Edit                                                | the record's sections closed, the save bar with its count                                                                                                                   | every section; a refused one opens and stays open (section 4.4)                                                                                      | as the record's                                                                                                                           | none                                                                   | `useRecordEdit`, `SaveBar`                                                                                                                  |
 | Settings landing                                    | menu rows as built                                                                                                                                                          | none                                                                                                                                                 | none                                                                                                                                      | none                                                                   | `MenuRow`, `MenuGroup`                                                                                                                      |
@@ -242,7 +246,7 @@ Each kind is built from the top, at every width, from the parts named. A part is
 `ui/src/components/`, and the pieces that know a record or a server call in `ui/src/parts/`; a part never imports a page.
 
 Every screen starts from `PageShell` (`ui/src/parts/PageShell.tsx`): it draws `PageHeader` (the one heading), wraps what follows in
-the loading and failed states, and on a phone's record page draws the dock. A screen writes no title of its own.
+the loading and failed states, and on a phone's record page draws the top row and, last, the page's foot. A screen writes no title of its own.
 
 ### 4.1 A list
 
@@ -259,7 +263,9 @@ the loading and failed states, and on a phone's record page draws the dock. A sc
 From the top, at every width:
 
 1. **The title row** (`ui/src/components/organisms/ListTitleRow.tsx`, inside `PageShell`'s `head` on a phone). The title, then the
-   acts. A phone has only the brand-coloured "+" (`AddAct`), never a filled button. A wider screen has the add button with its
+   add (`AddAct`): on a list a filled press with a short word ("Tạo đơn" on the orders, "Thêm" elsewhere; 2026-12-31), its
+   spoken name the whole one; an add with no short word keeps the brand-coloured "+". The row stays under the app bar while the
+   list scrolls, and the search row stays under it. A wider screen has the add button with its
    words ("Thêm khách hàng"), a computer adds "Nhập từ Excel" where the list imports. A refresh icon is the age (the lone icon is kept, 2026-12-17): **the words of
    the age show only once the copy is a minute old at every width** (2026-12-17); a phone refreshes by a pull from the top
    (`PullMark`) and has no refresh icon; the pull is off while a record is edited, and a drag that starts inside a window never pulls. A bar-tab list's title is the list's title style; a record's name is one level down.
@@ -289,8 +295,13 @@ grey line, an optional `Tag`, and "⋯" only where its menu holds two acts or mo
 - **A missing value** is a placeholder (`Placeholder`, italic, muted), never a gap.
 - **A tablet's row** keeps the first quick act, the others joining the top of its menu; a computer's table draws every quick act as an
   icon.
-- **An order's row on a phone and a tablet** shows the payment words only where they ask for an act: delivered and not fully paid
-  (decided 2026-12-23), so the customer's name stays whole.
+- **An order's row on a phone and a tablet** (`ui/src/parts/OrderPhoneList.tsx`) has the customer's name, whole, with the
+  status badge on its first line; the marks on their own line under them, only where there is one; then the code and the
+  driver, the total and the payment words at that line's end and wrapping under it. The payment words are shown only where
+  they ask for an act: delivered and not fully paid (decided 2026-12-23). Where the company turned on `rowGoods`, the row
+  also says the pieces a unit after the code, the first two products and how many more ("Không nhập sản phẩm" for none), the
+  delivery day until the order is finished, and why the last delivery note was cancelled, in the order page's own words; a
+  computer's table then has a column "Sản phẩm" (2026-12-31).
 - **A row's menu** is a popover from 768 and a sheet on a phone (a name over its acts, the dangerous one red, a grab handle, a pull
   down closes). A phone's left swipe holds the quick acts. A press on the row opens the record's page on a phone.
 - **What a column shows is each person's choice** ("Cột"), the company's setting being where each person starts (2026-12-15); a
@@ -317,7 +328,7 @@ written by one helper (`ui/src/addressState.ts`), its defaults left out, ids and
 from a record returns the list as it was left, and a copied link shows the same list. Filters are kept for four hours per
 company and person and dropped at sign-out.
 
-**Ready when seen at:** 1280 (a table, quick acts as icons), 768 (rows in a frame, the bar fits one line), 390 (plain rows, "+" at the
+**Ready when seen at:** 1280 (a table, quick acts as icons), 768 (rows in a frame, the bar fits one line), 390 (plain rows, the add at the
 title row's end, the search under it, the bar's "Khác" lit where the list came from "Khác"; the first record within a thumb's reach of the app bar and no row's name cut).
 
 ### 4.2 The filter bar
@@ -334,7 +345,8 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
   delivery notes' bars today; another list gets it when the human asks.
 - **A phone:** the search box on the row under the title (sticky, always shown where the list can be searched), beside it one
   "Lọc" button (`FilterDrawer`) with the number of what is set, in the brand's tint (never red, unlike "Thêm"); a list with nothing to filter
-  has the search alone. A list with no record at all has no search row. The list narrows as a person types, once a syllable is
+  has the search alone. Both are a quiet grey field with no edge at rest, drawn 40 high in a press of 44, the box's hint at
+  4.5:1 on that ground; the focused box wears the brand's ring (2026-12-31). A list with no record at all has no search row. The list narrows as a person types, once a syllable is
   whole (a Vietnamese letter takes several keystrokes); words already in the address show in the box, which is not focused.
 - **The drawer** is a bottom sheet, "Lọc nhân viên": a section a filter, its chips wrapping, "Tất cả" first, the two-sided status
   last. It works on a draft: nothing narrows until "Xem N nhân viên"; closing drops the draft. When the draft keeps nobody the act
@@ -343,7 +355,8 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
   active side. A chosen chip rings its department's dot in white.
 - **The drawer's choices are true of its draft:** where the days are changed and not yet applied, its customers and drivers are
   not those of the old days.
-- **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are not drawn while a drawer filter other than the status is set; a search
+- **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are plain words with their counts, the chosen in
+  the brand's text with a line under its own width, scrolling sideways, each 44 px tall (2026-12-31). They are not drawn while a drawer filter other than the status is set; a search
   alone keeps them (2026-12-22): one way of narrowing shows at a time.
 - **From 768 every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in
   the Vietnamese order.** "Tất cả …" is a value in the text colour, never grey placeholder (`CountSelect`). A date range is
@@ -392,11 +405,15 @@ A panel from the list's right edge over the list, so that a person looks at one 
 From the top:
 
 1. **The way back.** From 768 the title row's way back, named by the list it leads to ("‹ Khách hàng"). **A phone's record page
-   has no app bar, no bottom bar and no way back in its title row: a dock floats at its foot** (`RecordDock`, drawn by
-   `ui/src/parts/PageDock.tsx`; 2026-12-18: "no header and footer / add icons on bottom of page: back, home page, list page"): the
-   round way back at one end, one pill of the kind's list and home at the other. A page that failed or is not there keeps the bottom bar
-   as its way out, with no app bar at its address. A record is marked once in `ui/src/nav.ts` (`record: true`). A finished page keeps the named way back alone, never an arrow
-   beside it. A phone's title that does not fit on the way back's line takes its own line under it.
+   has no app bar and no bottom bar: its way back and "⋯" are a row that stays on top** (`RecordTop`, drawn by `PageShell` from
+   the page's `card`; 2027-01-01, in place of the dock of 2026-12-18): "‹" and the list's name, edge to edge, a line under it.
+   It goes where it says: the browser's back where the list is the page before, so the scroll is as it was, else the list's own
+   address with its range or search. It holds no shop's name (2027-01-01). While the record is edited "⋯" gives its place to
+   "Hủy", and "‹" stays only where what was typed is kept (an order's draft). The driver's note, whose own foot holds the way
+   back, has no top row. A page that failed or is not there keeps the bottom bar as its way out, with no app bar at its address.
+   A record is marked once in `ui/src/nav.ts` (`record: true`). A finished page keeps the named way back alone, never an arrow
+   beside it. **A page opened by a press opens at its top** (a new path; `useOpensAtTop`, in the frame, 2027-01-01): the
+   browser's back and forward keep their scroll, and another tab, filter or screen over the same path does not move it.
 2. **The head** (`PageHeader`, and on a phone the record's card). The picture (a person), the name, the code in the code face
    (`RecordCode`; a record named by its number draws no code line) and the one or two facts that identify it. The first card
    repeats no name, code, department or position (2026-12-20). The head's identifying facts are not said again in the first
@@ -404,12 +421,18 @@ From the top:
    their own line under the code.
 3. **The acts.** From 768 the quick acts with their words beside the title (`RecordActs`), "Sửa" as the main one, the rare ones in
    "⋯". An act marked `tight` is a framed icon named by its tip at a tablet's width and takes its words from 1200 (a person's "Mã QR"
-   and "Đặt mật khẩu", 2026-12-02). On a phone the pencil is the title row's last icon and the quick acts sit under the head, icon over words
+   and "Đặt mật khẩu", 2026-12-02). On a phone "Sửa" is at the foot and the quick acts sit under the head, icon over words
    (`QuickActs`). **The call is not a quick act: it is the phone number's own icon, next to the number**, a phone only, on the number's line while its section is folded too; "Xem bản
    đồ" sits under its address (2026-12-21). An act that asks for something (an order's "Sửa đơn", "Chuyển về
-   nháp") is inside "⋯" at every width; **the change of one value is not there: it is the value's own pencil** (section 4.5); the status step that moves the record on is the main press on
-   top (2026-12-19/20). A person's or a customer's name on a record is bold and links to their page (the order's customer,
-   2026-12-20). A row left with no quick act is not drawn. **A lone menu act is its own press in the row of the record's other presses,
+   nháp") is inside "⋯" at every width; **the change of one value is not there: it is the value's own pencil** (section 4.5); the status step that moves the record on is the main press: from 768 in the head's row, on a phone at the foot (`PageFoot`;
+   2027-01-01, "yes"). The foot holds at most two, the next one at the right and the other at the left in equal halves, one a
+   line with the next on top where a name does not fit its half; over them the step's question where each press there
+   answers it, or what the last press was refused with. The other presses are in "⋯", even where one alone. **The office's
+   report of a delivery in the driver's place ("Đã giao") is in "⋯" on a phone, never at the foot** (2027-01-01: it is for
+   good, and at the foot it reads as the next thing to do); a carrier's delivery stays at the foot. Where nobody may press,
+   there is no foot. A second tap where a press of a phone's foot, bar or camera was, within half a second, takes nothing; a
+   press meant again and again (the sort page's "Hoàn tác") is not held. A person's or a customer's name on a record is bold and links to their page (the order's customer,
+   2026-12-20). A row left with no quick act is not drawn. **From 768 a lone menu act is its own press in the row of the record's other presses,
    under no line of its own. From 768 to 1200, head acts that do not fit beside the picture stand under the whole head in one
    line; the main one never drops alone** (2026-12-27). **On a phone, at most four quick acts (the columns of `QuickActs`); the rest are in "⋯".**
    **Every record named is a link** (the human, 2026-12-26: "content should be link togethers whenever available"): a customer,
@@ -419,7 +442,8 @@ From the top:
    phone list), inside a form or a window that holds unsaved work, on the record's own page, a walk-in buyer, the owner's
    account with no person. A record deleted since opens its page's "not there", as the links that exist do.
 4. **Tabs** (`PageTabs`), only if the record has more than its facts: its facts first and the default ("Hồ sơ", "Thông tin"), the
-   others after, "Lịch sử" last. **A tab never repeats the head** (2026-12-19), and a tab that is one card draws no title on it. On a phone at most four tabs, in one row (section 3.1); a tab's panel keeps rule 10 where it is read, folding inside.
+   others after, "Lịch sử" last. **A tab never repeats the head** (2026-12-19), and a tab that is one card draws no title on it. On a phone at most four tabs, in one row (section 3.1); a tab's panel keeps rule 10 where it is read, folding inside. An order's
+   page on a phone is one page, with "Nội bộ" its only other tab and its history in "⋯" (2027-01-01).
 5. **The sections** (`SectionCard` in `ui/src/components/organisms/SectionCard.tsx`, with `RecordSections`), one subject each:
    basic facts, contact, notes, the company's own fields. A computer draws cards in two columns (`DetailColumns` in
    `ui/src/parts/DetailCards.tsx`), a tablet one column, **an order one column at every width from 768, in the order of the work**
@@ -427,13 +451,14 @@ From the top:
 6. **The danger zone** (`DangerZone`), last: its title is "Khu vực nguy hiểm"; from 768 a card with each act in red with its
    words (today a pink box with icon-only acts, held for the partners; the drift list); on a phone the register's last row in red, folding. A cancel on a phone is that red row at the page's end, asked once in
    a sheet (2026-12-07). A step with boxes to fill is a full-screen dialog from a quick act.
-   **A phone's last red press is never half under the dock:** what stands above it fills at least the first view, so the page opens
-   with nothing covered and the press stands whole above the dock at the end (`data-last-press`, held by `PageShell`, 2026-12-30). The room left
+   **A phone's last red press is never in reach of the foot by mistake:** what stands above it fills at least the first view, so
+   the page opens with none of it in sight, and the press stands whole above the foot at the end (`data-last-press`, held by `PageShell`, 2026-12-30). The room left
    over stands right above the press, never inside the head or between the sections.
 
 **The customer's card** (`CustomerCard` in `ui/src/parts/DeliveryNote.tsx`) is the one look of the customer a record goes to: on
 an order, on a delivery note and on the driver's delivery (question 3 of 1.1). It holds the circle of letters, the name (bold, a
-link for whoever may open them), the whole address and the phone each on its own line, nothing cut, then "Gọi khách" (a phone
+link for whoever may open them), the whole address and the phone each on its own line (on an order's page on a phone the two in one run, the number never
+broken: the destination is not that page's subject, 2027-01-01), nothing cut, then "Gọi khách" (a phone
 alone; the driver's page at every width) and "Bản đồ" (every width), the map being the customer's saved link, else a search for
 the address (`CallAndMap` in `ui/src/parts/CallAndMap.tsx`); the two stand side by side at the normal text size on every
 card, the driver's home's too, and stack only where a larger size needs it. **A customer's address whose point a delivery photo gave says so under it** ("Vị trí lấy từ ảnh giao hàng.", a grey caption), on the customer's page alone, reading and editing, for the main address and each other one; a pin the pencil moved says nothing (the human, 2026-12-31). **The destination is for everybody who reads the record** (the human,
@@ -458,24 +483,42 @@ note's own boxes alone. **A cancelled note** has one box under its head: "Lý do
 read from the order's history (question 2 of 1.1); with neither a reason nor a name to say, no box. A cancelled note
 collects nothing, so no money to collect is drawn on it anywhere. The driver's own page is section 4.10's.
 
+**A picked line is read as the table it was typed in** (`PicksTable` in `ui/src/components/molecules/PicksTable.tsx`): on an
+order, its quick view, both notes, the customer's own link and the paper, under the line's row and across its width. The
+first field's values run across in the product's own order, the last field's down, with only what the line holds: nothing
+where there is none, never 0, and a total a row where there are two columns or more. Where its place is too narrow for
+its columns it reads as text, a colour a line with its total at the end. On the paper it is in millimetres and a page's
+end never parts it from its line. Where one line of text is enough (a folded card of the form, a correction, a give, the
+history) it stays text (`PickLines`). A phone's list of goods is one everywhere (`LineRows`), inside the page's edges. Where a line holds no price (or the reader sees none) and no act, its quantity with the unit stands bold at the row's end, on the name's line, with nothing grey under the name; with a price, "10 cái × 120.000 đ" is under the name and the sum at the end (2027-01-01).
+
 **An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,
 2026-12-26) follows the note's. The head holds the number, "⋯", the badge with its marks, the day it was placed and the total,
 then the step's presses; never the customer. **Where the company's step asks a question** (`ask`, 2026-12-31), it stands over
 the presses that answer it, for whoever may press one while no note lives; a side step's press is a plain one beside the next.
 **An order delivered in part** of a company that names that reading says it on its badge, "Phần còn lại: <step>" under it.
 An order gets no give and no "Giao ngoài" from a step the company does not give from. Below a computer's width the urgent mark
-is an act of "⋯", so that the row of presses stays one row. "Thông tin" opens with the customer's card. **While a delivery
+is an act of "⋯", so that the row of presses stays one row. The page opens with the customer's card. **While a delivery
 note is live, or once it was delivered, the card says that note's address, phone and map,** where the goods go, for whoever may
 see deliveries, and so does the order's quick view; else the order's own (2026-12-28: an order said the shop's address in Đà Lạt
-while its note went to a coach office). Under it the day placed stands beside
-the delivery day with its pencil, only while a delivery day is asked, and that day is not said again in the delivery; once
-delivered it reads "Ngày giao", the time and the day it was, and the delivery's fold says who delivered it alone. Then the
-delivery note, the goods the customer returned (a closed fold), the payments and the order's note, each a fold on a phone and
-open from 768; a delivery block that would hold one sentence is that sentence under its name, no fold. A cancelled order says
-why in one box under its head, as a cancelled note does, never inside the delivery's section. The customer's code is read on the customer's page, and the call is the card's press, not an act of "⋯".
+while its note went to a coach office). **On a phone it is one page** (`OrderOnPhone` in `ui/src/parts/OrderOnPhone.tsx`;
+2027-01-01, "yes, thank you" to one page with "Nội bộ" beside it and "Lịch sử" under "⋯"; it replaces the three tabs of
+2026-12-19). Under the card stands the delivery day with its pencil, only while a delivery day is asked (the rest's too, of an order delivered in part, at every width), and once delivered
+"Ngày giao", the time and the day it was; beside it, while a note lives, its number (a link for whoever may open it) and its
+driver under it (the number on the day's own line and in its size, its "›" after it; the day's cell as narrow as the day needs, one over the other where the two do not fit), and where one was cancelled the sentence that says so, the row's whole width. That no note was made is not said:
+the status and the foot say it. The day placed is the head's, "Đặt …", and so is the total. Then the order's note, where there
+is one, its first three lines and then "Xem hết"; then "Sản phẩm", with the pieces a unit beside its title where there are two
+products or more, every table open and no row of the total (rule 10's exception). With no product it says so, and what the
+customer sent stands open there. Then a closed fold each: the customer's message, its first words in grey; the delivery, only
+for a delivered order, one delivered in parts ("Phiếu giao hàng") or one sent outside ("Giao ngoài"); the goods the customer
+returned; the payments; the own fields. A cancelled order says why in one box under its head, as a cancelled note does, never
+inside the delivery's section. The customer's code is read on the customer's page, and the call is the card's press, not an
+act of "⋯". "Lịch sử" is the last act of a phone's "⋯", for whoever reads the order: a screen over the page, titled "Lịch sử"
+with the order's number and customer under it, read as it opens; "✕" and the phone's back both return to the order where it
+was scrolled, and an address kept from the old tab (`?tab=history`) opens it over the order.
 **An order sent outside and not yet delivered** has a pencil on the carrier and on the code; a code not there yet reads "Chưa có"
 with its pencil for whoever may add it, and is left out for others and once delivered.
-**Where the company keeps memos (`orderMemos`), a tab "Nội bộ" with its count stands before "Lịch sử"**: a box, then the
+**Where the company keeps memos (`orderMemos`), a tab "Nội bộ" with its count stands beside the goods' tab from 768, before
+"Lịch sử", and on a phone beside "Thông tin", the only tabs there (none where there are no memos)**: a box, then the
 memos, newest first, each who and when and then the words, a thin line between two; its writer alone may delete one, for 5
 minutes, the bin at the end of the first line, and it goes by itself. A draft whose form is
 open from 768 has them in a card under it. With the setting off, the memos already written are read, with no box. No other
@@ -537,7 +580,7 @@ not there yet stands at the value alone, never in the head or its "⋯" too.
 fold's italic line). A person's page and its own-acts list are described in "History" below.
 
 **History** is one list, newest first, by day under a grey sentence-case heading: an icon, what was done, to which record, the
-time (`ui/src/components/atoms/ActList.tsx`). On a phone every row is two lines, what was done, then who or what and the time. It names the fields that changed, never their values. A phone's row that names a
+time (`ui/src/components/atoms/ActList.tsx`). An order's, on a phone, is a screen over its page, opened from "⋯". On a phone every row is two lines, what was done, then who or what and the time. It names the fields that changed, never their values. A phone's row that names a
 record or a person is one press (a chevron at its end), the code a link only where the press is not the whole row. A person's
 own page ("Hồ sơ của tôi") adds basic information, how the person signs in and the last own acts.
 
@@ -548,7 +591,7 @@ its choices where the row is narrow; a field a person may not change is drawn gr
 ticks them all, a dot marks a level that differs from the one above it. What a right needs is said once a needed right in its box, by
 the words the box shows.
 
-**Ready when seen at:** 1280 (two columns, danger card last), 768 (one column), 390 (card, folded register, dock, danger row; read, as the page opens one screen, and with one fold or tab open about two: rule 10, by review), in reading and editing, with a record that has no value in a field, a long name, and a person who may only read.
+**Ready when seen at:** 1280 (two columns, danger card last), 768 (one column), 390 (card, folded register, top row, foot, danger row; read, as the page opens one screen, and with one fold or tab open about two: rule 10, by review; an order's page runs longer by its goods), in reading and editing, with a record that has no value in a field, a long name, and a person who may only read.
 
 ![A customer on a phone](../../walk/specs/lists.spec.ts-snapshots/lists-10-customer-vi-390-lists-full-linux.png)
 
@@ -559,21 +602,30 @@ the words the box shows.
 - **Add** opens over the list: a dialog from 768, a full screen on a phone (`AddRecordDialog` in
   `ui/src/parts/AddRecordDialog.tsx`). It asks first for the few things needed; the rest folds under "Thông tin thêm". Only a
   required field carries a mark (\*). A dialog's kind icon starts its title row (2026-12-03). **A long add is a page in steps on a
-  phone, not a dialog** (the new order, 2026-12-19; two steps and a preview, 2026-12-31). **The dialog stays from 768, and the
+  phone, not a dialog** (the new order, 2026-12-19; two steps, 2026-12-31; no preview, 2027-01-01). **The dialog stays from 768, and the
   order keeps its own page** (decided 2026-12-22; revisit only at the partners' word). A switch for a case that is rare
   ("khách lẻ") keeps the box it would hide off the screen.
 - **A new order on a phone** (2026-12-31) is two steps under a head that stays in view: "‹", "Đơn hàng mới" with "Bước 1/2" under
   it, and "Hủy" in red words at the end, which asks nothing (the list offers "Nhập lại"). The arrow and the words at the end
-  stand at the page's own edges; the step is a caption; a copied order's number is never broken. Step 1 is the customer and the days;
+  stand at the page's own edges; the step is a caption; a copied order's number is never broken. Step 1 is the customer and the days
+  (below);
   step 2, whose head also says for whom, the day under the name and "Sửa" beside them, leading back, is what the customer sent, the products, the note and
-  the company's own fields. One press is pinned at the foot: "Tiếp: Nhập thông tin", then "Tiếp: Xem trước". **The preview** is a
-  sheet that reads the order whole, drawn by the parts that draw an order, a part with nothing left out: the company's
-  own fields that hold a value stand open under their heading, however many, and only a long message and a long list of
-  lines keep their press for the rest; "Lưu" and "Lưu nháp"
-  stand in it alone, it cannot be closed while it saves, the phone's back closes it, and a refused save closes it so that the
-  message under the head is in view. From 768 the form is one page with no preview. A form with no product, word or photo cannot
-  be sent. Once saved, the order's page takes the form's place in the history: a way back leads where the person came from,
-  never to the form, and a turn of the phone keeps the form, its open preview and the microphone's window.
+  the company's own fields. The note is a line, "Thêm ghi chú", that opens its box with the cursor in it; a note already
+  there (a kept order, a copy) stands open. The foot is pinned: at step 1 "Tiếp: Nhập thông tin", and **step 2's foot is the
+  save** (2027-01-01: the preview that stood between them is gone; "yes, remove it"): where the company confirms at once,
+  "Lưu", saying what the order holds, as the main press and "Lưu nháp" beside it in one row, else "Lưu nháp" alone. While it
+  saves the press is busy; a save refused or failed says so under the head, in view, and everything typed stands. A form with
+  no product, word or photo cannot be sent. Once saved, the order's page takes the form's place in the history: a way back
+  leads where the person came from, never to the form, and a turn of the phone keeps the form and the microphone's window.
+  From 768 the form is one page.
+- **Whom the order is for and when it goes** (2027-01-01, every width): "Khách hàng" stands on a line with the switch "Khách
+  lẻ" at its end, and the box under it holds the chosen name in bold, the customers A to Z after the five recent ones; under
+  the box their phone and address, a line each, or that one is missing. "Khách lẻ" on, the boxes of the buyer stand in its
+  place. Where the company takes a buyer with no name (`walkInNoName`), the phone is enough: the order is named "Khách lẻ ·"
+  and the phone, and its card says "Khách lẻ" once, with no tag beside. Where a new order starts on tomorrow
+  (`deliverTomorrow`), the delivery day has a fourth answer, "Chưa hẹn" (from 768, what the empty box says), and the four
+  pills share the row, two rows of two at a large text size. An order with no day says "Chưa hẹn". The urgent switch is "Giao
+  gấp".
 - **A copy of an order** (2026-12-31) is a new order that opens at step 1, since the days are never copied. It takes the buyer,
   the products at today's prices and the note; with no product, the customer's words, where the company takes orders by message.
   It takes no date, urgent mark, own field, photo or memo; photos left behind are said on that first visit. The copied note
@@ -587,9 +639,16 @@ the words the box shows.
 - **A password made for somebody is shown once,** in a window shut by its own buttons alone: copying is the main press, and
   leaving with it neither copied nor sent asks first.
 - **A form of lines** sets what adds on a sunken ground under its own title; the line in hand alone offers the company's ready
-  numbers. A product whose fields are picked on the order opens a grid of small boxes, a block a first choice; "Hủy" keeps the
-  product with a plain quantity, and the line says nothing was chosen. Where there is no price column a line's note stands under
-  its name, and with no unit column the unit goes with the figure.
+  numbers. Where there is no price column a line's note stands under its name, and with no unit column the unit goes with the
+  figure.
+- **A product whose fields are picked on the order is a card in the order as soon as it is chosen** (`PickCard`, 2026-12-31),
+  its table open: the first field across, the last down, a total a row (`PickTable`; a block a row where a box would be under
+  the press size). A figure typed is the line's as it is typed: no window, no "Thêm". With two products or more, the others
+  fold to their figures and "Sửa" as one opens; a card with a wrong figure stays open. "Thêm màu", "Thêm size" add a value the
+  product does not list, for this order alone, and its box takes the hand. "Bỏ mẫu này" takes the product off, with "Hoàn tác"
+  while the page stays. A card with no figure is not saved. The foot's "Lưu" says what the order
+  holds, a unit at a time. The correction of a confirmed order and the give open the same table in a window, whose "Hủy" drops
+  what was typed there.
 - **A correction that sends the order back** to its first step says so over the save, where the company ticked it.
 - **Edit** happens on the record's own page, in the same sections, on the page's own form (`ui/src/useRecordEdit.ts`). "Hủy"
   stands where "Sửa" was. Editing keeps what was typed across a change of width (rule 8).
@@ -658,10 +717,11 @@ the words the box shows.
   record's bar counts its changed boxes, and gives no number where a whole set (a person's rights, a customer's other places)
   changed.
 - **A box that comes back holding a wrong value says so as the form opens.**
-- **A dialog's or page form's foot** is "Hủy" then the main act, at the end; on a phone both are full width, the main act first.
+- **A dialog's or page form's foot** is "Hủy" then the main act, at the end. On a phone a window's are full width, the main
+  act first; a page's foot is `PageFoot`'s two halves, the main act at the right.
   A record's save bar may keep its buttons at the width of their words on a phone (held for the partners). The sort page's
   foot is an exception: it stays at the screen's foot at every width, since a long day's end is out of view, and on a phone
-  "Lưu" and "Hoàn tác" share one row (`PageFoot`, `pinned` and `oneRow`).
+  "Hoàn tác" at the left and "Lưu" at the right share one row (`PageFoot`, `pinned`).
   A window's foot stays in view at every width while its form scrolls.
 - **A form is closed while its photos are being sent** (2026-12-30): from the press until the save ends, where it has photos to
   send, every box, picker, ✕ and paste is off and faded, so nothing typed is dropped; a send that fails opens it with all of it. A save
@@ -714,7 +774,7 @@ the words the box shows.
 - **A map of statuses** (the flow page: one card a kind, steps numbered from 1, a badge and the button each step wears) shows the
   button in the company's colour per step. A side step is drawn a step in from the path. A step's sheet holds how the step is gone by
   under a closed fold "Cách đi" (ticks: a side step, orders given from this step alone, what is not delivered comes back here; a box
-  for the question asked there), and at "Đã giao" a box for the name of an order delivered in part.
+  for the question asked there), and at "Đã giao" a box for the name of an order delivered in part. At the step "the goods left", under the switch that records it, a tick: the driver takes the goods before reporting (`left.first`), gone with the step.
 - **A new settings group** is an entry of `SHOWN_GROUPS` in `shared/src/config.ts`, a row of `ui/src/settingsGroups.ts` and a tick on
   the operator's ticks page; a new company's root sees Branding alone (`STARTING_SHOWN`).
 - **A list a company writes** (its reasons, `ReasonSettings` in `ui/src/parts/ReasonSettings.tsx`) is a box a line with its
@@ -777,7 +837,7 @@ feature decide one thing:** a list the size of a company's staff, read all day, 
 ### 4.9 Menus, sheets and popovers
 
 - **"⋯"** (`ui/src/components/atoms/ActionMenu.tsx`) holds two or more acts, the dangerous last in red; a popover from 768, a sheet
-  on a phone. One act is its own button.
+  on a phone. From 768 one act is its own button; on a phone's record page "⋯" holds it even where alone (section 4.4).
 - **A drop-down's list** never makes the page wider than the screen.
 - **A list or popover opened inside a window** stands above the window's title and foot. **A picture opened in a window** fills
   the window's width.
@@ -816,13 +876,24 @@ note, a held photo's too. A row that wraps never starts its next line with the d
   exception to "a list is never bordered cards", section 4.1). **A control with nothing to narrow is not drawn:** "Lọc" only
   where the tab holds a note or a filter is set, "Chỉ gấp" only where a note is urgent or it is on (2026-12-26). A phone's filter
   is a sheet of radios. The home marks every late delivery, the rows under the big card too.
+- **Where the driver takes the goods first** (the line's `left.first`, off; 2026-12-31), what they hold and what is still at
+  the shop are never mixed. The tabs are the waiting steps' and "Đã giao"; the cancelled of the last seven days are its last
+  card, with their reasons, not in its count. At the step before the goods leave each card has a tick of its own, a finger's
+  size, beside the part that opens the note; one note waiting alone is ticked as the list is first read, never again. One
+  press, "<the step's button> · n phiếu", stands over the company's bar, which stays; the notes are written one by one, a note
+  cancelled or changed said by its number while the next goes on, and no answer stops there with the rest still ticked. A card
+  on its way ends with "Gọi khách" and "Bản đồ", outside its link. A cancelled note the driver did not end themselves stands
+  over the waiting tabs until its page is opened on that device (`ui/src/parts/TakeNotes.tsx`). On the note, nothing is
+  reported before the goods are taken: the foot is that press alone, held photos or not; then the outlined red "Không giao
+  được" beside the filled press, and over a held photo "Xong, đã giao" alone. The reasons open in the page under a head that
+  folds them again.
 - **A sorted day's stops wear their numbers** and "Đã xếp lúc"; a note with no location counts and is last. The driver moves
   none.
 - **The company's own values** of the note stand under the memo for the driver, name over value with no section's name,
   only those held (4.4).
 - **A delivery** (`ui/src/pages/client/MyDeliveryPage.tsx`): the customer's card (its letters are the first letter of each of the
   last two words of the name before its first comma; of the whole name where nothing stands before it), the memo for the driver,
-  the amount to collect large, the goods, and a **fixed foot** with the one main press ("Chụp ảnh giao hàng", or the company's
+  the amount to collect large, the goods (a picked line's table under it, 4.4), and a **fixed foot** with the one main press ("Chụp ảnh giao hàng", or the company's
   own step before it) beside the back square. A delivery that cannot be made is an outlined red fold, not a main press: the
   company's reasons, then "Lý do khác" with its box (question 6 of 1.1).
 - **A cancelled note says its status and why, and nothing more** (the human, 2026-12-26: "plz just show / - status /
@@ -868,12 +939,13 @@ answered: whether they join the sets or go.
 | Grey             | secondary words, empty values, lines, anything locked or off (a locked person: a pale circle with a padlock)                                                                                                          |
 
 - **Badges.** There is no solid badge for a state. A badge is a light ground with dark words of the same colour, in plain case at
-  every width (`StatusBadge`; `Tag`). A value chosen from a list (a contract type) is a `ValueBadge`: the brand's one light tone,
+  every width (`StatusBadge`; `Tag`). A status badge has no edge and no icon: a step's icon is its button's (2026-12-31). A value chosen from a list (a contract type) is a `ValueBadge`: the brand's one light tone,
   the same for every value. A state tag shows only for the exception. The `NoteMark` flag (a solid pill with an icon) is not a
   state: it flags an urgent or a late record and stands in no badge's place.
 - **Text.** One typeface, Be Vietnam Pro, bundled; the styles are the type table `TYPE` in `ui/src/design-system/tokens.ts` (a list's title, a page's
   title, a state's or a sheet's title, a row's name, a value, a row's grey line, a badge, a group label). A group head's and a
-  settings list's heads are small grey capitals; **a record's card titles and field labels at 768 and 1280 are also small
+  settings list's heads are small grey capitals (a home block's head is none of these: a heading in sentence case, semibold and
+  dark, and its counts plain bold figures at the row's end, the urgent in danger's ink and the late in warning's, 2026-12-31); **a record's card titles and field labels at 768 and 1280 are also small
   capitals today, and are held for the partners** (decided 2026-12-22; the departure list keeps it); **on an order's and a
   delivery note's card they stay** (the human, 2026-12-28: "no need to copy, but plz keep the style"). **A text size is in rem and grows with "Cỡ chữ", and a height that holds text grows by `--credo-scale`**; `ui/src/design-system/literals.test.ts` holds it (no `fs-` token in px, `components/` read as screens are). Muted words are one caption
   part (`Caption`), and no `c="dimmed"` stands in a screen (decided 2026-12-22).
@@ -913,7 +985,8 @@ A screen holds no sentence: it writes `t('group.key')` and both dictionaries hol
   same as the English one except the listed names; a missing key shows as itself. Add the English key, the Vietnamese at the same
   path, then use it; if the word names a thing in `TERMS`, use its one name, and add a `TERMS` line when a thing is named two ways.
 - **Never a formatter in a screen.** Numbers (`ui/src/number.ts`: 1.250.000 in Vietnamese, 1,250,000 in English; money in dong),
-  days (`ui/src/day.ts`: 14/02/2022 in the screen's language, today and yesterday) and phones (0903-111-001) have one home each.
+  days (`ui/src/day.ts`: 14/02/2022 in the screen's language, the whole date wherever a screen names a day, today and yesterday
+  by their word before it) and phones (0903-111-001) have one home each.
   A person types plain digits; the app groups them.
 - **The tests that hold them:** `ui/src/i18n/i18n.test.ts` (same keys; no Vietnamese left the same as the English),
   `ui/src/i18n/terms.test.ts` (no variant of a `TERMS` entry left outside its exceptions), `ui/src/i18n/words.test.tsx` (each door
@@ -935,6 +1008,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | Languages and the default one                                                                                                                        | the language row, every dictionary key, number and day formats                                                                                                                   | `ui/src/useClientBoot.ts`                                             |
 | Prices required or optional (`prices`)                                                                                                               | whether a price box is required, the first-choice ask; money shows where a price is typed and a sum only where every line is known; the person's right still decides who sees it | `ui/src/parts/PricesAsk.tsx`, `ui/src/sees.ts`                        |
 | Stock on or off (`stock`)                                                                                                                            | the product tick, the stock column, a product's figures, an order line's goods                                                                                                   | `ui/src/parts/ProductStock.tsx`, `ui/src/parts/KindSheet.tsx`         |
+| The orders' rows say the goods (`rowGoods`) | a phone's and a tablet's order row adds the pieces, the products, the delivery day and why a note was cancelled; a computer's table adds "Sản phẩm" | `ui/src/orderGoods.ts` |
 | Reconciling on or off (`reconcile`)                                                                                                                  | the close of a driver's day and the closed days                                                                                                                                  | `ui/src/pages/client/DriverDayPage.tsx`                               |
 | The company's reasons (`failReasons`, `cancelReasons`; none saved: credo's three; a saved line that is credo's own is read in the reader's language) | the choices under the driver's "Không giao được" and in the office's cancel of a note and of an order, each ending in "Lý do khác"                                               | `deliveryReasons` and `orderReasons` in `ui/src/parts/OrderParts.tsx` |
 | Which settings groups the company is shown (`shared/src/settings-shown.ts`)                                                                          | the landing's rows and each group's page                                                                                                                                         | `ui/src/companySections.ts`, `ui/src/settingsGroups.ts`               |
@@ -946,13 +1020,15 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | The shop's place (`shopPlace`) and the sorting right                                                                                                 | "Xếp thứ tự giao" and the right's tick; with no place, no automatic order                                                                                                        | `ui/src/pages/client/DeliverySortPage.tsx`                            |
 | A place from a delivery photo (`placeFromPhoto`), off, and only beside `shopPlace` (2026-12-31) | the tick under Delivery notes, drawn once the shop's place is set; "Vị trí lấy từ ảnh giao hàng." under an address so pinned; off, no report writes a place | `ui/src/parts/OrderRulesSettings.tsx`, `ui/src/parts/PhotoPlaceLine.tsx` |
 | Order rules (`owedLate`, `repackOnCorrect`, `usualPlaces`), each off                                                                                 | late with no driver; a correction goes back to the first step; a customer's usual delivery address                                                                               | `ui/src/parts/OrderRulesSettings.tsx`                                 |
-| Memos on an order (`orderMemos`), off (2026-12-31)                                                                                                   | a tab "Nội bộ" on an order's page and a section of its quick view; the box only while ticked                                                                                                                    | `ui/src/parts/OrderMemos.tsx`                                            |
-| A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
+| Memos on an order (`orderMemos`), off (2026-12-31)                                                                                                   | a tab "Nội bộ" on an order's page (on a phone its one other tab, "Thông tin" beside it) and a section of its quick view; the box only while ticked                                                                                                                    | `ui/src/parts/OrderMemos.tsx`                                            |
+| A walk-in buyer with no name (`walkInNoName`), off (2027-01-01) | the name is not asked where a phone is given; the order reads "Khách lẻ · " and the phone; off, the name is asked and the server refuses one without | `ui/src/parts/OrderForm.tsx` |
+| A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow, and "Chưa hẹn" is offered for the delivery day; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
 | Orders with no products (`orderByMessage`), off (2026-12-30)                                                                                          | the box of what the customer sent, open over the products (no switch: an order with no product and a word or a photo is sent as one with none, 2026-12-31), and that content wherever the products are read; an order that holds one is read with the setting off too | `ui/src/parts/OrderMessage.tsx`                                       |
 | What the customer sent said in place of typed (`speakMessage`), off, and only where `orderByMessage` is on (2026-12-31) | the tick under Orders; on a phone a microphone at the end of the box, which opens the full screen of the driver's reason, line breaks kept and the words added to the box's own; the box still takes typing and a long-press paste; from 768, and off, no microphone | `ui/src/parts/SpokenInput.tsx`, `ui/src/parts/OrderMessageBoxes.tsx` |
+| A driver who takes the goods first (the line's `left.first`), off (2026-12-31) | the driver's ticks, press and tabs, "Gọi khách" on a card on its way, the cancelled note told, the note's foot (4.10); the tick in the step's sheet (4.6) | `shared/src/line.ts`, `ui/src/driverTabs.ts` |
 | A mark on a changed note (`changedMark`), off (2026-12-30) | the driver's "Vừa đổi" on their list and home, and on the note beside the day or the goods that changed | `ui/src/useChanged.ts` |
 | Ready quantities (`quantityPicks`), none saved                                                                                                       | the presses under the line in hand                                                                                                                                               | `ui/src/parts/QuantityBox.tsx`                                        |
-| A product's own field picked on the order (`pickedOnOrder`)                                                                                          | the grid of boxes and the line's picks, on the order, the note and the give                                                                                                      | `ui/src/parts/PickGrid.tsx`                                           |
+| A product's own field picked on the order (`pickedOnOrder`)                                                                                          | a card a product with its table of boxes in a new order's and a draft's form, the same table in a window on a correction and a give; the line's picks on the order and the note, as a table (4.4)                                     | `ui/src/parts/PickTable.tsx`                                           |
 | Changing a note's driver (`changeDriver`), off                                                                                                       | the driver's pencil and the day's press on a driver's card                                                                                                                       | `ui/src/pages/client/DeliveryPage.tsx`                                |
 | Paper slips (`deliverySlip`), off                                                                                                                    | "In phiếu" on a note and a driver's card                                                                                                                                         | `ui/src/parts/SlipPaper.tsx`                                          |
 | A customer follows their orders by a private link (`customerTracking`), off (2026-12-30) | "Gửi link theo dõi" on a customer's page for who may edit customers and see orders, its window, the phone on the customer's page `/track`; off, no press anywhere and no link opens | `ui/src/parts/TrackLinkDialog.tsx` |
@@ -1049,8 +1125,8 @@ Each row is credo's way, with the date it was decided where there is one; a row 
 - **An order's and a delivery note's page from 768 keep the legacy's style** (2026-12-28, section 4.4): one row of acts, one
   framed card of small capitals over values, the tabs under it. Not taken: solid badges, a typewriter face for a number,
   "Hành động khả dụng", "Quay lại", a pink ground for an urgent record, a dash for an empty value.
-- **A record's page** on a phone and a tablet agrees with credo in its floating dock, folded sections and no app bar; it puts
-  the status acts as buttons at the page's foot and a camera button beside the dock, and on a computer shows the created and
+- **A record's page** on a phone and a tablet agrees with credo in folded sections, no app bar and the status acts at the page's foot; it puts
+  a floating dock with a camera button beside it, where credo has a top row and a foot, and on a computer shows the created and
   updated times in the head, which credo's does not.
 
 ## 10. Open points
@@ -1067,3 +1143,7 @@ the answer then moves into the section it touches.
 Revised 2026-12-24, the human's words "yes to both, as recommended" to the week's review: a code or number is never broken (R27); a cancel drops what was typed (R16); the user menu's pages need no way back from 768 (R34); the driver's list is the exception to no bordered cards (R30); a tablet's framed rows count as a table (R31); a flag stays on its row in its own group (R32); a chosen chip's dot is ringed (R35); the console's lists are named for side views (R41); one named way back on a finished page (R44); the call stays on the number's line while folded (R36); nothing opens over a window's title (R26); a settings grey line only where there is a value, naming only its section (R40); a settings tick may end its row (R37); no framed panels on the console's forms (R38); "Xong" fixed at a step's foot (R42); a title alone for "coming soon" (R39); the driver's home marks late rows (R33); one line between two things (R25); one alignment at a door (R43); fixed colours are named sets (R10); a text size grows with "Cỡ chữ" (R11).
 
 Revised 2026-12-26, the human's words "plz recheck again the list of fixes today, and update the UI guideline to prevent similar mistake in future sessions": the page is the one a screen is judged by (the head, section 2); the six questions (1.1); a fold gives more than the page says and tabs stand in one row (3.1); the customer's card, an order's page, a note's "Ảnh" and "Lịch sử" and its cancelled box (4.4); a list a company writes (4.6); the driver's tally, a cancelled note, a photo after the report (4.10); a sentence true of its record (6); the reasons as a setting (7); section 8 asks the six questions and a picture. Taken in from the `ui-fix` skill, where alone they stood: the search by syllable, the pull while editing, the filter's none choice and other side, the title under the way back, the head's badges, the rights read first, a button's one line, the key.
+
+Revised 2027-01-01, the human's words "yes" to the partner's ask that an order's next button move to the foot of the phone's page: a record's way back and "⋯" stay on top and its next act stays at the foot, in place of the floating dock (sections 3.1 and 4.4).
+
+Revised 2027-01-01, the human's words "keep internal note , but still keep a tab for internal discussion too" and "yes, thank you": an order's page on a phone is one page, "Nội bộ" its one other tab and "Lịch sử" in "⋯" (rule 10, sections 3.1, 4.4, 7).

@@ -1,0 +1,19 @@
+/* One line of a line's picks (“Đen: M 10, L 20”): what wraps hangs, so three colours read as three. */
+.line {
+  overflow-wrap: anywhere;
+  padding-inline-start: 1em;
+  text-indent: -1em;
+}
+
+/* A line with its total at its end: the words wrap, the total never does. */
+.totalled {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.total {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}

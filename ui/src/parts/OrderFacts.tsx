@@ -121,7 +121,6 @@ export function OrderFacts({
                     status={note.state}
                     word={words.of('request', note)}
                     stepColour={words.colourOf('request', note)}
-                    stepIcon={words.iconOf('request', note)}
                   />
                 )}
                 {/* the time is the day's own cell: who marked it for the driver is said here */}

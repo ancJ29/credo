@@ -16,13 +16,17 @@ const DONE_DAYS = 7;
 export const tabOf = (flow: FlowConfig, request: DeliveryRequest) =>
   statusOf(FLOW_KINDS, flow, 'request', request);
 
-/** The tabs of the driver's page in order: each status of the waiting stage in the path's order, then delivered, then cancelled. */
+/** Whether the company's driver takes the goods first, then reports (`reportFrom`). */
+export const takesFirst = (flow: FlowConfig) => flow.kinds['request']?.reportFrom !== undefined;
+
+/** The tabs of the driver's page in order: each status of the waiting stage in the path's order, then delivered, then
+ * cancelled; where the driver takes the goods first, the cancelled stand under "delivered" and have no tab. */
 export const driverTabKeys = (flow: FlowConfig) => [
   ...flowRows(FLOW_KINDS, flow, 'request')
     .filter(({ stage }) => stage === 'waiting')
     .map(({ key }) => key),
   'delivered',
-  'cancelled',
+  ...(takesFirst(flow) ? [] : ['cancelled']),
 ];
 
 /** Whether a tab is one of a delivery still to do (it has groups by how soon, and "Lọc"). */

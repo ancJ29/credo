@@ -2,7 +2,7 @@ import { DEFAULT_LINE, type Line } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { changeRequests } from '../../../tests/deliveries';
 import { byRoot, openApp, saves, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -10,6 +10,7 @@ import { type Api, ApiError } from '../../api';
 import { dayOf, minuteOf } from '../../day';
 import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -53,6 +54,9 @@ const flowIs = (line: Line | undefined) => (spied: Spied, original: Api, device:
   if (line) saves(line)(spied, original, device);
 };
 
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
+
 describe('the order page’s report of a delivery, in the driver’s place', () => {
   it.each([
     ['a phone', 'phone'],
@@ -67,7 +71,14 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
         override: flowIs(on()),
       });
 
-      await user.click(await plain(words.orders.outsideDone));
+      // on a phone the office's report is in "⋯", never at the foot
+      if (width === 'phone') {
+        await user.click(await plain(words.person.moreActs));
+        expect(screen.queryByTestId('page-foot')?.textContent ?? '').not.toContain(
+          words.orders.outsideDone,
+        );
+        await user.click(await screen.findByText(words.orders.outsideDone));
+      } else await user.click(await plain(words.orders.outsideDone));
       // asked first, naming the driver reported for
       const question = within(await screen.findByRole('dialog'));
       expect(
@@ -83,9 +94,11 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
       await waitFor(() => expect(drawn.api.markDelivered).toHaveBeenCalledOnce());
       const [id, asked] = drawn.api.markDelivered.mock.lastCall!;
       expect([id, typeof asked.version]).toEqual([order.id, 'string']);
+      // the order reads delivered, and the press is gone
       await waitFor(() =>
-        expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull(),
+        expect(document.querySelector('[data-status="fulfilled"]')).not.toBeNull(),
       );
+      expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull();
       expect(drawn.api.outsideDelivered).not.toHaveBeenCalled();
     },
   );

@@ -1,0 +1,10 @@
+/* A phone's record page: the way back and "⋯" in a row that stays on top, edge to edge over the page's own padding, its layer over the foot's (11) so that the "⋯" sheet opens over the foot. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  margin: calc(-1 * var(--mantine-spacing-md)) calc(-1 * var(--mantine-spacing-md)) 0;
+  padding: var(--credo-px-4) var(--mantine-spacing-md);
+  background: var(--mantine-color-body);
+  border-bottom: var(--credo-bar-line);
+}

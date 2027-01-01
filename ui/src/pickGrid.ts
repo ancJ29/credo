@@ -37,7 +37,8 @@ const idOf = (of: Record<string, string>, keys: readonly string[]) =>
  * The grid of a product's line, from the product's own values (`extra`), the products' own fields, the picks the saved
  * line holds (`held`) and the cells the form holds: the values the product has and the ones the line holds that it
  * lost. None where nothing is to choose. Its fields are the ones ticked now and the ones the line holds. With `every`
- * each field that has a value is asked (a give, where a colour with one value left is still shown).
+ * each field that has a value is asked (a give, where a colour with one value left is still shown, and an order's
+ * table, whose boxes keep their names as a value is added). `added` are the values typed for this order alone.
  */
 export function pickGrid(
   extra: Record<string, unknown>,
@@ -46,6 +47,7 @@ export function pickGrid(
   held?: Picks,
   cells: readonly PickCell[] = [],
   every = false,
+  added: Record<string, readonly string[]> = {},
 ): Grid | null {
   const heldKeys = held?.fields.map((field) => field.key) ?? [];
   const ticked = fields.filter((field) => field.pickedOnOrder).map((field) => field.key);
@@ -66,7 +68,7 @@ export function pickGrid(
       : [];
     const inHeld = held?.cells.flatMap((cell) => cell.of[key] ?? []) ?? [];
     const inCells = cells.flatMap((cell) => cell.of[key] ?? []);
-    let values = [...new Set([...own, ...inHeld, ...inCells])];
+    let values = [...new Set([...own, ...inHeld, ...(added[key] ?? []), ...inCells])];
     const options = field?.options.map((option) => option.value) ?? [];
     if (options.length > 0) {
       const at = (value: string) => {
@@ -123,6 +125,36 @@ export function pickGrid(
     blocks,
     fixed,
   };
+}
+
+/** The texts of one grid's boxes under another's of the same line: each on the box that names all it names. */
+export function textsIn(from: Grid, to: Grid, texts: Record<string, string>) {
+  const boxes = to.blocks.flatMap((block) => block.boxes);
+  return Object.fromEntries(
+    from.blocks
+      .flatMap((block) => block.boxes)
+      .flatMap((box) => {
+        const found = texts[box.id] ? boxes.find((one) => holds(one.of, box.of)) : undefined;
+        return found ? [[found.id, texts[box.id]]] : [];
+      }),
+  );
+}
+const holds = (of: Record<string, string>, part: Record<string, string>) =>
+  Object.entries(part).every(([key, value]) => of[key] === value);
+
+/** The values the typed boxes' names hold, by field: a value typed for the order alone comes back with its figure. */
+export function namedIn(keys: readonly string[], texts: Record<string, string>) {
+  const found: Record<string, string[]> = {};
+  for (const [id, text] of Object.entries(texts)) {
+    if (!text) continue;
+    const values = JSON.parse(id) as (string | null)[];
+    // a name of another shape names other fields
+    if (values.length !== keys.length) continue;
+    values.forEach((value, at) => {
+      if (value !== null) (found[keys[at]] ??= []).push(value);
+    });
+  }
+  return found;
 }
 
 /** The figure of each box for a line's cells, by the box's id. */

@@ -73,18 +73,17 @@ async function quick() {
   await first.goto(`https://${site}/orders`);
   await first.getByRole('link', { name: words.orders.new }).first().click();
 
-  // the office's walk's own steps of a new order on a phone: two steps, then the preview, whose press saves
+  // the office's walk's own steps of a new order on a phone: two steps, the second one's foot the save
   await choose(first, words.orders.customer, customerChoice('KH-001'));
   await button(words.orders.stepNext).click();
   await addOrderLine(first, words, productChoice('VT-001'), '2');
-  await button(words.orders.toPreview).click();
   await button(words.orders.saveDraft).click();
   await first.waitForURL((url) => /^\/orders\/(?!new)[^/]+$/.test(url.pathname), slow);
   const saved = new URL(first.url()).pathname;
 
-  // Back to the list as a person goes, by the order page's own dock: an address typed in would load
+  // Back to the list as a person goes, by the order page's own way back: an address typed in would load
   // the app anew at once, ahead of what it keeps on the device.
-  await first.getByTestId('record-dock').getByRole('link', { name: words.nav.orders }).click();
+  await first.getByTestId('record-top').getByRole('link').click();
   await expect(first.locator(`a[href="${saved}"]`).first()).toBeVisible(slow);
   await first.waitForLoadState('networkidle');
 

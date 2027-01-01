@@ -10,6 +10,7 @@ import { changeOrders } from '../../../tests/orders';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const vi = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -36,6 +37,9 @@ const losing =
       for (const right of rights) Reflect.set(permissions, right, false);
       return { user: { ...read.user, permissions } };
     });
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('a draft that names a product deleted since', () => {
   const gone = draftToday.lines[0];

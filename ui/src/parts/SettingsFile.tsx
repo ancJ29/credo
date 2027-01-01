@@ -31,7 +31,7 @@ import {
   SETTING_GROUP,
   SETTINGS,
 } from '@credo/shared';
-import { Box, FileInput, Image, Stack, Text } from '@mantine/core';
+import { Box, FileInput, Group, Image, Stack, Text } from '@mantine/core';
 import { IconDeviceDesktop } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
@@ -46,7 +46,7 @@ import { type Status, StatusBadge } from '../components/atoms/StatusBadge';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { NoteBlock } from '../components/molecules/NoteBlock';
 import { paletteOfColour } from '../design-system/palettes';
-import { ICON_SIZES, SIZES, TYPE, WIDTHS } from '../design-system/tokens';
+import { flowIconNode, ICON_SIZES, SIZES, TYPE, WIDTHS } from '../design-system/tokens';
 import { LANGUAGE_NAMES } from '../i18n';
 import { saveAs } from '../saveAs';
 import { KIND_WORDS } from './OwnFieldsEditor';
@@ -89,8 +89,10 @@ const RULES = {
   usualPlaces: { word: 'settings.file.switch' },
   orderMemos: { word: 'settings.file.switch' },
   deliverTomorrow: { word: 'settings.file.switch' },
+  walkInNoName: { word: 'settings.file.switch' },
   orderByMessage: { word: 'settings.file.switch' },
   speakMessage: { word: 'settings.file.switch' },
+  rowGoods: { word: 'settings.file.switch' },
   changedMark: { word: 'settings.file.switch' },
   deliverySlip: { word: 'settings.file.slip' },
   customerTracking: { word: 'settings.file.slip' },
@@ -514,16 +516,14 @@ function PictureCell({ view, name }: { view: PictureView | null; name: string })
 
 type Row = { key: string; cells: ReactNode[] };
 
-/** A step as one side of the table draws it: its names in its own colour and icon. */
-function StepCell({ side }: { side: StepSide | null }) {
+/** A step as one side of the table draws it: its names in its own colour, and the icon of its button before the badge where the two sides' icons differ (`icons`), which would else read the same twice. */
+function StepCell({ side, icons }: { side: StepSide | null; icons: boolean }) {
   const { t } = useTranslation();
   return side ? (
-    <StatusBadge
-      status={side.stage as Status}
-      word={side.word}
-      stepColour={side.colour}
-      stepIcon={side.icon}
-    />
+    <Group gap="xs" wrap="nowrap">
+      {icons && side.icon !== undefined && flowIconNode(side.icon, ICON_SIZES.inline)}
+      <StatusBadge status={side.stage as Status} word={side.word} stepColour={side.colour} />
+    </Group>
   ) : (
     <Placeholder inline>{t('settings.file.absent')}</Placeholder>
   );
@@ -559,8 +559,8 @@ function changeRows(
       cells: [
         partCell,
         one.name,
-        <StepCell key="now" side={one.now} />,
-        <StepCell key="file" side={one.file} />,
+        <StepCell key="now" side={one.now} icons={one.now?.icon !== one.file?.icon} />,
+        <StepCell key="file" side={one.file} icons={one.now?.icon !== one.file?.icon} />,
       ],
     }));
     // the count of steps says itself; anything else not listed is named, not left to look the same

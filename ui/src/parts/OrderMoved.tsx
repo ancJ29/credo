@@ -24,7 +24,7 @@ import {
 } from '../orderFollow';
 import { ownTextsOf } from '../ownTexts';
 import { ownValueShown } from '../ownValue';
-import type { FormBoxes } from './orderFormState';
+import { type FormBoxes, unnamedName } from './orderFormState';
 import type { useOwnBoxes } from './RecordOwn';
 
 /** The form of an order follows a newer version as it lands (`followOrder`): `draw` puts the boxes that result and
@@ -100,7 +100,15 @@ export function OrderMoved({
   const day = (value: string) => (value === '' ? none : shownDay(value, language));
   const customer = ({ walkInOn, customerId, buyer }: CustomerPart) =>
     (walkInOn
-      ? [buyer.name, buyer.phone, buyer.address].filter(Boolean).join(' · ')
+      ? // a buyer with no name is called as everywhere: "Khách lẻ · 0903-111-001"
+        [
+          ...(buyer.name || !buyer.phone
+            ? [buyer.name, buyer.phone]
+            : [unnamedName(t('orders.walkIn'), buyer.phone)]),
+          buyer.address,
+        ]
+          .filter(Boolean)
+          .join(' · ')
       : customers.find((one) => one.id === customerId)?.name) || none;
   const product = (id: string) =>
     docs.flatMap((doc) => doc.record.lines).find((line) => line.productId === id)?.name ??

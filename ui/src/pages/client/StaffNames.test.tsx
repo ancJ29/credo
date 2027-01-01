@@ -344,7 +344,7 @@ describe('the rows follow the copy until the first character is typed', () => {
 });
 
 describe('the foot by width', () => {
-  it('from 768 stands inside the card with Hủy before the save; on a phone the save comes first, pinned', async () => {
+  it('from 768 stands inside the card with Hủy before the save; on a phone the same order, pinned', async () => {
     const draws = (language: 'vi') =>
       openApp('/staff/names', {
         language,
@@ -364,10 +364,11 @@ describe('the foot by width', () => {
     expect(names()).toEqual([words.parts.cancel, words.staffNames.saveNone]);
     view.unmount();
 
+    // one row on a phone too, the main one at the right
     atWidth('phone');
     draws('vi');
     await box('NV-101');
-    expect(names()).toEqual([words.staffNames.saveNone, words.parts.cancel]);
+    expect(names()).toEqual([words.parts.cancel, words.staffNames.saveNone]);
   });
 });
 

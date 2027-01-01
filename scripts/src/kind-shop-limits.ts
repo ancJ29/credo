@@ -306,8 +306,15 @@ export async function makeLimits({
         kept.push(await sendPicture(photos, picture, Date.now(), address, note.point));
       }
       await call('POST', deliveryRoutes.deliver(note.id), driving, { version: v, photos: kept });
+      // the note not delivered is taken first too: a shop whose driver takes the goods first reports no other
+      let stoppedV = stopped.note.v;
+      for (const status of noteSteps) {
+        const url = deliveryRoutes.status(stopped.note.id);
+        const body = { version: stoppedV, status };
+        ({ v: stoppedV } = await call<SavedDelivery>('POST', url, driving, body));
+      }
       await call('POST', deliveryRoutes.fail(stopped.note.id), driving, {
-        version: stopped.note.v,
+        version: stoppedV,
         reason: filledTo(WORDS.notDelivered, CANCEL_REASON_MAX),
       });
       // a driver is answered no order: its version is read as the office reads it

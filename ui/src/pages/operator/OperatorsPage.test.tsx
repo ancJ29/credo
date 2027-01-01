@@ -64,7 +64,7 @@ describe('the operators of the console', () => {
     expect(api.listClients).not.toHaveBeenCalled();
   });
 
-  it('on a phone the title row holds the title and a “+” at its end, in place of a filled button on its own row', async () => {
+  it('on a phone the title row holds the title and its add, with the short word, on its own row', async () => {
     atWidth('phone');
     open();
 
@@ -73,7 +73,7 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
     const add = screen.getByRole('link', { name: words.team.add });
     expect(add.getAttribute('href')).toBe('/operator/operators/new');
-    expect(add.textContent).toBe('');
+    expect(add.textContent).toBe(words.common.addShort);
     expect(screen.getAllByRole('link', { name: words.team.add })).toHaveLength(1);
   });
 

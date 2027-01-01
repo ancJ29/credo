@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { confirmThenSend } from '../../tests/give';
 import { openApp, person, saves } from '../../tests/open';
+import { menuAct } from '../../tests/orderMenu';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
@@ -38,15 +39,17 @@ const STORY: OrderAct[] = [
 ];
 const reading = (lines: OrderAct[]) => (spied: ReturnType<typeof openApp>['api']) =>
   spied.orderHistory.mockResolvedValue({ lines });
-/** The history's tab under the order's head: its press, named by the title. */
+/** The history's press: on a phone the act of the "⋯" menu, opened first. */
+const inMenu = async () => (await menuAct(user, vi.history.title))!;
+/** The history's tab under the order's head from 768: its press, named by the title. */
 const fold = () => screen.findByRole('tab', { name: vi.history.title });
 
 describe('the history of an order, on a phone', () => {
   beforeEach(() => atWidth('phone'));
 
-  it('reads nothing until its row is opened, then says who gave it, who delivered it and who wrote it, newest first', async () => {
+  it('reads nothing until its act of “⋯” is pressed, then says who gave it, who delivered it and who wrote it, newest first', async () => {
     const { api } = openApp(at, { language: 'vi', override: reading(STORY) });
-    const press = await fold();
+    const press = await inMenu();
     expect(api.orderHistory).not.toHaveBeenCalled();
 
     await user.click(press);
@@ -75,7 +78,7 @@ describe('the history of an order, on a phone', () => {
       language: 'vi',
       override: reading([act({ id: 'r1', action: 'order.return' }), ...STORY]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
     expect(await screen.findByRole('heading', { name: vi.history.by.orderReturn })).toBeTruthy();
   });
 
@@ -99,7 +102,7 @@ describe('the history of an order, on a phone', () => {
         act({ id: 'x1', action: 'order.status', status: 'left' }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     const titles = await screen.findAllByRole('heading', { name: /Chuyển sang|tự động/ });
     expect(titles.map((one) => one.textContent)).toEqual([
@@ -136,7 +139,7 @@ describe('the history of an order, on a phone', () => {
         act({ id: 'y1', action: 'order.status', status: 'gone-for-good' }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     const titles = await screen.findAllByRole('heading', {
       name: /Chuyển sang|tự động|Đã giao hàng|Hủy lượt/,
@@ -167,7 +170,7 @@ describe('the history of an order, on a phone', () => {
         }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     const titles = await screen.findAllByRole('heading', {
       name: /Giao hàng chuyển|Hủy phiếu giao/,
@@ -199,7 +202,7 @@ describe('the history of an order, on a phone', () => {
         act({ id: 'm1', action: 'order.cancel', rest: true }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     const code = vi.history.order;
     const titles = await screen.findAllByRole('heading', {
@@ -220,7 +223,7 @@ describe('the history of an order, on a phone', () => {
       language: 'vi',
       override: reading([act({ id: 'r1', action: 'order.save', by: null })]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     const owner = await screen.findByText(vi.history.owner);
     expect(owner.closest('div')?.textContent).toContain(vi.history.byWho);
@@ -238,7 +241,7 @@ describe('the history of an order, on a phone', () => {
         act({ id: 'w1', action: 'order.save' }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     // the older line gave the order to nobody before it: a first give reads "given", the next "given again"
     await screen.findByText(vi.history.order.givenAgain.replace('{{name}}', 'Cường'));
@@ -277,7 +280,7 @@ describe('the history of an order, on a phone', () => {
           ])(spied);
         },
       });
-      await user.click(await fold());
+      await user.click(await inMenu());
 
       expect(await screen.findByRole('heading', { name: moveTo(word) })).toBeTruthy();
       expect(screen.getByRole('heading', { name: given('Cường') })).toBeTruthy();
@@ -292,7 +295,7 @@ describe('the history of an order, on a phone', () => {
         act({ id: 'u1', action: 'order.urgent', urgent: true }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     expect(await screen.findByRole('heading', { name: vi.history.order.urgentOn })).toBeTruthy();
     expect(screen.getByRole('heading', { name: vi.history.order.urgentOff })).toBeTruthy();
@@ -308,7 +311,7 @@ describe('the history of an order, on a phone', () => {
         act({ id: 'p1', action: 'order.payment', method: 'cash' }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     for (const word of [
       vi.history.order.paymentCancelled,
@@ -329,7 +332,7 @@ describe('the history of an order, on a phone', () => {
         act({ id: 'o1', action: 'order.outside', outside: { how: 'counter' } }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     expect(
       await screen.findByRole('heading', { name: vi.history.order.outsideCounter }),
@@ -347,7 +350,7 @@ describe('the history of an order, on a phone', () => {
       language: 'vi',
       override: reading([act({ id: 'd1', action: 'order.delivered' })]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     expect(
       await screen.findByRole('heading', { name: vi.history.order.officeDelivered }),
@@ -366,7 +369,7 @@ describe('the history of an order, on a phone', () => {
         }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     expect(
       await screen.findByRole('heading', {
@@ -383,7 +386,7 @@ describe('the history of an order, on a phone', () => {
         act({ id: 'r1', action: 'order.cancel' }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     expect(
       await screen.findByRole('heading', { name: `${vi.history.by.deliveryCancel}: Khách vắng` }),
@@ -399,7 +402,7 @@ describe('the history of an order, on a phone', () => {
         act({ id: 'm1', action: 'delivery.day' }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     expect(
       await screen.findByRole('heading', {
@@ -417,7 +420,7 @@ describe('the history of an order, on a phone', () => {
         act({ id: 'n1', action: 'order.save' }),
       ]),
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     expect(await screen.findByRole('heading', { name: vi.history.by.orderSave })).toBeTruthy();
     expect(
@@ -429,7 +432,7 @@ describe('the history of an order, on a phone', () => {
 
   it('says there is no history yet for an order younger than the log keeps, with no line', async () => {
     openApp(at, { language: 'vi', override: reading([]) });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     expect((await screen.findByText(vi.orders.historyNone)).getAttribute('style')).toContain(
       'italic',
@@ -439,7 +442,7 @@ describe('the history of an order, on a phone', () => {
 
   it('says that history is kept 180 days for an order made that long ago, with no line', async () => {
     openApp(at, { language: 'vi', today: AGED, override: reading([]) });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     expect(await screen.findByText(vi.history.order.none)).toBeTruthy();
   });
@@ -452,17 +455,22 @@ describe('the history of an order, on a phone', () => {
         spied.orderHistory.mockResolvedValue({ lines: STORY });
       },
     });
-    await user.click(await fold());
+    await user.click(await inMenu());
 
     expect(await screen.findByText(vi.history.failed)).toBeTruthy();
-    // the head stands over the failed tab
-    expect(screen.getByRole('heading', { level: 2, name: new RegExp(sent.number) })).toBeTruthy();
+    // the order's head stands behind the failed history
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: vi.orders.orderTitle.replace('{{number}}', sent.number),
+      }),
+    ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: vi.history.open }));
 
     expect(await screen.findByText(given('Bình'))).toBeTruthy();
     expect(screen.queryByText(vi.history.failed)).toBeNull();
     // and the order's own information is still there to read
-    await user.click(screen.getByRole('tab', { name: vi.orders.tabInfo }));
+    await user.click(screen.getByRole('button', { name: vi.parts.close }));
     expect(screen.getAllByText(sent.customer.name, { exact: false }).length).toBeGreaterThan(0);
     expect(api.orderHistory).toHaveBeenCalledTimes(2);
   });

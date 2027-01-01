@@ -48,4 +48,21 @@ describe('ListTitleRow', () => {
       screen.getByRole('heading', { level: 2, name: 'Staff' }).getAttribute('style'),
     ).toContain('--title-fz: 1.625rem');
   });
+
+  it('writes its height on what holds it, for the search row under it, and takes it back as it goes', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(44);
+    const { container, unmount } = draw(<ListTitleRow title="Orders" />);
+    const holder = container.querySelector('[data-title-row]')!.parentElement!.parentElement!;
+    expect(holder.style.getPropertyValue('--credo-list-title')).toBe('44px');
+
+    unmount();
+    expect(holder.style.getPropertyValue('--credo-list-title')).toBe('');
+    height.mockRestore();
+  });
+
+  it('draws the add with its short word where one is given', () => {
+    draw(<ListTitleRow title="Staff" add={{ label: 'Add a person', short: 'Add', to: '/new' }} />);
+
+    expect(screen.getByRole('link', { name: 'Add a person' }).textContent).toBe('Add');
+  });
 });

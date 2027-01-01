@@ -4,6 +4,7 @@ import {
   CStorageError,
   closeRequestFor,
   DAY_CLOSED,
+  DEFAULT_LINE,
   driverDay,
   PHOTOS_FULL,
   reconciliationRoutes,
@@ -1605,5 +1606,82 @@ describe('A delivery’s photo is filed with its own record', () => {
 
     expect((await d.ask(d.nam, id)).statusCode).toBe(403);
     expect(await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id))).toBeNull();
+  });
+});
+
+describe('A driver who takes the goods first', () => {
+  const FIRST_LINE = { ...DEFAULT_LINE, left: { ...DEFAULT_LINE.left!, first: true as const } };
+  async function taking() {
+    const d = await deliveryTenant();
+    await putPart(d.w.t.client, d.w.t.id, 'line', FIRST_LINE);
+    const todo = await d.sentTo();
+    const id = todo.request.record.id;
+    const report = (way: 'deliver' | 'fail', version: string, photos?: string[], driver = d.tung) =>
+      driver.call.send('POST', deliveryRoutes[way](id), {
+        version,
+        photos,
+        ...(way === 'fail' ? { reason: 'Khách vắng' } : {}),
+      });
+    const take = async () => {
+      const { v } = await d.w.requestDoc(id);
+      const reply = await d.tung.call.send('POST', deliveryRoutes.status(id), {
+        version: v,
+        status: 'left',
+      });
+      expect(reply.statusCode).toBe(200);
+      return (await d.w.requestDoc(id)).v;
+    };
+    const asked = async (driver = d.tung) => {
+      const photo = newId();
+      expect((await d.ask(driver, id, { ...PHOTO_ASK, id: photo })).statusCode).toBe(200);
+      return photo;
+    };
+    const shown = async () =>
+      (await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id)))!.data as {
+        photos: { photo: string }[];
+      };
+    return { d, id, todo, report, take, asked, shown };
+  }
+
+  it.each(['deliver', 'fail'] as const)(
+    'refuses "%s" with the note as it is until the goods are taken, then takes it, pressed again too',
+    async (way) => {
+      const { d, id, todo, report, take, asked } = await taking();
+      const photos = [await asked()];
+      const early = await report(way, todo.request.v, photos);
+      expect(early.statusCode).toBe(409);
+      expect(early.json()).toMatchObject({ current: { record: { id, state: 'waiting' } } });
+      expect((await d.w.requestDoc(id)).v).toBe(todo.request.v);
+      const version = await take();
+      expect((await report(way, version, photos)).statusCode).toBe(200);
+      expect((await d.w.requestDoc(id)).record.state).toBe(
+        way === 'deliver' ? 'delivered' : 'cancelled',
+      );
+      // the answer lost, the press sent again
+      expect((await report(way, version, photos)).statusCode).toBe(200);
+    },
+  );
+
+  it('keeps the photos "could not deliver" names, one removed after a refused report no longer shown', async () => {
+    const { todo, report, take, asked, shown } = await taking();
+    const [kept, removed] = [await asked(), await asked()];
+    expect((await report('fail', todo.request.v, [kept, removed])).statusCode).toBe(409);
+    const version = await take();
+    expect((await report('fail', version, [newId()])).statusCode).toBe(400);
+    expect((await report('fail', version, [kept])).statusCode).toBe(200);
+    expect((await shown()).photos.map(({ photo }) => photo)).toEqual([kept]);
+  });
+
+  it('shows a second driver’s report none of the first one’s photos, and refuses another’s before touching them', async () => {
+    const { d, id, report, take, asked, shown } = await taking();
+    const first = await asked();
+    const version = await take();
+    expect((await report('fail', version, [], d.nam)).statusCode).toBe(403);
+    // a page of before names none
+    expect((await report('fail', version, undefined, d.nam)).statusCode).toBe(403);
+    expect((await shown()).photos.map(({ photo }) => photo)).toEqual([first]);
+    expect((await report('fail', version, [])).statusCode).toBe(200);
+    expect((await shown()).photos).toEqual([]);
+    expect((await d.w.requestDoc(id)).record.state).toBe('cancelled');
   });
 });

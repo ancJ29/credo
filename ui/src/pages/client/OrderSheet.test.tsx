@@ -70,7 +70,10 @@ describe('the orders’ quick view', () => {
 
     const panel = await screen.findByRole('dialog');
     expect(within(panel).queryByRole('table')).toBeNull();
-    const rows = within(panel).getAllByRole('listitem');
+    // the goods' rows: those beside the total's
+    const rows = [
+      ...within(panel).getByText(words.orders.total).closest('div')!.parentElement!.children,
+    ];
     expect(rows).toHaveLength(sent.lines.length + 1);
     expect(rows.at(-1)!.textContent).toContain(words.orders.total);
     for (const row of rows) expect(row.closest('p')).toBeNull();
@@ -197,10 +200,13 @@ describe('the orders’ quick view', () => {
     openApp('/orders', { as: LAN, language: 'vi', override: listing(unsent) });
     await user.click(await numberOf(unsent));
 
-    expect((await sheetOf(unsent)).getByText(words.orders.notSent)).toBeTruthy();
+    const sheet = await sheetOf(unsent);
+    // no note was ever made of it, whatever day it was confirmed on
+    expect(sheet.getByText(words.orders.noRequest)).toBeTruthy();
+    expect(sheet.queryByText(words.orders.notSent)).toBeNull();
   });
 
-  it('says the planned day of an order with no request, nothing delivered and not done, and none otherwise; a walk-in buyer’s order wears its tag', async () => {
+  it('says the planned day of an order with no request and not done, the rest’s of one delivered in parts, and none otherwise; a walk-in buyer’s order wears its tag', async () => {
     if (!unsent) throw new Error('no such order in the data set');
     const planned = { ...unsent, deliverOn: '2027-01-15' };
     const part = {
@@ -212,7 +218,7 @@ describe('the orders’ quick view', () => {
     const walkIn = { ...draft, customer: { walkIn: true as const, name: 'Anh Ba', extra: {} } };
     const cases = [
       { order: planned, said: true },
-      { order: { ...planned, delivered: [part] }, said: false },
+      { order: { ...planned, delivered: [part] }, said: true },
       { order: { ...planned, state: 'fulfilled' as const }, said: false },
       // with a carrier no day is planned any more, as on the order's page
       {
@@ -328,8 +334,8 @@ describe('the orders’ quick view', () => {
     openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
     await user.click((await screen.findAllByRole('link', { name: new RegExp(draft.number) }))[0]);
 
-    // a phone's record page draws the dock, whose back is its way out
-    expect(await screen.findByRole('button', { name: words.dock.back })).toBeTruthy();
+    // a phone's record page draws the top row, whose way back is its way out
+    expect(await screen.findByTestId('record-top')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

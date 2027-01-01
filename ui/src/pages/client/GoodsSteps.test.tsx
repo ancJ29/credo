@@ -4,7 +4,7 @@ import { demoKindOf } from '@credo/shared/demo-kinds';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { byRoot, openApp, saves } from '../../../tests/open';
 import { changeOrders, orderAt } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
@@ -12,6 +12,7 @@ import { DICTIONARIES } from '../../i18n';
 import { newId } from '../../ids';
 import { keepsOrder, orderCriteriaOf } from '../../orderFilter';
 import { orderStatusChoices } from '../../parts/orderFilters';
+import { unhurried } from '../../../tests/taps';
 
 // An order that goes by a shop's own names, given from one step alone, its rest sent back to a side step: the sportswear
 // shop's line, read as any company's.
@@ -38,6 +39,9 @@ const row = async () =>
 const press = async (name: string) => await user.click((await row()).getByRole('button', { name }));
 const offered = async (name: string) => (await row()).queryByRole('button', { name });
 
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
+
 describe('an order page under a line that gives from one step', () => {
   it('asks its question with the two answers, and offers no give until the goods are packed', async () => {
     atWidth('phone');
@@ -49,8 +53,8 @@ describe('an order page under a line that gives from one step', () => {
     expect(
       answers.slice(0, 2).map((one) => [one.textContent, one.getAttribute('data-look')]),
     ).toEqual([
-      ['Có hàng', 'filled'],
       ['Chờ hàng', 'outline'],
+      ['Có hàng', 'filled'],
     ]);
     expect(await offered(words.orders.sendAgain)).toBeNull();
     expect(await offered(words.orders.outside)).toBeNull();
@@ -82,8 +86,8 @@ describe('an order page under a line that gives from one step', () => {
     expect(
       answers.slice(0, 2).map((one) => [one.textContent, one.getAttribute('data-look')]),
     ).toEqual([
-      ['Đã kiểm đủ', 'filled'],
       ['Thiếu hàng', 'outline'],
+      ['Đã kiểm đủ', 'filled'],
     ]);
 
     await press('Thiếu hàng');
@@ -110,7 +114,11 @@ describe('an order page under a line that gives from one step', () => {
     await waitFor(() => expect(badges()).toEqual(['Sẵn sàng giao']));
     expect((await offered(words.orders.sendAgain))!.getAttribute('data-meaning')).toBe('main');
     const past = words.orders.nextTo.replace('{{status}}', 'Đã dán');
-    expect((await offered(past))!.getAttribute('data-meaning')).toBe('other');
+    // the foot holds the give and "Giao ngoài", the first two of the row; the step after them is "⋯"'s
+    expect(await offered(past)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
+    const menu = within(await screen.findByRole('dialog'));
+    expect(menu.getByRole('button', { name: past })).toBeTruthy();
   });
 
   it('says an order delivered in part reads so, with the step of the rest beside it', async () => {

@@ -126,7 +126,8 @@ const theBox = () =>
   screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.orders.message });
 const noteBox = () => screen.getByRole('textbox', { name: words.orders.note });
 const press = (name: string) => screen.getByRole('button', { name });
-const tab = async (name: string) => user.click(await screen.findByRole('tab', { name }, SLOW));
+/** The goods of a phone's one page, waited for by their title. */
+const goodsRead = () => screen.findByRole('heading', { level: 3, name: words.orders.lines }, SLOW);
 const correcting = async () =>
   user.click(await screen.findByRole('button', { name: words.orders.typeProducts }, SLOW));
 const closed = (node: Element) => node.matches(':disabled');
@@ -200,7 +201,7 @@ describe('a square says what is true of its photo', () => {
   ] as const)('says on %s what to do for a photo nobody holds', async (_name, width) => {
     atWidth(width);
     await drawn(`/orders/${ID}`, { gone: true });
-    if (width === 'phone') await tab(words.orders.lines);
+    if (width === 'phone') await goodsRead();
     expect(await screen.findByText(words.orders.photoGone, undefined, SLOW)).toBeTruthy();
     expect(screen.getByText(words.orders.photoWaiting)).toBeTruthy();
   });
@@ -338,7 +339,7 @@ describe('the small ones beside them', () => {
     await drawn(`/orders/${ID}`, { confirm, kv });
     if (confirm) await correcting();
     else {
-      await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
+      await goodsRead();
       await user.click((await menuAct(user, words.orders.correct))!);
       // the draft's form on a phone folds its sections
       await user.click(
@@ -358,7 +359,7 @@ describe('the small ones beside them', () => {
     atWidth('phone');
     const kv = memory();
     const api = await drawn(`/orders/${ID}`, { kv });
-    await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
+    await goodsRead();
     await user.click((await menuAct(user, words.orders.correct))!);
     await user.click(
       await screen.findByRole('button', { name: new RegExp(`^${words.orders.lines}`) }, SLOW),
@@ -518,7 +519,7 @@ describe('“Bỏ” lets the photos of the unsaved work go', () => {
     atWidth('phone');
     const kv = memory();
     const api = await drawn(`/orders/${ID}`, { kv });
-    await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
+    await goodsRead();
     await user.click((await menuAct(user, words.orders.correct))!);
     await user.click(
       await screen.findByRole('button', { name: new RegExp(`^${words.orders.lines}`) }, SLOW),
@@ -536,7 +537,7 @@ describe('“Bỏ” lets the photos of the unsaved work go', () => {
     atWidth('phone');
     const kv = memory();
     const api = await drawn(`/orders/${ID}`, { kv });
-    await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
+    await goodsRead();
     await user.click((await menuAct(user, words.orders.correct))!);
     await user.click(
       await screen.findByRole('button', { name: new RegExp(`^${words.orders.lines}`) }, SLOW),
@@ -549,7 +550,7 @@ describe('“Bỏ” lets the photos of the unsaved work go', () => {
     await waitFor(() => expect(save).toHaveBeenCalled(), SLOW);
     await waitFor(() => expect(press(words.orders.saveDraft)).toHaveProperty('disabled', false));
     await user.click(screen.getAllByRole('button', { name: words.person.stopEdit })[0]);
-    await screen.findByRole('tab', { name: words.orders.lines }, SLOW);
+    await goodsRead();
     expect(photoKeys(kv)).toHaveLength(1);
   });
 

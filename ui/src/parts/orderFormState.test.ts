@@ -368,3 +368,69 @@ describe('an order with no products in the form', () => {
     expect(heldBy({ ...boxes, noLines: true }, '2026-12-20').lines(null)).toBe(false);
   });
 });
+
+describe('a walk-in with a phone and no name', () => {
+  const PHONE = '0903111001';
+  const WRITTEN = 'Khách lẻ · 0903-111-001';
+  const buyer = { name: '', phone: PHONE, address: '', mapUrl: '' };
+  const saved = (name: string) =>
+    doc({
+      day: '2026-12-20',
+      customer: { walkIn: true, unnamed: true, name, extra: { phone: PHONE } },
+      lines: [],
+    });
+  const sent = (over: Partial<typeof buyer>, was: OrderDoc | null = null, word?: string) =>
+    saveOf(
+      {
+        customerId: '',
+        walkInOn: true,
+        buyer: { ...buyer, ...over },
+        lines: [],
+        note: '',
+        orderedOn: '2026-12-20',
+        deliverOn: '',
+      },
+      [],
+      {
+        doc: was,
+        madeDay: '2026-12-20',
+        copyFrom: undefined,
+        urgent: false,
+        repriced: false,
+        ...(word === undefined ? {} : { walkInWord: word }),
+      },
+    ).request.walkIn;
+
+  it('is read back as an empty name box', () => {
+    expect(buyerOf(saved(WRITTEN).record.customer)).toMatchObject({ name: '', phone: PHONE });
+  });
+
+  it('is sent by a name written from the phone, marked, only where the word for it is given', () => {
+    expect(sent({}, null, 'Khách lẻ')).toEqual({ name: WRITTEN, unnamed: true, phone: PHONE });
+    expect(sent({})).toEqual({ name: '', phone: PHONE });
+    expect(sent({ name: 'An' }, null, 'Khách lẻ')).toEqual({ name: 'An', phone: PHONE });
+  });
+
+  it('keeps the saved name while the phone stands, and writes it anew for another', () => {
+    const was = saved(WRITTEN);
+    expect(sent({}, was, 'Walk-in')?.name).toBe(WRITTEN);
+    expect(sent({ phone: '0903111002' }, was, 'Walk-in')?.name).toBe('Walk-in · 0903-111-002');
+  });
+
+  it('is told apart by the phone, so a copied note goes to no other person', () => {
+    const at = (name: string, phone: string) => ({
+      walkInOn: true,
+      customerId: '',
+      buyer: { ...buyer, name, phone },
+    });
+    const note = { text: 't', customerId: '', name: '', phone: PHONE };
+    expect(otherBuyer(note, at('', PHONE))).toBe(false);
+    expect(otherBuyer(note, at('', ''))).toBe(false);
+    expect(otherBuyer(note, at('', '0903111002'))).toBe(true);
+    expect(otherBuyer(note, at('Mai', PHONE))).toBe(false);
+    // an original with a name: its phone tells only where no name is asked
+    const named = { ...note, name: 'Lan' };
+    expect(otherBuyer(named, at('', '0903111002'))).toBe(false);
+    expect(otherBuyer(named, at('', '0903111002'), true)).toBe(true);
+  });
+});

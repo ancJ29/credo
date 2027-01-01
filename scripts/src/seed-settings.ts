@@ -95,6 +95,12 @@ const NAMED: Record<
     'as the company chose it',
     'off: the root may not set it',
   ],
+  walkInNoName: [
+    'orders',
+    'walk-in buyers with no name',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
   orderByMessage: [
     'orders',
     'orders with no products',
@@ -104,6 +110,12 @@ const NAMED: Record<
   speakMessage: [
     'orders',
     'speaking what the customer sent',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+  rowGoods: [
+    'orders',
+    'pieces and products on the orders’ list',
     'as the company chose it',
     'off: the root may not set it',
   ],

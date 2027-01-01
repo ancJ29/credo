@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { textIn } from '../listSheet';
 import { useMoney } from '../number';
+import { byLetters } from '../order';
 import type { Pickable } from './RecordPicker';
 
 /** What an order's boxes offer customers and products by: each one's line, and the words it is found by, a customer by name and phone alone. */
@@ -11,19 +12,22 @@ export function usePickables(customers: Customer[], products: Product[], prices:
   const money = useMoney();
   // Each list's lines are made once for the list, never at a key typed: a company may hold ten thousand of each.
   const pickableCustomers = useMemo(
-    () => [
-      ...customers.map((one): Pickable => {
-        const phoneText = phoneShown(textIn(one.extra['phone']));
-        return {
-          id: one.id,
-          name: one.name,
-          code: one.code,
-          line: [phoneText, one.code].filter(Boolean).join(' · '),
-          words: [one.name, phoneText],
-          phone: phoneText,
-        };
-      }),
-    ],
+    () =>
+      customers
+        .map((one): Pickable => {
+          const phoneText = phoneShown(textIn(one.extra['phone']));
+          return {
+            id: one.id,
+            name: one.name,
+            code: one.code,
+            line: [phoneText, one.code].filter(Boolean).join(' · '),
+            words: [one.name, phoneText],
+            phone: phoneText,
+          };
+        })
+
+        // A to Z, as Vietnamese orders its letters
+        .toSorted((a, b) => byLetters(a.name, b.name)),
     [customers],
   );
   const pickableProducts = useMemo(

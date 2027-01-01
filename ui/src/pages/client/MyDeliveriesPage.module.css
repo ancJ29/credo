@@ -72,3 +72,16 @@
   color: var(--credo-day-muted);
   font-size: var(--credo-fs-0_8125rem);
 }
+
+/* A card on its way: its row, then who to call and where to go, under the row and outside its link. */
+.going {
+  border-top: var(--credo-px-1) solid var(--credo-border);
+}
+
+.going > .row {
+  border-top: 0;
+}
+
+.calls {
+  padding: 0 var(--credo-px-14) var(--credo-px-12);
+}

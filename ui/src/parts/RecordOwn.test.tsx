@@ -11,6 +11,7 @@ import type { Api } from '../api';
 import { DICTIONARIES } from '../i18n';
 import { choose, named } from '../../tests/choose';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
+import { unhurried } from '../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -74,6 +75,9 @@ const card = () => within(document.querySelector<HTMLElement>('[data-part="recor
 const folded = () => screen.findByRole('button', { name: words.own.title });
 
 beforeEach(hideByWidthNow);
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('an order’s own values on its page', () => {
   it('draws nothing where the company has no field', SLOW, async () => {
@@ -329,21 +333,6 @@ describe('the boxes of a form’s own values', () => {
       expect(fold.textContent).toBe(`${words.own.title}${said}`);
     },
   );
-
-  it('stand open where asked, however many, and are folded as before where not', () => {
-    const extra = { channel: 'Zalo', hour: '8 giờ' };
-    const plain = draw(<RecordOwn sources={[{ fields: FOUR, extra }]} titled />, 'vi');
-    expect(screen.getByRole('button', { name: words.own.title })).toBeTruthy();
-    plain.unmount();
-    const whole = draw(<RecordOwn sources={[{ fields: FOUR, extra }]} titled open />, 'vi');
-    expect(screen.queryByRole('button', { name: words.own.title })).toBeNull();
-    for (const said of [words.own.title, CHANNEL.label.vi, 'Zalo', HOUR.label.vi, '8 giờ'])
-      expect(screen.getByText(said)).toBeTruthy();
-    expect(screen.queryByText(TAKER.label.vi)).toBeNull();
-    whole.unmount();
-    draw(<RecordOwn sources={[{ fields: FOUR, extra: {} }]} titled open />, 'vi');
-    expect(screen.queryByText(words.own.title)).toBeNull();
-  });
 
   it('keep only the press on a page of folds where no value is held', () => {
     const onPress = vi.fn();

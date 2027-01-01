@@ -123,6 +123,7 @@ function OrderCustomerCard({ page, customer }: { page: PageProps; customer: Orde
     <CustomerCard
       page={page}
       customer={customer}
+      joined
       acts={
         isWalkIn(customer) && !reached ? null : <CallAndMap customer={customer} callOnPhoneAlone />
       }

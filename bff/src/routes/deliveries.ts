@@ -16,6 +16,7 @@ import {
   type FlowConfig,
   FLOW_KINDS,
   statusOf,
+  reportsNow,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { entered } from '../audit';
@@ -43,6 +44,13 @@ export function mustBeDriver(request: FastifyRequest) {
   const who = whoOf(request);
   if (!who.employeeId) throw forbidden();
   return { driverId: who.employeeId, who };
+}
+
+/** A driver's report, delivered or not, on a waiting note that does not stand at the step it is reported from
+ * (`reportFrom`: the goods not taken yet) is a 409 with the note as it is. */
+function mustBeTaken(flow: FlowConfig, list: Whole<DeliveryRequest>, id: string) {
+  const found = mustFind(list, id);
+  if (found.record.state === 'waiting' && !reportsNow(flow, found.record)) throw conflict(found);
 }
 
 /** A waiting request taken to what `next` makes of it, over the version read (`saveOver`): one that no
@@ -114,6 +122,7 @@ export function registerDeliveryRoutes(
           if (closed && found.state === 'waiting') {
             throw new HttpError(400, 'Bad request', { details: DAY_CLOSED });
           }
+          mustBeTaken(flow, list, id);
           const step = settled(list, id, body.version, (found) => ({
             ...found,
             customer: filledFrom(
@@ -179,17 +188,29 @@ export function registerDeliveryRoutes(
 
   /** A waiting delivery cancelled over the version read, its order freed with it in one write: by the office
    * (who the list of the note's "cancelled" names, else `deliveries.canDelete`), or, with `own`, by its own driver who could not make it. Goods that are out
-   * leave the order `returning` (the engine's own code). */
+   * leave the order `returning` (the engine's own code). The driver's own report is held to the step it is made
+   * from, and keeps the photos it names where it names them. */
   async function cancelling(
     request: FastifyRequest,
-    body: { version: string; reason?: string },
+    body: { version: string; reason?: string; photos?: string[] },
     asked: Asked,
     flow: FlowConfig,
     own?: string,
   ) {
     const entry = entryOf(request);
     const id = filedIdOf(request, 'deliveries');
-    const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
+    const {
+      order: linked,
+      state,
+      driver,
+    } = (await findFiled(request.storage, 'deliveries', id)).record;
+    // Another driver's delivery is refused before its photo link is touched (checked again inside the act).
+    const named = own === undefined ? undefined : body.photos;
+    if (named !== undefined && driver.id !== own) throw forbidden();
+    const unasked =
+      named !== undefined &&
+      !(await keepPhotos(request.storage, id, named, state === 'waiting')) &&
+      named.length > 0;
     // The request and its order are one write: it is cancelled and the order freed, or neither.
     const act = flowAct(
       flow,
@@ -199,11 +220,18 @@ export function registerDeliveryRoutes(
       ],
       (lookup) => {
         const list = lookup(listOf('deliveries', id));
-        if (own !== undefined && mustFind(list, id).record.driver.id !== own) throw forbidden();
+        if (own !== undefined) {
+          if (mustFind(list, id).record.driver.id !== own) throw forbidden();
+          mustBeTaken(flow, list, id);
+        }
         const step = settled(list, id, body.version, (found) => ({
           ...cancelledRequest(found, body.reason),
           ...(own === undefined ? {} : { failed: true as const }),
         }));
+        // a photo named that was never asked for: nothing is reported
+        if (unasked) {
+          throw new HttpError(400, 'Bad request', { details: 'photo: no address was asked for' });
+        }
         return step.put ? [{ kind: 'request', id, button: 'cancel', next: step.put[0] }] : [];
       },
       stampOf(whoOf(request), now(), dateNow()),

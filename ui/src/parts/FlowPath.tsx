@@ -111,7 +111,6 @@ export function FlowPath({
               status={stageOf(FLOW_KINDS, config, kind, key) as Status}
               word={name}
               stepColour={colour}
-              stepIcon={icon}
             />
             {keys && (
               <Text span {...TYPE.caption} style={TOKENS.codeFace}>

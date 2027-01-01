@@ -5,6 +5,7 @@ import { staffConfig } from '@credo/shared';
 import { changeCopy, changePeople, changeSetup, openApp, person } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
@@ -31,6 +32,9 @@ const basic = () => screen.queryByRole('heading', { level: 3, name: words.person
 
 // These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
 beforeEach(hideByWidthNow);
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('a person’s folded personal section', () => {
   it('names the filled fields in its grey line and no value, and says nothing is kept where none is filled', async () => {
@@ -391,18 +395,16 @@ describe('a person’s page on a phone', () => {
     expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
   });
 
-  it('the head is one title row, the pencil alone, over the person, the way back being the dock’s; the chip only for a locked person', async () => {
+  it('the way back stays in its own row on top and "Sửa" stands at the foot; the chip only for a locked person', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
-    // no title row holds a way back: the dock's is the page's one
-    expect(document.querySelector('[data-title-row]')).toBeNull();
-    const dock = within(screen.getByTestId('record-dock'));
-    expect(dock.getByRole('button', { name: words.dock.back })).toBeTruthy();
-    expect(dock.getByRole('link', { name: words.nav.staff }).getAttribute('href')).toBe('/staff');
-    expect(dock.getByRole('link', { name: words.nav.home }).getAttribute('href')).toBe('/home');
-    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    const top = within(screen.getByTestId('record-top'));
+    expect(top.getByRole('link').textContent).toBe(words.staff.title);
+    expect(top.queryByRole('button')).toBeNull();
+    const foot = within(screen.getByTestId('page-foot'));
+    expect(foot.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(screen.queryByText(words.staff.chipActive)).toBeNull();
   });
 

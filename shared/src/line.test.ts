@@ -12,7 +12,7 @@ import {
 import { FLOW_KINDS } from './kinds';
 import { checkLine, DEFAULT_LINE, flowOfLine, type Line } from './line';
 import type { Order } from './orders';
-import { givesNow } from './orders-flow';
+import { givesNow, reportsNow } from './orders-flow';
 import { stepsPassed } from './presses';
 
 describe('a line that says nothing of how its steps are gone by', () => {
@@ -46,6 +46,28 @@ const order = (more: object = {}): FlowRecord => ({
   request: null,
   lines: [{ productId: 'p', quantity: 40 }],
   ...more,
+});
+
+describe('a driver who takes the goods first', () => {
+  const note = (status?: string) => ({ id: 'n', state: 'waiting', ...(status ? { status } : {}) });
+  const first: Line = { ...DEFAULT_LINE, left: { ...DEFAULT_LINE.left!, first: true } };
+
+  it('reports a note only once it stands at the step "the goods left"', () => {
+    const config = flowOfLine(first);
+    expect(config.kinds['request'].reportFrom).toBe('left');
+    expect(checkFlow(FLOW_KINDS, config)).toHaveProperty('flow');
+    expect(reportsNow(config, note() as never)).toBe(false);
+    expect(reportsNow(config, note('left') as never)).toBe(true);
+  });
+
+  it('holds no report back where the company did not tick it, or records no leaving', () => {
+    const { left: _left, ...without } = DEFAULT_LINE;
+    for (const line of [DEFAULT_LINE, without]) {
+      const config = flowOfLine(line);
+      expect(config.kinds['request']).not.toHaveProperty('reportFrom');
+      expect(reportsNow(config, note() as never)).toBe(true);
+    }
+  });
 });
 
 describe('a step beside the path', () => {

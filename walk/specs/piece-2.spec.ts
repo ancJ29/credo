@@ -779,9 +779,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await typed(words.person.emailNew, 'hung@minh-phat.example');
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    // A phone's record page has no app bar: the dock's list press goes to the staff list, whose bar holds the person's menu.
+    // A phone's record page has no app bar: the way back on top goes to the staff list, whose bar holds the person's menu.
     if (width < WIDTHS.tablet) {
-      await page.getByTestId('record-dock').getByRole('link', { name: words.nav.staff }).click();
+      await page.getByTestId('record-top').getByRole('link').click();
     }
     await page.getByRole('banner').getByRole('button', { name: 'root', exact: true }).click();
     await userMenuRow(page, words.user.signOut).click();
@@ -1144,10 +1144,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // 11. What the person did: back to the list, her own page, the history, and the side of her own
   // acts. The one line is the add just made; the time is masked.
-  // A phone's record page has no title-row way back: its dock's list press goes to the staff list.
+  // A phone's record page has no app bar: the way back on top goes to the staff list.
   await (
     width < WIDTHS.tablet
-      ? page.getByTestId('record-dock').getByRole('link', { name: words.nav.staff })
+      ? page.getByTestId('record-top').getByRole('link')
       : page.getByRole('main').getByRole('link', { name: words.staff.title, exact: true })
   ).click();
   await personNamed(page, 'Nguyễn Thị Lan', language);
@@ -1246,9 +1246,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await typed(words.addPerson.note, 'Mới vào làm.');
   await press(words.addPerson.submit);
   await tab(words.person.tab.signIn);
-  // A phone's record page has no header (no banner, so no user menu): its dock's list press goes to the staff list, whose header has it.
+  // A phone's record page has no header (no banner, so no user menu): the way back on top goes to the staff list, whose header has it.
   if (width < WIDTHS.tablet) {
-    await page.getByTestId('record-dock').getByRole('link', { name: words.nav.staff }).click();
+    await page.getByTestId('record-top').getByRole('link').click();
   }
   await page.getByRole('banner').getByRole('button', { name: 'Nguyễn Thị Lan' }).click();
   // The profile says the day the password was set, on the stack the run's own: the stack's reply is handed on with the
