@@ -72,6 +72,19 @@ describe('a line’s table', () => {
     expect(screen.queryByText(words.orders.pickTotal)).toBeNull();
   });
 
+  it('keeps the ready numbers under a block the hand has left', async () => {
+    measured.width = 200;
+    draw(<Held grid={gridOf(['Đen', 'Trắng'], ['S', 'M', 'L', 'XL', '2XL'])} />, 'vi');
+    await user.click(screen.getByRole('textbox', { name: 'Đen, M' }));
+    // a page that cannot scroll by what the block's numbers held: they stay, so that nothing moves under the finger
+    let top = 0;
+    const place = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    place.mockImplementation(() => ({ top: (top -= 100) }) as DOMRect);
+    await user.click(screen.getByRole('textbox', { name: 'Trắng, M' }));
+    place.mockRestore();
+    expect(screen.getAllByRole('button', { name: '10' })).toHaveLength(2);
+  });
+
   it('draws a block a colour, each box under its name, where the columns do not fit', async () => {
     draw(<Held grid={gridOf(['Đen'], ['S', 'M', 'L', 'XL', '2XL'])} />, 'vi');
     expect(screen.getByLabelText('Đen, XL')).toBeTruthy();
