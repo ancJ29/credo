@@ -8,13 +8,14 @@ import {
 } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { recordsIn } from '../../../tests/lists';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { addRow, dayPills, pickRow, pressBox } from '../../../tests/pickSheet';
 import { answerPrices } from '../../../tests/pricesAsk';
 import { orderDocsOn } from '../../../tests/orders';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { weekdayDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
@@ -133,6 +134,10 @@ describe('the first order of a new company, on a phone', () => {
 
 describe('the first order of a new owner who goes straight to it', () => {
   it('from the first screen to the delivered order, alone, with no detour: "Bỏ qua và tạo đơn hàng", the order written, given to herself with one press, opened to deliver, the photo sent', async () => {
+    unhurried();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
     atWidth('phone');
     // her company runs credo's own confirm and give press: the dialog that asks the driver is this test's subject
     const drawn = openApp('/orders', { firstSetup: 'open', language: 'vi', confirmed: true });

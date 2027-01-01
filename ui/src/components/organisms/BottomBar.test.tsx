@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { drawInFrame } from '../../../tests/frame';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { BottomBar } from './BottomBar';
 
 /** The bar's own variable that holds its presses to the page's content column. */
@@ -98,4 +99,28 @@ describe('BottomBar', () => {
     rect.mockRestore();
     vi.unstubAllGlobals();
   });
+
+  it.each([
+    // the wider first: a phone's tap holds the window for half a second
+    ['wide', 2],
+    ['phone', 1],
+  ] as const)(
+    'on a %s takes %s of two quick taps at one place, which a phone’s thumb may give two presses',
+    (width, taken) => {
+      atWidth(width);
+      const press = vi.fn();
+      draw(
+        <BottomBar>
+          <button type="button" onClick={press}>
+            Send
+          </button>
+        </BottomBar>,
+      );
+
+      fireEvent.click(screen.getByRole('button'), { detail: 1 });
+      fireEvent.click(screen.getByRole('button'), { detail: 1 });
+
+      expect(press).toHaveBeenCalledTimes(taken);
+    },
+  );
 });
