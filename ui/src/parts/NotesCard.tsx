@@ -8,7 +8,7 @@ import {
   type Reconciliation,
 } from '@credo/shared';
 import type { CSSProperties, ReactNode } from 'react';
-import { IconChevronRight, IconLock, IconSquarePlus } from '@tabler/icons-react';
+import { IconCash, IconChevronRight, IconLock } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { NoteMark } from '../components/atoms/NoteMark';
@@ -123,7 +123,7 @@ export function NotesCard({
       {closed ? (
         <IconLock size={icons.bar} aria-hidden />
       ) : (
-        <IconSquarePlus size={icons.bar} aria-hidden />
+        <IconCash size={icons.bar} aria-hidden />
       )}
       <span className={classes.closeText}>
         <span className={classes.closeName}>{t('reconcile.open')}</span>
