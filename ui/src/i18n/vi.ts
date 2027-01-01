@@ -1859,7 +1859,7 @@ export const vi: Dictionary = {
     came: 'đã giao {{came}}/{{all}}',
     code: 'Mã vận đơn: {{code}}',
     more: 'Xem thêm {{count}} sản phẩm',
-    none: 'Không có đơn nào chưa giao xong',
+    none: 'Không còn đơn nào chờ giao',
     loadFailed: 'Không tải được đơn hàng.',
     refused: 'Đường dẫn không còn dùng được',
     askAgain: 'Nhờ cửa hàng gửi lại đường dẫn.',

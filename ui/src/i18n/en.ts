@@ -1872,7 +1872,7 @@ export const en = {
     came: 'delivered {{came}}/{{all}}',
     code: 'Tracking code: {{code}}',
     more: 'Show {{count}} more products',
-    none: 'No unfinished orders',
+    none: 'No orders waiting',
     loadFailed: 'Could not load the orders.',
     refused: 'This link no longer works',
     askAgain: 'Ask the shop to send the link again.',
