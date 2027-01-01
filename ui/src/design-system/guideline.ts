@@ -5879,7 +5879,7 @@ export const GUIDELINE: {
         { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
       ],
       fixes: [
-        'One line that never runs past the page’s margin: the search takes the free width and is never drawn narrower than its least, so a row of many filters moves its filters into “More” rather than squeeze it; where even that leaves no room (a search or a filter set at 1280, with “Clear filters” after the columns), the last control wraps under the row.',
+        'One line that never runs past the page’s margin: the search takes the free width and is never drawn narrower than its least, so a row of many filters moves its filters into “More” rather than squeeze it; on a tablet a select yields its width with the search, so that the line stays one with the clear button drawn; where even that leaves no room (a search or a filter set at 1280, with “Clear filters” after the columns), the last control wraps under the row.',
         'Which filters sit in the row is the stylesheet’s, by width (the break at 1200 px): a filter is drawn once at each width, the row’s copy and the popover’s copy each shown at theirs.',
         '“More” (a sliders icon and the word) is drawn only where filters are left over; a badge on it counts the left-over filters that are set and is hidden at none; its name for a reader of the screen says the count.',
         'The popover (a `ButtonPopover`) stacks the left-over filters, each under its name, full width; a change applies at once; it closes as `ButtonPopover` does, the focus going back to “More”.',
