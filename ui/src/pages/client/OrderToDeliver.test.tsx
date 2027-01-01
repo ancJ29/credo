@@ -85,13 +85,14 @@ describe('the order’s page leads its driver to the delivery', () => {
     }
   });
 
-  it('stands under the company’s own row of moves, which the head holds at the top', async () => {
+  it('stands before the head’s “⋯”, where below a PC the urgent mark is, so that no row of moves is drawn for it alone', async () => {
     atWidth('rows');
     openApp(at(order), { as: TUNG, ownStatuses: true, language: 'vi' });
 
     const open = await screen.findByRole('link', { name: words.myDeliveries.open });
-    const moves = await screen.findByRole('group', { name: words.orders.statusMoves });
+    const more = await screen.findByRole('button', { name: words.person.moreActs });
 
-    expect(moves.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(open.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('group', { name: words.orders.statusMoves })).toBeNull();
   });
 });
