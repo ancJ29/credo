@@ -36,7 +36,7 @@ type Props = {
 };
 
 /** The personal information card of a person's page and of the add form, for whoever may see it:
- * the ID card, the licence's number, class and expiry, the two dates and the address, each only while
+ * the ID card, the licence's number, class and expiry, the birth date, the start date and the address, each only while
  * the company keeps it. */
 export function PersonalCard({
   fields,
@@ -100,8 +100,8 @@ export function PersonalCard({
       )}
       {(fields.startDate || fields.birthDate) && (
         <FieldPair>
-          {fields.startDate && dateInput('startDate')}
           {fields.birthDate && dateInput('birthDate')}
+          {fields.startDate && dateInput('startDate')}
         </FieldPair>
       )}
       {fields.address && input('address', 'fields.invalidText')}
