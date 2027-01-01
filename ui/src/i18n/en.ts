@@ -133,8 +133,8 @@ export const en = {
     defaultLanguage: 'Default language',
     prices: {
       switch: 'Manage selling prices',
-      required: 'Prices required',
-      optional: 'Prices optional',
+      on: 'On',
+      off: 'Off',
       unset: 'Not chosen',
       askTitle: 'Manage selling prices?',
       askYes: 'Yes, every product has a price',

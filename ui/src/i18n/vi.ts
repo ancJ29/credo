@@ -134,8 +134,8 @@ export const vi: Dictionary = {
     defaultLanguage: 'Ngôn ngữ mặc định',
     prices: {
       switch: 'Quản lý giá bán',
-      required: 'Bắt buộc có giá',
-      optional: 'Giá không bắt buộc',
+      on: 'Đang bật',
+      off: 'Đang tắt',
       unset: 'Chưa chọn',
       askTitle: 'Quản lý giá bán?',
       askYes: 'Có, mỗi sản phẩm có giá',
