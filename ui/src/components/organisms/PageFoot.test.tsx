@@ -285,3 +285,15 @@ describe('the second tap of a double tap', () => {
     expect(next).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('a foot pinned from a tablet’s width', () => {
+  it('holds no second tap: a pointer’s press there is no thumb’s', () => {
+    const next = vi.fn();
+    draw(<PageFoot pinned main={<button onClick={next}>Save</button>} />);
+
+    fireEvent.click(screen.getByRole('button'), { detail: 1 });
+    fireEvent.click(screen.getByRole('button'), { detail: 1 });
+
+    expect(next).toHaveBeenCalledTimes(2);
+  });
+});

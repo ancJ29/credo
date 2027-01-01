@@ -12,6 +12,7 @@ import { shownDay } from '../../day';
 import { atWidth } from '../../../tests/width';
 
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const user = userEvent.setup({ delay: null });
 
@@ -722,6 +723,8 @@ describe('a driver’s day on a phone', () => {
   });
 
   it('On a phone a request’s row opens that request', async () => {
+    // the test before pressed the foot less than half a second ago: its second tap is held off
+    unhurried();
     atWidth('phone');
     openApp(dayOf(TUNG), { as: LAN });
     const delivered = DEMO_DELIVERIES.find(

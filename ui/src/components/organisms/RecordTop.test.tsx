@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react';
+import { MantineProvider } from '@mantine/core';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -94,5 +95,19 @@ describe('a record’s top row', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More' }));
+  });
+});
+
+describe('a record’s top row outside the app’s router (the gallery)', () => {
+  it('draws the way back as a plain link to the list', () => {
+    render(
+      <MantineProvider env="test">
+        <RecordTop back={{ href: '/orders', label: 'Back to orders', words: 'Orders' }} />
+      </MantineProvider>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Back to orders' }).getAttribute('href')).toBe(
+      '/orders',
+    );
   });
 });
