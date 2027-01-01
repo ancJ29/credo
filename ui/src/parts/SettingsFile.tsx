@@ -233,7 +233,11 @@ export function problemLine(
     case 'pressStep':
       return t('settings.file.pressStep', { step: step(problem.step) });
     case 'pressGiven':
-      return t('settings.file.pressGiven', { step: step(problem.step) });
+      // the step whose list the refused one is asked by: the note's own
+      return t('settings.file.pressGiven', {
+        step: step(problem.step),
+        list: step(problem.step === 'order/left' ? 'request/left' : 'request/waiting'),
+      });
     case 'pressDepartment':
       return t('settings.file.pressDepartment', { step: step(problem.step), name: problem.name });
     case 'line':
