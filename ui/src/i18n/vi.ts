@@ -779,7 +779,7 @@ export const vi: Dictionary = {
     ownerAlways: 'Chủ cửa hàng luôn được chỉ định.',
     ownerInDepartment: 'Chủ cửa hàng đã vào phòng ban thì luôn được chỉ định.',
     arrangeTitle: 'Ai được xếp thứ tự giao',
-    arrangeHint: 'Chủ cửa hàng luôn được xếp.',
+    arrangeHint: 'Chủ cửa hàng luôn xếp được.',
     arrangeNeedsView: 'Cần thêm quyền “Xem” phiếu giao hàng.',
   },
   reasons: {

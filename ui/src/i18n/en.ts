@@ -781,7 +781,7 @@ export const en = {
     ownerAlways: 'The owner can always be named.',
     ownerInDepartment: 'An owner in a department can always be named.',
     arrangeTitle: 'Who may sort deliveries',
-    arrangeHint: 'The owner always may.',
+    arrangeHint: 'The owner can always sort.',
     arrangeNeedsView: 'Also needs the right to view delivery notes.',
   },
   reasons: {
