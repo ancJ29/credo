@@ -120,7 +120,8 @@ export function sweepSeen(kv: KeyValue, now: number) {
         const old =
           (key.startsWith(`${PREFIX}|`) && (await seenAt(kv, key, now)) === undefined) ||
           (key.startsWith(`${GONE}|`) && !(await goneHeld(kv, key, now)));
-        if (old) await kv.del(key);
+        if (!old) continue;
+        await kv.del(key);
       }
     },
     undefined,

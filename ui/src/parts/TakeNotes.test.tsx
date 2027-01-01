@@ -141,6 +141,18 @@ describe('the notes a driver takes together', () => {
     expect(api.moveDeliveryStatus).toHaveBeenCalledTimes(waiting.length);
   });
 
+  it('stop at a session that has ended, and ask to sign in', async () => {
+    const { api } = open('/my-deliveries', {
+      override: (spied) =>
+        spied.moveDeliveryStatus.mockImplementation(() => Promise.reject(new ApiError(401))),
+    });
+    await ready();
+    await takeAll();
+
+    expect(await screen.findByLabelText(words.auth.password)).toBeTruthy();
+    expect(api.moveDeliveryStatus).toHaveBeenCalledOnce();
+  });
+
   it('count a note that stands on its way already as taken', async () => {
     const { api } = open('/my-deliveries', {
       override: (spied) => {

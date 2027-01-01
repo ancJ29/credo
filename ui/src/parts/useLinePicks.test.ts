@@ -80,6 +80,13 @@ describe('a table kept on the device, over the lines the form starts from', () =
     expect(found).toEqual({ lines: [], grid: { productId: 'one', texts: {} } });
   });
 
+  it('draws no table for an emptied line of a product with nothing to choose', () => {
+    const lines = [{ productId: 'plain', quantity: 0 }];
+    const products = [product('plain', {})];
+    const found = adopted(lines, { productId: 'plain', texts: {} }, { ...source, products });
+    expect(found.lines).toBe(lines);
+  });
+
   it('takes a saved order’s own words for a line it holds', () => {
     const picks = {
       fields: [{ key: 'colour', label: { vi: 'Màu cũ', en: 'Old' } }],
