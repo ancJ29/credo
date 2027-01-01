@@ -358,6 +358,9 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
 - **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are plain words with their counts, the chosen in
   the brand's text with a line under its own width, scrolling sideways, each 44 px tall (2026-12-31). They are not drawn while a drawer filter other than the status is set; a search
   alone keeps them (2026-12-22): one way of narrowing shows at a time.
+- **A searched select finds by the words its choices show, every typed word in any order, with no accents and no case;
+  a customer's filter finds by the name and the phone, never the address or the code** (the human, 2027-01-01), in the
+  bar and in a phone's drawer (`typedOptions`, `ui/src/listSearch.ts`).
 - **From 768 every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in
   the Vietnamese order.** "Tất cả …" is a value in the text colour, never grey placeholder (`CountSelect`). A date range is
   pressed, never typed: in the calendar from 768, on the wheels on a phone. A long list in a phone's filter drawer is the

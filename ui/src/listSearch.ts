@@ -1,3 +1,4 @@
+import type { ComboboxItem, OptionsFilter } from '@mantine/core';
 import { folded, normalisePhone } from '@credo/shared';
 import { readState, textOf, writeState } from './addressState';
 import { PAGE_SIZE, type PageSize } from './design-system/tokens';
@@ -68,7 +69,13 @@ export function holdsTyped(typed: string, words: readonly string[], phone: strin
   });
 }
 
-/** The rows found, those whose name or code (`named`) holds every word typed before those found by the rest, an address or a phone; each group in the order given. */
+/** How a searched `Select` or `MultiSelect` finds its options (the theme gives it to every one): `holdsTyped` over the words the option shows and over the `phone` of a choice that carries one. No box of the app groups its options. */
+export const typedOptions: OptionsFilter = ({ options, search }) =>
+  (options as (ComboboxItem & { phone?: string })[]).filter(({ label, phone = '' }) =>
+    holdsTyped(search, [label], phone),
+  );
+
+/** The rows found, those whose name or code (`named`) holds every word typed before those found by the rest, such as a phone; each group in the order given. */
 export function namedFirst<Row>(
   typed: string,
   rows: readonly Row[],

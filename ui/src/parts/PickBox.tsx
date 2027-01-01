@@ -14,7 +14,8 @@ import { usePhone } from '../usePhone';
 import { BoxPress } from './BoxPress';
 import { PickSheet } from './PickSheet';
 
-type Choice = { value: string; label: string };
+/** `phone`: the search finds the choice by it too, and no row shows it. */
+type Choice = { value: string; label: string; phone?: string | undefined };
 
 /** A phone's box of a list: whether its sheet is open, and the box the focus goes back to as it closes. */
 export function useSheetBox() {

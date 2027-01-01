@@ -189,3 +189,12 @@ describe('the order form on a phone', () => {
     );
   });
 });
+
+describe('a searched box from 768', () => {
+  it('finds its choices with no accents and in any word order', async () => {
+    atWidth('wide');
+    draw(<PickBox label="Nơi" searchable data={[{ value: 'dn', label: 'Kho Đà Nẵng' }]} />, 'vi');
+    await user.type(screen.getByRole('combobox', { name: 'Nơi' }), 'nang kho');
+    expect(screen.getAllByRole('option').map((one) => one.textContent)).toEqual(['Kho Đà Nẵng']);
+  });
+});
