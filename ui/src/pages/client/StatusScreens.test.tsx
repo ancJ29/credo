@@ -18,18 +18,15 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi as vitest } from 'vitest';
 import { holdOrders } from '../../../tests/orders';
 import { holdRequests } from '../../../tests/deliveries';
 import { newId } from '../../ids';
 import { byRoot, openApp } from '../../../tests/open';
-import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { unhurried } from '../../../tests/taps';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
-
-// a test presses faster than a hand: a foot's or a bar's second tap is held off
-beforeEach(unhurried);
 
 const user = userEvent.setup({ delay: null });
 const vi = DICTIONARIES.vi;
@@ -62,6 +59,9 @@ const movesOf = async () =>
   within(await row())
     .getAllByRole('button')
     .map((one) => one.textContent);
+
+beforeEach(unhurried);
+afterEach(() => vitest.restoreAllMocks());
 
 describe('the company’s own words and moves on the order’s and the delivery’s pages', () => {
   it('own-statuses#8: the order reads in the company’s word and is moved by the button its map allows, and back', async () => {

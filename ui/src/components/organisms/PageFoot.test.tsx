@@ -68,12 +68,15 @@ describe('PageFoot', () => {
     expect(quiet.parentElement!.parentElement).toBe(main.parentElement!.parentElement);
   });
 
-  it('names its presses as one group where it is given a label, and one press alone too', () => {
-    onPhone();
-    draw(<PageFoot label="Moves" main={<button>Save</button>} />);
+  it.each(['phone', 'wide'] as const)(
+    'on a %s names its presses as one group where it is given a label, and one press alone too',
+    (width) => {
+      if (width === 'phone') onPhone();
+      draw(<PageFoot label="Moves" main={<button>Save</button>} />);
 
-    expect(within(screen.getByRole('group', { name: 'Moves' })).getByRole('button')).toBeTruthy();
-  });
+      expect(within(screen.getByRole('group', { name: 'Moves' })).getByRole('button')).toBeTruthy();
+    },
+  );
 
   it('draws one press alone on a phone in the same box as two, whose rules break a long name', () => {
     onPhone();

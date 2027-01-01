@@ -2,17 +2,14 @@ import type { DeliveryRequest } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { holdRequests } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
-import { atWidth } from '../../../tests/width';
 import { unhurried } from '../../../tests/taps';
+import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 import type { KeyValue } from '../../copies';
 import { memoryKeyValue, queued } from '../../heldPhotos';
-
-// a test presses faster than a hand: a foot's or a bar's second tap is held off
-beforeEach(unhurried);
 
 const TUNG = 'EMP-0005';
 const words = DICTIONARIES.vi;
@@ -62,6 +59,9 @@ const back = async () =>
 const goodsHead = () => screen.findByRole('heading', { name: words.myDeliveries.goods });
 /** The day line of a note's page, where the mark of a moved day stands. */
 const dayLine = () => screen.getByText(/^Giao hôm nay/);
+
+beforeEach(unhurried);
+afterEach(() => vi.restoreAllMocks());
 
 describe('the mark of a note changed since its driver last opened it', () => {
   it('is on the list until the note is opened, stays on the page until it is left, and is back after a newer change', async () => {

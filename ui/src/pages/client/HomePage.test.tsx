@@ -8,18 +8,15 @@ import {
 import { DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { changeRequests, holdRequests } from '../../../tests/deliveries';
 import { changeOrders, holdOrders } from '../../../tests/orders';
 import { type Api, ApiError } from '../../api';
 import { openApp, person, type Spied } from '../../../tests/open';
-import { atWidth } from '../../../tests/width';
 import { unhurried } from '../../../tests/taps';
+import { atWidth } from '../../../tests/width';
 import { DAYS_A_BATCH } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
-
-// a test presses faster than a hand: a foot's or a bar's second tap is held off
-beforeEach(unhurried);
 
 const words = DICTIONARIES.en;
 const TUNG = 'EMP-0005';
@@ -501,6 +498,10 @@ describe('the driver’s home', () => {
   });
 
   it('home-pages#12c: the last waiting note delivered while the customers are held (the next one’s card read them): the home still says all delivered, never the error page', async () => {
+    unhurried();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
     atWidth('phone');
     openApp('/home', {
       as: TUNG,

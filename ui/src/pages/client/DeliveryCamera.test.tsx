@@ -59,7 +59,6 @@ const file = () => {
   return new File([bytes], 'photo.png', { type: 'image/png' });
 };
 
-// a test presses faster than a hand: the camera's and the bar's second tap is held off
 beforeEach(unhurried);
 afterEach(() => vi.restoreAllMocks());
 

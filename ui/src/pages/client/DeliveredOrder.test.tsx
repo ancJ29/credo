@@ -2,19 +2,16 @@ import { addDays, customerIdOf, ORDER_LIST_DAYS, toCollectOf } from '@credo/shar
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { changeRequests, daysRead, deliveryAt, holdRequests } from '../../../tests/deliveries';
 import { bareRequest } from '../../../tests/noPrices';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { changeOrders, orderAt as heldOrder } from '../../../tests/orders';
-import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
+import { unhurried } from '../../../tests/taps';
 import { dayOf, minuteOf } from '../../day';
 import { DICTIONARIES } from '../../i18n';
-
-// a test presses faster than a hand: a foot's or a bar's second tap is held off
-beforeEach(unhurried);
 
 const words = DICTIONARIES.vi;
 /** A sentence whose name is its own link or bold part reads whole in the line that holds it. */
@@ -45,6 +42,9 @@ beforeEach(() => {
 afterEach(() => {
   driver.permissions = first;
 });
+
+beforeEach(unhurried);
+afterEach(() => vi.restoreAllMocks());
 
 describe('for you to deliver, first in the orders', () => {
   it('stands over the list for his own waiting deliveries of today: the customer, then the number and the money to collect; a press opens the delivery', async () => {

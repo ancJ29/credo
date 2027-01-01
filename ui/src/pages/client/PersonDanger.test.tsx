@@ -1,11 +1,15 @@
 import { employeesOf } from '../../../tests/staff';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
+import { unhurried } from '../../../tests/taps';
 import { actsOf } from '../../staffActs';
 import { DICTIONARIES } from '../../i18n';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
