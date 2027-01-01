@@ -1152,6 +1152,7 @@ export const vi: Dictionary = {
     draft: 'Đơn nháp',
     unpaid: 'Chưa ghi thu đủ',
     unpaidSum: '{{count}} đơn · {{sum}}',
+    dueCash: 'cần nộp {{amount}}',
     unpaidSumOne: '{{count}} đơn · {{sum}}',
     today: 'Lịch giao hàng hôm nay',
     open: 'Chưa chốt sổ',

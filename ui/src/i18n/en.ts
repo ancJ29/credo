@@ -1156,6 +1156,7 @@ export const en = {
     draft: 'Draft orders',
     unpaid: 'Not recorded as paid in full',
     unpaidSum: '{{count}} orders · {{sum}}',
+    dueCash: 'to hand in {{amount}}',
     unpaidSumOne: '{{count}} order · {{sum}}',
     today: 'Deliveries today',
     open: 'Not closed',
