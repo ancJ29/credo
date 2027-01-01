@@ -705,7 +705,7 @@ export function SettingsFile({
         title={t('settings.file.copyTitle')}
         fold={{ line: settingsFileName(code) }}
       >
-        <Box maw={WIDTHS.field}>
+        <Box maw={WIDTHS.field} className={classes.fileActs}>
           <ActionRow>
             <ActionButton meaning="other" onClick={download}>
               {t('settings.file.download')}

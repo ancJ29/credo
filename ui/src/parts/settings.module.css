@@ -268,3 +268,14 @@
 .rowAlone > div {
   border-top: 0;
 }
+
+/* The settings file's two buttons: below a computer's width they start under their section's title, at the left. */
+.fileActs > div {
+  justify-content: flex-start;
+}
+
+@media (--from-pc) {
+  .fileActs > div {
+    justify-content: flex-end;
+  }
+}
