@@ -69,7 +69,7 @@ export async function written(
 }
 
 /** The settings saved over the company as it stands. */
-export async function saves({ api }: Shop, settings: Partial<TenantConfig>) {
+export async function saves({ api }: Pick<Shop, 'api'>, settings: Partial<TenantConfig>) {
   const { version } = await api.getConfig();
   const reply = await api.saveConfig({ ...DEMO_CONFIG, ...settings }, version);
   expect(reply.kind).toBe('saved');

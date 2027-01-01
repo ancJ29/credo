@@ -2301,7 +2301,7 @@ export const ENTRIES: Entry[] = [
     name: 'DayPills',
     kind: 'Forms',
     description:
-      'A day on a phone as presses: the label with the chosen day in words at the end of its line, and under it the near days and “another day” as ChoicePills, the chosen one filled; a refusal under them. It holds no day: the screen says what is chosen and what a press does.',
+      'A day on a phone as presses: the label with the chosen day in words at the end of its line, and under it the near days and “another day” as ChoicePills, the chosen one filled, four of them sharing the row equally (two rows of two where the text is large); a refusal under them. It holds no day: the screen says what is chosen and what a press does.',
     props:
       "label: string · /** The chosen day in words; '' for none. */ · day: string · pills: Pill[] · /** The filled pill's key; none while no day is chosen. */ · chosen: string | null · onPress: (value: string, pill: HTMLButtonElement) => void · error?: ReactNode",
     useWhen: ['A phone’s form asks for a day that is mostly today or next to it.'],

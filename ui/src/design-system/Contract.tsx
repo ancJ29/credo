@@ -1320,18 +1320,26 @@ export const ChoicePillsStates = platesOf('ChoicePills', ({ name }) => (
 function DayPillsSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const four = name.startsWith('Four');
   const [chosen, setChosen] = useState<string | null>(
-    name.startsWith('No day') ? null : name.startsWith('Another') ? 'other' : 'tomorrow',
+    four
+      ? 'undated'
+      : name.startsWith('No day')
+        ? null
+        : name.startsWith('Another')
+          ? 'other'
+          : 'tomorrow',
   );
   return (
     <Stack w={358} maw="100%">
       <DayPills
         label={t('orders.deliverOn')}
-        day={chosen === null ? '' : weekdayDay(DAY, language)}
+        day={chosen === null || chosen === 'undated' ? '' : weekdayDay(DAY, language)}
         pills={[
           { value: 'tomorrow', label: t('fields.presetTomorrow') },
           { value: 'today', label: t('fields.presetToday') },
           { value: 'other', label: t('fields.dayOther') },
+          ...(four ? [{ value: 'undated', label: t('fields.dayNone') }] : []),
         ]}
         chosen={chosen}
         onPress={setChosen}

@@ -581,7 +581,8 @@ the words the box shows.
   ("khách lẻ") keeps the box it would hide off the screen.
 - **A new order on a phone** (2026-12-31) is two steps under a head that stays in view: "‹", "Đơn hàng mới" with "Bước 1/2" under
   it, and "Hủy" in red words at the end, which asks nothing (the list offers "Nhập lại"). The arrow and the words at the end
-  stand at the page's own edges; the step is a caption; a copied order's number is never broken. Step 1 is the customer and the days;
+  stand at the page's own edges; the step is a caption; a copied order's number is never broken. Step 1 is the customer and the days
+  (below);
   step 2, whose head also says for whom, the day under the name and "Sửa" beside them, leading back, is what the customer sent, the products, the note and
   the company's own fields. The note is a line, "Thêm ghi chú", that opens its box with the cursor in it; a note already
   there (a kept order, a copy) stands open. The foot is pinned: at step 1 "Tiếp: Nhập thông tin", and **step 2's foot is the
@@ -591,6 +592,14 @@ the words the box shows.
   no product, word or photo cannot be sent. Once saved, the order's page takes the form's place in the history: a way back
   leads where the person came from, never to the form, and a turn of the phone keeps the form and the microphone's window.
   From 768 the form is one page.
+- **Whom the order is for and when it goes** (2027-01-01, every width): "Khách hàng" stands on a line with the switch "Khách
+  lẻ" at its end, and the box under it holds the chosen name in bold, the customers A to Z after the five recent ones; under
+  the box their phone and address, a line each, or that one is missing. "Khách lẻ" on, the boxes of the buyer stand in its
+  place. Where the company takes a buyer with no name (`walkInNoName`), the phone is enough: the order is named "Khách lẻ ·"
+  and the phone, and its card says "Khách lẻ" once, with no tag beside. Where a new order starts on tomorrow
+  (`deliverTomorrow`), the delivery day has a fourth answer, "Chưa hẹn" (from 768, what the empty box says), and the four
+  pills share the row, two rows of two at a large text size. An order with no day says "Chưa hẹn". The urgent switch is "Giao
+  gấp".
 - **A copy of an order** (2026-12-31) is a new order that opens at step 1, since the days are never copied. It takes the buyer,
   the products at today's prices and the note; with no product, the customer's words, where the company takes orders by message.
   It takes no date, urgent mark, own field, photo or memo; photos left behind are said on that first visit. The copied note
@@ -984,7 +993,8 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | A place from a delivery photo (`placeFromPhoto`), off, and only beside `shopPlace` (2026-12-31) | the tick under Delivery notes, drawn once the shop's place is set; "Vị trí lấy từ ảnh giao hàng." under an address so pinned; off, no report writes a place | `ui/src/parts/OrderRulesSettings.tsx`, `ui/src/parts/PhotoPlaceLine.tsx` |
 | Order rules (`owedLate`, `repackOnCorrect`, `usualPlaces`), each off                                                                                 | late with no driver; a correction goes back to the first step; a customer's usual delivery address                                                                               | `ui/src/parts/OrderRulesSettings.tsx`                                 |
 | Memos on an order (`orderMemos`), off (2026-12-31)                                                                                                   | a tab "Nội bộ" on an order's page and a section of its quick view; the box only while ticked                                                                                                                    | `ui/src/parts/OrderMemos.tsx`                                            |
-| A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
+| A walk-in buyer with no name (`walkInNoName`), off (2027-01-01) | the name is not asked where a phone is given; the order reads "Khách lẻ · " and the phone; off, the name is asked and the server refuses one without | `ui/src/parts/OrderForm.tsx` |
+| A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow, and "Chưa hẹn" is offered for the delivery day; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
 | Orders with no products (`orderByMessage`), off (2026-12-30)                                                                                          | the box of what the customer sent, open over the products (no switch: an order with no product and a word or a photo is sent as one with none, 2026-12-31), and that content wherever the products are read; an order that holds one is read with the setting off too | `ui/src/parts/OrderMessage.tsx`                                       |
 | What the customer sent said in place of typed (`speakMessage`), off, and only where `orderByMessage` is on (2026-12-31) | the tick under Orders; on a phone a microphone at the end of the box, which opens the full screen of the driver's reason, line breaks kept and the words added to the box's own; the box still takes typing and a long-press paste; from 768, and off, no microphone | `ui/src/parts/SpokenInput.tsx`, `ui/src/parts/OrderMessageBoxes.tsx` |
 | A driver who takes the goods first (the line's `left.first`), off (2026-12-31) | the driver's ticks, press and tabs, "Gọi khách" on a card on its way, the cancelled note told, the note's foot (4.10); the tick in the step's sheet (4.6) | `shared/src/line.ts`, `ui/src/driverTabs.ts` |

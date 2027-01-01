@@ -1,6 +1,8 @@
 import {
   ADDRESS_MAX,
   can,
+  isUnnamed,
+  phoneShown,
   type Customer,
   type CustomField,
   type Language,
@@ -22,6 +24,7 @@ import {
   type FormBoxes,
   type Lines,
   heldBy,
+  unnamedName,
   keptLines,
   figured,
   hasNoProducts,
@@ -32,7 +35,7 @@ import {
 import { messageHold, OrderMessageBoxes } from './OrderMessageBoxes';
 import { useOrderMessage } from './useOrderMessage';
 import { OrderStages, type Stage, StepsHead, useStages } from './OrderStages';
-import { Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Box, Group, Input, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { IconListDetails, IconPackage, IconPlus } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -58,7 +61,8 @@ import { useConfirmsAlone } from './OrderSteps';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
-import { ICON_SIZES, PHONE_EITHER_WAY_QUERY, WIDE_QUERY } from '../design-system/tokens';
+import { ICON_SIZES, PHONE_EITHER_WAY_QUERY, TYPE, WIDE_QUERY } from '../design-system/tokens';
+import { textIn } from '../listSheet';
 import { AddRecordDialog } from './AddRecordDialog';
 import { OrderFormMore } from './OrderFormMore';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
@@ -161,7 +165,15 @@ function FormFields({
   const [buyer, setBuyer] = useState<Buyer>(start.buyer);
   const nameBox = useRef<HTMLInputElement>(null);
   const [lines, setLines] = useState<Lines>(start.lines);
-  const { note, setNote, copy: keptCopy } = useCopiedNote(start, { walkInOn, customerId, buyer });
+  /** A walk-in may be saved with a phone and no name: the company's rule, and a draft that is so already. */
+  const mayUnnamed = page.walkInNoName === true || (doc !== null && isUnnamed(doc.record.customer));
+  /** The walk-in's boxes were left: what they lack is said from then on. */
+  const [buyerLeft, setBuyerLeft] = useState(false);
+  const {
+    note,
+    setNote,
+    copy: keptCopy,
+  } = useCopiedNote(start, { walkInOn, customerId, buyer }, mayUnnamed);
   const byMessage = useOrderMessage(page, doc, start);
   /** A new order's note box on a phone, a line until it is asked for; it stays once open, emptied or not. */
   const [noteOpen, setNoteOpen] = useState(note !== '');
@@ -313,7 +325,7 @@ function FormFields({
   const locked = latest !== null && latest.record.state !== 'draft';
   const urlAlone = linkAlone(buyer.address, buyer.mapUrl, buyerOf(doc?.record.customer).mapUrl);
   const buyerReady =
-    buyer.name.trim() !== '' &&
+    (buyer.name.trim() !== '' || (mayUnnamed && buyer.phone !== '')) &&
     (buyer.phone === '' || phoneIsValid(buyer.phone)) &&
     mapUrlTyped(buyer.mapUrl) &&
     !urlAlone &&
@@ -344,23 +356,39 @@ function FormFields({
       urgent: !existing && urgent,
       repriced,
       pins: pinOn(page) !== undefined,
+      ...(mayUnnamed ? { walkInWord: t('orders.walkIn') } : {}),
     });
 
+  const chosen = customers.find((one) => one.id === customerId);
+  const chosenPhone = textIn(chosen?.extra['phone']);
+  const chosenAddress = textIn(chosen?.extra['address']);
+  /** Whom the order is for, as the head and a folded section name them. */
+  const buyerNamed =
+    buyer.name.trim() ||
+    (mayUnnamed && buyer.phone ? unnamedName(t('orders.walkIn'), buyer.phone) : '');
   const customerPart = (
-    <>
-      <SettingSwitch
-        label={t('orders.walkIn')}
-        start={phone}
-        checked={walkInOn}
-        onChange={(on) => {
-          setWalkInOn(on);
-          // a phone opens no keyboard by itself: the focus stays on the switch
-          if (on && !phone) window.setTimeout(() => nameBox.current?.focus(), 60);
-        }}
-      />
+    <Stack gap={0}>
+      <Group justify="space-between" wrap="nowrap" gap="sm">
+        {/* the box's and the boxes' own labels name them to a reader */}
+        <Input.Label labelElement="div" required={!walkInOn} aria-hidden>
+          {t('orders.customer')}
+        </Input.Label>
+        <SettingSwitch
+          label={t('orders.walkIn')}
+          start
+          checked={walkInOn}
+          onChange={(on) => {
+            setWalkInOn(on);
+            // a phone opens no keyboard by itself: the focus stays on the switch
+            if (on && !phone) window.setTimeout(() => nameBox.current?.focus(), 60);
+          }}
+        />
+      </Group>
       {!walkInOn && (
         <RecordPicker
           label={t('orders.customer')}
+          labelHidden
+          strong
           placeholder={t('orders.chooseCustomer')}
           required
           records={pickableCustomers}
@@ -378,21 +406,48 @@ function FormFields({
           }
         />
       )}
+      {!walkInOn && chosen && (
+        <Stack gap={0} mt="xs">
+          {chosenPhone === '' && chosenAddress === '' ? (
+            <Text {...TYPE.caption}>{t('contact.none')}</Text>
+          ) : (
+            <>
+              <Text {...TYPE.caption}>
+                {chosenPhone === '' ? t('contact.noPhone') : phoneShown(chosenPhone)}
+              </Text>
+              <Text {...TYPE.caption}>
+                {chosenAddress === '' ? t('contact.noAddress') : chosenAddress}
+              </Text>
+            </>
+          )}
+        </Stack>
+      )}
       {walkInOn && (
-        <>
-          <TextInput
-            ref={nameBox}
-            label={t('orders.walkInName')}
-            required
-            maxLength={NAME_MAX}
-            value={buyer.name}
-            onChange={(event) => setBuyer({ ...buyer, name: event.currentTarget.value })}
-          />
-          <PhoneInput
-            label={t('lists.columns.phone')}
-            value={buyer.phone}
-            onChange={(phoneText) => setBuyer({ ...buyer, phone: phoneText })}
-          />
+        <Stack gap="md">
+          <Box
+            display="contents"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setBuyerLeft(true);
+            }}
+          >
+            <TextInput
+              ref={nameBox}
+              label={t('orders.walkInName')}
+              required={!mayUnnamed}
+              maxLength={NAME_MAX}
+              value={buyer.name}
+              onChange={(event) => setBuyer({ ...buyer, name: event.currentTarget.value })}
+            />
+            <PhoneInput
+              label={t('lists.columns.phone')}
+              required={mayUnnamed && buyer.name.trim() === ''}
+              value={buyer.phone}
+              onChange={(phoneText) => setBuyer({ ...buyer, phone: phoneText })}
+              {...(mayUnnamed && buyerLeft && buyer.name.trim() === '' && buyer.phone === ''
+                ? { error: t('orders.walkInNeeds') }
+                : {})}
+            />
+          </Box>
           <Textarea
             label={t('lists.columns.address')}
             maxLength={ADDRESS_MAX}
@@ -421,9 +476,9 @@ function FormFields({
               onPin: (pin) => setBuyer((was) => ({ ...was, pin })),
             }}
           />
-        </>
+        </Stack>
       )}
-    </>
+    </Stack>
   );
   const linesPart = (
     <OrderFormLines
@@ -479,6 +534,7 @@ function FormFields({
       deliverReady={deliverReady}
       urgent={urgent}
       onUrgent={existing ? undefined : setUrgent}
+      mayHaveNoDay={page.deliverTomorrow}
     />
   );
   // A new order on a phone is filled in two steps (`?step=N`); a draft's form and any width from 768 are one page.
@@ -512,12 +568,7 @@ function FormFields({
         icon={<IconListDetails size={ICON_SIZES.inline} />}
         title={t('orders.details')}
         // a phone's folded draft names whom the order is for, beside its day
-        line={[
-          orderedReady ? shownDay(day, language) : '',
-          walkInOn
-            ? buyer.name.trim()
-            : pickableCustomers.find(({ id }) => id === customerId)?.name,
-        ]
+        line={[orderedReady ? shownDay(day, language) : '', walkInOn ? buyerNamed : chosen?.name]
           .filter(Boolean)
           .join(' · ')}
       >
@@ -677,9 +728,7 @@ function FormFields({
           steps={steps}
           stages={stages}
           who={{
-            name: walkInOn
-              ? buyer.name.trim()
-              : (customers.find((one) => one.id === customerId)?.name ?? ''),
+            name: walkInOn ? buyerNamed : (chosen?.name ?? ''),
             deliverOn,
             // an order typed for another day than today says so where it is saved
             orderedOn: orderedOn === madeDay ? '' : orderedOn,

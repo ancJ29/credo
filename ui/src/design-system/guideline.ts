@@ -3979,12 +3979,17 @@ export const GUIDELINE: {
         'Its line: the label, then the day in grey at the end; where the two do not fit the day goes whole to a line of its own.',
         'The pills are ChoicePills, each saying whether it is pressed; the group is named by the label.',
         'A refusal stands under the pills, as under a box.',
+        'Four pills share the row equally, two rows of two where the text is large, never three and one.',
       ],
       states: [
         { name: 'A near day, on a phone', line: 'A named day filled, said at the line’s end.' },
         { name: 'Another day, on a phone', line: 'The last pill filled.' },
         { name: 'No day, on a phone', line: 'No pill filled, nothing at the line’s end.' },
         { name: 'Refused, on a phone', line: 'A refusal under the pills.' },
+        {
+          name: 'Four days, on a phone',
+          line: 'Four pills equal in one row, “no day yet” the filled one.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },

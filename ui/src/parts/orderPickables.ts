@@ -11,19 +11,22 @@ export function usePickables(customers: Customer[], products: Product[], prices:
   const money = useMoney();
   // Each list's lines are made once for the list, never at a key typed: a company may hold ten thousand of each.
   const pickableCustomers = useMemo(
-    () => [
-      ...customers.map((one): Pickable => {
-        const phoneText = phoneShown(textIn(one.extra['phone']));
-        return {
-          id: one.id,
-          name: one.name,
-          code: one.code,
-          line: [phoneText, one.code].filter(Boolean).join(' · '),
-          words: [one.name, one.code, phoneText, textIn(one.extra['address'])],
-          phone: phoneText,
-        };
-      }),
-    ],
+    () =>
+      customers
+        .map((one): Pickable => {
+          const phoneText = phoneShown(textIn(one.extra['phone']));
+          return {
+            id: one.id,
+            name: one.name,
+            code: one.code,
+            line: [phoneText, one.code].filter(Boolean).join(' · '),
+            words: [one.name, one.code, phoneText, textIn(one.extra['address'])],
+            phone: phoneText,
+          };
+        })
+
+        // A to Z, as Vietnamese orders its letters
+        .toSorted((a, b) => a.name.localeCompare(b.name, 'vi')),
     [customers],
   );
   const pickableProducts = useMemo(

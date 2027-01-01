@@ -127,3 +127,49 @@ describe('a day picked by pills on a phone', () => {
     expect((await sheet()).queryByRole('button', { name: words.fields.dayClear })).toBeNull();
   });
 });
+
+describe('a day that may be left unsaid', () => {
+  function Undated({ onChange }: { onChange: (day: string | null) => void }) {
+    const [day, setDay] = useState<string | null>(addDays(today, 1));
+    return (
+      <DayPick
+        offer="delivery"
+        label={LABEL}
+        value={day}
+        clearable
+        undated={words.fields.dayNone}
+        onChange={(next) => {
+          onChange(next);
+          setDay(next);
+        }}
+      />
+    );
+  }
+
+  it('has a last pill, filled while there is no day, whose press takes the day away', async () => {
+    const onChange = vi.fn<(day: string | null) => void>();
+    draw(<Undated onChange={onChange} />, 'vi');
+    const pills = await dayPills(LABEL);
+    const none = pills.getByRole('button', { name: words.fields.dayNone });
+    await user.click(none);
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(pills.filled()).toBe(words.fields.dayNone);
+    await user.click(none);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('says it in the empty box from 768', () => {
+    atWidth('wide');
+    draw(
+      <DayPick
+        offer="delivery"
+        label={LABEL}
+        value={null}
+        undated={words.fields.dayNone}
+        onChange={vi.fn()}
+      />,
+      'vi',
+    );
+    expect(screen.getByRole<HTMLInputElement>('textbox').placeholder).toBe(words.fields.dayNone);
+  });
+});

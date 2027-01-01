@@ -2744,6 +2744,8 @@ const SPORTSWEAR: DemoKind = {
     orderMemos: true,
     // most orders are typed for the next day
     deliverTomorrow: true,
+    // somebody who buys once is known by their phone
+    walkInNoName: true,
     // a customer's list comes by Zalo or the phone, and is forwarded to whoever packs it
     orderByMessage: true,
     speakMessage: true,

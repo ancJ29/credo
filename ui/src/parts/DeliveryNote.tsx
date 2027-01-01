@@ -6,7 +6,6 @@ import {
   type FlowIcon,
   type Language,
   type OrderAction,
-  isWalkIn,
   type OrderCustomer,
   type OrderDoc,
   type OrderHistoryReply,
@@ -42,6 +41,7 @@ import type { CodesNow } from '../codeNow';
 import { useStatusWords } from '../flow';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { initialsOf } from './OrderHead';
+import { buyerCalled } from './OrderParts';
 
 /** The words a delivery note's state falls back on where the company gave none: its colour and its icon, as the status box draws them. */
 const BOX_OF = {
@@ -152,13 +152,14 @@ export function CustomerCard({
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
+  const called = buyerCalled(t, customer);
   return (
     <CustomerBox
-      letters={initialsOf(customer.name)}
+      letters={initialsOf(called.name)}
       name={
         <Group gap="xs">
-          <PersonName name={customer.name} to={customerPathFor(page.user, customer)} />
-          {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
+          <PersonName name={called.name} to={customerPathFor(page.user, customer)} />
+          {called.tag && <Tag>{called.tag}</Tag>}
         </Group>
       }
       lines={[address, phone === '' ? '' : phoneShown(phone)].filter((part) => part !== '')}

@@ -21,13 +21,20 @@ type Props = {
   clearable?: boolean;
   /** What is said under an empty day that must be given. */
   needed?: string;
+  /** Words for "no day" where it is an answer of its own ("Chưa hẹn"): a last pill, filled while there is no day, and
+   * what the empty box says from 768. */
+  undated?: string | undefined;
   error?: string | undefined;
 } & Pick<ComponentProps<typeof DayBox>, 'w' | 'maw' | 'leftSection'>;
 
 /** A day that is mostly today or next to it. On a phone: a press for each near day, and "Ngày khác" for the day wheels.
  * From 768 it is the typed `DayBox`. */
-export function DayPick({ offer, ...box }: Props) {
-  return usePhone() ? <PhonePick offer={offer} {...box} /> : <DayBox {...box} />;
+export function DayPick({ offer, undated, ...box }: Props) {
+  return usePhone() ? (
+    <PhonePick offer={offer} undated={undated} {...box} />
+  ) : (
+    <DayBox {...box} emptySays={undated} />
+  );
 }
 
 function PhonePick({
@@ -40,6 +47,7 @@ function PhonePick({
   clearable,
   needed,
   error,
+  undated,
 }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -59,6 +67,10 @@ function PhonePick({
     close();
   };
   const press = (key: string, pill: HTMLButtonElement) => {
+    if (key === 'undated') {
+      if (value) onChange(null);
+      return;
+    }
     const near = named.find((one) => one.key === key);
     if (!near) {
       opener.current = pill;
@@ -74,8 +86,9 @@ function PhonePick({
         pills={[
           ...named.map(({ key }) => ({ value: key, label: t(PRESET_WORDS[key]) })),
           { value: 'other', label: t('fields.dayOther') },
+          ...(undated ? [{ value: 'undated', label: undated }] : []),
         ]}
-        chosen={filled}
+        chosen={filled ?? (undated ? 'undated' : null)}
         onPress={press}
         error={error ?? (value ? undefined : needed)}
       />

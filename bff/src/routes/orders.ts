@@ -76,7 +76,7 @@ import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
 import { mustHaveArrived } from '../records/order-photos';
-import { mustTakeMessage, ordersOf } from '../records/orders';
+import { mustTakeMessage, mustTakeUnnamed, ordersOf } from '../records/orders';
 import type { TenantStorage } from '../records/records';
 import {
   change,
@@ -246,6 +246,7 @@ export function registerOrderRoutes(
       mustBeOrderable(day, body.orderedOn);
       mustBePlannable(day, body.orderedOn ?? day, body.deliverOn);
       await mustTakeMessage(storage, body);
+      await mustTakeUnnamed(storage, body);
       const madeBy = body.message?.photos ? whoOf(request).employeeId : null;
       const { customer, lines, total } = await priced(storage, body);
       // The order it is copied from is one of this company's, else a bad link; its number is kept beside its id as a memo.
@@ -313,6 +314,7 @@ export function registerOrderRoutes(
         body.deliverOn ?? held.record.deliverOn,
       );
       await mustTakeMessage(request.storage, body, held.record);
+      await mustTakeUnnamed(request.storage, body, held.record);
       const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
       const saved = await change(request, listOf('orders', id), (list) => {
         mustBeDraft(mustFind(list, id));

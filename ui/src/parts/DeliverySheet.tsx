@@ -1,6 +1,5 @@
 import type { DeliveryRequest, FlowColour, Language } from '@credo/shared';
 import { MessagePhotos } from './MessagePhotos';
-import { isWalkIn } from '@credo/shared';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -11,7 +10,7 @@ import { Tag } from '../components/atoms/Tag';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { useOpenedNote } from '../useChanged';
 import { customerFields } from './customerFields';
-import { LinesTable } from './OrderParts';
+import { LinesTable, buyerCalled } from './OrderParts';
 import { OrderMessage } from './OrderMessage';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
@@ -92,7 +91,7 @@ export function DeliverySheet({
           {unsent === request.id && <NoteMark kind="unsent" />}
           {page && isLate(request, page.today()) && <NoteMark kind="late" />}
           {isUrgent(request) && <NoteMark kind="urgent" />}
-          {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
+          {buyerCalled(t, customer).tag && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }
       line={

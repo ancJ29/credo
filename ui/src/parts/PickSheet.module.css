@@ -5,6 +5,20 @@
   overflow-wrap: anywhere;
 }
 
+/* A label read and not drawn, and a chosen value that is the head of what stands under it. */
+.labelHidden {
+  position: absolute;
+  width: var(--credo-px-1);
+  height: var(--credo-px-1);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.strong {
+  font-weight: var(--credo-weight-emphasis);
+}
+
 /* Room above for the focused box's ring, which the sheet's header would cut. */
 .search {
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);

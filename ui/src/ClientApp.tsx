@@ -24,6 +24,7 @@ import {
   settingsShownOf,
   slipOn,
   trackingOn,
+  walksInUnnamed,
   type SessionReply,
   type UserView,
 } from '@credo/shared';
@@ -581,6 +582,7 @@ function ClientAppBody({
     usualPlaces: keepsUsualPlaces(config),
     memos: keepsMemos(config),
     deliverTomorrow: deliversTomorrow(config),
+    walkInNoName: walksInUnnamed(config),
     byMessage: ordersByMessage(config),
     speaksMessage: speaksMessage(config),
     rowGoods: saysGoods(config),

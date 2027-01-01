@@ -21,12 +21,7 @@ import { quantityOf } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { useShownInHand } from '../useShownInHand';
-import {
-  type FormBoxes,
-  joined,
-  keptLines,
-  linesOf,
-} from './orderFormState';
+import { type FormBoxes, joined, keptLines, linesOf } from './orderFormState';
 import { useAddRow } from './useAddRow';
 import { usePhone } from '../usePhone';
 import { NothingPicked } from './NothingPicked';

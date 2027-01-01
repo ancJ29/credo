@@ -114,6 +114,10 @@ describe('order-correct: a confirmed order put right', () => {
     expect(
       screen.getByRole('button', { name: words.orders.addLine }).hasAttribute('disabled'),
     ).toBe(true);
+    // said once the box is left, never at the first wrong key
+    expect(added.getAttribute('aria-invalid')).not.toBe('true');
+    await user.tab();
+    expect(added.getAttribute('aria-invalid')).toBe('true');
     await user.clear(added);
     // no quantity typed counts as one
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));

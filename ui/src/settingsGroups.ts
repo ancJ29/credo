@@ -67,6 +67,7 @@ export const FIELD_WORDS = {
   usualPlaces: 'orderRules.usualPlaces',
   orderMemos: 'orderRules.orderMemos',
   deliverTomorrow: 'orderRules.deliverTomorrow',
+  walkInNoName: 'orderRules.walkInNoName',
   orderByMessage: 'orderRules.orderByMessage',
   speakMessage: 'orderRules.speakMessage',
   rowGoods: 'orderRules.rowGoods',

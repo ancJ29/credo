@@ -95,6 +95,12 @@ const NAMED: Record<
     'as the company chose it',
     'off: the root may not set it',
   ],
+  walkInNoName: [
+    'orders',
+    'walk-in buyers with no name',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
   orderByMessage: [
     'orders',
     'orders with no products',

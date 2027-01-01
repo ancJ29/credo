@@ -38,7 +38,7 @@ export function DayPills({
       error={error}
       errorProps={{ id: says }}
     >
-      <div className={classes.pills}>
+      <div className={pills.length === 4 ? `${classes.pills} ${classes.four}` : classes.pills}>
         <ChoicePills
           mode="press"
           labelledBy={id}
