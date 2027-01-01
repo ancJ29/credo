@@ -2191,6 +2191,7 @@ export const en = {
     lineOrder: 'From order {{name}}',
     deliveredAt: 'Delivered at {{time}} · {{day}}',
     markedDelivered: '{{name}} reported it delivered at {{time}} · {{day}}',
+    markedBy: 'Reported delivered by {{name}}',
     boxCancelled: 'Reason: {{reason}}',
     boxCancelledNone: 'No reason given',
     whyTitle: 'Reason',

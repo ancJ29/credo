@@ -2174,6 +2174,7 @@ export const vi: Dictionary = {
     lineOrder: 'Từ đơn {{name}}',
     deliveredAt: 'Giao lúc {{time}} · {{day}}',
     markedDelivered: '{{name}} báo đã giao lúc {{time}} · {{day}}',
+    markedBy: '{{name}} báo đã giao',
     boxCancelled: 'Lý do: {{reason}}',
     boxCancelledNone: 'Không ghi lý do',
     whyTitle: 'Lý do',
