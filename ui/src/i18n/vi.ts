@@ -1516,7 +1516,7 @@ export const vi: Dictionary = {
     signedIn: 'Đã đăng nhập.',
   },
   fields: {
-    noneChosen: 'Không có',
+    noneChosen: 'Chưa có',
     invalidNumber: 'Phải là số hợp lệ (ví dụ: 3 hoặc 3,5).',
     invalidDate: 'Ngày không hợp lệ: nhập ngày/tháng/năm, ví dụ 29/10/2026.',
     typedNotDay: 'Không nhận {{typed}}: nhập ngày/tháng/năm, ví dụ 29/10/2026.',
