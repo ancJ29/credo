@@ -160,7 +160,7 @@ function DriverDelivery({ step }: { step: Step }) {
             </OpenPress>
           )}
           {reasonsOpen && (
-            <Radio.Group aria-label={t('orders.cancelWhy')} value={reason} onChange={setReason}>
+            <Radio.Group aria-label={t('myDeliveries.failWhy')} value={reason} onChange={setReason}>
               <Stack gap="xs">
                 {deliveryReasons(t).map((one) => (
                   <ChoiceCard key={one} value={one} on={one === reason}>

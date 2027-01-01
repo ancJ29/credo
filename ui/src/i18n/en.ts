@@ -2466,6 +2466,7 @@ export const en = {
     noCollect: 'Nothing to collect',
     goods: 'Goods',
     failMain: 'Report not delivered',
+    failWhy: 'Why not delivered?',
     addPhoto: 'Take another',
     removePhoto: 'Remove photo',
     photoCount: 'Photo {{count}}/{{max}}',

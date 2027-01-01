@@ -2446,6 +2446,7 @@ export const vi: Dictionary = {
     noCollect: 'Không thu tiền',
     goods: 'Hàng giao',
     failMain: 'Báo không giao được',
+    failWhy: 'Vì sao không giao được?',
     addPhoto: 'Chụp thêm',
     removePhoto: 'Xóa ảnh',
     photoCount: 'Ảnh {{count}}/{{max}}',
