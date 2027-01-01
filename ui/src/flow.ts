@@ -15,6 +15,9 @@ import {
   statusOf,
   statusAct,
   givenAt,
+  givesNow,
+  mayGive,
+  type Order,
   statusActColour,
   statusColourOf,
   statusIcon,
@@ -116,7 +119,8 @@ export function useStateWord() {
 /** Of the moves this person may make from where the record stands, the one the path goes on to: the first to a
  * step listed after the current one in the kind's path (`flowPath`'s order, the one `movesFrom` sorts by). A way
  * back is never the next, nor a way to an exit (a cancel) or to a step beside the path; none where the record is at
- * the path's end or off it. */
+ * the path's end or off it. Nor where an order waits to be given at the one step its company gives from (`giveFrom`):
+ * every way on leads past the give. */
 export function nextMoveFor<Move extends { key: string }>(
   flow: FlowConfig,
   kind: string,
@@ -127,6 +131,9 @@ export function nextMoveFor<Move extends { key: string }>(
   const path = steps.map(({ key }) => key);
   const here = path.indexOf(statusOf(FLOW_KINDS, flow, kind, record));
   if (here < 0) return undefined;
+  const order = record as unknown as Order;
+  if (kind === 'order' && flow.kinds['order'].giveFrom && mayGive(order) && givesNow(flow, order))
+    return undefined;
   const ahead = (move: Move) => path.indexOf(move.key);
   return moves
     .filter((move) => ahead(move) > here && !steps[ahead(move)].aside)

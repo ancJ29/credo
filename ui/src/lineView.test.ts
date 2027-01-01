@@ -199,6 +199,22 @@ describe('the shop’s own steps', () => {
     }
   });
 
+  it('takes a new step before the one orders are given from, where that one ends the path', () => {
+    const given: Line = {
+      ...two,
+      steps: [...two.steps, { key: 'side', aside: true, word: both('Thiếu') }],
+      giveFrom: 'step-b',
+    };
+    const added = { key: 'step-c', word: both('Dán nhãn') };
+    expect(keys(withNewStep(given, added))).toEqual(['prepared', 'step-c', 'step-b', 'side']);
+    expect(keys(withNewStep({ ...given, giveFrom: 'prepared' }, added))).toEqual([
+      'prepared',
+      'step-b',
+      'side',
+      'step-c',
+    ]);
+  });
+
   it('holds goods from the confirm where the step they were held from is taken off', () => {
     const held: Line = { ...HARDWARE, stock: { hold: 'prepared', out: 'delivered' } };
     expect(withoutStep(held, 'prepared').stock).toEqual({ hold: 'confirmed', out: 'delivered' });

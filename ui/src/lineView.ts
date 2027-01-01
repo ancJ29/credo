@@ -310,11 +310,13 @@ export function newStepKey(taken: ReadonlySet<string>, make: () => string): stri
   return key;
 }
 
-/** The line with a step of the shop's own after its last. */
-export const withNewStep = (line: Line, step: Line['steps'][number]): Line => ({
-  ...line,
-  steps: [...line.steps, step],
-});
+/** The line with a step of the shop's own after its last; before the step orders are given from, where no step of the
+ * path follows that one, so that a new step never stands past the give. */
+export const withNewStep = (line: Line, step: Line['steps'][number]): Line => {
+  const from = line.steps.findIndex(({ key }) => key === line.giveFrom);
+  const last = from >= 0 && line.steps.slice(from + 1).every(({ aside }) => aside);
+  return { ...line, steps: line.steps.toSpliced(last ? from : line.steps.length, 0, step) };
+};
 
 /** The line with a step of its own one place up (`-1`) or down (`1`). */
 export function movedStep(line: Line, key: string, by: -1 | 1): Line {
