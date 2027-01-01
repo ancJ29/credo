@@ -140,7 +140,6 @@ export function DeliveriesPage(page: PageProps) {
   const words = useStatusWords(page);
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
   const colourOf = (request: DeliveryRequest) => words.colourOf('request', request);
-  const iconOf = (request: DeliveryRequest) => words.iconOf('request', request);
   const noteFields = useNoteFields(page);
   const quick = useDeliveryQuick(rows, codes, {
     page,
@@ -148,11 +147,10 @@ export function DeliveriesPage(page: PageProps) {
     fields: noteFields,
     word: wordOf,
     colour: colourOf,
-    icon: iconOf,
     prices: seesPrices(page.user),
     collects,
   });
-  const rowOf = useDeliveryRow(page.today(), wordOf, colourOf, iconOf);
+  const rowOf = useDeliveryRow(page.today(), wordOf, colourOf);
   // The search and the filters narrow the notes drawn; a driver's cash, count and close stay those of all their notes.
   const state = useListState(deliverySetup(page.lists, 'deliveries'));
   const { criteria } = state;
@@ -366,7 +364,6 @@ export function DeliveriesPage(page: PageProps) {
               requests={mine}
               word={wordOf}
               colour={colourOf}
-              icon={iconOf}
               today={page.today()}
               cells={withTotal(['driver', 'customer', 'address', 'order'], collects)}
               label={shownDay(one, language)}
@@ -450,7 +447,6 @@ export function DeliveriesPage(page: PageProps) {
               cells={withTotal(['customer', 'address', 'order'], driverCollects)}
               word={wordOf}
               colour={colourOf}
-              icon={iconOf}
               onQuick={quick.open}
             />
           );

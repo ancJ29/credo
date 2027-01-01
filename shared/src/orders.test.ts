@@ -23,7 +23,6 @@ import {
   NOTE_MAX,
   withoutDriverNote,
   cancelRequestSchema,
-  failDeliveryRequestSchema,
   receivedBackRequestSchema,
   orderReturnSchema,
   returnableOf,
@@ -97,6 +96,7 @@ import {
   GONE_CUSTOMER,
   notedAs,
   orderAddedAs,
+  isUnnamed,
   goneOf,
   goneProduct,
   newestOrdersFirst,
@@ -126,6 +126,7 @@ import {
   TOTAL_MAX,
   requestOrderOf,
 } from './orders';
+import { failDeliveryRequestSchema } from './photo';
 import { addQuantities, thousandthsOf } from './quantity';
 import { madeOn, newFiledId } from './ids';
 import { proofIsValid } from './photo';
@@ -656,6 +657,11 @@ describe('the lists and the routes', () => {
       reason: 'Khách vắng',
     });
     expect(failDeliveryRequestSchema.safeParse({ version: V }).success).toBe(false);
+    // the photos the report keeps: none too, each once
+    const reported = (photos: string[]) =>
+      failDeliveryRequestSchema.safeParse({ version: V, reason: 'Khách vắng', photos }).success;
+    expect(reported([])).toBe(true);
+    expect(reported([V, V])).toBe(false);
     expect(receivedBackRequestSchema.parse({ version: V })).toEqual({ version: V });
     expect(receivedBackRequestSchema.safeParse({ version: V, more: 1 }).success).toBe(false);
   });
@@ -2327,5 +2333,50 @@ describe('an order with no lines, by what the customer sent', () => {
       JSON.stringify(withoutDriverNote({ ...bare, message: { text: 'secret' } })),
     ).not.toContain('secret');
     expect(withoutDriverNote(order)).toBe(order);
+  });
+});
+
+describe('a walk-in buyer with no name', () => {
+  const walkIn = { name: 'Khách lẻ · 0903-111-001', unnamed: true as const, phone: '0903111001' };
+
+  it('is kept marked, and asked only with a phone', () => {
+    const copy = walkInCopyOf(walkIn);
+    expect(copy.unnamed).toBe(true);
+    expect(isUnnamed(copy)).toBe(true);
+    expect(isUnnamed(walkInCopyOf({ name: 'An' }))).toBe(false);
+    expect(walkInRequestSchema.safeParse(walkIn).success).toBe(true);
+    expect(walkInRequestSchema.safeParse({ name: 'Khách lẻ', unnamed: true }).success).toBe(false);
+  });
+
+  it('is the same add pressed again only with the same mark', () => {
+    const [order] = DEMO_ORDERS;
+    const stored = { ...order, customer: walkInCopyOf(walkIn) };
+    const sent = {
+      walkIn,
+      lines: order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: order.extra,
+    };
+    expect(orderAddedAs(sent, stored)).toBe(true);
+    const named = { name: walkIn.name, phone: walkIn.phone };
+    expect(orderAddedAs({ ...sent, walkIn: named }, stored)).toBe(false);
+  });
+
+  it('is the same add pressed again whatever language its name was written in, by its phone and place', () => {
+    const [order] = DEMO_ORDERS;
+    const stored = { ...order, customer: walkInCopyOf(walkIn) };
+    const sent = {
+      walkIn: { ...walkIn, name: 'Walk-in customer · 0903-111-001' },
+      lines: order.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: order.extra,
+    };
+    expect(orderAddedAs(sent, stored)).toBe(true);
+    const other = { ...sent.walkIn, phone: '0903111002' };
+    expect(orderAddedAs({ ...sent, walkIn: other }, stored)).toBe(false);
+    const placed = { ...sent.walkIn, address: '12 Lê Lợi' };
+    expect(orderAddedAs({ ...sent, walkIn: placed }, stored)).toBe(false);
+    // a name given stays compared
+    const given = { name: 'Anh Ba', phone: walkIn.phone };
+    const held = { ...order, customer: walkInCopyOf(given) };
+    expect(orderAddedAs({ ...sent, walkIn: { ...given, name: 'Chị Tư' } }, held)).toBe(false);
   });
 });

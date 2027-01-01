@@ -36,7 +36,12 @@ describe('the press that sends a customer their link', () => {
     async (width) => {
       atWidth(width);
       openApp(page, { language: 'vi', override: tracking });
-      expect((await open()).value).toContain('/track?');
+      // a phone holds it in "⋯"
+      if (width === 'phone') {
+        await user.click(await screen.findByRole('button', { name: all.person.moreActs }));
+        await user.click(await screen.findByText(words.send));
+        expect((await message()).value).toContain('/track?');
+      } else expect((await open()).value).toContain('/track?');
     },
   );
 

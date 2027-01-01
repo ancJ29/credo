@@ -9,6 +9,7 @@ import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import type { Maps } from '../../page';
+import { unhurried } from '../../../tests/taps';
 
 // no map is drawn here: the pin's window stays waiting for one, unless a test draws it
 const drawMap = vi.hoisted(() => vi.fn<Maps['draw']>());
@@ -56,6 +57,9 @@ const saveBar = () => screen.getByRole('button', { name: words.settings.save });
 /** The one card of a customer read from 768. */
 const card = () => within(document.querySelector<HTMLElement>('[data-part="record-facts"]')!);
 const heading = () => screen.findByRole('heading', { level: 2, name: one.name });
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('a customer’s addresses: the main one with its map link, and the others', () => {
   it('reads the main address and each other address with its map link, a link opening a new tab', async () => {

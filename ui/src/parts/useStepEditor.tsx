@@ -124,6 +124,7 @@ export function useStepEditor({
     colour: stepColourOf(config!, row.kind, row.key),
     ...(row.kind === 'request' ? { orderName: orderNameOf(row) } : {}),
     ...(row.key === 'waiting' || row.key === 'left' ? { records: !!doc!.line.left } : {}),
+    ...(row.key === 'left' ? { first: !!doc!.line.left?.first } : {}),
     ...(row.kind === 'order' && row.key !== 'draft' ? { ways: waysOf(row.key) } : {}),
     ...(row.key === 'delivered' ? { parted: doc!.line.parted?.word ?? NONE } : {}),
   });

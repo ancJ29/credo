@@ -1,7 +1,8 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { fireEvent, act, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { PHONE_QUERY } from '../../design-system/tokens';
+import { FootingContext } from '../../footing';
 import { clearOf, coveredBy, PageFoot } from './PageFoot';
 
 const realMatchMedia = window.matchMedia.bind(window);
@@ -58,11 +59,36 @@ describe('PageFoot', () => {
     ).toBe(4);
   });
 
-  it('reads and draws the main act first on a phone, then the quiet one', () => {
+  it('reads and draws the quiet act before the main one on a phone too, each half of one row', () => {
     onPhone();
     foot();
 
-    expect(order()).toEqual(['Save', 'Cancel']);
+    expect(order()).toEqual(['Cancel', 'Save']);
+    const [quiet, main] = screen.getAllByRole('button');
+    expect(quiet.parentElement!.parentElement).toBe(main.parentElement!.parentElement);
+  });
+
+  it.each(['phone', 'wide'] as const)(
+    'on a %s names its presses as one group where it is given a label, and one press alone too',
+    (width) => {
+      if (width === 'phone') onPhone();
+      draw(<PageFoot label="Moves" main={<button>Save</button>} />);
+
+      expect(within(screen.getByRole('group', { name: 'Moves' })).getByRole('button')).toBeTruthy();
+    },
+  );
+
+  it('draws one press alone on a phone in the same box as two, whose rules break a long name', () => {
+    onPhone();
+    // the press in its half, the halves in their box, the box in the foot
+    const box = () => screen.getByRole('button', { name: 'Save' }).parentElement!.parentElement!;
+    const { unmount } = foot();
+    expect(box().parentElement).toBe(screen.getByTestId('page-foot'));
+    unmount();
+    draw(<PageFoot main={<button>Save</button>} />);
+
+    expect(box().parentElement).toBe(screen.getByTestId('page-foot'));
+    expect(box().children).toHaveLength(1);
   });
 
   it('is the page’s last block from a tablet’s width, not pinned', () => {
@@ -192,5 +218,111 @@ describe('the box being typed in', () => {
     });
     expect(scroll).not.toHaveBeenCalled();
     scroll.mockRestore();
+  });
+});
+
+describe('a foot over the company’s bar', () => {
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])(
+    'tells the frame a foot of its own is drawn unless it is over the bar (%s)',
+    (overBar, told) => {
+      onPhone();
+      const lend = vi.fn(() => () => undefined);
+      draw(
+        <FootingContext.Provider value={lend}>
+          <PageFoot overBar={overBar} main={<button>Save</button>} />
+        </FootingContext.Provider>,
+      );
+      expect(lend).toHaveBeenCalledTimes(told);
+      expect(screen.getByTestId('page-foot').textContent).toContain('Save');
+    },
+  );
+});
+
+describe('the second tap of a double tap', () => {
+  const taps = () => {
+    const first = vi.fn();
+    const next = vi.fn();
+    draw(
+      <>
+        <button onClick={next}>In a window</button>
+        <PageFoot main={<button onClick={first}>Give</button>} />
+      </>,
+    );
+    return {
+      first,
+      next,
+      give: screen.getByRole('button', { name: 'Give' }),
+      window: screen.getByRole('button', { name: 'In a window' }),
+    };
+  };
+  /** A pointer's click at a place and a time of its own clock. */
+  const tap = (target: Element, at: number, x = 300, y = 700, detail = 1) => {
+    const event = new MouseEvent('click', { bubbles: true, clientX: x, clientY: y, detail });
+    Object.defineProperty(event, 'timeStamp', { value: at });
+    fireEvent(target, event);
+  };
+
+  it('takes nothing where the foot’s press was, within half a second of it, on the foot or off it', () => {
+    onPhone();
+    const { first, next, give, window: other } = taps();
+
+    tap(give, 1000);
+    tap(give, 1200);
+    tap(other, 1400, 310, 690);
+
+    expect(first).toHaveBeenCalledOnce();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('is taken elsewhere, later, and from a key, which has no place', () => {
+    onPhone();
+    const { next, give, window: other } = taps();
+
+    tap(give, 1000);
+    tap(other, 1100, 100, 700);
+    tap(other, 1200, 300, 700, 0);
+    tap(other, 1500);
+
+    expect(next).toHaveBeenCalledTimes(3);
+  });
+
+  it('is not held off where the foot’s press is meant again and again', () => {
+    onPhone();
+    const press = vi.fn();
+    draw(<PageFoot unheld main={<button onClick={press}>Undo</button>} />);
+
+    const undo = screen.getByRole('button');
+    tap(undo, 1000);
+    tap(undo, 1100);
+    tap(undo, 1200);
+
+    expect(press).toHaveBeenCalledTimes(3);
+  });
+
+  it('is not held after a key’s press, nor after a tap on the foot that is on no press', () => {
+    onPhone();
+    const { next, give, window: other } = taps();
+
+    tap(give, 1000, 300, 700, 0);
+    tap(other, 1100);
+    tap(screen.getByTestId('page-foot'), 2000);
+    tap(other, 2100);
+
+    expect(next).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a foot pinned from a tablet’s width', () => {
+  it('holds no second tap: a pointer’s press there is no thumb’s', () => {
+    const next = vi.fn();
+    draw(<PageFoot pinned main={<button onClick={next}>Save</button>} />);
+
+    fireEvent.click(screen.getByRole('button'), { detail: 1 });
+    fireEvent.click(screen.getByRole('button'), { detail: 1 });
+
+    expect(next).toHaveBeenCalledTimes(2);
   });
 });

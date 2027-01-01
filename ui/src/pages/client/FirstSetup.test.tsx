@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { changeCopy, changePeople, changeSetup, openApp } from '../../../tests/open';
 import { answerPrices } from '../../../tests/pricesAsk';
 import { atWidth, type Width } from '../../../tests/width';
@@ -10,6 +10,7 @@ import { ApiError } from '../../api';
 import classes from '../../design-system/theme.module.css';
 import { WIDTHS as WIDTH_TOKENS } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.vi.firstSetup;
 const user = userEvent.setup({ delay: null });
@@ -79,6 +80,9 @@ const withPeople =
       };
       return { ...data, people: [owner, ...more, gone] };
     });
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
   it('first look: the three suggested departments with no numbers, the button for departments alone and the second way, "Bỏ qua và tạo đơn hàng", framed, never "Để sau"', async () => {

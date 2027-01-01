@@ -44,6 +44,13 @@ export const givesNow = (flow: FlowConfig, order: FlowRecord | Order): boolean =
   return from === undefined || statusOf({ order: ORDER_FLOW }, flow, 'order', order) === from;
 };
 
+/** Whether a waiting note's driver may report it, delivered or not, from where it stands: any step, but for a company
+ * whose driver takes the goods first (`reportFrom`). */
+export const reportsNow = (flow: FlowConfig, note: FlowRecord | DeliveryRequest): boolean => {
+  const from = flow.kinds['request']?.reportFrom;
+  return from === undefined || statusOf({ request: REQUEST_FLOW }, flow, 'request', note) === from;
+};
+
 /** What the engine is told of an order: its stages, its buttons (the checks of a person's press stay in the
  * route), the delivery it names, and what holds whatever a company's config says: an order cancelled
  * cancels its waiting delivery. */

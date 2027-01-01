@@ -2601,9 +2601,10 @@ const SPORTSWEAR_DOCUMENTS: DemoKind['documents'] = {
 
 /** The sportswear shop's steps, for wholesale to other shops, by the shop's own names: an order is a draft, confirmed
  * ("Xác nhận") into "Chờ kiểm hàng", where the question is whether the goods are there: "Có hàng", or "Chờ hàng" beside the
- * path; then counted ("Đã kiểm đủ", or "Thiếu hàng" beside the path, counted once it is all there) and packed ("Đã đóng gói xong"), and only then given ("Giao") to a driver ("Chờ lấy
- * hàng"); "Đang giao" once the driver sets off ("Bắt đầu giao"), and done once delivered. One delivered in part reads "Giao 1
- * phần", its rest back at "Chờ hàng". A nhà xe is a place of the customer's book, not a step. */
+ * path; then counted ("Đã kiểm đủ", or "Thiếu hàng" beside the path, counted once it is all there) and packed ("Đã đóng gói
+ * xong"), and only then given ("Giao") to a driver ("Chờ lấy hàng"); "Đang giao" once the driver has taken the goods ("Đã
+ * lấy hàng"), and done once delivered. One delivered in part reads "Giao 1 phần", its rest back at "Chờ hàng". A nhà xe is
+ * a place of the customer's book, not a step. */
 const SPORTSWEAR_FLOW: DemoFlow = {
   line: {
     draft: { word: { vi: 'Nháp', en: 'Draft' } },
@@ -2670,9 +2671,11 @@ const SPORTSWEAR_FLOW: DemoFlow = {
       order: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' }, colour: 'hue-5', icon: 'clock' },
     },
     left: {
+      // the driver takes the goods first: nothing is reported before
+      first: true,
       note: {
         word: ON_ITS_WAY,
-        act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+        act: { vi: 'Đã lấy hàng', en: 'Picked up' },
         colour: 'hue-6',
         icon: 'truck-delivery',
       },
@@ -2697,7 +2700,7 @@ const SPORTSWEAR_FLOW: DemoFlow = {
     'order/counted': 'Nhân viên',
     'order/prepared': 'Nhân viên',
     'request/waiting': 'Nhân viên',
-    // the driver sets off: nobody of the office in their place, the owner aside (the note's own driver is never
+    // the driver takes the goods: nobody of the office in their place, the owner aside (the note's own driver is never
     // asked); a carrier's send asks this list too, so it is the owner's alone
     'request/left': 'Giao hàng',
     // who of the office may report a delivery in the driver's place
@@ -2717,8 +2720,8 @@ const SPORTSWEAR: DemoKind = {
     colour: CREDO_COLOUR,
     prices: false,
     failReasons: [
-      'Khách vắng',
-      'Khách hẹn ngày khác',
+      'Khách không nghe máy',
+      'Khách hẹn lại',
       'Khách không nhận',
       'Sai địa chỉ',
       ...SPORTSWEAR_DEPOT_REASONS,
@@ -2741,9 +2744,13 @@ const SPORTSWEAR: DemoKind = {
     orderMemos: true,
     // most orders are typed for the next day
     deliverTomorrow: true,
+    // somebody who buys once is known by their phone
+    walkInNoName: true,
     // a customer's list comes by Zalo or the phone, and is forwarded to whoever packs it
     orderByMessage: true,
     speakMessage: true,
+    // many orders of one customer are told apart in the list by their goods
+    rowGoods: true,
     // a driver on the road learns which note the office changed
     changedMark: true,
     // a customer nobody pinned is pinned where the first delivery is photographed

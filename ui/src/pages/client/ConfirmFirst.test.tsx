@@ -6,11 +6,12 @@ import {
 } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { changeCopy, openApp, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -29,6 +30,9 @@ const figures = async (api: Api) => {
   const { hand, held } = await api.getStock(product.id);
   return [hand / 1000, held / 1000];
 };
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('a company that confirms first, on a phone', () => {
   it('confirm-first#5: confirms a draft with one press, sets its goods aside, says no one is chosen, gives it later, and the driver’s press and delivery end it', async () => {
@@ -50,7 +54,8 @@ describe('a company that confirms first, on a phone', () => {
     expect(await screen.findByText(reached('Chờ kho'))).toBeTruthy();
     expect(Object.keys(drawn.api.confirmOrder.mock.calls[0][1])).toEqual(['version']);
     expect(screen.getAllByText('Chờ kho').length).toBeGreaterThan(0);
-    expect((await screen.findAllByText(words.orders.noRequest)).length).toBeGreaterThan(0);
+    // a phone says nothing of a delivery note not made
+    expect(screen.queryByText(words.orders.noRequest)).toBeNull();
     expect(await figures(drawn.api)).toEqual([10, quantity]);
 
     // the warehouse prepares it: the goods stay set aside

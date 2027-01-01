@@ -3,7 +3,7 @@ import { IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES } from '../../design-system/tokens';
-import { holdSecondTap } from '../../holdSecondTap';
+import { holdSecondTap } from '../holdSecondTap';
 import { useSizedIcon } from '../../iconSizes';
 import type { Camera, CameraFeed } from '../../photoTypes';
 import { ActionButton } from '../atoms/ActionButton';

@@ -98,6 +98,8 @@ export type StepChange = {
   colour?: FlowColour;
   orderWord?: Words | null;
   records?: boolean;
+  /** At "the goods left": whether the driver takes the goods before reporting. */
+  first?: boolean;
   /** How the step is gone by ("Cách đi"): beside the path, the one step orders are given from, where what is not
    * delivered goes back, and the question its presses answer (`null`: none). */
   aside?: boolean;
@@ -133,7 +135,7 @@ export function withStep(
   change: StepChange,
   wordOf: (kind: StepRow['kind'], key: string) => Words,
 ): Line {
-  const { orderWord, records, aside, giveFrom, rest, ask, parted, ...typed } = change;
+  const { orderWord, records, first, aside, giveFrom, rest, ask, parted, ...typed } = change;
   // the step "the goods left" taken off says nothing else of itself; the give's sheet has the switch too, and stays
   if (records === false && row.key === 'left') return notRecorded(line);
   const changedLine = waysChanged(
@@ -146,9 +148,18 @@ export function withStep(
     orderWord === undefined ? changedLine : ordered(changedLine, row, orderWord, wordOf);
   if (records === false) return notRecorded(named);
   // switched on over somebody who just did so, their step stays
-  return records === true && !named.left
-    ? { ...named, left: structuredClone(DEFAULT_LINE.left) }
-    : named;
+  const saved =
+    records === true && !named.left
+      ? { ...named, left: structuredClone(DEFAULT_LINE.left) }
+      : named;
+  return first === undefined ? saved : takenFirst(saved, first);
+}
+
+/** The line with whether its driver takes the goods first: said of the step "the goods left", so of no line without it. */
+function takenFirst(line: Line, first: boolean): Line {
+  // only that step's sheet says it, so the line has the step
+  const { first: _was, ...left } = line.left!;
+  return { ...line, left: first ? { ...left, first: true } : left };
 }
 
 /** The line with what a step's sheet says of how it is gone by. A step made a side step is no longer the one orders

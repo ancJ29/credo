@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { changeOrders } from '../../../tests/orders';
 import { SLOW } from '../../../tests/wait';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
@@ -97,6 +98,7 @@ const choose = async (name: string) => {
   await stage(2);
 };
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 
 const ways = [
@@ -170,11 +172,7 @@ describe('a copy’s note and what stays behind', () => {
     // back as it started: nothing of it is kept
     await waitFor(() => expect(kv.held.size).toBe(0));
     await choose(second.name);
-    await user.click(screen.getByRole('button', { name: words.orders.toPreview }));
-    const preview = within(await screen.findByRole('dialog', { name: words.orders.preview }));
-    expect(preview.queryByText(NOTE)).toBeNull();
-    expect(preview.queryByText(source.number, { exact: false })).toBeNull();
-    await user.click(preview.getByRole('button', { name: words.orders.saveDraft }));
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(api.createOrder).toHaveBeenCalledOnce());
     const sent = api.createOrder.mock.calls[0][0];
     expect(sent).toMatchObject({ copiedFrom: source.id, customerId: second.id });
@@ -209,7 +207,8 @@ describe('a copy’s note and what stays behind', () => {
     await stage(1);
     await next();
     await stage(2);
-    expect(noteBox().value).toBe('');
+    // no note to show: its line stands, and the box comes back with the first customer
+    expect(screen.queryByRole('textbox', { name: words.orders.note })).toBeNull();
     await choose(first.name);
     expect(noteBox().value).toBe(NOTE);
   });

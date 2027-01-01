@@ -1,10 +1,11 @@
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -31,6 +32,9 @@ async function refuse(title: string, boxName: string | RegExp, text: string | nu
   expect(isOpen(title)).toBe(false);
   await user.click(screen.getByRole('button', { name: words.settings.save }));
 }
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('a record edited on a phone keeps its sections folded', () => {
   it('a customer: a press opens the one to change, and no other opens', async () => {

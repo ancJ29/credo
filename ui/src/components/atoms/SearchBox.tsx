@@ -42,7 +42,7 @@ export function SearchBox({
             {...(phone
               ? {
                   icon: <IconX size={icons.inline} stroke={1.5} aria-hidden />,
-                  c: 'var(--mantine-color-placeholder)',
+                  c: 'var(--credo-text-muted)',
                 }
               : {})}
             onClick={() => {

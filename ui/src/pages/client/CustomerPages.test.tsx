@@ -11,6 +11,7 @@ import { CODE_TAKEN, phoneShown } from '@credo/shared';
 import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { inOrder } from '../../order';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -84,6 +85,9 @@ const codeBox = () =>
   });
 
 beforeEach(hideByWidthNow);
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('the customers’ list, drawn as the staff list is', () => {
   it('from 1200 is a framed table in code order: the name a link with its code under it, the phone, the address and the acts', async () => {

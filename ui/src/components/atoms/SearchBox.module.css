@@ -1,12 +1,19 @@
-/* The search box on a phone: its words and hint at 16, its edge the strong border at rest (Mantine's own focus ring stays) and its magnifier the placeholder's grey. */
+/* The search box on a phone: a grey field with no edge at rest, its words and hint at 16, its hint, magnifier and x the muted grey (4.5:1 on that ground). Drawn 40 high inside the box's own 44: the clear 2 px line each side is still the box, so it is pressed too. Focused, the brand's ring runs round the grey. */
 .phone {
-  --input-section-color: var(--mantine-color-placeholder);
+  --input-section-color: var(--credo-text-muted);
 }
 
 .phone input {
+  border: calc(2px * var(--credo-scale, 1)) solid transparent;
+  background: var(--credo-surface-sunken) padding-box;
   font-size: var(--mantine-font-size-md);
 }
 
-.phone input:not(:focus) {
-  border-color: var(--credo-border-strong);
+.phone input::placeholder {
+  color: var(--credo-text-muted);
+}
+
+.phone input:focus {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--mantine-primary-color-filled);
 }

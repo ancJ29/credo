@@ -558,9 +558,10 @@ describe('a new order', () => {
     await chooseProduct('VT-002', 3);
     await chooseProduct('VT-001', 10);
 
-    // the customer and the products come from the two lists, in code order, each with its grey line, and the row that adds last
+    // the customer and the products come from the two lists, each with its grey line, the customers A to Z,
+    // and the row that adds last
     expect(await optionsOf(userEvent, field(words.orders.customer))).toEqual([
-      ...DEMO_CUSTOMERS.map(
+      ...DEMO_CUSTOMERS.toSorted((a, b) => a.name.localeCompare(b.name, 'vi')).map(
         (one) =>
           `${one.name} ${[phoneShown(String(one.extra['phone'])), one.code].filter(Boolean).join(' · ')}`,
       ),
@@ -1632,7 +1633,8 @@ describe('cancelling and sending again', () => {
     expect(
       screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
     ).toBe(true);
-    expect(screen.getByText(words.orders.notSent)).toBeTruthy();
+    expect(screen.getByText(words.orders.noRequest)).toBeTruthy();
+    expect(screen.queryByText(words.orders.notSent)).toBeNull();
     await userEvent.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
     await choose(
       userEvent,

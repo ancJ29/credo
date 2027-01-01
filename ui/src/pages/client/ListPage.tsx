@@ -245,7 +245,14 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         title={t(`nav.${kind}`)}
         status={loaded.status}
         onRetry={loaded.reload}
-        head={onPhone ? <ListTitleRow title={t(`nav.${kind}`)} add={add} /> : undefined}
+        head={
+          onPhone ? (
+            <ListTitleRow
+              title={t(`nav.${kind}`)}
+              add={add && { ...add, short: t('common.addShort') }}
+            />
+          ) : undefined
+        }
         actions={
           <ActionRow>
             {loaded.checkedAt !== null && (

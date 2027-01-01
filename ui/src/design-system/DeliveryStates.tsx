@@ -7,6 +7,8 @@ import { AmountBox } from '../components/atoms/AmountBox';
 import { CustomerBox } from '../components/atoms/CustomerBox';
 import { HeldPhotos } from '../components/atoms/HeldPhotos';
 import { LineRows } from '../components/atoms/LineRows';
+import { PickLines } from '../components/atoms/PickLines';
+import { PicksTable } from '../components/molecules/PicksTable';
 import { ToneBox } from '../components/atoms/ToneBox';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { numberOf, useMoney } from '../number';
@@ -37,6 +39,9 @@ function BarPresses() {
       </BarPress>
       <BarPress tone="danger" stepColour="warning" icon={<IconCircleX size={ICON_SIZES.bar} />}>
         {t('myDeliveries.failMain')}
+      </BarPress>
+      <BarPress tone="outline" auto>
+        {t('myDeliveries.fail')}
       </BarPress>
     </>
   );
@@ -113,7 +118,93 @@ function Amount({ none }: { none: boolean }) {
 export const LineRowsStates: { name: string; node: ReactNode }[] = [
   { name: 'Goods with their codes and quantities', node: <Goods /> },
   { name: 'Lines with amounts and a total', node: <Lines /> },
+  { name: 'A picked line with its table', node: <Picked /> },
 ];
+
+/** A line's sizes and colours, the sample's own. */
+const PICKED = {
+  vi: { black: 'Đen', white: 'Trắng', size: 'Cỡ' },
+  en: { black: 'Black', white: 'White', size: 'Size' },
+};
+
+function usePicked(sizes: string[], totalled = sizes.length > 1) {
+  const { black, white } = PICKED[useLanguage()];
+  const row = (name: string, figures: (number | undefined)[]) => ({
+    name,
+    figures,
+    total: figures.reduce<number>((sum, figure) => sum + (figure ?? 0), 0),
+  });
+  return {
+    columns: sizes,
+    rows: [
+      row(
+        black,
+        sizes.map((_, at) => (at + 2) * 10),
+      ),
+      row(
+        white,
+        sizes.map((_, at) => (at === 0 ? 20 : undefined)),
+      ),
+    ],
+    totalled,
+  };
+}
+
+function Picked() {
+  const table = usePicked(['M', 'L', 'XL']);
+  return (
+    <LineRows
+      rows={[
+        {
+          key: 'a',
+          name: 'AT-01',
+          line: '100',
+          figure: '100',
+          picks: <PicksTable table={table} />,
+        },
+      ]}
+    />
+  );
+}
+
+/** A line's sizes and colours as texts. */
+export const PickLinesStates: { name: string; node: ReactNode }[] = [
+  { name: 'A text a colour', node: <Texts totals={false} /> },
+  { name: 'Each with its total at its end', node: <Texts totals /> },
+];
+
+function Texts({ totals }: { totals: boolean }) {
+  const { black, white } = PICKED[useLanguage()];
+  return (
+    <div>
+      <PickLines
+        texts={[`${black}: M 10, L 20`, `${white}: M 20`]}
+        totals={totals ? ['30', '20'] : undefined}
+      />
+    </div>
+  );
+}
+
+/** A picked line read as a table. */
+export const PicksTableStates: { name: string; node: ReactNode }[] = [
+  {
+    name: 'Sizes across, colours down, with totals',
+    node: <Tabled sizes={['M', 'L', 'XL', '2XL']} />,
+  },
+  { name: 'One size, so no total', node: <Tabled sizes={['FreeSize']} /> },
+  {
+    name: 'Too narrow for its columns: a text a colour',
+    node: (
+      <div style={{ width: 200, maxWidth: '100%' }}>
+        <Tabled sizes={['S', 'M', 'L', 'XL', '2XL', '3XL']} />
+      </div>
+    ),
+  },
+];
+
+function Tabled({ sizes }: { sizes: string[] }) {
+  return <PicksTable table={usePicked(sizes)} />;
+}
 
 function Goods() {
   const language = useLanguage();
@@ -186,9 +277,10 @@ function Tone({
 /** A person’s card with its acts. */
 export const CustomerBoxStates: { name: string; node: ReactNode }[] = [
   { name: 'With its acts', node: <Customer /> },
+  { name: 'The address and the phone in one run', node: <Customer joined /> },
 ];
 
-function Customer() {
+function Customer({ joined }: { joined?: boolean }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { person, phone, address } = SAMPLES[language];
@@ -196,7 +288,8 @@ function Customer() {
     <CustomerBox
       letters="VA"
       name={person}
-      lines={[address, phone]}
+      lines={joined ? [`${address} · ${phone}`] : [address, phone]}
+      whole={joined ? phone : undefined}
       acts={
         <ActionButton meaning="other" wide icon={<IconPhone size={ICON_SIZES.button} />}>
           {t('myDeliveries.call')}

@@ -49,7 +49,14 @@ export const lineSchema = z.strictObject({
   /** A driver named. No `order`: the order keeps its own step while the note waits. */
   given: bothSchema.optional(),
   /** There: the shop records that the goods left. */
-  left: z.strictObject({ note: lookSchema, order: lookSchema.optional() }).optional(),
+  left: z
+    .strictObject({
+      note: lookSchema,
+      order: lookSchema.optional(),
+      /** The driver takes the goods first: a note is reported delivered, or not, only once it stands at this step. */
+      first: z.literal(true).optional(),
+    })
+    .optional(),
   delivered: bothSchema.optional(),
   cancelled: bothSchema.optional(),
   /** Left out: orders touch no goods. Goods are held from `hold` (none: never) and leave at `out`. */
@@ -252,6 +259,7 @@ export function flowOfLine(line: Line): FlowConfig {
               ['left', 'waiting'],
             ]
           : [],
+        ...(left?.first ? { reportFrom: 'left' } : {}),
       },
     },
     rules: [

@@ -1,9 +1,10 @@
 import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
-import { afterEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { afterEach, describe, expect, it, type MockInstance, vi, beforeEach } from 'vitest';
 import { changeCopy, openApp } from '../../tests/open';
 import { atWidth, type Width } from '../../tests/width';
+import { unhurried } from '../../tests/taps';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
 
@@ -21,6 +22,9 @@ afterEach(() => {
   clock.later = undefined;
 });
 const quietButton = () => screen.getByRole('button', { name: words.reminderQuiet });
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 /** Buttons that move the address as a person's own clicks through the menu would. */
 function Go() {

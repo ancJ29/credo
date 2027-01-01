@@ -35,3 +35,8 @@
 .wrap {
   overflow-wrap: anywhere;
 }
+
+/* A number is never broken across two lines. */
+.whole {
+  white-space: nowrap;
+}

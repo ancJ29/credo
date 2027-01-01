@@ -30,6 +30,7 @@ import { BackLink } from '../../components/atoms/BackLink';
 import headClasses from '../../parts/OrderHead.module.css';
 import { RecordHead } from '../../parts/RecordHead';
 import { TrackLinkDialog } from '../../parts/TrackLinkDialog';
+import { EditFoot } from '../../parts/EditFoot';
 import { PageShell } from '../../parts/PageShell';
 import { CUSTOMER, PRODUCT, type Spec } from './recordSpecs';
 import { pinOn } from '../../pin';
@@ -152,7 +153,24 @@ function Record<D extends { v: string }, V>({
     : undefined;
   const head = spec.head(doc);
   // On a phone the head is the card: the title row (the way back, the pencil or its cancel) over the name and the code.
-  const card: RecordCard = { code: head.code, parent: t(`nav.${kind}`), edit };
+  const card: RecordCard = {
+    code: head.code,
+    parent: t(`nav.${kind}`),
+    edit,
+    // a phone's "⋯" holds the tracking link
+    more: linkable
+      ? {
+          label: t('person.moreActs'),
+          acts: [
+            {
+              label: t('track.send'),
+              icon: <IconLink size={ICON_SIZES.button} />,
+              onClick: () => setLinking(true),
+            },
+          ],
+        }
+      : undefined,
+  };
   // What the page says of the last write, and of an add pressed again.
   const said = (
     <>
@@ -293,16 +311,12 @@ function Record<D extends { v: string }, V>({
         }
         back={back}
         card={card}
+        foot={onPhone && edit && <EditFoot edit={edit} />}
         status="ready"
         onRetry={copy.reload}
       >
         {pulling}
         {said}
-        {linkable && onPhone && !editing && (
-          <ActionButton meaning="other" tall wide icon={linkIcon} onClick={() => setLinking(true)}>
-            {t('track.send')}
-          </ActionButton>
-        )}
         <RecordSections
           editing={editing}
           foldEditing={onPhone}

@@ -138,7 +138,7 @@ export const flowStatusSchema = z.strictObject({
   word: z.strictObject({ vi: wordSchema, en: wordSchema }),
   /** The colour the status is drawn in, wherever it shows; none, its stage's colour. */
   colour: z.enum(FLOW_COLOURS).optional(),
-  /** The icon the status's badge draws before its word, wherever it shows; none, no icon. */
+  /** The icon of the status's button, drawn before its words; none, no icon. */
   icon: z.enum(FLOW_ICONS).optional(),
   /** The act that brings a record here, as the button names it ("Bắt đầu giao" for "Đang giao"); none, credo's words, or "Chuyển sang" and the status's name. Bounded as the name is. */
   act: z.strictObject({ vi: wordSchema, en: wordSchema }).optional(),
@@ -162,6 +162,8 @@ const kindConfigSchema = z.strictObject({
   carrierSent: flowKeySchema.nullable().optional(),
   /** The one status a record is given, or sent outside, from; none, any. */
   giveFrom: flowKeySchema.optional(),
+  /** The one status a record is reported done or not from; none, any it waits at. */
+  reportFrom: flowKeySchema.optional(),
   /** The status what is left goes to once a part is delivered; none, where the record stood at the give. */
   rest: flowKeySchema.optional(),
   /** How a record with a part delivered reads until it is whole, under the key `parted`; none, its status. */

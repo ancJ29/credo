@@ -14,6 +14,7 @@ import { sceneParts } from '../../scene';
 import { turns } from '../../../tests/turn';
 import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
+import { unhurried } from '../../../tests/taps';
 
 await loadPages();
 
@@ -134,6 +135,8 @@ describe('the sort page over an order that stands', () => {
 
 describe('a save still on its way while another day is chosen', () => {
   it('says what it met over the day it was for, and nothing over the other', async () => {
+    // a test presses faster than a hand: a foot's second tap is held off
+    unhurried();
     atWidth('phone');
     const { api, open, another } = await arranged();
     // a second day of the one driver, so that another can be chosen
@@ -396,6 +399,24 @@ describe('an order changed and not saved', () => {
     await userEvent.click(await screen.findByText(words.stops.unsavedList, {}, SLOW));
     await downs();
     expect(drawnIds()).toEqual(turned(ids));
+  });
+
+  it('takes back a step at every tap of "Hoàn tác" on a phone, however quick', async () => {
+    atWidth('phone');
+    const { ids, open } = await arranged();
+    open();
+    // two steps: the first stop down, and down again
+    await userEvent.click((await downs())[0]);
+    await userEvent.click((await downs())[0]);
+    // both taps at one moment of their own clock
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockReturnValue(100_000);
+    const undo = screen.getByRole('button', { name: words.stops.undo });
+
+    await userEvent.click(undo);
+    expect(drawnIds()).toEqual(turned(ids));
+    await userEvent.click(undo);
+
+    expect(drawnIds()).toEqual(ids);
   });
 
   it('is dropped by a move back, which "Hoàn tác" brings again', async () => {

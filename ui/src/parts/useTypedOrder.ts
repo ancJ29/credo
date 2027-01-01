@@ -1,5 +1,6 @@
 import {
   type Customer,
+  type Language,
   type CustomField,
   orderDayOf,
   type OrderDoc,
@@ -32,6 +33,7 @@ import {
   noteOf,
   walkInOf,
 } from './orderFormState';
+import { adopted, takesPicks } from './useLinePicks';
 import { restoredAddRow, restoredEdit, typedBoxesOf } from './keptEdit';
 import { boxesEmpty, typedOf } from './orderBoxes';
 
@@ -303,7 +305,9 @@ export function useFormStart({
               : {
                   ...line,
                   quantity:
-                    linesOf(doc).find((one) => one.productId === line.productId)?.quantity ?? 1,
+                    linesOf(doc).find((one) => one.productId === line.productId)?.quantity ??
+                    // a card with nothing chosen holds none; a box left empty counts as one
+                    (takesPicks(line.productId, products, productFields) ? 0 : 1),
                 },
           ),
           own: found!.boxes.own,
@@ -313,14 +317,21 @@ export function useFormStart({
     const customerId = source?.customerId ?? '';
     const walkInOn = boxes ? boxes.walkInOn : copy ? copy.walkIn !== undefined : false;
     const held = source?.lines.filter((line) => sold(line.productId)) ?? linesOf(doc);
-    const lines = judged ? keptLines(held, productFields, doc) : held;
-    const grid =
+    const stored = judged ? keptLines(held, productFields, doc) : held;
+    const open =
       found?.grid && sold(found.grid.productId)
         ? {
             productId: found.grid.productId,
             texts: rewritten(found.grid.texts, found.language, i18n.language),
           }
         : undefined;
+    const table = {
+      products,
+      fields: productFields,
+      drawn: doc,
+      language: i18n.language as Language,
+    };
+    const { lines, grid } = judged ? adopted(stored, open, table) : { lines: stored, grid: open };
     const addRow = found && restoredAddRow(found.addRow, lines, grid);
     const typed = quantityOf(addRow?.quantityText ?? '', found?.language ?? i18n.language);
     return {

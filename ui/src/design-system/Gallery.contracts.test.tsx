@@ -297,6 +297,7 @@ describe('Gallery', () => {
       'StockChoices',
       'RecordOwn',
       'OrderMessage',
+      'PickTable',
       'ProductStock',
       'MadeDays',
       'The list page',
@@ -1960,11 +1961,11 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(await page.findByRole('button', { name: words.lists.products.delete })).toBeDefined();
   });
 
-  it('draws a draft read: Confirm on the page, the correction in “⋯”, the tabs and the take-away', async () => {
+  it('draws a draft read: Confirm on the page, the correction in “⋯”, the goods in view and the take-away', async () => {
     const onPhone = stateOf('A draft on a phone');
     expect(onPhone.getByText(words.orders.state.draft)).toBeDefined();
     expect(onPhone.getByRole('button', { name: words.orders.confirm })).toBeDefined();
-    expect(onPhone.getByRole('tab', { name: words.orders.lines })).toBeDefined();
+    expect(onPhone.getByRole('heading', { level: 3, name: words.orders.lines })).toBeDefined();
     expect(onPhone.getByRole('button', { name: words.orders.cancelOrder })).toBeDefined();
     fireEvent.click(onPhone.getByRole('button', { name: words.person.moreActs }));
     await waitFor(() =>
@@ -2018,6 +2019,9 @@ describe('the draft on a phone and the goods being edited', () => {
     // in a narrow panel the goods are the ruled list at the PC's width, no table
     const narrow = framed('In a narrow panel');
     expect(narrow.queryByRole('table')).toBeNull();
-    expect(narrow.getAllByRole('listitem')).toHaveLength(SAMPLES.vi.lines.length + 1);
+    // a row a line and the total's
+    expect(
+      narrow.getByText(DICTIONARIES.vi.orders.total).closest('div')!.parentElement!.children,
+    ).toHaveLength(SAMPLES.vi.lines.length + 1);
   });
 });

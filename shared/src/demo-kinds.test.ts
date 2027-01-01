@@ -560,8 +560,8 @@ describe('the kinds of company a seed fills', () => {
         colour: CREDO_COLOUR,
         prices: false,
         failReasons: [
-          'Khách vắng',
-          'Khách hẹn ngày khác',
+          'Khách không nghe máy',
+          'Khách hẹn lại',
           'Khách không nhận',
           'Sai địa chỉ',
           'Trễ giờ nhà xe',
@@ -586,8 +586,10 @@ describe('the kinds of company a seed fills', () => {
         usualPlaces: true,
         orderMemos: true,
         deliverTomorrow: true,
+        walkInNoName: true,
         orderByMessage: true,
         speakMessage: true,
+        rowGoods: true,
         changedMark: true,
         placeFromPhoto: true,
         deliverySlip: { on: true, phone: '0907500001' },
@@ -599,8 +601,10 @@ describe('the kinds of company a seed fills', () => {
         'usualPlaces',
         'orderMemos',
         'deliverTomorrow',
+        'walkInNoName',
         'orderByMessage',
         'speakMessage',
+        'rowGoods',
         'changedMark',
         'placeFromPhoto',
       ] as const) {
@@ -662,9 +666,11 @@ describe('the kinds of company a seed fills', () => {
       ]);
       expect([left?.note.word.vi, left?.note.act?.vi, left?.order?.word.vi]).toEqual([
         'Đang giao',
-        'Bắt đầu giao',
+        'Đã lấy hàng',
         'Đang giao',
       ]);
+      // its driver takes the goods first, then reports
+      expect(left?.first).toBe(true);
       expect([
         delivered?.order?.word.vi,
         delivered?.note?.word.vi,
@@ -714,7 +720,7 @@ describe('the kinds of company a seed fills', () => {
       expect(new Set(steps).size).toBe(steps.length);
     });
 
-    it('leaves "Bắt đầu giao" to the driver: the office is not offered it, nor a carrier’s send, the owner is, and the counter stays the staff’s', () => {
+    it('leaves "Đã lấy hàng" to the driver: the office is not offered it, nor a carrier’s send, the owner is, and the counter stays the staff’s', () => {
       const departments = sportswear.staff.departments.map((unit, at) => ({
         ...unit,
         id: demoId(at + 1),

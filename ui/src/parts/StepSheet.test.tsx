@@ -119,6 +119,21 @@ describe('the sheet of an order’s step: how it goes', () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ ask: null });
   });
 
+  it('asks whether the goods are taken first while their leaving is recorded, and says only what changed', async () => {
+    const onSave = vi.fn();
+    const draft: StepDraft = { ...DRAFT, records: true, first: false };
+    draw(<StepSheet draft={draft} languages={['vi']} onSave={onSave} onClose={vi.fn()} />, 'vi');
+    const recorded = () => screen.getByRole('switch', { name: words.flow.sheet.records });
+
+    await user.click(recorded());
+    expect(screen.queryByRole('checkbox', { name: words.flow.sheet.first })).toBeNull();
+    await user.click(recorded());
+    await user.click(tick(words.flow.sheet.first));
+    await save();
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ first: true });
+  });
+
   it('takes the name of an order delivered in part off a box left empty', async () => {
     const onSave = vi.fn();
     const draft: StepDraft = { ...DRAFT, parted: { vi: 'Một phần', en: 'Một phần' } };

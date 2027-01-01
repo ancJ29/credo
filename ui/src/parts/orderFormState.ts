@@ -6,8 +6,11 @@ import {
   ORDER_BEHIND_DAYS,
   SEND_AHEAD_DAYS,
   amountOf,
+  isUnnamed,
   isWalkIn,
   normalisePhone,
+  phoneIsValid,
+  phoneShown,
   orderDayOf,
   QUANTITY_MAX,
   sameValue,
@@ -24,7 +27,7 @@ import {
 } from '@credo/shared';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
-import { quantityOf, type TypedQuantity } from '../number';
+import { numberOf, quantityOf, type TypedQuantity } from '../number';
 import type { Moved } from '../orderFollow';
 import { pinOf, savedPoint } from '../pin';
 import type { CarriedNote } from '../typedOrders';
@@ -47,12 +50,16 @@ export type Buyer = {
 };
 const NO_BUYER: Buyer = { name: '', phone: '', address: '', mapUrl: '' };
 
-/** The buyer an order's customer copy holds, as the boxes hold them; none for a customer's copy. */
+/** The name written for a walk-in buyer who gave none: "Khách lẻ · 0903-111-001". */
+export const unnamedName = (word: string, phone: string) => `${word} · ${phoneShown(phone)}`;
+
+/** The buyer an order's customer copy holds, as the boxes hold them, the name box empty where none was given; none
+ * for a customer's copy. */
 export const buyerOf = (customer: OrderCustomer | undefined): Buyer => {
   if (!customer || !isWalkIn(customer)) return NO_BUYER;
   const pin = pinOf(customer.extra);
   return {
-    name: customer.name,
+    name: customer.unnamed ? '' : customer.name,
     phone: normalisePhone(textIn(customer.extra['phone'])),
     address: textIn(customer.extra['address']),
     mapUrl: textIn(customer.extra['mapUrl']),
@@ -123,15 +130,34 @@ export function copyStart({ record }: OrderDoc): CopyStart {
   };
 }
 
-/** Another buyer than a copied note's is chosen; with nobody chosen, none is. */
+/** Another buyer than a copied note's is chosen; with nobody chosen, none is. A buyer with no name is told by the
+ * phone, against an original with none, or where the company takes such a buyer (`mayUnnamed`). */
 export function otherBuyer(
   note: CarriedNote,
   { walkInOn, customerId, buyer }: Pick<FormBoxes, 'walkInOn' | 'customerId' | 'buyer'>,
+  mayUnnamed = false,
 ) {
   if (!walkInOn) return customerId !== '' && customerId !== note.customerId;
   const name = buyer.name.trim();
+  if (name === '') {
+    const told = note.name === '' || mayUnnamed;
+    return told && phoneIsValid(buyer.phone) && buyer.phone !== note.phone;
+  }
   // the same walk-in by the name, or by a phone whose name was put right
-  return name !== '' && name !== note.name && !(note.phone && buyer.phone === note.phone);
+  return name !== note.name && !(note.phone && buyer.phone === note.phone);
+}
+
+/** A card with nothing chosen holds the quantity 0: no line yet, which no save sends. */
+export const figured = (lines: Lines) => lines.filter((line) => line.quantity !== 0);
+
+/** What an order's lines hold, a unit at a time, in the order they first name them: "170 cái, 20 đôi"; '' for none. */
+export function unitSums(lines: Lines, products: readonly Product[], language: Language): string {
+  const sums = new Map<string, number>();
+  for (const { productId, quantity } of figured(lines)) {
+    const unit = products.find((one) => one.id === productId)?.unit;
+    if (unit !== undefined) sums.set(unit, addQuantities(sums.get(unit) ?? 0, quantity));
+  }
+  return [...sums].map(([unit, sum]) => `${numberOf(sum, language)} ${unit}`).join(', ');
 }
 
 /** A product added twice is one line: its quantity grows, up to the most a line holds. Given `cells` (the grid's),
@@ -226,7 +252,7 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
   const lines = (order: OrderDoc | null) =>
     boxes.noLines
       ? order !== null && order.record.lines.length === 0
-      : sameValue(boxes.lines, linesOf(order));
+      : sameValue(figured(boxes.lines), linesOf(order));
   const photos = (order: OrderDoc | null) =>
     sameValue(boxes.photos ?? [], messageOf(order).photos ?? []);
   const message = (order: OrderDoc | null) =>
@@ -339,17 +365,30 @@ export function saveOf(
     repriced: boolean;
     /** Whether the company pins (`pinOn`): the buyer's pin then stands whatever the address says. */
     pins?: boolean;
+    /** "Khách lẻ": given, a walk-in with a phone and no name is sent as unnamed, by a name written from the phone. */
+    walkInWord?: string;
   },
 ): { request: SaveOrderRequest & { copiedFrom?: string; urgent?: true }; changed: string[] } {
   const { doc, madeDay } = context;
+  const lines = figured(sent);
   const { buyer, walkInOn, note, orderedOn, deliverOn } = boxes;
   const held = heldBy(boxes, madeDay);
+  const named = buyer.name.trim();
+  const word = context.walkInWord;
+  const unnamed = named === '' && buyer.phone !== '' && word !== undefined;
+  const was = doc?.record.customer;
+  // the saved name stands while its phone does, whatever language the page is read in now
+  const written =
+    unnamed && was && isUnnamed(was) && buyerOf(was).phone === buyer.phone
+      ? was.name
+      : unnamedName(word ?? '', buyer.phone);
   return {
     request: {
       ...(walkInOn
         ? {
             walkIn: {
-              name: buyer.name.trim(),
+              name: unnamed ? written : named,
+              ...(unnamed ? { unnamed: true as const } : {}),
               ...(buyer.phone ? { phone: buyer.phone } : {}),
               ...(buyer.address.trim() ? { address: buyer.address.trim() } : {}),
               ...(buyer.address.trim() && buyer.mapUrl.trim()
@@ -359,7 +398,7 @@ export function saveOf(
             },
           }
         : { customerId: boxes.customerId }),
-      lines: sent,
+      lines,
       ...(boxes.noLines ? { noLines: true as const } : {}),
       // Sent only where it differs from the order's: emptied, it is taken off.
       ...(held.message(doc) ? {} : { message: askedMessage(boxes) }),
@@ -376,7 +415,9 @@ export function saveOf(
     changed: [
       ...(held.customer(doc) && held.ordered(doc) && held.deliver(doc) ? [] : ['details']),
       ...(held.own(doc) ? [] : ['own']),
-      ...(sameValue(sent, linesOf(doc)) && !context.repriced && held.message(doc) ? [] : ['lines']),
+      ...(sameValue(lines, linesOf(doc)) && !context.repriced && held.message(doc)
+        ? []
+        : ['lines']),
     ],
   };
 }

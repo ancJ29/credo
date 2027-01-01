@@ -1029,18 +1029,19 @@ describe('Gallery', () => {
     });
 
     describe('an order on a phone', () => {
-      it('is two states after the person’s six, both at the phone’s width', () => {
+      it('is three states after the person’s six, each at the phone’s width', () => {
         const entry = openRecordPage();
-        expect(entry.states.slice(6, 8).map((state) => state.name)).toEqual([
+        expect(entry.states.slice(6, 9).map((state) => state.name)).toEqual([
           'An order on a phone',
+          'An order with memos on a phone',
           'Confirming on a phone',
         ]);
-        expect(entry.states.slice(6, 8).every((state) => 'phone' in state && state.phone)).toBe(
+        expect(entry.states.slice(6, 9).every((state) => 'phone' in state && state.phone)).toBe(
           true,
         );
       });
 
-      it('reads as the app’s page: the number and its chip over the customer, the status buttons, the tabs with each row’s line and the take-away last', () => {
+      it('reads as the app’s page: the number and its chip over the customer, the status buttons, one page with its folds and the take-away last', () => {
         openRecordPage();
         const onPhone = phoneFrame('An order on a phone');
         expect(
@@ -1052,17 +1053,19 @@ describe('Gallery', () => {
         expect(onPhone.getByText(en.orders.state.confirmed)).toBeDefined();
         expect(onPhone.getByRole('button', { name: en.person.moreActs })).toBeDefined();
         expect(onPhone.queryByRole('button', { name: en.orders.confirm })).toBeNull();
-        for (const name of [en.orders.tabInfo, en.orders.lines, en.history.title]) {
-          expect(onPhone.getByRole('tab', { name })).toBeDefined();
-        }
-        // the day is said once, in the head, and the delivery's own row is closed with its driver
-        expect(onPhone.getByText('23 Nov 2026 · 945,000 VND')).toBeDefined();
-        const row = onPhone.getByRole('button', { name: en.orders.sentTitle, expanded: false });
-        expect(row.textContent).toContain(
-          en.orders.byDriver.replace('{{name}}', SAMPLES.en.people[1].name),
-        );
+        expect(onPhone.queryByRole('tab')).toBeNull();
+        expect(onPhone.getByRole('heading', { level: 3, name: en.orders.lines })).toBeDefined();
+        // the day is said once, in the head, and the delivery note stands beside its day with its driver
+        expect(
+          onPhone.getByText(
+            `${en.orders.orderedOnRow.replace('{{day}}', '23 Nov 2026')} · 945,000 VND`,
+          ),
+        ).toBeDefined();
+        expect(onPhone.getByText(en.orders.sentTitle)).toBeDefined();
+        expect(onPhone.getByRole('link', { name: 'GH-261216-001' })).toBeDefined();
+        // the take-away is the page's last press, over the foot's one
         const buttons = onPhone.getAllByRole('button');
-        expect(buttons.at(-1)!.textContent).toBe(en.orders.cancelOrder);
+        expect(buttons.at(-2)!.textContent).toBe(en.orders.cancelOrder);
       });
 
       it('asks the step in a dialog over a draft: the driver and the day, the main held until a driver is picked', () => {
@@ -1107,14 +1110,14 @@ describe('Gallery', () => {
       return within(frame.contentDocument!.body);
     };
 
-    it('are three states of the record page, after the person’s six and the order’s two, each on a phone', () => {
+    it('are three states of the record page, after the person’s six and the order’s three, each on a phone', () => {
       const entry = ENTRIES.find((each) => each.name === 'The record page')!;
-      expect(entry.states.slice(8, 11).map((state) => state.name)).toEqual([
+      expect(entry.states.slice(9, 12).map((state) => state.name)).toEqual([
         'A customer on a phone',
         'A product on a phone',
         'A product being edited on a phone',
       ]);
-      expect(entry.states.slice(8, 11).map((state) => 'phone' in state && state.phone)).toEqual([
+      expect(entry.states.slice(9, 12).map((state) => 'phone' in state && state.phone)).toEqual([
         true,
         true,
         true,
@@ -1956,7 +1959,7 @@ describe('Gallery', () => {
     const files = [
       ...new Set(named.map(({ name }) => fileOf(name, PARTS)!.split('/').pop())),
     ].sort();
-    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, ProductStock, MadeDays, StepPeople, StepSheet and StockChoices
+    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, ProductStock, MadeDays, StepPeople, StepSheet, StockChoices and PickTable
     expect(files).toEqual([
       'BrandPreview.tsx',
       'CopyAge.tsx',
@@ -1967,6 +1970,7 @@ describe('Gallery', () => {
       'MadeDays.tsx',
       'OrderMessage.tsx',
       'PageShell.tsx',
+      'PickTable.tsx',
       'PictureField.tsx',
       'ProductStock.tsx',
       'RecordOwn.tsx',
@@ -1985,6 +1989,7 @@ describe('Gallery', () => {
       'MadeDays',
       'OrderMessage',
       'PageShell',
+      'PickTable',
       'PictureField',
       'ProductStock',
       'RecordOwn',

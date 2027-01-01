@@ -138,7 +138,10 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     expect(sheet.getByText(waiting.order.number)).toBeTruthy();
     expect(sheet.getByText(codeOfCustomer(waiting.customer))).toBeTruthy();
     expect(sheet.getByText(waiting.driver.name)).toBeTruthy();
-    const rows = sheet.getAllByRole('listitem');
+    // the goods' rows: those beside the total's
+    const rows = [
+      ...sheet.getByText(words.orders.collectTotal).closest('div')!.parentElement!.children,
+    ];
     expect(rows).toHaveLength(waiting.lines.length + 1);
     expect(rows.at(-1)!.textContent).toContain(words.orders.collectTotal);
     expect(sheet.queryByText(words.orders.total)).toBeNull();
@@ -178,8 +181,8 @@ describe('the deliveries’ quick view, from the day’s list', () => {
     openApp('/deliveries', { as: LAN, language: 'vi', ...listing(waiting) });
     await user.click(await numberOf(waiting));
 
-    // a phone's record page draws the dock, whose back is its way out
-    await screen.findByRole('button', { name: words.dock.back });
+    // a phone's record page draws the top row, whose way back is its way out
+    await screen.findByTestId('record-top');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

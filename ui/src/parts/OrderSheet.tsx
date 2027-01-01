@@ -1,8 +1,9 @@
-import type { CustomField, FlowColour, FlowIcon, Language, Order, OrderMemo } from '@credo/shared';
+import type { CustomField, FlowColour, Language, Order, OrderMemo } from '@credo/shared';
 import { MessagePhotos } from './MessagePhotos';
-import { can, isWalkIn, orderDayOf } from '@credo/shared';
+import { can, orderDayOf } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useListFields } from '../listFields';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
@@ -15,7 +16,7 @@ import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
 import { customerFields } from './customerFields';
 import { awaitedDay } from './dayAwaited';
-import { hasParts, LinesTable, NoRequest, useDeliveredNotes } from './OrderParts';
+import { hasParts, LinesTable, NoRequest, useDeliveredNotes, buyerCalled } from './OrderParts';
 import { lineParts } from '../lineParts';
 import classes from './OrderSheet.module.css';
 import { ownSection } from './ownFields';
@@ -33,7 +34,6 @@ export function OrderSheet({
   order,
   word,
   colour,
-  icon,
   mayEdit,
   customerTo,
   user,
@@ -49,7 +49,6 @@ export function OrderSheet({
   /** The company's own word for where the order stands, where it has one. */
   word?: string | undefined;
   colour?: FlowColour | undefined;
-  icon?: FlowIcon | undefined;
   mayEdit: boolean;
   /** The customer's page, for whoever may open customers: the name in the line is its link. */
   customerTo?: string | undefined;
@@ -72,6 +71,7 @@ export function OrderSheet({
   const language = i18n.language as Language;
   const money = useMoney();
   const notes = useDeliveredNotes(order);
+  const goodsFields = useListFields('products', page).fields;
   const { customer, request } = order;
   const lastDay = awaitedDay(order, page.owedLate);
   const noteTo = user && request ? deliveryPathFor(user, request.id) : undefined;
@@ -111,14 +111,14 @@ export function OrderSheet({
       whole={order.number}
       tags={
         <>
-          <StatusBadge status={order.state} word={word} stepColour={colour} stepIcon={icon} />
+          <StatusBadge status={order.state} word={word} stepColour={colour} />
           <OrderMarks order={order} page={page} />
-          {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
+          {buyerCalled(t, customer).tag && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }
       line={
         <>
-          <PersonName name={customer.name} to={customerTo} onClick={onClose} />
+          <PersonName name={buyerCalled(t, customer).name} to={customerTo} onClick={onClose} />
           {` · ${shownDay(orderDayOf(order), language)}`}
           {prices && order.total !== undefined && ` · ${money(order.total)}`}
         </>
@@ -166,6 +166,7 @@ export function OrderSheet({
               }
             >
               <LinesTable
+                fields={goodsFields}
                 lines={order.lines}
                 total={order.total}
                 rows

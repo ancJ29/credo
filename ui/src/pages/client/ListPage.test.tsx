@@ -8,7 +8,7 @@ import {
 } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { docIn, docsIn } from '../../../tests/lists';
 import { online } from '../../../tests/network';
 import { openApp, type Spied } from '../../../tests/open';
@@ -25,6 +25,7 @@ import {
 import { ApiError, type Api } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const user = userEvent.setup({ delay: null });
 
@@ -1525,6 +1526,8 @@ describe('the lists open from a copy the browser keeps', () => {
 });
 
 describe('the customers and the products on a phone', () => {
+  // a test presses faster than a hand: a foot's second tap is held off
+  beforeEach(unhurried);
   it.each(['customers', 'products'] as const)(
     'The title row’s plus adds a record of %s for whoever may edit orders',
     async (kind) => {

@@ -1,0 +1,98 @@
+/* A probe as wide as the press at this text size, taking no room. */
+.press {
+  height: 0;
+  visibility: hidden;
+}
+
+/* A line's picks read as a table: the row's name, a figure a column, the row's total. On a phone it takes its place's
+   width; from 768 it is as wide as its columns. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--credo-fs-0_875rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.table th,
+.table td {
+  height: calc(28px * var(--credo-scale, 1));
+  padding: 0 3px;
+  text-align: center;
+  vertical-align: middle;
+  font-weight: inherit;
+  overflow-wrap: break-word;
+}
+
+.table .name {
+  width: calc((var(--credo-px-64) + var(--credo-px-20)) * var(--credo-scale, 1));
+  padding-inline-start: 0;
+  text-align: start;
+}
+
+/* A figure is never parted; a word wraps between words, its column never narrower than the word. */
+.table td {
+  white-space: nowrap;
+}
+
+.table thead th {
+  color: var(--mantine-color-dimmed);
+}
+
+.table .column {
+  min-width: calc(36px * var(--credo-scale, 1));
+}
+
+.table .total {
+  width: calc(var(--credo-px-40) * var(--credo-scale, 1));
+  padding-inline-end: 0;
+  font-weight: var(--credo-weight-title);
+}
+
+@media (--from-tablet) {
+  .table {
+    width: auto;
+  }
+
+  .table .column {
+    width: calc(var(--credo-px-64) * var(--credo-scale, 1));
+  }
+}
+
+/* On the paper: millimetres, black on white, the line's own quantity the only bold figure. */
+.paper {
+  width: auto;
+  border-collapse: collapse;
+}
+
+.paper th,
+.paper td {
+  padding: 0.3mm 1mm;
+  text-align: center;
+  font-weight: inherit;
+  overflow-wrap: break-word;
+}
+
+.paper td {
+  white-space: nowrap;
+}
+
+.paper .name {
+  width: 28mm;
+  padding-inline-start: 0;
+  text-align: start;
+}
+
+.paper .column {
+  width: 14mm;
+}
+
+.paper .total {
+  width: 12mm;
+}
+
+/* a table that runs over a page breaks between colours */
+.paper tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}

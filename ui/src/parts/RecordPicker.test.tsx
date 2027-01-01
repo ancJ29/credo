@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { optionsOf } from '../../tests/choose';
 import { pickRow, sheetOf } from '../../tests/pickSheet';
+import { plain } from '../../tests/markup';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
@@ -204,4 +205,40 @@ describe('a name typed and not chosen, as the window crosses 768', () => {
       'vt-11',
     );
   });
+});
+
+describe('a picker whose label the page says on a line of its own', () => {
+  const picker = (more: { labelHidden?: boolean; strong?: boolean }, value = 'a') => (
+    <RecordPicker
+      label="Khách hàng"
+      placeholder="Chọn"
+      records={[{ id: 'a', name: 'Minh', line: '', words: ['Minh'], phone: '' }]}
+      value={value}
+      onChange={vi.fn()}
+      noMatch="Không có"
+      {...more}
+    />
+  );
+
+  it.each(['wide', 'phone'] as const)(
+    'keeps its name for a reader at %s, and is drawn as before without the setting',
+    (width) => {
+      atWidth(width);
+      const drawnWith = (more: { labelHidden?: boolean; strong?: boolean }) => {
+        draw(picker(more), 'vi');
+        expect(
+          screen.getByRole(width === 'phone' ? 'button' : 'combobox', { name: /^Khách hàng/ }),
+        ).toBeTruthy();
+        // React's own ids differ from one draw to the next
+        const html = plain(document.body.innerHTML).replace(/_r_\w+?_/g, '_r_');
+        cleanup();
+        return html;
+      };
+      const before = drawnWith({});
+
+      expect(drawnWith({ labelHidden: false, strong: false })).toBe(before);
+      expect(drawnWith({ labelHidden: true })).not.toBe(before);
+      expect(drawnWith({ strong: true })).not.toBe(before);
+    },
+  );
 });

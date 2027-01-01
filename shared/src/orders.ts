@@ -201,6 +201,8 @@ export const ORDER_KIND: RecordKind = {
     { version: '20261230-1027-5bec', migrate: null },
     // The link says where what is left goes (`after`): a page of before would save the order without it.
     { version: '20261231-1733-94bf', migrate: null },
+    // A walk-in buyer with no name is marked (`unnamed`): a page of before would save the order without the mark.
+    { version: '20270101-1458-f06e', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -213,6 +215,8 @@ export const REQUEST_KIND: RecordKind = {
     { version: '20261230-0904-6239', migrate: null },
     // The mark says what changed (`corrected.what`): a page of before would save the note without it.
     { version: '20261230-1045-df44', migrate: null },
+    // A walk-in buyer with no name is marked (`unnamed`).
+    { version: '20270101-1458-1d2b', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -545,6 +549,8 @@ export function datedAs(
 export const walkInSchema = z.strictObject({
   walkIn: z.literal(true),
   name: nameSchema,
+  /** The buyer gave no name: `name` is the one the form wrote from the phone. */
+  unnamed: z.literal(true).optional(),
   extra: extraSchema,
   schemaVersion: schemaVersionSchema.optional(),
 });
@@ -556,6 +562,10 @@ export type OrderCustomer = z.infer<typeof orderCustomerSchema>;
 
 /** Whether a copy is a walk-in buyer's. */
 export const isWalkIn = (customer: OrderCustomer): customer is WalkIn => 'walkIn' in customer;
+
+/** Whether a copy is a walk-in buyer who gave no name. */
+export const isUnnamed = (customer: OrderCustomer) =>
+  isWalkIn(customer) && customer.unnamed === true;
 
 /** The id of the customer a copy was made from, or null for a walk-in buyer (no record). */
 export const customerIdOf = (customer: OrderCustomer): string | null =>
@@ -583,12 +593,18 @@ export const withPlace = (
 export const walkInRequestSchema = z
   .strictObject({
     name: nameSchema,
+    /** No name was given: `name` is written from the phone, which is then asked for. Taken only where the company says so (`walksInUnnamed`). */
+    unnamed: z.literal(true).optional(),
     phone: z.string().refine(phoneIsValid, 'a phone').optional(),
     address: z.string().trim().max(ADDRESS_MAX).optional(),
     mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
     ...pointFields,
   })
-  .refine(bothOrNeither, POINT_RULE);
+  .refine(bothOrNeither, POINT_RULE)
+  .refine((buyer) => !buyer.unnamed || buyer.phone !== undefined, {
+    path: ['phone'],
+    error: 'a phone for a buyer with no name',
+  });
 export type WalkInRequest = z.infer<typeof walkInRequestSchema>;
 
 /** The copy an order keeps of a walk-in buyer: the one function for the server and the fake. */
@@ -598,7 +614,12 @@ export function walkInCopyOf(request: WalkInRequest): WalkIn {
   if (request.address) extra['address'] = request.address;
   if (request.address && request.mapUrl) extra['mapUrl'] = request.mapUrl;
   if (request.address) Object.assign(extra, pointOf(request));
-  return { walkIn: true, name: request.name, extra };
+  return {
+    walkIn: true,
+    name: request.name,
+    ...(request.unnamed ? { unnamed: true as const } : {}),
+    extra,
+  };
 }
 
 /** The longest a carrier's name and its tracking code are. */
@@ -1079,6 +1100,9 @@ export function correctable(
   return live?.state === 'waiting' && live.status === undefined;
 }
 
+/** What a refusal marks when a company that asks a walk-in buyer's name is sent one with none. */
+export const UNNAMED_REFUSED = 'walk-in-unnamed';
+
 /** What a refusal marks when a company that does not take orders with no products is sent one, or a message. */
 export const NO_LINES_REFUSED = 'no-lines';
 
@@ -1437,13 +1461,6 @@ export const mayGoOutside = (
 /** Whether an order sent with a carrier waits for its delivery to be confirmed: still confirmed. */
 export const awaitsOutside = (order: Pick<Order, 'state' | 'outside'>): boolean =>
   order.state === 'confirmed' && order.outside?.how === 'carrier';
-
-/** A driver's own waiting delivery that could not be made, over the version read: the reason is required. */
-export const failDeliveryRequestSchema = z.strictObject({
-  version: tagSchema,
-  reason: cancelReasonSchema,
-});
-export type FailDeliveryRequest = z.infer<typeof failDeliveryRequestSchema>;
 
 /** An order's goods received back in the warehouse, over the version read. */
 export const receivedBackRequestSchema = z.strictObject({ version: tagSchema });
@@ -1887,7 +1904,9 @@ export const orderAddedAs = (
 ) =>
   (row.walkIn !== undefined
     ? isWalkIn(record.customer) &&
-      record.customer.name === row.walkIn.name &&
+      record.customer.unnamed === row.walkIn.unnamed &&
+      // A buyer with no name is their phone and place: the name written for them is in whatever language the app spoke.
+      (row.walkIn.unnamed === true || record.customer.name === row.walkIn.name) &&
       sameValue(record.customer.extra, walkInCopyOf(row.walkIn).extra)
     : row.customerId === customerIdOf(record.customer)) &&
   row.lines.length === record.lines.length &&

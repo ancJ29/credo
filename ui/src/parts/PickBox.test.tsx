@@ -1,8 +1,9 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../tests/open';
 import { draw } from '../../tests/render';
+import { unhurried } from '../../tests/taps';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { DrawerPick, PickBox, PicksBox } from './PickBox';
@@ -162,6 +163,8 @@ describe('a record picker on a phone', () => {
 });
 
 describe('the order form on a phone', () => {
+  beforeEach(unhurried);
+
   it('leaves the quantity unfocused once a product is chosen: no keyboard by itself', async () => {
     atWidth('phone');
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });

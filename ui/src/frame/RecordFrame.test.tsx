@@ -41,7 +41,7 @@ describe('a record’s page in the frame', () => {
     rerender(frame(record('/orders')));
     expect(document.querySelector('header')).toBeNull();
     expect(bars()).toBe(1);
-    expect(screen.getByTestId('record-dock')).toBeTruthy();
+    expect(screen.getByTestId('record-top')).toBeTruthy();
 
     rerender(frame(<p>not there</p>));
     expect(document.querySelector('header')).toBeNull();
@@ -56,12 +56,12 @@ describe('a record’s page in the frame', () => {
     expect(bars()).toBe(2);
   });
 
-  it('keeps both bars and draws no dock from a tablet’s width', () => {
+  it('keeps both bars and draws no top row from a tablet’s width', () => {
     draw(frame(record('/orders')));
 
     expect(document.querySelector('header')).not.toBeNull();
     expect(bars()).toBe(2);
-    expect(screen.queryByTestId('record-dock')).toBeNull();
+    expect(screen.queryByTestId('record-top')).toBeNull();
   });
 
   it('leaves both bars out on a phone from the first frame of a record route, and keeps the bottom bar as the way out of one that failed', () => {

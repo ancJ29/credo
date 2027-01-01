@@ -253,16 +253,6 @@
   line-height: 1.4;
 }
 
-/* The bar's back press: a square of the bar's height on a grey ground. */
-.back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--mantine-radius-lg);
-  background: var(--credo-day-chip);
-  color: var(--credo-day-ink);
-}
-
 .press {
   margin-block-start: var(--mantine-spacing-md);
 }

@@ -20,20 +20,14 @@ import type { TypedHandle } from './useTypedOrder';
 /** One step of a new order's form: whether its boxes are valid, and what it draws. */
 export type Stage = { key: string; ready: boolean; body: ReactNode };
 
-/** The address's steps of a new order on a phone (`?step=N`, one history entry each) and its preview (`&preview=1`, an
- * entry of its own, so that the phone's back closes it). The preview shows only at the last step with every step
- * ready, and closes by itself where its save was refused or failed, so that the message is in view. */
+/** The address's steps of a new order on a phone (`?step=N`, one history entry each). */
 export function useStages({
   stages,
   typed,
-  saving,
-  failed,
 }: {
   stages: readonly Stage[];
   /** The form's place on the device, named in the address before a step is left. */
   typed: TypedHandle | undefined;
-  saving: boolean;
-  failed: boolean;
 }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -41,43 +35,28 @@ export function useStages({
     Number(params.get('step')),
     stages.map((one) => one.ready),
   );
-  const previewOpen =
-    params.get('preview') === '1' && step === stages.length && stages.every(({ ready }) => ready);
   /** The steps this visit went forward through, so that "‹" can take the history back one. */
   const forward = useRef(0);
-  /** The preview's entry was pushed by this visit, and is left by going back. */
-  const pushed = useRef(false);
   const entry = (to: number) => {
     // named in the entry left and in the one pushed, typed or not: an entry without the name starts another visit
     const next = new URLSearchParams(typed?.name() ?? params);
     next.set('step', String(to));
-    next.delete('preview');
     return next;
   };
-  const closePreview = () => {
-    if (!previewOpen) return;
-    if (pushed.current) void navigate(-1);
-    else setParams(entry(step), { replace: true });
-    pushed.current = false;
-  };
-  const sent = useRef(false);
+  // a step asked for and not reachable yet is named as the step shown, so that nothing moves on by itself once its
+  // boxes are filled: the person presses on. An address kept from the preview there was (`preview=1`, a history entry
+  // or a reload) is written without it.
+  const behind = Number(params.get('step')) > step;
+  const stale = params.has('preview');
   useEffect(() => {
-    if (saving) sent.current = true;
-    else if (sent.current) {
-      sent.current = false;
-      if (failed) closePreview();
-    }
-  });
+    if (!behind && !stale) return;
+    const next = new URLSearchParams(params);
+    next.set('step', String(step));
+    next.delete('preview');
+    setParams(next, { replace: true });
+  }, [behind, stale, params, step, setParams]);
   return {
     step,
-    previewOpen,
-    closePreview,
-    openPreview: () => {
-      const next = entry(step);
-      next.set('preview', '1');
-      pushed.current = true;
-      setParams(next);
-    },
     forth: () => {
       forward.current += 1;
       setParams(entry(step + 1));
@@ -129,10 +108,10 @@ export function StepsHead({
 }
 
 /** Whom the order is for and for when, said in the head once step 1 is left. */
-export type For = { name: string; deliverOn: string; urgent: boolean };
+export type For = { name: string; deliverOn: string; orderedOn: string; urgent: boolean };
 
 /** A new order on a phone, a step at a time under a head that stays: the step's boxes and, pinned at the foot, the way
- * on where they are valid (`ready`), which at the last step asks for the preview. */
+ * on where they are valid (`ready`), which at the last step is the save. */
 export function OrderStages({
   steps,
   stages,
@@ -141,7 +120,7 @@ export function OrderStages({
   says,
   first,
   start,
-  onPreview,
+  save,
 }: {
   steps: ReturnType<typeof useStages>;
   stages: readonly Stage[];
@@ -158,7 +137,9 @@ export function OrderStages({
     photosLeft: boolean;
     customerGone: 'typed' | 'copy' | null;
   };
-  onPreview: () => void;
+  /** The last step's presses, the form's own save: the main one, and the draft's beside it where the main one
+   * confirms. */
+  save: { message?: ReactNode; main: ReactNode; quiet?: ReactNode };
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -200,6 +181,11 @@ export function OrderStages({
                   {who.name}
                 </Text>
                 <Group gap="xs">
+                  {who.orderedOn !== '' && (
+                    <Text {...TYPE.caption}>
+                      {t('orders.orderedDay', { day: weekdayDay(who.orderedOn, language) })}
+                    </Text>
+                  )}
                   <Text {...TYPE.caption}>
                     {who.deliverOn === ''
                       ? t('orders.noDeliverDay')
@@ -233,18 +219,18 @@ export function OrderStages({
         {/* keyed: a step takes none of another's boxes as its own */}
         <Fragment key={stage.key}>{stage.body}</Fragment>
       </Stack>
-      <PageFoot
-        main={
-          <ActionButton
-            meaning="main"
-            wide
-            disabled={!stage.ready}
-            onClick={last ? onPreview : steps.forth}
-          >
-            {t(last ? 'orders.toPreview' : 'orders.stepNext')}
-          </ActionButton>
-        }
-      />
+      {/* the foot holds off the second tap on "Tiếp", which would land on the save standing where it stood */}
+      {last ? (
+        <PageFoot message={save.message} main={save.main} quiet={save.quiet} />
+      ) : (
+        <PageFoot
+          main={
+            <ActionButton meaning="main" wide disabled={!stage.ready} onClick={steps.forth}>
+              {t('orders.stepNext')}
+            </ActionButton>
+          }
+        />
+      )}
     </Stack>
   );
 }

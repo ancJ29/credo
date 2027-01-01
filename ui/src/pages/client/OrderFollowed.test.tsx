@@ -4,6 +4,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { saves } from '../../../tests/orderMixes';
 import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
@@ -16,11 +17,11 @@ const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 
 const user = userEvent.setup({ delay: null });
 
 /** The draft's page at a computer's width, with the fake as it was before the spies: what somebody else calls. */
-function open() {
+function open(as: string | undefined = LAN) {
   atWidth('wide');
   let real!: Api;
   const drawn = openApp(`/orders/${draft.id}`, {
-    as: LAN,
+    ...(as ? { as } : {}),
     language: 'vi',
     plain: true,
     override: (_api, original) => {
@@ -190,6 +191,30 @@ describe('a draft followed as it moves under its form', () => {
     await user.click(save());
     await screen.findByText(words.orders.moved, {}, SLOW);
     expect(screen.getByText(/Anh Ba · 0901234567 · 12 Lê Lợi/)).toBeTruthy();
+  });
+
+  it('calls a buyer with no name another gave the order as everywhere, by the phone', async () => {
+    // the owner: who may turn the setting on
+    const page = open('');
+    await user.type(await noteBox(), 'của tôi');
+    await saves({ api: page.real() }, { walkInNoName: true });
+    const read = await page.real().ordersCopy(madeOn(draft.id)!, '');
+    const held = read.changed && read.data.records.find(({ record }) => record.id === draft.id);
+    if (!held) throw new Error('the draft is not on its day');
+    await page.real().saveOrder(draft.id, {
+      version: held.v,
+      walkIn: {
+        name: 'Khách lẻ · 0903-111-001',
+        unnamed: true,
+        phone: '0903111001',
+        address: '12 Lê Lợi',
+      },
+      lines: held.record.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: held.record.extra,
+    });
+    await user.click(save());
+    await screen.findByText(words.orders.moved, {}, SLOW);
+    expect(screen.getByText(/Khách lẻ · 0903-111-001 · 12 Lê Lợi/)).toBeTruthy();
   });
 
   it('says the company’s own field another changed, keeps what was typed in it, and a phone’s folded draft says what it holds', async () => {

@@ -1,4 +1,5 @@
 import { AN_ID, anOrderIdOn } from '../../../tests/made';
+import { unhurried } from '../../../tests/taps';
 import {
   DEMO_CUSTOMERS,
   DEMO_ORDERS,
@@ -8,14 +9,13 @@ import {
 } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { recordsIn } from '../../../tests/lists';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { addRow, dayPills, pickRow, pressBox } from '../../../tests/pickSheet';
 import { answerPrices } from '../../../tests/pricesAsk';
 import { orderDocsOn } from '../../../tests/orders';
-import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { weekdayDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
@@ -32,15 +32,12 @@ const optionNamed = async (name: string | RegExp) =>
   await within(await screen.findByRole('listbox')).findByRole('option', { name });
 /** What a phone's box holds. */
 const chosen = async (label: string) => (await pressBox(label)).textContent;
-/** The step's way on: at step 2 it opens the preview. */
-const next = () =>
-  user.click(
-    screen.getByRole('button', {
-      name: new RegExp(`^(${words.orders.stepNext}|${words.orders.toPreview})$`),
-    }),
-  );
+/** Step 1's way on. */
+const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 const dialogOf = async (title: string) =>
   within(await screen.findByRole('dialog', { name: starting(title) }));
+
+beforeEach(unhurried);
 
 describe('the first order of a new company, on a phone', () => {
   it('From the empty orders to a saved order: the customer and the product are added in the order, by name and price alone, no code is asked, and nothing leaves the order', async () => {
@@ -101,7 +98,6 @@ describe('the first order of a new company, on a phone', () => {
     expect(screen.queryByText(words.orders.noLines)).toBeNull();
 
     // the save, at the last step, takes the row in hand: no press of "Thêm vào đơn"
-    await next();
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
@@ -134,10 +130,6 @@ describe('the first order of a new company, on a phone', () => {
 
 describe('the first order of a new owner who goes straight to it', () => {
   it('from the first screen to the delivered order, alone, with no detour: "Bỏ qua và tạo đơn hàng", the order written, given to herself with one press, opened to deliver, the photo sent', async () => {
-    unhurried();
-    onTestFinished(() => {
-      vi.restoreAllMocks();
-    });
     atWidth('phone');
     // her company runs credo's own confirm and give press: the dialog that asks the driver is this test's subject
     const drawn = openApp('/orders', { firstSetup: 'open', language: 'vi', confirmed: true });
@@ -171,7 +163,6 @@ describe('the first order of a new owner who goes straight to it', () => {
     await waitFor(async () => expect(await chosen(words.orders.product)).toBe('Xi măng'));
     await user.click(screen.getByLabelText<HTMLInputElement>(words.orders.quantity));
     await user.keyboard('40');
-    await next();
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
 

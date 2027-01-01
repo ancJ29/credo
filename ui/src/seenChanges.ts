@@ -6,6 +6,21 @@ export const SEEN_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** What every key of a seen change begins with: one key a note. */
 const PREFIX = 'seen';
+/** And of a cancelled note its driver has opened, one key a note. */
+const GONE = 'gone';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whether what was kept of a cancelled note still reads and its day, in Vietnam, is no older than seven days. */
+async function goneHeld(kv: KeyValue, key: string, now: number) {
+  const text = await kv.get(key);
+  try {
+    const { day } = JSON.parse(text!) as { day?: unknown };
+    // the day itself and the seven after it
+    return typeof day === 'string' && Date.parse(`${day}T00:00:00+07:00`) + 8 * DAY_MS > now;
+  } catch {
+    return false;
+  }
+}
 
 /** What a key holds, where it still reads and is not older than `SEEN_MS`: the time of the change last opened. */
 async function seenAt(kv: KeyValue, key: string, now: number) {
@@ -30,7 +45,28 @@ export function seenChanges(
   alive: () => boolean = () => true,
 ) {
   const prefix = scopeKey(PREFIX, scope);
+  const gonePrefix = scopeKey(GONE, scope);
   return {
+    /** The cancelled notes this person has opened, by id. */
+    gone: () =>
+      queued<readonly string[]>(kv, async () => {
+        const found: string[] = [];
+        for (const key of await kv.keys()) {
+          if (key.startsWith(gonePrefix) && (await goneHeld(kv, key, now()))) {
+            found.push(key.slice(gonePrefix.length));
+          }
+        }
+        return found;
+      }, []),
+    /** A cancelled note of the day `day` opened. */
+    openGone: (id: string, day: string) =>
+      queued(
+        kv,
+        async () => {
+          if (alive()) await kv.set(gonePrefix + id, JSON.stringify({ day }));
+        },
+        undefined,
+      ),
     /** The time of the change last opened of each note, by id. */
     read: () =>
       queued<Record<string, number>>(
@@ -65,7 +101,9 @@ export function seenChanges(
       queued(
         kv,
         async () => {
-          for (const key of await kv.keys()) if (key.startsWith(prefix)) await kv.del(key);
+          for (const key of await kv.keys()) {
+            if (key.startsWith(prefix) || key.startsWith(gonePrefix)) await kv.del(key);
+          }
         },
         undefined,
       ),
@@ -79,9 +117,11 @@ export function sweepSeen(kv: KeyValue, now: number) {
     kv,
     async () => {
       for (const key of await kv.keys()) {
-        if (key.startsWith(`${PREFIX}|`) && (await seenAt(kv, key, now)) === undefined) {
-          await kv.del(key);
-        }
+        const old =
+          (key.startsWith(`${PREFIX}|`) && (await seenAt(kv, key, now)) === undefined) ||
+          (key.startsWith(`${GONE}|`) && !(await goneHeld(kv, key, now)));
+        if (!old) continue;
+        await kv.del(key);
       }
     },
     undefined,

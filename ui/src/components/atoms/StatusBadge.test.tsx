@@ -2,7 +2,6 @@ import {
   colourValues,
   FLOW_COLOURS,
   type FlowColour,
-  type FlowIcon,
   ORDER_STATES,
   REQUEST_STATES,
 } from '@credo/shared';
@@ -48,7 +47,7 @@ describe('StatusBadge', () => {
       const style = badge.closest('[data-status]')?.getAttribute('style');
       expect(style, status).toContain(`--badge-bg: ${values.tint}`);
       expect(style, status).toContain(`--badge-color: ${values.text}`);
-      expect(style, status).toContain(`--badge-bd: 1px solid ${values.border}`);
+      expect(style, status).toContain('--badge-bd: 1px solid transparent');
       unmount();
     }
   });
@@ -92,12 +91,8 @@ describe('StatusBadge', () => {
   });
 });
 
-describe('StatusBadge, a company’s colour, icon and size', () => {
-  const drawn = (props: {
-    stepColour?: FlowColour;
-    stepIcon?: FlowIcon;
-    size?: 'md' | 'sm' | 'xs';
-  }) => {
+describe('StatusBadge, a company’s colour and size', () => {
+  const drawn = (props: { stepColour?: FlowColour; size?: 'md' | 'sm' | 'xs' }) => {
     const view = render(
       <Providers colour="#2f7d6d" language="en" test>
         <StatusBadge status="confirmed" {...props} />
@@ -114,12 +109,11 @@ describe('StatusBadge, a company’s colour, icon and size', () => {
       const { style, view } = drawn(colour === undefined ? {} : { stepColour: colour });
       expect(style, String(colour)).toContain(`--badge-bg: ${own.tint}`);
       expect(style, String(colour)).toContain(`--badge-color: ${own.text}`);
-      expect(style, String(colour)).toContain(`--badge-bd: 1px solid ${own.border}`);
       view.unmount();
     }
   });
 
-  it('status-colors#S1: draws each of the thirteen in its own fixed values: a tint ground, a border and the text', () => {
+  it('status-colors#S1: draws each of the thirteen in its own fixed values: a tint ground and the text, no edge', () => {
     const seen = new Set<string>();
     for (const colour of FLOW_COLOURS) {
       const values = colourValues(colour)!;
@@ -127,34 +121,24 @@ describe('StatusBadge, a company’s colour, icon and size', () => {
       seen.add(style);
       expect(style, colour).toContain(`--badge-bg: ${values.tint}`);
       expect(style, colour).toContain(`--badge-color: ${values.text}`);
-      expect(style, colour).toContain(`--badge-bd: 1px solid ${values.border}`);
+      expect(style, colour).toContain('--badge-bd: 1px solid transparent');
       view.unmount();
     }
     expect(seen.size).toBe(13);
   });
 
-  it('draws its three sizes, and the icon of a step before the word at the size’s icon', () => {
+  it('draws its three sizes, the word alone: a step’s icon is its button’s, never the badge’s', () => {
     const sizes = {
-      md: { height: 26, text: 13, icon: 15 },
-      sm: { height: 24, text: 12, icon: 14 },
-      xs: { height: 22, text: 12, icon: 13 },
+      md: { height: 26, text: 13 },
+      sm: { height: 24, text: 12 },
+      xs: { height: 22, text: 12 },
     } as const;
     for (const size of ['md', 'sm', 'xs'] as const) {
-      const { style, badge, view } = drawn({ size, stepIcon: 'truck' });
+      const { style, badge, view } = drawn({ size });
       expect(badge.getAttribute('data-size'), size).toBe(size);
       expect(style, size).toContain(`--badge-height: ${scaledPx(sizes[size].height)}`);
       expect(style, size).toContain(`--badge-fz: ${scaledPx(sizes[size].text)}`);
-      const icon = badge.querySelector('svg');
-      expect(icon?.getAttribute('width'), size).toBe(String(sizes[size].icon));
-      expect(icon?.getAttribute('aria-hidden'), size).toBe('true');
-      view.unmount();
-    }
-  });
-
-  it('draws no icon where none is given or the name is no icon’s', () => {
-    for (const stepIcon of [undefined, 'constructor' as FlowIcon]) {
-      const { badge, view } = drawn(stepIcon === undefined ? {} : { stepIcon });
-      expect(badge.querySelector('svg'), String(stepIcon)).toBeNull();
+      expect(badge.querySelector('svg'), size).toBeNull();
       view.unmount();
     }
   });

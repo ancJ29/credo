@@ -16,7 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "version": "{{version}}", "reason": "Khách vắng" }
+      { "version": "{{version}}", "reason": "Khách vắng", "photos": [] }
 
 settings:
   encodeUrl: true
@@ -26,4 +26,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  The driver's own waiting delivery that could not be made: cancelled with a reason (required), its order freed. Only its own driver may press it; the office cancels with "Cancel a delivery". Goods of the order that are out are left to be received back.
+  The driver's own waiting delivery that could not be made: cancelled with a reason (required), its order freed. Only its own driver may press it; the office cancels with "Cancel a delivery". `photos` names the photos the report keeps, none too; left out, those asked stay. Goods of the order that are out are left to be received back.

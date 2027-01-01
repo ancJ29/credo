@@ -1,12 +1,11 @@
-import { addDays, dayCopy } from '@credo/shared';
+import { addDays, dayCopy, type Language } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Tag } from '../components/atoms/Tag';
-import { NoteMark } from '../components/atoms/NoteMark';
 import { useCodesNow } from '../codeNow';
 import { useCopies } from '../copies';
-import { shortDay } from '../day';
+import { shownDay } from '../day';
 import { useStatusWords } from '../flow';
 import { driversOf, openDaysOf, type OrderRowKey, orderRows } from '../home';
 import { useMoney } from '../number';
@@ -18,6 +17,7 @@ import { MadeDays } from './MadeDays';
 import { CopyFailed } from './CopyAge';
 import { deliveriesAddress, driverDayPath } from './DayDeliveries';
 import { HomeBlock, type HomeRow } from './HomeBlock';
+import classes from './HomeBlock.module.css';
 
 /** The days before today whose drivers' closes the home looks for. */
 const DAYS_BACK = 6;
@@ -90,16 +90,18 @@ export function HomeOrders({ orders }: { orders: HomeOrdersRead }) {
   const marks: HomeRow[] = orders.rows.map(({ key, count, link, sum }) => ({
     key,
     name: t(ORDER_WORDS[key]),
-    // A marked row's count stands in its mark's own pill; a count beside a sum says what it counts.
+    // A count is a plain bold figure, the urgent one in the danger's ink and the late one in the warning's; a count beside a sum says what it counts.
     side:
-      key === 'urgent' || key === 'late' ? (
-        <NoteMark kind={key} words={String(count)} />
-      ) : key === 'unpaid' ? (
+      key === 'unpaid' ? (
         <span>
           {t(count === 1 ? 'home.unpaidSumOne' : 'home.unpaidSum', { count, sum: money(sum) })}
         </span>
       ) : (
-        <strong>{count}</strong>
+        <strong
+          className={key === 'urgent' ? classes.urgent : key === 'late' ? classes.late : undefined}
+        >
+          {count}
+        </strong>
       ),
     to: link,
   }));
@@ -156,7 +158,7 @@ export type HomeTodayRead = NonNullable<ReturnType<typeof useHomeToday>>;
  * day is read.
  */
 export function HomeToday({ today }: { today: HomeTodayRead }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const money = useMoney();
   const { collects, day, made, todays, open, reconciles, closesRead, failed, missed } = today;
   const failure = <CopyFailed failed={failed} missed={missed} />;
@@ -189,7 +191,7 @@ export function HomeToday({ today }: { today: HomeTodayRead }) {
   );
   const rowsOpen: HomeRow[] = open.map(({ day: one, driver, toCollect, collects: held }) => ({
     key: `${one}-${driver.id}`,
-    name: `${driver.name} · ${shortDay(one)}`,
+    name: `${driver.name} · ${shownDay(one, i18n.language as Language)}`,
     line: due(held, toCollect),
     to: driverDayPath(one, driver.id),
   }));

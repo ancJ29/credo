@@ -50,6 +50,7 @@ import { PERSONAL_BOXES, personSeen, seesPersonal, useStaff } from '../../sees';
 import { PasskeysDialog } from '../../parts/PasskeysDialog';
 import { DeleteStaffDialog } from '../../parts/DeleteStaffDialog';
 import { refusedFields } from '../../ownTexts';
+import { EditFoot } from '../../parts/EditFoot';
 import { PageShell } from '../../parts/PageShell';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -671,6 +672,7 @@ function PersonForm({
       }
       back={{ href: backTo, children: t('staff.title') }}
       card={card}
+      foot={phone && edit && <EditFoot edit={edit} />}
       recordStatus={employee.archived ? 'inactive' : undefined}
       subtitle={line}
       lead={lead}

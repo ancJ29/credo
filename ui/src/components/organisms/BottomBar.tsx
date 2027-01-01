@@ -8,8 +8,8 @@ import {
   useState,
 } from 'react';
 import { BOTTOM_BAR, PHONE_QUERY, WIDE_QUERY } from '../../design-system/tokens';
-import { useBottomBar, useOwnFoot } from '../../footing';
-import { holdSecondTap } from '../../holdSecondTap';
+import { useOwnFoot } from '../../footing';
+import { holdSecondTap } from '../holdSecondTap';
 import { useMatches } from '../../useMatches';
 
 import classes from './BottomBar.module.css';
@@ -55,7 +55,6 @@ export function BottomBar({
   const wide = useMatches(null, WIDE_QUERY);
   const held = column !== undefined && wide;
   const phone = useMatches(null, PHONE_QUERY);
-  useBottomBar(true);
   useOwnFoot(true);
   const { bar, note: noteBox, room } = useRoom(Boolean(note));
   return (

@@ -2,12 +2,13 @@ import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { docIn } from '../../../tests/lists';
 import { openApp } from '../../../tests/open';
 import { openRecordPage } from '../../../tests/record';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -65,6 +66,9 @@ async function typedProduct() {
   await user.type(nameBox(), ' mới');
   return { drawn, typed: `${product.name} mới` };
 }
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('what was typed on a customer’s page and not saved stays when the width changes', () => {
   it('through a turn to a phone’s width and straight back, and after a while', async () => {
