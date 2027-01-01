@@ -642,8 +642,9 @@ the words the box shows.
   chosen row is tinted and in view. **One choice: a press on a row is the whole answer.** Several: ticks, sent at "Xong"
   alone. ✕, a press outside and a pull down change nothing. **A search stands only past 8 choices and is never focused by
   the app:** the keyboard opens when the person presses it, the rows and the foot staying above it. The first 50 rows are
-  drawn, then "Xem thêm". **A new order's customers open on the five of the newest orders** (2026-12-31), under "Gần đây",
-  the chosen customer above them where it is none of the five, the others at "Xem thêm" under them; the search finds
+  drawn, then "Xem thêm". **A customer's picker looks in the name and the phone alone, never the code or the address,
+  here and in the typed box from 768** (the human, 2027-01-01). **A new order's customers open on the five of the newest
+  orders** (2026-12-31), under "Gần đây", the chosen customer above them where it is none of the five, the others at "Xem thêm" under them; the search finds
   everybody. With no order held by the device, or 8 customers or fewer, the list is whole. The row that adds stays at the sheet's foot, naming the typed words. A carrier's name is chosen
   from those used before, "Tên khác" turning the sheet into one box; with none used before it is a box to type in. Words
   of one's own (a field of kind words) are typed. From 768 the boxes are Mantine's.
