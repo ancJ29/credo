@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { draw, drawApp } from '../../../tests/render';
 import { Providers } from '../../frame/Providers';
-import { useCameFrom } from '../../cameFrom';
+import { pathBefore, useCameFrom } from '../../cameFrom';
 import { RecordTop } from './RecordTop';
 
 const user = userEvent.setup({ delay: null });
@@ -22,7 +22,10 @@ function app(list: string) {
         <Link to="/customers/c1">to a customer</Link>
         <Link to="/orders/o1">to the record</Link>
         {pathname === '/orders/o1' && (
-          <RecordTop back={{ href: list, label: 'Back to orders', words: 'Orders' }} />
+          <RecordTop
+            back={{ href: list, label: 'Back to orders', words: 'Orders' }}
+            before={pathBefore}
+          />
         )}
       </>
     );

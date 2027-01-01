@@ -2896,6 +2896,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Whether the record is edited: a focus the press left goes to the row’s act.',
         },
+        {
+          prop: 'before',
+          is: 'meaning',
+          line: 'The path the browser’s back would show: where it is the list’s, the way back takes that back.',
+        },
       ],
       decides: [],
       fixes: [

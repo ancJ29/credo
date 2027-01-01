@@ -110,7 +110,6 @@ describe('PageShell', () => {
     expect(screen.getByText('NV-001')).toBeTruthy();
     const stack = screen.getByText('Body').closest('.mantine-Stack-root') as HTMLElement;
     expect(stack.style.getPropertyValue('--stack-gap')).toContain('xs');
-
   });
 
   it('given a `card` and a way back that leads to no kind’s list (Settings), it keeps the title row’s way back and draws no top row', () => {

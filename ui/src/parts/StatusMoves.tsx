@@ -208,13 +208,7 @@ export function usePhoneMoves<Doc extends { record: FlowRecord; v: string }, Don
         .moves(kind, doc.record, i18n.language as Language)
         .map((one) => buttonOf(one, t, stateWord))
     : [];
-  const { ahead, next } = aheadOf(
-    flow,
-    kind,
-    doc?.record ?? { id: '', state: '' },
-    moves,
-    filled,
-  );
+  const { ahead, next } = aheadOf(flow, kind, doc?.record ?? { id: '', state: '' }, moves, filled);
   return { moves: ahead.filter((one) => one !== next), next, busy, press, says };
 }
 

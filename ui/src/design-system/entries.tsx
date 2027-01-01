@@ -3821,7 +3821,8 @@ export const ENTRIES: Entry[] = [
     kind: 'Overlays',
     description:
       'The top row of a record\'s page on a phone, which has no app bar and no bottom bar: the way back, a chevron and the list\'s name, and at the end "⋯", or "Hủy" while the record is edited. It stays on top however far the page is scrolled, edge to edge, a line under it, its layer over the foot\'s so that the "⋯" sheet opens over the foot. The way back is the browser\'s back where the list is the page before, so that its scroll is as it was; else the list\'s own address, with the range or the search the page kept. None is drawn while an edit that would be lost is open.',
-    props: '/** None while an edit that would be lost with the page is open. */ · back?: TopBack | undefined · /** "⋯", or "Hủy" while the record is edited. */ · acts?: ReactNode · editing?: boolean',
+    props:
+      '/** None while an edit that would be lost with the page is open. */ · back?: TopBack | undefined · /** "⋯", or "Hủy" while the record is edited. */ · acts?: ReactNode · editing?: boolean · /** The path the browser\'s back would show (`pathBefore`): where it is the list\'s, "‹" takes that back. */ · before?: () => string | undefined',
     useWhen: ['A record’s page on a phone; `PageShell` draws it from the page’s `card`.'],
     dontUseWhen: [
       'A list or a tab page: those keep the app bar and the bottom bar.',

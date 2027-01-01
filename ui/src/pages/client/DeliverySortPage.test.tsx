@@ -135,8 +135,8 @@ describe('the sort page over an order that stands', () => {
 
 describe('a save still on its way while another day is chosen', () => {
   it('says what it met over the day it was for, and nothing over the other', async () => {
-      // a test presses faster than a hand: a foot's second tap is held off
-      unhurried();
+    // a test presses faster than a hand: a foot's second tap is held off
+    unhurried();
     atWidth('phone');
     const { api, open, another } = await arranged();
     // a second day of the one driver, so that another can be chosen

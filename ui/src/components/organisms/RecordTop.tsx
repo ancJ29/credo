@@ -1,6 +1,5 @@
 import { type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router';
-import { pathBefore } from '../../cameFrom';
 import { TitleRow } from '../molecules/TitleRow';
 import classes from './RecordTop.module.css';
 
@@ -13,12 +12,15 @@ export function RecordTop({
   back,
   acts,
   editing = false,
+  before,
 }: {
   /** None while an edit that would be lost with the page is open. */
   back?: TopBack | undefined;
   /** "⋯", or "Hủy" while the record is edited. */
   acts?: ReactNode;
   editing?: boolean;
+  /** The path the browser's back would show (`pathBefore`): where it is the list's, "‹" takes that back. */
+  before?: () => string | undefined;
 }) {
   const inApp = useInRouterContext();
   // The press that started or stopped the edit is gone with it, so the focus it left goes to the row's act.
@@ -33,7 +35,7 @@ export function RecordTop({
   return (
     <div ref={row} className={classes.top} data-testid="record-top">
       {back && inApp ? (
-        <InAppRow back={back} acts={acts} />
+        <InAppRow back={back} acts={acts} before={before} />
       ) : (
         <TitleRow back={back && { to: back.href, ...back }} acts={acts} />
       )}
@@ -43,10 +45,18 @@ export function RecordTop({
 
 /** The way back inside the app: the browser's back where the list is the page before, so that its scroll is as it was;
  * else the link's own move to the list. */
-function InAppRow({ back, acts }: { back: TopBack; acts: ReactNode }) {
+function InAppRow({
+  back,
+  acts,
+  before,
+}: {
+  back: TopBack;
+  acts: ReactNode;
+  before: (() => string | undefined) | undefined;
+}) {
   const navigate = useNavigate();
   const onClick = (event: MouseEvent) => {
-    if (pathBefore() !== back.href.split('?')[0]) return;
+    if (before?.() !== back.href.split('?')[0]) return;
     event.preventDefault();
     void navigate(-1);
   };

@@ -48,7 +48,7 @@ export function ReturnedLines({ page, order }: { page: PageProps; order: OrderDo
 }
 
 /** Whether this person is offered "Khách trả hàng" on this order now. */
-export const mayReturnOf = (user: PageProps['user'], order: OrderDoc['record']) =>
+const mayReturnOf = (user: PageProps['user'], order: OrderDoc['record']) =>
   order.state === 'fulfilled' && can(user, 'orders.canEdit') && returnableOf(order).length > 0;
 
 /**

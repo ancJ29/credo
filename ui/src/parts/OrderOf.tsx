@@ -24,7 +24,7 @@ import { useBackAct } from './StatusMoves';
 import { deliveryPathFor } from './personPaths';
 import { putOrder, showDelivery } from '../copies';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
-import { mayReturnOf, useCustomerReturn } from './CustomerReturn';
+import { useCustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack, useGoodsBack } from './GoodsBack';
 import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';

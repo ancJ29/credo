@@ -10,26 +10,27 @@ function lend(context: typeof FootingContext, register: () => () => void) {
   );
 }
 
-describe.each([
-  ['useOwnFoot', useOwnFoot, FootingContext],
-] as const)('%s', (_name, use, context) => {
-  it('tells the frame while on, and takes it back as the page goes', () => {
-    const gone = vi.fn();
-    const register = vi.fn(() => gone);
-    const view = renderHook(() => use(true), { wrapper: lend(context, register) });
-    expect(register).toHaveBeenCalledOnce();
-    expect(gone).not.toHaveBeenCalled();
-    view.unmount();
-    expect(gone).toHaveBeenCalledOnce();
-  });
+describe.each([['useOwnFoot', useOwnFoot, FootingContext]] as const)(
+  '%s',
+  (_name, use, context) => {
+    it('tells the frame while on, and takes it back as the page goes', () => {
+      const gone = vi.fn();
+      const register = vi.fn(() => gone);
+      const view = renderHook(() => use(true), { wrapper: lend(context, register) });
+      expect(register).toHaveBeenCalledOnce();
+      expect(gone).not.toHaveBeenCalled();
+      view.unmount();
+      expect(gone).toHaveBeenCalledOnce();
+    });
 
-  it('tells nothing while off', () => {
-    const register = vi.fn(() => () => undefined);
-    renderHook(() => use(false), { wrapper: lend(context, register) });
-    expect(register).not.toHaveBeenCalled();
-  });
+    it('tells nothing while off', () => {
+      const register = vi.fn(() => () => undefined);
+      renderHook(() => use(false), { wrapper: lend(context, register) });
+      expect(register).not.toHaveBeenCalled();
+    });
 
-  it('does nothing where no frame lends a call', () => {
-    expect(() => renderHook(() => use(true)).unmount()).not.toThrow();
-  });
-});
+    it('does nothing where no frame lends a call', () => {
+      expect(() => renderHook(() => use(true)).unmount()).not.toThrow();
+    });
+  },
+);

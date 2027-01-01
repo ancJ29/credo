@@ -1,5 +1,6 @@
 import { Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { pathBefore } from '../cameFrom';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import type { Status } from '../components/atoms/StatusBadge';
@@ -90,6 +91,7 @@ export function PageShell({
           }
           acts={acts}
           editing={editing}
+          before={pathBefore}
         />
       )}
       {head ?? (

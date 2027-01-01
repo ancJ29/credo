@@ -1,11 +1,5 @@
 import { useElementSize } from '@mantine/hooks';
-import {
-  type CSSProperties,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useState,
-} from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { PHONE_QUERY, WIDTHS } from '../../design-system/tokens';
 import { useOwnFoot } from '../../footing';
 import { useMatches } from '../../useMatches';
@@ -87,7 +81,10 @@ function holdSecondTap(first: globalThis.MouseEvent) {
     const since = event.timeStamp - from;
     // a clock that went back is no later tap of this press
     if (since < 0 || since >= HOLD_MS) return off();
-    if (event.detail === 0 || Math.hypot(event.clientX - clientX, event.clientY - clientY) > HOLD_PX)
+    if (
+      event.detail === 0 ||
+      Math.hypot(event.clientX - clientX, event.clientY - clientY) > HOLD_PX
+    )
       return;
     event.preventDefault();
     event.stopPropagation();

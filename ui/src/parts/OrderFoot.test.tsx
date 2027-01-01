@@ -34,7 +34,7 @@ const cancelled = DEMO_ORDERS.find((one) => one.state === 'cancelled')!;
 function stepsOf(line: Line | undefined) {
   const own = line
     ? flowOfLine(line)
-        .kinds.order!.statuses.filter(({ stage, key }) => stage === 'confirmed' && key !== stage)
+        .kinds.order.statuses.filter(({ stage, key }) => stage === 'confirmed' && key !== stage)
         .map(({ key }) => key)
     : [];
   return [
@@ -71,7 +71,6 @@ function open(
   });
 }
 
-/** The order's page, drawn: its number and its badge. */
 /** A person who drives and may read orders: the office's own, carrying the given order's note. */
 const drives = (spied: Spied, original: Api) => {
   spied.me.mockImplementation(async () => {
@@ -85,17 +84,18 @@ const drives = (spied: Spied, original: Api) => {
   });
   changeOrders(spied, original, (doc: OrderDoc) =>
     doc.record.id === given.id && doc.record.request
-      ? {
+      ? ({
           ...doc,
           record: {
             ...doc.record,
             request: { ...doc.record.request, driver: { id: LAN.id, name: LAN.name } },
           },
-        }
+        } as OrderDoc)
       : doc,
   );
 };
 
+/** The order's page, drawn: its number and its badge. */
 const heading = async () => {
   await screen.findByRole('heading', { level: 2 }, SLOW);
   await waitFor(() => expect(document.querySelector('[data-status]')).not.toBeNull(), SLOW);
@@ -153,7 +153,6 @@ describe.each(LINES)('an order’s presses under the line of %s', (_name, line) 
     ['a driver', 'driver'],
   ])(
     'are the same on a phone as from 768, each once, for %s',
-    { timeout: 120_000 },
     async (_who, as) => {
       for (const at of stepsOf(line)) {
         atWidth('rows');
@@ -176,6 +175,8 @@ describe.each(LINES)('an order’s presses under the line of %s', (_name, line) 
         cleanup();
       }
     },
+    // every step of a line, drawn twice
+    120_000,
   );
 });
 

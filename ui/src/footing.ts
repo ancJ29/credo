@@ -8,4 +8,3 @@ export function useOwnFoot(on: boolean) {
   const register = useContext(FootingContext);
   useLayoutEffect(() => (on ? register?.() : undefined), [on, register]);
 }
-

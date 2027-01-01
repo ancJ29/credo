@@ -3,7 +3,6 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
-import userEvent from '@testing-library/user-event';
 import { PageHeader, type RecordCard } from './PageHeader';
 import { drawInFrame } from '../../../tests/frame';
 
