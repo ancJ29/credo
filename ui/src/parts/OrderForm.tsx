@@ -353,7 +353,7 @@ function FormFields({
   /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
   const save = (confirmNow?: true) => {
     // a refused box, or values too long together, holds the save and is said at the boxes
-    if (own.take() === null) return steps.closePreview();
+    if (own.take() === null) return;
     if (inHand) addLine();
     const { request, changed } = asked();
     onSave(request, changed, confirmNow);
@@ -600,22 +600,26 @@ function FormFields({
       {t('parts.cancel')}
     </ActionButton>
   );
+  // A new order's "Lưu" on a phone says what the order holds, a unit at a time, the row in hand counted.
+  const sum = staged ? unitSums(asked().request.lines, products, language) : '';
+  // In the steps' foot the presses share one row, which gives each its width.
+  const full = phone && !staged;
   const confirmPress = confirmNow && (
     <ActionButton
       meaning="main"
       busy={saving}
-      wide={phone}
+      wide={full}
       disabled={cannotSave}
       onClick={() => save(true)}
     >
-      {t('orders.saveOrder')}
+      {sum === '' ? t('orders.saveOrder') : t('orders.saveSum', { sum })}
     </ActionButton>
   );
   const keepPress = (
     <ActionButton
       meaning={confirmNow ? 'other' : 'main'}
       busy={saving}
-      wide={phone}
+      wide={full}
       disabled={cannotSave}
       onClick={() => save()}
     >
@@ -678,11 +682,9 @@ function FormFields({
           }
           first={notices?.first}
           start={start}
-          sum={unitSums(asked().request.lines, products, language)}
-          onPreview={() => {
-            if (own.take() === null) return;
-            steps.openPreview();
-          }}
+          save={
+            confirmPress ? { main: confirmPress, quiet: keepPress } : { main: keepPress }
+          }
         />
       ) : (
         <>

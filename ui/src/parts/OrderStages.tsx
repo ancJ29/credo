@@ -142,7 +142,7 @@ export function StepsHead({
 export type For = { name: string; deliverOn: string; urgent: boolean };
 
 /** A new order on a phone, a step at a time under a head that stays: the step's boxes and, pinned at the foot, the way
- * on where they are valid (`ready`), which at the last step asks for the preview. */
+ * on where they are valid (`ready`), which at the last step is the save. */
 export function OrderStages({
   steps,
   stages,
@@ -151,8 +151,7 @@ export function OrderStages({
   says,
   first,
   start,
-  sum,
-  onPreview,
+  save,
 }: {
   steps: ReturnType<typeof useStages>;
   stages: readonly Stage[];
@@ -169,9 +168,9 @@ export function OrderStages({
     photosLeft: boolean;
     customerGone: 'typed' | 'copy' | null;
   };
-  /** What the order holds, a unit at a time, said on the way to the preview; '' for nothing. */
-  sum: string;
-  onPreview: () => void;
+  /** The last step's presses, the form's own save: the main one, and the draft's beside it where the main one
+   * confirms. */
+  save: { main: ReactNode; quiet?: ReactNode };
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -246,22 +245,17 @@ export function OrderStages({
         {/* keyed: a step takes none of another's boxes as its own */}
         <Fragment key={stage.key}>{stage.body}</Fragment>
       </Stack>
-      <PageFoot
-        main={
-          <ActionButton
-            meaning="main"
-            wide
-            disabled={!stage.ready}
-            onClick={last ? onPreview : steps.forth}
-          >
-            {!last
-              ? t('orders.stepNext')
-              : sum === ''
-                ? t('orders.toPreview')
-                : t('orders.toPreviewSum', { sum })}
-          </ActionButton>
-        }
-      />
+      {last ? (
+        <PageFoot oneRow main={save.main} quiet={save.quiet} />
+      ) : (
+        <PageFoot
+          main={
+            <ActionButton meaning="main" wide disabled={!stage.ready} onClick={steps.forth}>
+              {t('orders.stepNext')}
+            </ActionButton>
+          }
+        />
+      )}
     </Stack>
   );
 }
