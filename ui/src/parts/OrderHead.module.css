@@ -1,4 +1,4 @@
-/* A record's head: on a phone the number and its "⋯", the badge and the date, the buttons; from 768 one line and one row of acts. */
+/* A record's head: on a phone the number, the badge and the date, whose turn it is; from 768 one line and one row of acts. */
 .head {
   display: flex;
   flex-direction: column;
@@ -41,6 +41,11 @@
 
 .buttons {
   min-width: 0;
+}
+
+/* A phone's head with nobody's turn to say has nothing under it. */
+.buttons:empty {
+  display: none;
 }
 
 .line {

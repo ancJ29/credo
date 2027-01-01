@@ -56,7 +56,7 @@ const BOX_OF = {
 /** A number written inside a sentence with its hyphens non-breaking, so it never breaks across two lines. */
 const whole = (text: string) => text.replaceAll('-', '\u2011');
 
-/** The head of a delivery note's page: the number with its "⋯" menu, the badge with its marks, then the order's line. */
+/** The head of a delivery note's page: the number (with its "⋯" menu where given), the badge with its marks, then the order's line. */
 export function NoteHead({
   request,
   today,
@@ -71,7 +71,8 @@ export function NoteHead({
   request: DeliveryRequest;
   today: string;
   badge: ReactNode;
-  menu: MenuAct[];
+  /** The "⋯" menu's acts; the office's page leaves them to its top row. */
+  menu?: MenuAct[];
   /** A menu of one act alone is drawn as that act's own button, not "⋯". */
   loneAct?: boolean;
   /** The order's line, under the badge: the driver's own page leaves it out. */
@@ -94,7 +95,7 @@ export function NoteHead({
             level="page"
           />
         </div>
-        {loneAct && menu.length === 1 ? (
+        {menu === undefined ? null : loneAct && menu.length === 1 ? (
           <IconAction
             framed
             label={menu[0].label}

@@ -1150,7 +1150,6 @@ export const en = {
   },
   dock: {
     back: 'Back',
-    home: 'Home',
   },
   home: {
     urgent: 'Urgent orders',

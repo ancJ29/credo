@@ -360,6 +360,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               : (dayOfCancelled(request) ?? t('orders.forDay', { day: dayWords(request.day) })),
             parent: t('nav.myDeliveries'),
           }}
+          // the page's own foot holds the way back
+          ownBack
           head={
             <div className={classes.head}>
               <NoteHead

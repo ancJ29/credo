@@ -1,3 +1,4 @@
+import { EditFoot } from '../parts/EditFoot';
 import { FileInput, Paper, Stack, Text, TextInput, Box } from '@mantine/core';
 import { PasswordBox } from '../components/atoms/PasswordBox';
 import {
@@ -150,7 +151,7 @@ function OfficeRequestSample() {
     <Stack p="md">
       <PageShell
         title={t('orders.requestTitle', { number: request.number })}
-        back={{ href: '#', children: t('reconcile.back') }}
+        back={{ href: '/deliveries', children: t('reconcile.back') }}
         card={{ parent: t('nav.short.deliveries') }}
         head={<></>}
         status="ready"
@@ -587,6 +588,7 @@ function RecordListSample({
   const [editing, setEditing] = useState(start);
   const sample = KIND_SAMPLES[kind];
   const head = sample.record;
+  const phone = usePhone();
   const edit: EditAct = {
     editing,
     edit: t('person.edit'),
@@ -617,8 +619,9 @@ function RecordListSample({
         title={head.name}
         subtitle={sample.subtitle}
         actions={reader ? undefined : <RecordActs acts={[]} edit={edit} />}
-        back={{ href: '#', children: t(`lists.${kind}.back`) }}
+        back={{ href: `/${kind}`, children: t(`lists.${kind}.back`) }}
         card={card}
+        foot={phone && card.edit && <EditFoot edit={card.edit} />}
         status="ready"
       >
         <RecordSections editing={editing} nothing={t('person.nothingYet')}>
@@ -1436,8 +1439,9 @@ function RecordPage({ state }: { state: RecordState }) {
       <PageShell
         title={words.person}
         actions={<RecordActs acts={quick} edit={edit} />}
-        back={{ href: '#', children: t('staff.back') }}
+        back={{ href: '/staff', children: t('staff.back') }}
         card={card}
+        foot={phone && edit && <EditFoot edit={edit} />}
         recordStatus={locked ? 'inactive' : undefined}
         subtitle={line}
         lead={
@@ -1508,7 +1512,7 @@ function DraftEditingSample() {
       <PageShell
         title={t('orders.orderTitle', { number: 'DH-261216-001' })}
         recordStatus="draft"
-        back={{ href: '#', children: t('orders.back') }}
+        back={{ href: '/orders', children: t('orders.back') }}
         card={{
           words: words.people[0].name,
           parent: t('nav.orders'),

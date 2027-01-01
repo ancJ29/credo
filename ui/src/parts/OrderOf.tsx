@@ -10,7 +10,7 @@ import {
 } from '@credo/shared';
 import { useOrderOf } from './useOrderOf';
 import { useTranslation } from 'react-i18next';
-import { Box, Group, Text } from '@mantine/core';
+import { Box, Text } from '@mantine/core';
 import { IconCopy, IconMessages, IconPencil } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
@@ -19,22 +19,24 @@ import { type SendChoice } from './OrderSend';
 import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
 import { OrderStatusRow, useReopenAct } from './OrderSteps';
+import { type PhonePresses, PhoneOrderPresses } from './OrderFoot';
 import { useBackAct } from './StatusMoves';
 import { deliveryPathFor } from './personPaths';
 import { putOrder, showDelivery } from '../copies';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { mayReturnOf, useCustomerReturn } from './CustomerReturn';
-import { GoodsBack, mayReceiveBack } from './GoodsBack';
+import { GoodsBack, mayReceiveBack, useGoodsBack } from './GoodsBack';
 import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
 import { UnsavedEdit } from './UnsavedOrders';
 import { linesAndNoteAlone } from './keptEdit';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
+import { deliveryPath } from './DayDeliveries';
 import { useWide } from '../useWide';
 import { NotThere } from './NotThere';
 import { SaveMessage, type RecordOutcome } from '../components/organisms/SaveMessage';
 import { type EditAct } from '../components/molecules/RecordActs';
-import { ActionMenu } from '../components/atoms/ActionMenu';
+import { ActionMenu, type MenuAct } from '../components/atoms/ActionMenu';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { useListFields } from '../listFields';
 import { useOwnWindow } from './RecordOwn';
@@ -203,6 +205,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   );
   const reopen = useReopenAct(page, doc);
   const returns = useCustomerReturn(page, doc, (saved) => putOrder(client, saved), onTheirs);
+  const goods = useGoodsBack(page, doc, (saved) => putOrder(client, saved), onTheirs);
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
   // the step before is a menu act too, pressed at once
   const back = useBackAct(
@@ -257,23 +260,27 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           },
         ]
       : [];
-  // The "⋯" menu: the copy, the correction and the move back to draft at every width; a phone adds the edit of a draft first.
-  const menuActs = phone
-    ? [
-        ...(edit && !edit.editing
-          ? [
-              {
-                label: edit.edit,
-                icon: <IconPencil size={ICON_SIZES.button} />,
-                onClick: edit.onEdit,
-              },
-            ]
-          : []),
-        ...correctActs,
-        ...urgentActs,
-        ...orderActs,
-      ]
-    : [...correctActs, ...urgentActs, ...orderActs];
+  // The "⋯" menu: the copy, the correction and the move back to draft at every width; a phone adds the edit of a draft
+  // first, and its foot's other presses after the correction (`phoneMenu`).
+  const editActs =
+    phone && edit && !edit.editing
+      ? [
+          {
+            label: edit.edit,
+            icon: <IconPencil size={ICON_SIZES.button} />,
+            onClick: edit.onEdit,
+          },
+        ]
+      : [];
+  const menuActs = [...editActs, ...correctActs, ...urgentActs, ...orderActs];
+  /** A phone's "⋯": the foot's other presses stand after the edit and the correction. */
+  const phoneMenu = (rest: MenuAct[]) => [
+    ...editActs,
+    ...correctActs,
+    ...rest,
+    ...urgentActs,
+    ...orderActs,
+  ];
 
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
   // A confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
@@ -287,24 +294,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
   const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);
 
-  // The one act the "⋯" menu would hold stands with the order's other presses: in the status row; on a delivered order
-  // beside "Khách trả hàng"; on a cancelled one under its box.
-  const lone = menuActs.length === 1 && !correcting ? menuActs[0] : undefined;
-  // From 768 every act stands in the head's one row, so the lone one is there too.
-  const lonePlace = !phone
-    ? 'row'
-    : doc && mayReturnOf(page.user, doc.record)
-      ? 'return'
-      : doc?.record.state === 'cancelled' && !keptForm
-        ? 'box'
-        : 'row';
-  const lonePress = lone && lonePlace !== 'row' && (
-    <ActionButton meaning="other" icon={lone.icon} onClick={lone.onClick}>
-      {lone.label}
-    </ActionButton>
-  );
+  // From 768 the one act the "⋯" menu would hold is a press of the head's row; a phone's "⋯" holds it even where alone.
+  const lone = !phone && menuActs.length === 1 && !correcting ? menuActs[0] : undefined;
 
-  // Every status button of the order in one row, at the top of the page under the customer's line, at every width.
+  // From 768 every status button of the order is in one row, at the top of the page under the customer's line.
   const statusRow = doc && (
     <OrderStatusRow
       key={`moves:${rowsAt}`}
@@ -312,11 +305,11 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       doc={doc}
       steps={steps}
       choice={choice}
-      inline={!phone}
+      inline
       unsaved={typed && drafting}
       filled={!otherMain && !backMain}
       urgent={wide ? urgent.act : undefined}
-      lone={lonePlace === 'row' ? lone : undefined}
+      lone={lone}
       outside={outside}
       back={back}
       says={urgent.says}
@@ -346,20 +339,231 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     />
   );
 
-  const toDriver = doc?.record.state === 'confirmed' && doc.record.request && (
-    <OpenToDeliver page={page} request={{ ...doc.record.request, state: 'waiting' }} />
-  );
   // From 768 the head holds every act in one row: the steps', the press to the driver's page, the return, "⋯", the take-away.
-  const acts = phone ? (
-    statusRow
-  ) : (
+  const acts = (
     <>
       {statusRow}
-      <div data-act="press">{toDriver}</div>
+      <div data-act="press">
+        {doc?.record.state === 'confirmed' && doc.record.request && (
+          <OpenToDeliver page={page} request={{ ...doc.record.request, state: 'waiting' }} />
+        )}
+      </div>
       <div data-act="press">{returns.press}</div>
       {cancelRow}
     </>
   );
+  // A phone draws the press to the driver's page at its foot.
+  const request = doc?.record.state === 'confirmed' ? doc.record.request : undefined;
+  const toDriver =
+    request && opensToDeliver(page.user, { ...request, state: 'waiting' }, wide)
+      ? {
+          key: 'driver',
+          word: t('myDeliveries.open'),
+          meaning: 'main' as const,
+          to: deliveryPath(request, true),
+        }
+      : undefined;
+
+  /** The order's page, given what a phone's presses draw of it. */
+  function drawn(atFoot: PhonePresses) {
+    const order = doc!;
+    return (
+      <Box maw={tablet && (keptForm || correcting) ? 640 : undefined}>
+        <PageShell
+          title={t('orders.orderTitle', { number: order.record.number })}
+          back={{ href: '/orders', children: t('orders.back') }}
+          head={
+            // from 768 what comes under the acts stands as far from them as under a note's
+            <Box mb={phone ? undefined : 'xs'}>
+              <OrderHead
+                number={t('orders.orderTitle', { number: order.record.number })}
+                code={order.record.number}
+                status={order.record.state}
+                statusWord={words.of('order', order.record)}
+                statusColour={words.colourOf('order', order.record)}
+                // from 768 the day stands in the card, and the total in the goods' table
+                facts={
+                  phone
+                    ? [
+                        shownDay(orderDayOf(order.record), i18n.language as Language),
+                        ...(seesPrices(page.user) && order.record.total !== undefined
+                          ? [money(order.record.total)]
+                          : []),
+                      ].join(' · ')
+                    : ''
+                }
+                menu={
+                  !phone && menuActs.length > 1 && !correcting ? (
+                    <ActionMenu label={t('person.moreActs')} acts={menuActs} />
+                  ) : undefined
+                }
+                back={{
+                  href: '/orders',
+                  children: t('orders.back'),
+                  parent: t('nav.orders'),
+                }}
+                tags={<OrderMarks order={order.record} page={page} />}
+                rest={
+                  shownStatusOf(words.flow, order.record) === 'parted'
+                    ? t('orders.restAt', {
+                        step:
+                          words.named('order', unpartedStatusOf(words.flow, order.record)) ??
+                          stateWord(order.record.state),
+                      })
+                    : undefined
+                }
+                buttons={
+                  correcting
+                    ? undefined
+                    : !phone
+                      ? acts
+                      : atFoot.turn !== null && <Text>{atFoot.turn}</Text>
+                }
+              />
+            </Box>
+          }
+          card={{
+            words: order.record.customer.name,
+            parent: t('nav.orders'),
+            edit: edit && { ...edit, onStop: letEditGo },
+            // what is typed in a draft's edit is kept, so the way back stays
+            kept: true,
+            more: correcting
+              ? undefined
+              : { label: t('person.moreActs'), acts: phoneMenu(atFoot.menu) },
+          }}
+          foot={phone && !correcting && atFoot.foot}
+          status="ready"
+          onRetry={copy.reload}
+        >
+          {pulling}
+          {order.record.copiedFrom && (
+            <Text>
+              <PersonName
+                name={t('orders.copiedFrom', { number: order.record.copiedFrom.number })}
+                to={`/orders/${order.record.copiedFrom.id}`}
+              />
+            </Text>
+          )}
+          <CopyFailed failed={copy.checkFailed} />
+          {/* a cancel is said by the badge and the box under the head */}
+          {done && done.what !== 'cancelled' && (
+            <FormMessage key={done.v} kind="success" reveal={phone}>
+              <NamedIn
+                quiet
+                sentence={t(`orders.done.${done.what}`, {
+                  number: NAME_MARK,
+                  step: words.of('order', done.record) ?? stateWord(done.record.state),
+                })}
+                name={order.record.request?.number ?? ''}
+                to={
+                  (done.what === 'given' || done.what === 'sent') && order.record.request
+                    ? deliveryPathFor(page.user, order.record.request.id)
+                    : undefined
+                }
+              />
+            </FormMessage>
+          )}
+          {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
+          <SaveSays
+            outcome={record.outcome}
+            detail={record.detail}
+            onReload={() => record.theirs && onTheirs(record.theirs)}
+          />
+          {!phone && steps.refusal && (
+            <FormMessage kind="error">
+              {t(presses.on ? 'orders.pressForbidden' : steps.refusal)}
+            </FormMessage>
+          )}
+          {phone && !correcting && atFoot.says}
+          {unsavedEdit}
+          {dayMove.says}
+          {ownWindow.says}
+          {/* A correction is an edit: the head and the correction alone, no press on the order beside it until it is saved or cancelled. */}
+          {!correcting && (
+            <>
+              <GoodsBack
+                doc={order}
+                act={
+                  !phone &&
+                  goods.press && (
+                    <ActionButton
+                      meaning={backMain ? 'main' : 'other'}
+                      busy={goods.busy}
+                      onClick={goods.press}
+                    >
+                      {t('orders.receivedBack')}
+                    </ActionButton>
+                  )
+                }
+              />
+              {!phone && goods.says}
+              {returns.says}
+              {phone && atFoot.windows}
+              {returns.window}
+            </>
+          )}
+          {(mayCorrect || correcting) && (
+            <OrderCorrect
+              key={`correct:${order.record.id}`}
+              locked={correctLocked}
+              edit={kept}
+              page={page}
+              doc={order}
+              onDone={(saved) => putOrder(client, saved)}
+              onTheirs={onTheirs}
+              onOpen={setCorrecting}
+              pressed={askedCorrect}
+            />
+          )}
+          {dayMove.window}
+          {ownWindow.window}
+          {keptForm && !kept.ready ? null : keptForm ? (
+            <RecordSections editing foldEditing={phone} nothing={t('person.nothingYet')}>
+              <Editor
+                key={`${order.record.id}:${record.formKey}`}
+                page={page}
+                existing={{ doc: order, onDirty: setTyped, edit: kept, mayCorrect }}
+                saving={record.saving}
+                onSave={save}
+              />
+            </RecordSections>
+          ) : correcting ? null : (
+            <OrderView
+              onTypeProducts={
+                correctActs.length > 0 ? () => setAskedCorrect((was) => was + 1) : undefined
+              }
+              doc={order}
+              mayOpenRequest={can(page.user, 'deliveries.canView')}
+              sayMoved={phone && drafting}
+              viewer={page}
+              tab={tab}
+              onTab={onTab}
+              onMoveDay={dayMove.ask}
+              own={ownWindow.act}
+              onMend={outside.mend}
+            />
+          )}
+          {/* From 768 a draft's form has no tabs: its memos stand in a card under it, outside the form. */}
+          {!phone && keptForm && kept.ready && (page.memos || order.memos?.length) ? (
+            // as far under the form's foot as the form's cards stand from each other: the page's own gap here is the head's
+            <Box mt="calc(var(--mantine-spacing-lg) - var(--mantine-spacing-xs))">
+              <RecordSections editing={false}>
+                <SectionCard
+                  icon={<IconMessages size={ICON_SIZES.inline} />}
+                  title={t('memos.title')}
+                >
+                  <OrderMemos key={order.record.id} page={page} doc={order} />
+                </SectionCard>
+              </RecordSections>
+            </Box>
+          ) : null}
+          {phone && !correcting && cancelRow}
+          <AddingPerson page={page} choice={choice} />
+        </PageShell>
+      </Box>
+    );
+  }
 
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
@@ -368,194 +572,29 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           {t('orders.orderNotThere')}
         </NotThere>
       ) : (
-        // a tablet holds a draft's form and the correction to a column; the order read takes the page's width
-        <Box maw={tablet && (keptForm || correcting) ? 640 : undefined}>
-          <PageShell
-            title={t('orders.orderTitle', { number: doc.record.number })}
-            back={{ href: '/orders', children: t('orders.back') }}
-            head={
-              // from 768 what comes under the acts stands as far from them as under a note's
-              <Box mb={phone ? undefined : 'xs'}>
-                <OrderHead
-                  number={t('orders.orderTitle', { number: doc.record.number })}
-                  code={doc.record.number}
-                  status={doc.record.state}
-                  statusWord={words.of('order', doc.record)}
-                  statusColour={words.colourOf('order', doc.record)}
-                  // from 768 the day stands in the card, and the total in the goods' table
-                  facts={
-                    phone
-                      ? [
-                          shownDay(orderDayOf(doc.record), i18n.language as Language),
-                          ...(seesPrices(page.user) && doc.record.total !== undefined
-                            ? [money(doc.record.total)]
-                            : []),
-                        ].join(' · ')
-                      : ''
-                  }
-                  menu={
-                    menuActs.length > 1 && !correcting ? (
-                      <ActionMenu label={t('person.moreActs')} acts={menuActs} />
-                    ) : undefined
-                  }
-                  back={{
-                    href: '/orders',
-                    children: t('orders.back'),
-                    parent: t('nav.orders'),
-                  }}
-                  stopEdit={
-                    phone && editing && drafting ? (
-                      <ActionButton meaning="quiet" onClick={letEditGo}>
-                        {t('person.stopEdit')}
-                      </ActionButton>
-                    ) : undefined
-                  }
-                  tags={<OrderMarks order={doc.record} page={page} />}
-                  rest={
-                    shownStatusOf(words.flow, doc.record) === 'parted'
-                      ? t('orders.restAt', {
-                          step:
-                            words.named('order', unpartedStatusOf(words.flow, doc.record)) ??
-                            stateWord(doc.record.state),
-                        })
-                      : undefined
-                  }
-                  buttons={correcting ? undefined : acts}
-                />
-              </Box>
-            }
-            card={{
-              words: doc.record.customer.name,
-              parent: t('nav.orders'),
-              edit,
-            }}
-            status="ready"
-            onRetry={copy.reload}
-          >
-            {pulling}
-            {doc.record.copiedFrom && (
-              <Text>
-                <PersonName
-                  name={t('orders.copiedFrom', { number: doc.record.copiedFrom.number })}
-                  to={`/orders/${doc.record.copiedFrom.id}`}
-                />
-              </Text>
-            )}
-            <CopyFailed failed={copy.checkFailed} />
-            {/* a cancel is said by the badge and the box under the head */}
-            {done && done.what !== 'cancelled' && (
-              <FormMessage kind="success">
-                <NamedIn
-                  quiet
-                  sentence={t(`orders.done.${done.what}`, {
-                    number: NAME_MARK,
-                    step: words.of('order', done.record) ?? stateWord(done.record.state),
-                  })}
-                  name={doc.record.request?.number ?? ''}
-                  to={
-                    (done.what === 'given' || done.what === 'sent') && doc.record.request
-                      ? deliveryPathFor(page.user, doc.record.request.id)
-                      : undefined
-                  }
-                />
-              </FormMessage>
-            )}
-            {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
-            <SaveSays
-              outcome={record.outcome}
-              detail={record.detail}
-              onReload={() => record.theirs && onTheirs(record.theirs)}
-            />
-            {steps.refusal && (
-              <FormMessage kind="error">
-                {t(presses.on ? 'orders.pressForbidden' : steps.refusal)}
-              </FormMessage>
-            )}
-            {unsavedEdit}
-            {dayMove.says}
-            {ownWindow.says}
-            {/* A correction is an edit: the head and the correction alone, no press on the order beside it until it is saved or cancelled. */}
-            {!correcting && (
-              <>
-                {phone && toDriver}
-                <GoodsBack
-                  key={`back:${doc.v}`}
-                  page={page}
-                  doc={doc}
-                  filled={backMain}
-                  onDone={(saved) => putOrder(client, saved)}
-                  onTheirs={onTheirs}
-                />
-                {returns.says}
-                {phone && returns.press && (
-                  <Group gap="xs">
-                    {returns.press}
-                    {lonePlace === 'return' && lonePress}
-                  </Group>
-                )}
-                {returns.window}
-              </>
-            )}
-            {(mayCorrect || correcting) && (
-              <OrderCorrect
-                key={`correct:${doc.record.id}`}
-                locked={correctLocked}
-                edit={kept}
-                page={page}
-                doc={doc}
-                onDone={(saved) => putOrder(client, saved)}
-                onTheirs={onTheirs}
-                onOpen={setCorrecting}
-                pressed={askedCorrect}
-              />
-            )}
-            {dayMove.window}
-            {ownWindow.window}
-            {keptForm && !kept.ready ? null : keptForm ? (
-              <RecordSections editing foldEditing={phone} nothing={t('person.nothingYet')}>
-                <Editor
-                  key={`${doc.record.id}:${record.formKey}`}
-                  page={page}
-                  existing={{ doc, onDirty: setTyped, edit: kept, mayCorrect }}
-                  saving={record.saving}
-                  onSave={save}
-                />
-              </RecordSections>
-            ) : correcting ? null : (
-              <OrderView
-                onTypeProducts={
-                  correctActs.length > 0 ? () => setAskedCorrect((was) => was + 1) : undefined
-                }
-                doc={doc}
-                mayOpenRequest={can(page.user, 'deliveries.canView')}
-                sayMoved={phone && drafting}
-                viewer={page}
-                tab={tab}
-                onTab={onTab}
-                onMoveDay={dayMove.ask}
-                own={ownWindow.act}
-                onMend={outside.mend}
-                underBox={lonePlace === 'box' && lonePress && <Group>{lonePress}</Group>}
-              />
-            )}
-            {/* From 768 a draft's form has no tabs: its memos stand in a card under it, outside the form. */}
-            {!phone && keptForm && kept.ready && (page.memos || doc.memos?.length) ? (
-              // as far under the form's foot as the form's cards stand from each other: the page's own gap here is the head's
-              <Box mt="calc(var(--mantine-spacing-lg) - var(--mantine-spacing-xs))">
-                <RecordSections editing={false}>
-                  <SectionCard
-                    icon={<IconMessages size={ICON_SIZES.inline} />}
-                    title={t('memos.title')}
-                  >
-                    <OrderMemos key={doc.record.id} page={page} doc={doc} />
-                  </SectionCard>
-                </RecordSections>
-              </Box>
-            ) : null}
-            {phone && !correcting && cancelRow}
-            <AddingPerson page={page} choice={choice} />
-          </PageShell>
-        </Box>
+        // a tablet holds a draft's form and the correction to a column; the order read takes the page's width.
+        // A phone's presses are its foot's and "⋯"'s; from 768 the head's row draws its own.
+        <PhoneOrderPresses
+          page={page}
+          doc={doc}
+          steps={steps}
+          choice={choice}
+          filled={!otherMain && !backMain}
+          outside={outside}
+          asking={asking}
+          onAsk={setAsking}
+          onTheirs={onTheirs}
+          onDone={stored}
+          toDriver={toDriver}
+          goods={goods}
+          goodsMain={backMain}
+          returnAct={returns.act}
+          unsaved={typed && drafting}
+          back={back}
+          says={urgent.says}
+        >
+          {drawn}
+        </PhoneOrderPresses>
       )}
     </Loaded>
   );

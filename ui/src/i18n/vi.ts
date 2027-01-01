@@ -1146,7 +1146,6 @@ export const vi: Dictionary = {
   },
   dock: {
     back: 'Quay lại',
-    home: 'Trang chủ',
   },
   home: {
     urgent: 'Đơn gấp',

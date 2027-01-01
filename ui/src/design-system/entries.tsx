@@ -181,7 +181,7 @@ import {
   PageTabsStates,
   SaveBarStates,
   PageFootStates,
-  RecordDockStates,
+  RecordTopStates,
   BottomBarStates,
   MadeDaysStates,
   RecordFactsStates,
@@ -1035,9 +1035,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageShell',
     kind: 'Layout',
     description:
-      'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready. Given `card` and a way back, a record’s page on a phone draws the title row with the edit over its card, as PageHeader does.',
+      'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready. Given `card` and a way back to a list, a record’s page on a phone draws RecordTop over it (the way back, with “⋯” or “Hủy”) and `foot` last, after the page’s red press; `ownBack` is a page whose own foot holds the way back, which gets no top row.',
     props:
-      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · children: ReactNode",
+      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · head?: ReactNode · card?: RecordCard · level?: 'list' | 'page' · foot?: ReactNode · ownBack?: boolean · children: ReactNode",
     useWhen: ['A signed-in page loads its data and shows it under its title.'],
     dontUseWhen: [
       'A page before sign-in: that is DoorCard’s.',
@@ -1555,6 +1555,7 @@ export const ENTRIES: Entry[] = [
       'Caption',
       'CustomerBox',
       'TitleRow',
+      'PageFoot',
     ],
     useWhen: [
       'You are about to build the page of one record that people read far more than they change.',
@@ -3566,9 +3567,9 @@ export const ENTRIES: Entry[] = [
     name: 'MoveRow',
     kind: 'Buttons',
     description:
-      "The moves a record allows from where it stands: one button for each status the company’s map allows, each named for its act (the status’s own act, or “Chuyển sang” and its name), a press moving at once and asking nothing, drawn in the colour the company gave it where it gave one (the main filled, another outlined). The label names the group for a screen reader and is not drawn. Busy while a move is made, it takes no second press; `disabled` takes every press but one that saves nothing of the record, which stays open, while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. The row is one wrapped line of the moves. Given `arranged` (the order page’s) it stands in a fixed order, the filled button first, then the page’s plain press, the other moves and presses, in rows below 1200 (two share one only where the words of both fit) and in one line from it; only this row draws `acts` (the page's own presses: the confirm, the give; the one marked `main` is the filled button) and `main` (a move that is the page’s one filled button, pressed as any other; the row then keeps the rest). With no move to offer it draws nothing, so a company that sets none has no row. On a phone a button whose words are wider than the screen breaks them onto further lines and grows with them, so it never leaves the edge.",
+      "The moves a record allows from where it stands: one button for each status the company’s map allows, each named for its act (the status’s own act, or “Chuyển sang” and its name), a press moving at once and asking nothing, drawn in the colour the company gave it where it gave one (the main filled, another outlined). The label names the group for a screen reader and is not drawn. Busy while a move is made, it takes no second press; `disabled` takes every press but one that saves nothing of the record, which stays open, while the page cannot move yet, and `hint` says why under the buttons; what the move left (a refusal, a newer record) is `says`, drawn under the buttons. The row is one wrapped line of the moves. Given `arranged` (the order page’s) it stands in a fixed order, the filled button first, then the page’s plain press, the other moves and presses, in one line (a phone draws these presses at its foot instead); only this row draws `acts` (the page's own presses: the confirm, the give; the one marked `main` is the filled button) and `main` (a move that is the page’s one filled button, pressed as any other; the row then keeps the rest). With no move to offer it draws nothing, so a company that sets none has no row. On a phone a button whose words are wider than the screen breaks them onto further lines and grows with them, so it never leaves the edge.",
     props:
-      'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · main?: Move · acts?: readonly RowAct[] · /** The order page\'s row: the main step, the plain press ("Giao đơn này"), then the outlined ones, in two rows below 1200 and in one line from it. */ · arranged?: boolean · /** The row has no box of its own: its presses join the acts row it stands in, as wide as their words, and what it says goes under that row (`data-act`). */ · inline?: boolean · onMove: (key: string) => void · says?: ReactNode',
+      'label: string · moves: readonly Move[] · busy: boolean · disabled?: boolean · hint?: string · main?: Move · acts?: readonly RowAct[] · /** The order page\'s row from a tablet\'s width: the main step, the plain press ("Giao đơn này"), then the outlined ones (`orderedPresses`). */ · arranged?: boolean · /** The row has no box of its own: its presses join the acts row it stands in, as wide as their words, and what it says goes under that row (`data-act`). */ · inline?: boolean · onMove: (key: string) => void · says?: ReactNode',
     useWhen: [
       'A record’s page offers the statuses its company allows it to move to inside its stage.',
     ],
@@ -3765,9 +3766,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageFoot',
     kind: 'Overlays',
     description:
-      "The foot of a page that has no bar of its own under it: the message over the acts, the one main act and the quiet one beside it. From a tablet's width it is the page's last block, one row at the end with the quiet act first and the main one last, each as wide as its words; on a phone the main act then the quiet one stand one under another at full width, pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered, and the frame is told it is drawn so that the app's bar is left out under it for as long as it is; the box being typed in is scrolled clear of it, where the focus moves into a box, the keyboard opens or its height changes, and never while the page is only read. The reading order is the seen order.",
+      "The foot of a page that has no bar of its own under it: the message over the acts, the one main act and the quiet one beside it; on a phone it is a record page's next act. From a tablet's width it is the page's last block, one row at the end with the quiet act first and the main one last, each as wide as its words; on a phone the two share one row in equal halves, the quiet one at the left and the main one at the right, and where a name does not fit its half on one line they stand one a line at full width, the main one on top (a name wider than the line breaks and its press grows); one act alone takes the width; it is pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered, and the frame is told it is drawn so that the app's bar is left out under it for as long as it is; the box being typed in is scrolled clear of it, where the focus moves into a box, the keyboard opens or its height changes, and never while the page is only read. The second tap of a double tap, where a press of the foot was and within half a second of it, takes nothing, since the press under the thumb may be another by then.",
     props:
-      "message?: ReactNode · main: ReactNode · quiet?: ReactNode · /** Pinned at every width, from a tablet's over the page's column and clear of the side menu. */ · pinned?: boolean · /** On a phone the two acts share one row, the main one taking what the other leaves. */ · oneRow?: boolean · /** On a phone pinned over the company's bar, which stays. */ · overBar?: boolean",
+      "message?: ReactNode · main: ReactNode · quiet?: ReactNode · /** Pinned at every width, from a tablet's over the page's column and clear of the side menu. */ · pinned?: boolean · /** On a phone pinned over the company's bar, which stays. */ · overBar?: boolean · /** Names the presses as one group, for a reader of the screen. */ · label?: string",
     useWhen: ['A full-screen form with its own foot: the quick naming, the first setup.'],
     dontUseWhen: [
       'A form edited in place whose changes are counted: that is SaveBar’s.',
@@ -3806,31 +3807,28 @@ export const ENTRIES: Entry[] = [
     name: 'BottomBar',
     kind: 'Overlays',
     description:
-      "The fixed bar at the foot of a page that has a main action (a \"Tạo phiếu giao\" window, the driver's note, the day's close): white, a line above it, over the page's content. Its children are laid out in one row, the first (a back press, 52 px square) at its own size and the last, the main press, filling the rest. While it is drawn the floating back, section and home buttons are not (the shell is told), and the phone's bottom bar is left out; a block as tall as the bar is drawn in the page's flow, so nothing hides behind it. Pages without a bar keep the floating buttons. Given `column` (the width of the page's content column), at a PC (1200 and up) its presses are held to that width, centred under the content; a phone and a tablet are as without it.",
+      "The fixed bar at the foot of a page that has a main action (a \"Tạo phiếu giao\" window, the driver's note): white, a line above it, over the page's content. Its children are laid out in one row, the first (a back press, 52 px square) at its own size and the last, the main press, filling the rest. While it is drawn the phone's bottom bar is left out; a block as tall as the bar is drawn in the page's flow, so nothing hides behind it. Given `column` (the width of the page's content column), at a PC (1200 and up) its presses are held to that width, centred under the content; a phone and a tablet are as without it.",
     props:
       "children: ReactNode · column?: number · /** What must stay in view over the presses, a strip of the bar's own; none draws the presses alone. */ · note?: ReactNode",
-    useWhen: ['A page has a main action at its foot that the floating buttons would cover.'],
-    dontUseWhen: [
-      'A record’s page with no main action: that keeps RecordDock’s floating buttons.',
-      'A form’s own foot with its acts: that is PageFoot’s.',
-    ],
-    instead: 'RecordDock',
+    useWhen: ['A page’s foot holds its way back beside its main act.'],
+    dontUseWhen: ['A foot with its acts alone: that is PageFoot’s.'],
+    instead: 'PageFoot',
     states: BottomBarStates,
   },
   {
     group: 'Organisms',
-    name: 'RecordDock',
+    name: 'RecordTop',
     kind: 'Overlays',
     description:
-      "The dock of a record's page on a phone: floating at the foot, clear of the phone's home bar, the round way back at one end and at the other one pill of two presses, the record kind's list (its icon the one the bottom bar draws for it) and the home page, in the brand's filled colour with white icons. Each press is 44 px at the least, growing with the text size, named by its words and as a tip. It draws nothing of its own to refresh: a phone refreshes by a pull. `onBack` is the back press; the page pads its own foot by the dock's height.",
-    props: 'back: string · onBack: () => void · list: DockStop · home: DockStop',
-    useWhen: ['A record’s page on a phone, which has no app bar and no bottom bar.'],
+      'The top row of a record\'s page on a phone, which has no app bar and no bottom bar: the way back, a chevron and the list\'s name, and at the end "⋯", or "Hủy" while the record is edited. It stays on top however far the page is scrolled, edge to edge, a line under it, its layer over the foot\'s so that the "⋯" sheet opens over the foot. The way back is the browser\'s back where the list is the page before, so that its scroll is as it was; else the list\'s own address, with the range or the search the page kept. None is drawn while an edit that would be lost is open.',
+    props: '/** None while an edit that would be lost with the page is open. */ · back?: TopBack | undefined · /** "⋯", or "Hủy" while the record is edited. */ · acts?: ReactNode · editing?: boolean',
+    useWhen: ['A record’s page on a phone; `PageShell` draws it from the page’s `card`.'],
     dontUseWhen: [
       'A list or a tab page: those keep the app bar and the bottom bar.',
-      'A form’s own foot with its acts: that is PageFoot’s.',
+      'The next act of the record: that is PageFoot’s, at the foot.',
     ],
     instead: 'PageFoot',
-    states: RecordDockStates,
+    states: RecordTopStates,
   },
   {
     group: 'Organisms',
@@ -3855,9 +3853,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headings',
     description:
-      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's and no row is drawn: the edit stands at the end of the title's own line, via `headAct`, the chip after the title where it fits): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a locked record's chip stands on a line of its own under the code and the unit) (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `tag`, a word beside the title (the console's Root, on a page the root may set) is drawn after it where the title is drawn in the page (a PC's), and not in a phone's title row. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
+      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `card` (a record's), a phone draws the lead block (under a title row with the way back named by `card.parent`, where `back` is given; a record's own page has RecordTop instead): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a locked record's chip stands on a line of its own under the code and the unit) (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `tag`, a word beside the title (the console's Root, on a page the root may set) is drawn after it where the title is drawn in the page (a PC's), and not in a phone's title row. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
     props:
-      "title: string · /** Drawn in the page's own heading in place of the title's words. */ · heading?: ReactNode · actions?: ReactNode · status?: Status · statusWord?: string | undefined · statusColour?: FlowColour | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · docked?: boolean · level?: 'list' | 'page' · phoneBack?: TitleBack · headAct?: ReactNode · tag?: string | undefined",
+      "title: string · /** Drawn in the page's own heading in place of the title's words. */ · heading?: ReactNode · actions?: ReactNode · status?: Status · statusWord?: string | undefined · statusColour?: FlowColour | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · level?: 'list' | 'page' · phoneBack?: TitleBack · tag?: string | undefined",
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",

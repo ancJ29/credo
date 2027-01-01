@@ -67,6 +67,20 @@ function buttonOf(
   };
 }
 
+/** The moves a record's presses offer, the way back left out (it is the page's "⋯" menu's, `useBackAct`), and the
+ * next one where `filled`. */
+function aheadOf(
+  flow: ReturnType<typeof useFlow>,
+  kind: 'order' | 'request',
+  record: FlowRecord,
+  moves: readonly ReturnType<typeof buttonOf>[],
+  filled: boolean,
+) {
+  const back = backMovesFor(flow, kind, record, [...moves]);
+  const ahead = moves.filter((move) => !back.includes(move));
+  return { ahead, next: filled ? nextMoveFor(flow, kind, record, ahead) : undefined };
+}
+
 /** The moves row of an order or a delivery: a button for each status the company's map allows from where it stands, for
  * whoever may move it, and nothing for a company that sets none. A press moves at once; a refusal is said under the
  * buttons, and a newer record (`onTheirs`) is shown on the press of its act. */
@@ -117,10 +131,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   const moves = presses
     .moves(kind, doc.record, i18n.language as Language)
     .map((move) => buttonOf(move, t, stateWord));
-  // the way back is in the page's "⋯" menu (`useBackAct`), never in the row
-  const back = backMovesFor(flow, kind, doc.record, moves);
-  const ahead = moves.filter((move) => !back.includes(move));
-  const next = filled ? nextMoveFor(flow, kind, doc.record, ahead) : undefined;
+  const { ahead, next } = aheadOf(flow, kind, doc.record, moves, filled);
   const says = (
     <>
       {!held && <MoveSays page={page} save={save} onTheirs={onTheirs} />}
@@ -174,6 +185,37 @@ function usePressOver<Doc extends { v: string }, Done>(
     },
     says: over === doc?.v && <MoveSays page={page} save={save} onTheirs={onTheirs} />,
   };
+}
+
+/** A record's moves as a phone's foot and "⋯" take them: the moves ahead, the next one apart where `filled`, their
+ * press over the version read, and what it was refused with. No record, no move. */
+export function usePhoneMoves<Doc extends { record: FlowRecord; v: string }, Done>(
+  page: PageProps,
+  kind: 'order' | 'request',
+  doc: Doc | null | undefined,
+  move: Moving<Doc, Done>,
+  filled: boolean,
+  onDone: (saved: Done) => void,
+  onTheirs: (current: Doc) => void,
+) {
+  const { t, i18n } = useTranslation();
+  const flow = useFlow(page);
+  const stateWord = useStateWord();
+  const presses = usePresses(page);
+  const { busy, press, says } = usePressOver(page, doc, move, onDone, onTheirs);
+  const moves = doc
+    ? presses
+        .moves(kind, doc.record, i18n.language as Language)
+        .map((one) => buttonOf(one, t, stateWord))
+    : [];
+  const { ahead, next } = aheadOf(
+    flow,
+    kind,
+    doc?.record ?? { id: '', state: '' },
+    moves,
+    filled,
+  );
+  return { moves: ahead.filter((one) => one !== next), next, busy, press, says };
 }
 
 /** The record's next step as a press the page draws itself, apart from the row of moves (the driver's foot): the

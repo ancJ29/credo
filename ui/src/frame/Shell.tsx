@@ -30,6 +30,7 @@ import looks from './frameLook.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { usePhone } from '../usePhone';
+import { useCameFrom } from '../cameFrom';
 import { FootingContext } from '../footing';
 import { RecordPageContext } from '../recordPage';
 import { asTextSize, textSizeChoices, useTextSize } from '../textSize';
@@ -213,6 +214,8 @@ export function Shell({
   const head = (base: string | undefined, white: string) => twin(!!whiteHeader, base, looks[white]);
   const side = (base: string | undefined, white: string) => twin(!!whiteMenu, base, looks[white]);
   const phone = usePhone();
+  // What each place of the history drew, for a record's way back.
+  useCameFrom();
   const icons = useIconSizes();
   // The bottom bar's icons: the phone's step grown by the text size's scale.
   const tabIcon = Math.round(PHONE_ICON_SIZES.tab * useTextScale());
@@ -225,7 +228,7 @@ export function Shell({
   };
   // A page that pins a foot of its own tells the frame while it is drawn, and a phone's bar is left out under it for as long.
   const [ownFoot, lend] = useLent();
-  // A record's page on a phone draws its own dock: the bottom bar is left out under it for as long.
+  // A record's page on a phone draws its own top row and foot: the bottom bar is left out under it for as long.
   const [recordOpen, lendRecord] = useLent();
   const bare = phone && recordOpen;
   // A phone has the company's bar on the menu's own pages and More alone, by the address: any other page, a form or a record among them, has the whole screen.

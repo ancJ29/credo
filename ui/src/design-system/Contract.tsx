@@ -25,8 +25,6 @@ import {
   IconTrash,
   IconUsers,
   IconX,
-  IconClipboardList,
-  IconHome,
   IconArrowLeft,
 } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -71,7 +69,7 @@ import { PageState } from '../components/organisms/PageState';
 import { StaffNobody, StaffNoMatch } from '../parts/StaffStates';
 import { PageTabs } from '../components/organisms/PageTabs';
 import { PageFoot } from '../components/organisms/PageFoot';
-import { RecordDock } from '../components/organisms/RecordDock';
+import { RecordTop } from '../components/organisms/RecordTop';
 import { BottomBar } from '../components/organisms/BottomBar';
 import { MadeDays } from '../parts/MadeDays';
 import { SaveBar } from '../components/organisms/SaveBar';
@@ -1513,22 +1511,25 @@ function PageFootSample() {
 
 export const PageFootStates = platesOf('PageFoot', () => <PageFootSample />);
 
-/** A record page's dock, on a phone: the back, and the list's and the home page's presses in one pill. */
-function RecordDockSample() {
+/** A record page's top row, on a phone: the way back to the list, and "⋯" at its end. */
+function RecordTopSample() {
   const { t } = useTranslation();
   return (
-    <Stack w={394} maw="100%" mih={120} justify="flex-end">
-      <RecordDock
-        back={t('dock.back')}
-        onBack={NOTHING}
-        list={{ to: '/orders', label: t('nav.orders'), icon: IconClipboardList }}
-        home={{ to: '/home', label: t('dock.home'), icon: IconHome }}
+    <Stack w={394} maw="100%" p="md">
+      <RecordTop
+        back={{ href: '/orders', label: t('orders.back'), words: t('nav.orders') }}
+        acts={
+          <ActionMenu
+            label={t('person.moreActs')}
+            acts={[{ label: t('orders.copy'), onClick: NOTHING }]}
+          />
+        }
       />
     </Stack>
   );
 }
 
-export const RecordDockStates = platesOf('RecordDock', () => <RecordDockSample />);
+export const RecordTopStates = platesOf('RecordTop', () => <RecordTopSample />);
 
 /** A page's bottom bar, on a phone: the back press and the main press filling the rest; drawn by the part at its measures. */
 function BottomBarSample({ name }: { name: string }) {

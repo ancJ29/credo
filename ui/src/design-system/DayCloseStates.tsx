@@ -197,8 +197,6 @@ function OneDay({ closed, asked }: { closed?: boolean; asked?: boolean }) {
         />
         {phone && (
           <DayBar
-            back={back}
-            backLabel={t('reconcile.back')}
             onClose={closed ? null : () => setAsking(true)}
             off={off}
             words={t('reconcile.close')}

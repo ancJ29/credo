@@ -77,6 +77,7 @@ function DriverDelivery({ step }: { step: Step }) {
       <PageShell
         title={t('orders.requestTitle', { number: request.number })}
         back={{ href: '#', children: t('myDeliveries.back') }}
+        ownBack
         card={{
           words: delivered ?? t('orders.forDay', { day: dayWords }),
           parent: t('nav.myDeliveries'),

@@ -357,8 +357,6 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
           />
           {phone && withMoney && (
             <DayBar
-              back={back}
-              backLabel={t('reconcile.back')}
               onClose={closing ? () => setAsking(true) : null}
               off={off}
               words={t('reconcile.close')}

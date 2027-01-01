@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { BottomBarContext, FootingContext, useBottomBar, useOwnFoot } from './footing';
+import { FootingContext, useOwnFoot } from './footing';
 
 /** A frame that lends `register`, which counts what is drawn and hands back the call that says it is gone. */
 function lend(context: typeof FootingContext, register: () => () => void) {
@@ -12,7 +12,6 @@ function lend(context: typeof FootingContext, register: () => () => void) {
 
 describe.each([
   ['useOwnFoot', useOwnFoot, FootingContext],
-  ['useBottomBar', useBottomBar, BottomBarContext],
 ] as const)('%s', (_name, use, context) => {
   it('tells the frame while on, and takes it back as the page goes', () => {
     const gone = vi.fn();

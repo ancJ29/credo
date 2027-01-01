@@ -228,7 +228,7 @@ export function OrderStages({
       </Stack>
       <div onClickCapture={steps.press}>
         {last ? (
-          <PageFoot oneRow main={save.main} quiet={save.quiet} />
+          <PageFoot main={save.main} quiet={save.quiet} />
         ) : (
           <PageFoot
             main={

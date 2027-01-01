@@ -1,25 +1,24 @@
-/* A phone's record page whose last part is a red press (`data-last-press`: the danger zone, a cancel): what stands above that press fills at least the first view, so the page opens with none of it under the dock, and scrolled to its end it stands whole above the dock (2026-12-30). The page is at least the view, the press and the dock's room (`PageShell`'s `DOCK_FOOT`); every box from the shell down to the press grows as a column, and the press is pushed to its foot; no other box of the shell grows (a head's title block asks to, for its row), so all the free room stands right above the press. A page with no such press, and a page with no dock, are not touched. */
-.docked:has([data-last-press]) {
-  min-height: calc(
-    100vh + 2 * var(--credo-press) + var(--credo-px-8) + 2 * var(--mantine-spacing-md) +
-      env(safe-area-inset-bottom)
-  );
-  min-height: calc(
-    100dvh + 2 * var(--credo-press) + var(--credo-px-8) + 2 * var(--mantine-spacing-md) +
-      env(safe-area-inset-bottom)
-  );
+/* A phone's record page under its foot: the foot's own room in the flow is its lines' height alone, so the page keeps the foot's padding under it and the last row, or the red press, stands clear of the foot. */
+.record:has(> [data-testid='page-foot']) {
+  padding-bottom: calc(2 * var(--mantine-spacing-sm) + env(safe-area-inset-bottom));
 }
 
-.docked :has([data-last-press]) {
+/* A phone's record page whose last part is a red press (`data-last-press`: the danger zone, a cancel): what stands above that press fills at least the first view, so the page opens with none of it in sight over the foot, and scrolled to its end it stands whole above the foot (2026-12-30). The page is at least the view, the press and the page's side twice; every box from the shell down to the press grows as a column, and the press is pushed to its foot; no other box of the shell grows (a head's title block asks to, for its row), so all the free room stands right above the press. A page with no such press is not touched. */
+.record:has([data-last-press]) {
+  min-height: calc(100vh + var(--credo-press) + 2 * var(--mantine-spacing-md));
+  min-height: calc(100dvh + var(--credo-press) + 2 * var(--mantine-spacing-md));
+}
+
+.record :has([data-last-press]) {
   display: flex;
   flex-direction: column;
   flex-grow: 1;
 }
 
-.docked:has([data-last-press]) > :not(:has([data-last-press])) {
+.record:has([data-last-press]) > :not(:has([data-last-press])) {
   flex-grow: 0;
 }
 
-.docked [data-last-press] {
+.record [data-last-press] {
   margin-top: auto;
 }

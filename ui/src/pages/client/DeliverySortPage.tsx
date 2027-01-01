@@ -387,7 +387,6 @@ function Sort(page: PageProps) {
           <SortStops key={key} view={view} busy={write.busy} onOrder={sortedAs} />
           <PageFoot
             pinned
-            oneRow
             message={problem}
             main={
               <ActionButton

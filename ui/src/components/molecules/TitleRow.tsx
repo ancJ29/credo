@@ -1,11 +1,17 @@
 import { Title } from '@mantine/core';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { scaledPx, TYPE } from '../../design-system/tokens';
 import classes from './TitleRow.module.css';
 import { BackLink } from '../atoms/BackLink';
 
 // A title row's way back: where it leads, its name for a reader of the screen and the parent's name drawn beside the chevron.
-export type TitleBack = { to: string; label: string; words: string };
+export type TitleBack = {
+  to: string;
+  label: string;
+  words: string;
+  /** Ahead of the link's own move, which `preventDefault` stops. */
+  onClick?: (event: MouseEvent) => void;
+};
 
 /** See its gallery entry. */
 export function TitleRow({
@@ -34,7 +40,7 @@ export function TitleRow({
       style={flush ? undefined : { marginInlineEnd: scaledPx(-8) }}
     >
       {back && (
-        <BackLink href={back.to} label={back.label} tall alone={!title}>
+        <BackLink href={back.to} label={back.label} onClick={back.onClick} tall alone={!title}>
           {back.words}
         </BackLink>
       )}

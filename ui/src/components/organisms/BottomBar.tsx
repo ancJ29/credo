@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { BOTTOM_BAR, WIDE_QUERY } from '../../design-system/tokens';
-import { useBottomBar, useOwnFoot } from '../../footing';
+import { useOwnFoot } from '../../footing';
 import { useMatches } from '../../useMatches';
 
 import classes from './BottomBar.module.css';
@@ -53,7 +53,6 @@ export function BottomBar({
 }) {
   const wide = useMatches(null, WIDE_QUERY);
   const held = column !== undefined && wide;
-  useBottomBar(true);
   useOwnFoot(true);
   const { bar, note: noteBox, room } = useRoom(Boolean(note));
   return (

@@ -1040,7 +1040,17 @@ export const GUIDELINE: {
         {
           prop: 'card',
           is: 'content',
-          line: 'A record’s head on a phone, with the way back: its code (none for a record named by its number), words, the unit’s words, the list’s name and its edit; none draws the heading as before.',
+          line: 'A record’s head on a phone, with the way back: its code (none for a record named by its number), words, the unit’s words, the list’s name, its edit and its other acts; none draws the heading as before.',
+        },
+        {
+          prop: 'foot',
+          is: 'content',
+          line: 'A record’s next act on a phone, drawn last and gone while the record is edited; none draws none.',
+        },
+        {
+          prop: 'ownBack',
+          is: 'meaning',
+          line: 'That the page’s own foot holds the way back: no top row is drawn.',
         },
         { prop: 'children', is: 'content', line: 'The page’s body, drawn when its data is ready.' },
         {
@@ -1138,16 +1148,6 @@ export const GUIDELINE: {
           prop: 'card',
           is: 'content',
           line: 'A record’s head on a phone, with a way back: its code (none for a record named by its number), the words before it, the unit’s words below (a locked record’s chip on their line), the list’s name and its edit.',
-        },
-        {
-          prop: 'docked',
-          is: 'meaning',
-          line: 'Whether a record’s way back is the page’s dock’s: the title row then holds the edit alone, and is not drawn without one.',
-        },
-        {
-          prop: 'headAct',
-          is: 'content',
-          line: 'What acts at the end of the title’s own line (the order page’s ⋯ menu), where the page’s dock holds the way back; none draws none.',
         },
         {
           prop: 'level',
@@ -2753,18 +2753,23 @@ export const GUIDELINE: {
           line: 'The act beside it: the way out, or another way on; none draws none.',
         },
         { prop: 'pinned', is: 'meaning', line: 'That it is pinned at every width.' },
-        { prop: 'oneRow', is: 'meaning', line: 'That on a phone the two acts share one row.' },
         {
           prop: 'overBar',
           is: 'meaning',
           line: 'That on a phone it is pinned over the company’s bar, which stays.',
         },
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The presses’ name as one group for a reader of the screen; none names no group.',
+        },
       ],
       decides: [{ what: 'The gap between its lines.', from: [{ table: 'SPACING', key: 'xs' }] }],
       fixes: [
         'Its place: the page’s last block from a tablet’s width; on a phone pinned to the foot of the screen, over the keyboard while one is open, with the page padded by its height.',
-        'Its acts: from a tablet’s width one row at the end, the message over it, the quiet act first and the main last, each as wide as its words; on a phone one under another at full width, the main first. The reading order is the seen order.',
+        'Its acts: from a tablet’s width one row at the end, the message over it, the quiet act first and the main last, each as wide as its words; on a phone one row in equal halves, the quiet act at the left and the main at the right, one a line with the main on top where a name does not fit its half; one act alone takes the width.',
         'Its use: only on a page that has no bar of its own under it, since a bar and a pinned foot would stack.',
+        'A double tap: where a press of a phone’s foot was, a second tap within half a second takes nothing.',
       ],
       states: [
         {
@@ -2773,7 +2778,7 @@ export const GUIDELINE: {
         },
         {
           name: 'On a phone',
-          line: 'The message, the main act, then the quiet one at full width, pinned to the foot of the phone, over a line.',
+          line: 'The message, then the quiet act and the main one side by side, pinned to the foot of the phone, over a line.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2860,8 +2865,8 @@ export const GUIDELINE: {
       decides: [],
       fixes: [
         'Its place: fixed at the foot of the screen, white, a line above it, over the page; a block as tall as the bar is drawn in the page’s flow so nothing hides behind it.',
-        'While it is drawn the floating back, section and home buttons are not (the page’s shell is told), and the phone’s own bottom bar is left out; a page without it keeps them as before.',
-        'Its use: a page whose one main action sits at the foot (a window that creates, the driver’s note, the day’s close); a page with no main action keeps the floating buttons.',
+        'While it is drawn the phone’s own bottom bar is left out.',
+        'Its use: a page whose foot holds its way back beside its main action (a window that creates, the driver’s note).',
       ],
       states: [
         {
@@ -2878,44 +2883,34 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
-      part: 'RecordDock',
+      part: 'RecordTop',
       takes: [
         {
           prop: 'back',
           is: 'content',
-          line: 'The back press’s name for a reader of the screen and its tip.',
+          line: 'The way back: the list’s address, its name for a reader of the screen and the word beside the chevron; none while an edit that would be lost is open.',
         },
+        { prop: 'acts', is: 'content', line: '“⋯”, or “Hủy” while the record is edited.' },
         {
-          prop: 'onBack',
+          prop: 'editing',
           is: 'meaning',
-          line: 'What the back press does: the browser’s back where the person came from inside the app, else the kind’s list; the page decides.',
-        },
-        {
-          prop: 'list',
-          is: 'content',
-          line: 'The kind’s list: where it is, its name and its icon, the one the bottom bar draws for that kind.',
-        },
-        { prop: 'home', is: 'content', line: 'The home page: where it is, its name and its icon.' },
-      ],
-      decides: [
-        {
-          what: 'The gap between the two presses of the pill.',
-          from: [{ table: 'SPACING', key: 'xs' }],
+          line: 'Whether the record is edited: a focus the press left goes to the row’s act.',
         },
       ],
+      decides: [],
       fixes: [
-        'Its place: floating at the foot of a phone’s record page, clear of the phone’s home bar, the back press at one end and one pill of the list and the home page at the other; the page is padded by its height.',
-        'Its look: the brand’s filled colour with white icons; each press 44 px at the least, growing with the text size; each named by its words and as a tip.',
-        'Its use: only on a phone’s record page, which has no app bar and no bottom bar; it holds no refresh press, a phone refreshes by a pull.',
+        'Its place: on top of a phone’s record page, staying there as the page scrolls, edge to edge with a line under it.',
+        'The way back: the browser’s back where the list is the page before, else the list’s own address.',
+        'Its layer: over the foot’s, so that the “⋯” sheet opens over the foot; no window is drawn inside it.',
       ],
       states: [
         {
           name: 'On a phone',
-          line: 'The round back press at the left, and at the right one pill: the list’s icon, then the home page’s.',
+          line: 'The chevron and the list’s name at the left, “⋯” at the right.',
         },
       ],
       serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/organisms/RecordDock.test.tsx' },
+      heldBy: { check: 'ui/src/components/organisms/RecordTop.test.tsx' },
       followed: 'yes',
     },
     {
@@ -5709,7 +5704,7 @@ export const GUIDELINE: {
         {
           prop: 'arranged',
           is: 'meaning',
-          line: 'The order page’s row: the main step, the plain press, then the outlined ones, in two rows below 1200 and in one line from it; none keeps the row as it was.',
+          line: 'The order page’s row from a tablet’s width: the main step, the plain press, then the outlined ones, in one line; none keeps the row as it was.',
         },
         { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
         {

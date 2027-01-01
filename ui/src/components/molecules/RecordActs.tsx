@@ -6,7 +6,7 @@ import { ActionButton } from '../atoms/ActionButton';
 import { IconAction } from '../atoms/IconAction';
 import type { QuickAct } from '../atoms/QuickActs';
 
-// The record's edit: its two states' words and what a press does. `RecordActs` draws it in the PC's head (while edited, where the read head's edit stood), and the phone's title row (`PageHeader`'s `card`) at the end of its row.
+// The record's edit: its two states' words and what a press does. `RecordActs` draws it in the PC's head (while edited, where the read head's edit stood), and a phone's top row (`RecordTop`) its stop, its start being a press of the foot or of "⋯".
 export type EditAct = {
   editing: boolean;
   // The words of the act that starts the edit, and of the one that stops it.
