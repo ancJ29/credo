@@ -72,6 +72,22 @@ describe('the quick view’s marks', () => {
     expect(screen.getByText(words.orders.late)).toBeTruthy();
     expect(screen.getByText(words.orders.urgent)).toBeTruthy();
   });
+
+  it('asks the device of no photo where no page is given', () => {
+    draw(
+      <DeliverySheet
+        own
+        request={waiting}
+        codes={(_kind, kept) => kept.code}
+        fields={{ order: [], note: [] }}
+        onClose={() => {}}
+        onOpen={() => {}}
+      />,
+      'vi',
+    );
+
+    expect(screen.queryByText(words.myDeliveries.notSentMark)).toBeNull();
+  });
 });
 
 describe('the mark of a photo still on the device', () => {
