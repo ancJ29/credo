@@ -2445,7 +2445,7 @@ export const vi: Dictionary = {
     mapButton: 'Bản đồ',
     noCollect: 'Không thu tiền',
     goods: 'Hàng giao',
-    failMain: 'Xác nhận không giao',
+    failMain: 'Báo không giao được',
     addPhoto: 'Chụp thêm',
     removePhoto: 'Xóa ảnh',
     photoCount: 'Ảnh {{count}}/{{max}}',

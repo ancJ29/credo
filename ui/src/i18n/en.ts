@@ -2465,7 +2465,7 @@ export const en = {
     mapButton: 'Map',
     noCollect: 'Nothing to collect',
     goods: 'Goods',
-    failMain: 'Confirm not delivered',
+    failMain: 'Report not delivered',
     addPhoto: 'Take another',
     removePhoto: 'Remove photo',
     photoCount: 'Photo {{count}}/{{max}}',
