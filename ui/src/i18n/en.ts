@@ -1244,7 +1244,7 @@ export const en = {
     switchOnConfirm: 'Unlock account',
     delete: 'Delete staff member',
     deleteTitle: 'Delete this person?',
-    deleteGone: '{{name}} no longer appears in the staff and driver lists.',
+    deleteGone: '{{name}} no longer appears in the staff list.',
     deleteKept: "Past orders keep {{name}}'s name.",
     stillWaiting: 'Deliveries still waiting, if any, stay under the name of {{name}}.',
     deleteUndone: 'This cannot be undone. To stop their sign-in only, lock the account instead.',

@@ -1236,7 +1236,7 @@ export const vi: Dictionary = {
     switchOnConfirm: 'Mở khóa tài khoản',
     delete: 'Xóa nhân viên',
     deleteTitle: 'Xóa nhân viên?',
-    deleteGone: '{{name}} không còn trong danh sách nhân viên và tài xế.',
+    deleteGone: '{{name}} không còn trong danh sách nhân viên.',
     deleteKept: 'Đơn hàng cũ vẫn giữ tên {{name}}.',
     stillWaiting: 'Phiếu đang chờ giao, nếu có, vẫn đứng tên {{name}}.',
     deleteUndone: 'Không thể hoàn tác. Nếu chỉ cần chặn đăng nhập, hãy khóa tài khoản.',
