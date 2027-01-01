@@ -7,6 +7,7 @@ import {
   searchParamsOf,
   searchSetup,
   searchStateOf,
+  typedOptions,
 } from './listSearch';
 
 const at = (state: object) => new URLSearchParams({ f: encodeState(state) });
@@ -86,6 +87,28 @@ describe('the typed words', () => {
     expect(holdsTyped('0900 000 001', ['DH-00001', 'DH-00000'], '0900 000 001')).toBe(true);
     expect(holdsTyped('0900 000 001', ['DH-00001 000 0900'], '')).toBe(false);
     expect(holdsTyped('- -', ['x'], '0900 000 001')).toBe(false);
+  });
+});
+
+describe('what a searched select keeps', () => {
+  const kept = (search: string, options: { label: string; value: string; phone?: string }[]) =>
+    typedOptions({ options, search, limit: Infinity }).map(
+      (one) => (one as { value: string }).value,
+    );
+
+  it('finds an option of digits and dashes typed in full; one with a phone keeps the phone’s rule', () => {
+    const sizes = [
+      { label: '40 - 41', value: 'a' },
+      { label: '42 - 43', value: 'b' },
+    ];
+    expect(kept('40 - 41', sizes)).toEqual(['a']);
+    expect(kept('40', sizes)).toEqual(['a']);
+    expect(kept('', sizes)).toEqual(['a', 'b']);
+    const buyers = [
+      { label: 'DH 000 0900 001', value: 'other', phone: '0911 111 111' },
+      { label: 'Hùng', value: 'hung', phone: '0900 000 001' },
+    ];
+    expect(kept('0900 000 001', buyers)).toEqual(['hung']);
   });
 });
 

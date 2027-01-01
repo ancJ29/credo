@@ -299,17 +299,15 @@ export function useFormStart({
           ...restored.boxes,
           // a box left empty on a correction, the order now a draft whose form has no box a line: the line keeps
           // the order's own quantity, and one the order does not hold counts as one, as the add row's empty box does
-          lines: restored.boxes.lines.map((line) =>
-            line.quantity > 0
-              ? line
-              : {
-                  ...line,
-                  quantity:
-                    linesOf(doc).find((one) => one.productId === line.productId)?.quantity ??
-                    // a card with nothing chosen holds none; a box left empty counts as one
-                    (takesPicks(line.productId, products, productFields) ? 0 : 1),
-                },
-          ),
+          lines: restored.boxes.lines.map((line) => {
+            if (line.quantity > 0) return line;
+            const saved = linesOf(doc).find((one) => one.productId === line.productId);
+            // a line picked by size and colour stays at none: its quantity without its cells is of no size
+            if (saved?.cells) return line;
+            // a card with nothing chosen holds none; a box left empty counts as one
+            const none = takesPicks(line.productId, products, productFields) ? 0 : 1;
+            return { ...line, quantity: saved?.quantity ?? none };
+          }),
           own: found!.boxes.own,
         }
       : found?.boxes;

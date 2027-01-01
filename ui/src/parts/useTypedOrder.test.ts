@@ -111,3 +111,31 @@ describe('a correction kept with boxes left empty, over a draft again', () => {
     ]);
   });
 });
+
+describe('a kept draft whose line by size had its figures erased', () => {
+  it('comes back with none of it, not the order’s quantity with no size', () => {
+    const [first] = DEMO_ORDERS[0].lines;
+    const cells = [{ of: { size: 'M' }, quantity: first.quantity }];
+    const doc: OrderDoc = {
+      v: '2',
+      record: { ...DEMO_ORDERS[0], lines: [{ ...first, picks: { fields: [], cells } }] },
+    };
+    const lines = [{ productId: first.productId, quantity: 0 }];
+    const { result } = renderHook(() =>
+      useFormStart({
+        doc,
+        found: kept({ lines, own: {} }),
+        copy: undefined,
+        customers: [],
+        products: [],
+        fields: [],
+        productFields: [],
+        judged: false,
+        tomorrow: '',
+      }),
+    );
+    expect(result.current.lines.filter((line) => line.productId === first.productId)).toEqual(
+      lines,
+    );
+  });
+});
