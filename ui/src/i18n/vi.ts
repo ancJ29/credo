@@ -2305,9 +2305,9 @@ export const vi: Dictionary = {
       keepsName: 'Giữ nguyên bước đang có',
       records: 'Ghi nhận lúc hàng rời cửa hàng',
       leftOff:
-        'Bước “{{name}}” sẽ không còn. Phiếu đang ở bước đó sẽ hiện là bước đứng trước, đơn trở về bước đã có trước khi giao.',
-      leftOffNote: 'Bước “{{name}}” sẽ không còn. Phiếu đang ở bước đó sẽ hiện là bước đứng trước.',
-      unnamed: 'Đơn đang ở bước này sẽ hiện lại bước đã có trước khi giao.',
+        'Bỏ bước “{{name}}”: phiếu ở bước này hiện ở bước liền trước, đơn hiện lại bước trước khi giao.',
+      leftOffNote: 'Bỏ bước “{{name}}”: phiếu ở bước này hiện ở bước liền trước.',
+      unnamed: 'Đơn ở bước này sẽ hiện lại bước trước khi giao.',
       carrierReads: 'Đơn gửi nhà vận chuyển sẽ hiện là “{{name}}”.',
       gone: 'Bước này vừa được người khác bỏ.',
       full: 'Đã đủ {{count}} bước. Muốn thêm, hãy xóa bớt một bước.',
