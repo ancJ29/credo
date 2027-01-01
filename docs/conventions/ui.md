@@ -475,6 +475,14 @@ note's own boxes alone. **A cancelled note** has one box under its head: "Lý do
 read from the order's history (question 2 of 1.1); with neither a reason nor a name to say, no box. A cancelled note
 collects nothing, so no money to collect is drawn on it anywhere. The driver's own page is section 4.10's.
 
+**A picked line is read as the table it was typed in** (`PicksTable` in `ui/src/components/atoms/PicksTable.tsx`): on an
+order, its quick view, both notes, the customer's own link and the paper, under the line's row and across its width. The
+first field's values run across in the product's own order, the last field's down, with only what the line holds: nothing
+where there is none, never 0, and a total a row where there are two columns or more. Where its place is too narrow for
+its columns it reads as text, a colour a line with its total at the end. On the paper it is in millimetres and a page's
+end never parts it from its line. Where one line of text is enough (a folded card of the form, a correction, a give, the
+history) it stays text (`PickLines`). A phone's list of goods is one everywhere (`LineRows`), inside the page's edges.
+
 **An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,
 2026-12-26) follows the note's. The head holds the number, "⋯", the badge with its marks, the day it was placed and the total,
 then the step's presses; never the customer. **Where the company's step asks a question** (`ask`, 2026-12-31), it stands over
@@ -856,7 +864,7 @@ note, a held photo's too. A row that wraps never starts its next line with the d
   only those held (4.4).
 - **A delivery** (`ui/src/pages/client/MyDeliveryPage.tsx`): the customer's card (its letters are the first letter of each of the
   last two words of the name before its first comma; of the whole name where nothing stands before it), the memo for the driver,
-  the amount to collect large, the goods, and a **fixed foot** with the one main press ("Chụp ảnh giao hàng", or the company's
+  the amount to collect large, the goods (a picked line's table under it, 4.4), and a **fixed foot** with the one main press ("Chụp ảnh giao hàng", or the company's
   own step before it) beside the back square. A delivery that cannot be made is an outlined red fold, not a main press: the
   company's reasons, then "Lý do khác" with its box (question 6 of 1.1).
 - **A cancelled note says its status and why, and nothing more** (the human, 2026-12-26: "plz just show / - status /
@@ -990,7 +998,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | A driver who takes the goods first (the line's `left.first`), off (2026-12-31) | the driver's ticks, press and tabs, "Gọi khách" on a card on its way, the cancelled note told, the note's foot (4.10); the tick in the step's sheet (4.6) | `shared/src/line.ts`, `ui/src/driverTabs.ts` |
 | A mark on a changed note (`changedMark`), off (2026-12-30) | the driver's "Vừa đổi" on their list and home, and on the note beside the day or the goods that changed | `ui/src/useChanged.ts` |
 | Ready quantities (`quantityPicks`), none saved                                                                                                       | the presses under the line in hand                                                                                                                                               | `ui/src/parts/QuantityBox.tsx`                                        |
-| A product's own field picked on the order (`pickedOnOrder`)                                                                                          | a card a product with its table of boxes in a new order's and a draft's form, the same table in a window on a correction and a give; the line's picks on the order and the note                                                      | `ui/src/parts/PickTable.tsx`                                           |
+| A product's own field picked on the order (`pickedOnOrder`)                                                                                          | a card a product with its table of boxes in a new order's and a draft's form, the same table in a window on a correction and a give; the line's picks on the order and the note, as a table (4.4)                                     | `ui/src/parts/PickTable.tsx`                                           |
 | Changing a note's driver (`changeDriver`), off                                                                                                       | the driver's pencil and the day's press on a driver's card                                                                                                                       | `ui/src/pages/client/DeliveryPage.tsx`                                |
 | Paper slips (`deliverySlip`), off                                                                                                                    | "In phiếu" on a note and a driver's card                                                                                                                                         | `ui/src/parts/SlipPaper.tsx`                                          |
 | A customer follows their orders by a private link (`customerTracking`), off (2026-12-30) | "Gửi link theo dõi" on a customer's page for who may edit customers and see orders, its window, the phone on the customer's page `/track`; off, no press anywhere and no link opens | `ui/src/parts/TrackLinkDialog.tsx` |

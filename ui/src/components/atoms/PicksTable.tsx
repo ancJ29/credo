@@ -25,7 +25,7 @@ export function PicksTable({
   paper,
 }: {
   table: Table;
-  /** The language its figures and its total's head are said in; left out, the reader's. */
+  /** The language its figures and its total’s head are said in; left out, the reader’s. */
   language?: Language | undefined;
   /** Drawn for the paper slip, which is never measured. */
   paper?: boolean | undefined;

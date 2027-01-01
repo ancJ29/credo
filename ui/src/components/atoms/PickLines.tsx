@@ -11,11 +11,11 @@ export function PickLines({
   inherit,
 }: {
   texts: readonly string[];
-  /** Each text's own total, said at its end. */
+  /** Each text’s own total, said at its end. */
   totals?: readonly string[] | undefined;
   /** What stands beside the last text (“Chọn”). */
   act?: ReactNode;
-  /** The words take the size of where they stand (a table's cell). */
+  /** The words take the size of where they stand (a table’s cell). */
   inherit?: boolean | undefined;
 }) {
   return texts.map((text, at) => {

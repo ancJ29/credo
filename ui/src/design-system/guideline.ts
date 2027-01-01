@@ -1836,12 +1836,12 @@ export const GUIDELINE: {
         {
           prop: 'underLine',
           is: 'meaning',
-          line: 'That the phone’s list stands under a tab’s line: inside the page’s edges, a line between rows alone, the amounts bold.',
+          line: 'That the phone’s list stands under a tab’s line, so its first row draws none of its own.',
         },
         {
           prop: 'strong',
           is: 'meaning',
-          line: 'That the names are bold: an order’s goods on a phone or being edited.',
+          line: 'That the table’s names are bold: an order’s goods read or being edited.',
         },
         {
           prop: 'more',
@@ -5128,9 +5128,15 @@ export const GUIDELINE: {
         {
           prop: 'rows',
           is: 'content',
-          line: 'Each row’s key, name (words, or the record’s quiet link), its grey line and its figure; a total is a last row with no line.',
+          line: 'Each row’s key, name (words, or the record’s quiet link), its grey line and its figure; its picked sizes and colours, a line in the warning tone and its acts; a total is a last row with no line.',
         },
         { prop: 'underLine', is: 'meaning', line: 'That the list stands under a tab’s line.' },
+        { prop: 'more', is: 'content', line: 'The press that draws the next rows.' },
+        {
+          prop: 'total',
+          is: 'content',
+          line: 'The sum’s words and figure, under the rows and the press for more.',
+        },
       ],
       decides: [
         { what: 'Its rules.', from: [{ table: 'ROLES', key: 'border' }] },
@@ -5147,9 +5153,59 @@ export const GUIDELINE: {
           name: 'Lines with amounts and a total',
           line: 'A row a line, its amount at the end, the total last.',
         },
+        {
+          name: 'A picked line with its table',
+          line: 'The table under the name and the figure, across the row.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/LineRows.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'PickLines',
+      takes: [
+        { prop: 'texts', is: 'content', line: 'A text a colour, as `picksShown` says them.' },
+        { prop: 'totals', is: 'content', line: 'Each text’s total, said at its end.' },
+        { prop: 'act', is: 'content', line: 'The press beside the last text.' },
+        { prop: 'inherit', is: 'meaning', line: 'That it stands in a text of its own size.' },
+      ],
+      decides: [{ what: 'A total’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] }],
+      fixes: ['A line that wraps is set in, so that each colour reads as one.'],
+      states: [
+        { name: 'A text a colour', line: 'The colour, then each size and its figure.' },
+        { name: 'Each with its total at its end', line: 'The same, the total in bold at the end.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/PicksTable.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'PicksTable',
+      takes: [
+        { prop: 'table', is: 'content', line: 'The columns, the rows with their figures and totals.' },
+        { prop: 'language', is: 'content', line: 'The paper’s language.' },
+        { prop: 'paper', is: 'meaning', line: 'That it is drawn for the paper slip.' },
+      ],
+      decides: [
+        { what: 'The total’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] },
+      ],
+      fixes: ['A table of five columns fits a phone’s page; wider than its place, it reads as text.'],
+      states: [
+        {
+          name: 'Sizes across, colours down, with totals',
+          line: 'A figure under its size, nothing where there is none.',
+        },
+        { name: 'One size, so no total', line: 'One column and no total: it would be said twice.' },
+        {
+          name: 'Too narrow for its columns: a text a colour',
+          line: 'Each colour a line, its total at the end.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/PicksTable.test.tsx' },
       followed: 'yes',
       used: true,
     },
