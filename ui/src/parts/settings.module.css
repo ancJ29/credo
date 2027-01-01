@@ -264,7 +264,11 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A menu row that stands alone among a phone's folds: one line under it and none over it. */
+/* A menu row that stands alone among a phone's folds: one line under it and none over it. The line is the wrapper's, so it stands 16 px in as a fold's does; the group's own lines would run to the screen's edges. */
+.rowAlone {
+  border-bottom: var(--credo-px-1) solid var(--credo-border);
+}
+
 .rowAlone > div {
   border-top: 0;
 }
