@@ -1307,8 +1307,6 @@ export const en = {
     stopEdit: 'Cancel editing',
     acts: 'The person’s acts',
     nothingYet: 'Nothing yet',
-    heldCount: '{{count}} items',
-    heldCountOne: '{{count}} item',
     latest: 'Latest: {{value}}',
     licenceLeft: '{{count}} days left',
     licenceExpired: 'Expired',

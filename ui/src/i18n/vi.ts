@@ -1298,8 +1298,6 @@ export const vi: Dictionary = {
     stopEdit: 'Hủy',
     acts: 'Thao tác với nhân viên',
     nothingYet: 'Chưa có thông tin',
-    heldCount: '{{count}} mục',
-    heldCountOne: '{{count}} mục',
     latest: 'Mới nhất: {{value}}',
     licenceLeft: 'Còn {{count}} ngày',
     licenceExpired: 'Đã hết hạn',

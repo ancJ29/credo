@@ -30,6 +30,7 @@ export function SectionCard({
   bare,
   fold,
   line,
+  lineTwo,
   call,
   failed,
   unlined,
@@ -43,6 +44,7 @@ export function SectionCard({
   bare?: boolean;
   fold?: string | true;
   line?: string;
+  lineTwo?: boolean;
   call?: Call;
   failed?: boolean;
   unlined?: boolean;
@@ -76,6 +78,7 @@ export function SectionCard({
           reveal={failed}
           line={none ? sections?.nothing : line}
           lineEmpty={none && sections?.nothing !== undefined}
+          lineTwo={lineTwo}
           call={
             call && (
               <IconAction

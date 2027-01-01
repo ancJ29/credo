@@ -1265,6 +1265,11 @@ export const GUIDELINE: {
           line: 'The grey line under the folded title; empty, the page’s `nothing` words in italic.',
         },
         {
+          prop: 'lineTwo',
+          is: 'meaning',
+          line: 'That the grey line names several things and may take two lines.',
+        },
+        {
           prop: 'call',
           is: 'content',
           line: 'The words and the `tel:` address of the number the line says: the folded row draws a phone icon right after the number.',
@@ -3461,6 +3466,11 @@ export const GUIDELINE: {
           prop: 'lineEmpty',
           is: 'meaning',
           line: 'The fold holds nothing: its line is set in italic.',
+        },
+        {
+          prop: 'lineTwo',
+          is: 'meaning',
+          line: 'The line names several things and may take two lines.',
         },
         {
           prop: 'titleProps',
