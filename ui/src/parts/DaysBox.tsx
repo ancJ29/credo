@@ -88,6 +88,7 @@ export function DaysBox({
       presets,
       minDate,
       maxDate,
+      defaultDate: _month,
       popoverProps: _,
       value: __,
       ...input

@@ -123,7 +123,7 @@ export const orderStatusChoices = (
   // an order delivered in part reads so, where the company names it: one more choice, before the ends
   ...flowRows(FLOW_KINDS, flow, 'order')
     .flatMap(({ key }) => [
-      ...(key === 'fulfilled' && flow.kinds['order'].parted ? ['parted'] : []),
+      ...(key === 'fulfilled' && flow.kinds['order']?.parted ? ['parted'] : []),
       key,
     ])
     .map((key) => ({ value: key, label: wordOf(key) })),

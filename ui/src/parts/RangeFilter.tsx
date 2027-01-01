@@ -47,6 +47,8 @@ export function RangeFilter({
           styles={AS_VALUE}
           day={range?.day ?? null}
           to={range?.to ?? null}
+          // an empty box opens on the month of the page's own day, not of the clock's
+          defaultDate={today}
           most={most}
           minDate={minDate}
           onChange={onChange}

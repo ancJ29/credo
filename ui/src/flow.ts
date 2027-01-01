@@ -132,7 +132,7 @@ export function nextMoveFor<Move extends { key: string }>(
   const here = path.indexOf(statusOf(FLOW_KINDS, flow, kind, record));
   if (here < 0) return undefined;
   const order = record as unknown as Order;
-  if (kind === 'order' && flow.kinds['order'].giveFrom && mayGive(order) && givesNow(flow, order))
+  if (kind === 'order' && flow.kinds['order']?.giveFrom && mayGive(order) && givesNow(flow, order))
     return undefined;
   const ahead = (move: Move) => path.indexOf(move.key);
   return moves
