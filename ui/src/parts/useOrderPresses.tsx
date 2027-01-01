@@ -153,6 +153,7 @@ export function useOrderPresses({
       colour: colourOf('order', 'fulfil'),
       icon: iconOf('order', 'fulfil'),
       main: turn === null && filled && !hasNext,
+      menuOnPhone: outside.done.inDriversPlace,
       onPress: outside.done.onPress,
     });
   }

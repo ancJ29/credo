@@ -333,6 +333,9 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(page.getByRole('status')).toContainText(
       words.orders.done.confirmedAlone.replace('{{step}}', statusOf('confirmed')),
     );
+    // On a phone the give now stands at the foot where "confirm" stood, and a second tap there within half a second is
+    // taken for a double tap: the walk waits it out, as a thumb does.
+    if (width < WIDTHS.tablet) await page.waitForTimeout(500);
   };
   const listed = async (opening: Opening = { path: '/orders' }) => {
     const office = await open(page, language, opening);

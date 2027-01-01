@@ -24,6 +24,8 @@ export type RowAct = {
   open?: boolean;
   /** Moves the record nowhere (the urgent mark): in the arranged row it stands after every press that does. */
   aside?: boolean;
+  /** Stands in a phone's "⋯", never at the foot (the office's report of a delivery). */
+  menuOnPhone?: boolean;
   onPress: () => void;
 };
 
@@ -51,7 +53,7 @@ export function MoveRow({
   hint?: string;
   main?: Move;
   acts?: readonly RowAct[];
-  /** The order page's row from a tablet's width: the main step, the plain press ("Giao đơn này"), then the outlined ones (`orderedPresses`). */
+  /** The order page's row from a tablet's width: the main step, the plain press ("Giao đơn này"), then the outlined ones (`orderedPresses`), joined to the acts row it stands in. */
   arranged?: boolean;
   /** The row has no box of its own: its presses join the acts row it stands in, as wide as their words, and what it says goes under that row (`data-act`). */
   inline?: boolean;
@@ -84,35 +86,16 @@ export function MoveRow({
       <div data-act="under">{under}</div>
     </div>
   );
-  if (!arranged && inline) return joined(offered);
-  if (!arranged)
-    // The moves, in one wrapped line.
-    return (
-      <Stack className={classes.row} data-breaks gap="xs" role="group" aria-label={label}>
-        <Group gap="xs">
-          {offered.map((press) => (
-            <Fragment key={press.key}>{button(press)}</Fragment>
-          ))}
-        </Group>
-        {under}
-      </Stack>
-    );
-  const all = orderedPresses(moves, main, acts, onMove);
-  if (inline) return joined(all);
+  if (arranged) return joined(orderedPresses(moves, main, acts, onMove));
+  if (inline) return joined(offered);
+  // The moves, in one wrapped line.
   return (
-    <Stack
-      className={classes.row}
-      data-breaks
-      gap={8}
-      role="group"
-      aria-label={label}
-      align="flex-end"
-    >
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        {all.map((press) => (
-          <div key={press.key}>{button(press)}</div>
+    <Stack className={classes.row} data-breaks gap="xs" role="group" aria-label={label}>
+      <Group gap="xs">
+        {offered.map((press) => (
+          <Fragment key={press.key}>{button(press)}</Fragment>
         ))}
-      </div>
+      </Group>
       {under}
     </Stack>
   );
@@ -128,6 +111,9 @@ export type Press = {
   symbol?: ReactNode;
   open?: boolean;
   aside?: boolean;
+  menuOnPhone?: boolean;
+  /** It moves the status, so it answers the step's question. */
+  isMove?: boolean;
   to?: string;
   onPress?: () => void;
 };
@@ -136,7 +122,7 @@ const movePress = (
   move: Move,
   meaning: Press['meaning'],
   onMove: (key: string) => void,
-): Press => ({ ...move, meaning, onPress: () => onMove(move.key) });
+): Press => ({ ...move, meaning, isMove: true, onPress: () => onMove(move.key) });
 
 const actPress = (act: RowAct, meaning: Press['meaning']): Press => ({
   ...act,

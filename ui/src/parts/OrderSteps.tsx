@@ -160,7 +160,7 @@ export function OrderStatusRow(
     back?: { busy: boolean; says: ReactNode };
     /** `row`: the forward presses and the note (and the windows of the give and of the reopen); `cancel`: the take-away alone, with its window, drawn last on the page. Both parts are drawn from the same props. */
     part?: 'row' | 'cancel';
-    /** From 768: the part joins the head's one row of acts (`OrderHead`), the cancel at its end, and what each says goes under the row. */
+    /** The cancel from 768: it stands at the end of the head's one row of acts (`OrderHead`), and what it says goes under the row. The row part always joins that row. */
     inline?: boolean;
     onDone: (saved: SavedOrder) => void;
   },
@@ -226,16 +226,14 @@ export function OrderStatusRow(
   const body = (
     <>
       {/* beside the buttons, at whichever side the row puts them */}
-      {turn !== null && (inline ? <Text data-act="turn">{turn}</Text> : <Text>{turn}</Text>)}
-      {asked !== undefined &&
-        (inline ? <Text data-act="turn">{asked}</Text> : <Text>{asked}</Text>)}
+      {turn !== null && <Text data-act="turn">{turn}</Text>}
+      {asked !== undefined && <Text data-act="turn">{asked}</Text>}
       <OrderMoves
         page={page}
         doc={doc}
         unsaved={unsaved}
         filled={movesFilled}
         acts={acts}
-        inline={inline}
         busy={steps.busy || outside?.busy === true || back?.busy === true}
         below={
           <>
@@ -248,8 +246,8 @@ export function OrderStatusRow(
         onDone={onDone}
         onTheirs={onTheirs}
       />
-      {inline ? <div data-act="window">{windows}</div> : windows}
+      <div data-act="window">{windows}</div>
     </>
   );
-  return inline ? <div data-act="through">{body}</div> : <Stack gap={8}>{body}</Stack>;
+  return <div data-act="through">{body}</div>;
 }

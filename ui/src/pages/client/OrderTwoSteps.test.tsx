@@ -7,7 +7,7 @@ import {
   DEMO_TODAY,
   demoId,
 } from '@credo/shared/demo';
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -300,15 +300,19 @@ describe('a second tap on “Tiếp”, which lands on step 2’s save', () => {
     async (button) => {
       atWidth('phone');
       const drawn = openApp(`/orders/new?copy=${copied.id}`, { as: OFFICE, language: 'vi' });
-      await user.click(await screen.findByRole('button', { name: words.orders.stepNext }, SLOW));
+      const next = await screen.findByRole('button', { name: words.orders.stepNext }, SLOW);
+      // a thumb's taps, made one right after the other: the guard drops itself by a timer too, which no slow machine
+      // may let run between them
+      const tap = (target: Element) => fireEvent.click(target, { detail: 1 });
+      tap(next);
       const press = way(button === 'saveOrder' ? saveOrder : words.orders.saveDraft);
       now += 499;
-      await user.click(press);
+      tap(press);
       expect(press.disabled).toBe(false);
       expect(screen.queryByRole('alert')).toBeNull();
       expect(drawn.api.createOrder).not.toHaveBeenCalled();
       now += 1;
-      await user.click(press);
+      tap(press);
       await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     },
   );

@@ -401,6 +401,24 @@ describe('an order changed and not saved', () => {
     expect(drawnIds()).toEqual(turned(ids));
   });
 
+  it('takes back a step at every tap of "Hoàn tác" on a phone, however quick', async () => {
+    atWidth('phone');
+    const { ids, open } = await arranged();
+    open();
+    // two steps: the first stop down, and down again
+    await userEvent.click((await downs())[0]);
+    await userEvent.click((await downs())[0]);
+    // both taps at one moment of their own clock
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockReturnValue(100_000);
+    const undo = screen.getByRole('button', { name: words.stops.undo });
+
+    await userEvent.click(undo);
+    expect(drawnIds()).toEqual(turned(ids));
+    await userEvent.click(undo);
+
+    expect(drawnIds()).toEqual(ids);
+  });
+
   it('is dropped by a move back, which "Hoàn tác" brings again', async () => {
     const { ids, open } = await arranged();
     open();

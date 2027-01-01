@@ -72,6 +72,7 @@ export function PageFoot({
   quiet,
   pinned = false,
   overBar = false,
+  unheld = false,
   label,
 }: {
   message?: ReactNode;
@@ -81,6 +82,8 @@ export function PageFoot({
   pinned?: boolean;
   /** On a phone pinned over the company's bar, which stays. */
   overBar?: boolean;
+  /** Its presses are meant again and again at one place ("Hoàn tác"): a second tap is not held off. */
+  unheld?: boolean;
   /** Names the presses as one group, for a reader of the screen. */
   label?: string;
 }) {
@@ -97,22 +100,22 @@ export function PageFoot({
     [measure],
   );
   useBoxClear(foot, phone, covered, height);
-  // A phone's two presses: the second at the left, the main one at the right, equal halves; one a line, the main on top,
-  // where a name does not fit its half (the stylesheet's).
-  const acts =
-    phone && quiet ? (
-      <div className={classes.pair} role={label && 'group'} aria-label={label}>
-        <div>{quiet}</div>
-        <div>{main}</div>
-      </div>
-    ) : (
-      <ActionRow>
-        {phone ? main : quiet}
-        {phone ? quiet : main}
-      </ActionRow>
-    );
+  // A phone's presses, one or two: the second at the left, the main one at the right, equal halves; one a line, the main
+  // on top, where a name does not fit its half; one alone the whole width, its name broken where it is long (the
+  // stylesheet's).
+  const acts = phone ? (
+    <div className={classes.pair} role={label && 'group'} aria-label={label}>
+      {quiet && <div>{quiet}</div>}
+      <div>{main}</div>
+    </div>
+  ) : (
+    <ActionRow>
+      {quiet}
+      {main}
+    </ActionRow>
+  );
   const grouped =
-    label && !(phone && quiet) ? (
+    label && !phone ? (
       <div role="group" aria-label={label}>
         {acts}
       </div>
@@ -142,7 +145,7 @@ export function PageFoot({
           .join(' ')}
         style={{ '--lift': `${covered}px` } as CSSProperties}
         data-testid="page-foot"
-        onClickCapture={phone ? (event) => holdSecondTap(event.nativeEvent) : undefined}
+        onClickCapture={phone && !unheld ? (event) => holdSecondTap(event.nativeEvent) : undefined}
       >
         {phone ? (
           lines
