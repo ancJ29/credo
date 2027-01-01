@@ -188,11 +188,11 @@ function usePressOver<Doc extends { v: string }, Done>(
 }
 
 /** A record's moves as a phone's foot and "⋯" take them: the moves ahead, the next one apart where `filled`, their
- * press over the version read, and what it was refused with. No record, no move. */
+ * press over the version read, and what it was refused with. */
 export function usePhoneMoves<Doc extends { record: FlowRecord; v: string }, Done>(
   page: PageProps,
   kind: 'order' | 'request',
-  doc: Doc | null | undefined,
+  doc: Doc,
   move: Moving<Doc, Done>,
   filled: boolean,
   onDone: (saved: Done) => void,
@@ -203,12 +203,10 @@ export function usePhoneMoves<Doc extends { record: FlowRecord; v: string }, Don
   const stateWord = useStateWord();
   const presses = usePresses(page);
   const { busy, press, says } = usePressOver(page, doc, move, onDone, onTheirs);
-  const moves = doc
-    ? presses
-        .moves(kind, doc.record, i18n.language as Language)
-        .map((one) => buttonOf(one, t, stateWord))
-    : [];
-  const { ahead, next } = aheadOf(flow, kind, doc?.record ?? { id: '', state: '' }, moves, filled);
+  const moves = presses
+    .moves(kind, doc.record, i18n.language as Language)
+    .map((one) => buttonOf(one, t, stateWord));
+  const { ahead, next } = aheadOf(flow, kind, doc.record, moves, filled);
   return { moves: ahead.filter((one) => one !== next), next, busy, press, says };
 }
 
@@ -269,7 +267,6 @@ export function OrderMoves({
   filled,
   acts,
   busy,
-  inline,
   below,
   onDone,
   onTheirs,
@@ -282,7 +279,6 @@ export function OrderMoves({
   /** The page's own presses, drawn in the row after the moves. */
   acts?: readonly RowAct[];
   busy?: boolean;
-  inline?: boolean;
   below?: ReactNode;
   onDone: (saved: SavedOrder) => void;
   onTheirs: (current: OrderDoc) => void;
@@ -298,7 +294,7 @@ export function OrderMoves({
       acts={acts}
       busy={busy}
       arranged
-      inline={inline}
+      inline
       below={below}
       onDone={onDone}
       onTheirs={onTheirs}

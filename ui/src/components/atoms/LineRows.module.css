@@ -38,8 +38,16 @@
   overflow-wrap: anywhere;
 }
 
-/* A line of a line's picks: what wraps hangs, as in `pickLines.module.css`, which only `parts/` may import. */
-.pickLine {
-  padding-inline-start: 1em;
-  text-indent: -1em;
+/* A row's figure and, under it, its acts. */
+.end {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* An act is 44 px high on a phone, the touch size. */
+.end button,
+.picks button {
+  min-height: var(--credo-press);
 }

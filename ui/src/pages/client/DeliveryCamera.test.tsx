@@ -2,8 +2,9 @@ import { photoAddressRequestOf } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 import type {
@@ -58,6 +59,7 @@ const file = () => {
   return new File([bytes], 'photo.png', { type: 'image/png' });
 };
 
+beforeEach(unhurried);
 afterEach(() => vi.restoreAllMocks());
 
 describe('Delivered on a phone opens the app’s own camera', () => {
@@ -100,6 +102,32 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     expect(place).toHaveBeenCalledTimes(3);
     expect(feeds).toHaveLength(3);
     expect(clicked).not.toHaveBeenCalled();
+  });
+
+  it('makes no report by a second tap where “Use” was, within half a second of it', async () => {
+    atWidth('phone');
+    const { camera } = stillCamera();
+    const drawn = openApp(at, { as: 'EMP-0005', language: 'vi', camera });
+    await userEvent.click(await deliverPress());
+    await userEvent.click(await shutter());
+    const use = await keepPress();
+    await waitFor(() => expect(use.hasAttribute('disabled')).toBe(false));
+    // the taps' own clock, moved by the test alone
+    let now = 100_000;
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now);
+    // two taps at one place, made one right after the other, so that no timer of the guard's runs between them
+    const tap = (target: Element) => fireEvent.click(target, { detail: 1 });
+
+    tap(use);
+    const send = screen.getByRole('button', { name: vi_.myDeliveries.send });
+    now += 499;
+    tap(send);
+    expect(drawn.api.askPhotoAddress).not.toHaveBeenCalled();
+    expect(drawn.api.deliver).not.toHaveBeenCalled();
+
+    now += 1;
+    tap(send);
+    await waitFor(() => expect(drawn.api.deliver).toHaveBeenCalledOnce());
   });
 
   it('sends the shot marked a camera’s with its place, and the line under the photo says who took it', async () => {

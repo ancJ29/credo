@@ -10,7 +10,7 @@ import {
   type SavedDelivery,
   toCollectOf,
   type DeliveryRequest,
-  picksShown,
+  picksTable,
   reportsNow,
 } from '@credo/shared';
 import { MessagePhotos } from '../../parts/MessagePhotos';
@@ -65,9 +65,11 @@ import { NoteOwn } from '../../parts/NoteOwn';
 import { NoteMark } from '../../components/atoms/NoteMark';
 import { useOpenedNote } from '../../useChanged';
 import { LineRows } from '../../components/atoms/LineRows';
+import { PicksTable } from '../../components/molecules/PicksTable';
 import { CameraView } from '../../components/organisms/CameraView';
 import { BottomBar } from '../../components/organisms/BottomBar';
 import { useCodesNow } from '../../codeNow';
+import { useListFields } from '../../listFields';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './MyDeliveryPage.module.css';
@@ -186,6 +188,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   if (request !== undefined && shownFor === null) setShownFor(request.day);
   const movedTo = request?.state === 'waiting' && request.day !== shownFor ? request.day : null;
   const codes = useCodesNow(page, ['products']);
+  // whose options order the columns of a picked line's table
+  const productFields = useListFields('products', page).fields;
   // “Báo đã giao”: the act the company named for the delivered step, else credo's words
   const deliverAct = usePressActs(page)('request', 'deliver') ?? t('myDeliveries.send');
   const deliverColour = usePressColours(page)('request', 'deliver');
@@ -549,7 +553,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                       name: line.name,
                       line: codes('products', { id: line.productId, code: line.code }),
                       figure: `${numberOf(line.quantity, language)} ${line.unit}`,
-                      picks: line.picks && picksShown(line.picks, language),
+                      picks: line.picks && (
+                        <PicksTable table={picksTable(line.picks, language, productFields)} />
+                      ),
                     }))}
                   />
                 </OrderMessage>

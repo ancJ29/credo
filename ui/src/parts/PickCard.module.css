@@ -9,10 +9,6 @@
   white-space: nowrap;
 }
 
-.line {
-  overflow-wrap: anywhere;
-}
-
 /* The card of one product in the order, ruled off from the page. */
 .card {
   border: var(--credo-px-1) solid var(--mantine-color-default-border);

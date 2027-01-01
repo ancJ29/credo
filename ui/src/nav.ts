@@ -12,7 +12,7 @@ import {
 import type { ParseKeys } from 'i18next';
 import { LISTS, type ListKind } from './listSheet';
 
-/** Where the home page is: the dock's home button leads there. */
+/** Where the home page is. */
 export const HOME_PATH = '/home';
 
 /** What the shell's menu draws of a page: where it is, its words and its icon. */
@@ -277,7 +277,7 @@ export const answers = (user: Person, guard: Guard): boolean => {
   }
 };
 
-/** The menu page a record page's way back leads to (`href`, with or without a query): its list, whose address and icon the bar and More draw too, so the record page's dock reads the one table. None for a back that leads to Settings or anywhere else, whose pages are no record of a kind. */
+/** The menu page a record page's way back leads to (`href`, with or without a query): its list, whose address and icon the bar and More draw too, so a record page reads the one table. None for a back that leads to Settings or anywhere else, whose pages are no record of a kind. */
 export const recordKindOf = (href: string): Page | undefined => {
   const path = href.split('?')[0];
   return PAGES.find((page) => page.id !== 'settings' && page.id !== 'home' && page.path === path);

@@ -68,11 +68,27 @@ describe('PageFoot', () => {
     expect(quiet.parentElement!.parentElement).toBe(main.parentElement!.parentElement);
   });
 
-  it('names its presses as one group where it is given a label, and one press alone too', () => {
-    onPhone();
-    draw(<PageFoot label="Moves" main={<button>Save</button>} />);
+  it.each(['phone', 'wide'] as const)(
+    'on a %s names its presses as one group where it is given a label, and one press alone too',
+    (width) => {
+      if (width === 'phone') onPhone();
+      draw(<PageFoot label="Moves" main={<button>Save</button>} />);
 
-    expect(within(screen.getByRole('group', { name: 'Moves' })).getByRole('button')).toBeTruthy();
+      expect(within(screen.getByRole('group', { name: 'Moves' })).getByRole('button')).toBeTruthy();
+    },
+  );
+
+  it('draws one press alone on a phone in the same box as two, whose rules break a long name', () => {
+    onPhone();
+    // the press in its half, the halves in their box, the box in the foot
+    const box = () => screen.getByRole('button', { name: 'Save' }).parentElement!.parentElement!;
+    const { unmount } = foot();
+    expect(box().parentElement).toBe(screen.getByTestId('page-foot'));
+    unmount();
+    draw(<PageFoot main={<button>Save</button>} />);
+
+    expect(box().parentElement).toBe(screen.getByTestId('page-foot'));
+    expect(box().children).toHaveLength(1);
   });
 
   it('is the page’s last block from a tablet’s width, not pinned', () => {
@@ -271,6 +287,19 @@ describe('the second tap of a double tap', () => {
     tap(other, 1500);
 
     expect(next).toHaveBeenCalledTimes(3);
+  });
+
+  it('is not held off where the foot’s press is meant again and again', () => {
+    onPhone();
+    const press = vi.fn();
+    draw(<PageFoot unheld main={<button onClick={press}>Undo</button>} />);
+
+    const undo = screen.getByRole('button');
+    tap(undo, 1000);
+    tap(undo, 1100);
+    tap(undo, 1200);
+
+    expect(press).toHaveBeenCalledTimes(3);
   });
 
   it('is not held after a key’s press, nor after a tap on the foot that is on no press', () => {

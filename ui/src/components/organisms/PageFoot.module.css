@@ -28,7 +28,7 @@
   inset-inline-start: var(--app-shell-navbar-offset, 0);
 }
 
-/* A phone's two presses: equal halves, the second at the left; where a name does not fit its half on one line, one a line, each the whole width, the main one (written second) on top. A name wider than the line breaks and its press grows. */
+/* A phone's presses: two in equal halves, the second at the left, one alone the whole width; where a name does not fit its half on one line, one a line, each the whole width, the main one (written second) on top. A name wider than the line breaks and its press grows. */
 .pair {
   display: flex;
   flex-wrap: wrap-reverse;

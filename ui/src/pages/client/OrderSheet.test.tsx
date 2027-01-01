@@ -70,7 +70,10 @@ describe('the orders’ quick view', () => {
 
     const panel = await screen.findByRole('dialog');
     expect(within(panel).queryByRole('table')).toBeNull();
-    const rows = within(panel).getAllByRole('listitem');
+    // the goods' rows: those beside the total's
+    const rows = [
+      ...within(panel).getByText(words.orders.total).closest('div')!.parentElement!.children,
+    ];
     expect(rows).toHaveLength(sent.lines.length + 1);
     expect(rows.at(-1)!.textContent).toContain(words.orders.total);
     for (const row of rows) expect(row.closest('p')).toBeNull();

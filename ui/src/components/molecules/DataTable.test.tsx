@@ -472,3 +472,22 @@ describe('DataTable', () => {
     expect(banded.container.innerHTML).not.toBe(before);
   });
 });
+
+describe('DataTable with something under a row', () => {
+  it('draws it as a row across every column, on the row’s own ground, with no rule between', () => {
+    draw(
+      <DataTable
+        columns={columns}
+        rows={[{ ...rows[0], under: 'Sizes', ground: 'var(--urgent)' }, rows[1]]}
+      />,
+    );
+    const [, first, under, second] = screen.getAllByRole('row');
+    expect(under.textContent).toBe('Sizes');
+    expect(under.querySelector('td')!.colSpan).toBe(2);
+    expect(under.getAttribute('style')).toBe(
+      first.getAttribute('style')!.replace(/border-bottom[^;]*;\s*/, ''),
+    );
+    expect(first.style.borderBottom).toMatch(/none|medium/);
+    expect(second.style.borderBottom).toBe('');
+  });
+});

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
 import { slipOf } from '../slip';
+import { LinesTable } from './OrderParts';
 import { SlipPaper } from './SlipPaper';
 
 const words = DICTIONARIES.vi;
@@ -42,6 +43,58 @@ describe('the paper slip', () => {
     expect(screen.getByText(words.slip.receiver)).toBeTruthy();
   });
 
+  it('says a picked line’s figures as the note on the screen does, cell by cell, in a row of its own', () => {
+    const picks = {
+      fields: [
+        { key: 'size', label: { vi: 'Cỡ', en: 'Size' } },
+        { key: 'colour', label: { vi: 'Màu', en: 'Colour' } },
+      ],
+      cells: [
+        { of: { size: 'M', colour: 'Đen' }, quantity: 2.5 },
+        { of: { size: 'XL', colour: 'Đen' }, quantity: 3 },
+        { of: { size: 'L', colour: 'Trắng' }, quantity: 1000 },
+        { of: { size: 'XL', colour: 'Trắng' }, quantity: 4 },
+      ],
+    };
+    const lines = [{ ...note.lines[0], quantity: 1009.5, picks }];
+    const cells = (container: HTMLElement) =>
+      [...container.querySelector('[data-picks-table]')!.querySelectorAll('tr')].map((row) =>
+        [...row.children].map((cell) => cell.textContent),
+      );
+    const drawn = draw(
+      <SlipPaper
+        shop={{ name: 'Shop', logo: null, address: undefined, phone: undefined, language: 'vi' }}
+        slips={[
+          slipOf(
+            { ...note, lines },
+            {
+              fields: { order: [], note: [] },
+              codeOf: (line) => line.code,
+              language: 'vi',
+              prices: false,
+              collects: false,
+            },
+          ),
+        ]}
+      />,
+      'vi',
+    );
+    const paperCells = cells(drawn.container);
+    // the table's row stands right after its line's, across every column but "#"
+    const under = drawn.container.querySelector('[data-picks-table]')!.closest('td')!;
+    expect(under.colSpan).toBe(2);
+    expect(under.parentElement!.previousElementSibling!.textContent).toContain(lines[0].name);
+    drawn.unmount();
+
+    const read = draw(<LinesTable lines={lines} total={undefined} rows />, 'vi');
+    expect(paperCells).toEqual([
+      ['', 'M', 'L', 'XL', words.orders.pickTotal],
+      ['Đen', '2,5', '', '3', '5,5'],
+      ['Trắng', '', '1.000', '4', '1.004'],
+    ]);
+    expect(cells(read.container)).toEqual(paperCells);
+  });
+
   it('heads it with the shop as far as it is set, names the picks, and drops a logo that fails', () => {
     const slip = slipOf(note, {
       fields: { order: [], note: [] },
@@ -64,14 +117,23 @@ describe('the paper slip', () => {
             ...slip,
             total: 5000,
             collect: 0,
-            lines: [{ ...slip.lines[0], picks: ['Màu: đỏ'] }],
+            lines: [
+              {
+                ...slip.lines[0],
+                picks: {
+                  columns: ['đỏ'],
+                  rows: [{ name: 'Màu', figures: [4], total: 4 }],
+                  totalled: false,
+                },
+              },
+            ],
           },
         ]}
       />,
     );
 
     expect(screen.getByText('1 Lê Lợi')).toBeTruthy();
-    expect(screen.getByText('Màu: đỏ')).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: 'Màu' })).toBeTruthy();
     expect(
       screen.getByText(`${words.orders.collectTotal}: ${words.myDeliveries.noCollect}`),
     ).toBeTruthy();

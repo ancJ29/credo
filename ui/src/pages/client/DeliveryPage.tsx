@@ -276,6 +276,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         >
           {phone ? (
             <NoteLines
+              fields={noteFields.goods}
               request={one}
               codes={codes}
               prices={prices}
@@ -284,6 +285,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             />
           ) : (
             <LinesTable
+              fields={noteFields.goods}
               lines={one.lines}
               total={one.total}
               codes={codes}
@@ -601,7 +603,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 parent: t('nav.short.deliveries'),
                 more: {
                   label: t('orders.requestActs'),
-                  acts: [...menuOf(request).menu, ...atFoot.menu],
+                  acts: menuOf(request).menu,
                 },
               }}
               // The page draws its own head, inside its columns; the shell keeps the top row and the foot.

@@ -423,9 +423,12 @@ From the top:
    đồ" sits under its address (2026-12-21). An act that asks for something (an order's "Sửa đơn", "Chuyển về
    nháp") is inside "⋯" at every width; **the change of one value is not there: it is the value's own pencil** (section 4.5); the status step that moves the record on is the main press: from 768 in the head's row, on a phone at the foot (`PageFoot`;
    2027-01-01, "yes"). The foot holds at most two, the next one at the right and the other at the left in equal halves, one a
-   line with the next on top where a name does not fit its half; over them the step's question, or what the last press was
-   refused with. The other presses are in "⋯", even where one alone. Where nobody may press, there is no foot. A second tap
-   where a press of the foot was, within half a second, takes nothing. A person's or a customer's name on a record is bold and links to their page (the order's customer,
+   line with the next on top where a name does not fit its half; over them the step's question where each press there
+   answers it, or what the last press was refused with. The other presses are in "⋯", even where one alone. **The office's
+   report of a delivery in the driver's place ("Đã giao") is in "⋯" on a phone, never at the foot** (2027-01-01: it is for
+   good, and at the foot it reads as the next thing to do); a carrier's delivery stays at the foot. Where nobody may press,
+   there is no foot. A second tap where a press of a phone's foot, bar or camera was, within half a second, takes nothing; a
+   press meant again and again (the sort page's "Hoàn tác") is not held. A person's or a customer's name on a record is bold and links to their page (the order's customer,
    2026-12-20). A row left with no quick act is not drawn. **From 768 a lone menu act is its own press in the row of the record's other presses,
    under no line of its own. From 768 to 1200, head acts that do not fit beside the picture stand under the whole head in one
    line; the main one never drops alone** (2026-12-27). **On a phone, at most four quick acts (the columns of `QuickActs`); the rest are in "⋯".**
@@ -474,6 +477,14 @@ order's fields ticked "Trên phiếu" are read on the note and changed on the or
 note's own boxes alone. **A cancelled note** has one box under its head: "Lý do: …", or "Không ghi lý do", and under it who cancelled and when,
 read from the order's history (question 2 of 1.1); with neither a reason nor a name to say, no box. A cancelled note
 collects nothing, so no money to collect is drawn on it anywhere. The driver's own page is section 4.10's.
+
+**A picked line is read as the table it was typed in** (`PicksTable` in `ui/src/components/molecules/PicksTable.tsx`): on an
+order, its quick view, both notes, the customer's own link and the paper, under the line's row and across its width. The
+first field's values run across in the product's own order, the last field's down, with only what the line holds: nothing
+where there is none, never 0, and a total a row where there are two columns or more. Where its place is too narrow for
+its columns it reads as text, a colour a line with its total at the end. On the paper it is in millimetres and a page's
+end never parts it from its line. Where one line of text is enough (a folded card of the form, a correction, a give, the
+history) it stays text (`PickLines`). A phone's list of goods is one everywhere (`LineRows`), inside the page's edges.
 
 **An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,
 2026-12-26) follows the note's. The head holds the number, "⋯", the badge with its marks, the day it was placed and the total,
@@ -690,7 +701,8 @@ the words the box shows.
   record's bar counts its changed boxes, and gives no number where a whole set (a person's rights, a customer's other places)
   changed.
 - **A box that comes back holding a wrong value says so as the form opens.**
-- **A dialog's or page form's foot** is "Hủy" then the main act, at the end; on a phone both are full width, the main act first.
+- **A dialog's or page form's foot** is "Hủy" then the main act, at the end. On a phone a window's are full width, the main
+  act first; a page's foot is `PageFoot`'s two halves, the main act at the right.
   A record's save bar may keep its buttons at the width of their words on a phone (held for the partners). The sort page's
   foot is an exception: it stays at the screen's foot at every width, since a long day's end is out of view, and on a phone
   "Hoàn tác" at the left and "Lưu" at the right share one row (`PageFoot`, `pinned`).
@@ -809,7 +821,7 @@ feature decide one thing:** a list the size of a company's staff, read all day, 
 ### 4.9 Menus, sheets and popovers
 
 - **"⋯"** (`ui/src/components/atoms/ActionMenu.tsx`) holds two or more acts, the dangerous last in red; a popover from 768, a sheet
-  on a phone. One act is its own button.
+  on a phone. From 768 one act is its own button; on a phone's record page "⋯" holds it even where alone (section 4.4).
 - **A drop-down's list** never makes the page wider than the screen.
 - **A list or popover opened inside a window** stands above the window's title and foot. **A picture opened in a window** fills
   the window's width.
@@ -865,7 +877,7 @@ note, a held photo's too. A row that wraps never starts its next line with the d
   only those held (4.4).
 - **A delivery** (`ui/src/pages/client/MyDeliveryPage.tsx`): the customer's card (its letters are the first letter of each of the
   last two words of the name before its first comma; of the whole name where nothing stands before it), the memo for the driver,
-  the amount to collect large, the goods, and a **fixed foot** with the one main press ("Chụp ảnh giao hàng", or the company's
+  the amount to collect large, the goods (a picked line's table under it, 4.4), and a **fixed foot** with the one main press ("Chụp ảnh giao hàng", or the company's
   own step before it) beside the back square. A delivery that cannot be made is an outlined red fold, not a main press: the
   company's reasons, then "Lý do khác" with its box (question 6 of 1.1).
 - **A cancelled note says its status and why, and nothing more** (the human, 2026-12-26: "plz just show / - status /
@@ -1000,7 +1012,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | A driver who takes the goods first (the line's `left.first`), off (2026-12-31) | the driver's ticks, press and tabs, "Gọi khách" on a card on its way, the cancelled note told, the note's foot (4.10); the tick in the step's sheet (4.6) | `shared/src/line.ts`, `ui/src/driverTabs.ts` |
 | A mark on a changed note (`changedMark`), off (2026-12-30) | the driver's "Vừa đổi" on their list and home, and on the note beside the day or the goods that changed | `ui/src/useChanged.ts` |
 | Ready quantities (`quantityPicks`), none saved                                                                                                       | the presses under the line in hand                                                                                                                                               | `ui/src/parts/QuantityBox.tsx`                                        |
-| A product's own field picked on the order (`pickedOnOrder`)                                                                                          | a card a product with its table of boxes in a new order's and a draft's form, the same table in a window on a correction and a give; the line's picks on the order and the note                                                      | `ui/src/parts/PickTable.tsx`                                           |
+| A product's own field picked on the order (`pickedOnOrder`)                                                                                          | a card a product with its table of boxes in a new order's and a draft's form, the same table in a window on a correction and a give; the line's picks on the order and the note, as a table (4.4)                                     | `ui/src/parts/PickTable.tsx`                                           |
 | Changing a note's driver (`changeDriver`), off                                                                                                       | the driver's pencil and the day's press on a driver's card                                                                                                                       | `ui/src/pages/client/DeliveryPage.tsx`                                |
 | Paper slips (`deliverySlip`), off                                                                                                                    | "In phiếu" on a note and a driver's card                                                                                                                                         | `ui/src/parts/SlipPaper.tsx`                                          |
 | A customer follows their orders by a private link (`customerTracking`), off (2026-12-30) | "Gửi link theo dõi" on a customer's page for who may edit customers and see orders, its window, the phone on the customer's page `/track`; off, no press anywhere and no link opens | `ui/src/parts/TrackLinkDialog.tsx` |

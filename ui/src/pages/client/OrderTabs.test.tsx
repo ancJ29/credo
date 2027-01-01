@@ -229,7 +229,8 @@ describe('the order page’s tabs', () => {
           user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
         }),
     });
-    const rows = await screen.findAllByRole('listitem');
+    const total = await screen.findByText(words.orders.total);
+    const rows = [...total.closest('div')!.parentElement!.children] as HTMLElement[];
     expect(within(rows[0]).getByText(sent.lines[0].name, { exact: false })).toBeTruthy();
     expect(rows.at(-1)!.textContent).toContain(words.orders.total);
   });
@@ -241,8 +242,7 @@ describe('the order page’s tabs', () => {
       language: 'vi',
       override: (spied) => spied.productsCopy.mockReturnValue(new Promise(() => undefined)),
     });
-    const rows = await screen.findAllByRole('listitem');
-    expect(within(rows[0]).getByText(draft.lines[0].name, { exact: false })).toBeTruthy();
+    expect(await screen.findByText(draft.lines[0].name, { exact: false })).toBeTruthy();
   });
 
   it.each(['phone', 'wide'] as const)(

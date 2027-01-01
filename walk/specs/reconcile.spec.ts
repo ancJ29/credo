@@ -177,6 +177,9 @@ async function walk(page: Page, language: Language, width: number) {
   const asked = async (opening: Opening) => {
     const client = await typed(opening);
     await press(words.reconcile.close);
+    // A second tap where a press was, within half a second, is taken for a double tap and held off on a phone: the
+    // sheet's confirm stands about where the bar's press did, so the walk waits it out.
+    if (width < WIDTHS.tablet) await page.waitForTimeout(500);
     // the question and the day's line under it are one heading, which names the dialog
     await expect(
       page.getByRole('dialog', { name: words.reconcile.closeAsk.replace('{{name}}', driver.name) }),

@@ -2,10 +2,11 @@ import type { Line } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp, saves } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
+import { unhurried } from '../../../tests/taps';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -38,6 +39,9 @@ const picture = () => {
   const bytes = Uint8Array.from(atob(DEMO_WALK_PROOF.split(',')[1]), (c) => c.charCodeAt(0));
   return new File([bytes], 'photo.png', { type: 'image/png' });
 };
+
+beforeEach(unhurried);
+afterEach(() => vi.restoreAllMocks());
 
 describe('credo’s own presses read the act the company named', () => {
   it('status-colors#S11: a confirmed order never given is sent in credo’s words, whatever the confirm is called', async () => {

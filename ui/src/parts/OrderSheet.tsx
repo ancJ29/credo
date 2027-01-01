@@ -3,6 +3,7 @@ import { MessagePhotos } from './MessagePhotos';
 import { can, orderDayOf } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useListFields } from '../listFields';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
@@ -70,6 +71,7 @@ export function OrderSheet({
   const language = i18n.language as Language;
   const money = useMoney();
   const notes = useDeliveredNotes(order);
+  const goodsFields = useListFields('products', page).fields;
   const { customer, request } = order;
   const lastDay = awaitedDay(order, page.owedLate);
   const noteTo = user && request ? deliveryPathFor(user, request.id) : undefined;
@@ -164,6 +166,7 @@ export function OrderSheet({
               }
             >
               <LinesTable
+                fields={goodsFields}
                 lines={order.lines}
                 total={order.total}
                 rows

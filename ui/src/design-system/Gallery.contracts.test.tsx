@@ -2019,6 +2019,9 @@ describe('the draft on a phone and the goods being edited', () => {
     // in a narrow panel the goods are the ruled list at the PC's width, no table
     const narrow = framed('In a narrow panel');
     expect(narrow.queryByRole('table')).toBeNull();
-    expect(narrow.getAllByRole('listitem')).toHaveLength(SAMPLES.vi.lines.length + 1);
+    // a row a line and the total's
+    expect(
+      narrow.getByText(DICTIONARIES.vi.orders.total).closest('div')!.parentElement!.children,
+    ).toHaveLength(SAMPLES.vi.lines.length + 1);
   });
 });

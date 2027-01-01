@@ -405,6 +405,8 @@ export function useOutside(
     done: finish
       ? {
           word,
+          // the office's report in the driver's place, not a carrier's delivery: a phone keeps it in "⋯"
+          inDriversPlace: !awaiting,
           onPress: () => {
             finishing.clear();
             setConfirming(true);

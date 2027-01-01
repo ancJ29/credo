@@ -5,6 +5,7 @@ import { IconPlus } from '@tabler/icons-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { PickLines } from '../components/atoms/PickLines';
 import { ICON_SIZES, SPACING, TYPE } from '../design-system/tokens';
 import { numberOf } from '../number';
 import type { Grid } from '../pickGrid';
@@ -97,11 +98,7 @@ export function PickCard({
         ) : (
           <Group gap="sm" justify="space-between" wrap="nowrap" align="flex-end">
             <Stack gap={0} className={classes.name}>
-              {figures.map((text) => (
-                <Text key={text} className={classes.line}>
-                  {text}
-                </Text>
-              ))}
+              <PickLines texts={figures} />
             </Stack>
             <ActionButton
               meaning="quiet"

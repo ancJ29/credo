@@ -14,7 +14,7 @@ import { type OrderPressProps, useOrderPresses } from './useOrderPresses';
 
 /** What an order's page on a phone draws of its presses. */
 export type PhonePresses = {
-  /** The first two presses, the step's question and what a press was refused with, pinned at the page's foot; none for a person with no press. */
+  /** The first two presses that may stand there, the step's question where they answer it and what a press was refused with, pinned at the page's foot; none for a person with no such press. */
   foot: ReactNode;
   /** The other presses, for "⋯", even where one alone. */
   menu: MenuAct[];
@@ -29,7 +29,8 @@ export type PhonePresses = {
 /**
  * An order's presses on a phone, in the order the row from 768 has them (`orderedPresses`): the press to the driver's
  * page (`toDriver`) and "Đã nhận lại hàng" (`goods`) come before the row's. The first two go to the foot, the first of
- * them at the right, and the rest to "⋯" with "Khách trả hàng" (`returnAct`). The moves' own save is held here, and
+ * them at the right, and the rest to "⋯" with "Khách trả hàng" (`returnAct`); the office's report of a delivery in the
+ * driver's place is always in "⋯" (`menuOnPhone`). The moves' own save is held here, and
  * every refusal of a press is said over the foot's presses.
  */
 export function PhoneOrderPresses({
@@ -38,7 +39,6 @@ export function PhoneOrderPresses({
   goods,
   goodsMain,
   returnAct,
-  unsaved,
   back,
   says: urgentSays,
   onDone,
@@ -50,7 +50,6 @@ export function PhoneOrderPresses({
   /** "Đã nhận lại hàng" is the filled press: the page draws no other main act. */
   goodsMain: boolean;
   returnAct: MenuAct | undefined;
-  unsaved: boolean;
   back: { busy: boolean; says: ReactNode };
   says: ReactNode;
   onDone: (saved: SavedOrder) => void;
@@ -81,14 +80,18 @@ export function PhoneOrderPresses({
     ...(received ? [received] : []),
     ...orderedPresses(moves.moves, moves.next, acts, moves.press),
   ];
-  const [main, second] = all;
+  const atFoot = all.filter((press) => press.menuOnPhone !== true).slice(0, 2);
+  const [main, second] = atFoot;
+  // the question is said only over presses that each answer it
+  const answered = atFoot.every((press) => press.isMove);
   const button = (press: Press) => (
-    <PressButton press={press} busy={busy} tall wide disabled={unsaved && press.open !== true} />
+    <PressButton press={press} busy={busy} tall wide disabled={false} />
   );
   const says = (
     <>
       {steps.refusal && (
-        <FormMessage kind="error">
+        // under the head, the press gone with the last of the foot's, it may be out of view
+        <FormMessage kind="error" reveal={!main}>
           {t(rightsOn ? 'orders.pressForbidden' : steps.refusal)}
         </FormMessage>
       )}
@@ -106,7 +109,7 @@ export function PhoneOrderPresses({
         label={t('orders.statusMoves')}
         message={
           <>
-            {asked !== undefined && <Text>{asked}</Text>}
+            {answered && asked !== undefined && <Text>{asked}</Text>}
             {says}
           </>
         }
@@ -115,12 +118,14 @@ export function PhoneOrderPresses({
       />
     ),
     menu: [
-      ...all.slice(2).map(({ word, symbol, icon, onPress }) => ({
-        label: word,
-        icon: symbol ?? (icon && flowIconNode(icon, ICON_SIZES.button)),
-        onClick: onPress!,
-        disabled: busy || unsaved,
-      })),
+      ...all
+        .filter((press) => !atFoot.includes(press))
+        .map(({ word, symbol, icon, onPress }) => ({
+          label: word,
+          icon: symbol ?? (icon && flowIconNode(icon, ICON_SIZES.button)),
+          onClick: onPress!,
+          disabled: busy,
+        })),
       ...(returnAct ? [returnAct] : []),
     ],
     turn,

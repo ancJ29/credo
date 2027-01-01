@@ -1836,12 +1836,12 @@ export const GUIDELINE: {
         {
           prop: 'underLine',
           is: 'meaning',
-          line: 'That the phone’s list stands under a tab’s line: inside the page’s edges, a line between rows alone, the amounts bold.',
+          line: 'That the phone’s list stands under a tab’s line, so its first row draws none of its own.',
         },
         {
           prop: 'strong',
           is: 'meaning',
-          line: 'That the names are bold: an order’s goods on a phone or being edited.',
+          line: 'That the table’s names are bold: an order’s goods read or being edited.',
         },
         {
           prop: 'more',
@@ -2759,6 +2759,11 @@ export const GUIDELINE: {
           line: 'That on a phone it is pinned over the company’s bar, which stays.',
         },
         {
+          prop: 'unheld',
+          is: 'meaning',
+          line: 'That its presses are meant again and again at one place (“Hoàn tác”), so a second tap is not held off.',
+        },
+        {
           prop: 'label',
           is: 'content',
           line: 'The presses’ name as one group for a reader of the screen; none names no group.',
@@ -2769,7 +2774,7 @@ export const GUIDELINE: {
         'Its place: the page’s last block from a tablet’s width; on a phone pinned to the foot of the screen, over the keyboard while one is open, with the page padded by its height.',
         'Its acts: from a tablet’s width one row at the end, the message over it, the quiet act first and the main last, each as wide as its words; on a phone one row in equal halves, the quiet act at the left and the main at the right, one a line with the main on top where a name does not fit its half; one act alone takes the width.',
         'Its use: only on a page that has no bar of its own under it, since a bar and a pinned foot would stack.',
-        'A double tap: where a press of a phone’s foot was, a second tap within half a second takes nothing.',
+        'A double tap: where a press of a phone’s foot, bottom bar or camera was, a second tap within half a second takes nothing; a foot whose press is meant again and again is `unheld`.',
       ],
       states: [
         {
@@ -5133,9 +5138,15 @@ export const GUIDELINE: {
         {
           prop: 'rows',
           is: 'content',
-          line: 'Each row’s key, name (words, or the record’s quiet link), its grey line and its figure; a total is a last row with no line.',
+          line: 'Each row’s key, name (words, or the record’s quiet link), its grey line and its figure; its picked sizes and colours, a line in the warning tone and its acts; a total is a last row with no line.',
         },
         { prop: 'underLine', is: 'meaning', line: 'That the list stands under a tab’s line.' },
+        { prop: 'more', is: 'content', line: 'The press that draws the next rows.' },
+        {
+          prop: 'total',
+          is: 'content',
+          line: 'The sum’s words and figure, under the rows and the press for more.',
+        },
       ],
       decides: [
         { what: 'Its rules.', from: [{ table: 'ROLES', key: 'border' }] },
@@ -5152,9 +5163,63 @@ export const GUIDELINE: {
           name: 'Lines with amounts and a total',
           line: 'A row a line, its amount at the end, the total last.',
         },
+        {
+          name: 'A picked line with its table',
+          line: 'The table under the name and the figure, across the row.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/LineRows.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'PickLines',
+      takes: [
+        { prop: 'texts', is: 'content', line: 'A text a colour, as `picksShown` says them.' },
+        { prop: 'totals', is: 'content', line: 'Each text’s total, said at its end.' },
+        { prop: 'act', is: 'content', line: 'The press beside the last text.' },
+        { prop: 'inherit', is: 'meaning', line: 'That it stands in a text of its own size.' },
+      ],
+      decides: [{ what: 'A total’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] }],
+      fixes: ['A line that wraps is set in, so that each colour reads as one.'],
+      states: [
+        { name: 'A text a colour', line: 'The colour, then each size and its figure.' },
+        { name: 'Each with its total at its end', line: 'The same, the total in bold at the end.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/PicksTable.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'PicksTable',
+      takes: [
+        {
+          prop: 'table',
+          is: 'content',
+          line: 'The columns, the rows with their figures and totals.',
+        },
+        { prop: 'language', is: 'content', line: 'The paper’s language.' },
+        { prop: 'paper', is: 'meaning', line: 'That it is drawn for the paper slip.' },
+      ],
+      decides: [{ what: 'The total’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] }],
+      fixes: [
+        'A table of five columns fits a phone’s page; wider than its place, it reads as text.',
+      ],
+      states: [
+        {
+          name: 'Sizes across, colours down, with totals',
+          line: 'A figure under its size, nothing where there is none.',
+        },
+        { name: 'One size, so no total', line: 'One column and no total: it would be said twice.' },
+        {
+          name: 'Too narrow for its columns: a text a colour',
+          line: 'Each colour a line, its total at the end.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/PicksTable.test.tsx' },
       followed: 'yes',
       used: true,
     },
@@ -5714,7 +5779,7 @@ export const GUIDELINE: {
         {
           prop: 'arranged',
           is: 'meaning',
-          line: 'The order page’s row from a tablet’s width: the main step, the plain press, then the outlined ones, in one line; none keeps the row as it was.',
+          line: 'The order page’s row from a tablet’s width: the main step, the plain press, then the outlined ones, joined to the acts row it stands in; none keeps the row as it was.',
         },
         { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
         {

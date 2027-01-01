@@ -175,6 +175,7 @@ export function DeliverySheet({
               }
             >
               <LinesTable
+                fields={fields.goods}
                 lines={request.lines}
                 total={toCollectShown(request)}
                 totalLabel={t('orders.collectTotal')}
