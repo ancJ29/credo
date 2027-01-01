@@ -2601,7 +2601,7 @@ const SPORTSWEAR_DOCUMENTS: DemoKind['documents'] = {
 
 /** The sportswear shop's steps, for wholesale to other shops, by the shop's own names: an order is a draft, confirmed
  * ("Xác nhận") into "Chờ kiểm hàng", where the question is whether the goods are there: "Có hàng", or "Chờ hàng" beside the
- * path; then counted ("Đã kiểm đủ") and packed ("Đã đóng gói xong"), and only then given ("Giao") to a driver ("Chờ lấy
+ * path; then counted ("Đã kiểm đủ", or "Thiếu hàng" beside the path, counted once it is all there) and packed ("Đã đóng gói xong"), and only then given ("Giao") to a driver ("Chờ lấy
  * hàng"); "Đang giao" once the driver sets off ("Bắt đầu giao"), and done once delivered. One delivered in part reads "Giao 1
  * phần", its rest back at "Chờ hàng". A nhà xe is a place of the customer's book, not a step. */
 const SPORTSWEAR_FLOW: DemoFlow = {
@@ -2628,6 +2628,15 @@ const SPORTSWEAR_FLOW: DemoFlow = {
         act: { vi: 'Có hàng', en: 'Goods are in' },
         colour: 'hue-2',
         icon: 'package',
+        ask: { vi: 'Hàng có đủ số lượng không?', en: 'Is every piece there?' },
+      },
+      {
+        key: 'short',
+        aside: true,
+        word: { vi: 'Thiếu hàng', en: 'Short' },
+        act: { vi: 'Thiếu hàng', en: 'Short' },
+        colour: 'warning',
+        icon: 'file-off',
       },
       {
         key: 'counted',
@@ -2684,6 +2693,7 @@ const SPORTSWEAR_FLOW: DemoFlow = {
   presses: {
     'order/awaited': 'Nhân viên',
     'order/found': 'Nhân viên',
+    'order/short': 'Nhân viên',
     'order/counted': 'Nhân viên',
     'order/prepared': 'Nhân viên',
     'request/waiting': 'Nhân viên',

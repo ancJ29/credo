@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_KINDS } from './demo-kinds';
 import { flowKey, run } from './flow';
 import { checkFlow, type FlowRecord } from './flow-config';
-import { shownStatusOf, statusColour, statusWordOf, unpartedStatusOf } from './flow-read';
+import {
+  movesFrom,
+  shownStatusOf,
+  statusColour,
+  statusWordOf,
+  unpartedStatusOf,
+} from './flow-read';
 import { FLOW_KINDS } from './kinds';
 import { checkLine, DEFAULT_LINE, flowOfLine, type Line } from './line';
 import type { Order } from './orders';
@@ -73,6 +79,22 @@ describe('a step beside the path', () => {
     expect(
       stepsPassed(flow, { press: 'outside', how: 'counter' }, order({ status: 'awaited' })),
     ).toEqual(carried);
+  });
+});
+
+describe('a second step beside the path', () => {
+  const who = { root: true, permissions: {} };
+  const movesAt = (status: string) =>
+    movesFrom(flow, 'order', order({ status }), who, 'vi').map(({ key }) => key);
+
+  it('is reached from the step before it alone, left on or back, and passes no step', () => {
+    expect(movesAt('found')).toEqual(['confirmed', 'short', 'counted']);
+    expect(movesAt('short')).toEqual(['found', 'counted']);
+    for (const from of ['confirmed', 'awaited', 'counted', 'prepared'])
+      expect(movesAt(from)).not.toContain('short');
+    const press = { press: 'move', kind: 'order', to: 'short' } as const;
+    expect(stepsPassed(flow, press, order({ status: 'found' }))).toEqual([]);
+    expect(givesNow(flow, order({ status: 'short' }))).toBe(false);
   });
 });
 

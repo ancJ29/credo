@@ -119,6 +119,34 @@ export function ownSteps(
 
 type Act = { at: number; run: () => Promise<unknown> };
 
+const MINUTE = 60_000;
+/** The longest an order left standing takes from its confirm to its last act. */
+const STANDING = 30 * MINUTE;
+
+/** Where an order is left: the steps of its own pressed after its confirm, and what is done with it then. */
+type Stand = { press: string[]; then?: 'given' | 'left' | 'part' | 'delivered' | 'cancelled' };
+
+/** A stand for every name a company's line gives an order: confirmed; each step of the line, one beside the path reached
+ * from the path before it; given; set off, where the note has such a step; delivered in part, where the company named how
+ * that reads; delivered; cancelled. */
+function standsOf(line: Line, orderSteps: string[], setsOff: boolean): Stand[] {
+  const path: string[] = [];
+  const own = line.steps.map(({ key, aside }) => {
+    if (aside) return { press: [...path, key] };
+    path.push(key);
+    return { press: [...path] };
+  });
+  return [
+    { press: [] },
+    ...own,
+    { press: orderSteps, then: 'given' },
+    ...(setsOff ? [{ press: orderSteps, then: 'left' as const }] : []),
+    ...(line.parted ? [{ press: orderSteps, then: 'part' as const }] : []),
+    { press: orderSteps, then: 'delivered' },
+    { press: [], then: 'cancelled' },
+  ];
+}
+
 /**
  * A shop just made and filled, given the orders of its last days (`planDays`): the product's own back end in this
  * process, its clock at each act's time, each act made by the person who would do it, signed in, so every id, number,
@@ -195,7 +223,8 @@ export async function makeDays({
     );
     const products = (await copy<StoredProducts>('products')).records.map(({ record }) => record);
     const fields = await copy<{ line?: Line; products: CustomField[] }>('list-fields');
-    const flow = flowOfLine(fields.line ?? DEFAULT_LINE);
+    const line = fields.line ?? DEFAULT_LINE;
+    const flow = flowOfLine(line);
     // where the company picks both fields the entry names on an order's line, the figures go there, not in the note
     const picked = [days.note.sizes, days.note.colours].every((key) =>
       fields.products.some((field) => field.key === key && field.pickedOnOrder),
@@ -254,6 +283,30 @@ export async function makeDays({
       !ready.has(order.made) &&
       order.day >= addDays(today, -1) &&
       order.helper < 0.1;
+    // one of the last two days' orders is left at each stand, the newest first, so that the shop shows every name
+    const free = plan
+      .filter(
+        (order) =>
+          !ready.has(order.made) &&
+          !order.carrier &&
+          !order.late &&
+          !waits(order) &&
+          order.day >= addDays(today, -1) &&
+          order.confirmed + STANDING <= now,
+      )
+      .sort((a, b) => b.made - a.made);
+    const stood = new Map<PlannedOrder, Stand>();
+    // a note is given for its planned day, which has not passed; a part leaves a line behind
+    const fits = ({ then }: Stand, order: PlannedOrder) =>
+      then === undefined ||
+      then === 'cancelled' ||
+      (order.sentFor >= today && (then !== 'part' || order.lines.length > 1));
+    // from the last: a note's stands, which fewer orders can take, before the order's own
+    const wanted = standsOf(line, orderSteps, noteSteps.length > 0);
+    for (const stand of wanted.reverse()) {
+      const order = free.find((one) => !stood.has(one) && fits(stand, one));
+      if (order) stood.set(order, stand);
+    }
     const images = await pictures();
     const share = <T>(list: T[], at: number) => list[Math.floor(at * list.length)];
 
@@ -266,6 +319,30 @@ export async function makeDays({
       let saved: SavedOrder;
       let note: { id: string; v: string; point: Point | undefined };
       const id = () => saved.record.id;
+      /** A line of the order as the product is asked for it. */
+      const asked = ({ code: of, quantity, cells }: PlannedOrder['lines'][number]) => ({
+        productId: products.find((one) => one.code === of)!.id,
+        quantity,
+        ...(picked ? askedCells(cells, days.note) : {}),
+      });
+      /** A step of the order's own, pressed. */
+      const move = (at: number, status: string): Act => ({
+        at,
+        run: async () => {
+          saved = await call<SavedOrder>('POST', orderRoutes.status(id()), helper, {
+            version: saved.v,
+            status,
+          });
+        },
+      });
+      const cancel = (at: number, reason: string | undefined): Act => ({
+        at,
+        run: () =>
+          call('POST', orderRoutes.cancel(id()), writer, {
+            version: saved.v,
+            ...(reason === undefined ? {} : { reason }),
+          }),
+      });
       const acts: Act[] = [
         {
           at: order.made,
@@ -274,11 +351,7 @@ export async function makeDays({
             saved = await call<SavedOrder>('POST', ROUTES.orders, writer, {
               id: newFiledId('orders', order.day, newId()),
               customerId: customer.id,
-              lines: order.lines.map(({ code: of, quantity, cells }) => ({
-                productId: products.find((one) => one.code === of)!.id,
-                quantity,
-                ...(picked ? askedCells(cells, days.note) : {}),
-              })),
+              lines: order.lines.map(asked),
               extra: order.extra ?? {},
               ...(note === undefined ? {} : { note }),
               ...(order.promised === undefined ? {} : { deliverOn: order.promised }),
@@ -295,57 +368,12 @@ export async function makeDays({
             });
           },
         },
-        ...orderSteps.map((status, at) => ({
-          at: between(order.confirmed, order.given, (at + 1) / (orderSteps.length + 1)),
-          run: async () => {
-            saved = await call<SavedOrder>('POST', orderRoutes.status(id()), helper, {
-              version: saved.v,
-              status,
-            });
-          },
-        })),
       ];
-      if (aside !== undefined && waits(order)) {
-        return [
-          // the order as written and confirmed, no step of the path
-          ...acts.slice(0, 2),
-          {
-            at: between(order.confirmed, order.given, 0.5),
-            run: () =>
-              call('POST', orderRoutes.status(id()), helper, { version: saved.v, status: aside }),
-          },
-        ];
-      }
-      const { cancelled } = order;
-      if (cancelled) {
-        return [
-          ...acts.filter((act) => act.at < cancelled.at),
-          {
-            at: cancelled.at,
-            run: () =>
-              call('POST', orderRoutes.cancel(id()), writer, {
-                version: saved.v,
-                ...(cancelled.reason === undefined ? {} : { reason: cancelled.reason }),
-              }),
-          },
-        ];
-      }
-      const { carrier } = order;
-      if (carrier) {
-        return [
-          ...acts,
-          {
-            at: order.given,
-            run: () =>
-              call('POST', orderRoutes.outside(id()), root, {
-                version: saved.v,
-                outside: { how: 'carrier', carrier: carrier.name, code: carrier.code },
-              }),
-          },
-        ];
-      }
-      /** Given to its driver at the instant, for the day. */
-      const give = (at: number, day: string): Act => ({
+      const steps = orderSteps.map((status, at) =>
+        move(between(order.confirmed, order.given, (at + 1) / (orderSteps.length + 1)), status),
+      );
+      /** Given to its driver at the instant, for the day: the whole of it, or the lines named. */
+      const give = (at: number, day: string, part?: PlannedOrder['lines']): Act => ({
         at,
         run: async () => {
           const on = vietnamDay(at);
@@ -354,6 +382,7 @@ export async function makeDays({
             version: saved.v,
             driverId: driver.person.id,
             day,
+            ...(part ? { lines: part.map(asked) } : {}),
             ...(depot
               ? { place: { address: depot.address, mapUrl: depot.mapUrl, ...pointOf(depot) } }
               : {}),
@@ -364,20 +393,81 @@ export async function makeDays({
           note = { id: record.id, v, point: pointOf(record.customer.extra) };
         },
       });
-      acts.push(give(order.given, order.sentFor));
       const pressNote = async (url: string, authId: string, body: object) => {
         const reply = await call<SavedDelivery>('POST', url, authId, { version: note.v, ...body });
         note = { ...note, v: reply.v };
         return reply;
       };
+      /** Delivered by its driver at the instant, with its pictures. */
+      const deliver = (at: number): Act => ({
+        at,
+        run: async () => {
+          const kept: string[] = [];
+          for (const picture of images.slice(0, order.packs ? 2 : 1)) {
+            const address = async (body: object) => {
+              const url = deliveryRoutes.photoAddress(note.id);
+              return (await call<PhotoAddressReply>('POST', url, driver.authId, body)).url;
+            };
+            kept.push(await sendPicture(photos, picture, at, address, note.point));
+          }
+          await pressNote(deliveryRoutes.deliver(note.id), driver.authId, { photos: kept });
+        },
+      });
+      /** A step of the note's own, pressed by its driver. */
+      const pressStep = (at: number, status: string): Act => ({
+        at,
+        run: () => pressNote(deliveryRoutes.status(note.id), driver.authId, { status }),
+      });
+      const stand = stood.get(order);
+      if (stand) {
+        const { press, then } = stand;
+        /** So many minutes after the confirm, each act a minute or more after the one it follows. */
+        const after = (minutes: number) => order.confirmed + minutes * MINUTE;
+        const pressed = [...acts, ...press.map((status, at) => move(after(at + 1), status))];
+        if (then === undefined) return pressed;
+        if (then === 'cancelled') return [...pressed, cancel(after(2), config.cancelReasons?.[0])];
+        const part = then === 'part' ? order.lines.slice(0, 1) : undefined;
+        pressed.push(give(after(press.length + 1), order.sentFor, part));
+        if (then === 'given') return pressed;
+        pressed.push(
+          ...noteSteps.map((status, at) => pressStep(after(press.length + 2 + at), status)),
+        );
+        return then === 'left'
+          ? pressed
+          : [...pressed, deliver(after(press.length + 2 + noteSteps.length))];
+      }
+      if (aside !== undefined && waits(order)) {
+        // the order as written and confirmed, no step of the path
+        return [...acts, move(between(order.confirmed, order.given, 0.5), aside)];
+      }
+      const { cancelled } = order;
+      if (cancelled) {
+        return [
+          ...[...acts, ...steps].filter((act) => act.at < cancelled.at),
+          cancel(cancelled.at, cancelled.reason),
+        ];
+      }
+      const { carrier } = order;
+      if (carrier) {
+        return [
+          ...acts,
+          ...steps,
+          {
+            at: order.given,
+            run: () =>
+              call('POST', orderRoutes.outside(id()), root, {
+                version: saved.v,
+                outside: { how: 'carrier', carrier: carrier.name, code: carrier.code },
+              }),
+          },
+        ];
+      }
+      acts.push(...steps, give(order.given, order.sentFor));
       /** The note's own steps (loaded, left), close before the driver is at the door, on that day. */
       const setOff = (from: number, there: number): Act[] => {
         const leaves = Math.max(between(from, there, 0.8), there - 3_600_000);
         const gap = (there - leaves) / (noteSteps.length + 1);
-        return noteSteps.map((status, at) => ({
-          at: Math.round(leaves + gap * at),
-          run: () => pressNote(deliveryRoutes.status(note.id), driver.authId, { status }),
-        }));
+        return noteSteps.map((status, at) => pressStep(Math.round(leaves + gap * at), status));
       };
       if (order.moved !== undefined) {
         acts.push({
@@ -410,20 +500,7 @@ export async function makeDays({
           give(failed.again, failed.sentFor),
         );
       }
-      acts.push(...setOff(failed?.again ?? order.given, order.delivered), {
-        at: order.delivered,
-        run: async () => {
-          const kept: string[] = [];
-          for (const picture of images.slice(0, order.packs ? 2 : 1)) {
-            const address = async (body: object) => {
-              const url = deliveryRoutes.photoAddress(note.id);
-              return (await call<PhotoAddressReply>('POST', url, driver.authId, body)).url;
-            };
-            kept.push(await sendPicture(photos, picture, order.delivered, address, note.point));
-          }
-          await pressNote(deliveryRoutes.deliver(note.id), driver.authId, { photos: kept });
-        },
-      });
+      acts.push(...setOff(failed?.again ?? order.given, order.delivered), deliver(order.delivered));
       return acts;
     };
 

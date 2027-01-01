@@ -251,6 +251,7 @@ order | fulfilled | Đã giao | success | Đã giao
 order | cancelled | Đã hủy | danger | Hủy đơn
 order | awaited | Chờ hàng | hue-9 | Chờ hàng
 order | found | Có hàng, chưa kiểm | hue-2 | Có hàng
+order | short | Thiếu hàng | warning | Thiếu hàng
 order | counted | Chờ đóng gói | hue-3 | Đã kiểm đủ
 order | prepared | Sẵn sàng giao | hue-7 | Đã đóng gói xong
 order | given | Chờ lấy hàng | hue-6 | Giao

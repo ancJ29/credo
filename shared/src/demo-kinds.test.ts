@@ -637,16 +637,19 @@ describe('the kinds of company a seed fills', () => {
         ['Chờ kiểm hàng', 'Xác nhận'],
         ['Chờ hàng', 'Chờ hàng'],
         ['Có hàng, chưa kiểm', 'Có hàng'],
+        ['Thiếu hàng', 'Thiếu hàng'],
         ['Chờ đóng gói', 'Đã kiểm đủ'],
         ['Sẵn sàng giao', 'Đã đóng gói xong'],
       ]);
       expect(steps.map(({ key, aside }) => [key, aside])).toEqual([
         ['awaited', true],
         ['found', undefined],
+        ['short', true],
         ['counted', undefined],
         ['prepared', undefined],
       ]);
       expect(confirmed?.ask?.vi).toBe('Có hàng cho đơn này không?');
+      expect(steps.find(({ key }) => key === 'found')?.ask?.vi).toBe('Hàng có đủ số lượng không?');
       expect([flow.line.giveFrom, flow.line.rest, flow.line.parted?.word.vi]).toEqual([
         'prepared',
         'awaited',
@@ -674,6 +677,7 @@ describe('the kinds of company a seed fills', () => {
       expect(flow.presses).toEqual({
         'order/awaited': 'Nhân viên',
         'order/found': 'Nhân viên',
+        'order/short': 'Nhân viên',
         'order/counted': 'Nhân viên',
         'order/prepared': 'Nhân viên',
         'request/waiting': 'Nhân viên',
@@ -698,6 +702,7 @@ describe('the kinds of company a seed fills', () => {
         of('order', 'confirmed'),
         of('order', 'awaited'),
         of('order', 'found'),
+        of('order', 'short'),
         of('order', 'counted'),
         of('order', 'prepared'),
         of('request', 'waiting'),

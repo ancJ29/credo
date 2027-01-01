@@ -14,12 +14,14 @@ import {
   COPIES_ROUTE,
   type ConfigDoc,
   type CopiesReply,
+  copyRoute,
   customerPlaces,
   dayCopy,
   type DeliveryPhotoReply,
   type DeliveryRequest,
   deliveryRoutes,
   DEVICE_HEADER,
+  flowOfLine,
   madeOn,
   type Order,
   type OrderAct,
@@ -29,6 +31,7 @@ import {
   ROOT_ACTOR,
   ROUTES,
   type SessionReply,
+  shownStatusOf,
   storedDeliveriesSchema,
   storedOrdersSchema,
   type ListSetupDoc,
@@ -188,7 +191,9 @@ describe('the days of a shop, made through the product’s own back end', () => 
 
     // the history of one order delivered, by the product's own route: the staff, then the driver, at the times planned
     const customers = WHOLE.customers.length + KIND.customers.records.length;
-    const note = notes.find((one) => one.state === 'delivered')!;
+    // delivered whole: one delivered in part waits for the rest
+    const whole = orders.filter((one) => one.state === 'fulfilled').map((one) => one.id);
+    const note = notes.find((one) => one.state === 'delivered' && whole.includes(one.order.id))!;
     const order = orders.find((one) => one.id === note.order.id)!;
     const lines = await history(order);
     expect(lines.map((line) => line.action)).toEqual([
@@ -486,6 +491,66 @@ describe('the days of a shop, made through the product’s own back end', () => 
       'order.status',
       'order.outside',
     ]);
+  }, 60_000);
+
+  it.each([
+    ['in the afternoon', NOW],
+    ['before the day’s work begins', vietnamAt(TODAY, '07:00')],
+  ])(
+    'leaves an order of the last two days at every name the line gives one, made %s',
+    async (_, now) => {
+      await up(false);
+
+      await makeDays({
+        storage: store.storage,
+        code: SHOP.code,
+        password: LOCAL_ROOT_PASSWORD,
+        days: { ...WHOLE, back: 2 },
+        now,
+        activity: clientOf(audit),
+        photos: sink(),
+      });
+
+      const { call, orders, history } = await read();
+      const { data } = await call<{ data: { line: Line } }>('GET', copyRoute('list-fields'));
+      const flow = flowOfLine(data.line);
+      const { statuses, parted } = flow.kinds['order'];
+      // the names the company's line gives an order, the draft aside, and the one of a part delivered
+      const names = statuses.filter(({ stage }) => stage !== 'draft').map(({ key }) => key);
+      expect(parted).toBeDefined();
+      const recent = orders.filter((order) => order.day >= addDays(TODAY, -1));
+      const shown = new Set(recent.map((order) => shownStatusOf(flow, order)));
+      expect([...names, 'parted'].filter((name) => !shown.has(name))).toEqual([]);
+      // one beside the path was reached from the step before it, by the press a person makes
+      for (const [at, { key, aside }] of data.line.steps.entries()) {
+        if (!aside) continue;
+        // not one delivered in part, whose rest came back to this step
+        const one = recent.find((order) => order.status === key && !order.delivered)!;
+        const pressed = (await history(one)).flatMap((line) => line.status ?? []);
+        expect(pressed).toEqual(
+          [...data.line.steps.slice(0, at).filter((step) => !step.aside), { key }].map(
+            (step) => step.key,
+          ),
+        );
+      }
+    },
+    60_000,
+  );
+
+  it('leaves what it can where a day has fewer orders than names, and sets nobody off where the note has no such step', async () => {
+    await up(false);
+    const call = await asRoot();
+    const word = (vi: string) => ({ vi, en: vi });
+    const line: Line = { steps: [{ key: 'packed', word: word('Đã soạn') }] };
+    const { version } = await call<{ version: string | null }>('GET', ROUTES.flowSetup);
+    await call('PUT', ROUTES.flowSetup, { line, version });
+
+    await make({ ...DAYS, back: 1, perDay: [3, 3], ready: undefined });
+
+    const { orders, notes } = await read();
+    expect(orders.length).toBeGreaterThan(0);
+    expect(orders.length).toBeLessThanOrEqual(3);
+    expect(notes.every((note) => note.status !== 'left')).toBe(true);
   }, 60_000);
 
   it('goes through a company’s own steps, of the order and of the note', async () => {

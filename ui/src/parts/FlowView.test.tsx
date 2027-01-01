@@ -40,20 +40,21 @@ describe('the page of a company’s line', () => {
       'Chờ kiểm hàng',
       'Chờ hàng',
       'Có hàng, chưa kiểm',
+      'Thiếu hàng',
       'Chờ đóng gói',
       'Sẵn sàng giao',
     ]);
-    // the side step alone is drawn a step in from the path
+    // the side steps alone are drawn a step in from the path
     expect(
       within(pathOf('order'))
         .getAllByRole('listitem')
         .map((one) => one.hasAttribute('data-aside')),
-    ).toEqual([false, false, true, false, false, false]);
+    ).toEqual([false, false, true, false, true, false, false]);
     expect(namesOf('request')).toEqual(['Chờ lấy hàng', 'Đang giao', 'Đã giao', 'Đã hủy']);
     const numbers = within(pathOf('request'))
       .getAllByRole('listitem')
       .map((one) => one.firstElementChild!.textContent);
-    expect(numbers).toEqual(['7', '8', '9', '×']);
+    expect(numbers).toEqual(['8', '9', '10', '×']);
     expect(screen.queryByText(words.flow.default)).toBeNull();
   });
 
