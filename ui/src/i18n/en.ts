@@ -2247,7 +2247,7 @@ export const en = {
     proofAlt: 'Photo the driver took at the delivery',
     proofAltAny: 'Photo the driver took',
     proofMissing: 'The photo did not load.',
-    deliveredBy: 'Delivered by {{name}} at {{time}} · {{day}}',
+    deliveredBy: 'Delivered by {{name}}',
     proofTaken: 'Taken by {{name}} at {{time}} · {{day}}',
     proofTakenFile: 'Sent from a file by {{name}} at {{time}} · {{day}}',
   },

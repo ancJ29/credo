@@ -243,16 +243,17 @@ describe('the order reads delivered', () => {
       const drawn = openApp(orderAt(delivered), { language: 'vi' });
 
       const at = delivered.deliveredAt!;
-      const said = words.orders.deliveredBy
-        .replace('{{name}}', delivered.driver.name)
-        .replace('{{time}}', minuteOf(at, 'vi'))
-        .replace('{{day}}', dayOf(at, 'vi'));
+      const said = words.orders.deliveredBy.replace('{{name}}', delivered.driver.name);
+      const time = `${minuteOf(at, 'vi')} · ${dayOf(at, 'vi')}`;
       if (width === 'phone') {
         await openFold(words.orders.sentTitle);
         expect(await screen.findByText(sentence(said))).toBeTruthy();
+        // the time is said once, by the delivery day above the fold
+        expect(screen.getByText(time)).toBeTruthy();
+        expect(screen.queryByText(new RegExp(`đã giao lúc`))).toBeNull();
       } else {
         // from 768 the driver is a fact of the head, the delivery day holds the time, and the photo its own tab
-        expect(await screen.findByText(`${minuteOf(at, 'vi')} · ${dayOf(at, 'vi')}`)).toBeTruthy();
+        expect(await screen.findByText(time)).toBeTruthy();
         const line = words.orders.deliveredAt
           .replace('{{time}}', minuteOf(at, 'vi'))
           .replace('{{day}}', dayOf(at, 'vi'));
@@ -326,7 +327,7 @@ describe('the order reads delivered', () => {
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
     // the driver's name stays in the sent line, bold; the delivered line is not drawn
     expect(
-      screen.queryByText(sentence(new RegExp(`^${delivered.driver.name} đã giao lúc`))),
+      screen.queryByText(sentence(new RegExp(`^${delivered.driver.name} đã giao$`))),
     ).toBeNull();
     expect(drawn.api.deliveriesCopy).not.toHaveBeenCalled();
   });
@@ -415,7 +416,7 @@ describe('the story on the phone', () => {
       ).toBeNull();
       await user.click(await screen.findByRole('link', { name: new RegExp(waiting.order.number) }));
       expect(
-        await screen.findByText(sentence(new RegExp(`^${waiting.driver.name} đã giao lúc`))),
+        await screen.findByText(sentence(new RegExp(`^${waiting.driver.name} đã giao$`))),
       ).toBeTruthy();
       await openFold(words.orders.sentTitle);
       expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
