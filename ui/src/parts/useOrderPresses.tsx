@@ -91,7 +91,7 @@ export function useOrderPresses({
   const forward = answers.length - backMovesFor(flow, 'order', order, answers).length;
   const asked =
     turn === null && order.state === 'confirmed' && order.request === null && forward > 0
-      ? flow.kinds['order'].statuses.find(
+      ? flow.kinds['order']?.statuses.find(
           ({ key }) => key === statusOf(FLOW_KINDS, flow, 'order', order),
         )?.ask?.[i18n.language as Language]
       : undefined;

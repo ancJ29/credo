@@ -163,7 +163,7 @@ describe('the photo records of a delivery', () => {
     const other = await writePhoto(storage, FILING);
     expect(other).not.toBe(first);
     expect(linkOf(held).photos).toHaveLength(2);
-    // the same id again: the entry and the record take the newest shot, in the same place
+    // the same id again: the entry and the record take the newest shot, in the same place, under the first name
     const again = await writePhoto(storage, {
       ...FILING,
       photoId: mine,
@@ -172,11 +172,15 @@ describe('the photo records of a delivery', () => {
       takenAt: 5,
       receivedAt: 6,
     });
-    expect(again).toContain('/2026-12-20/');
+    expect(again).toBe(first);
     expect(linkOf(held).photos.map(({ photo }) => photo)[0]).toBe(mine);
     expect(linkOf(held).photos).toHaveLength(2);
     expect(linkOf(held).photos[0].name).toBe(again);
-    expect(held.get(KEYS.photo(mine))?.data).toMatchObject({ bytes: 99, takenAt: 5 });
+    expect(held.get(KEYS.photo(mine))?.data).toMatchObject({
+      bytes: 99,
+      takenAt: 5,
+      receivedAt: 6,
+    });
     // another delivery's id
     const stranger = newFiledId('deliveries', '2026-12-19', newId());
     await expect(

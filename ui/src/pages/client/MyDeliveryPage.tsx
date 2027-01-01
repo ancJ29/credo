@@ -114,14 +114,10 @@ function OtherDriver({ page, id }: { page: PageProps; id: string }) {
   const { t } = useTranslation();
   const [held, setHeld] = useState(0);
   const store = page.held;
+  // Nothing to call off: another note's page is drawn anew (`ByRecord`), and an answer after this one is left sets
+  // nothing.
   useEffect(() => {
-    let gone = false;
-    void store?.read(id).then((stored) => {
-      if (!gone) setHeld(stored.length);
-    });
-    return () => {
-      gone = true;
-    };
+    void store?.read(id).then((stored) => setHeld(stored.length));
   }, [store, id]);
   return (
     <Stack gap="md">

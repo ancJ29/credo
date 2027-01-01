@@ -411,6 +411,29 @@ describe('a send that did not go, its photo then removed', () => {
 
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('says in its box that the report did not go, where its photo was removed while it was on its way', async () => {
+    let lost = () => {};
+    openApp(at(waiting), {
+      as: 'EMP-0005',
+      override: (spied) =>
+        spied.askPhotoAddress.mockImplementation(
+          () =>
+            new Promise((_done, fail) => {
+              lost = () => fail(new ApiError(null));
+            }),
+        ),
+    });
+    await take();
+    await held();
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.removePhoto }));
+    lost();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      words.myDeliveries.unsent + words.myDeliveries.unsentText,
+    );
+  });
 });
 
 describe('a report whose photo meets a delivery that takes none', () => {

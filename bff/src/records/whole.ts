@@ -146,6 +146,13 @@ export const movedOf = <R>({ put: [doc], copy }: Changed<R, unknown>) =>
  * change it. */
 export type Lookup = <S extends { id: string }>(of: WholeList<S>) => Whole<S>;
 
+/** A record's entry as an answer carries it, by what the reply's schema names: its version, the record and an
+ * order's memos. What else the store holds beside them, which this version does not know, stays in the store. */
+export function answered<D extends Doc<unknown>>(doc: D): D {
+  const { v, record, memos } = doc as D & { memos?: unknown };
+  return { v, record, ...(memos === undefined ? {} : { memos }) } as unknown as D;
+}
+
 /** What one act does to a list: the records it puts, each in the place of the one of its id or after
  * the last; or the one it takes out, by its id; the last numbers given, once
  * it has drawn one; and what the act answers. With nothing of the first three, nothing is written. */
@@ -205,13 +212,13 @@ function planned<R extends { id: string }, A>(
   const { put = [], beside, out, numbering = list.numbering, answer } = step(list);
   const records = new Map(list.records.map((one) => [one.record.id, one]));
   // What a doc holds beside `v` and its record, this version's memos and what it does not know, stays through its
-  // save, and is in the answer.
+  // save; the answer carries only what `answered` keeps.
   const made = put.map((record) => ({
     ...records.get(record.id),
     v: newVersion(),
     record: stamped(of.kind, record),
   }));
-  const done = { answer, put: made, copy: { before: tag ?? '', after: tag ?? '' } };
+  const done = { answer, put: made.map(answered), copy: { before: tag ?? '', after: tag ?? '' } };
   const ids = made.map(({ v }) => v);
   if (made.length === 0 && out === undefined && beside === undefined)
     return { done, out, beside, made: ids, next: null };

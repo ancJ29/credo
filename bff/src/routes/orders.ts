@@ -79,6 +79,7 @@ import { mustHaveArrived } from '../records/order-photos';
 import { mustTakeMessage, mustTakeUnnamed, ordersOf } from '../records/orders';
 import type { TenantStorage } from '../records/records';
 import {
+  answered,
   change,
   changeAll,
   type Doc,
@@ -232,7 +233,7 @@ export function registerOrderRoutes(
        * written or entered; the order is the answer where it holds what was sent, else a 409 carries it. */
       const again = async (found: Doc<Order>, copy: CopyMoved) => {
         const standing = pressedAgain(request, found, orderAddedAs(body, found.record));
-        return reply.status(201).send({ ...standing, copy, request: null });
+        return reply.status(201).send({ ...answered(standing), copy, request: null });
       };
       // Before the date is judged and before the customer and the products are priced: a press after
       // midnight, or one after a customer was deleted, finds its order on the day its id says.
@@ -410,7 +411,7 @@ export function registerOrderRoutes(
       const { answer, copy } = await change(request, listOf('deliveries', body.id), (list) => ({
         answer: mustFind(list, sent.id),
       }));
-      return { ...entered(request, entry, standing), request: { ...answer, copy } };
+      return { ...entered(request, entry, standing), request: { ...answered(answer), copy } };
     }
     mustBeToday(body.id, dateNow());
     const { flow } = rules;
