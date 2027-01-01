@@ -2,7 +2,7 @@ import { addDays, MADE_DAYS, madeOn, newFiledId, TOTAL_MAX } from '@credo/shared
 import { DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliveriesAddress } from '../../parts/DayDeliveries';
 import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
 import { changeCodes } from '../../../tests/codes';
@@ -10,6 +10,7 @@ import { openApp, person, type Spied } from '../../../tests/open';
 import { type Api, ApiError } from '../../api';
 import { shownDay } from '../../day';
 import { atWidth } from '../../../tests/width';
+import { unhurried } from '../../../tests/taps';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -65,6 +66,9 @@ const rowsOf = (card: HTMLElement) =>
   within(card)
     .getAllByRole('link')
     .map((row) => row.textContent);
+
+beforeEach(unhurried);
+afterEach(() => vi.restoreAllMocks());
 
 describe('the day’s end in Delivery requests', () => {
   it('At the day’s end the office settles each driver’s day on the PC, in Delivery requests: each driver’s group shows what they are to bring back, how many of their requests are delivered, and whether the day is open or closed, with its gap once closed', async () => {

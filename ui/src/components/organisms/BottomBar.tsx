@@ -7,8 +7,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { BOTTOM_BAR, WIDE_QUERY } from '../../design-system/tokens';
+import { BOTTOM_BAR, PHONE_QUERY, WIDE_QUERY } from '../../design-system/tokens';
 import { useBottomBar, useOwnFoot } from '../../footing';
+import { holdSecondTap } from '../../holdSecondTap';
 import { useMatches } from '../../useMatches';
 
 import classes from './BottomBar.module.css';
@@ -53,6 +54,7 @@ export function BottomBar({
 }) {
   const wide = useMatches(null, WIDE_QUERY);
   const held = column !== undefined && wide;
+  const phone = useMatches(null, PHONE_QUERY);
   useBottomBar(true);
   useOwnFoot(true);
   const { bar, note: noteBox, room } = useRoom(Boolean(note));
@@ -64,6 +66,7 @@ export function BottomBar({
         ref={bar}
         className={held ? `${classes.bar} ${classes.held}` : classes.bar}
         data-testid="bottom-bar"
+        onClickCapture={phone ? (event) => holdSecondTap(event.nativeEvent) : undefined}
         style={
           {
             '--bar-bg': BOTTOM_BAR.bg,

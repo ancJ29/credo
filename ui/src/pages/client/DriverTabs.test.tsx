@@ -2,9 +2,10 @@ import { addDays } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { holdRequests } from '../../../tests/deliveries';
 import { openApp } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { encodeState } from '../../addressState';
 import { DICTIONARIES } from '../../i18n';
@@ -29,6 +30,9 @@ const back = async () =>
       name: words.myDeliveries.back,
     })
   )[0];
+
+beforeEach(unhurried);
+afterEach(() => vi.restoreAllMocks());
 
 describe('the driver’s tabs on a phone', () => {
   it('a company with its own steps gives a driver four tabs, each drawn whole with its count, in one list', async () => {
