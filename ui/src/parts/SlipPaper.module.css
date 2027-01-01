@@ -107,8 +107,8 @@
   border-collapse: collapse;
 }
 
-.lines th,
-.lines td {
+.lines > thead > tr > th,
+.lines > tbody > tr > td {
   padding: 1mm 1.5mm;
   border: 0.5pt solid;
   text-align: left;
@@ -138,10 +138,21 @@
   white-space: nowrap;
 }
 
-/* a colour's line that wraps is set in, so that each colour reads as one */
-.pick {
-  padding-left: 4mm;
-  text-indent: -4mm;
+/* A picked line's row and the row of its table are one: no rule between them and no page's end; the table itself
+   breaks between colours where it is longer than a page. */
+.lines > tbody > tr.picked > td {
+  border-bottom: 0;
+}
+
+.lines > tbody > tr.picks {
+  page-break-before: avoid;
+  break-before: avoid;
+  page-break-inside: auto;
+  break-inside: auto;
+}
+
+.lines > tbody > tr.picks > td {
+  border-top: 0;
 }
 
 /* a number and its unit never part */

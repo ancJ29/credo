@@ -1,4 +1,5 @@
 import {
+  type CustomField,
   can,
   type DeliveryDoc,
   type DeliveryRequest,
@@ -12,7 +13,7 @@ import {
   type OrderHistoryReply,
   orderDayOf,
   phoneShown,
-  picksShown,
+  picksTable,
 } from '@credo/shared';
 import { useFirstRows } from '../useFirstRows';
 import { Group, Stack, Text } from '@mantine/core';
@@ -442,7 +443,10 @@ export function NoteLines({
   prices,
   totalShown,
   user,
+  fields,
 }: {
+  /** The products' own fields, whose options order a picked line's columns. */
+  fields?: readonly CustomField[] | undefined;
   /** Who reads: each good is a link to its product for whoever may open products; left out, words. */
   user?: PageProps['user'];
   request: DeliveryRequest;
@@ -471,7 +475,7 @@ export function NoteLines({
           })
         : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
     figure: prices && line.amount !== undefined ? money(line.amount) : undefined,
-    picks: line.picks && picksShown(line.picks, i18n.language as Language),
+    picks: line.picks && picksTable(line.picks, i18n.language as Language, fields),
   }));
   const drawn = rows.slice(0, first.shown);
   return (

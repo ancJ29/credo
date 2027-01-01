@@ -125,9 +125,27 @@ describe('what the paper says', () => {
       code: 'AK-01',
       name: 'Product AK',
       quantity: '30 cái',
-      picks: ['Đen: M\u00a010', 'Xám: L\u00a020'],
+      picks: {
+        columns: ['M', 'L'],
+        rows: [
+          { name: 'Đen', figures: [10, undefined], total: 10 },
+          { name: 'Xám', figures: [undefined, 20], total: 20 },
+        ],
+        totalled: true,
+      },
     });
-    expect(slip.lines[1].picks).toEqual([]);
+    expect(slip.lines[1].picks).toBeUndefined();
+  });
+
+  it('stands a line’s columns in the products’ own options’ order', () => {
+    const goods = [
+      {
+        ...own('size', 'Cỡ', 'Size'),
+        options: ['L', 'M'].map((value) => ({ value, label: { vi: value, en: value } })),
+      },
+    ];
+    const slip = slipOf(note(), sight({ fields: { order: [], note: [], goods } }));
+    expect(slip.lines[0].picks!.columns).toEqual(['L', 'M']);
   });
 
   it('is written in the company’s language', () => {

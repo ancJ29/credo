@@ -1,11 +1,14 @@
+import type { PicksTable as Table } from '@credo/shared';
 import type { ReactNode } from 'react';
 import { Box, Group, Stack, Text } from '@mantine/core';
 import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
+import { LineRows } from '../atoms/LineRows';
 import { PersonName } from '../atoms/PersonName';
+import { PickLines } from '../atoms/PickLines';
+import { PicksTable } from '../atoms/PicksTable';
 import { DataTable } from '../molecules/DataTable';
-import classes from './RecordLines.module.css';
 
 /** See its gallery entry. */
 export function RecordLines({
@@ -27,9 +30,9 @@ export function RecordLines({
   prices?: boolean;
   totalShown?: boolean;
   unitUnder?: boolean;
-  /** The phone's list stands under a tab's line and is read as a delivery note's goods are (`LineRows`): inside the page's edges, a line between rows alone, the amounts bold. */
+  /** The phone's list stands under a tab's line, so its first row draws none of its own (`LineRows`). */
   underLine?: boolean;
-  /** The names bold: an order's goods, read on a phone or being edited. */
+  /** The table's names bold: an order's goods, read or being edited; the phone's list has them bold always. */
   strong?: boolean;
   /** The press that draws the next lines of a long record, under the rows and over the total. */
   more?: ReactNode;
@@ -62,8 +65,16 @@ export function RecordLines({
             act,
             open,
           } = line;
+          // A table of picks takes a row of its own under the line's; texts stand under the name.
+          const table = line.picks && 'columns' in line.picks ? line.picks : undefined;
+          const texts = line.picks && !('columns' in line.picks) ? line.picks : undefined;
           // Under the name: a note where no price column holds it, then the picks and what comes after them.
-          const under = (!prices && note) || line.picks || after;
+          const under = (!prices && note) || texts || (after && !table);
+          const later = after && (
+            <Text size="xs" c="var(--credo-warning-text)" style={lined(after)}>
+              {after}
+            </Text>
+          );
           const plain = <PersonName quiet name={words} to={to} />;
           const named = strong ? (
             <Text span inherit {...TYPE.bodyStrong}>
@@ -80,20 +91,20 @@ export function RecordLines({
                   {note}
                 </Text>
               )}
-              {line.picks && (
-                <Picks inherit texts={line.picks} act={open?.beside ? open : undefined} />
-              )}
-              {after && (
-                <Text size="xs" c="var(--credo-warning-text)" style={lined(after)}>
-                  {after}
-                </Text>
-              )}
+              {texts && <PickLines inherit texts={texts} act={beside(open)} />}
+              {!table && later}
             </>
           ) : (
             named
           );
           return {
             key,
+            under: table && (
+              <>
+                <PicksTable table={table} />
+                {later}
+              </>
+            ),
             cells: [
               ...(unitUnder ? [name] : [name, unit]),
               ...(prices
@@ -149,62 +160,39 @@ export function RecordLines({
     );
   }
   return (
-    <ul
-      className={classes.list}
-      data-under={underLine || undefined}
-      style={{ listStyle: 'none', padding: 0, marginBlock: 0 }}
-    >
-      {lines.map(({ key, name, to, each, sum, note, after, act, picks, open }) => (
-        <li key={key} className={classes.row}>
-          <div className={classes.name}>
-            <Text {...(strong ? TYPE.bodyStrong : {})}>
-              <PersonName quiet name={name} to={to} />
-            </Text>
-            <Text {...TYPE.caption}>{each}</Text>
-            {note && (
-              <Text size="sm" c="var(--credo-warning-text)" style={lined(note)}>
-                {note}
-              </Text>
-            )}
-            {picks && <Picks texts={picks} act={open?.beside ? open : undefined} />}
-            {after && (
-              <Text size="sm" c="var(--credo-warning-text)" style={lined(after)}>
-                {after}
-              </Text>
-            )}
-          </div>
-          <div className={classes.end}>
-            {prices && (
-              <Text {...(underLine ? TYPE.bodyStrong : {})} className={classes.sum}>
-                {sum}
-              </Text>
-            )}
-            {atEnd(open) && <Act act={atEnd(open)!} />}
-            {act && <Act act={act} />}
-          </div>
-        </li>
-      ))}
-      {more && <li className={classes.row}>{more}</li>}
-      {totalShown && (
-        <li className={classes.row}>
-          <Text {...TYPE.bodyStrong}>{total.label}</Text>
-          <Text {...TYPE.bodyStrong} className={classes.sum}>
-            {total.amount}
-          </Text>
-        </li>
-      )}
-    </ul>
+    <LineRows
+      underLine={underLine}
+      more={more}
+      total={totalShown ? { name: total.label, figure: total.amount } : undefined}
+      rows={lines.map(({ key, name, to, each, sum, note, after, act, picks, open }) => {
+        const last = atEnd(open);
+        return {
+          key,
+          name: <PersonName quiet name={name} to={to} />,
+          line: each,
+          figure: prices ? sum : undefined,
+          note,
+          picks,
+          after,
+          open: beside(open),
+          end: (last || act) && (
+            <>
+              {last && <Act act={last} />}
+              {act && <Act act={act} />}
+            </>
+          ),
+        };
+      })}
+    />
   );
 }
 
 /** A line’s act: a plain quiet button named by `label`, drawn with its `words`. */
 function Act({ act }: { act: LineAct }) {
   return (
-    <span className={classes.act}>
-      <ActionButton meaning="quiet" label={act.label} disabled={act.disabled} onClick={act.onPress}>
-        {act.words}
-      </ActionButton>
-    </span>
+    <ActionButton meaning="quiet" label={act.label} disabled={act.disabled} onClick={act.onPress}>
+      {act.words}
+    </ActionButton>
   );
 }
 
@@ -222,24 +210,8 @@ export type LineAct = {
   beside?: boolean;
 };
 
-/** A line's picks as texts, one a line, with the act that stands beside the last of them. */
-function Picks({ texts, act, inherit }: { texts: string[]; act?: LineAct; inherit?: boolean }) {
-  return texts.map((text, at) => {
-    const said = (
-      <Text key={text} inherit={inherit} className={classes.pickLine}>
-        {text}
-      </Text>
-    );
-    return act && at === texts.length - 1 ? (
-      <Group key={text} gap="sm" wrap="wrap">
-        {said}
-        <Act act={act} />
-      </Group>
-    ) : (
-      said
-    );
-  });
-}
+/** What stands beside the picks' last text: the line's act, where it is drawn there. */
+const beside = (open: LineAct | undefined) => (open?.beside ? <Act act={open} /> : undefined);
 
 /** The line's act at the row's end: none where it stands beside the picks. */
 const atEnd = (open: LineAct | undefined) => (open?.beside ? undefined : open);
@@ -276,8 +248,8 @@ export type RecordLine = {
   after?: string | undefined;
   /** A plain quiet button: the table’s last column from 768, under the amount at the row’s end on a phone. */
   act?: LineAct;
-  /** How the quantity is made up, one text a line under the name (`picksShown`). */
-  picks?: string[] | undefined;
+  /** How the quantity is made up: a table (`picksTable`) under the line, or one text a line under the name (`picksShown`). */
+  picks?: readonly string[] | Table | undefined;
   /** The press on those texts (“Sửa”, “Chọn”). */
   open?: LineAct | undefined;
 };

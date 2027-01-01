@@ -1,4 +1,5 @@
 import {
+  type CustomField,
   can,
   CANCEL_REASON_MAX,
   type DeliveryRequest,
@@ -12,6 +13,7 @@ import {
   LANGUAGES,
   type Language,
   picksShown,
+  picksTable,
   restOf,
 } from '@credo/shared';
 import { useFirstRows } from '../useFirstRows';
@@ -94,7 +96,7 @@ export const movedOf = (doc: OrderDoc | null, products: readonly Product[] | nul
   );
 
 /** An order line as the goods' row shows it, the one way for the table, the phone's read and the form: the "code · name", the quantity, its unit and price, the amount; given `moved` (the price its product holds now) a note says so, given `note` that note instead, and given `act` a press that removes the line; with `prices` false its grey line says the quantity alone and no note of a moved price is made. */
-export function useLineRow(prices = true) {
+export function useLineRow(prices = true, fields?: readonly CustomField[]) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   return (
@@ -140,7 +142,7 @@ export function useLineRow(prices = true) {
       label: t('orders.removeLine', { name: line.name }),
       onPress: more.act,
     },
-    picks: more.picks ?? (line.picks && picksShown(line.picks, i18n.language as Language)),
+    picks: more.picks ?? (line.picks && picksTable(line.picks, i18n.language as Language, fields)),
     open: more.open,
   });
 }
@@ -158,7 +160,10 @@ export function LinesTable({
   totalShown = prices,
   productTo,
   unitUnder,
+  fields,
 }: {
+  /** The products' own fields, whose options order a picked line's columns. */
+  fields?: readonly CustomField[] | undefined;
   /** The unit under the name and no least width, so long names wrap and the quantity is always in view. */
   unitUnder?: boolean;
   lines: readonly OrderLine[];
@@ -182,7 +187,7 @@ export function LinesTable({
   const { t } = useTranslation();
   const money = useMoney();
   const headings = useLineHeadings();
-  const lineRow = useLineRow(prices);
+  const lineRow = useLineRow(prices, fields);
   const first = useFirstRows(lines.length);
   return (
     <RecordLines

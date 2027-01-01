@@ -4,12 +4,18 @@ import type { PageProps } from '../page';
 import { type OwnSource, RecordOwn } from './RecordOwn';
 
 /** The fields a delivery note's pages read: those of its order's still ticked "on the note", then its own. */
-export type NoteFields = { order: readonly CustomField[]; note: readonly CustomField[] };
+export type NoteFields = {
+  order: readonly CustomField[];
+  note: readonly CustomField[];
+  /** The products' own, whose options order the columns of a picked line's table. */
+  goods?: readonly CustomField[] | undefined;
+};
 
 export function useNoteFields(page: PageProps): NoteFields {
   return {
     order: useListFields('orders', page).fields.filter((field) => field.onNote === true),
     note: useListFields('deliveries', page).fields,
+    goods: useListFields('products', page).fields,
   };
 }
 

@@ -34,7 +34,7 @@ import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { useCopy } from '../copies';
 import { ICON_SIZES, SEND_WINDOW, TYPE } from '../design-system/tokens';
-import pickClasses from '../components/atoms/pickLines.module.css';
+import { PickLines } from '../components/atoms/PickLines';
 import { type Give, giveOf } from '../givePart';
 import { textIn } from '../listSheet';
 import { numberOf, quantityOf } from '../number';
@@ -748,16 +748,15 @@ export function SendForm({
                   )}
                 </Group>
                 {line.picked &&
-                  line.picked.cells.length > 0 &&
-                  picksShown(
-                    { ...line.picked.of, cells: line.picked.cells },
-                    language as Language,
-                    line.picked.of.cells,
-                  ).map((text) => (
-                    <Text key={text} className={pickClasses.line}>
-                      {text}
-                    </Text>
-                  ))}
+                  line.picked.cells.length > 0 && (
+                    <PickLines
+                      texts={picksShown(
+                        { ...line.picked.of, cells: line.picked.cells },
+                        language as Language,
+                        line.picked.of.cells,
+                      )}
+                    />
+                  )}
                 {line.short?.map(({ of, left }) => (
                   <Input.Error key={JSON.stringify(of)}>
                     {t('orders.giveShort', {

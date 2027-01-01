@@ -1,4 +1,4 @@
-import { can, type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
+import { can, type CustomField, type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
 import { MessagePhotos } from './MessagePhotos';
 import { useFirstRows } from '../useFirstRows';
 import { dayAwaited, awaitedDay } from './dayAwaited';
@@ -58,7 +58,10 @@ function GoodsRow({
   codes,
   prices,
   productTo,
+  fields,
 }: {
+  /** The products' own fields, whose options order a picked line's columns. */
+  fields: readonly CustomField[];
   doc: OrderDoc;
   products: readonly Product[] | null;
   prices: boolean;
@@ -69,7 +72,7 @@ function GoodsRow({
   const { t } = useTranslation();
   const money = useMoney();
   const headings = useLineHeadings();
-  const lineRow = useLineRow(prices);
+  const lineRow = useLineRow(prices, fields);
   const { record: order } = doc;
   const moved = prices ? movedOf(doc, products) : new Map<string, number>();
   const notes = useDeliveredNotes(order);
@@ -105,7 +108,9 @@ function DraftGoodsRow({
   codes,
   prices,
   productTo,
+  fields,
 }: {
+  fields: readonly CustomField[];
   page: PageProps;
   doc: OrderDoc;
   codes: CodesNow;
@@ -117,6 +122,7 @@ function DraftGoodsRow({
     <GoodsRow
       doc={doc}
       codes={codes}
+      fields={fields}
       prices={prices}
       productTo={productTo}
       products={products.data ? products.data.records.map(({ record }) => record) : null}
@@ -164,6 +170,7 @@ export function OrderView({
   const { request, outside } = order;
   const codes = useCodesNow(viewer, ['products']);
   const ownFields = useListFields('orders', viewer).fields;
+  const goodsFields = useListFields('products', viewer).fields;
   const prices = seesPrices(viewer.user);
   const productTo = (id: string) => productPathFor(viewer.user, id);
   const notes = useDeliveredNotes(order);
@@ -265,6 +272,7 @@ export function OrderView({
       {phone ? (
         sayMoved ? (
           <DraftGoodsRow
+            fields={goodsFields}
             page={viewer}
             doc={doc}
             codes={codes}
@@ -272,10 +280,11 @@ export function OrderView({
             productTo={productTo}
           />
         ) : (
-          <GoodsRow doc={doc} products={null} codes={codes} prices={prices} productTo={productTo} />
+          <GoodsRow fields={goodsFields} doc={doc} products={null} codes={codes} prices={prices} productTo={productTo} />
         )
       ) : (
         <LinesTable
+          fields={goodsFields}
           lines={order.lines}
           total={order.total}
           codes={codes}

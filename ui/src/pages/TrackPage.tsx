@@ -4,7 +4,7 @@ import {
   type Language,
   normaliseClientCode,
   normalisePhone,
-  picksShown,
+  picksTable,
   type TrackedOrder,
   type TrackedReply,
   trackingHandle,
@@ -319,7 +319,7 @@ function Goods({ order, language }: { order: TrackedOrder; language: Language })
       line.delivered === undefined
         ? undefined
         : t('track.came', { came: figure(line.delivered), all: figure(line.quantity) }),
-    picks: line.picks && picksShown(line.picks, language),
+    picks: line.picks && picksTable(line.picks, language),
   }));
   const rest = order.lines.length - rows.length;
   return (

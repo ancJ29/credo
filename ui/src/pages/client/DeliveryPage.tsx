@@ -276,6 +276,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         >
           {phone ? (
             <NoteLines
+              fields={noteFields.goods}
               request={one}
               codes={codes}
               prices={prices}
@@ -284,6 +285,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             />
           ) : (
             <LinesTable
+              fields={noteFields.goods}
               lines={one.lines}
               total={one.total}
               codes={codes}
