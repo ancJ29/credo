@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { type Language } from './config';
 import { sameValue } from './equal';
 import { type CustomField, OPTION_VALUE_MAX, PICKED_FIELDS_MAX } from './fields';
-import { quantitySchema, thousandthsOf } from './quantity';
+import { addQuantities, quantitySchema, thousandthsOf } from './quantity';
 
 /** How a line's quantity is made up of the values of the product's own fields ticked "picked on orders": a size and a
  * colour, each combination with its figure. The line stays one product. */
@@ -198,4 +198,76 @@ export function picksShown(
       cells.map((cell) => item(box, cell)),
     ),
   );
+}
+
+/** A line's picks as a table to read: the first field's values across, the last field's down. */
+export type PicksTable = {
+  columns: string[];
+  /** A figure a column, none where the line holds no such combination, and the row's own total. */
+  rows: { name: string; figures: (number | undefined)[]; total: number }[];
+  /** Whether a row's total is said: not where it would say a figure twice (one column, or one field alone). */
+  totalled: boolean;
+};
+
+/** The rows' orders of their values as one order: a value none held yet stands before the next one its row shares,
+ * else at the end. */
+function joinedOrder(rows: readonly (readonly (string | undefined)[])[]) {
+  const joined: (string | undefined)[] = [];
+  for (const row of rows) {
+    let next: number | undefined;
+    for (const value of row.toReversed()) {
+      const held = joined.indexOf(value);
+      if (held >= 0) next = held;
+      else if (next === undefined) next = joined.push(value) - 1;
+      else joined.splice(next, 0, value);
+    }
+  }
+  return joined;
+}
+
+/**
+ * A line's picks as a table, only with the values the line holds. The columns stand in the field's own options' order
+ * where `fields` holds them (the products' fields), else in the rows' orders joined; a value that is no option stands
+ * after the options. The rows stand as the line first names them. A cell that names no value of a field reads "–".
+ * One field alone is one row, named by the field.
+ */
+export function picksTable(
+  picks: Picks,
+  language: Language,
+  fields: readonly CustomField[] = [],
+): PicksTable {
+  const [box, block] = picks.fields;
+  const name = (field: Picks['fields'][number], value: string | undefined) =>
+    value === undefined ? NO_VALUE : (field.names?.[value]?.[language] ?? value);
+  const blocks = Map.groupBy(picks.cells, (cell) => (block ? cell.of[block.key] : undefined));
+  const joined = joinedOrder(
+    [...blocks.values()].map((cells) => cells.map((cell) => cell.of[box.key])),
+  );
+  const options = fields.find((field) => field.key === box.key)?.options ?? [];
+  const place = (value: string | undefined) => {
+    const at = options.findIndex((option) => option.value === value);
+    return at < 0 ? options.length : at;
+  };
+  const values = joined.toSorted((a, b) => place(a) - place(b));
+  return {
+    columns: values.map((value) => name(box, value)),
+    rows: [...blocks].map(([value, cells]) => {
+      const figures = byValue(cells, box.key);
+      return {
+        name: block ? name(block, value) : box.label[language],
+        figures: values.map((column) => figures.get(column)),
+        total: cells.reduce((sum, cell) => addQuantities(sum, cell.quantity), 0),
+      };
+    }),
+    totalled: block !== undefined && values.length > 1,
+  };
+}
+
+/** A row's figures by the value of one field; a value met twice is added up. */
+function byValue(cells: readonly PickCell[], key: string) {
+  const figures = new Map<string | undefined, number>();
+  for (const { of, quantity } of cells) {
+    figures.set(of[key], addQuantities(figures.get(of[key]) ?? 0, quantity));
+  }
+  return figures;
 }
