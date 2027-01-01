@@ -212,6 +212,19 @@ describe('RecordLines', () => {
     expect(pressed).toHaveBeenCalledOnce();
   });
 
+  it('keeps the lines of a note of two lines, one of a single line drawn as ever', () => {
+    atWidth('wide');
+    const noted = [
+      { ...lines[0], note: 'First line.\nSecond line.' },
+      { ...lines[1], note: NOTE },
+    ];
+    draw(<RecordLines headings={headings} lines={noted} total={total} />);
+
+    const style = (text: RegExp) => screen.getByText(text).getAttribute('style') ?? '';
+    expect(style(/First line/)).toContain('white-space: pre-line');
+    expect(style(/Price updated/)).not.toContain('pre-line');
+  });
+
   it('from 768 draws no extra column for lines with no act', () => {
     atWidth('wide');
     draw(<RecordLines headings={headings} lines={lines} total={total} />);

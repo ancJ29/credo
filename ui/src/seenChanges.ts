@@ -111,18 +111,24 @@ export function seenChanges(
 }
 export type SeenChangeStore = ReturnType<typeof seenChanges>;
 
+/** Whether a key of either kind was opened too long ago, or no longer reads. */
+async function stale(kv: KeyValue, key: string, now: number) {
+  return (
+    (key.startsWith(`${PREFIX}|`) && (await seenAt(kv, key, now)) === undefined) ||
+    (key.startsWith(`${GONE}|`) && !(await goneHeld(kv, key, now)))
+  );
+}
+
+/** Lets go of `key` where it is `old`. Apart from the reads and not `async`: V8 miscounts a branch that follows an
+ * `await`, and the package's coverage then reads one side as never run. */
+const dropOld = (kv: KeyValue, key: string, old: boolean) => (old ? kv.del(key) : undefined);
+
 /** At boot: what was opened longer than `SEEN_MS` ago, and what no longer reads, leaves the device, whoever's. */
 export function sweepSeen(kv: KeyValue, now: number) {
   return queued(
     kv,
     async () => {
-      for (const key of await kv.keys()) {
-        const old =
-          (key.startsWith(`${PREFIX}|`) && (await seenAt(kv, key, now)) === undefined) ||
-          (key.startsWith(`${GONE}|`) && !(await goneHeld(kv, key, now)));
-        if (!old) continue;
-        await kv.del(key);
-      }
+      for (const key of await kv.keys()) await dropOld(kv, key, await stale(kv, key, now));
     },
     undefined,
   );
