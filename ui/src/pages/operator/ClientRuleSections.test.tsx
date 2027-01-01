@@ -11,6 +11,8 @@ import type { Maps } from '../../page';
 // no map is drawn here: the pin's window stays waiting for one, unless a test draws it
 const drawMap = vi.hoisted(() => vi.fn<Maps['draw']>());
 vi.mock('../../mapDraw', () => ({ draw: drawMap }));
+// and no address is looked up: the real lookup asks OpenStreetMap over the network, and the pin's window waits for it
+vi.mock('../../findPlace', () => ({ findPlace: () => Promise.resolve(null) }));
 
 beforeEach(() => {
   drawMap.mockImplementation(() => new Promise(() => {}));
@@ -268,7 +270,7 @@ describe('a client’s place from a delivery photo', () => {
     await user.type(await address(), SHOP.address);
     await user.click(screen.getByRole('button', { name: words.pin.press }));
     const done = await screen.findByRole<HTMLButtonElement>('button', { name: words.pin.done });
-    await waitFor(() => expect(done.disabled).toBe(false));
+    await waitFor(() => expect(done.disabled).toBe(false), SLOW);
     await user.click(done);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('checkbox', { name: words.photoPlace.tick })).toBeNull();
