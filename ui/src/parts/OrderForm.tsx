@@ -35,7 +35,7 @@ import {
 import { messageHold, OrderMessageBoxes } from './OrderMessageBoxes';
 import { useOrderMessage } from './useOrderMessage';
 import { OrderStages, type Stage, StepsHead, useStages } from './OrderStages';
-import { Stack, Textarea, TextInput } from '@mantine/core';
+import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { IconListDetails, IconPackage, IconPlus } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -665,6 +665,19 @@ function FormFields({
   const addedBefore = savedBefore !== null && (
     <FormMessage kind="warning">{t('orders.savedBefore', { name: savedBefore })}</FormMessage>
   );
+  // A product chosen and given no figure is no line of the save: said by its name over the save.
+  const leftOut = priced.filter(
+    (line) => line.quantity === 0 && cards.card(line.productId)?.wrong !== true,
+  );
+  const leftOutSaid = leftOut.length > 0 && (
+    <Stack gap={0}>
+      {leftOut.map(({ productId, name }) => (
+        <Text key={productId} size="sm" c="var(--credo-warning-text)">
+          {t('orders.leftOut', { name })}
+        </Text>
+      ))}
+    </Stack>
+  );
   const main = (
     <Stack gap="lg" data-open-form>
       {!staged && <StartSays {...start} />}
@@ -694,6 +707,8 @@ function FormFields({
               ? buyer.name.trim()
               : (customers.find((one) => one.id === customerId)?.name ?? ''),
             deliverOn,
+            // an order typed for another day than today says so where it is saved
+            orderedOn: orderedOn === madeDay ? '' : orderedOn,
             urgent,
           }}
           cancel={cancel}
@@ -705,11 +720,15 @@ function FormFields({
           }
           first={notices?.first}
           start={start}
-          save={confirmPress ? { main: confirmPress, quiet: keepPress } : { main: keepPress }}
+          save={{
+            message: leftOutSaid,
+            ...(confirmPress ? { main: confirmPress, quiet: keepPress } : { main: keepPress }),
+          }}
         />
       ) : (
         <>
           {phone ? <Stack gap={0}>{sections}</Stack> : sections}
+          {leftOutSaid}
           {phone ? submit : <ActionRow>{submit}</ActionRow>}
         </>
       )}

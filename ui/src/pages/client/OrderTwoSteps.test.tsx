@@ -1,4 +1,4 @@
-import { newFiledId } from '@credo/shared';
+import { addDays, newFiledId } from '@credo/shared';
 import {
   DEMO_CONFIG,
   DEMO_CUSTOMERS,
@@ -7,13 +7,14 @@ import {
   DEMO_TODAY,
   demoId,
 } from '@credo/shared/demo';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../../../tests/choose';
+import { choose, named } from '../../../tests/choose';
 import { unhurried } from '../../../tests/taps';
 import { byRoot, openApp, type Spied } from '../../../tests/open';
+import { typeDay } from '../../../tests/typeDay';
 import { SLOW } from '../../../tests/wait';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import type { Api } from '../../api';
@@ -519,5 +520,25 @@ describe('the title, before the form can be drawn', () => {
     });
     expect(await screen.findByRole('heading', { name: words.orders.newTitle }, SLOW)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.orders.stepNext })).toBeNull();
+  });
+});
+
+describe('an order typed for another day than today', () => {
+  it('says so in the head of step 2, where it is saved', async () => {
+    // typed at a wide window, then the phone turned: the form is kept
+    openApp('/orders/new', { as: OFFICE, language: 'vi', heldStore: memory(), override: ticked });
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: new RegExp(`^${words.orders.customer}`) }),
+      named(CUSTOMER.name),
+    );
+    const ordered = screen.getByRole('textbox', { name: new RegExp(`^${words.orders.day}`) });
+    typeDay(ordered, addDays(DEMO_TODAY, -3));
+    act(() => atWidth('phone'));
+    await user.click(await screen.findByRole('button', { name: words.orders.stepNext }, SLOW));
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
+
+    const said = words.orders.orderedDay.replace('{{day}}', '');
+    expect(screen.getByText(new RegExp(`^${said}.*01/11`))).toBeTruthy();
   });
 });
