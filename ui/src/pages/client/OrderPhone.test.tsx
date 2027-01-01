@@ -4,6 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi as vitest } from 'vitest';
 import { named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import { openApp, type Spied } from '../../../tests/open';
 import { dayPills, pickRow, pressBox } from '../../../tests/pickSheet';
 import { changeOrders, holdOrders, orderDaysRead } from '../../../tests/orders';
@@ -107,6 +108,7 @@ const MAY_SEE = {
 };
 
 // These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 
 describe('an order on a phone, read', () => {

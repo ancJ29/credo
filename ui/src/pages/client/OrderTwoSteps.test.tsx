@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import { byRoot, openApp, type Spied } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
@@ -105,6 +106,7 @@ function Address() {
 }
 const address = () => screen.getByTestId('address').textContent;
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 
 describe('what is sent says no products exactly where there is a word and none', () => {
@@ -281,6 +283,40 @@ describe('step 2’s save', () => {
     await user.type(await screen.findByRole('textbox', { name: 'Số km' }, SLOW), 'abc');
     await user.click(way(words.orders.saveDraft));
     expect(drawn.api.createOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe('a second tap on “Tiếp”, which lands on step 2’s save', () => {
+  /** The events' own clock, moved by the test alone. */
+  let now = 0;
+  beforeEach(() => {
+    now = 1000;
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now);
+  });
+
+  it.each(['saveOrder', 'saveDraft'] as const)(
+    'makes no order by “%s” within half a second, and one after it',
+    async (button) => {
+      atWidth('phone');
+      const drawn = openApp(`/orders/new?copy=${copied.id}`, { as: OFFICE, language: 'vi' });
+      await user.click(await screen.findByRole('button', { name: words.orders.stepNext }, SLOW));
+      const press = way(button === 'saveOrder' ? saveOrder : words.orders.saveDraft);
+      now += 499;
+      await user.click(press);
+      expect(press.disabled).toBe(false);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(drawn.api.createOrder).not.toHaveBeenCalled();
+      now += 1;
+      await user.click(press);
+      await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
+    },
+  );
+
+  it('is not waited for where step 2 is opened by its address', async () => {
+    atWidth('phone');
+    const drawn = openApp(`/orders/new?copy=${copied.id}&step=2`, { as: OFFICE, language: 'vi' });
+    await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }, SLOW));
+    await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
   });
 });
 

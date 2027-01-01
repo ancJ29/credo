@@ -11,6 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import { byRoot, openApp, type Spied } from '../../../tests/open';
 import { menuAct, pressMenuAct } from '../../../tests/orderMenu';
 import { draw, drawApp } from '../../../tests/render';
@@ -169,6 +170,7 @@ const items = (type: string, text: string) => () =>
     { types: [type], getType: () => Promise.resolve({ text: () => Promise.resolve(text) }) },
   ]);
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 afterEach(() => {
   Reflect.deleteProperty(navigator, 'clipboard');

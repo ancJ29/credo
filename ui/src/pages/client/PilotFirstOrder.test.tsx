@@ -1,4 +1,5 @@
 import { AN_ID, anOrderIdOn } from '../../../tests/made';
+import { unhurried } from '../../../tests/taps';
 import {
   DEMO_CUSTOMERS,
   DEMO_ORDERS,
@@ -8,7 +9,7 @@ import {
 } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { recordsIn } from '../../../tests/lists';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
@@ -35,6 +36,8 @@ const chosen = async (label: string) => (await pressBox(label)).textContent;
 const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 const dialogOf = async (title: string) =>
   within(await screen.findByRole('dialog', { name: starting(title) }));
+
+beforeEach(unhurried);
 
 describe('the first order of a new company, on a phone', () => {
   it('From the empty orders to a saved order: the customer and the product are added in the order, by name and price alone, no code is asked, and nothing leaves the order', async () => {

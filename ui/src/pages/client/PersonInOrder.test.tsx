@@ -4,10 +4,11 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageProps } from '../../page';
 import { useSendChoice } from '../../parts/OrderSend';
 import { choose } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import { changeSetup, openApp, person, type Spied } from '../../../tests/open';
 import { orderDocsOn } from '../../../tests/orders';
 import { answerPrices } from '../../../tests/pricesAsk';
@@ -151,6 +152,8 @@ const addButton = (window: Awaited<ReturnType<typeof dialogOf>>) =>
   window.getByRole('button', { name: words.addPerson.submit });
 const nameIn = (window: Awaited<ReturnType<typeof dialogOf>>) =>
   window.getByRole<HTMLInputElement>('textbox', { name: starting(words.addPerson.name) });
+
+beforeEach(unhurried);
 
 describe.each(['phone', 'wide'] as const)(
   'adding a person while giving an order, at %s',

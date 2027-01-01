@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import { byRoot, editing, openApp, type Spied } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
@@ -113,6 +114,7 @@ const saveOrder = new RegExp(`^${words.orders.saveOrder}( · |$)`);
 const saves = () =>
   [saveOrder, words.orders.saveDraft].flatMap((name) => screen.queryAllByRole('button', { name }));
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 afterEach(() => {
   cleanup();

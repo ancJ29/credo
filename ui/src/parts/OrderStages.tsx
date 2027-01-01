@@ -20,6 +20,10 @@ import type { TypedHandle } from './useTypedOrder';
 /** One step of a new order's form: whether its boxes are valid, and what it draws. */
 export type Stage = { key: string; ready: boolean; body: ReactNode };
 
+/** How long after "Tiếp" the last step's presses take nothing: the second tap of a double tap lands on the save, which
+ * stands where "Tiếp" stood. */
+export const STEP_GUARD_MS = 500;
+
 /** The address's steps of a new order on a phone (`?step=N`, one history entry each). */
 export function useStages({
   stages,
@@ -37,6 +41,8 @@ export function useStages({
   );
   /** The steps this visit went forward through, so that "‹" can take the history back one. */
   const forward = useRef(0);
+  /** When "Tiếp" was last pressed, by that press's own clock: never for a step reached any other way. */
+  const movedAt = useRef(-Infinity);
   const entry = (to: number) => {
     // named in the entry left and in the one pushed, typed or not: an entry without the name starts another visit
     const next = new URLSearchParams(typed?.name() ?? params);
@@ -57,6 +63,12 @@ export function useStages({
   }, [behind, stale, params, step, setParams]);
   return {
     step,
+    /** Every press of the foot, ahead of the press's own act: at the last step, one too soon after "Tiếp" goes no
+     * further. */
+    press: (event: { timeStamp: number; stopPropagation: () => void }) => {
+      if (step < stages.length) movedAt.current = event.timeStamp;
+      else if (event.timeStamp - movedAt.current < STEP_GUARD_MS) event.stopPropagation();
+    },
     forth: () => {
       forward.current += 1;
       setParams(entry(step + 1));
@@ -214,17 +226,19 @@ export function OrderStages({
         {/* keyed: a step takes none of another's boxes as its own */}
         <Fragment key={stage.key}>{stage.body}</Fragment>
       </Stack>
-      {last ? (
-        <PageFoot oneRow main={save.main} quiet={save.quiet} />
-      ) : (
-        <PageFoot
-          main={
-            <ActionButton meaning="main" wide disabled={!stage.ready} onClick={steps.forth}>
-              {t('orders.stepNext')}
-            </ActionButton>
-          }
-        />
-      )}
+      <div onClickCapture={steps.press}>
+        {last ? (
+          <PageFoot oneRow main={save.main} quiet={save.quiet} />
+        ) : (
+          <PageFoot
+            main={
+              <ActionButton meaning="main" wide disabled={!stage.ready} onClick={steps.forth}>
+                {t('orders.stepNext')}
+              </ActionButton>
+            }
+          />
+        )}
+      </div>
     </Stack>
   );
 }

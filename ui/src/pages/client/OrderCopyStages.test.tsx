@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { changeOrders } from '../../../tests/orders';
 import { SLOW } from '../../../tests/wait';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
@@ -97,6 +98,7 @@ const choose = async (name: string) => {
   await stage(2);
 };
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 
 const ways = [

@@ -9,8 +9,9 @@ import {
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import { byRoot, openApp, type Spied } from '../../../tests/open';
 import { pressMenuAct } from '../../../tests/orderMenu';
 import { atWidth } from '../../../tests/width';
@@ -87,6 +88,8 @@ const chooseProduct = async (at: number) =>
     named(DEMO_PRODUCTS[at].name),
   );
 const nothing = 'Chưa chọn size, màu';
+
+beforeEach(unhurried);
 
 describe('a size and a colour picked on an order’s line', () => {
   it('new order: typed on the order itself; the others fold, one comes off and back, a colour is added', async () => {

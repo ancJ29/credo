@@ -19,6 +19,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import {
   BUYER,
   CEMENT,
@@ -43,6 +44,7 @@ const user = userEvent.setup({ delay: null });
 const DRIVER = DEMO_DELIVERIES[0].driver;
 const MANAGER = DEMO_EMPLOYEES.find(({ code }) => code === 'EMP-0001')!;
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 
 // ---- every order setting on, with prices and stock ------------------------------------------------------
