@@ -794,7 +794,7 @@ export const en = {
   },
   quantityPicks: {
     title: 'Suggested quantities',
-    bad: 'These numbers are not right. Example: 10, 20, 50',
+    bad: 'At most {{max}} different whole numbers, separated by commas. Example: 10, 20, 50',
   },
   orderRules: {
     title: 'Order rules',

@@ -792,7 +792,7 @@ export const vi: Dictionary = {
   },
   quantityPicks: {
     title: 'Số lượng gợi ý',
-    bad: 'Số gợi ý chưa đúng. Ví dụ: 10, 20, 50',
+    bad: 'Tối đa {{max}} số nguyên khác nhau, cách nhau bằng dấu phẩy. Ví dụ: 10, 20, 50',
   },
   orderRules: {
     title: 'Quy tắc đơn hàng',

@@ -1,4 +1,9 @@
-import { type ConfigDoc, quantityPicksOf, quantityPicksSchema } from '@credo/shared';
+import {
+  type ConfigDoc,
+  MAX_QUANTITY_PICKS,
+  quantityPicksOf,
+  quantityPicksSchema,
+} from '@credo/shared';
 import { Stack, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -67,7 +72,7 @@ function PicksForm({ saved, saving, outcome, onSave, onReload }: FormProps) {
             placeholder="10, 20, 50"
             maw={WIDTHS.field}
             value={text}
-            error={refused ? t('quantityPicks.bad') : undefined}
+            error={refused ? t('quantityPicks.bad', { max: MAX_QUANTITY_PICKS }) : undefined}
             onChange={(event) => {
               setText(event.currentTarget.value);
               setRefused(false);
