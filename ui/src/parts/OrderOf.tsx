@@ -297,7 +297,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         ? 'box'
         : 'row';
   const lonePress = lone && lonePlace !== 'row' && (
-    <ActionButton meaning="other" icon={lone.icon} onClick={lone.onClick}>
+    <ActionButton
+      meaning="other"
+      icon={lone.icon}
+      disabled={'disabled' in lone && lone.disabled === true}
+      onClick={lone.onClick}
+    >
       {lone.label}
     </ActionButton>
   );

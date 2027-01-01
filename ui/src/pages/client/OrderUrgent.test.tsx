@@ -70,6 +70,32 @@ describe('the order page’s urgent press', () => {
     );
   });
 
+  it('stays not to be pressed as the row’s one act, for who may edit and not create, while a change is not saved', async () => {
+    atWidth('rows');
+    openApp(at(draft), {
+      language: 'vi',
+      override: (spied) =>
+        spied.me.mockResolvedValue({
+          user: {
+            name: 'Sửa',
+            root: false,
+            permissions: { 'orders.canView': true, 'orders.canEdit': true },
+          },
+        }),
+    });
+    await titled(draft);
+    expect((await press(words.orders.urgentOn)).hasAttribute('disabled')).toBe(false);
+
+    await user.type(
+      (await screen.findAllByRole('textbox', { name: words.orders.quantity }))[0],
+      '7',
+    );
+
+    await waitFor(async () =>
+      expect((await press(words.orders.urgentOn)).hasAttribute('disabled')).toBe(true),
+    );
+  });
+
   it('is not offered on a finished order, nor to whoever may only see orders', async () => {
     atWidth('wide');
     openApp(at(finished), { as: LAN, language: 'vi' });
