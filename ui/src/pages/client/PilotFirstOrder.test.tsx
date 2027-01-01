@@ -31,12 +31,10 @@ const optionNamed = async (name: string | RegExp) =>
   await within(await screen.findByRole('listbox')).findByRole('option', { name });
 /** What a phone's box holds. */
 const chosen = async (label: string) => (await pressBox(label)).textContent;
-/** The step's way on: at step 2 it opens the preview. */
+/** Step 1's way on. */
 const next = () =>
   user.click(
-    screen.getByRole('button', {
-      name: new RegExp(`^(${words.orders.stepNext}$|${words.orders.toPreview}( · |$))`),
-    }),
+    screen.getByRole('button', { name: words.orders.stepNext }),
   );
 const dialogOf = async (title: string) =>
   within(await screen.findByRole('dialog', { name: starting(title) }));
@@ -100,7 +98,6 @@ describe('the first order of a new company, on a phone', () => {
     expect(screen.queryByText(words.orders.noLines)).toBeNull();
 
     // the save, at the last step, takes the row in hand: no press of "Thêm vào đơn"
-    await next();
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
@@ -166,7 +163,6 @@ describe('the first order of a new owner who goes straight to it', () => {
     await waitFor(async () => expect(await chosen(words.orders.product)).toBe('Xi măng'));
     await user.click(screen.getByLabelText<HTMLInputElement>(words.orders.quantity));
     await user.keyboard('40');
-    await next();
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
 

@@ -88,12 +88,10 @@ async function theOrder({ api }: Shop, id: string) {
   return read.data.records.find(({ record }) => record.id === id)!;
 }
 
-/** The step's way on: at step 2 it opens the preview. */
+/** Step 1's way on. */
 const next = () =>
   user.click(
-    screen.getByRole('button', {
-      name: new RegExp(`^(${words.orders.stepNext}$|${words.orders.toPreview}( · |$))`),
-    }),
+    screen.getByRole('button', { name: words.orders.stepNext }),
   );
 
 /** A new order filled and saved by the form's "Lưu", which confirms it at once. */
@@ -132,7 +130,6 @@ async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
     // three bags at 95.000 đ
     expect(document.body.textContent).toContain('285.000');
   }
-  if (phone) await next();
   await user.click(
     await screen.findByRole('button', { name: new RegExp(`^${words.orders.saveOrder}( · |$)`) }),
   );

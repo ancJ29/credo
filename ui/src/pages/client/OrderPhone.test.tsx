@@ -729,20 +729,14 @@ const FIRST = DEMO_CUSTOMERS[0];
 const PRODUCT = DEMO_PRODUCTS[0];
 const stage = (n: number) =>
   new RegExp(`^${vi.orders.stepHead.replace('{{n}}', String(n)).replace('{{count}}', '2')}`);
-/** The step's way on, whichever it is: at the last one it asks for the preview. */
+/** The foot's press: step 1's way on, and at step 2 "Lưu nháp". */
 const next = () =>
   screen.findByRole<HTMLButtonElement>('button', {
-    name: new RegExp(`^(${vi.orders.stepNext}$|${vi.orders.toPreview}( · |$))`),
+    name: new RegExp(`^(${vi.orders.stepNext}|${vi.orders.saveDraft})$`),
   });
 const back = () => screen.getByRole('button', { name: vi.dock.back });
-/** The preview opened from step 2. */
-const preview = async () => {
-  await user.click(await next());
-  return within(await screen.findByRole('dialog', { name: vi.orders.preview }));
-};
-/** "Lưu nháp", pressed in the preview. */
-const keepFromPreview = async () =>
-  user.click((await preview()).getByRole('button', { name: vi.orders.saveDraft }));
+/** Step 2's "Lưu nháp" pressed. */
+const keep = async () => user.click(await next());
 const customerBox = () => pressBox(vi.orders.customer);
 /** The product's press, told from the fold of the same word: it opens a sheet. */
 const productBox = async () =>
@@ -780,7 +774,7 @@ describe('a new order on a phone, in two steps', () => {
     expect(await screen.findByText(stage(2))).toBeTruthy();
     expect(screen.getByText(FIRST.name)).toBeTruthy();
     expect(screen.getByText(vi.orders.noDeliverDay)).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: vi.orders.note })).toBeTruthy();
+    expect(screen.getByRole('button', { name: vi.orders.addNote })).toBeTruthy();
     expect((await next()).disabled).toBe(true);
     expect(screen.queryByLabelText(vi.orders.quantity)).toBeNull();
     await chooseProduct(named(PRODUCT.name));
@@ -802,7 +796,7 @@ describe('a new order on a phone, in two steps', () => {
     await user.click(screen.getByRole('button', { name: vi.person.edit }));
     expect(await screen.findByText(stage(1))).toBeTruthy();
     await user.click(await next());
-    await keepFromPreview();
+    await keep();
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder.mock.calls[0]?.[0]).toMatchObject({
@@ -863,9 +857,8 @@ describe('a new order on a phone, in two steps', () => {
 
     await user.click(await next());
     await chooseProduct(named(PRODUCT.name));
-    const sheet = await preview();
-    expect(sheet.getByText('Anh Bảy')).toBeTruthy();
-    await user.click(sheet.getByRole('button', { name: vi.orders.saveDraft }));
+    expect(screen.getByText('Anh Bảy')).toBeTruthy();
+    await keep();
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder.mock.calls[0]?.[0]).toMatchObject({
@@ -920,7 +913,7 @@ describe('a new order on a phone, in two steps', () => {
     expect((await keep()).disabled).toBe(false);
   });
 
-  it('says back in the preview the planned day, the urgent mark, the lines and the note, the product in hand counted', async () => {
+  it('says at step 2 the planned day, the urgent mark and what the order holds, and sends them, the product in hand counted', async () => {
     vitest.useFakeTimers({ toFake: ['Date'] });
     vitest.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     atWidth('phone');
@@ -936,15 +929,11 @@ describe('a new order on a phone, in two steps', () => {
     expect(screen.getByText(vi.orders.urgent)).toBeTruthy();
     await chooseProduct(named(PRODUCT.name));
     await user.type(screen.getByLabelText(vi.orders.quantity), '3');
-    await user.type(screen.getByRole('textbox', { name: vi.orders.note }), 'gọi trước');
-    const sheet = await preview();
-
-    const summary = () => screen.getByRole('dialog').textContent;
-    expect(summary()).toContain(shownDay(addDays(DEMO_TODAY, 1), 'vi'));
-    expect(sheet.getByText(vi.orders.urgent)).toBeTruthy();
-    expect(summary()).toContain(`3 ${PRODUCT.unit}`);
-    expect(sheet.getByText('gọi trước')).toBeTruthy();
-    await user.click(sheet.getByRole('button', { name: vi.orders.saveDraft }));
+    await user.click(screen.getByRole('button', { name: vi.orders.addNote }));
+    await user.keyboard('gọi trước');
+    const sum = vi.orders.saveSum.replace('{{sum}}', `3 ${PRODUCT.unit}`);
+    expect(screen.getByRole('button', { name: sum })).toBeTruthy();
+    await keep();
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder.mock.calls[0]?.[0]).toMatchObject({
       deliverOn: addDays(DEMO_TODAY, 1),
@@ -954,42 +943,18 @@ describe('a new order on a phone, in two steps', () => {
     });
   });
 
-  it('closes the preview at its ✕ and at the phone’s back, the order as it was', async () => {
-    atWidth('phone');
-    openApp('/orders/new', {
-      as: LAN,
-      language: 'vi',
-      beside: <Back />,
-    });
-    await chooseCustomer(FIRST.name);
-    await user.click(await next());
-    await chooseProduct(named(PRODUCT.name));
-
-    await user.click((await preview()).getByRole('button', { name: vi.parts.close }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByText(stage(2))).toBeTruthy();
-
-    await preview();
-    await user.click(screen.getByText('browser back'));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByText(stage(2))).toBeTruthy();
-    expect(screen.getByText(FIRST.name)).toBeTruthy();
-  });
-
-  it('keeps all that was typed where the save is refused, the preview shut and the refusal said', async () => {
+  it('keeps all that was typed where the save is refused, and says so', async () => {
     atWidth('phone');
     openApp('/orders/new', { as: LAN, language: 'vi', cue: 'createOrder:403' });
     await chooseCustomer(FIRST.name);
     await user.click(await next());
     await chooseProduct(named(PRODUCT.name));
-    await keepFromPreview();
+    await keep();
 
     expect((await screen.findByRole('alert')).textContent).toContain(vi.orders.saveForbidden);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByText(stage(2))).toBeTruthy();
     expect(screen.getByText(FIRST.name)).toBeTruthy();
     expect(screen.getByText(PRODUCT.name, { exact: false })).toBeTruthy();
-    // and the preview opens again
-    await preview();
+    expect((await next()).disabled).toBe(false);
   });
 });

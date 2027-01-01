@@ -64,12 +64,10 @@ const CONFIRMS = new RegExp(`^(${words.orders.confirmAlone}|Chốt đơn)$`);
 
 type Options = { override?: (spied: Spied, original: Api) => void };
 
-/** The step's way on: at step 2 it opens the preview. */
+/** Step 1's way on. */
 const next = () =>
   user.click(
-    screen.getByRole('button', {
-      name: new RegExp(`^(${words.orders.stepNext}$|${words.orders.toPreview}( · |$))`),
-    }),
+    screen.getByRole('button', { name: words.orders.stepNext }),
   );
 
 /** A new owner who went straight to her first order and saved it as a draft: alone in her company, her order read. At every width she confirms it and "Giao đơn này" opens the window that asks the driver. On a phone the new order is filled in two steps. */
@@ -123,7 +121,6 @@ async function draft(width: Width, { override }: Options = {}) {
   if (width === 'phone') await user.click(await waitFor(quantity));
   else await waitFor(() => expect(quantity()).toBe(document.activeElement));
   await user.keyboard('40');
-  if (width === 'phone') await next();
   await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
   await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
   // saved, then confirmed, then given: the give's window asks the driver

@@ -165,7 +165,7 @@ describe('a size and a colour picked on an order’s line', () => {
     );
     // the step asked for is not taken by itself once its boxes are filled
     await closed();
-    expect(screen.queryByRole('button', { name: /^Tiếp: Xem trước/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Lưu/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: words.orders.stepNext }));
     await user.click(
       await screen.findByRole('button', { name: new RegExp(`^${words.orders.product}`) }),
@@ -174,15 +174,13 @@ describe('a size and a colour picked on an order’s line', () => {
       await within(await window_()).findByRole('radio', { name: named(DEMO_PRODUCTS[0].name) }),
     );
     await closed();
-    const foot = () => screen.getByRole('button', { name: /^Tiếp: Xem trước/ });
-    expect(foot().textContent).toBe(words.orders.toPreview);
+    const foot = () => screen.getByRole('button', { name: /^Lưu( · |$)/ });
+    expect(foot().textContent).toBe(words.orders.saveOrder);
     expect(foot().hasAttribute('disabled')).toBe(true);
     await user.type(await box('Đen, M'), '100');
     const sum = `100 ${DEMO_PRODUCTS[0].unit}`;
-    expect(foot().textContent).toBe(words.orders.toPreviewSum.replace('{{sum}}', sum));
-    await user.click(foot());
-    const sheet = within(await screen.findByRole('dialog', { name: words.orders.preview }));
-    await user.click(sheet.getByRole('button', { name: words.orders.saveDraft }));
+    expect(foot().textContent).toBe(words.orders.saveSum.replace('{{sum}}', sum));
+    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(drawn.api.createOrder.mock.calls[0][0].lines).toMatchObject([{ quantity: 100 }]);
   });
