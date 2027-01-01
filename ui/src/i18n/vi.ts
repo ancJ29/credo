@@ -2332,6 +2332,8 @@ export const vi: Dictionary = {
       removed: 'Đơn đang ở bước này sẽ hiện là “{{name}}” và đi tiếp từ đó.',
       listGoes: 'Danh sách người được bấm của bước này ({{who}}) không còn dùng nữa.',
       leftListGoes: 'Danh sách người được bấm của bước “{{name}}” ({{who}}) không còn dùng nữa.',
+      giveFromGoes: 'Sau khi xóa, đơn ở bước nào cũng giao được.',
+      restGoes: 'Phần chưa giao sẽ về lại bước đơn đang đứng lúc giao.',
     },
     stock: {
       switch: 'Giữ hàng và trừ kho theo đơn',

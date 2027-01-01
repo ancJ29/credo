@@ -238,6 +238,9 @@ export function useStepEditor({
     return {
       lines: [
         t('flow.sheet.removed', { name: wordOf('order', 'confirmed')[i18n.language as Language] }),
+        // the two rules of the line that go with the step
+        ...(line.giveFrom === key ? [t('flow.sheet.giveFromGoes')] : []),
+        ...(line.rest === key ? [t('flow.sheet.restGoes')] : []),
         ...(who === undefined ? [] : [t('flow.sheet.listGoes', { who })]),
       ],
       onRemove: () => void store(withoutStep(line, key)),

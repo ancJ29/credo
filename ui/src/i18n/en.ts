@@ -2351,6 +2351,8 @@ export const en = {
       removed: 'Orders at this step will read “{{name}}” and go on from there.',
       listGoes: 'This step’s list of who may press ({{who}}) is no longer used.',
       leftListGoes: 'The list of who may press “{{name}}” ({{who}}) is no longer used.',
+      giveFromGoes: 'Once removed, an order can be given from any step.',
+      restGoes: 'What is not delivered will go back to the step the order was given from.',
     },
     stock: {
       switch: 'Hold and deduct goods by order',

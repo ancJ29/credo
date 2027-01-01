@@ -615,6 +615,24 @@ describe('Settings › Statuses and rules: how a step is gone by', () => {
     return await sheet().findByRole('checkbox', { name: words.flow.sheet.rest });
   };
 
+  it('says, before a step is removed, that orders are then given from any step and what is left goes back', async () => {
+    const line: Line = {
+      steps: [{ key: 'packed', word: { vi: 'Đã gói', en: 'Packed' } }],
+      giveFrom: 'packed',
+      rest: 'packed',
+    };
+    openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+
+    await open('Packed');
+    await user.click(sheet().getByRole('button', { name: words.flow.sheet.remove }));
+
+    expect(await screen.findByText(words.flow.sheet.giveFromGoes)).toBeTruthy();
+    expect(screen.getByText(words.flow.sheet.restGoes)).toBeTruthy();
+  });
+
   it('saves what is ticked and typed under “How it goes”, and a part’s name no step reads already', async () => {
     const { api } = openApp(PATH, { ownStatuses: true });
     await ready();
