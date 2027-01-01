@@ -40,6 +40,10 @@ const linkedCode = (search: string) => {
 
 type Found = Awaited<ReturnType<typeof boot>>;
 
+/** What a person's kept lists are held by: their id, which a rename leaves and no other person shares; the
+ * root of a company with no person of hers has none, and is kept by her name. */
+export const keptBy = (who: UserView) => who.person ?? who.name;
+
 /** The options a passkey sign-in starts from, with the time they were asked; null where the company
  * has passkeys off (a 404) or the service did not answer, and the door keeps today's shape. */
 export type Asked = { reply: OptionsReply; at: number };
@@ -90,6 +94,9 @@ export function useClientBoot({
   const [phase, setPhase] = useState<'loading' | 'unavailable' | 'unknown' | 'waiting'>('loading');
   const [doc, setDoc] = useState<ConfigDoc | null>(null);
   const [user, setUser] = useState<UserView | null>(null);
+  /** By person, the session this view last knew them signed in with. Their stores on the device are made for it:
+   * another tab may sign them out, or another person in, while this one still draws them. */
+  const [sessions] = useState(() => new Map<string, string | null>());
   const setup = useFirstSetup();
   const { take } = setup;
   const [chosen, setChosen] = useState<Language | null>(() => device.language());
@@ -193,11 +200,13 @@ export function useClientBoot({
   const enter = useCallback(
     (session: SessionReply, remember: boolean) => {
       device.setAuthId(session.authId, remember);
+      // At once: the person entering may be the one already drawn, under a new session.
+      sessions.set(keptBy(session.user), session.authId);
       void clearCopies(copyStore);
       setUser(session.user);
       take(session.firstSetup);
     },
-    [device, copyStore, take],
+    [device, copyStore, take, sessions],
   );
   /** The service did not answer: the door says so, and a retry asks again. */
   const unavailable = useCallback(() => {
@@ -306,6 +315,7 @@ export function useClientBoot({
     readSettings,
     retry,
     scanRemember,
+    sessions,
     setAsked,
     setBehind,
     setChosen,

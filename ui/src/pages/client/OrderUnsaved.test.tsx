@@ -225,6 +225,26 @@ describe('what a new order keeps on the device', () => {
     await user.click(screen.getByRole('button', { name: words.orders.addLine }));
   };
 
+  it('is kept under the new session a QR link of the person’s own gave, before the app has asked who they are', async () => {
+    const kv = memory();
+    const { device } = openApp(`/?qr=${DEMO_CUSTOMERS[0].id}.${'a'.repeat(32)}`, {
+      language: 'vi',
+      plain: true,
+      heldStore: kv,
+      override: (spied, original) => {
+        spied.signInQr.mockImplementation(async () => {
+          const { user: same } = await original.me();
+          return { authId: 'fake.session-again', expiresAt: 1, user: same };
+        });
+      },
+    });
+    await waitFor(() => expect(device.authId()).toBe('fake.session-again'), SLOW);
+    await user.click((await screen.findAllByRole('link', { name: words.nav.orders }, SLOW))[0]);
+    await user.click((await screen.findAllByRole('link', { name: words.orders.new }, SLOW))[0]);
+    await user.type(await noteBox(), 'gọi trước');
+    await waitFor(() => expect([...kv.held.values()].join()).toContain('gọi trước'), SLOW);
+  });
+
   it('comes back with what the lists no longer hold left out and said, the rest as typed', async () => {
     const kv = memory();
     const first = open(kv);
