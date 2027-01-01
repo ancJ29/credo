@@ -300,7 +300,8 @@ export async function makeDays({
     const stood = new Map<PlannedOrder, Stand>();
     // an order whose note sets off, or is delivered, goes through its day as one does: some minutes between its acts
     const pace = (order: PlannedOrder) => 10 + Math.floor(order.helper * 31);
-    const goes = (then: Stand['then']) => then === 'left' || then === 'part' || then === 'delivered';
+    const goes = (then: Stand['then']) =>
+      then === 'left' || then === 'part' || then === 'delivered';
     /** So many acts after its confirm, all on that day and none later than now. */
     const room = (order: PlannedOrder, acts: number) => {
       const last = worked(order.confirmed, acts * pace(order));

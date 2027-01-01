@@ -534,7 +534,7 @@ describe('the days of a shop, made through the product’s own back end', () => 
       expect(times.at(-1)!).toBeLessThanOrEqual(now);
       expect(note.day).toBe(vietnamDay(times.at(-1)!));
       const pieces = part.delivered![0].lines.reduce((all, line) => all + line.quantity, 0);
-      expect(note.extra!['parcels']).toBe(Math.max(1, Math.ceil(pieces / WHOLE.parcels!.pieces)));
+      expect(note.extra['parcels']).toBe(Math.max(1, Math.ceil(pieces / WHOLE.parcels!.pieces)));
       // one beside the path was reached from the step before it, by the press a person makes
       for (const [at, { key, aside }] of data.line.steps.entries()) {
         if (!aside) continue;
