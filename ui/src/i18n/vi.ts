@@ -797,7 +797,7 @@ export const vi: Dictionary = {
   orderRules: {
     title: 'Quy tắc đơn hàng',
     owedLate: 'Đơn qua ngày giao dự kiến mà chưa có tài xế là quá hạn',
-    repackOnCorrect: 'Sửa sản phẩm thì đơn quay về bước ngay sau xác nhận',
+    repackOnCorrect: 'Sửa sản phẩm thì đơn quay về bước đầu, ngay sau nháp',
     usualPlaces: 'Khách có thể có một địa chỉ giao thường dùng',
     orderMemos: 'Nhân viên ghi chú nội bộ trên đơn hàng',
     deliverTomorrow: 'Đơn mới chọn sẵn ngày giao là ngày mai',

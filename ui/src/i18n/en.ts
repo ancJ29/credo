@@ -800,7 +800,7 @@ export const en = {
     title: 'Order rules',
     owedLate: 'An order past its planned delivery day with no driver is late',
     repackOnCorrect:
-      'Changing an order’s products takes it back to the step right after confirming',
+      'Changing an order’s products takes it back to its first step, right after the draft',
     usualPlaces: 'A customer may have a usual delivery address',
     orderMemos: 'Staff can write memos on an order',
     deliverTomorrow: 'A new order starts with delivery set to tomorrow',
