@@ -15,6 +15,7 @@ export function TitleRow({
   whole,
   back,
   acts,
+  flush,
 }: {
   title?: string;
   /** Drawn in the heading in place of the title's words. */
@@ -23,13 +24,14 @@ export function TitleRow({
   whole?: string;
   back?: TitleBack;
   acts?: ReactNode;
+  flush?: boolean;
 }) {
   return (
     <div
       className={classes.row}
       data-title-row
       data-titled={title ? 'true' : undefined}
-      style={{ marginInlineEnd: scaledPx(-8) }}
+      style={flush ? undefined : { marginInlineEnd: scaledPx(-8) }}
     >
       {back && (
         <BackLink href={back.to} label={back.label} tall alone={!title}>

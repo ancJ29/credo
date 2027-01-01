@@ -36,7 +36,7 @@ export function HomeBlock({
   const navigate = useNavigate();
   if (!phone) {
     return (
-      <SectionCard title={title}>
+      <SectionCard title={title} asWritten>
         <Stack gap="sm">
           {children}
           <div>
@@ -77,7 +77,7 @@ export function HomeBlock({
   }
   return (
     <Stack gap="xs" component="section" aria-label={title}>
-      <Text component="h3" {...TYPE.groupLabel}>
+      <Text component="h3" {...TYPE.rowTitle}>
         {title}
       </Text>
       {children}

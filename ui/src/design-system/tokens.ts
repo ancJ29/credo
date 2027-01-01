@@ -197,6 +197,8 @@ export const SIZES = {
   previewColumnWide: 300,
   /** The least an order line's product name is drawn wide before it wraps. */
   orderNameLeast: 160,
+  /** The least width the status badge keeps beside a name on a phone's order row. */
+  orderBadge: 126,
   /** The flow editor's first card's basis and the other cards' basis, grown by the text size. */
   flowMain: 620,
   flowSide: 360,
@@ -502,6 +504,7 @@ const SIZE_VARS = [
   'previewColumn',
   'previewColumnWide',
   'orderNameLeast',
+  'orderBadge',
   'flowMain',
   'flowSide',
   'moneyCard',

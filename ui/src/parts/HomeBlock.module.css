@@ -41,6 +41,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.urgent {
+  color: var(--mantine-color-danger-filled);
+}
+
+.late {
+  color: var(--credo-warning-text);
+}
+
 .marks {
   display: flex;
   flex-wrap: wrap;

@@ -1,3 +1,4 @@
+import { MAX_QUANTITY_PICKS } from '@credo/shared';
 import { DEMO_CODE } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,6 +17,7 @@ beforeEach(() => {
 });
 
 const words = DICTIONARIES.en;
+const rule = words.quantityPicks.bad.replace('{{max}}', String(MAX_QUANTITY_PICKS));
 const SHOP = { address: '12 Lê Lợi', lat: 10.77, lng: 106.7 };
 const user = userEvent.setup({ delay: null });
 
@@ -90,12 +92,12 @@ describe('a client’s rules of orders, saved by the operator in its root’s pl
 
       await user.click(save());
 
-      expect(await screen.findByText(words.quantityPicks.bad)).toBeTruthy();
+      expect(await screen.findByText(rule)).toBeTruthy();
       expect((await picks()).value).toBe('10, ten');
       expect(api.setClientSettings).not.toHaveBeenCalled();
       await user.click(undo());
       expect((await picks()).value).toBe('');
-      expect(screen.queryByText(words.quantityPicks.bad)).toBeNull();
+      expect(screen.queryByText(rule)).toBeNull();
     },
   );
 

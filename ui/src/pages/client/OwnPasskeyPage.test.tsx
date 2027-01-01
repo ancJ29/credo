@@ -279,15 +279,31 @@ describe('the add-a-passkey page', () => {
     ).toBeTruthy();
   });
 
-  it('the page leads back to the list, before the press and after the add', async () => {
-    openApp('/passkey', { as: person('EMP-0002').code });
+  it('from 768 has “Cancel” before the act and the way back after the add; a phone draws the act alone, its way back over the page', async () => {
+    atWidth('phone');
+    const phone = openApp('/passkey', { as: person('EMP-0002').code });
     await typed();
-    const back = () => screen.getByRole('link', { name: words.ownPasskeys.title });
-    expect(back().getAttribute('href')).toBe('/passkeys');
+    const ways = () => screen.getAllByRole('link', { name: words.ownPasskeys.title });
+    expect(screen.queryByRole('link', { name: words.parts.cancel })).toBeNull();
+    expect(ways()).toHaveLength(1);
     await press();
     await screen.findByText(words.ownPasskey.added);
-    expect(back().getAttribute('href')).toBe('/passkeys');
-    await user.click(back());
+    expect(ways()).toHaveLength(1);
+    phone.unmount();
+
+    atWidth('wide');
+    openApp('/passkey', { as: person('EMP-0002').code });
+    await typed();
+    const cancel = screen.getByRole('link', { name: words.parts.cancel });
+    expect(cancel.getAttribute('href')).toBe('/passkeys');
+    expect(
+      cancel.compareDocumentPosition(submit()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await press();
+    await screen.findByText(words.ownPasskey.added);
+    const back = screen.getByRole('link', { name: words.ownPasskeys.title });
+    expect(back.getAttribute('href')).toBe('/passkeys');
+    await user.click(back);
 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.ownPasskeys.title }),

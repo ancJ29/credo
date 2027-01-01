@@ -42,13 +42,15 @@ describe('the word list', () => {
     expect(stale).toEqual([]);
   });
 
-  it('The company’s own app calls its owner account “tài khoản quản trị”, never the operator’s “quản trị viên”', () => {
+  it('The company’s own app calls its owner “quản trị công ty” and the account “tài khoản quản trị”, never the operator’s “quản trị viên”', () => {
     const OWN_APP = ['forbidden.text', 'nothing.text', 'qrSignIn.refusedText'];
     const said = VI.filter(([key]) => OWN_APP.includes(key));
 
     expect(said.map(([key]) => key)).toEqual(OWN_APP);
     expect(said.filter(([, value]) => /quản trị viên/i.test(value))).toEqual([]);
     // The line in the partner's words file keeps the old name until the file is back.
-    expect(said.every(([, value]) => /tài khoản (quản trị|root)/.test(value))).toBe(true);
+    expect(
+      said.every(([, value]) => /quản trị công ty|tài khoản (quản trị|root)/.test(value)),
+    ).toBe(true);
   });
 });

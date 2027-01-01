@@ -1,0 +1,244 @@
+import { flowOfLine, newFiledId, shownStatusOf } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
+import { demoKindOf } from '@credo/shared/demo-kinds';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import i18next from 'i18next';
+import { describe, expect, it } from 'vitest';
+import { byRoot, openApp, saves } from '../../../tests/open';
+import { changeOrders, orderAt } from '../../../tests/orders';
+import { atWidth } from '../../../tests/width';
+import { DICTIONARIES } from '../../i18n';
+import { newId } from '../../ids';
+import { keepsOrder, orderCriteriaOf } from '../../orderFilter';
+import { orderStatusChoices } from '../../parts/orderFilters';
+
+// An order that goes by a shop's own names, given from one step alone, its rest sent back to a side step: the sportswear
+// shop's line, read as any company's.
+
+const words = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const LINE = demoKindOf('sportswear')!.flow!.line;
+const QUESTION = 'Có hàng cho đơn này không?';
+const unsent = DEMO_ORDERS.find(
+  (one) =>
+    one.state === 'confirmed' &&
+    one.request === null &&
+    one.outside === undefined &&
+    one.dropped === undefined &&
+    one.delivered === undefined,
+)!;
+
+const badges = () =>
+  [...document.querySelectorAll('[data-status]')]
+    .filter((one) => !one.closest('[data-part="record-facts"]'))
+    .map((one) => one.textContent);
+const row = async () =>
+  within(await screen.findByRole('group', { name: words.orders.statusMoves }));
+const press = async (name: string) => await user.click((await row()).getByRole('button', { name }));
+const offered = async (name: string) => (await row()).queryByRole('button', { name });
+
+describe('an order page under a line that gives from one step', () => {
+  it('asks its question with the two answers, and offers no give until the goods are packed', async () => {
+    atWidth('phone');
+    openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves(LINE) });
+
+    await waitFor(() => expect(badges()).toEqual(['Chờ kiểm hàng']));
+    expect(screen.getByText(QUESTION)).toBeTruthy();
+    const answers = (await row()).getAllByRole('button');
+    expect(
+      answers.slice(0, 2).map((one) => [one.textContent, one.getAttribute('data-look')]),
+    ).toEqual([
+      ['Có hàng', 'filled'],
+      ['Chờ hàng', 'outline'],
+    ]);
+    expect(await offered(words.orders.sendAgain)).toBeNull();
+    expect(await offered(words.orders.outside)).toBeNull();
+
+    await press('Chờ hàng');
+    await waitFor(() => expect(badges()).toEqual(['Chờ hàng']));
+    expect(screen.queryByText(QUESTION)).toBeNull();
+
+    await press('Có hàng');
+    await waitFor(() => expect(badges()).toEqual(['Có hàng, chưa kiểm']));
+    await press('Đã kiểm đủ');
+    await waitFor(() => expect(badges()).toEqual(['Chờ đóng gói']));
+    expect(await offered(words.orders.sendAgain)).toBeNull();
+    await press('Đã đóng gói xong');
+    await waitFor(() => expect(badges()).toEqual(['Sẵn sàng giao']));
+    // the data set's order reads as one given before: its give says "Giao lại"
+    expect((await offered(words.orders.sendAgain))!.getAttribute('data-meaning')).toBe('main');
+  });
+
+  it('asks at the goods found whether all are there, and counts from the step of a shortage', async () => {
+    atWidth('phone');
+    openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves(LINE) });
+    await screen.findByText(QUESTION);
+
+    await press('Có hàng');
+    await waitFor(() => expect(badges()).toEqual(['Có hàng, chưa kiểm']));
+    expect(screen.getByText('Hàng có đủ số lượng không?')).toBeTruthy();
+    const answers = (await row()).getAllByRole('button');
+    expect(
+      answers.slice(0, 2).map((one) => [one.textContent, one.getAttribute('data-look')]),
+    ).toEqual([
+      ['Đã kiểm đủ', 'filled'],
+      ['Thiếu hàng', 'outline'],
+    ]);
+
+    await press('Thiếu hàng');
+    await waitFor(() => expect(badges()).toEqual(['Thiếu hàng']));
+    expect(screen.queryByText('Hàng có đủ số lượng không?')).toBeNull();
+    expect((await offered('Đã kiểm đủ'))!.getAttribute('data-look')).toBe('filled');
+    expect(await offered('Có hàng')).toBeNull();
+    const filter = orderStatusChoices(flowOfLine(LINE), (key) => key, i18next.t, false);
+    expect(filter.map(({ value }) => value)).toContain('short');
+
+    await press('Đã kiểm đủ');
+    await waitFor(() => expect(badges()).toEqual(['Chờ đóng gói']));
+  });
+
+  it('fills the give, and no way past it, where a step follows the one orders are given from', async () => {
+    atWidth('phone');
+    const steps = [...LINE.steps, { key: 'labelled', word: { vi: 'Đã dán', en: 'Labelled' } }];
+    openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves({ ...LINE, steps }) });
+    await screen.findByText(QUESTION);
+
+    await press('Có hàng');
+    await press('Đã kiểm đủ');
+    await press('Đã đóng gói xong');
+    await waitFor(() => expect(badges()).toEqual(['Sẵn sàng giao']));
+    expect((await offered(words.orders.sendAgain))!.getAttribute('data-meaning')).toBe('main');
+    const past = words.orders.nextTo.replace('{{status}}', 'Đã dán');
+    expect((await offered(past))!.getAttribute('data-meaning')).toBe('other');
+  });
+
+  it('says an order delivered in part reads so, with the step of the rest beside it', async () => {
+    atWidth('phone');
+    openApp(`/orders/${unsent.id}`, {
+      language: 'vi',
+      override: (spied, original, device) => {
+        saves(LINE)(spied, original, device);
+        changeOrders(spied, original, (doc) => ({
+          ...doc,
+          record: {
+            ...doc.record,
+            status: 'awaited',
+            delivered: [
+              {
+                id: newFiledId('deliveries', DEMO_TODAY, newId()),
+                number: 'GH-1',
+                day: DEMO_TODAY,
+                lines: doc.record.lines.slice(0, 1),
+              },
+            ],
+          },
+        }));
+      },
+    });
+
+    await waitFor(() => expect(badges()).toEqual(['Giao 1 phần']));
+    expect(screen.getByText(words.orders.restAt.replace('{{step}}', 'Chờ hàng'))).toBeTruthy();
+    expect((await offered('Có hàng'))!.getAttribute('data-look')).toBe('filled');
+  });
+
+  it('names the state’s own word for a rest gone to a confirm the company never named, on a computer too', async () => {
+    atWidth('wide');
+    openApp(`/orders/${unsent.id}`, {
+      language: 'vi',
+      override: (spied, original, device) => {
+        saves({ steps: [], parted: LINE.parted! })(spied, original, device);
+        changeOrders(spied, original, (doc) => ({
+          ...doc,
+          record: {
+            ...doc.record,
+            delivered: [
+              {
+                id: newFiledId('deliveries', DEMO_TODAY, newId()),
+                number: 'GH-1',
+                day: DEMO_TODAY,
+                lines: doc.record.lines.slice(0, 1),
+              },
+            ],
+          },
+        }));
+      },
+    });
+
+    await waitFor(() => expect(badges()).toEqual(['Giao 1 phần']));
+    expect(
+      screen.getByText(words.orders.restAt.replace('{{step}}', words.orders.state.confirmed)),
+    ).toBeTruthy();
+  });
+
+  it('keeps on the order, at the give, where what is left goes', async () => {
+    const drawn = openApp(`/orders/${unsent.id}`, {
+      language: 'vi',
+      override: saves({ steps: LINE.steps, rest: 'awaited' }),
+    });
+    await screen.findByRole('group', { name: words.orders.statusMoves });
+
+    const reply = await byRoot(drawn.device, async () => {
+      const read = await orderAt(drawn.api, unsent.day, unsent.id);
+      return await drawn.api.sendOrder(unsent.id, {
+        id: newFiledId('deliveries', DEMO_TODAY, newId()),
+        version: read.v,
+        driverId: DEMO_DELIVERIES[0].driver.id,
+        day: DEMO_TODAY,
+      });
+    });
+
+    expect(reply.kind === 'done' && reply.doc.record.request?.after).toBe('awaited');
+  });
+
+  it('is refused the give by the server it stands on, from any other step', async () => {
+    const drawn = openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves(LINE) });
+    await waitFor(() => expect(badges()).toEqual(['Chờ kiểm hàng']));
+    const read = await byRoot(drawn.device, () => orderAt(drawn.api, unsent.day, unsent.id));
+
+    const reply = await byRoot(drawn.device, async () => {
+      const send = drawn.api.sendOrder(unsent.id, {
+        id: newFiledId('deliveries', DEMO_TODAY, newId()),
+        version: read.v,
+        driverId: demoId(1),
+        day: DEMO_TODAY,
+      });
+      const counter = drawn.api.sendOrderOutside(unsent.id, {
+        version: read.v,
+        outside: { how: 'counter' },
+      });
+      return await Promise.all([send, counter]);
+    });
+
+    expect(reply.map((one) => one.kind)).toEqual(['conflict', 'conflict']);
+  });
+});
+
+describe('the list’s filter under such a line', () => {
+  const flow = flowOfLine(LINE);
+  const part = {
+    ...unsent,
+    status: 'prepared',
+    delivered: [{ id: 'd', number: 'GH-1', day: DEMO_TODAY, lines: unsent.lines }],
+  };
+  const criteria = (status: string) => ({
+    ...orderCriteriaOf(new URLSearchParams()),
+    status: [status],
+  });
+
+  it('keeps an order delivered in part under that reading alone', () => {
+    expect(shownStatusOf(flow, part)).toBe('parted');
+    expect(keepsOrder(part, criteria('parted'), flow, DEMO_TODAY)).toBe(true);
+    expect(keepsOrder(part, criteria('prepared'), flow, DEMO_TODAY)).toBe(false);
+  });
+
+  it('offers it as a choice, before the ends, for a company that names it alone', () => {
+    const t = i18next.getFixedT('vi');
+    const values = (line: typeof LINE) =>
+      orderStatusChoices(flowOfLine(line), (key) => key, t, false).map(({ value }) => value);
+
+    expect(values(LINE)).toContain('parted');
+    expect(values(LINE).indexOf('parted')).toBe(values(LINE).indexOf('fulfilled') - 1);
+    expect(values({ ...LINE, parted: undefined })).not.toContain('parted');
+  });
+});

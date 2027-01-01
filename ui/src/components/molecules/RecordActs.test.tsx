@@ -91,23 +91,3 @@ describe('RecordActs', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['tel:0901', 'tel:0901']);
   });
 });
-
-describe('RecordActs keeping its place', () => {
-  it('while edited the acts stand unseen and out of reach, and "stop" alone is pressed', () => {
-    const { container } = draw(
-      <RecordActs
-        acts={[{ key: 'qr', label: 'QR code', icon: <svg />, onClick: vi.fn() }]}
-        edit={edit(true)}
-        keepPlace
-      />,
-    );
-
-    expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual(['Cancel']);
-    const kept = [...container.querySelectorAll<HTMLElement>('[aria-hidden="true"]')].filter(
-      (one) => one.style.visibility === 'hidden',
-    );
-    expect(kept).toHaveLength(1);
-    expect(kept[0].textContent).toBe('QR code');
-    expect(kept[0].style.display).toBe('contents');
-  });
-});

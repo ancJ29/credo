@@ -1000,19 +1000,23 @@ describe('Settings, Branding on a phone folds its three sections', () => {
       const frame = screen.getByRole('button', { name: words.frame });
       expect(frame.getAttribute('aria-expanded')).toBe('false');
       // A colour that is none of the palettes is said by its code.
-      expect(frame.textContent).toContain(`Color ${config.colour} · options on: 0`);
+      expect(frame.textContent).toBe(`${words.frame}Color ${config.colour}`);
 
       await userEvent.click(identity);
       expect(await screen.findByLabelText(new RegExp(words.name))).toBeTruthy();
     });
   });
 
-  it('says a palette’s colour by its name in the colour’s grey line', async () => {
+  it('says a palette’s colour by its name in the grey line, then each switch that is on by its name', async () => {
     await onPhone(async () => {
-      draw(<Settings {...props({ config: { ...config, colour: '#3e618c' } })} />);
+      const chosen = { ...config, colour: '#3e618c', whiteHeader: true, menuIcons: true };
+      draw(<Settings {...props({ config: chosen })} />);
 
       const frame = await screen.findByRole('button', { name: words.frame });
-      expect(frame.textContent).toContain(`Color ${words.palettes.steel} · options on: 0`);
+      const said = [`Color ${words.palettes.steel}`, words.whiteHeader, words.menuIcons].join(
+        ' · ',
+      );
+      expect(frame.textContent).toBe(`${words.frame}${said}`);
     });
   });
 

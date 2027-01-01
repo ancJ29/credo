@@ -40,18 +40,29 @@ describe('the order page’s urgent press', () => {
     expect(await press(words.orders.urgentOn)).toBeTruthy();
   });
 
-  it('is in the ⋯ menu on a phone, and a press there marks the order urgent', async () => {
-    atWidth('phone');
-    const drawn = openApp(at(open), { as: LAN, language: 'vi' });
-    await titled(open);
+  it.each(['phone', 'rows'] as const)(
+    'is in the ⋯ menu below a PC (%s), and a press there marks the order urgent',
+    async (width) => {
+      atWidth(width);
+      const drawn = openApp(at(open), { as: LAN, language: 'vi' });
+      await titled(open);
+      expect(screen.queryByRole('button', { name: words.orders.urgentOn })).toBeNull();
 
-    await user.click(await press(words.person.moreActs));
-    const sheet = within(await screen.findByRole('dialog', { name: words.person.moreActs }));
-    await user.click(sheet.getByRole('button', { name: words.orders.urgentOn }));
+      await user.click(await press(words.person.moreActs));
+      // a phone draws the menu as a sheet, a tablet as a menu
+      await user.click(
+        width === 'phone'
+          ? within(await screen.findByRole('dialog', { name: words.person.moreActs })).getByRole(
+              'button',
+              { name: words.orders.urgentOn },
+            )
+          : await screen.findByRole('menuitem', { name: words.orders.urgentOn }),
+      );
 
-    await waitFor(() => expect(drawn.api.markOrderUrgent).toHaveBeenCalledOnce());
-    expect(drawn.api.markOrderUrgent.mock.calls[0]?.[1].urgent).toBe(true);
-  });
+      await waitFor(() => expect(drawn.api.markOrderUrgent).toHaveBeenCalledOnce());
+      expect(drawn.api.markOrderUrgent.mock.calls[0]?.[1].urgent).toBe(true);
+    },
+  );
 
   it('is offered on a draft, and cannot be pressed while the draft’s form holds a change not saved', async () => {
     atWidth('wide');
@@ -65,6 +76,32 @@ describe('the order page’s urgent press', () => {
     );
 
     // it stays in its place, not to be pressed, until what was typed is saved
+    await waitFor(async () =>
+      expect((await press(words.orders.urgentOn)).hasAttribute('disabled')).toBe(true),
+    );
+  });
+
+  it('stays not to be pressed as the row’s one act, for who may edit and not create, while a change is not saved', async () => {
+    atWidth('rows');
+    openApp(at(draft), {
+      language: 'vi',
+      override: (spied) =>
+        spied.me.mockResolvedValue({
+          user: {
+            name: 'Sửa',
+            root: false,
+            permissions: { 'orders.canView': true, 'orders.canEdit': true },
+          },
+        }),
+    });
+    await titled(draft);
+    expect((await press(words.orders.urgentOn)).hasAttribute('disabled')).toBe(false);
+
+    await user.type(
+      (await screen.findAllByRole('textbox', { name: words.orders.quantity }))[0],
+      '7',
+    );
+
     await waitFor(async () =>
       expect((await press(words.orders.urgentOn)).hasAttribute('disabled')).toBe(true),
     );

@@ -112,14 +112,14 @@ describe('the operator’s own passkeys', () => {
     expect(rows()[2]?.[2]).toBe(words.passkey.never);
   });
 
-  it('on a phone the title row holds the title and a “+” that adds a key, in place of a filled button on its own row', async () => {
+  it('on a phone the title row holds the title and its add, with the short word', async () => {
     atWidth('phone');
     const { api } = open();
     expect(
       await screen.findByRole('heading', { level: 2, name: words.passkey.title }),
     ).toBeTruthy();
     const add = screen.getByRole('button', { name: words.passkey.add });
-    expect(add.textContent).toBe('');
+    expect(add.textContent).toBe(words.common.addShort);
 
     await userEvent.click(add);
 

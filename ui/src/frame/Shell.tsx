@@ -9,7 +9,13 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconChevronDown, IconLayoutGridAdd, IconMenu2, IconX } from '@tabler/icons-react';
+import {
+  IconChevronDown,
+  IconLayoutGridAdd,
+  IconMenu2,
+  IconUser,
+  IconX,
+} from '@tabler/icons-react';
 import { createContext, Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
@@ -228,7 +234,7 @@ export function Shell({
     pathname === '/' ||
     pathname === morePath ||
     pages.some(({ path }) => path === pathname);
-  // A phone's header holds the mark alone: a long name would push the brand out.
+  // From 768 the person's letter and name; a phone draws one person icon, a long name would push the brand out.
   const userMark = (
     <>
       {/* The person's one letter on the company's tint, in the colour that reads on it (the stylesheet's). */}
@@ -328,12 +334,12 @@ export function Shell({
               )}
               {phone ? (
                 <UnstyledButton
-                  className={head(classes.user, 'user')}
+                  className={`${head(classes.button, 'button')} ${classes.account}`}
                   aria-label={user}
                   aria-haspopup="dialog"
                   onClick={() => openSheet(true)}
                 >
-                  {userMark}
+                  <IconUser size={icons.button} aria-hidden />
                 </UnstyledButton>
               ) : (
                 <Menu

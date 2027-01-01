@@ -127,7 +127,7 @@ export function PersonProfile({
       <TextInput label={label} readOnly value={unitName(employee[key], units) ?? ''} />
     );
 
-  // What each folded section holds, for its grey line: the number, the note's first line, a count of facts.
+  // What each folded section holds, for its grey line: the number, the note's first line, the names of the filled facts.
   const contactLine = phoneShown(draft.phone || (fields.personalPhone ? draft.personalPhone : ''));
   const [noteFirst = '', ...noteRest] = draft.note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
@@ -256,19 +256,15 @@ export function PersonProfile({
   ) as Partial<Record<PersonalKey, string>>;
   const personal: PersonalTexts = draft.personal;
   const personalPairs = personalLines(personal, fields, { t, language, today });
-  const personalCount = personalPairs.flat().filter(({ value }) => value !== '').length;
+  // The names alone, never a value: an ID card's number is not for whoever stands behind the screen.
+  const personalFilled = personalPairs.flat().filter(({ value }) => value !== '');
   const personalRead = (
     <SectionCard
       fold="personal"
       icon={<IconId size={ICON_SIZES.inline} />}
       title={t('fields.personalCard')}
-      line={
-        personalCount > 0
-          ? t(personalCount === 1 ? 'person.heldCountOne' : 'person.heldCount', {
-              count: personalCount,
-            })
-          : ''
-      }
+      line={personalFilled.map(({ label }) => label).join(', ')}
+      lineTwo
     >
       <Stack gap="md">
         {personalPairs
@@ -281,7 +277,7 @@ export function PersonProfile({
               ))}
             </FieldPair>
           ))}
-        {lean && personalCount === 0 && <NothingYet />}
+        {lean && personalFilled.length === 0 && <NothingYet />}
       </Stack>
     </SectionCard>
   );

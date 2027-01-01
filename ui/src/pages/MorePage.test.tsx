@@ -76,8 +76,10 @@ describe('MorePage', () => {
 
   it('draws no group with no row in it: two lines around nothing', () => {
     atWidth('rows');
-    more({ menuLinks: [], passwordPath: undefined });
+    // two languages: their row is a phone's alone, so a tablet with no link of its own draws no group for it
+    more({ menuLinks: [], passwordPath: undefined, languages: ['vi', 'en'] });
 
+    expect(main().queryByText(words.user.language)).toBeNull();
     const groups = () => [...document.querySelectorAll('main [class*="group"]')];
     expect(groups().length).toBeGreaterThan(0);
     for (const group of groups()) expect(group.childElementCount).toBeGreaterThan(0);

@@ -11,6 +11,7 @@ export function Fold({
   heading,
   line,
   lineEmpty,
+  lineTwo,
   titleProps,
   danger,
   open,
@@ -27,6 +28,8 @@ export function Fold({
   heading?: ReactNode;
   line?: string;
   lineEmpty?: boolean;
+  /** The grey line may take two lines: one that names several things. */
+  lineTwo?: boolean;
   titleProps?: TextProps;
   danger?: boolean;
   open?: boolean;
@@ -97,7 +100,7 @@ export function Fold({
                   id={lineId}
                   {...TYPE.caption}
                   fs={lineEmpty ? 'italic' : undefined}
-                  lineClamp={1}
+                  lineClamp={lineTwo ? 2 : 1}
                 >
                   {line}
                 </Text>

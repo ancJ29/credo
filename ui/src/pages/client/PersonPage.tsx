@@ -17,7 +17,7 @@ import {
   type SignInMethodsReply,
   nameSchema,
 } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Box, Stack, Text } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
@@ -593,20 +593,18 @@ function PersonForm({
       />
     </RecordSections>
   );
+  const title = (
+    <PageHeader
+      title={employee.name}
+      status={employee.archived ? 'inactive' : undefined}
+      subtitle={line}
+      lead={lead}
+    />
+  );
   if (reading)
     return (
       <Stack gap="md">
-        <RecordHead
-          back={{ href: backTo, children: t('staff.title') }}
-          title={
-            <PageHeader
-              title={employee.name}
-              status={employee.archived ? 'inactive' : undefined}
-              subtitle={line}
-              lead={lead}
-            />
-          }
-        >
+        <RecordHead back={{ href: backTo, children: t('staff.title') }} title={title}>
           {edit && (
             <div data-act="press">
               <ActionButton
@@ -659,7 +657,18 @@ function PersonForm({
   return (
     <PageShell
       title={employee.name}
-      actions={<RecordActs acts={signing} edit={edit} keepPlace={editing} />}
+      // From 768 an edited person keeps the read head, so "Hủy" stands where "Sửa" stood.
+      head={
+        phone || !edit ? undefined : (
+          <Box pb="xs">
+            <RecordHead back={{ href: backTo, children: t('staff.title') }} title={title}>
+              <div data-act="press">
+                <RecordActs acts={[]} edit={edit} />
+              </div>
+            </RecordHead>
+          </Box>
+        )
+      }
       back={{ href: backTo, children: t('staff.title') }}
       card={card}
       recordStatus={employee.archived ? 'inactive' : undefined}
