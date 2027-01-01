@@ -81,9 +81,9 @@ async function quick() {
   await first.waitForURL((url) => /^\/orders\/(?!new)[^/]+$/.test(url.pathname), slow);
   const saved = new URL(first.url()).pathname;
 
-  // Back to the list as a person goes, by the order page's own dock: an address typed in would load
+  // Back to the list as a person goes, by the order page's own way back: an address typed in would load
   // the app anew at once, ahead of what it keeps on the device.
-  await first.getByTestId('record-dock').getByRole('link', { name: words.nav.orders }).click();
+  await first.getByTestId('record-top').getByRole('link').click();
   await expect(first.locator(`a[href="${saved}"]`).first()).toBeVisible(slow);
   await first.waitForLoadState('networkidle');
 

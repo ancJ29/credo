@@ -31,7 +31,7 @@ made exact.
    mobile"): every page is designed at 390 first, and 768 and 1280 are laid out from it (a page made only for a computer, the import, is the one exception). The person came for a record, not for
    our frame. On a phone the first record starts within a thumb's reach
    of the app bar (about 210 px under it, decided 2026-12-12). The company's bar stands on the menu's own pages and "Khác" alone: every
-   form and record has the whole screen (2026-12-31). A record's own page has no bottom bar either (a dock floats at its foot, section 4.4).
+   form and record has the whole screen (2026-12-31). A record's own page has no bottom bar either (its way back stays on top and its next act at the foot, section 4.4).
 2. **One look, three layouts.** A phone, a tablet and a computer share the words, the colours and the parts. Each is laid out for
    what people do there; none is a shrunk copy of another. **A content decision made on the phone holds at every width unless the
    human says it is the phone's alone** (2026-12-20). What the phone drops as unneeded is dropped at every width; a wider
@@ -63,7 +63,7 @@ made exact.
     (the longest fold counts; a second fold may be opened, and a tab closes the folds). Anything longer is split into folds of its
     own, tabs, or a step of its own. A list pages (`PAGE_SIZE`, then "Xem thêm") or is cut by its day or range, and a long list
     inside a tab or a fold pages the same and does not count against this rule. **The measure:** a screen is the walk's 390
-    viewport, 800 high, at the text size "Thường" ("Rất lớn" runs about a third longer); a bar or dock fixed at the foot does not
+    viewport, 800 high, at the text size "Thường" ("Rất lớn" runs about a third longer); a bar or foot fixed at the screen's foot does not
     count. It is read in review. A record being edited and a settings page fold too (sections 4.4 and 4.6) (the human, 2026-12-22: "the user mainly use mobile / see what really necessary / don't use long content, but
     collapsible components, tabs, etc").
 
@@ -187,14 +187,14 @@ A phone held sideways is asked to be turned upright, on every page, by one line 
 ### 3.1 The phone first: first view, folds, tabs, sheets
 
 The phone decides what a page holds (rule 2); this is how it is chosen. The decisions it rests on are said where each belongs:
-the folds and the dock in 4.4, the steps of a long add in 4.5, the sheets in 4.9.
+the folds and the foot in 4.4, the steps of a long add in 4.5, the sheets in 4.9.
 
 **How "necessary" is decided** is rule 4's test. The first view of a record is named by role, the same for every kind:
 
 - the picture (a person only), the name and the code;
 - the state, only where it is the exception;
 - the one or two facts that identify the record (a call beside a phone number; an address with its map; an amount to collect);
-- the one next press: the step, filled (a record with no steps, a person, a customer or a product, has the pencil as its main act);
+- the one next press: the step, filled (a record with no steps, a person, a customer or a product, has "Sửa" as its main act). On a phone it is at the foot of the screen, fixed (2027-01-01, the human's "yes" to moving an order's next button there; replaces 2026-12-19's place on top);
 - at most four quick acts (the columns of `QuickActs`); the rest in "⋯".
 
 A company's own fields are not in the first view by default: they sit in their own folded section, and a company's setting may
@@ -221,7 +221,7 @@ A sheet's own length is one screen, and it scrolls inside.
 | Kind of screen                                      | First view, no scroll                                                                                                                                                       | Behind a fold                                                                                                                                        | Tabs                                                                                                                                      | Sheets                                                                 | Parts                                                                                                                                       |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | List                                                | the title with "+", the search and "Lọc", the first record within a thumb's reach, each row's name whole                                                                    | nothing                                                                                                                                              | the status chips, only while nothing else narrows                                                                                         | the filters, a row's "⋯"                                               | `ListTitleRow`, `SearchRow`, `FilterDrawer`, `GroupedList`, `ListRow`, `ActionMenu`, `Pager`                                                |
-| Record page                                         | the card (above), the step press, the quick acts                                                                                                                            | every section, closed, its grey line saying what it holds; the danger zone last                                                                      | only where the record has more than one kind of content: facts first, at most four, short names, "Lịch sử" last, never repeating the head | "⋯" for the rest; an act that asks for something is a window; confirms | `PageShell`, `RecordSections` with `SectionCard`, `PageTabs`, `QuickActs`, `RecordActs`, `DangerZone`, `RecordDock`, `ActionMenu`, `Dialog` |
+| Record page                                         | the card (above), the step press, the quick acts                                                                                                                            | every section, closed, its grey line saying what it holds; the danger zone last                                                                      | only where the record has more than one kind of content: facts first, at most four, short names, "Lịch sử" last, never repeating the head | "⋯" for the rest; an act that asks for something is a window; confirms | `PageShell`, `RecordSections` with `SectionCard`, `PageTabs`, `QuickActs`, `RecordActs`, `DangerZone`, `RecordTop`, `PageFoot`, `ActionMenu`, `Dialog` |
 | Add                                                 | the few asked boxes and the foot, on one screen                                                                                                                             | "Thông tin thêm"; a longer add is steps (a shared part to make first: only the order's form has them today)                                         | none                                                                                                                                      | none                                                                   | `AddRecordDialog`, `Fold`                                                                                                                   |
 | Edit                                                | the record's sections closed, the save bar with its count                                                                                                                   | every section; a refused one opens and stays open (section 4.4)                                                                                      | as the record's                                                                                                                           | none                                                                   | `useRecordEdit`, `SaveBar`                                                                                                                  |
 | Settings landing                                    | menu rows as built                                                                                                                                                          | none                                                                                                                                                 | none                                                                                                                                      | none                                                                   | `MenuRow`, `MenuGroup`                                                                                                                      |
@@ -244,7 +244,7 @@ Each kind is built from the top, at every width, from the parts named. A part is
 `ui/src/components/`, and the pieces that know a record or a server call in `ui/src/parts/`; a part never imports a page.
 
 Every screen starts from `PageShell` (`ui/src/parts/PageShell.tsx`): it draws `PageHeader` (the one heading), wraps what follows in
-the loading and failed states, and on a phone's record page draws the dock. A screen writes no title of its own.
+the loading and failed states, and on a phone's record page draws the top row and, last, the page's foot. A screen writes no title of its own.
 
 ### 4.1 A list
 
@@ -403,11 +403,14 @@ A panel from the list's right edge over the list, so that a person looks at one 
 From the top:
 
 1. **The way back.** From 768 the title row's way back, named by the list it leads to ("‹ Khách hàng"). **A phone's record page
-   has no app bar, no bottom bar and no way back in its title row: a dock floats at its foot** (`RecordDock`, drawn by
-   `ui/src/parts/PageDock.tsx`; 2026-12-18: "no header and footer / add icons on bottom of page: back, home page, list page"): the
-   round way back at one end, one pill of the kind's list and home at the other. A page that failed or is not there keeps the bottom bar
-   as its way out, with no app bar at its address. A record is marked once in `ui/src/nav.ts` (`record: true`). A finished page keeps the named way back alone, never an arrow
-   beside it. A phone's title that does not fit on the way back's line takes its own line under it.
+   has no app bar and no bottom bar: its way back and "⋯" are a row that stays on top** (`RecordTop`, drawn by `PageShell` from
+   the page's `card`; 2027-01-01, in place of the dock of 2026-12-18): "‹" and the list's name, edge to edge, a line under it.
+   It goes where it says: the browser's back where the list is the page before, so the scroll is as it was, else the list's own
+   address with its range or search. It holds no shop's name (2027-01-01). While the record is edited "⋯" gives its place to
+   "Hủy", and "‹" stays only where what was typed is kept (an order's draft). The driver's note, whose own foot holds the way
+   back, has no top row. A page that failed or is not there keeps the bottom bar as its way out, with no app bar at its address.
+   A record is marked once in `ui/src/nav.ts` (`record: true`). A finished page keeps the named way back alone, never an arrow
+   beside it.
 2. **The head** (`PageHeader`, and on a phone the record's card). The picture (a person), the name, the code in the code face
    (`RecordCode`; a record named by its number draws no code line) and the one or two facts that identify it. The first card
    repeats no name, code, department or position (2026-12-20). The head's identifying facts are not said again in the first
@@ -415,12 +418,15 @@ From the top:
    their own line under the code.
 3. **The acts.** From 768 the quick acts with their words beside the title (`RecordActs`), "Sửa" as the main one, the rare ones in
    "⋯". An act marked `tight` is a framed icon named by its tip at a tablet's width and takes its words from 1200 (a person's "Mã QR"
-   and "Đặt mật khẩu", 2026-12-02). On a phone the pencil is the title row's last icon and the quick acts sit under the head, icon over words
+   and "Đặt mật khẩu", 2026-12-02). On a phone "Sửa" is at the foot and the quick acts sit under the head, icon over words
    (`QuickActs`). **The call is not a quick act: it is the phone number's own icon, next to the number**, a phone only, on the number's line while its section is folded too; "Xem bản
    đồ" sits under its address (2026-12-21). An act that asks for something (an order's "Sửa đơn", "Chuyển về
-   nháp") is inside "⋯" at every width; **the change of one value is not there: it is the value's own pencil** (section 4.5); the status step that moves the record on is the main press on
-   top (2026-12-19/20). A person's or a customer's name on a record is bold and links to their page (the order's customer,
-   2026-12-20). A row left with no quick act is not drawn. **A lone menu act is its own press in the row of the record's other presses,
+   nháp") is inside "⋯" at every width; **the change of one value is not there: it is the value's own pencil** (section 4.5); the status step that moves the record on is the main press: from 768 in the head's row, on a phone at the foot (`PageFoot`;
+   2027-01-01, "yes"). The foot holds at most two, the next one at the right and the other at the left in equal halves, one a
+   line with the next on top where a name does not fit its half; over them the step's question, or what the last press was
+   refused with. The other presses are in "⋯", even where one alone. Where nobody may press, there is no foot. A second tap
+   where a press of the foot was, within half a second, takes nothing. A person's or a customer's name on a record is bold and links to their page (the order's customer,
+   2026-12-20). A row left with no quick act is not drawn. **From 768 a lone menu act is its own press in the row of the record's other presses,
    under no line of its own. From 768 to 1200, head acts that do not fit beside the picture stand under the whole head in one
    line; the main one never drops alone** (2026-12-27). **On a phone, at most four quick acts (the columns of `QuickActs`); the rest are in "⋯".**
    **Every record named is a link** (the human, 2026-12-26: "content should be link togethers whenever available"): a customer,
@@ -438,8 +444,8 @@ From the top:
 6. **The danger zone** (`DangerZone`), last: its title is "Khu vực nguy hiểm"; from 768 a card with each act in red with its
    words (today a pink box with icon-only acts, held for the partners; the drift list); on a phone the register's last row in red, folding. A cancel on a phone is that red row at the page's end, asked once in
    a sheet (2026-12-07). A step with boxes to fill is a full-screen dialog from a quick act.
-   **A phone's last red press is never half under the dock:** what stands above it fills at least the first view, so the page opens
-   with nothing covered and the press stands whole above the dock at the end (`data-last-press`, held by `PageShell`, 2026-12-30). The room left
+   **A phone's last red press is never in reach of the foot by mistake:** what stands above it fills at least the first view, so
+   the page opens with none of it in sight, and the press stands whole above the foot at the end (`data-last-press`, held by `PageShell`, 2026-12-30). The room left
    over stands right above the press, never inside the head or between the sections.
 
 **The customer's card** (`CustomerCard` in `ui/src/parts/DeliveryNote.tsx`) is the one look of the customer a record goes to: on
@@ -559,7 +565,7 @@ its choices where the row is narrow; a field a person may not change is drawn gr
 ticks them all, a dot marks a level that differs from the one above it. What a right needs is said once a needed right in its box, by
 the words the box shows.
 
-**Ready when seen at:** 1280 (two columns, danger card last), 768 (one column), 390 (card, folded register, dock, danger row; read, as the page opens one screen, and with one fold or tab open about two: rule 10, by review), in reading and editing, with a record that has no value in a field, a long name, and a person who may only read.
+**Ready when seen at:** 1280 (two columns, danger card last), 768 (one column), 390 (card, folded register, top row, foot, danger row; read, as the page opens one screen, and with one fold or tab open about two: rule 10, by review), in reading and editing, with a record that has no value in a field, a long name, and a person who may only read.
 
 ![A customer on a phone](../../walk/specs/lists.spec.ts-snapshots/lists-10-customer-vi-390-lists-full-linux.png)
 
@@ -678,7 +684,7 @@ the words the box shows.
 - **A dialog's or page form's foot** is "Hủy" then the main act, at the end; on a phone both are full width, the main act first.
   A record's save bar may keep its buttons at the width of their words on a phone (held for the partners). The sort page's
   foot is an exception: it stays at the screen's foot at every width, since a long day's end is out of view, and on a phone
-  "Lưu" and "Hoàn tác" share one row (`PageFoot`, `pinned` and `oneRow`).
+  "Hoàn tác" at the left and "Lưu" at the right share one row (`PageFoot`, `pinned`).
   A window's foot stays in view at every width while its form scrolls.
 - **A form is closed while its photos are being sent** (2026-12-30): from the press until the save ends, where it has photos to
   send, every box, picker, ✕ and paste is off and faded, so nothing typed is dropped; a send that fails opens it with all of it. A save
@@ -1081,8 +1087,8 @@ Each row is credo's way, with the date it was decided where there is one; a row 
 - **An order's and a delivery note's page from 768 keep the legacy's style** (2026-12-28, section 4.4): one row of acts, one
   framed card of small capitals over values, the tabs under it. Not taken: solid badges, a typewriter face for a number,
   "Hành động khả dụng", "Quay lại", a pink ground for an urgent record, a dash for an empty value.
-- **A record's page** on a phone and a tablet agrees with credo in its floating dock, folded sections and no app bar; it puts
-  the status acts as buttons at the page's foot and a camera button beside the dock, and on a computer shows the created and
+- **A record's page** on a phone and a tablet agrees with credo in folded sections, no app bar and the status acts at the page's foot; it puts
+  a floating dock with a camera button beside it, where credo has a top row and a foot, and on a computer shows the created and
   updated times in the head, which credo's does not.
 
 ## 10. Open points
@@ -1099,3 +1105,5 @@ the answer then moves into the section it touches.
 Revised 2026-12-24, the human's words "yes to both, as recommended" to the week's review: a code or number is never broken (R27); a cancel drops what was typed (R16); the user menu's pages need no way back from 768 (R34); the driver's list is the exception to no bordered cards (R30); a tablet's framed rows count as a table (R31); a flag stays on its row in its own group (R32); a chosen chip's dot is ringed (R35); the console's lists are named for side views (R41); one named way back on a finished page (R44); the call stays on the number's line while folded (R36); nothing opens over a window's title (R26); a settings grey line only where there is a value, naming only its section (R40); a settings tick may end its row (R37); no framed panels on the console's forms (R38); "Xong" fixed at a step's foot (R42); a title alone for "coming soon" (R39); the driver's home marks late rows (R33); one line between two things (R25); one alignment at a door (R43); fixed colours are named sets (R10); a text size grows with "Cỡ chữ" (R11).
 
 Revised 2026-12-26, the human's words "plz recheck again the list of fixes today, and update the UI guideline to prevent similar mistake in future sessions": the page is the one a screen is judged by (the head, section 2); the six questions (1.1); a fold gives more than the page says and tabs stand in one row (3.1); the customer's card, an order's page, a note's "Ảnh" and "Lịch sử" and its cancelled box (4.4); a list a company writes (4.6); the driver's tally, a cancelled note, a photo after the report (4.10); a sentence true of its record (6); the reasons as a setting (7); section 8 asks the six questions and a picture. Taken in from the `ui-fix` skill, where alone they stood: the search by syllable, the pull while editing, the filter's none choice and other side, the title under the way back, the head's badges, the rights read first, a button's one line, the key.
+
+Revised 2027-01-01, the human's words "yes" to the partner's ask that an order's next button move to the foot of the phone's page: a record's way back and "⋯" stay on top and its next act stays at the foot, in place of the floating dock (sections 3.1 and 4.4).
