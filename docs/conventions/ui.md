@@ -554,21 +554,21 @@ the words the box shows.
 - **Add** opens over the list: a dialog from 768, a full screen on a phone (`AddRecordDialog` in
   `ui/src/parts/AddRecordDialog.tsx`). It asks first for the few things needed; the rest folds under "Thông tin thêm". Only a
   required field carries a mark (\*). A dialog's kind icon starts its title row (2026-12-03). **A long add is a page in steps on a
-  phone, not a dialog** (the new order, 2026-12-19; two steps and a preview, 2026-12-31). **The dialog stays from 768, and the
+  phone, not a dialog** (the new order, 2026-12-19; two steps, 2026-12-31; no preview, 2027-01-01). **The dialog stays from 768, and the
   order keeps its own page** (decided 2026-12-22; revisit only at the partners' word). A switch for a case that is rare
   ("khách lẻ") keeps the box it would hide off the screen.
 - **A new order on a phone** (2026-12-31) is two steps under a head that stays in view: "‹", "Đơn hàng mới" with "Bước 1/2" under
   it, and "Hủy" in red words at the end, which asks nothing (the list offers "Nhập lại"). The arrow and the words at the end
   stand at the page's own edges; the step is a caption; a copied order's number is never broken. Step 1 is the customer and the days;
   step 2, whose head also says for whom, the day under the name and "Sửa" beside them, leading back, is what the customer sent, the products, the note and
-  the company's own fields. One press is pinned at the foot: "Tiếp: Nhập thông tin", then "Tiếp: Xem trước". **The preview** is a
-  sheet that reads the order whole, drawn by the parts that draw an order, a part with nothing left out: the company's
-  own fields that hold a value stand open under their heading, however many, and only a long message and a long list of
-  lines keep their press for the rest; "Lưu" and "Lưu nháp"
-  stand in it alone, it cannot be closed while it saves, the phone's back closes it, and a refused save closes it so that the
-  message under the head is in view. From 768 the form is one page with no preview. A form with no product, word or photo cannot
-  be sent. Once saved, the order's page takes the form's place in the history: a way back leads where the person came from,
-  never to the form, and a turn of the phone keeps the form, its open preview and the microphone's window.
+  the company's own fields. The note is a line, "Thêm ghi chú", that opens its box with the cursor in it; a note already
+  there (a kept order, a copy) stands open. The foot is pinned: at step 1 "Tiếp: Nhập thông tin", and **step 2's foot is the
+  save** (2027-01-01: the preview that stood between them is gone; "yes, remove it"): where the company confirms at once,
+  "Lưu", saying what the order holds, as the main press and "Lưu nháp" beside it in one row, else "Lưu nháp" alone. While it
+  saves the press is busy; a save refused or failed says so under the head, in view, and everything typed stands. A form with
+  no product, word or photo cannot be sent. Once saved, the order's page takes the form's place in the history: a way back
+  leads where the person came from, never to the form, and a turn of the phone keeps the form and the microphone's window.
+  From 768 the form is one page.
 - **A copy of an order** (2026-12-31) is a new order that opens at step 1, since the days are never copied. It takes the buyer,
   the products at today's prices and the note; with no product, the customer's words, where the company takes orders by message.
   It takes no date, urgent mark, own field, photo or memo; photos left behind are said on that first visit. The copied note
@@ -589,7 +589,7 @@ the words the box shows.
   the press size). A figure typed is the line's as it is typed: no window, no "Thêm". With two products or more, the others
   fold to their figures and "Sửa" as one opens; a card with a wrong figure stays open. "Thêm màu", "Thêm size" add a value the
   product does not list, for this order alone, and its box takes the hand. "Bỏ mẫu này" takes the product off, with "Hoàn tác"
-  while the page stays. A card with no figure is not saved. The foot's "Tiếp" and the preview's "Lưu" say what the order
+  while the page stays. A card with no figure is not saved. The foot's "Lưu" says what the order
   holds, a unit at a time. The correction of a confirmed order and the give open the same table in a window, whose "Hủy" drops
   what was typed there.
 - **A correction that sends the order back** to its first step says so over the save, where the company ticked it.
