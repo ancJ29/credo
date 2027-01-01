@@ -42,6 +42,19 @@ describe('holdSecondTap', () => {
     expect(taken).toHaveBeenCalledTimes(4);
   });
 
+  it('is ended by a pointer’s tap elsewhere, so a press where the first was is taken; a key ends nothing', () => {
+    const { press, line, taken, tap, first } = page();
+    first(press);
+
+    tap(line, 0, 300);
+    tap(press);
+    expect(taken).toHaveBeenCalledTimes(2);
+    tap(line, 1, 300);
+    tap(press);
+
+    expect(taken).toHaveBeenCalledTimes(4);
+  });
+
   it('is not begun by a tap on no press, nor by a press made with no pointer', () => {
     const { press, line, taken, tap, first } = page();
     first(line);

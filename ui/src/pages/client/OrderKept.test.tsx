@@ -443,3 +443,30 @@ describe('an old order shows the codes of today, and the kept ones where todayâ€
     await waitFor(() => expect(sheet.getAllByText(sentBuyer.name).length).toBeGreaterThan(0));
   });
 });
+
+describe('what a press came to stays where it was read when the width changes', () => {
+  it.each([
+    ['wide', false],
+    ['phone', true],
+  ] as const)(
+    'brings the message into view as it appears on a %s width, and never for a width changed after',
+    async (width, reveals) => {
+      // jsdom has no scrolling: what is brought into view is counted
+      const brought = vi.spyOn(Element.prototype, 'scrollIntoView');
+      atWidth(width);
+      openApp(at(draft), { as: LAN, language: 'vi', ownStatuses: 'warehouse' });
+      await user.click(await screen.findByRole('button', { name: words.orders.confirmAlone }));
+      const said = await screen.findByText(
+        new RegExp(words.orders.done.confirmedAlone.split('{{')[0]),
+      );
+      expect(brought.mock.contexts.some((one) => (one as Element).contains(said))).toBe(reveals);
+      brought.mockClear();
+
+      turnTo('wide');
+      turnTo('phone');
+
+      expect(brought).not.toHaveBeenCalled();
+      brought.mockRestore();
+    },
+  );
+});
