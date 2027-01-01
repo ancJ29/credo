@@ -131,7 +131,7 @@ type Stand = { press: string[]; then?: 'given' | 'left' | 'part' | 'delivered' |
 /** A stand for every name a company's line gives an order: confirmed; each step of the line, one beside the path reached
  * from the path before it; given; set off, where the note has such a step; delivered in part, where the company named how
  * that reads; delivered; cancelled. */
-function standsOf(line: Line, orderSteps: string[], setsOff: boolean): Stand[] {
+export function standsOf(line: Line, orderSteps: string[], setsOff: boolean): Stand[] {
   const path: string[] = [];
   const own = line.steps.map(({ key, aside }) => {
     if (aside) return { press: [...path, key] };

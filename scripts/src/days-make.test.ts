@@ -40,7 +40,7 @@ import {
 } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { makeDays, ownSteps } from './days-make';
+import { makeDays, ownSteps, standsOf } from './days-make';
 import { type DemoDays, planDays } from './days-plan';
 import { LOCAL_ROOT_PASSWORD, setUpShops } from './local-companies';
 import { createPhotoStore } from './running/photo-store';
@@ -551,7 +551,7 @@ describe('the days of a shop, made through the product’s own back end', () => 
     60_000,
   );
 
-  it('leaves what it can where a day has fewer orders than names, and sets nobody off where the note has no such step', async () => {
+  it('leaves what it can where a day has fewer orders than names, a given note waiting where it has no step to set off by', async () => {
     await up(false);
     const call = await asRoot();
     const word = (vi: string) => ({ vi, en: vi });
@@ -559,12 +559,13 @@ describe('the days of a shop, made through the product’s own back end', () => 
     const { version } = await call<{ version: string | null }>('GET', ROUTES.flowSetup);
     await call('PUT', ROUTES.flowSetup, { line, version });
 
-    await make({ ...DAYS, back: 1, perDay: [3, 3], ready: undefined });
+    await make({ ...DAYS, back: 2, perDay: [2, 2], ready: undefined });
 
-    const { orders, notes } = await read();
+    const { orders } = await read();
     expect(orders.length).toBeGreaterThan(0);
-    expect(orders.length).toBeLessThanOrEqual(3);
-    expect(notes.every((note) => note.status !== 'left')).toBe(true);
+    expect(orders.length).toBeLessThanOrEqual(4);
+    // a note was given and waits: the order holds it still
+    expect(orders.some((order) => order.state === 'confirmed' && order.request)).toBe(true);
   }, 60_000);
 
   it('goes through a company’s own steps, of the order and of the note', async () => {
@@ -692,6 +693,17 @@ describe('the days of a shop, made through the product’s own back end', () => 
       }),
     ).rejects.toThrow('POST /api/auth/sign-in answered 401');
   }, 60_000);
+});
+
+describe('where orders are left', () => {
+  const line: Line = { steps: [] };
+  const setOff = (setsOff: boolean) =>
+    standsOf(line, [], setsOff).filter((stand) => stand.then === 'left');
+
+  it('holds a note set off only where the note has such a step', () => {
+    expect(setOff(true)).toHaveLength(1);
+    expect(setOff(false)).toEqual([]);
+  });
 });
 
 describe('the steps a record goes through', () => {
