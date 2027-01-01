@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { draw, drawApp } from '../../../tests/render';
 import { Providers } from '../../frame/Providers';
 import { pathBefore, useCameFrom } from '../../cameFrom';
+import { PageFoot } from './PageFoot';
 import { RecordTop } from './RecordTop';
 
 const user = userEvent.setup({ delay: null });
@@ -95,6 +96,26 @@ describe('a record’s top row', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More' }));
+  });
+
+  it('gives the focus to the foot’s act where the row holds no press after the edit', async () => {
+    function Page() {
+      const [editing, setEditing] = useState(true);
+      return (
+        <div>
+          <RecordTop
+            editing={editing}
+            acts={editing ? <button onClick={() => setEditing(false)}>Cancel</button> : undefined}
+          />
+          {!editing && <PageFoot pinned main={<button>Edit</button>} />}
+        </div>
+      );
+    }
+    draw(<Page />);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit' }));
   });
 });
 

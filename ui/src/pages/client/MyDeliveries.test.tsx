@@ -20,17 +20,21 @@ import {
 } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { daysRead, holdRequests, versionAt, wholeLine, windowFor } from '../../../tests/deliveries';
 import { DAYS_A_BATCH } from '../../copies';
 import { changeCodes } from '../../../tests/codes';
 import { openApp, person } from '../../../tests/open';
 import { refusedWith } from '../../../tests/refused';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { dayOf, minuteOf, shownDay } from '../../day';
 
 import { DICTIONARIES } from '../../i18n';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const words = DICTIONARIES.en;
 /** The word the badge draws for a status of a company that sets nothing: the default flow's own. */

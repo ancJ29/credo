@@ -423,9 +423,12 @@ From the top:
    đồ" sits under its address (2026-12-21). An act that asks for something (an order's "Sửa đơn", "Chuyển về
    nháp") is inside "⋯" at every width; **the change of one value is not there: it is the value's own pencil** (section 4.5); the status step that moves the record on is the main press: from 768 in the head's row, on a phone at the foot (`PageFoot`;
    2027-01-01, "yes"). The foot holds at most two, the next one at the right and the other at the left in equal halves, one a
-   line with the next on top where a name does not fit its half; over them the step's question, or what the last press was
-   refused with. The other presses are in "⋯", even where one alone. Where nobody may press, there is no foot. A second tap
-   where a press of the foot was, within half a second, takes nothing. A person's or a customer's name on a record is bold and links to their page (the order's customer,
+   line with the next on top where a name does not fit its half; over them the step's question where each press there
+   answers it, or what the last press was refused with. The other presses are in "⋯", even where one alone. **The office's
+   report of a delivery in the driver's place ("Đã giao") is in "⋯" on a phone, never at the foot** (2027-01-01: it is for
+   good, and at the foot it reads as the next thing to do); a carrier's delivery stays at the foot. Where nobody may press,
+   there is no foot. A second tap where a press of a phone's foot, bar or camera was, within half a second, takes nothing; a
+   press meant again and again (the sort page's "Hoàn tác") is not held. A person's or a customer's name on a record is bold and links to their page (the order's customer,
    2026-12-20). A row left with no quick act is not drawn. **From 768 a lone menu act is its own press in the row of the record's other presses,
    under no line of its own. From 768 to 1200, head acts that do not fit beside the picture stand under the whole head in one
    line; the main one never drops alone** (2026-12-27). **On a phone, at most four quick acts (the columns of `QuickActs`); the rest are in "⋯".**
@@ -689,7 +692,8 @@ the words the box shows.
   record's bar counts its changed boxes, and gives no number where a whole set (a person's rights, a customer's other places)
   changed.
 - **A box that comes back holding a wrong value says so as the form opens.**
-- **A dialog's or page form's foot** is "Hủy" then the main act, at the end; on a phone both are full width, the main act first.
+- **A dialog's or page form's foot** is "Hủy" then the main act, at the end. On a phone a window's are full width, the main
+  act first; a page's foot is `PageFoot`'s two halves, the main act at the right.
   A record's save bar may keep its buttons at the width of their words on a phone (held for the partners). The sort page's
   foot is an exception: it stays at the screen's foot at every width, since a long day's end is out of view, and on a phone
   "Hoàn tác" at the left and "Lưu" at the right share one row (`PageFoot`, `pinned`).
@@ -808,7 +812,7 @@ feature decide one thing:** a list the size of a company's staff, read all day, 
 ### 4.9 Menus, sheets and popovers
 
 - **"⋯"** (`ui/src/components/atoms/ActionMenu.tsx`) holds two or more acts, the dangerous last in red; a popover from 768, a sheet
-  on a phone. One act is its own button.
+  on a phone. From 768 one act is its own button; on a phone's record page "⋯" holds it even where alone (section 4.4).
 - **A drop-down's list** never makes the page wider than the screen.
 - **A list or popover opened inside a window** stands above the window's title and foot. **A picture opened in a window** fills
   the window's width.

@@ -23,14 +23,18 @@ export function RecordTop({
   before?: () => string | undefined;
 }) {
   const inApp = useInRouterContext();
-  // The press that started or stopped the edit is gone with it, so the focus it left goes to the row's act.
+  // The press that started or stopped the edit is gone with it, so the focus it left goes to the row's act; where the
+  // row holds none, to the page's foot's ("Sửa").
   const row = useRef<HTMLDivElement>(null);
   const was = useRef(editing);
   useEffect(() => {
     if (was.current === editing) return;
     was.current = editing;
-    if (document.activeElement === document.body)
-      row.current?.querySelector('button')?.focus({ preventScroll: true });
+    if (document.activeElement !== document.body) return;
+    const act =
+      row.current!.querySelector('button') ??
+      row.current!.parentElement!.querySelector<HTMLElement>('[data-testid="page-foot"] button');
+    act?.focus({ preventScroll: true });
   }, [editing]);
   return (
     <div ref={row} className={classes.top} data-testid="record-top">

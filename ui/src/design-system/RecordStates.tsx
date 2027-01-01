@@ -1,8 +1,9 @@
 import { avatarLetters } from '@credo/shared';
 import { Box, Stack } from '@mantine/core';
 import { IconBuilding, IconKey, IconLockOpen, IconQrcode } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActRow } from '../parts/ActRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import type { QuickAct } from '../components/atoms/QuickActs';
 import { Tag } from '../components/atoms/Tag';
@@ -111,6 +112,9 @@ function MoveRowSample({
     | 'long';
 }) {
   const { t } = useTranslation();
+  const arranged = ['draft', 'coloured', 'long'].includes(state);
+  // the arranged row joins the acts row of a record's head, and stands in one here
+  const Around = arranged ? ActRow : Fragment;
   const moves =
     state === 'none' || state === 'draft'
       ? []
@@ -121,26 +125,36 @@ function MoveRowSample({
           : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
   return (
     <Box w={480} maw="100%">
-      <MoveRow
-        label={t('orders.statusMoves')}
-        moves={moves}
-        main={state === 'coloured' ? COLOURED_MOVES.main : undefined}
-        acts={
-          state === 'draft'
-            ? [{ key: 'give', word: 'Tạo phiếu giao', uiIcon: true, main: true, onPress: NOTHING }]
-            : undefined
-        }
-        arranged={['draft', 'coloured', 'long'].includes(state)}
-        busy={state === 'busy'}
-        disabled={state === 'held' || state === 'draft'}
-        hint={state === 'held' || state === 'draft' ? t('orders.saveFirst') : undefined}
-        onMove={NOTHING}
-        says={
-          state === 'refused' ? (
-            <FormMessage kind="error">{t('orders.statusMoveRefused')}</FormMessage>
-          ) : undefined
-        }
-      />
+      <Around>
+        <MoveRow
+          label={t('orders.statusMoves')}
+          moves={moves}
+          main={state === 'coloured' ? COLOURED_MOVES.main : undefined}
+          acts={
+            state === 'draft'
+              ? [
+                  {
+                    key: 'give',
+                    word: 'Tạo phiếu giao',
+                    uiIcon: true,
+                    main: true,
+                    onPress: NOTHING,
+                  },
+                ]
+              : undefined
+          }
+          arranged={arranged}
+          busy={state === 'busy'}
+          disabled={state === 'held' || state === 'draft'}
+          hint={state === 'held' || state === 'draft' ? t('orders.saveFirst') : undefined}
+          onMove={NOTHING}
+          says={
+            state === 'refused' ? (
+              <FormMessage kind="error">{t('orders.statusMoveRefused')}</FormMessage>
+            ) : undefined
+          }
+        />
+      </Around>
     </Box>
   );
 }

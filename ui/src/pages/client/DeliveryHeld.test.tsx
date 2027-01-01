@@ -2,13 +2,17 @@ import { DAY_CLOSED, PHOTOS_FULL } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY, DEMO_WALK_PROOF, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { changeRequests, deliveryAt } from '../../../tests/deliveries';
 import { openApp } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import type { KeyValue } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const words = DICTIONARIES.en;
 const mine = DEMO_DELIVERIES.filter(

@@ -3,6 +3,7 @@ import { IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES } from '../../design-system/tokens';
+import { holdSecondTap } from '../holdSecondTap';
 import { useSizedIcon } from '../../iconSizes';
 import type { Camera, CameraFeed } from '../../photoTypes';
 import { ActionButton } from '../atoms/ActionButton';
@@ -141,7 +142,12 @@ export function CameraView({
           </button>
         </div>
         {picture !== null && <img className={classes.shot} src={picture} alt={t('camera.photo')} />}
-        <div ref={foot} className={classes.foot}>
+        {/* a phone's camera: its presses give way to the page's, whose main one stands where "Use" stood */}
+        <div
+          ref={foot}
+          className={classes.foot}
+          onClickCapture={(event) => holdSecondTap(event.nativeEvent)}
+        >
           {/* Words only where the screen does not say it itself: the live picture and the taken one are seen, so they are named to a screen reader alone. */}
           {taken === undefined && state !== 'live' ? (
             <Text className={classes.line} size="sm" role="status">

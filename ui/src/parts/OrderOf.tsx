@@ -305,7 +305,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       doc={doc}
       steps={steps}
       choice={choice}
-      inline
       unsaved={typed && drafting}
       filled={!otherMain && !backMain}
       urgent={wide ? urgent.act : undefined}
@@ -589,7 +588,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           goods={goods}
           goodsMain={backMain}
           returnAct={returns.act}
-          unsaved={typed && drafting}
           back={back}
           says={urgent.says}
         >

@@ -2759,6 +2759,11 @@ export const GUIDELINE: {
           line: 'That on a phone it is pinned over the company’s bar, which stays.',
         },
         {
+          prop: 'unheld',
+          is: 'meaning',
+          line: 'That its presses are meant again and again at one place (“Hoàn tác”), so a second tap is not held off.',
+        },
+        {
           prop: 'label',
           is: 'content',
           line: 'The presses’ name as one group for a reader of the screen; none names no group.',
@@ -2769,7 +2774,7 @@ export const GUIDELINE: {
         'Its place: the page’s last block from a tablet’s width; on a phone pinned to the foot of the screen, over the keyboard while one is open, with the page padded by its height.',
         'Its acts: from a tablet’s width one row at the end, the message over it, the quiet act first and the main last, each as wide as its words; on a phone one row in equal halves, the quiet act at the left and the main at the right, one a line with the main on top where a name does not fit its half; one act alone takes the width.',
         'Its use: only on a page that has no bar of its own under it, since a bar and a pinned foot would stack.',
-        'A double tap: where a press of a phone’s foot was, a second tap within half a second takes nothing.',
+        'A double tap: where a press of a phone’s foot, bottom bar or camera was, a second tap within half a second takes nothing; a foot whose press is meant again and again is `unheld`.',
       ],
       states: [
         {
@@ -5769,7 +5774,7 @@ export const GUIDELINE: {
         {
           prop: 'arranged',
           is: 'meaning',
-          line: 'The order page’s row from a tablet’s width: the main step, the plain press, then the outlined ones, in one line; none keeps the row as it was.',
+          line: 'The order page’s row from a tablet’s width: the main step, the plain press, then the outlined ones, joined to the acts row it stands in; none keeps the row as it was.',
         },
         { prop: 'onMove', is: 'content', line: 'What a press does, given the status’s key.' },
         {

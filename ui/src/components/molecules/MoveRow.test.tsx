@@ -283,14 +283,11 @@ describe('MoveRow, the page’s own presses', () => {
     ]);
   });
 
-  it('on a phone marks the row that lets a button wider than the screen break its words, in both rows', () => {
+  it('on a phone marks the plain row, which lets a button wider than the screen break its words', () => {
     atWidth('phone');
     // jsdom draws no stylesheet: the walk and the pins hold the look
-    for (const arranged of [false, true]) {
-      const { unmount } = draw(row({ arranged }));
-      expect(screen.getByRole('group').hasAttribute('data-breaks')).toBe(true);
-      unmount();
-    }
+    draw(row({}));
+    expect(screen.getByRole('group').hasAttribute('data-breaks')).toBe(true);
   });
 
   it('draws nothing where there is no move and no act, takes no press of a move while busy or held, and keeps an open press', async () => {
