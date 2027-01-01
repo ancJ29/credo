@@ -79,6 +79,9 @@ const atWork = (work: number) => {
 export const between = (from: number, to: number, share: number) =>
   atWork(workOf(from) + (workOf(to) - workOf(from)) * share);
 
+/** The instant so many minutes of working time after another. */
+export const worked = (from: number, minutes: number) => atWork(workOf(from) + minutes);
+
 /** Numbers from 0 to 1, the same run of them for the same word. */
 function random(word: string) {
   let state = 2166136261;
@@ -254,7 +257,7 @@ const planned = (lines: ReturnType<typeof linesOf>) =>
   lines.map(({ code, quantity, cells }) => ({ code, quantity, cells }));
 
 /** The parcels a delivery's note says, where the entry says a parcel's pieces. */
-function parcelsOf(days: DemoDays, lines: readonly { quantity: number }[]) {
+export function parcelsOf(days: DemoDays, lines: readonly { quantity: number }[]) {
   if (!days.parcels) return {};
   const { field, pieces } = days.parcels;
   const all = lines.reduce((sum, line) => sum + line.quantity, 0);

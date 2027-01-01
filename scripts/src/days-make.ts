@@ -51,8 +51,10 @@ import {
   between,
   type DemoDays,
   type PlannedOrder,
+  parcelsOf,
   planDays,
   readyOrders,
+  worked,
 } from './days-plan';
 import { type PhotoSink, sendPicture } from './running/photo-store';
 
@@ -120,7 +122,7 @@ export function ownSteps(
 type Act = { at: number; run: () => Promise<unknown> };
 
 const MINUTE = 60_000;
-/** The longest an order left standing takes from its confirm to its last act. */
+/** The longest an order left standing before its note sets off takes from its confirm to its last act. */
 const STANDING = 30 * MINUTE;
 
 /** Where an order is left: the steps of its own pressed after its confirm, and what is done with it then. */
@@ -296,11 +298,24 @@ export async function makeDays({
       )
       .sort((a, b) => b.made - a.made);
     const stood = new Map<PlannedOrder, Stand>();
-    // a note is given for its planned day, which has not passed; a part leaves a line behind
-    const fits = ({ then }: Stand, order: PlannedOrder) =>
-      then === undefined ||
-      then === 'cancelled' ||
-      (order.sentFor >= today && (then !== 'part' || order.lines.length > 1));
+    // an order whose note sets off, or is delivered, goes through its day as one does: some minutes between its acts
+    const pace = (order: PlannedOrder) => 10 + Math.floor(order.helper * 31);
+    const goes = (then: Stand['then']) => then === 'left' || then === 'part' || then === 'delivered';
+    /** So many acts after its confirm, all on that day and none later than now. */
+    const room = (order: PlannedOrder, acts: number) => {
+      const last = worked(order.confirmed, acts * pace(order));
+      return vietnamDay(last) === vietnamDay(order.confirmed) && last <= now;
+    };
+    // a note still waiting is given for its planned day, which has not passed; a part leaves a line behind
+    const fits = ({ press, then }: Stand, order: PlannedOrder) => {
+      if (then === 'given') return order.sentFor >= today;
+      if (!goes(then)) return true;
+      const delivers = then === 'left' ? 0 : 1;
+      return (
+        (then !== 'part' || order.lines.length > 1) &&
+        room(order, press.length + 1 + noteSteps.length + delivers)
+      );
+    };
     // from the last: a note's stands, which fewer orders can take, before the order's own
     const wanted = standsOf(line, orderSteps, noteSteps.length > 0);
     for (const stand of wanted.reverse()) {
@@ -387,7 +402,8 @@ export async function makeDays({
               ? { place: { address: depot.address, mapUrl: depot.mapUrl, ...pointOf(depot) } }
               : {}),
             ...(order.driverNote === undefined ? {} : { driverNote: order.driverNote }),
-            ...(order.noteExtra ? { extra: order.noteExtra } : {}),
+            // a part's parcels are its own lines'
+            ...(order.noteExtra ? { extra: part ? parcelsOf(days, part) : order.noteExtra } : {}),
           });
           const { record, v } = saved.request!;
           note = { id: record.id, v, point: pointOf(record.customer.extra) };
@@ -421,13 +437,17 @@ export async function makeDays({
       const stand = stood.get(order);
       if (stand) {
         const { press, then } = stand;
-        /** So many minutes after the confirm, each act a minute or more after the one it follows. */
-        const after = (minutes: number) => order.confirmed + minutes * MINUTE;
+        /** The instant of the order's so-manieth act after its confirm. */
+        const after = goes(then)
+          ? (nth: number) => worked(order.confirmed, nth * pace(order))
+          : (nth: number) => order.confirmed + nth * MINUTE;
         const pressed = [...acts, ...press.map((status, at) => move(after(at + 1), status))];
         if (then === undefined) return pressed;
         if (then === 'cancelled') return [...pressed, cancel(after(2), config.cancelReasons?.[0])];
         const part = then === 'part' ? order.lines.slice(0, 1) : undefined;
-        pressed.push(give(after(press.length + 1), order.sentFor, part));
+        const given = after(press.length + 1);
+        // one that goes is given for the day it is given on
+        pressed.push(give(given, goes(then) ? vietnamDay(given) : order.sentFor, part));
         if (then === 'given') return pressed;
         pressed.push(
           ...noteSteps.map((status, at) => pressStep(after(press.length + 2 + at), status)),

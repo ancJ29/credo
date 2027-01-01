@@ -36,6 +36,7 @@ import {
   storedOrdersSchema,
   type ListSetupDoc,
   vietnamAt,
+  vietnamDay,
 } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -511,7 +512,7 @@ describe('the days of a shop, made through the product’s own back end', () => 
         photos: sink(),
       });
 
-      const { call, orders, history } = await read();
+      const { call, orders, notes, history } = await read();
       const { data } = await call<{ data: { line: Line } }>('GET', copyRoute('list-fields'));
       const flow = flowOfLine(data.line);
       const { statuses, parted } = flow.kinds['order'];
@@ -521,6 +522,19 @@ describe('the days of a shop, made through the product’s own back end', () => 
       const recent = orders.filter((order) => order.day >= addDays(TODAY, -1));
       const shown = new Set(recent.map((order) => shownStatusOf(flow, order)));
       expect([...names, 'parted'].filter((name) => !shown.has(name))).toEqual([]);
+      // the one in part went through its day as an order does: given that day, some minutes between its acts, none
+      // later than the shop was made, with the parcels of what it carries
+      const part = recent.find((order) => order.delivered)!;
+      const note = notes.find((one) => one.id === part.delivered![0].id)!;
+      const acts = await history(part);
+      const times = [...new Set(acts.slice(1).map((line) => Date.parse(line.at)))];
+      const apart = times.slice(1).map((time, at) => (time - times[at]) / 60_000);
+      expect(Math.min(...apart)).toBeGreaterThanOrEqual(10);
+      expect(Math.max(...apart)).toBeLessThanOrEqual(40);
+      expect(times.at(-1)!).toBeLessThanOrEqual(now);
+      expect(note.day).toBe(vietnamDay(times.at(-1)!));
+      const pieces = part.delivered![0].lines.reduce((all, line) => all + line.quantity, 0);
+      expect(note.extra!['parcels']).toBe(Math.max(1, Math.ceil(pieces / WHOLE.parcels!.pieces)));
       // one beside the path was reached from the step before it, by the press a person makes
       for (const [at, { key, aside }] of data.line.steps.entries()) {
         if (!aside) continue;
