@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ops/night.sh <env> stop|start
-# An environment asleep from 22:00 to 9:00 by one command each way (docs/plans/2026-11-18-ridge-night-stop.md). The box stops itself
-# at 22:00 (night-stop.timer) and AWS starts it at 9:00 (the stack's start schedule); these two do the same at any hour,
+# An environment asleep from 01:00 to 08:00 by one command each way (docs/plans/2026-11-18-ridge-night-stop.md). The box stops itself
+# at 01:00 (night-stop.timer) and AWS starts it at 08:00 (the stack's start schedule); these two do the same at any hour,
 # and the deploy job's first act on the box is `start`, so a push that finds the box asleep wakes it before it releases.
 #   stop:  the proof first, over the tunnel (ops/night-stop.sh, sent from here, so it works before any release ships it):
 #          c-storage's last write against the newest object of the box's copy in the bucket; the box powers off only when the
 #          copy holds the last write, and this run reads the box stopped. A refused proof ends red, the box running.
-#          The last line says what starts the box again: the stack's schedule at 9:00 when its NightStop output reads on, and when it
+#          The last line says what starts the box again: the stack's schedule at 08:00 when its NightStop output reads on, and when it
 #          does not (off, or a stack made before the parameter) that nothing does: only `ops/night.sh <env> start`.
 #   start: a stopped box is started and this run waits for c-storage's /health; a running box gets no start call.
 # Every box of the stack (the home box, then each box added) in turn. On any environment: real_ok. `start` works anywhere. On an
@@ -104,9 +104,9 @@ if [ "$ACTION" = stop ]; then
     expect "box $name's state" stopped "$(box_state "$name")"
   done
   if [ "$(out NightStop)" = on ]; then
-    echo "the way back: ops/night.sh $ENVNAME start, or the stack's schedule at 9:00 (+07), starts it; the app shows its unavailable screen meanwhile"
+    echo "the way back: ops/night.sh $ENVNAME start, or the stack's schedule at 08:00 (+07), starts it; the app shows its unavailable screen meanwhile"
   else
-    echo "the way back: nothing starts it (the stack's night is off, so no schedule at 9:00): ops/night.sh $ENVNAME start; the app shows its unavailable screen meanwhile"
+    echo "the way back: nothing starts it (the stack's night is off, so no schedule at 08:00): ops/night.sh $ENVNAME start; the app shows its unavailable screen meanwhile"
   fi
 else
   step "each stopped box started, and c-storage answering"

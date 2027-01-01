@@ -131,7 +131,7 @@ fi
 
 # The release's marker on the box: /run/credo-release (a tmpfs, gone at boot), written before anything is sent and so before c-storage
 # is restarted, removed by cleanup_extra on every end, green or red. ops/night-stop.sh refuses to stop the box while it is under
-# RELEASE_MIN minutes old, so a push released just before 22:00 is never cut off by the night's stop (a release takes under 10 minutes).
+# RELEASE_MIN minutes old, so a push released just before 01:00 is never cut off by the night's stop (a release takes under 10 minutes).
 box 'sudo touch /run/credo-release' || die "the release's marker /run/credo-release could not be written on the box"
 release_marked=1
 

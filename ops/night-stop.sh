@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ops/night-stop.sh: runs ON the box, as root: proves that the copy in the bucket holds c-storage's last write,
 # and powers the box off only when it does (docs/plans/2026-11-18-ridge-night-stop.md, "The proof, right before the stop").
-# Two ways in: the box's timer (night-stop.timer, 22:00 +07, through night-stop.service, which runs the installed
+# Two ways in: the box's timer (night-stop.timer, 01:00 +07, through night-stop.service, which runs the installed
 # copy), and `ops/night.sh <env> stop`, which sends this file over the tunnel, so it works before any release ships it.
 # The copy is continuous (Litestream, one second), so this makes no copy: it proves the copy current.
 #   1. read c-storage's /api/status, as lib.sh's copy_status does (the internal key goes from its file into curl's
