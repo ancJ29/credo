@@ -236,7 +236,7 @@ export const en = {
       noDepartment: 'No department',
       pressStep: 'Who may press: there is no step {{step}}.',
       pressGiven:
-        'Who may press: {{step}} is where a given order goes. List its departments under request/waiting.',
+        'Who may press: {{step}} is where a given order goes. List its departments under the step {{list}}.',
       pressDepartment: 'Who may press: there is no department “{{name}}” (step {{step}}).',
       peopleNotHeld:
         "The file holds no person's name. A step given to people alone is then the owner's alone.",
