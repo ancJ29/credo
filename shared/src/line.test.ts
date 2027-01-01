@@ -98,6 +98,22 @@ describe('a second step beside the path', () => {
   });
 });
 
+describe('an order whose note waits', () => {
+  const link = (more: object) => ({ id: 'n', day: '2026-12-01', ...more });
+
+  it('reads as given at the step it is given from, where a correction and the presses after it bring it back', () => {
+    // as the give, the correction and each press leave the link: landed, `from` moved with the order
+    const back = order({ status: 'prepared', request: link({ landed: true, from: 'prepared' }) });
+    expect(unpartedStatusOf(flow, back)).toBe('given');
+  });
+
+  it('reads its own step for a company that names no step to give from', () => {
+    const line: Line = { ...LINE, given: { order: look('given') } };
+    const waiting = order({ status: 'b', request: link({ from: 'b' }) });
+    expect(unpartedStatusOf(flowOfLine(line), waiting)).toBe('b');
+  });
+});
+
 describe('what a line may not say', () => {
   it.each([
     [{ giveFrom: 'gone' }, 'give'],
