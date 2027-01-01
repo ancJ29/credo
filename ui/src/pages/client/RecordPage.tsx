@@ -1,5 +1,5 @@
 import { can, CODE_TAKEN } from '@credo/shared';
-import { Stack, Text, Title } from '@mantine/core';
+import { Box, Stack, Text, Title } from '@mantine/core';
 import { IconLink, IconPencil, IconTrash } from '@tabler/icons-react';
 import { PageState } from '../../components/organisms/PageState';
 import { type ReactNode, useState } from 'react';
@@ -200,6 +200,16 @@ function Record<D extends { v: string }, V>({
     />
   );
   const linkIcon = <IconLink size={ICON_SIZES.button} />;
+  const heading = (
+    <div className={headClasses.heading}>
+      <Title order={2} className={headClasses.number}>
+        {head.name}
+      </Title>
+      <Text span {...TYPE.caption} style={TOKENS.codeFace}>
+        {head.code}
+      </Text>
+    </div>
+  );
   // Read from 768: the head, its one row of acts and the card, with no form.
   if (!onPhone && !editing) {
     return (
@@ -207,16 +217,7 @@ function Record<D extends { v: string }, V>({
         <Stack gap="md">
           <RecordHead
             back={back}
-            title={
-              <div className={headClasses.heading}>
-                <Title order={2} className={headClasses.number}>
-                  {head.name}
-                </Title>
-                <Text span {...TYPE.caption} style={TOKENS.codeFace}>
-                  {head.code}
-                </Text>
-              </div>
-            }
+            title={heading}
           >
             {edit && (
               <div data-act="press">
@@ -281,7 +282,18 @@ function Record<D extends { v: string }, V>({
             {head.code}
           </Text>
         }
-        actions={edit ? <RecordActs acts={[]} edit={edit} /> : undefined}
+        // From 768 an edited record keeps the read head, so "Hủy" stands where "Sửa" stood.
+        head={
+          onPhone || !edit ? undefined : (
+            <Box pb="xs">
+              <RecordHead back={back} title={heading}>
+                <div data-act="press">
+                  <RecordActs acts={[]} edit={edit} />
+                </div>
+              </RecordHead>
+            </Box>
+          )
+        }
         back={back}
         card={card}
         status="ready"

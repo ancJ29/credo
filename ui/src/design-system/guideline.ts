@@ -5711,11 +5711,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The record’s edit: whether it is on, the words that start and stop it and what each press does; none draws none.',
         },
-        {
-          prop: 'keepPlace',
-          is: 'meaning',
-          line: 'That the record is being edited: the acts keep their place unseen and unpressable, so “stop” stands where the edit stood.',
-        },
       ],
       decides: [
         { what: 'The gap between the acts.', from: [{ table: 'SPACING', key: 'xs' }] },
@@ -5733,7 +5728,7 @@ export const GUIDELINE: {
         },
         {
           name: 'Editing',
-          line: 'The quiet “stop” where the edit stood, the others’ places kept unseen.',
+          line: 'The quiet “stop” alone, where the read head’s edit stood.',
         },
         { name: 'A locked person', line: 'The unlock, a framed button, and no edit.' },
       ],
