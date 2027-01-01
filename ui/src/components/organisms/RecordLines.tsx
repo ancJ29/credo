@@ -7,7 +7,7 @@ import { ActionButton } from '../atoms/ActionButton';
 import { LineRows } from '../atoms/LineRows';
 import { PersonName } from '../atoms/PersonName';
 import { PickLines } from '../atoms/PickLines';
-import { PicksTable } from '../atoms/PicksTable';
+import { PicksTable } from '../molecules/PicksTable';
 import { DataTable } from '../molecules/DataTable';
 
 /** See its gallery entry. */
@@ -172,9 +172,14 @@ export function RecordLines({
           line: each,
           figure: prices ? sum : undefined,
           note,
-          picks,
+          picks:
+            picks &&
+            ('columns' in picks ? (
+              <PicksTable table={picks} />
+            ) : (
+              <PickLines texts={picks} act={beside(open)} />
+            )),
           after,
-          open: beside(open),
           end: (last || act) && (
             <>
               {last && <Act act={last} />}

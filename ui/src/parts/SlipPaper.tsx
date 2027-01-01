@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { priceOf } from '../number';
 import type { SlipShop } from '../page';
 import type { Slip } from '../slip';
-import { PicksTable } from '../components/atoms/PicksTable';
+import { PicksTable } from '../components/molecules/PicksTable';
 import classes from './SlipPaper.module.css';
 
 /** The empty ruled rows the paper of a note with no lines leaves to be written by hand: under the customer's words, and
@@ -100,28 +100,28 @@ export function SlipPaper({
               {slip.lines.map((line, at) => (
                 <Fragment key={at}>
                   <tr className={line.picks && classes.picked}>
-                  <td className={classes.at}>{at + 1}</td>
-                  <td>
-                    <div>{slip.priced ? line.name : `${line.code} · ${line.name}`}</div>
-                    {slip.priced && <div>{line.code}</div>}
-                  </td>
-                  <td className={`${classes.figure} ${classes.quantity}`}>{line.quantity}</td>
-                  {slip.priced && (
-                    <>
-                      <td className={classes.figure}>{figure(line.price)}</td>
-                      <td className={classes.figure}>{figure(line.amount)}</td>
-                    </>
-                  )}
-                </tr>
-                {line.picks && (
-                  // the line's sizes and colours, never parted from its row by a page's end
-                  <tr className={classes.picks}>
-                    <td />
-                    <td colSpan={slip.priced ? 4 : 2}>
-                      <PicksTable table={line.picks} language={shop.language} paper />
+                    <td className={classes.at}>{at + 1}</td>
+                    <td>
+                      <div>{slip.priced ? line.name : `${line.code} · ${line.name}`}</div>
+                      {slip.priced && <div>{line.code}</div>}
                     </td>
+                    <td className={`${classes.figure} ${classes.quantity}`}>{line.quantity}</td>
+                    {slip.priced && (
+                      <>
+                        <td className={classes.figure}>{figure(line.price)}</td>
+                        <td className={classes.figure}>{figure(line.amount)}</td>
+                      </>
+                    )}
                   </tr>
-                )}
+                  {line.picks && (
+                    // the line's sizes and colours, never parted from its row by a page's end
+                    <tr className={classes.picks}>
+                      <td />
+                      <td colSpan={slip.priced ? 4 : 2}>
+                        <PicksTable table={line.picks} language={shop.language} paper />
+                      </td>
+                    </tr>
+                  )}
                 </Fragment>
               ))}
             </tbody>

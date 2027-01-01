@@ -1,9 +1,8 @@
-import type { Language, PicksTable as Table } from '@credo/shared';
+import { figureIn, type Language, type PicksTable as Table } from '@credo/shared';
 import { useElementSize } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { PRESS, PRESS_PX } from '../../design-system/tokens';
-import { numberOf } from '../../number';
-import { PickLines } from './PickLines';
+import { PickLines } from '../atoms/PickLines';
 import classes from './PicksTable.module.css';
 
 /** The table's widths in px at a press of `PRESS_PX`: the row's name, a column at the least, a row's total, the gap
@@ -37,8 +36,8 @@ export function PicksTable({
   // the press as this device draws it, so that the columns are counted at its text size
   const { ref: pressRef, width: pressWidth } = useElementSize();
   const { columns, rows, totalled } = table;
-  const figure = (quantity: number | undefined) =>
-    quantity === undefined ? '' : numberOf(quantity, said);
+  const format = figureIn(said);
+  const figure = (quantity: number | undefined) => (quantity === undefined ? '' : format(quantity));
   const need = () => {
     const widths = columns.map((column, at) => {
       const letters = Math.max(column.length, ...rows.map((row) => figure(row.figures[at]).length));

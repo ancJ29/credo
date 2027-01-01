@@ -141,6 +141,12 @@ export function picksOf(
   };
 }
 
+/** How a line's figures read in a language. */
+export function figureIn(language: Language) {
+  const format = new Intl.NumberFormat(language);
+  return (quantity: number) => format.format(quantity);
+}
+
 /** The head of a block whose cells name no value of the block's field. */
 const NO_VALUE = '–';
 
@@ -155,13 +161,13 @@ export function picksShown(
   language: Language,
   line: readonly PickCell[] = picks.cells,
 ): string[] {
-  const figure = new Intl.NumberFormat(language);
+  const figure = figureIn(language);
   const [box, block] = picks.fields;
   const name = (field: Picks['fields'][number], value: string) =>
     field.names?.[value]?.[language] ?? value;
   const item = (field: Picks['fields'][number], cell: PickCell) => {
     const value = cell.of[field.key];
-    const quantity = figure.format(cell.quantity);
+    const quantity = figure(cell.quantity);
     return value === undefined ? quantity : `${name(field, value)}\u00a0${quantity}`;
   };
   const text = (head: string, items: string[]) => `${head}: ${items.join(', ')}`;

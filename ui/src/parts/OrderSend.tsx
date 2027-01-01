@@ -747,16 +747,15 @@ export function SendForm({
                     </>
                   )}
                 </Group>
-                {line.picked &&
-                  line.picked.cells.length > 0 && (
-                    <PickLines
-                      texts={picksShown(
-                        { ...line.picked.of, cells: line.picked.cells },
-                        language as Language,
-                        line.picked.of.cells,
-                      )}
-                    />
-                  )}
+                {line.picked && line.picked.cells.length > 0 && (
+                  <PickLines
+                    texts={picksShown(
+                      { ...line.picked.of, cells: line.picked.cells },
+                      language as Language,
+                      line.picked.of.cells,
+                    )}
+                  />
+                )}
                 {line.short?.map(({ of, left }) => (
                   <Input.Error key={JSON.stringify(of)}>
                     {t('orders.giveShort', {

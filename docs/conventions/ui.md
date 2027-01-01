@@ -475,7 +475,7 @@ note's own boxes alone. **A cancelled note** has one box under its head: "Lý do
 read from the order's history (question 2 of 1.1); with neither a reason nor a name to say, no box. A cancelled note
 collects nothing, so no money to collect is drawn on it anywhere. The driver's own page is section 4.10's.
 
-**A picked line is read as the table it was typed in** (`PicksTable` in `ui/src/components/atoms/PicksTable.tsx`): on an
+**A picked line is read as the table it was typed in** (`PicksTable` in `ui/src/components/molecules/PicksTable.tsx`): on an
 order, its quick view, both notes, the customer's own link and the paper, under the line's row and across its width. The
 first field's values run across in the product's own order, the last field's down, with only what the line holds: nothing
 where there is none, never 0, and a total a row where there are two columns or more. Where its place is too narrow for

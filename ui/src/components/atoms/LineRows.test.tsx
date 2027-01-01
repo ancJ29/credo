@@ -32,11 +32,11 @@ describe('LineRows with a link for a name', () => {
 });
 
 describe('LineRows with picks', () => {
-  it('draws a text a line under the row, and a row without them as it did', () => {
+  it('draws what it is given under the row, and a row without it as it did', () => {
     draw(
       <LineRows
         rows={[
-          { key: 'a', name: 'Shirt', figure: '30', picks: ['Black: M 10', 'White: L 20'] },
+          { key: 'a', name: 'Shirt', figure: '30', picks: <span>Black: M 10</span> },
           { key: 'b', name: 'Tea', figure: '2' },
         ]}
       />,
@@ -44,7 +44,7 @@ describe('LineRows with picks', () => {
     const rowOf = (name: string) =>
       screen.getByText(name).closest('p')!.parentElement!.parentElement!;
     expect(rowOf('Shirt').dataset.picks).toBe('true');
-    expect(rowOf('Shirt').lastElementChild!.textContent).toBe('Black: M 10White: L 20');
+    expect(rowOf('Shirt').lastElementChild!.textContent).toBe('Black: M 10');
     expect(rowOf('Tea').dataset.picks).toBeUndefined();
     expect(rowOf('Tea').childElementCount).toBe(2);
   });
@@ -56,9 +56,11 @@ describe('LineRows with none of what it may also hold', () => {
       { key: 'a', name: 'Rice', line: 'SP001', figure: '12 kg' },
       { key: 'b', name: 'Tea' },
     ];
-    const { container } = draw(<LineRows rows={rows} />);
-    const list = container.querySelector('.mantine-Stack-root')!;
-    const [rice, tea] = [...list.children];
+    draw(<LineRows rows={rows} />);
+    const rowOf = (name: string) =>
+      screen.getByText(name).closest('p')!.parentElement!.parentElement!;
+    const [rice, tea] = [rowOf('Rice'), rowOf('Tea')];
+    const list = rice.parentElement!;
     const shape = (node: Element): string =>
       `${node.tagName}${node.childElementCount ? `(${[...node.children].map(shape).join(',')})` : ''}`;
     expect(shape(rice)).toBe('DIV(DIV(P,P),P)');
@@ -94,23 +96,12 @@ describe('LineRows with notes, acts, more rows and a total', () => {
     expect(text.indexOf('Total')).toBeGreaterThan(text.indexOf('Show more'));
   });
 
-  it('puts the note under its picks at the end, and draws a table of picks with its heads', () => {
+  it('puts the line after its picks under them, across the row', () => {
     draw(
       <LineRows
-        rows={[
-          {
-            key: 'a',
-            name: 'Shirt',
-            picks: {
-              columns: ['M'],
-              rows: [{ name: 'Black', figures: [3], total: 3 }],
-              totalled: false,
-            },
-            after: 'Delivered 1/3',
-          },
-        ]}
+        rows={[{ key: 'a', name: 'Shirt', picks: <span>Black 3</span>, after: 'Delivered 1/3' }]}
       />,
     );
-    expect(screen.getByRole('table').parentElement!.nextElementSibling!.textContent).toBe('Delivered 1/3');
+    expect(screen.getByText('Black 3').nextElementSibling!.textContent).toBe('Delivered 1/3');
   });
 });

@@ -8,7 +8,7 @@ import { CustomerBox } from '../components/atoms/CustomerBox';
 import { HeldPhotos } from '../components/atoms/HeldPhotos';
 import { LineRows } from '../components/atoms/LineRows';
 import { PickLines } from '../components/atoms/PickLines';
-import { PicksTable } from '../components/atoms/PicksTable';
+import { PicksTable } from '../components/molecules/PicksTable';
 import { ToneBox } from '../components/atoms/ToneBox';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { numberOf, useMoney } from '../number';
@@ -153,7 +153,17 @@ function usePicked(sizes: string[], totalled = sizes.length > 1) {
 function Picked() {
   const table = usePicked(['M', 'L', 'XL']);
   return (
-    <LineRows rows={[{ key: 'a', name: 'AT-01', line: '100', figure: '100', picks: table }]} />
+    <LineRows
+      rows={[
+        {
+          key: 'a',
+          name: 'AT-01',
+          line: '100',
+          figure: '100',
+          picks: <PicksTable table={table} />,
+        },
+      ]}
+    />
   );
 }
 
@@ -177,7 +187,10 @@ function Texts({ totals }: { totals: boolean }) {
 
 /** A picked line read as a table. */
 export const PicksTableStates: { name: string; node: ReactNode }[] = [
-  { name: 'Sizes across, colours down, with totals', node: <Tabled sizes={['M', 'L', 'XL', '2XL']} /> },
+  {
+    name: 'Sizes across, colours down, with totals',
+    node: <Tabled sizes={['M', 'L', 'XL', '2XL']} />,
+  },
   { name: 'One size, so no total', node: <Tabled sizes={['FreeSize']} /> },
   {
     name: 'Too narrow for its columns: a text a colour',

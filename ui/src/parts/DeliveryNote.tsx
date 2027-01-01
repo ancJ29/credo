@@ -31,6 +31,7 @@ import { Tag } from '../components/atoms/Tag';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { CustomerBox } from '../components/atoms/CustomerBox';
 import { LineRows, type LineRow } from '../components/atoms/LineRows';
+import { PicksTable } from '../components/molecules/PicksTable';
 import { TitleRow } from '../components/molecules/TitleRow';
 import { ToneBox } from '../components/atoms/ToneBox';
 import { flowIconNode, ICON_SIZES, TYPE } from '../design-system/tokens';
@@ -475,7 +476,9 @@ export function NoteLines({
           })
         : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
     figure: prices && line.amount !== undefined ? money(line.amount) : undefined,
-    picks: line.picks && picksTable(line.picks, i18n.language as Language, fields),
+    picks: line.picks && (
+      <PicksTable table={picksTable(line.picks, i18n.language as Language, fields)} />
+    ),
   }));
   const drawn = rows.slice(0, first.shown);
   return (

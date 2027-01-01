@@ -65,6 +65,7 @@ import { NoteOwn } from '../../parts/NoteOwn';
 import { NoteMark } from '../../components/atoms/NoteMark';
 import { useOpenedNote } from '../../useChanged';
 import { LineRows } from '../../components/atoms/LineRows';
+import { PicksTable } from '../../components/molecules/PicksTable';
 import { CameraView } from '../../components/organisms/CameraView';
 import { BottomBar } from '../../components/organisms/BottomBar';
 import { useCodesNow } from '../../codeNow';
@@ -552,7 +553,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                       name: line.name,
                       line: codes('products', { id: line.productId, code: line.code }),
                       figure: `${numberOf(line.quantity, language)} ${line.unit}`,
-                      picks: line.picks && picksTable(line.picks, language, productFields),
+                      picks: line.picks && (
+                        <PicksTable table={picksTable(line.picks, language, productFields)} />
+                      ),
                     }))}
                   />
                 </OrderMessage>

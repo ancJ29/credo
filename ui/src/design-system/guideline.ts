@@ -5178,21 +5178,25 @@ export const GUIDELINE: {
         { name: 'Each with its total at its end', line: 'The same, the total in bold at the end.' },
       ],
       serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/atoms/PicksTable.test.tsx' },
+      heldBy: { check: 'ui/src/components/molecules/PicksTable.test.tsx' },
       followed: 'yes',
       used: true,
     },
     {
       part: 'PicksTable',
       takes: [
-        { prop: 'table', is: 'content', line: 'The columns, the rows with their figures and totals.' },
+        {
+          prop: 'table',
+          is: 'content',
+          line: 'The columns, the rows with their figures and totals.',
+        },
         { prop: 'language', is: 'content', line: 'The paper’s language.' },
         { prop: 'paper', is: 'meaning', line: 'That it is drawn for the paper slip.' },
       ],
-      decides: [
-        { what: 'The total’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] },
+      decides: [{ what: 'The total’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] }],
+      fixes: [
+        'A table of five columns fits a phone’s page; wider than its place, it reads as text.',
       ],
-      fixes: ['A table of five columns fits a phone’s page; wider than its place, it reads as text.'],
       states: [
         {
           name: 'Sizes across, colours down, with totals',
@@ -5205,7 +5209,7 @@ export const GUIDELINE: {
         },
       ],
       serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/atoms/PicksTable.test.tsx' },
+      heldBy: { check: 'ui/src/components/molecules/PicksTable.test.tsx' },
       followed: 'yes',
       used: true,
     },

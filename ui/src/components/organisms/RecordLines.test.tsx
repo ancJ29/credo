@@ -39,7 +39,10 @@ const total = { label: 'Total', amount: '675,000 VND' };
 
 /** The phone's rows, the total's the last. */
 const rowsShown = () =>
-  [...document.querySelector('.mantine-Stack-root')!.children] as HTMLElement[];
+  [
+    ...screen.getByText(lines[0].name).closest('p')!.parentElement!.parentElement!.parentElement!
+      .children,
+  ] as HTMLElement[];
 
 const user = userEvent.setup({ delay: null });
 const NOTE = 'Price updated to 410,000.';

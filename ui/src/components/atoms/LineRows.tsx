@@ -1,10 +1,7 @@
-import type { PicksTable as Table } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { TYPE } from '../../design-system/tokens';
 import classes from './LineRows.module.css';
-import { PickLines } from './PickLines';
-import { PicksTable } from './PicksTable';
 
 /** One row: its name, the grey line under it and the figure at its end, each of the last two where there is one. */
 export type LineRow = {
@@ -13,14 +10,12 @@ export type LineRow = {
   name: ReactNode;
   line?: string | undefined;
   figure?: string | undefined;
-  /** How the figure is made up: a table (`picksTable`), or one text a line (`picksShown`), under the row's texts. */
-  picks?: readonly string[] | Table | undefined;
+  /** How the figure is made up, drawn under the row's texts across its width (`PicksTable`, `PickLines`). */
+  picks?: ReactNode;
   /** A line in the warning tone under the grey line. */
   note?: string | undefined;
   /** A line in the warning tone under the picks. */
   after?: string | undefined;
-  /** What stands beside the last of the picks' texts. */
-  open?: ReactNode;
   /** The row's acts, under its figure at its end. */
   end?: ReactNode;
 };
@@ -42,7 +37,7 @@ export function LineRows({
   return (
     // `underLine`: the rows stand under a line already (a tab's), so the first draws none of its own.
     <Stack gap={0} data-under={underLine || undefined}>
-      {rows.map(({ key, name, line, figure, picks, note, after, open, end }) => {
+      {rows.map(({ key, name, line, figure, picks, note, after, end }) => {
         const sum = figure !== undefined && (
           <Text {...TYPE.bodyStrong} className={classes.figure}>
             {figure}
@@ -68,11 +63,7 @@ export function LineRows({
             {picks && (
               // the row's whole width, under the name and the figure
               <div className={classes.picks}>
-                {'columns' in picks ? (
-                  <PicksTable table={picks} />
-                ) : (
-                  <PickLines texts={picks} act={open} />
-                )}
+                {picks}
                 {later}
               </div>
             )}

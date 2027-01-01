@@ -2761,6 +2761,19 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Molecules',
+    name: 'PicksTable',
+    kind: 'Lists',
+    description:
+      'A picked line’s figures to count by: a real table, the first field’s values across and the last field’s down, nothing where there is none, a total a row where there are two columns or more. Where its place is too narrow for its columns it reads as text, a colour a line with its total at the end. With `paper` it is drawn for the paper slip, in millimetres, black on white.',
+    props:
+      'table: Table · /** The language its figures and its total’s head are said in; left out, the reader’s. */ · language?: Language | undefined · /** Drawn for the paper slip, which is never measured. */ · paper?: boolean | undefined',
+    useWhen: ['An order’s or a note’s picked line is read: the order, the note, the paper.'],
+    dontUseWhen: ['The figures are typed: that is PickTable’s.'],
+    instead: 'PickTable',
+    states: PicksTableStates,
+  },
+  {
+    group: 'Molecules',
     name: 'ColumnMenu',
     kind: 'Lists',
     description:
@@ -2996,7 +3009,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A list of rows each ruled above: a name in bold over its grey line, a figure at its end (a quantity, an amount). A long name wraps; a total is a last row with a name and a figure. A row’s name may be its record’s quiet link. A picked line’s sizes and colours take the row’s whole width under it, a table or a text a line; a line in the warning tone, acts under the figure, and the press for more rows over a total stand where given. It takes its words as props.',
     props:
-      'rows: LineRow[] · underLine?: boolean · /** The press that draws the next rows, under them and over the total. */ · more?: ReactNode · /** The sum under the rows, where `more` stands between them; else it is the last row. */ · total?: Pick<LineRow, \'name\' | \'figure\'> | undefined',
+      "rows: LineRow[] · underLine?: boolean · /** The press that draws the next rows, under them and over the total. */ · more?: ReactNode · /** The sum under the rows, where `more` stands between them; else it is the last row. */ · total?: Pick<LineRow, 'name' | 'figure'> | undefined",
     useWhen: [
       'The goods of a delivery or the lines of a note are read, one row each, at every width.',
     ],
@@ -3015,23 +3028,12 @@ export const ENTRIES: Entry[] = [
       'A picked line’s sizes and colours as text, a colour a line (“Đen: M 10, L 20”): what wraps hangs, so three colours read as three. With `totals` each line says its total at its end; `act` stands beside the last line. It takes its words as props.',
     props:
       'texts: readonly string[] · /** Each text’s own total, said at its end. */ · totals?: readonly string[] | undefined · /** What stands beside the last text (“Chọn”). */ · act?: ReactNode · /** The words take the size of where they stand (a table’s cell). */ · inherit?: boolean | undefined',
-    useWhen: ['A line’s choice is said in a sentence’s place: a correction’s row, a give, a folded card.'],
+    useWhen: [
+      'A line’s choice is said in a sentence’s place: a correction’s row, a give, a folded card.',
+    ],
     dontUseWhen: ['A line’s figures are read and counted by: that is PicksTable’s.'],
     instead: 'PicksTable',
     states: PickLinesStates,
-  },
-  {
-    group: 'Atoms',
-    name: 'PicksTable',
-    kind: 'Lists',
-    description:
-      'A picked line’s figures to count by: a real table, the first field’s values across and the last field’s down, nothing where there is none, a total a row where there are two columns or more. Where its place is too narrow for its columns it reads as text, a colour a line with its total at the end. With `paper` it is drawn for the paper slip, in millimetres, black on white.',
-    props:
-      'table: Table · /** The language its figures and its total’s head are said in; left out, the reader’s. */ · language?: Language | undefined · /** Drawn for the paper slip, which is never measured. */ · paper?: boolean | undefined',
-    useWhen: ['An order’s or a note’s picked line is read: the order, the note, the paper.'],
-    dontUseWhen: ['The figures are typed: that is PickTable’s.'],
-    instead: 'PickTable',
-    states: PicksTableStates,
   },
   {
     group: 'Atoms',

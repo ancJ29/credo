@@ -1,4 +1,11 @@
-import { can, type CustomField, type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
+import {
+  can,
+  type CustomField,
+  type Language,
+  type OrderDoc,
+  type Product,
+  orderDayOf,
+} from '@credo/shared';
 import { MessagePhotos } from './MessagePhotos';
 import { useFirstRows } from '../useFirstRows';
 import { dayAwaited, awaitedDay } from './dayAwaited';
@@ -280,7 +287,14 @@ export function OrderView({
             productTo={productTo}
           />
         ) : (
-          <GoodsRow fields={goodsFields} doc={doc} products={null} codes={codes} prices={prices} productTo={productTo} />
+          <GoodsRow
+            fields={goodsFields}
+            doc={doc}
+            products={null}
+            codes={codes}
+            prices={prices}
+            productTo={productTo}
+          />
         )
       ) : (
         <LinesTable
