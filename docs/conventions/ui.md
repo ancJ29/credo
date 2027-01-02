@@ -382,8 +382,8 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
 A panel from the list's right edge over the list, so that a person looks at one record after another and keeps their place
 (decided 2026-12-13: "for all list page, drawer first, then go to detail after that"). The panel is `ui/src/components/organisms/Sheet.tsx`.
 
-- **Own fields.** An order's and a note's quick view hold the company's own values that are set, under "Thông tin tùy
-  chỉnh" (4.4).
+- **Own fields.** An order's and a note's quick view hold the company's own values that are set, under "Thông tin
+  thêm" (4.4).
 - **Where.** A computer, and from 768 in staff, customers, products and delivery notes. **A phone has none: the row opens the
   page. The orders list opens the page below the computer's width, tablet included** (the human, 2026-12-20, `pc-orders-list`). The tablet's quick view stays as built (decided 2026-12-22).
 - **Which part.** `ui/src/parts/QuickView.tsx` is the staff's; customers and products draw `KindSheet`, orders `OrderSheet`, delivery
@@ -484,7 +484,7 @@ delivery pages too"). **The memo is the delivery's own, never the order's note:*
 add, for whoever may send an order while the note waits, and nothing is drawn for anybody else where there is none; the order's
 note is read on the order, one press away by "Từ đơn". The office's quick view says both; the driver's page and quick view say
 the memo alone. The
-order's fields ticked "Trên phiếu" are read on the note and changed on the order, so a note's "Sửa thông tin tùy chỉnh" opens the
+order's fields ticked "Trên phiếu" are read on the note and changed on the order, so a note's "Sửa thông tin thêm" opens the
 note's own boxes alone. **A cancelled note** has one box under its head: "Lý do: …", or "Không ghi lý do", and under it who cancelled and when,
 read from the order's history (question 2 of 1.1); with neither a reason nor a name to say, no box. A cancelled note
 collects nothing, so no money to collect is drawn on it anywhere. The driver's own page is section 4.10's.
@@ -532,11 +532,11 @@ page but the quick view shows them, and never the driver, the customer or the pa
 
 **A company's own fields of an order and of a delivery note** (`RecordOwn` in `ui/src/parts/RecordOwn.tsx`; the human,
 2026-12-26: "allow user to add more custom field to sales orders and delivery notes"). Read, only the fields that hold a
-value are drawn, name over value, two a row from 768; on an order's page they are a section "Thông tin tùy chỉnh"
+value are drawn, name over value, two a row from 768; on an order's page they are a section "Thông tin thêm"
 after the payments, a fold on a phone and, up to three values, open from 768; on a note's page they stand in "Thông tin" after the memo for the driver. **Up to three fields
 stand open; four or more stand in one fold**, its grey line the names of the filled ones, closed as the page opens and opened by a
-refused box, so that thirty leave a page as long as one row. They are changed by a worded act, "Sửa thông tin tùy
-chỉnh" ("Thêm thông tin tùy chỉnh" where none is held), which opens one window with a box a field: an order's on any
+refused box, so that thirty leave a page as long as one row. They are changed by a worded act, "Sửa thông tin
+thêm" ("Thêm thông tin" where none is held), which opens one window with a box a field: an order's on any
 order not cancelled (a draft's are boxes of its own form), a note's by the office while the note is not cancelled. The
 note carries the order's fields ticked "Trên phiếu" and its own; the driver reads both and fills none.
 

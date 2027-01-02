@@ -772,7 +772,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/settings/customers', steps: [{ see: 'lists.ownTitle' }] },
         sentence: {
           en: 'Settings › Customers: the customers’ own fields, each a name and a kind, opened to its code, names and options',
-          vi: 'Cài đặt › Khách hàng: các trường tùy chỉnh của khách hàng, mỗi trường một tên và một loại, mở ra để xem mã, tên và lựa chọn',
+          vi: 'Cài đặt › Khách hàng: các trường thông tin thêm của khách hàng, mỗi trường một tên và một loại, mở ra để xem mã, tên và lựa chọn',
         },
         question:
           'Would the admin know where to add a field every customer carries, and what each one is?',
@@ -1277,7 +1277,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s departments and positions with the people in each, its custom fields and numbering, set as its root would',
-          vi: 'Phòng ban và vị trí của một công ty cùng số người ở mỗi nơi, trường tùy chỉnh và cách đánh mã, đặt như tài khoản quản trị',
+          vi: 'Phòng ban và vị trí của một công ty cùng số người ở mỗi nơi, trường thông tin thêm và cách đánh mã, đặt như tài khoản quản trị',
         },
         question: 'Would you see where the company’s people work before changing a department?',
       },
@@ -1430,7 +1430,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s own customer fields, set from credo’s console in its root’s place: the form its root sees',
-          vi: 'Trường tùy chỉnh của khách hàng một công ty, đặt từ bảng điều khiển của Credo thay tài khoản quản trị: cùng biểu mẫu mà tài khoản quản trị thấy',
+          vi: 'Trường thông tin thêm của khách hàng một công ty, đặt từ bảng điều khiển của Credo thay tài khoản quản trị: cùng biểu mẫu mà tài khoản quản trị thấy',
         },
         question:
           'Would you know this is the form the company’s root sees, saved in the root’s place?',
@@ -2814,7 +2814,7 @@ export const WALKS: Walk[] = [
         scene: { path: `/customers/${NOTED_CUSTOMER.id}` },
         sentence: {
           en: 'A customer’s page, read first: code, name, phone and address on the left; the note, the company’s own fields and the danger zone on the right; Edit beside the name',
-          vi: 'Trang khách hàng, mở ra để đọc: mã, tên, điện thoại, địa chỉ bên trái; ghi chú, thông tin tùy chỉnh và khu vực nguy hiểm bên phải; nút Sửa cạnh tên',
+          vi: 'Trang khách hàng, mở ra để đọc: mã, tên, điện thoại, địa chỉ bên trái; ghi chú, thông tin thêm và khu vực nguy hiểm bên phải; nút Sửa cạnh tên',
         },
         question: 'Does this show the office what the old app showed about a customer?',
       },
@@ -2843,7 +2843,7 @@ export const WALKS: Walk[] = [
         scene: { path: `/products/${NOTED_PRODUCT.id}` },
         sentence: {
           en: 'A product’s page, read first: code, name, unit, price and the stock on the left: what is in the warehouse, what is held for orders, “Kiểm đếm” and the last 30 days’ changes; the note, the company’s own fields and the danger zone on the right; Edit beside the name',
-          vi: 'Trang sản phẩm, mở ra để đọc: mã, tên, đơn vị, giá và tồn kho bên trái: số trong kho, số đang giữ cho đơn, nút “Kiểm đếm” và thay đổi trong 30 ngày qua; ghi chú, thông tin tùy chỉnh và khu vực nguy hiểm bên phải; nút Sửa cạnh tên',
+          vi: 'Trang sản phẩm, mở ra để đọc: mã, tên, đơn vị, giá và tồn kho bên trái: số trong kho, số đang giữ cho đơn, nút “Kiểm đếm” và thay đổi trong 30 ngày qua; ghi chú, thông tin thêm và khu vực nguy hiểm bên phải; nút Sửa cạnh tên',
         },
         question: 'Does this show the office what the old app showed about a product?',
       },
