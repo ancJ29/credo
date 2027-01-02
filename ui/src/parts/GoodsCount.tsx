@@ -98,7 +98,7 @@ export function GoodsCount({
       }}
     >
       <Stack gap="lg" ref={window}>
-        {lines.map((of) => {
+        {lines.map((of, at) => {
           const { line, grid, most } = of;
           const id = line.productId;
           const texts = textsIn(counting, of);
@@ -143,7 +143,7 @@ export function GoodsCount({
                 atMost
                 marked={boxes}
               />
-              <Divider />
+              {at < lines.length - 1 && <Divider />}
             </Stack>
           );
         })}
