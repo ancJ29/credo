@@ -1334,7 +1334,9 @@ describe('an order delivered in parts', () => {
       ...partOf(base, [{ productId: sand.id, quantity: 3 }])!,
     ]);
     const order = withPart(withPart({ ...base, status: 'prepared' }, first), second);
-    const done = withoutRest({ ...order, dropped: { number: 'GH-00009' } }, 'khách đổi ý');
+    const short = [{ productId: sand.id, quantity: 1 }];
+    const count = { at: 1, by: { id: null, name: 'Chủ' }, short };
+    const done = withoutRest({ ...order, dropped: { number: 'GH-00009' }, count }, 'khách đổi ý');
     expect(done).toMatchObject({
       state: 'fulfilled',
       request: null,
@@ -1351,6 +1353,7 @@ describe('an order delivered in parts', () => {
     expect(done.total).toBe(done.lines[0].amount! + done.lines[1].amount!);
     expect(done).not.toHaveProperty('status');
     expect(done).not.toHaveProperty('dropped');
+    expect(done).not.toHaveProperty('count');
     expect(orderSchema.safeParse(done).error?.issues).toBeUndefined();
     expect(withoutRest(order)).not.toHaveProperty('cancelReason');
     // a line no part took is gone, and an order with no part left whole is none
