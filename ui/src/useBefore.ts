@@ -36,10 +36,9 @@ export const beforeState = (before: Before) => ({ state: { before } });
 
 /** Whether the browser still stands on the entry the router drew under `key`. It does not between a way back and the
  * router hearing of it. A router in memory numbers no entry of the browser's: it stands where it drew. */
-const standsOn = (key: string) => {
-  const here = window.history.state as { key?: string } | null;
-  return historyPlace() === undefined || (here?.key ?? 'default') === key;
-};
+const standsOn = (key: string) =>
+  // an entry that hands something on was written by the router, so it holds its key
+  historyPlace() === undefined || (window.history.state as { key?: string }).key === key;
 
 /**
  * What a new order's page hands the order's own page under `key` in the address's state. It is taken once, as the page
