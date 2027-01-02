@@ -6800,7 +6800,10 @@ origins_run ridge --remove https://review--site.netlify.app
 check "  --remove takes one line out" "0 https://second.example.test:8443," "$RC $(tr '\n' ',' <"$S/origins")"
 check "  and proves the 403" 1 "$(grep -cx 'ok   https://review--site.netlify.app is refused (403)' "$S/out" || true)"
 origins_run ridge --remove https://review--site.netlify.app
-check "  an address not in the list is refused" "1 https://second.example.test:8443," "$RC $(tr '\n' ',' <"$S/origins")"
+check "  an address not in the list writes nothing, says so and proves the 403 again" "0 https://second.example.test:8443, 1 1" \
+  "$RC $(tr '\n' ',' <"$S/origins") $(grep -cx 'ok   https://review--site.netlify.app is not in the list: nothing was written' "$S/out" || true) $(grep -cx 'ok   https://review--site.netlify.app is refused (403)' "$S/out" || true)"
+FAKE_EDGE=204 origins_run ridge --remove https://review--site.netlify.app
+check "  and is red where the environment still allows it" "1 1" "$RC $(grep -c '^RED  https://review--site.netlify.app is not refused after 2 seconds' "$S/out" || true)"
 origins_run ridge --remove https://second.example.test:8443
 check "  the last address out leaves an empty list" "0 0" "$RC $(wc -c <"$S/origins" | tr -d ' ')"
 for bad in http://a.example.test https://a.example.test/ https://a.example.test/x 'https://*.example.test' https://A.example.test https://a.example.test:443 'https://a.example.test https://b.example.test' a.example.test ''; do
