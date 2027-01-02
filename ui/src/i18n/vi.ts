@@ -815,7 +815,8 @@ export const vi: Dictionary = {
     orderMemos: 'Nhân viên ghi chú nội bộ trên đơn hàng',
     deliverTomorrow: 'Đơn mới chọn sẵn ngày giao là ngày mai',
     orderAgain: 'Gợi ý sao chép đơn trước khi tạo đơn cho khách cũ',
-    orderAgainHint: 'Bản sao mở ngay phần sản phẩm, ghi chú cũ không tự chép theo. Trên điện thoại, Trang chủ có thêm "Sao chép đơn".',
+    orderAgainHint:
+      'Bản sao mở ngay phần sản phẩm, ghi chú cũ không tự chép theo. Trên điện thoại, Trang chủ có thêm "Sao chép đơn".',
     walkInNoName: 'Khách lẻ không cần tên',
     orderByMessage: 'Cho phép tạo đơn không cần nhập sản phẩm',
     orderByMessageStock: 'Đơn không nhập sản phẩm thì không trừ tồn kho.',

@@ -5,7 +5,7 @@ import {
   orderDayOf,
   type Product,
 } from '@credo/shared';
-import { Drawer, Loader, Portal, Text } from '@mantine/core';
+import { Drawer, Portal, Text } from '@mantine/core';
 import { IconChevronLeft, IconCopy, IconPlus } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -91,7 +91,7 @@ function CustomerOrders({
         );
       })}
       <div className={classes.under}>
-        {reading && <Loader aria-label={t('common.loading')} />}
+        {reading && <PageState state="loading" />}
         {failed && (
           <FormMessage
             kind="error"

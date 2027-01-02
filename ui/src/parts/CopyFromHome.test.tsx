@@ -122,6 +122,29 @@ describe('"Sao chép đơn" on a phone’s home', () => {
     );
   });
 
+  it('offers no more where five are all there are', async () => {
+    // the fifth stands in the oldest week, so that every day is read
+    open([1, 2, 3, 4, 33].map((back) => past(back)));
+    await choose();
+
+    await waitFor(async () => expect(await rows()).toHaveLength(5), SLOW);
+    await waitFor(
+      async () =>
+        expect((await sheet()).queryByRole('button', { name: words.history.more })).toBeNull(),
+      SLOW,
+    );
+  });
+
+  it('closes to the home as it was', async () => {
+    const { api } = open([past(1)]);
+    await user.click(await copyPress());
+
+    await user.click((await sheet()).getByRole('button', { name: words.parts.close }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), SLOW);
+    expect(api.createOrder).not.toHaveBeenCalled();
+  });
+
   it('says there is none once every day is read, and goes back to the customers', async () => {
     open([past(1, { state: 'draft' })]);
     await choose();

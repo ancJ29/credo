@@ -818,7 +818,8 @@ export const en = {
     orderMemos: 'Staff can write memos on an order',
     deliverTomorrow: 'A new order starts with delivery set to tomorrow',
     orderAgain: 'A new order offers to copy the customer’s last one',
-    orderAgainHint: 'A copy opens at the products; the old note is not copied by itself. On a phone, Home also has "Copy order".',
+    orderAgainHint:
+      'A copy opens at the products; the old note is not copied by itself. On a phone, Home also has "Copy order".',
     walkInNoName: 'A walk-in buyer needs no name',
     orderByMessage: 'An order may be created without typing its products',
     orderByMessageStock: 'An order with no products takes nothing out of stock.',
