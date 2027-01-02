@@ -210,7 +210,8 @@ async function deliveredUnsent(page: Page, client: Seeded) {
   // the same length, as the seed's does.
   const asked = await page.request.post(deliveryRoutes.photoAddress(request.id), {
     headers,
-    data: { ...photoAddressRequestOf(DEMO_WALK_PROOF), type: 'image/jpeg' },
+    // from the camera, as a driver's phone asks and as the fake's note says: with none the back end reads a file's
+    data: { ...photoAddressRequestOf(DEMO_WALK_PROOF), type: 'image/jpeg', source: 'camera' },
   });
   expect(asked.ok(), 'the driver asks where to send the picture').toBe(true);
   const delivered = await page.request.post(deliveryRoutes.deliver(request.id), {
@@ -552,17 +553,23 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   // A delivered note opens on its proof tab at every width: its photo is drawn at once.
   await expect(page.getByText(words.orders.photoNone)).toBeVisible();
-  // The line beside the badge says the minute and the day the server took the delivery: the fake's story clock on one side, the real clock on the stack. It is one block of its own words on both sides, so the mask hides the time and moves nothing.
-  const deliveredAt = page.getByText(
-    new RegExp(
-      `^${words.orders.deliveredAt
-        .split(/\{\{\w+\}\}/)
-        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-        .join('.+')}$`,
-    ),
-  );
+  // The line beside the badge says the minute and the day the server took the delivery, and the caption under the photo's
+  // empty place who took it and when: the fake's story clock on one side, the real clock on the stack. Each is one block of
+  // its own words on both sides, so the mask hides the time and moves nothing.
+  const lineOf = (template: string) =>
+    page.getByText(
+      new RegExp(
+        `^${template
+          .split(/\{\{\w+\}\}/)
+          .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+          .join('.+')}$`,
+      ),
+    );
+  const deliveredAt = lineOf(words.orders.deliveredAt);
+  const taken = lineOf(words.orders.proofTaken);
   await steadyLine(deliveredAt, [words.orders.deliveredAt]);
-  await at('orders-15-photo-missing', [deliveredAt]);
+  await steadyLine(taken, [words.orders.proofTaken]);
+  await at('orders-15-photo-missing', [deliveredAt, taken]);
 
   // 16. The orders searched: last, so no kept search meets an earlier step on the fake. The words narrow the weeks
   // shown to the orders of the customer named, and today's draft, another customer's, is gone.
