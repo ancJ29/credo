@@ -5,9 +5,9 @@ import {
   type Language,
   LANGUAGES,
 } from '@credo/shared';
-import { Checkbox, Group, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Checkbox, Group, Stack, Text, TextInput } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconTrash } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { Fold } from '../components/atoms/Fold';
@@ -124,6 +124,9 @@ export function StepSheet({
   const [ways, setWays] = useState(draft.ways);
   const [parted, setParted] = useState(draft.parted);
   const [removing, setRemoving] = useState(false);
+  // the sentences under a tick are read with it
+  const asideSaid = useId();
+  const countSaid = useId();
   const single = languages.length === 1;
   const typed = (was: Words, language: Language, text: string): Words =>
     single ? { vi: text, en: text } : { ...was, [language]: text };
@@ -137,6 +140,9 @@ export function StepSheet({
     language: Language,
   ) => (single ? t(label) : `${t(label)} (${LANGUAGE_NAMES[language]})`);
 
+  /** Said under "Bước phụ" while its tick stands changed. */
+  const asideGoes = ways?.aside === draft.ways?.aside ? undefined : countGoes.aside;
+
   /** What the moves offered say of the count, naming the press where only one of the two takes it. */
   const moveSaid = (() => {
     const up = onUp && countGoes.up;
@@ -146,7 +152,7 @@ export function StepSheet({
     return down ? `${t('flow.sheet.down')}: ${down}` : undefined;
   })();
 
-  /** The two pickers of a look, side by side from 768 and on two rows below. */
+  /** The two pickers of a look, one under the other at every width. */
   const look = (
     of: string,
     {
@@ -163,7 +169,7 @@ export function StepSheet({
       none: boolean;
     },
   ) => (
-    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+    <Stack gap="sm">
       <Group gap="sm">
         <Text span>{t('flow.sheet.colour')}</Text>
         <ColourPicker value={colour} name={of} onChange={onColour} keys={keys} />
@@ -172,7 +178,7 @@ export function StepSheet({
         <Text span>{t('flow.sheet.icon')}</Text>
         <IconPicker value={icon} name={of} onChange={onIcon} none={none} />
       </Group>
-    </SimpleGrid>
+    </Stack>
   );
 
   /** What of "Cách đi" was changed. */
@@ -357,16 +363,21 @@ export function StepSheet({
           <Fold title={t('flow.sheet.ways')}>
             <Stack gap="md">
               {ways.aside !== undefined && (
-                <Checkbox
-                  label={t('flow.sheet.aside')}
-                  checked={ways.aside}
-                  onChange={({ currentTarget }) =>
-                    setWays({ ...ways, aside: currentTarget.checked })
-                  }
-                />
-              )}
-              {ways.aside !== draft.ways!.aside && countGoes.aside !== undefined && (
-                <Text {...TYPE.caption}>{countGoes.aside}</Text>
+                <Stack gap="xs">
+                  <Checkbox
+                    label={t('flow.sheet.aside')}
+                    aria-describedby={asideGoes === undefined ? undefined : asideSaid}
+                    checked={ways.aside}
+                    onChange={({ currentTarget }) =>
+                      setWays({ ...ways, aside: currentTarget.checked })
+                    }
+                  />
+                  {asideGoes !== undefined && (
+                    <Text id={asideSaid} pl="xl" {...TYPE.caption}>
+                      {asideGoes}
+                    </Text>
+                  )}
+                </Stack>
               )}
               {!ways.aside && (
                 <Checkbox
@@ -383,15 +394,22 @@ export function StepSheet({
                 onChange={({ currentTarget }) => setWays({ ...ways, rest: currentTarget.checked })}
               />
               {ways.count !== undefined && !ways.aside && (
-                <Checkbox
-                  label={t('flow.sheet.count')}
-                  description={ways.countClosed ? t('flow.sheet.countNeeds') : undefined}
-                  disabled={ways.countClosed}
-                  checked={ways.count}
-                  onChange={({ currentTarget }) =>
-                    setWays({ ...ways, count: currentTarget.checked })
-                  }
-                />
+                <Stack gap="xs">
+                  <Checkbox
+                    label={t('flow.sheet.count')}
+                    aria-describedby={ways.countClosed ? countSaid : undefined}
+                    disabled={ways.countClosed}
+                    checked={ways.count}
+                    onChange={({ currentTarget }) =>
+                      setWays({ ...ways, count: currentTarget.checked })
+                    }
+                  />
+                  {ways.countClosed && (
+                    <Text id={countSaid} pl="xl" {...TYPE.caption}>
+                      {t('flow.sheet.countNeeds')}
+                    </Text>
+                  )}
+                </Stack>
               )}
               {/* set in from the tick it belongs to */}
               {ways.count && !ways.aside && ways.countAct !== undefined && (

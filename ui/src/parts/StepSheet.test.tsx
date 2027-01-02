@@ -152,7 +152,7 @@ describe('the sheet of an order’s step: how it goes', () => {
     await screen.findByRole('checkbox', { name: words.flow.sheet.rest });
     return onSave;
   };
-  const tick = (name: string | RegExp) => screen.getByRole('checkbox', { name });
+  const tick = (name: string) => screen.getByRole('checkbox', { name });
 
   it('saves only what was ticked and typed', async () => {
     const onSave = await openWays();
@@ -190,8 +190,11 @@ describe('the sheet of an order’s step: how it goes', () => {
   it('draws the count’s tick closed, saying what it needs, where the steps make no count at the step', async () => {
     await openWays({ ...WAYS, ways: { ...WAYS.ways!, count: false, countClosed: true } });
 
-    expect((tick(new RegExp(words.flow.sheet.count)) as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByText(words.flow.sheet.countNeeds)).toBeTruthy();
+    const closed = tick(words.flow.sheet.count) as HTMLInputElement;
+    expect(closed.disabled).toBe(true);
+    expect(screen.getByText(words.flow.sheet.countNeeds).id).toBe(
+      closed.getAttribute('aria-describedby'),
+    );
   });
 
   it('has a box for the count’s button under the tick while it is on, and takes the company’s words off one left empty', async () => {

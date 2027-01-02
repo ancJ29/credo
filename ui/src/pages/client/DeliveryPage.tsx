@@ -408,13 +408,16 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       return (
         <NotePhone
           head={
-            <NoteHead
-              request={one}
-              today={page.today()}
-              badge={badge}
-              delivered={delivered}
-              order={noteOrder(t, one, mayOpenOrder)}
-            />
+            <>
+              <NoteHead
+                request={one}
+                today={page.today()}
+                badge={badge}
+                delivered={delivered}
+                order={noteOrder(t, one, mayOpenOrder)}
+              />
+              {recordRead.says}
+            </>
           }
           box={<NoteStatusBox page={page} doc={note} />}
           says={
@@ -553,6 +556,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             </>
           }
         />
+        {recordRead.says}
         <NoteStatusBox page={page} doc={note} />
         {one.state === 'waiting' ? (
           <FilledCustomer page={page} customer={one.customer}>
@@ -615,7 +619,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               onRetry={copy.reload}
             >
               {pulling}
-              {recordRead.says}
               {layout(doc, request, atFoot)}
               {dayMove.window}
               {driverChange.window}

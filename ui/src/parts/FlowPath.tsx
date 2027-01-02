@@ -149,18 +149,26 @@ export function FlowPath({
             </span>
           </div>
           {theirs !== name && (
-            <Text {...TYPE.caption}>{t('flow.line.onOrder', { name: theirs })}</Text>
+            <Text {...TYPE.caption} className={classes.note}>
+              {t('flow.line.onOrder', { name: theirs })}
+            </Text>
           )}
           {kind === 'order' && (key === counted?.next || key === counted?.short) && (
-            <Text {...TYPE.caption}>
+            <Text {...TYPE.caption} className={classes.note}>
               {t('flow.line.counted', { word: countWord(line, language, t) })}
             </Text>
           )}
           {kind === 'request' && key === 'waiting' && order === undefined && (
-            <Text {...TYPE.caption}>{t('flow.line.keeps')}</Text>
+            <Text {...TYPE.caption} className={classes.note}>
+              {t('flow.line.keeps')}
+            </Text>
           )}
           {/* a gap below parts the cancel's note from who presses */}
-          {key === 'cancelled' && <Text {...TYPE.caption}>{t('flow.line.cancelled')}</Text>}
+          {key === 'cancelled' && (
+            <Text {...TYPE.caption} className={classes.note}>
+              {t('flow.line.cancelled')}
+            </Text>
+          )}
           {kind === 'order' ? (
             lineUnder('order', key, false)
           ) : (
