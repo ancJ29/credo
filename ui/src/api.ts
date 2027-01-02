@@ -77,6 +77,8 @@ import {
   type FailDeliveryRequest,
   type ReceivedBackRequest,
   type CorrectOrderRequest,
+  type CountOrderRequest,
+  type AnswerShortRequest,
   type SeenRequest,
   type UrgentOrderRequest,
   type PaymentRequest,
@@ -1891,6 +1893,16 @@ export function createApi({
      * version that moved, one that carries none is a move the company's map does not allow. */
     async moveOrderStatus(id: string, request: MoveStatusRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.status(id), request);
+    },
+
+    /** An order's goods counted, over the version read; a 409 carries the order as it is now. */
+    async countOrder(id: string, request: CountOrderRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.count(id), request);
+    },
+
+    /** The customer's answer to what is short of an order, over the version read. */
+    async answerShort(id: string, request: AnswerShortRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.short(id), request);
     },
 
     /** A delivery moved the same way, by its own driver or the office. */

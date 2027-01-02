@@ -238,7 +238,18 @@ import {
   repackTo,
   totalOf,
   PARTS_MAX,
-  partOf,
+  giveOf,
+  answerLands,
+  answersOf,
+  answerShortRequestSchema,
+  countOrderRequestSchema,
+  countReplaces,
+  mayCount,
+  sameGoods,
+  shortWithin,
+  withoutShort,
+  type AnswerShortRequest,
+  type CountOrderRequest,
   partOfLink,
   priceLines,
   walkInCopyOf,
@@ -2118,7 +2129,7 @@ export function createFakeApi({
     // A driver whose day is closed is sent nothing more for it.
     if (closedFor(request.day, driver.id)) throw new ApiError(400, true, null, DAY_CLOSED);
     // The part this delivery carries: the whole rest, or the lines asked, each within its line's rest.
-    const given = partOf(found, request.lines);
+    const given = giveOf(flowOf(DEMO_CODE), found, request.lines);
     if (!given || (found.delivered?.length ?? 0) >= PARTS_MAX) throw new ApiError(400);
     // An id this list holds for another request is a conflict, as the BFF has it.
     const taken = dayAt(madeOn(request.id)!).at(request.id);
@@ -2256,8 +2267,19 @@ export function createFakeApi({
       return statusOf(FLOW_KINDS, config, kind, record) === status ? 'standing' : 'moved';
     }
     const linked = 'request' in record ? record.request : null;
+    const presses: FlowPress[] = [{ kind, id, move: status }];
+    if (kind === 'order') {
+      if (countReplaces(config, record as Order, status)) {
+        throw new ApiError(409, true, null, 'flow:count-first');
+      }
+      // back at the counting step by hand, the goods are counted anew
+      const { count, ...uncounted } = record as Order;
+      if (count && status === config.kinds['order']?.count?.at) {
+        presses.unshift({ kind, id, touch: uncounted });
+      }
+    }
     const { docs, moved, passed } = flowing(
-      [{ kind, id, move: status }],
+      presses,
       [kind === 'order' ? record.day : (record as DeliveryRequest).order.day],
       kind === 'order' ? (linked ? [madeOn((linked as { id: string }).id)!] : []) : [madeOn(id)!],
     );
@@ -2277,6 +2299,21 @@ export function createFakeApi({
       flowed({ moved, passed }),
     );
     return { docs };
+  };
+  /** A count or an answer written on its order, its step moved with it, and entered, as the BFF writes them. */
+  const countWritten = (
+    action: 'order.count' | 'order.short',
+    next: Order,
+    to: string,
+  ): OrderResult => {
+    const { docs, moved, passed } = flowing(
+      [{ kind: 'order', id: next.id, touch: next, to: { status: to } }],
+      [next.day],
+      [],
+    );
+    const after = docs.get(next.id)!.record as Order;
+    enter(action, next.id, null, after, flowed({ moved, passed }));
+    return { kind: 'done', doc: { ...docs.get(next.id)!, request: null } as never };
   };
   /** The requests for a delivery day, from every list they may have been made in (`madeDaysFor`). */
   const dueOn = (day: string) =>
@@ -4502,6 +4539,8 @@ export function createFakeApi({
             dropped: _dropped,
             corrected: _corrected,
             outside: _outside,
+            count: _count,
+            givenUp: _givenUp,
             ...rest
           } = record;
           const { docs, moved, passed } = flowing(
@@ -4772,6 +4811,72 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
+    countOrder: (id, request: CountOrderRequest) =>
+      call<OrderResult>(
+        'countOrder',
+        () => {
+          if (!countOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          const flow = flowOf(DEMO_CODE);
+          const count = flow.kinds['order']?.count;
+          if (!count) return metIn(list, id);
+          const to = request.short.length === 0 ? count.next : count.short;
+          mustPass({ press: 'move', kind: 'order', to }, id, request.version);
+          if (found.v !== request.version) {
+            const stored = found.record.count;
+            return stored && sameGoods(stored.short, request.short)
+              ? { kind: 'done', doc: { ...standing(list, id), request: null } }
+              : metIn(list, id);
+          }
+          if (!mayCount(flow, found.record)) return metIn(list, id);
+          if (!shortWithin(found.record, request.short)) throw new ApiError(400);
+          const by = actor();
+          const counted: Order = {
+            ...found.record,
+            count: {
+              at: stamp(),
+              by: by ? { id: by.id, name: by.name } : { id: null, name: ROOT.name },
+              short: request.short,
+            },
+          };
+          return countWritten('order.count', counted, to);
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    answerShort: (id, request: AnswerShortRequest) =>
+      call<OrderResult>(
+        'answerShort',
+        () => {
+          if (!answerShortRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          const flow = flowOf(DEMO_CODE);
+          const kind = flow.kinds['order'];
+          if (!kind?.count || (request.answer === 'wait' && kind.rest === undefined)) {
+            return metIn(list, id);
+          }
+          const to = answerLands(flow, request.answer);
+          mustPass({ press: 'move', kind: 'order', to }, id, request.version);
+          const { record } = found;
+          if (found.v !== request.version) {
+            return record.count?.answer === request.answer
+              ? { kind: 'done', doc: { ...standing(list, id), request: null } }
+              : metIn(list, id);
+          }
+          if (!answersOf(flow, record).includes(request.answer)) return metIn(list, id);
+          const answered: Order =
+            request.answer === 'drop'
+              ? withoutShort(flow, record)
+              : { ...record, count: { ...record.count!, answer: request.answer } };
+          return countWritten('order.short', answered, to);
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
     moveDeliveryStatus: (id, request: MoveStatusRequest) =>
       call<DeliveryResult>(
         'moveDeliveryStatus',
@@ -4937,11 +5042,15 @@ export function createFakeApi({
           }
           const corrected = correctedNow();
           const { lines, total } = priced;
-          const { corrected: _read, ...rest } = withoutTotal(found.record);
+          const { corrected: _read, count, givenUp, ...rest } = withoutTotal(found.record);
           const held = total === undefined ? {} : { total };
+          // other goods than were counted: counted anew
+          const counted = sameGoods(found.record.lines, lines)
+            ? { ...(count ? { count } : {}), ...(givenUp ? { givenUp } : {}) }
+            : {};
           const next: Order = notedAs(
             messagedAs(
-              { ...rest, lines, ...held, ...(live ? {} : { corrected }) },
+              { ...rest, ...counted, lines, ...held, ...(live ? {} : { corrected }) },
               request.message,
             ),
             request.note,

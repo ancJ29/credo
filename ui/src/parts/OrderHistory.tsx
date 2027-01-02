@@ -21,6 +21,13 @@ import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { staffPathFor } from './personPaths';
 import { usePhone } from '../usePhone';
 
+/** The line of each answer to a shortage. */
+const ANSWERED = {
+  part: 'history.order.shortPart',
+  wait: 'history.order.shortWait',
+  drop: 'history.order.shortDrop',
+} as const;
+
 /** What each act reads as where it names no driver: the words the person's history already has. */
 const WORD = {
   'order.create': 'history.by.orderCreate',
@@ -30,6 +37,8 @@ const WORD = {
   'order.cancel': 'history.by.orderCancel',
   'order.reopen': 'history.by.orderReopen',
   'order.status': 'history.by.orderStatus',
+  'order.count': 'history.by.orderCount',
+  'order.short': 'history.by.orderShort',
   'order.received-back': 'history.order.receivedBack',
   'order.correct': 'history.by.orderCorrect',
   'order.fields': 'history.by.orderFields',
@@ -152,7 +161,11 @@ function useLines(page: PageProps) {
             )
         : act.byClose
           ? t('history.order.closed')
-          : act.status !== undefined
+          : act.status !== undefined && act.action === 'order.count'
+            ? t('history.order.counted', { word: said('order', act.status) })
+            : act.answer !== undefined
+              ? t(ANSWERED[act.answer])
+              : act.status !== undefined
             ? t('history.order.movedTo', {
                 word: said(act.action === 'order.status' ? 'order' : 'request', act.status),
               })

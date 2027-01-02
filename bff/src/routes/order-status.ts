@@ -1,6 +1,7 @@
 import {
   asShown,
   correctable,
+  countReplaces,
   correctedLines,
   correctionStands,
   PICKS_REFUSED,
@@ -24,6 +25,7 @@ import {
   pricesOn,
   repacksOnCorrect,
   repackTo,
+  sameGoods,
   messagedAs,
   NO_LINES_REFUSED,
 } from '@credo/shared';
@@ -75,7 +77,15 @@ export function registerOrderStatusRoutes(
             if (statusOf(FLOW_KINDS, flow, 'order', found.record) === body.status) return [];
             throw conflict(found);
           }
-          return [{ kind: 'order', id, move: body.status }];
+          if (countReplaces(flow, found.record, body.status)) {
+            throw new HttpError(409, 'Conflict', { details: 'flow:count-first' });
+          }
+          const move = { kind: 'order', id, move: body.status } as const;
+          // back at the counting step by hand, the goods are counted anew
+          const { count, ...uncounted } = found.record;
+          return count && body.status === flow.kinds['order']?.count?.at
+            ? [{ kind: 'order', id, touch: uncounted }, move]
+            : [move];
         },
         { now, dateNow },
         asked,
@@ -113,6 +123,8 @@ export function registerOrderStatusRoutes(
             dropped: _dropped,
             corrected: _corrected,
             outside: _outside,
+            count: _count,
+            givenUp: _givenUp,
             ...rest
           } = found.record;
           return [
@@ -199,9 +211,16 @@ export function registerOrderStatusRoutes(
           }
           const corrected = { at: now(), by: who.name };
           const { lines, total } = priced;
-          const { corrected: _read, ...rest } = found.record;
+          const { corrected: _read, count, givenUp, ...rest } = found.record;
+          // other goods than were counted: counted anew, and what was given up of the old ones says nothing of them
+          const counted = sameGoods(found.record.lines, lines)
+            ? { ...(count ? { count } : {}), ...(givenUp ? { givenUp } : {}) }
+            : {};
           const next: Order = notedAs(
-            messagedAs({ ...rest, lines, total, ...(live ? {} : { corrected }) }, body.message),
+            messagedAs(
+              { ...rest, ...counted, lines, total, ...(live ? {} : { corrected }) },
+              body.message,
+            ),
             body.note,
           );
           const to = repacks ? repackTo(flow, found.record, lines, body.message) : undefined;
