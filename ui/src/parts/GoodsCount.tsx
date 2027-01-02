@@ -1,10 +1,4 @@
-import {
-  addQuantities,
-  type AskedLine,
-  type Language,
-  type OrderDoc,
-  restOf,
-} from '@credo/shared';
+import { addQuantities, type AskedLine, type Language, type OrderDoc, restOf } from '@credo/shared';
 import { Checkbox, Divider, Group, Stack, Text } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
