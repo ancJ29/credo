@@ -83,6 +83,8 @@ export type PageProps = {
   memos?: boolean;
   /** Whether a new order's form opens with delivery set to tomorrow (`deliversTomorrow` of the settings); none as off. */
   deliverTomorrow?: boolean;
+  /** Whether a new order offers the customer's last one (`offersOrderAgain` of the settings); none as off. */
+  orderAgain?: boolean;
   /** Whether a walk-in buyer needs no name (`walksInUnnamed` of the settings); none as off. */
   walkInNoName?: boolean;
   /** The company's own language: a name the app writes into a record is said in it. */

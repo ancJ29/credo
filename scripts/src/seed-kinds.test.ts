@@ -219,6 +219,7 @@ describe('seed: the settings area', () => {
     ['usualPlaces', 'usual delivery addresses'],
     ['orderMemos', 'memos on orders'],
     ['deliverTomorrow', 'new orders set to deliver tomorrow'],
+    ['orderAgain', 'a customer’s last order offered on a new one'],
     ['orderByMessage', 'orders with no products'],
     ['speakMessage', 'speaking what the customer sent'],
     ['rowGoods', 'pieces and products on the orders’ list'],

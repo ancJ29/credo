@@ -89,6 +89,7 @@ const RULES = {
   usualPlaces: { word: 'settings.file.switch' },
   orderMemos: { word: 'settings.file.switch' },
   deliverTomorrow: { word: 'settings.file.switch' },
+  orderAgain: { word: 'settings.file.switch' },
   walkInNoName: { word: 'settings.file.switch' },
   orderByMessage: { word: 'settings.file.switch' },
   speakMessage: { word: 'settings.file.switch' },

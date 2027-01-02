@@ -241,6 +241,7 @@ describe('the settings file', () => {
     'usualPlaces',
     'orderMemos',
     'deliverTomorrow',
+    'orderAgain',
     'orderByMessage',
     'speakMessage',
     'rowGoods',

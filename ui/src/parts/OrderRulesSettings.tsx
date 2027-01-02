@@ -1,6 +1,7 @@
 import {
   changesDriver,
   marksChanged,
+  offersOrderAgain,
   type ConfigDoc,
   deliversTomorrow,
   keepsMemos,
@@ -35,6 +36,7 @@ const READ = {
   usualPlaces: keepsUsualPlaces,
   orderMemos: keepsMemos,
   deliverTomorrow: deliversTomorrow,
+  orderAgain: offersOrderAgain,
   walkInNoName: walksInUnnamed,
   orderByMessage: ordersByMessage,
   speakMessage: speaksMessage,
@@ -62,6 +64,7 @@ export const ORDER_RULES: Section = {
     { key: 'repackOnCorrect', label: 'orderRules.repackOnCorrect' },
     { key: 'usualPlaces', label: 'orderRules.usualPlaces' },
     { key: 'deliverTomorrow', label: 'orderRules.deliverTomorrow' },
+    { key: 'orderAgain', label: 'orderRules.orderAgain' },
     { key: 'walkInNoName', label: 'orderRules.walkInNoName' },
     { key: 'orderByMessage', label: 'orderRules.orderByMessage' },
     { key: 'orderMemos', label: 'orderRules.orderMemos' },
@@ -102,6 +105,7 @@ const ticksOf = (config: TenantConfig, rules: Section['rules']): Ticks =>
 const UNDER: Partial<Record<Rule, (config: TenantConfig) => ParseKeys | undefined>> = {
   orderByMessage: (config) => (stockOn(config) ? 'orderRules.orderByMessageStock' : undefined),
   speakMessage: () => 'speakSetting.hint',
+  orderAgain: () => 'orderRules.orderAgainHint',
 };
 
 type FormProps = Section & {

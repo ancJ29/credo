@@ -808,6 +808,8 @@ export const en = {
     usualPlaces: 'A customer may have a usual delivery address',
     orderMemos: 'Staff can write memos on an order',
     deliverTomorrow: 'A new order starts with delivery set to tomorrow',
+    orderAgain: 'A new order offers to copy the customer’s last one',
+    orderAgainHint: 'A copy opens at the products; the old note is not copied by itself.',
     walkInNoName: 'A walk-in buyer needs no name',
     orderByMessage: 'An order may be created without typing its products',
     orderByMessageStock: 'An order with no products takes nothing out of stock.',

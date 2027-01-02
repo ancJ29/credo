@@ -586,6 +586,7 @@ describe('the kinds of company a seed fills', () => {
         usualPlaces: true,
         orderMemos: true,
         deliverTomorrow: true,
+        orderAgain: true,
         walkInNoName: true,
         orderByMessage: true,
         speakMessage: true,
