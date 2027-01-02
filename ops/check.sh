@@ -294,7 +294,7 @@ else
   # The photo is mandatory: with no photo store the ask for an address is a 503 and no driver can deliver, so a function
   # without the photo store's three settings is red, naming the file that holds them.
   got_names=$(function_env_names "$fn")
-  expect "the function holds the photo store's three settings (without them no driver can deliver: the box's /etc/c-storage/photo-store.env is missing, so write it with ops/photo-store.sh $ENVNAME, then deploy)" yes \
+  expect "the function holds the photo store's three settings (without them no driver can deliver: the box's /etc/c-storage/photo-store.env is missing, so write it with ops/photo-store.sh $ENVNAME, then deploy; where a remake stopped here, deploy.yml is still off: run ops/remake.sh $ENVNAME again instead)" yes \
     "$(printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_URL,' && printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_KEY_ID,' && printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_KEY_SECRET,' && echo yes || echo no)"
   # STORAGE_BOXES is among them exactly when the stack holds a box beyond the home one (app.sh writes it then and only then)
   expect "the function's variables (names only; never the super-admin key)" "$(function_env_wanted "$(stack_boxes)" "$ORIGINS_BUCKET")" "$got_names"

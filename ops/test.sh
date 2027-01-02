@@ -8262,6 +8262,7 @@ env=$1
 [ "$name" != stack ] || env=$2
 log_start "$name" "$env"
 echo "$name.sh $*" >>"${FAKE_STATE:?}/children.calls"
+[ "$name" != check ] || [ -z "${FAKE_NOPHOTO:-}" ] || echo "RED  the function holds the photo store's three settings (stand-in): wanted 'yes', got 'no'"
 [ "${FAKE_RED:-}" != "$name" ] || die "stand-in $name goes red"
 echo "== green"
 CHILD
@@ -8437,6 +8438,8 @@ check "  it deleted in the one-off's order: the box, its disk, the bucket's file
 check "  deploy.yml and second.yml are off, walks.yml stays on (so do walk.yml and screens.yml, whose environments are not ridge's), no workflow file is deleted (the seven: ci, deploy, docs, screens, second, walk, walks)" "disabled_manually disabled_manually active 7" \
   "$(cat "$S/wf.deploy.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml") $(find "$CYC/repo/.github/workflows" -type f | wc -l | tr -d ' ')"
 check "  ci.yml stays active: the checks go on while ridge is down" "active 0" "$(cat "$S/wf.ci.yml") $(grep -c 'workflow disable ci.yml' "$S/gh.calls" || true)"
+check "  what nothing re-creates names the photo store's file and what writes it again" 1 \
+  "$(grep -c '^   d\. .*/etc/c-storage/photo-store\.env .*ops/photo-store\.sh ridge .*ops/remake\.sh ridge again' "$OPS_LOG_DIR"/*.log || true)"
 check "  the account id is in neither the log nor the terminal" 0 "$(cat "$OPS_LOG_DIR"/*.log "$S/out" | grep -cF "$ACCT" || true)"
 check "  the bucket's three deletes were counted against the three files" 1 "$(grep -c '^   AWS reported 3 delete(s); 3 file(s) were counted before$' "$OPS_LOG_DIR"/*.log || true)"
 echo "== the destroy's guards, each on its own case (rows 1 to 7 and 9 to 14)"
@@ -8770,6 +8773,12 @@ check "19: a red at the release stops it there: the app and the check never ran"
 check "  the workflows stay off and none was enabled" "disabled_manually disabled_manually disabled_manually 0" "$(wf_states) $(cat "$S/gh.calls" 2>/dev/null | grep -c 'workflow enable' || true)"
 check "  and the log's last two lines name the step, then the exit" "1 == exit 1" \
   "$(tail -n 2 "$OPS_LOG_DIR"/*-remake-ridge.log | grep -c '^== stopped at step 2/5, ops/release.sh (exit 1)' || true) $(tail -n 1 "$OPS_LOG_DIR"/*-remake-ridge.log)"
+CASE_ENV="FAKE_RED=check FAKE_NOPHOTO=1" cycle_case remake-nophoto disabled_manually '' remake.sh ridge
+check "  a check red for the photo store's file says to write it before the remake is run again" "1 1" \
+  "$RC $(grep -c '^== stopped at step 4/5, ops/check.sh .*First write it.*by ops/photo-store.sh ridge; then run ops/remake.sh ridge again.$' "$OPS_LOG_DIR"/*-remake-ridge.log || true)"
+CASE_ENV=FAKE_RED=check cycle_case remake-redcheck disabled_manually '' remake.sh ridge
+check "  and a check red for anything else is not blamed on that file" "1 1 0" \
+  "$RC $(grep -c '^== stopped at step 4/5, ops/check.sh .*Read its log' "$OPS_LOG_DIR"/*-remake-ridge.log || true) $(grep -c 'photo-store' "$OPS_LOG_DIR"/*-remake-ridge.log || true)"
 CASE_ENV=FAKE_ENABLE_FAIL=second.yml cycle_case remake-enablefail disabled_manually '' remake.sh ridge
 check "26: a gh enable that fails on second.yml after deploy.yml ends it on the stop line naming step 5 and the workflows, with deploy.yml on and second.yml off" "1 1 active disabled_manually" \
   "$RC $(tail -n 2 "$OPS_LOG_DIR"/*-remake-ridge.log | grep -c '^== stopped at step 5/5, the workflows: second.yml: gh could not enable it' || true) $(cat "$S/wf.deploy.yml") $(cat "$S/wf.second.yml")"
