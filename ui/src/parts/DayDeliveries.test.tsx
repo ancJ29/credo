@@ -34,7 +34,6 @@ describe('a delivery as a phone’s row', () => {
           DEMO_TODAY,
           () => undefined,
           () => undefined,
-          () => undefined,
         );
         return { make, at: useLocation().pathname };
       },

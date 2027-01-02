@@ -1129,7 +1129,12 @@ describe('The race table: what lands while a driver’s day is closing', () => {
 
     const pressed = await d.close(d.tung, await d.asked(d.tung, 0));
     expect(pressed.statusCode).toBe(200);
-    expect(await d.listed()).toHaveLength(1);
+    const listed = await d.listed();
+    expect(listed).toHaveLength(1);
+    // the closed day names the notes the close cancelled, whichever press cancelled them
+    expect([...listed[0].cancelled!].sort()).toEqual(
+      [late.request.record.id, other.request.record.id].sort(),
+    );
   });
 
   it('Race, a closed day written once: the sum is made from the read after the cancels, so a day closed twice in turn is one closed day whose requests never change', async () => {

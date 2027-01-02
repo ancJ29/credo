@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import type { DeliveryRequest, Language } from '@credo/shared';
-import { Stack } from '@mantine/core';
+import {
+  type DeliveryRequest,
+  FLOW_KINDS,
+  type Language,
+  statusAct,
+  statusActColour,
+  statusIcon,
+  statusOf,
+} from '@credo/shared';
+import { Stack, VisuallyHidden } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { namedDay, shortDay } from '../../day';
+import { namedDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useCollectWords, toCollectShown } from '../../number';
 import { readState, writeState } from '../../addressState';
@@ -21,6 +29,7 @@ import {
   NO_FILTER,
   passes,
   tabRows,
+  takesFirst,
   WAITING_GROUPS,
   type DriverFilter,
 } from '../../driverTabs';
@@ -41,7 +50,11 @@ import { RoundLine } from '../../parts/RoundLine';
 import { usePhone } from '../../usePhone';
 import classes from './MyDeliveriesPage.module.css';
 import { useNoteFields } from '../../parts/NoteOwn';
-import { useChangedNotes } from '../../useChanged';
+import { useChangedNotes, useToldNotes } from '../../useChanged';
+import { useTakeNotes } from '../../useTakeNotes';
+import { CallAndMap } from '../../parts/CallAndMap';
+import { FilledCustomer } from '../../parts/CustomerContact';
+import { TakeFoot, TickedRow, ToldNote } from '../../parts/TakeNotes';
 
 const TAB_KEY = 'tab';
 
@@ -81,7 +94,7 @@ export function myDeliveriesBack(lists: PageProps['lists']) {
   return query === '' ? '/my-deliveries' : `/my-deliveries?${query}`;
 }
 
-/** The signed-in driver's own requests as tabs by where each stands (each status of the waiting stage, "Đã giao", "Không giao"), each tab with its count once every day is read. A waiting tab holds every waiting request of the driver, of any day, in groups by how soon (late, today, tomorrow, later) and is narrowed by "Lọc"; the other two the last seven days, a group a day. Each is a card to open with its number, customer, address and the total to collect, and its day in the groups that hold more than one (late, later). */
+/** The signed-in driver’s own requests as tabs by where each stands (each status of the waiting stage, the delivered and the cancelled), each tab with its count once every day is read. A waiting tab holds every waiting request of the driver, of any day, in groups by how soon (late, today, tomorrow, later) and is narrowed by "Lọc"; the other two the last seven days, a group a day. Each is a card to open with its number, customer, address and the total to collect, and its day in the groups that hold more than one (late, later). */
 export function MyDeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const collectWords = useCollectWords();
@@ -94,15 +107,16 @@ export function MyDeliveriesPage(page: PageProps) {
   const words = useStatusWords(page);
   const stateWord = useStateWord();
   const noteFields = useNoteFields(page);
+  const first = takesFirst(words.flow);
   const quick = useDeliveryQuick(all, codes, {
-    page,
+    // a cancelled note opened is written down only where one is told
+    page: first ? page : { ...page, told: undefined },
     user: page.user,
     fields: noteFields,
     own: true,
     prices: seesPrices(page.user),
     word: (request) => words.of('request', request),
     colour: (request) => words.colourOf('request', request),
-    icon: (request) => words.iconOf('request', request),
   });
   const changed = useChangedNotes(page, Boolean(quick.sheet));
   const phone = usePhone();
@@ -125,8 +139,39 @@ export function MyDeliveriesPage(page: PageProps) {
       ...(asked === null ? {} : { tab: asked }),
     });
   }, [page.lists, filter.day, filter.urgent, asked]);
+  // the cancelled the driver has not opened stand over the tabs of what is still to do
+  const untold = useToldNotes(page, Boolean(quick.sheet));
+  const told = first ? rowsOf('cancelled').filter(untold) : [];
   const open =
-    asked !== null && keys.includes(asked) ? asked : firstFilled(keys, (tab) => rowsOf(tab).length);
+    asked !== null && keys.includes(asked)
+      ? asked
+      : firstFilled(keys, (tab) => rowsOf(tab).length + (isWaitingTab(tab) ? told.length : 0));
+  // Where the goods are taken first, the notes at the step before they leave are ticked and taken together.
+  const taking = first && isWaitingTab(open) && open !== 'left';
+  const take = useTakeNotes(page, {
+    flow: words.flow,
+    docs: made.docs,
+    waiting: first ? rowsOf('waiting') : [],
+    ready: first && made.whole,
+    reread: () => made.check(),
+  });
+  // The press that took the notes goes away with them: the hand goes to the open tab, never from somewhere else.
+  const pageBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!take.last?.done) return;
+    const at = document.activeElement;
+    if (at && at !== document.body && !at.closest('[role="tablist"], [data-testid="page-foot"]')) {
+      return;
+    }
+    pageBox.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  }, [take.last, open]);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const label = (tab: string) =>
     tab === 'cancelled'
       ? t('myDeliveries.tabNot')
@@ -165,7 +210,13 @@ export function MyDeliveriesPage(page: PageProps) {
             {request.number}
             {(dated || mark !== undefined) && ' ·'}
           </span>
-          {dated && <span>{t('myDeliveries.sinceShort', { date: shortDay(request.day) })}</span>}
+          {dated && (
+            <span>
+              {t('myDeliveries.sinceShort', {
+                date: shownDay(request.day, i18n.language as Language),
+              })}
+            </span>
+          )}
           {mark !== undefined && <span>{mark}</span>}
         </span>
         {request.state === 'cancelled' && request.cancelReason !== undefined && (
@@ -175,7 +226,7 @@ export function MyDeliveriesPage(page: PageProps) {
         )}
       </>
     );
-    return (
+    const link = (
       <Link
         key={request.id}
         to={deliveryPath(request, true)}
@@ -195,6 +246,31 @@ export function MyDeliveriesPage(page: PageProps) {
           body
         )}
       </Link>
+    );
+    if (!first || request.state !== 'waiting') return link;
+    // on its way: who to call and where to go, under the row and outside its link
+    if (statusOf(FLOW_KINDS, words.flow, 'request', request) === 'left') {
+      return (
+        <div key={request.id} className={classes.going}>
+          {link}
+          <div className={classes.calls}>
+            <FilledCustomer page={page} customer={request.customer}>
+              {(customer) => <CallAndMap customer={customer} />}
+            </FilledCustomer>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <TickedRow
+        key={request.id}
+        number={request.number}
+        checked={take.ticked.has(request.id)}
+        disabled={take.going}
+        onChange={(on) => take.tick(request.id, on)}
+      >
+        {link}
+      </TickedRow>
     );
   };
 
@@ -265,8 +341,27 @@ export function MyDeliveriesPage(page: PageProps) {
           ];
         })
       : dayGroups(rows);
+    // Where they have no tab, the cancelled of the last seven days are the last card under "delivered".
+    const cancelled = first && tab === 'delivered' ? rowsOf('cancelled') : [];
+    if (cancelled.length > 0) {
+      groups.push({
+        key: 'cancelled',
+        title: t('myDeliveries.tabNot'),
+        rows: cancelled,
+        dated: true,
+      });
+    }
     return (
       <Stack gap="md">
+        {isWaitingTab(tab) &&
+          told.map((one) => (
+            <ToldNote
+              key={one.id}
+              note={one}
+              to={deliveryPath(one, true)}
+              onClick={phone ? undefined : plainPress(() => quick.open(one.id))}
+            />
+          ))}
         {/* Nothing to narrow, no filter: it stays while one is set, so it can be taken off. */}
         {isWaitingTab(tab) && (rowsOf(tab).length > 0 || filtered) && (
           <DriverFilterBar
@@ -278,6 +373,7 @@ export function MyDeliveriesPage(page: PageProps) {
         {groups.filter(({ rows: held }) => held.length > 0).map(group)}
         {/* Until every day is read the list may be missing a request made long ago: no "none" before. */}
         {rows.length === 0 &&
+          cancelled.length === 0 &&
           made.whole &&
           // Rows the filter alone leaves out: said as nothing matching, with the way out of the filter.
           (rowsOf(tab).length > 0 ? (
@@ -297,9 +393,32 @@ export function MyDeliveriesPage(page: PageProps) {
     );
   };
 
+  const takeAct =
+    statusAct(words.flow, 'request', 'left', i18n.language as Language) ??
+    t('orders.nextTo', { status: label('left') });
+  /** The ticked of what is drawn, taken; where none is left to take, the notes on their way are shown. */
+  async function takeTicked() {
+    const drawn = kept(open, filter);
+    const all = drawn.filter(({ id }) => take.ticked.has(id)).length === rowsOf(open).length;
+    if ((await take.take(drawn)) && all && here.current) {
+      setParams(paramsOf(filter, 'left'), { replace: true });
+    }
+  }
+
   return (
-    <Stack gap="md" className={classes.page}>
+    <Stack gap="md" className={classes.page} ref={pageBox}>
       <PageHeader title={t('nav.myDeliveries')} />
+      {first && (
+        // there before anything is said in it, so that what comes is read out
+        <VisuallyHidden aria-live="polite">
+          {take.last && take.last.went > 0
+            ? t(take.last.went === 1 ? 'myDeliveries.takenOne' : 'myDeliveries.taken', {
+                act: takeAct,
+                count: take.last.went,
+              })
+            : ''}
+        </VisuallyHidden>
+      )}
       <CopyFailed failed={copies.checkFailed} />
       <Loaded status={copies.status} onRetry={copies.reload}>
         <PageTabs
@@ -315,6 +434,17 @@ export function MyDeliveriesPage(page: PageProps) {
           onChange={(next) => setParams(paramsOf(filter, next), { replace: true })}
         />
         <MadeDays {...made.line} />
+        {taking && (
+          <TakeFoot
+            act={takeAct}
+            count={kept(open, filter).filter(({ id }) => take.ticked.has(id)).length}
+            colour={statusActColour(words.flow, 'request', 'left')}
+            icon={statusIcon(words.flow, 'request', 'left')}
+            going={take.going}
+            problems={take.problems}
+            onPress={() => void takeTicked()}
+          />
+        )}
       </Loaded>
       {quick.sheet}
     </Stack>

@@ -24,7 +24,7 @@ import { useSave } from '../useSave';
 import { OwnFieldInput } from './ownFields';
 import { StepSays } from './StepSays';
 
-/** Up to this many fields stand open; more stand in one fold, so that thirty leave a page as long as one row. */
+/** Up to this many fields stand open; more stand in one fold, its grey line the names of the filled ones, so that thirty leave a page as long as one row. */
 const OPEN_FIELDS = 3;
 
 /** Texts typed in one language as another writes them: a number that reads is written anew, the rest stand. */
@@ -107,7 +107,7 @@ type Own = ReturnType<typeof useOwnBoxes>;
 /** The boxes of a form, one a field: none where there is no field. `bare` is inside a window, whose title
  * names them: no heading and no fold. */
 function OwnBoxes({ own, bare = false }: { own: Own; bare?: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
   const { fields, texts, refused, tooLong } = own;
   if (fields.length === 0) return null;
@@ -137,12 +137,13 @@ function OwnBoxes({ own, bare = false }: { own: Own; bare?: boolean }) {
       </Stack>
     );
   }
-  const count = fields.filter((field) => texts[field.key] !== '').length;
+  const filled = fields.filter((field) => texts[field.key] !== '');
   return (
     <Fold
       title={t('own.title')}
       titleProps={phone ? TYPE.rowTitle : undefined}
-      line={count > 0 ? t(count === 1 ? 'person.heldCountOne' : 'person.heldCount', { count }) : ''}
+      line={filled.map((field) => field.label[i18n.language as Language]).join(', ')}
+      lineTwo
       reveal={refused.length > 0 || tooLong}
       ruled={phone}
     >
@@ -167,7 +168,7 @@ export type OwnSource = { fields: readonly CustomField[]; extra: Record<string, 
 
 /**
  * A record's own values read: name and value of each field that holds one, two a row from 768; nothing
- * where none does. With more fields than stand open they are one fold, its grey line the number held.
+ * where none does. With more fields than stand open they are one fold, its grey line the names of those held.
  * `titled` says the section's name over values standing open; `folded` puts them in the fold however
  * many there are, on a page that is folds already; `act` is the press that changes them, under them, and
  * stands alone where nothing is held.
@@ -224,12 +225,12 @@ function OwnRows({
       rows
     );
   }
-  const count = held.length;
   return (
     <Fold
       title={t('own.title')}
       titleProps={phone ? TYPE.rowTitle : undefined}
-      line={t(count === 1 ? 'person.heldCountOne' : 'person.heldCount', { count })}
+      line={held.map(({ field }) => field.label[language]).join(', ')}
+      lineTwo
       ruled={phone}
     >
       {rows}

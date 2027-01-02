@@ -12,7 +12,7 @@ const moving = (held: unknown) =>
   ({
     tenantId: 'demo',
     getRecord: vi.fn(() => Promise.resolve(held)),
-    putRecords: vi.fn(() => Promise.resolve('moved')),
+    putRecord: vi.fn(() => Promise.resolve('moved')),
   }) as unknown as TenantStorage;
 
 describe('an order photo’s record that moved on each of its tries', () => {

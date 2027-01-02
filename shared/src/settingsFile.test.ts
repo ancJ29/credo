@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { tenantConfigSchema, type SettingsShown, type TenantConfig } from './config';
+import { SETTINGS, tenantConfigSchema, type SettingsShown, type TenantConfig } from './config';
 import type { ConfigDoc } from './wire';
 import {
   DEFAULT_NUMBERING,
   MAX_CUSTOM_FIELDS,
+  PICKED_FIELDS_MAX,
   type CustomField,
   type StaffSwitches,
 } from './fields';
@@ -193,6 +194,14 @@ describe('the settings file', () => {
     ).toBe(true);
   });
 
+  it('keeps every setting a file leaves undefined, whichever it is', () => {
+    for (const key of SETTINGS) {
+      const held = { ...config, [key]: 'held' };
+      const file = { ...config, [key]: undefined };
+      expect(settingsAfterFile(file, held)[key]).toBe('held');
+    }
+  });
+
   it.each(['failReasons', 'cancelReasons'] as const)(
     'leaves the company’s own %s where a file names none',
     (field) => {
@@ -230,8 +239,11 @@ describe('the settings file', () => {
     'owedLate',
     'repackOnCorrect',
     'usualPlaces',
+    'orderMemos',
     'deliverTomorrow',
     'orderByMessage',
+    'speakMessage',
+    'rowGoods',
     'changedMark',
     'placeFromPhoto',
   ] as const)(
@@ -792,6 +804,23 @@ describe('the client’s whole file, version 5', () => {
       'customerFields',
       'productFields',
     ]);
+  });
+
+  it('a file that itself picks more fields on orders than a save takes is refused by that part; as many as it takes is read', () => {
+    const picked = (count: number) =>
+      Array.from({ length: count }, (_, at) => ({
+        key: `p${at}`,
+        label: { vi: 'Cỡ', en: 'Size' },
+        kind: 'words',
+        inList: false,
+        pickedOnOrder: true,
+      }));
+    const over = PICKED_FIELDS_MAX + 1;
+    expect(refusedWith(v2({ customFields: picked(over), productFields: picked(over) }))).toEqual([
+      { kind: 'picksMost', part: 'customFields', count: over, most: PICKED_FIELDS_MAX },
+      { kind: 'picksMost', part: 'productFields', count: over, most: PICKED_FIELDS_MAX },
+    ]);
+    expect(readSettingsFile(v2({ productFields: picked(PICKED_FIELDS_MAX) })).kind).toBe('read');
   });
 
   it('a refused key, too many, a part that is no list and a key twice in a list part name that part', () => {

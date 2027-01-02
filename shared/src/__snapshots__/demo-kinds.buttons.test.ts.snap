@@ -246,27 +246,32 @@ Giao hàng Nhân viên
 
 exports[`what a person of the sportswear shop is drawn > and the word, the colour and the button’s word of every step 1`] = `
 "order | draft | Nháp | hue-1 | -
-order | confirmed | Chờ soạn hàng | hue-7 | Xác nhận
-order | fulfilled | Hoàn tất | success | Đã giao
-order | cancelled | - | danger | -
-order | prepared | Có hàng | hue-6 | Soạn
-order | left | Đang giao | hue-3 | -
-request | waiting | Chờ lấy hàng | hue-9 | -
+order | confirmed | Chờ kiểm hàng | info | Xác nhận
+order | fulfilled | Đã giao | success | Đã giao
+order | cancelled | Đã hủy | danger | Hủy đơn
+order | awaited | Chờ hàng | hue-9 | Chờ hàng
+order | found | Có hàng, chưa kiểm | hue-2 | Có hàng
+order | short | Thiếu hàng | warning | Thiếu hàng
+order | counted | Chờ đóng gói | hue-3 | Đã kiểm đủ
+order | prepared | Sẵn sàng giao | hue-7 | Đã đóng gói xong
+order | given | Chờ lấy hàng | hue-5 | Giao
+order | left | Đang giao | hue-6 | -
+request | waiting | Chờ lấy hàng | hue-5 | -
 request | delivered | Đã giao | success | Đã giao
 request | cancelled | - | danger | -
-request | left | Đang giao | hue-3 | Bắt đầu giao"
+request | left | Đang giao | hue-6 | Đã lấy hàng"
 `;
 
 exports[`what a person of the sportswear shop is drawn > on an order and on a note at every step 1`] = `
 "owner
   draft: confirm, cancel
-  confirmed: give, to prepared, reopen, counter, carrier, cancel
-  confirmed, given: to prepared, reopen, office delivered, cancel
-  confirmed, with a carrier: to prepared, reopen, outside done, cancel
-  prepared: give, to confirmed, reopen, counter, carrier, cancel
-  prepared, given: to confirmed, reopen, office delivered, cancel
-  prepared, with a carrier: to confirmed, reopen, outside done, cancel
-  on-the-way: give, reopen, counter, carrier, cancel
+  confirmed: to awaited, to found, reopen, cancel
+  confirmed, given: to awaited, to found, reopen, office delivered, cancel
+  confirmed, with a carrier: to awaited, to found, reopen, outside done, cancel
+  prepared: give, to counted, reopen, counter, carrier, cancel
+  prepared, given: to counted, reopen, office delivered, cancel
+  prepared, with a carrier: to counted, reopen, outside done, cancel
+  on-the-way: reopen, cancel
   on-the-way, given: reopen, office delivered, cancel
   on-the-way, with a carrier: reopen, outside done, cancel
   fulfilled: 
@@ -277,13 +282,13 @@ exports[`what a person of the sportswear shop is drawn > on an order and on a no
   note cancelled: 
 Nhân viên -
   draft: confirm, cancel
-  confirmed: give, to prepared, reopen, counter, cancel
-  confirmed, given: to prepared, reopen, office delivered, cancel
-  confirmed, with a carrier: to prepared, reopen, outside done, cancel
-  prepared: give, to confirmed, reopen, counter, cancel
-  prepared, given: to confirmed, reopen, office delivered, cancel
-  prepared, with a carrier: to confirmed, reopen, outside done, cancel
-  on-the-way: give, reopen, counter, cancel
+  confirmed: to awaited, to found, reopen, cancel
+  confirmed, given: to awaited, to found, reopen, office delivered, cancel
+  confirmed, with a carrier: to awaited, to found, reopen, outside done, cancel
+  prepared: give, to counted, reopen, counter, cancel
+  prepared, given: to counted, reopen, office delivered, cancel
+  prepared, with a carrier: to counted, reopen, outside done, cancel
+  on-the-way: reopen, cancel
   on-the-way, given: reopen, office delivered, cancel
   on-the-way, with a carrier: reopen, outside done, cancel
   fulfilled: 

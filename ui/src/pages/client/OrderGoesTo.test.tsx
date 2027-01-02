@@ -49,17 +49,17 @@ describe('the address an order says while its goods are on a delivery', () => {
     atWidth('phone');
     for (const state of ['waiting', 'delivered'] as const) {
       const page = openOrder(elsewhere(state));
-      expect(await screen.findByText(ELSEWHERE)).toBeTruthy();
-      expect(screen.queryByText(own)).toBeNull();
+      expect(await screen.findByText(ELSEWHERE, { exact: false })).toBeTruthy();
+      expect(screen.queryByText(own, { exact: false })).toBeNull();
       page.unmount();
     }
   });
 
   it('is the order’s own where the delivery is cancelled, or there is none', async () => {
     const cancelled = openOrder(elsewhere('cancelled'));
-    expect(await screen.findByText(own)).toBeTruthy();
+    expect(await screen.findByText(own, { exact: false })).toBeTruthy();
     await waitFor(() => expect(cancelled.api.deliveriesCopy).toHaveBeenCalled());
-    expect(screen.queryByText(ELSEWHERE)).toBeNull();
+    expect(screen.queryByText(ELSEWHERE, { exact: false })).toBeNull();
     cancelled.unmount();
 
     const unsent: Order = { ...sent, request: null };
@@ -67,7 +67,7 @@ describe('the address an order says while its goods are on a delivery', () => {
       elsewhere('waiting')(spied, original);
       holdOrders(spied, [unsent]);
     });
-    expect(await screen.findByText(own)).toBeTruthy();
+    expect(await screen.findByText(own, { exact: false })).toBeTruthy();
     expect(page.api.deliveriesCopy).not.toHaveBeenCalled();
   });
 
@@ -76,10 +76,10 @@ describe('the address an order says while its goods are on a delivery', () => {
       elsewhere('waiting')(spied, original);
       reader(spied);
     });
-    expect(await screen.findByText(own)).toBeTruthy();
+    expect(await screen.findByText(own, { exact: false })).toBeTruthy();
     // the orders' own read of a confirmed order's delivery day is for every reader; its address is not drawn
     await waitFor(() => expect(confirmed.api.deliveriesCopy).toHaveBeenCalled());
-    expect(screen.queryByText(ELSEWHERE)).toBeNull();
+    expect(screen.queryByText(ELSEWHERE, { exact: false })).toBeNull();
     confirmed.unmount();
 
     // a delivered order has no such read, so none is made at all
@@ -88,8 +88,8 @@ describe('the address an order says while its goods are on a delivery', () => {
       holdOrders(spied, [{ ...sent, state: 'fulfilled' }]);
       reader(spied);
     });
-    expect(await screen.findByText(own)).toBeTruthy();
-    expect(screen.queryByText(ELSEWHERE)).toBeNull();
+    expect(await screen.findByText(own, { exact: false })).toBeTruthy();
+    expect(screen.queryByText(ELSEWHERE, { exact: false })).toBeNull();
     expect(delivered.api.deliveriesCopy).not.toHaveBeenCalled();
   });
 

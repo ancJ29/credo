@@ -202,7 +202,7 @@ describe('ClientsPage', () => {
     }
   });
 
-  it('on a phone the title row holds the title and a “+” at its end, in place of a filled button; from 768 the button stays', async () => {
+  it('on a phone the title row holds the title and a “+” at its end with its short word; from 768 the button stays', async () => {
     atWidth('phone');
     const { unmount } = draw(
       <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />,
@@ -210,7 +210,7 @@ describe('ClientsPage', () => {
     expect(await screen.findByRole('button', { name: 'Bình An' })).toBeTruthy();
     const add = screen.getByRole('link', { name: words.operator.add });
     expect(add.getAttribute('href')).toBe('/operator/clients/new');
-    expect(add.textContent).toBe('');
+    expect(add.textContent).toBe(words.common.addShort);
     unmount();
 
     atWidth('rows');
@@ -441,14 +441,16 @@ describe('the waiting companies above the list', () => {
     ).toBeTruthy();
   });
 
-  it('on a tablet’s row, says the address, the owner’s name and the number', async () => {
+  it('on a tablet’s row, says the address, the owner’s name, the number and the day asked', async () => {
     atWidth('rows');
     apiOf();
 
     await screen.findByRole('heading', { level: 3, name: words.operator.waitingTitle });
 
     expect(
-      screen.getByText(`${waiting.code} · ${waiting.contactName} · 0903-\u2060555-\u2060012`),
+      screen.getByText(
+        `${waiting.code} · ${waiting.contactName} · 0903-\u2060555-\u2060012 · 3 Nov 2026`,
+      ),
     ).toBeTruthy();
   });
 
@@ -702,12 +704,31 @@ describe('the waiting companies above the list', () => {
     expect(api.approveSignUp).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['no answer', new ApiError(null), words.operator.approveUnsure],
+    ['a throw that is no answer', new Error('lost'), words.operator.approveUnsure],
+    ['the server’s own failure', new ApiError(503), words.operator.approveUnsure],
+    ['a request no longer there', new ApiError(404), words.operator.approveGone],
+  ])(
+    'after %s, says what it can know of the approval and reads both lists again',
+    async (_name, refusal, said) => {
+      const api = apiOf({ approveSignUp: vi.fn(() => Promise.reject(refusal)) });
+      await screen.findByText(waiting.name);
+
+      await approve();
+
+      expect(await screen.findByText(said.replace('{{name}}', waiting.name))).toBeTruthy();
+      await waitFor(() => expect(api.listSignUps).toHaveBeenCalledTimes(2));
+      expect(api.listClients).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('keeps the request where the address was made meanwhile or the call fails, and says so', async () => {
     const api = apiOf({
       approveSignUp: vi
         .fn()
         .mockResolvedValueOnce({ kind: 'taken' })
-        .mockRejectedValueOnce(new ApiError(503)),
+        .mockRejectedValueOnce(new ApiError(400)),
     });
     await screen.findByText(waiting.name);
 

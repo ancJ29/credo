@@ -50,12 +50,20 @@ export type TenantConfig = {
   repackOnCorrect?: boolean;
   /** Whether a customer may have a usual delivery address (`true`). Read through `keepsUsualPlaces`. */
   usualPlaces?: boolean;
+  /** Whether staff may write memos on an order (`true`); absent or `false`, no tab and no box, but memos already written are still read. Read through `keepsMemos`. */
+  orderMemos?: boolean;
   /** Whether a new order's form, and a copy's, opens with the planned delivery day set to the day after it is opened (`true`); absent or `false`, the box opens empty. Read through `deliversTomorrow`. */
   deliverTomorrow?: boolean;
+  /** Whether a walk-in buyer may be saved with a phone and no name (`true`); absent or `false`, the name is asked. Read through `walksInUnnamed`. */
+  walkInNoName?: boolean;
   /** Whether a driver is shown which of their notes changed since they last opened it (`true`); absent or `false`, no mark. Read through `marksChanged`. */
   changedMark?: boolean;
   /** Whether an order may be written with no products, by what the customer sent (`true`); absent or `false`, an order holds at least one line. Read through `ordersByMessage`. */
   orderByMessage?: boolean;
+  /** Whether a person on a phone may say what the customer sent, the box's microphone opening full screen (`true`); absent or `false`, the box has none. Read through `speaksMessage`. */
+  speakMessage?: boolean;
+  /** Whether a row of the orders' list says the pieces, the products and the delivery day (`true`); absent or `false`, a row says neither. Read through `saysGoods`. */
+  rowGoods?: boolean;
   /** Whether a delivery note can be printed as the slip that goes with the goods (`on`), with the phone printed on it, kept while the tick is off; absent, no slip anywhere. Read through `slipOn`. */
   deliverySlip?: DeliverySlip;
   /** Whether a customer may follow their own unfinished orders by a private link (`on`), with the phone customers call, kept while the tick is off; absent, no link anywhere. Read through `trackingOn` (`tracking.ts`). */
@@ -92,7 +100,7 @@ export const markLettersAreDrawn = (letters: string): boolean => /^[A-ZĐ0-9]{1,
 export const pricesOn = (config: Pick<TenantConfig, 'prices'>) => config.prices !== false;
 
 /** Whether the company manages inventory: its choice, and on while it made none, so a company made before the choice works as it did.
- * The one reader of `stock`. It is not `keepsStock` of `flow-goods.ts`, which says whether a company's statuses hold goods. */
+ * The one reader of `stock`. */
 export const stockOn = (config: Pick<TenantConfig, 'stock'>) => config.stock !== false;
 
 /** Whether the company's office reconciles and closes drivers' days: its choice, and on while it made none, so a company made before the choice works as it did
@@ -102,6 +110,14 @@ export const reconcileOn = (config: Pick<TenantConfig, 'reconcile'>) => config.r
 /** Whether words may be said in place of typed: on only where the company ticked it. The one reader of `speakToType`. */
 export const speaksToType = (config: Pick<TenantConfig, 'speakToType'>) =>
   config.speakToType === true;
+
+/** Whether what the customer sent may be said in place of typed: on only where the company ticked it. The one reader of
+ * `speakMessage`. */
+export const speaksMessage = (config: Pick<TenantConfig, 'speakMessage'>) =>
+  config.speakMessage === true;
+
+/** Whether a row of the orders' list says the goods and the delivery day: on only where the company ticked it. The one reader of `rowGoods`. */
+export const saysGoods = (config: Pick<TenantConfig, 'rowGoods'>) => config.rowGoods === true;
 
 /** The mark of a change of driver refused in a company that has not turned it on. */
 export const CHANGE_DRIVER_OFF = 'change-driver-off';
@@ -121,9 +137,16 @@ export const repacksOnCorrect = (config: Pick<TenantConfig, 'repackOnCorrect'>) 
 export const keepsUsualPlaces = (config: Pick<TenantConfig, 'usualPlaces'>) =>
   config.usualPlaces === true;
 
+/** Whether staff may write memos on an order: on only where the company ticked it. The one reader of `orderMemos`. */
+export const keepsMemos = (config: Pick<TenantConfig, 'orderMemos'>) => config.orderMemos === true;
+
 /** Whether a new order opens with delivery set to tomorrow: on only where the company ticked it. The one reader of `deliverTomorrow`. */
 export const deliversTomorrow = (config: Pick<TenantConfig, 'deliverTomorrow'>) =>
   config.deliverTomorrow === true;
+
+/** Whether a walk-in buyer needs no name, a phone being enough: on only where the company ticked it. The one reader of `walkInNoName`. */
+export const walksInUnnamed = (config: Pick<TenantConfig, 'walkInNoName'>) =>
+  config.walkInNoName === true;
 
 /** Whether a driver is shown that a note changed since they last opened it: on only where the company ticked it. The one reader of `changedMark`. */
 export const marksChanged = (config: Pick<TenantConfig, 'changedMark'>) =>
@@ -280,8 +303,12 @@ const configShape = {
   owedLate: z.boolean().optional(),
   repackOnCorrect: z.boolean().optional(),
   usualPlaces: z.boolean().optional(),
+  orderMemos: z.boolean().optional(),
   deliverTomorrow: z.boolean().optional(),
+  walkInNoName: z.boolean().optional(),
   orderByMessage: z.boolean().optional(),
+  speakMessage: z.boolean().optional(),
+  rowGoods: z.boolean().optional(),
   changedMark: z.boolean().optional(),
   deliverySlip: deliverySlipSchema.optional(),
   customerTracking: customerTrackingSchema.optional(),
@@ -394,8 +421,12 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   owedLate: 'orders',
   repackOnCorrect: 'orders',
   usualPlaces: 'orders',
+  orderMemos: 'orders',
   deliverTomorrow: 'orders',
+  walkInNoName: 'orders',
   orderByMessage: 'orders',
+  speakMessage: 'orders',
+  rowGoods: 'orders',
   changedMark: 'deliveries',
   deliverySlip: 'deliveries',
   customerTracking: 'orders',

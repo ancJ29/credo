@@ -1,4 +1,4 @@
-import { isWalkIn, type Language, type OrderCustomer, phoneShown } from '@credo/shared';
+import { isWalkIn, type Language, type OrderCustomer, phoneShown, isUnnamed } from '@credo/shared';
 import { Anchor, Group, Text } from '@mantine/core';
 import { IconMapPin } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
@@ -13,7 +13,7 @@ import { NothingYet } from './NothingYet';
 import { textIn } from '../listSheet';
 import type { PageProps } from '../page';
 import { initialsOf } from './OrderHead';
-import { mapOf } from './OrderParts';
+import { mapOf, buyerCalled } from './OrderParts';
 import { customerPathFor } from './personPaths';
 import { ownHeld, type OwnSource, RecordOwn } from './RecordOwn';
 import classes from './RecordCells.module.css';
@@ -26,17 +26,23 @@ const OWN_CELLS = 8;
 export function CustomerFact({ page, customer }: { page: PageProps; customer: OrderCustomer }) {
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
+  const called = buyerCalled(t, customer);
   return (
     <Group gap="xs" wrap="nowrap" align="flex-start">
       <div aria-hidden className={classes.letters}>
-        {initialsOf(customer.name)}
+        {initialsOf(called.name)}
       </div>
       <Group gap="xs" className={classes.words}>
         <Text {...TYPE.bodyStrong} component="span">
-          <PersonName name={customer.name} to={customerPathFor(page.user, customer)} />
+          <PersonName name={called.name} to={customerPathFor(page.user, customer)} />
         </Text>
-        {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
-        {phone !== '' && <Text component="span">{phoneShown(phone)}</Text>}
+        {called.tag && <Tag>{called.tag}</Tag>}
+        {phone !== '' && (
+          // a buyer with no name: the phone on a line of its own
+          <Text component="span" w={isUnnamed(customer) ? '100%' : undefined}>
+            {phoneShown(phone)}
+          </Text>
+        )}
         {!isWalkIn(customer) && phone === '' && mapOf(customer.extra) === '' && (
           <Caption>{t('contact.none')}</Caption>
         )}

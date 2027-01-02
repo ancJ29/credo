@@ -1,8 +1,9 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../tests/open';
 import { draw } from '../../tests/render';
+import { unhurried } from '../../tests/taps';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { DrawerPick, PickBox, PicksBox } from './PickBox';
@@ -162,6 +163,8 @@ describe('a record picker on a phone', () => {
 });
 
 describe('the order form on a phone', () => {
+  beforeEach(unhurried);
+
   it('leaves the quantity unfocused once a product is chosen: no keyboard by itself', async () => {
     atWidth('phone');
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
@@ -171,7 +174,6 @@ describe('the order form on a phone', () => {
       await user.click(within(await screen.findByRole('dialog')).getAllByRole('radio')[0]);
     };
     await chooseFirst(words.orders.customer);
-    await next();
     await next();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await chooseFirst(words.orders.product);
@@ -185,5 +187,14 @@ describe('the order form on a phone', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: new RegExp(`^${words.orders.product}`) }),
     );
+  });
+});
+
+describe('a searched box from 768', () => {
+  it('finds its choices with no accents and in any word order', async () => {
+    atWidth('wide');
+    draw(<PickBox label="Nơi" searchable data={[{ value: 'dn', label: 'Kho Đà Nẵng' }]} />, 'vi');
+    await user.type(screen.getByRole('combobox', { name: 'Nơi' }), 'nang kho');
+    expect(screen.getAllByRole('option').map((one) => one.textContent)).toEqual(['Kho Đà Nẵng']);
   });
 });

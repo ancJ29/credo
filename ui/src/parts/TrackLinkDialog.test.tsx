@@ -36,7 +36,12 @@ describe('the press that sends a customer their link', () => {
     async (width) => {
       atWidth(width);
       openApp(page, { language: 'vi', override: tracking });
-      expect((await open()).value).toContain('/track?');
+      // a phone holds it in "⋯"
+      if (width === 'phone') {
+        await user.click(await screen.findByRole('button', { name: all.person.moreActs }));
+        await user.click(await screen.findByText(words.send));
+        expect((await message()).value).toContain('/track?');
+      } else expect((await open()).value).toContain('/track?');
     },
   );
 
@@ -73,7 +78,7 @@ describe('the window of a customer’s link', () => {
     const box = await open();
     await user.click(box);
     expect(box.selectionEnd).toBe(box.value.length);
-    expect(box.value).toContain('gửi bạn link theo dõi đơn hàng:');
+    expect(box.value).toContain('gửi bạn đường dẫn theo dõi đơn hàng:');
     expect(box.value).toContain(`/track?client-code=demo#${customer.id}.`);
     expect(window_().getByText(words.anyone)).toBeTruthy();
     expect(window_().getByText(/^Dùng được đến \d\d\/\d\d\/\d{4}$/)).toBeTruthy();

@@ -1,8 +1,9 @@
-import { Text, VisuallyHidden } from '@mantine/core';
+import { FocusTrap, Text, VisuallyHidden } from '@mantine/core';
 import { IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES } from '../../design-system/tokens';
+import { holdSecondTap } from '../holdSecondTap';
 import { useSizedIcon } from '../../iconSizes';
 import type { Camera, CameraFeed } from '../../photoTypes';
 import { ActionButton } from '../atoms/ActionButton';
@@ -51,6 +52,9 @@ export function CameraView({
   const wanted = taken === undefined;
   const picture = taken?.picture ?? null;
   const presses = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
+  /** "Take it again" was pressed, and the focus is still to be given a place. */
+  const retaken = useRef(false);
 
   useEffect(() => {
     if (!wanted) return;
@@ -82,6 +86,12 @@ export function CameraView({
 
   const state: CameraState =
     failed ?? (feed !== null && (feed.still !== undefined || loaded) ? 'live' : 'opening');
+  // The pressed "take it again" is gone: the focus goes to the shutter, or the press that stands in its place, once it can be pressed.
+  useEffect(() => {
+    if (!retaken.current || !wanted || state === 'opening') return;
+    retaken.current = false;
+    foot.current!.querySelector('button')!.focus();
+  }, [wanted, state]);
   const shoot = () => {
     onShot(video.current!);
     // the frame stays on the screen while the stream is stopped
@@ -89,6 +99,7 @@ export function CameraView({
     feed?.stop();
   };
   const retake = () => {
+    retaken.current = true;
     video.current!.srcObject = null;
     setFeed(null);
     setFailed(null);
@@ -104,65 +115,73 @@ export function CameraView({
   };
 
   return (
-    <div
-      className={`${classes.view} ${contained ? classes.contained : ''}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('camera.title')}
-    >
-      <video
-        ref={video}
-        className={classes.picture}
-        playsInline
-        muted
-        autoPlay
-        hidden={feed?.still !== undefined || picture !== null}
-        onLoadedData={() => setLoaded(true)}
-      />
-      {feed?.still !== undefined && picture === null && (
-        <img className={classes.picture} src={feed.still} alt="" />
-      )}
-      <div className={classes.top}>
-        <button type="button" className={classes.close} onClick={leave}>
-          {sized(<IconX size={ICON_SIZES.button} aria-hidden />)}
-          {t('camera.close')}
-        </button>
-      </div>
-      {picture !== null && <img className={classes.shot} src={picture} alt={t('camera.photo')} />}
-      <div className={classes.foot}>
-        {/* Words only where the screen does not say it itself: the live picture and the taken one are seen, so they are named to a screen reader alone. */}
-        {taken === undefined && state !== 'live' ? (
-          <Text className={classes.line} size="sm" role="status">
-            {said(state)}
-          </Text>
-        ) : (
-          <VisuallyHidden role="status">
-            {said(taken === undefined ? 'live' : picture === null ? 'making' : 'photo')}
-          </VisuallyHidden>
+    // Whole over the screen it is a modal window and keeps the focus; kept inside a box it takes none.
+    <FocusTrap active={!contained}>
+      <div
+        className={`${classes.view} ${contained ? classes.contained : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('camera.title')}
+      >
+        <video
+          ref={video}
+          className={classes.picture}
+          playsInline
+          muted
+          autoPlay
+          hidden={feed?.still !== undefined || picture !== null}
+          onLoadedData={() => setLoaded(true)}
+        />
+        {feed?.still !== undefined && picture === null && (
+          <img className={classes.picture} src={feed.still} alt="" />
         )}
-        {taken !== undefined ? (
-          <div ref={presses} className={classes.presses}>
-            <ActionButton meaning="plain" onClick={retake}>
-              {t('camera.retake')}
+        <div className={classes.top}>
+          <button type="button" className={classes.close} onClick={leave}>
+            {sized(<IconX size={ICON_SIZES.button} aria-hidden />)}
+            {t('camera.close')}
+          </button>
+        </div>
+        {picture !== null && <img className={classes.shot} src={picture} alt={t('camera.photo')} />}
+        {/* a phone's camera: its presses give way to the page's, whose main one stands where "Use" stood */}
+        <div
+          ref={foot}
+          className={classes.foot}
+          onClickCapture={(event) => holdSecondTap(event.nativeEvent)}
+        >
+          {/* Words only where the screen does not say it itself: the live picture and the taken one are seen, so they are named to a screen reader alone. */}
+          {taken === undefined && state !== 'live' ? (
+            <Text className={classes.line} size="sm" role="status">
+              {said(state)}
+            </Text>
+          ) : (
+            <VisuallyHidden role="status">
+              {said(taken === undefined ? 'live' : picture === null ? 'making' : 'photo')}
+            </VisuallyHidden>
+          )}
+          {taken !== undefined ? (
+            <div ref={presses} className={classes.presses}>
+              <ActionButton meaning="plain" onClick={retake}>
+                {t('camera.retake')}
+              </ActionButton>
+              <ActionButton meaning="main" busy={picture === null} onClick={taken.onUse}>
+                {t('camera.use')}
+              </ActionButton>
+            </div>
+          ) : state === 'refused' || state === 'none' ? (
+            <ActionButton meaning="other" wide onClick={onFile}>
+              {t('camera.useFile')}
             </ActionButton>
-            <ActionButton meaning="main" busy={picture === null} onClick={taken.onUse}>
-              {t('camera.use')}
-            </ActionButton>
-          </div>
-        ) : state === 'refused' || state === 'none' ? (
-          <ActionButton meaning="other" wide onClick={onFile}>
-            {t('camera.useFile')}
-          </ActionButton>
-        ) : (
-          <button
-            type="button"
-            className={classes.shutter}
-            aria-label={t('camera.shutter')}
-            disabled={state !== 'live'}
-            onClick={shoot}
-          />
-        )}
+          ) : (
+            <button
+              type="button"
+              className={classes.shutter}
+              aria-label={t('camera.shutter')}
+              disabled={state !== 'live'}
+              onClick={shoot}
+            />
+          )}
+        </div>
       </div>
-    </div>
+    </FocusTrap>
   );
 }

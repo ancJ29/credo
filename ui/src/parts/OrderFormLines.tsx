@@ -1,24 +1,29 @@
 import { can, type OrderDoc, type Product } from '@credo/shared';
-import { Stack, Text, Title } from '@mantine/core';
+import { Group, Stack, Text, Title, VisuallyHidden } from '@mantine/core';
 import type { RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
 import { RecordLines } from '../components/organisms/RecordLines';
 import { TYPE } from '../design-system/tokens';
-import { useMoney } from '../number';
+import { priceOf, useMoney } from '../number';
 import type { PageProps } from '../page';
+import type { CustomField, Language } from '@credo/shared';
+import { picksShown } from '@credo/shared';
 import { AddLineBox } from './AddLineBox';
-import { NothingPicked } from './NothingPicked';
+import { PickCard } from './PickCard';
 import { type movedOf, useLineHeadings, useLineRow } from './OrderParts';
-import type { Lines, pricedLines } from './orderFormState';
+import { type Lines, pricedLines } from './orderFormState';
 import type { usePickables } from './orderPickables';
 import { RecordPicker } from './RecordPicker';
-import type { Picking } from './usePicking';
+import type { Card, LinePicks } from './useLinePicks';
 
 /** The order form's goods: the box that adds a product, and the lines in the order under it. */
 export function OrderFormLines({
   page,
   doc,
   products,
+  seen,
   pickableProducts,
   lines,
   setLines,
@@ -28,7 +33,8 @@ export function OrderFormLines({
   prices,
   wide,
   locked,
-  picking,
+  cards,
+  fields,
   productBox,
   productId,
   productText,
@@ -45,10 +51,13 @@ export function OrderFormLines({
   addDisabled,
   onAdd,
   inHand,
+  empty,
 }: {
   page: PageProps;
   doc: OrderDoc | null;
   products: readonly Product[];
+  /** Every product the form has held, those the list lacks now among them. */
+  seen: readonly Product[];
   pickableProducts: ReturnType<typeof usePickables>['pickableProducts'];
   lines: Lines;
   setLines: (lines: Lines) => void;
@@ -59,7 +68,10 @@ export function OrderFormLines({
   wide: boolean | undefined;
   /** The order can no longer be changed. */
   locked: boolean;
-  picking: Picking;
+  /** The tables of the products with something to choose. */
+  cards: LinePicks;
+  /** The products' own fields. */
+  fields: readonly CustomField[];
   productBox: RefObject<HTMLInputElement | null>;
   productId: string;
   productText: string;
@@ -78,43 +90,36 @@ export function OrderFormLines({
   addDisabled: boolean;
   onAdd: () => void;
   inHand: boolean;
+  /** What is said with no line and none chosen, where not "no products yet"; `null` says nothing. */
+  empty?: string | null;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
   const money = useMoney();
   const headings = useLineHeadings();
   const lineRow = useLineRow(prices);
   /** Whether the company requires a price: a line whose product has none says so. */
   const required = page.pricesRequired !== false;
   const removeLine = (id: string) => setLines(lines.filter((line) => line.productId !== id));
-  // A line whose product the list no longer holds is drawn from the line the draft was saved with,
-  // after the others and marked, so that it can be removed; it counts in no total.
-  const gone = (doc?.record.lines ?? []).filter(
-    (saved) =>
-      lines.some((line) => line.productId === saved.productId) &&
-      !products.some((one) => one.id === saved.productId),
-  );
-  /** A line of a product with something to choose: what is not picked yet, and the press that opens its grid. */
-  const picked = (line: (typeof priced)[number]) => {
-    const grid = picking.gridOf(line.productId);
-    if (!grid) return {};
-    const names = grid.names.join(', ');
-    return {
-      ...(line.picks ? {} : { picks: [t('orders.pickNone', { names })] }),
-      open: {
-        words: t(line.picks ? 'orders.pickEdit' : 'orders.pick'),
-        label: t(line.picks ? 'orders.pickEditLabel' : 'orders.pickLabel', {
-          names,
-          product: line.name,
-        }),
-        disabled: locked,
-        // “Chọn” stands beside what it chooses; “Sửa” at the row's end, beside “Xóa”
-        beside: !line.picks,
-        onPress: () => picking.start(line.productId),
-      },
-    };
-  };
+  // A line whose product the list no longer holds is drawn after the others and marked, in the words the form last
+  // held, else those the draft was saved with, so that it can be removed; it counts in no total.
+  const saved = doc?.record.lines ?? [];
+  const gone = lines
+    .filter((line) => !products.some((one) => one.id === line.productId))
+    .flatMap((line) => {
+      const was = seen.find((one) => one.id === line.productId);
+      return was
+        ? pricedLines([line], [was], doc, fields)
+        : saved.filter((one) => one.productId === line.productId);
+    });
+  // the lines with something to choose stand as cards, in the order's order; the others as rows under them
+  const tabled = priced.flatMap((line) => {
+    const card = cards.card(line.productId);
+    return card ? [{ line, card }] : [];
+  });
+  const plain = priced.filter((line) => !tabled.some((one) => one.line === line));
   const rows = [
-    ...priced.map((line) =>
+    ...plain.map((line) =>
       lineRow(line, {
         moved: moved.get(line.productId),
         // While prices are required, a line whose product has no price says so: the save names it.
@@ -122,7 +127,6 @@ export function OrderFormLines({
           ? { note: t('lists.products.noPrice') }
           : {}),
         act: () => removeLine(line.productId),
-        ...picked(line),
       }),
     ),
     ...gone.map((saved) =>
@@ -132,12 +136,59 @@ export function OrderFormLines({
       }),
     ),
   ];
-  /** The add row's product where it has something to choose and its line holds nothing picked. */
-  const chosen = products.find((one) => one.id === productId);
-  const toPick =
-    chosen && !lines.find((line) => line.productId === productId)?.cells
-      ? picking.gridOf(productId)
-      : null;
+  // "Bỏ mẫu này" and "Hoàn tác" go away with the press: the hand goes to what stands in their place
+  const dropCard = (id: string) => {
+    flushSync(() => cards.drop(id));
+    document.querySelector<HTMLElement>(`[data-dropped="${id}"] button`)?.focus();
+  };
+  const undoDrop = (id: string, code: string) => {
+    flushSync(() => cards.undo(id));
+    [...document.querySelectorAll<HTMLElement>('[data-card]')]
+      .find((card) => card.dataset['card'] === code)
+      ?.focus();
+  };
+  const lastDropped = products.find((one) => one.id === cards.dropped.at(-1)?.line.productId);
+  const noteOf = (line: (typeof priced)[number]) => {
+    const now = moved.get(line.productId);
+    if (!prices) return undefined;
+    if (required && line.price === undefined) return t('lists.products.noPrice');
+    return now === undefined
+      ? undefined
+      : t('orders.priceMoved', { price: priceOf(now, language) });
+  };
+  const cardOf = ({ line, card }: { line: (typeof priced)[number]; card: Card }) => (
+    <PickCard
+      key={line.productId}
+      name={line.name}
+      code={line.code}
+      unit={line.unit}
+      quantity={line.quantity}
+      picked={line.picks && picksShown(line.picks, language)}
+      unpicked={
+        line.picks ? undefined : t('orders.pickNone', { names: card.grid.names.join(', ') })
+      }
+      note={noteOf(line)}
+      amount={
+        prices && line.amount !== undefined && line.quantity > 0 ? money(line.amount) : undefined
+      }
+      open={cards.isOpen(line.productId, tabled.length)}
+      grid={card.grid}
+      texts={card.texts}
+      fields={fields}
+      focus={cards.focusOf(line.productId, card.grid)}
+      picks={page.quantityPicks}
+      locked={locked}
+      onTexts={(texts) => cards.type(line.productId, texts)}
+      onOpen={() => cards.show(line.productId)}
+      onAdd={(key, value) => cards.add(line.productId, key, value)}
+      onDrop={() => dropCard(line.productId)}
+    />
+  );
+  const count = tabled.length + rows.length;
+  const priceShown =
+    prices &&
+    // While prices are required the column is drawn, so that a line with no price can say so.
+    (required || [...plain, ...gone].some((line) => line.price !== undefined));
   return (
     <>
       <AddLineBox
@@ -160,16 +211,6 @@ export function OrderFormLines({
             }
           />
         }
-        unpicked={
-          toPick && (
-            <NothingPicked
-              names={toPick.names}
-              product={chosen!.name}
-              disabled={locked}
-              onPick={() => picking.start(productId)}
-            />
-          )
-        }
         quantityHidden={quantityHidden}
         inputRef={quantityBox}
         text={quantityText}
@@ -181,31 +222,67 @@ export function OrderFormLines({
         disabled={addDisabled}
         onAdd={onAdd}
       />
-      {rows.length === 0 ? (
-        inHand ? null : (
-          <Text {...TYPE.caption}>{t('orders.noLines')}</Text>
+      {count === 0 ? (
+        inHand || empty === null ? null : (
+          <Text {...TYPE.caption}>{empty ?? t('orders.noLines')}</Text>
         )
       ) : (
         <Stack gap="xs">
           <Title order={4} {...TYPE.groupLabel}>
-            {t('orders.inOrder', { n: rows.length })}
+            {t('orders.inOrder', { n: count })}
           </Title>
-          <RecordLines
-            strong
-            headings={headings}
-            lines={rows}
-            // below 1200 the card is narrower than the table with its unit's column
-            unitUnder={!wide}
-            prices={
-              prices &&
-              // While prices are required the column is drawn, so that a line with no price can say so.
-              (required || [...priced, ...gone].some((line) => line.price !== undefined))
-            }
-            totalShown={total !== undefined}
-            total={{ label: t('orders.total'), amount: total === undefined ? '' : money(total) }}
-          />
+          {tabled.map(cardOf)}
+          {rows.length > 0 && (
+            <RecordLines
+              strong
+              headings={headings}
+              lines={rows}
+              // below 1200 the card is narrower than the table with its unit's column
+              unitUnder={!wide}
+              prices={priceShown}
+              totalShown={total !== undefined}
+              total={{
+                label: t('orders.total'),
+                amount: total === undefined ? '' : money(total),
+              }}
+            />
+          )}
+          {rows.length === 0 && prices && total !== undefined && total > 0 && (
+            <Group justify="space-between">
+              <Text {...TYPE.bodyStrong}>{t('orders.total')}</Text>
+              <Text {...TYPE.bodyStrong}>{money(total)}</Text>
+            </Group>
+          )}
+          {/* a company that takes words for products: with no figure yet, what the foot waits for is said */}
+          {typeof empty === 'string' &&
+            !inHand &&
+            rows.length === 0 &&
+            tabled.every(({ line }) => line.quantity === 0) && (
+              <Text {...TYPE.caption}>{empty}</Text>
+            )}
         </Stack>
       )}
+      {/* there before anything is said in it, so that a product taken off is read out */}
+      <VisuallyHidden aria-live="polite">
+        {lastDropped ? t('orders.dropped', { name: lastDropped.name }) : ''}
+      </VisuallyHidden>
+      {cards.dropped.map(({ line }) => {
+        const product = products.find((one) => one.id === line.productId);
+        return (
+          product && (
+            <Group key={line.productId} gap="sm" wrap="wrap" data-dropped={line.productId}>
+              <Text>{t('orders.dropped', { name: product.name })}</Text>
+              <ActionButton
+                meaning="quiet"
+                disabled={locked}
+                onClick={() => undoDrop(line.productId, product.code)}
+              >
+                {t('orders.undoDrop')}
+              </ActionButton>
+            </Group>
+          )
+        );
+      })}
     </>
   );
 }

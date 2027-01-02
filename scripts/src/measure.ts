@@ -46,6 +46,7 @@ import {
   storedUserSchema,
   vietnamDay,
 } from '@credo/shared';
+import { companyCalls } from './days-make';
 import { atMinute } from './demo/days';
 import { newKey } from './local-store';
 import { sealedFetch } from './ridge-seal';
@@ -229,7 +230,7 @@ async function fill(
 
 /** The order adds of the measured company: its BFF's code in this process, over the stack's c-storage, signed
  * in as its root by a session issued at the day's noon (Vietnam), the clock being the day's. Each call is as
- * the app sends it; one refused ends the run, naming the status. */
+ * the app sends it (`companyCalls`); one refused ends the run, naming the status. */
 async function ordersAdder(stack: RunningStack) {
   const index = storedClientSchema.parse(
     (await stack.storage.getRecord(recordKeys.client(COMPANY.code)))!.data,
@@ -252,6 +253,7 @@ async function ordersAdder(stack: RunningStack) {
     now,
     keyOf: recordKeys.tenant(index.id).session,
   });
+  const { call } = companyCalls(app, COMPANY.code, DEVICE);
   let authId = '';
   let open: string | null = null;
   return {
@@ -264,16 +266,7 @@ async function ordersAdder(stack: RunningStack) {
         authId = (await sessions.issue(DEVICE, ROOT_NAME, root.generation)).authId;
         open = day;
       }
-      const reply = await app.inject({
-        method: 'POST',
-        url: ROUTES.orders,
-        headers: { [CLIENT_HEADER]: COMPANY.code, [DEVICE_HEADER]: DEVICE, [AUTH_HEADER]: authId },
-        payload: body,
-      });
-      must(
-        reply.statusCode < 300,
-        `POST ${ROUTES.orders} was refused with ${reply.statusCode}: ${reply.body}`,
-      );
+      await call('POST', ROUTES.orders, authId, body);
     },
     close: () => sessions.end(authId),
   };

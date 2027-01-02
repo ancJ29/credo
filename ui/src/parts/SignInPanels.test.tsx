@@ -5,19 +5,18 @@ import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { PasskeysPanel } from './SignInPanels';
 
+const words = DICTIONARIES.en;
+
 describe('PasskeysPanel', () => {
-  it('says its count in the singular for one passkey and in the plural for more, in both dictionaries', () => {
+  it('holds the number as a plain field on a phone, and from the tablet in a card headed by its title', () => {
     atWidth('phone');
-    const one = draw(<PasskeysPanel held={1} />);
-    expect(screen.getByText('1 item')).toBeTruthy();
-    one.unmount();
-    const two = draw(<PasskeysPanel held={2} />);
-    expect(screen.getByText('2 items')).toBeTruthy();
-    two.unmount();
-    const vi = draw(<PasskeysPanel held={1} />, 'vi');
-    expect(
-      screen.getByText(DICTIONARIES.vi.person.heldCountOne.replace('{{count}}', '1')),
-    ).toBeTruthy();
-    vi.unmount();
+    const phone = draw(<PasskeysPanel held={2} />);
+    expect(screen.queryByRole('heading', { name: words.person.passkeysTitle })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.passkeysTitle })).toBeNull();
+    expect(screen.getByText('2')).toBeTruthy();
+    phone.unmount();
+    atWidth('wide');
+    draw(<PasskeysPanel held={2} />);
+    expect(screen.getByRole('heading', { name: words.person.passkeysTitle })).toBeTruthy();
   });
 });

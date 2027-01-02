@@ -11,10 +11,11 @@
   line-height: 1.25;
 }
 
-/* On a phone a tab keeps 8 px each side, so as many as fit stand in one row. */
+/* On a phone the room at a tab's sides is 8 px at the normal size and shrinks as the text grows, to 3 at the largest, so that
+ * as many as fit stand in one row. */
 @media (--phone) {
   .tab {
-    padding-inline: 8px;
+    padding-inline: clamp(3px, calc(8px - 17px * (var(--credo-scale, 1) - 1)), 8px);
   }
 }
 
@@ -52,12 +53,8 @@
   color: var(--credo-day-white);
 }
 
-/* On a phone a tab with a count keeps 4 px each side and in its pill (after `.tab`'s 8 px, so it wins). */
+/* On a phone a tab with a count keeps 4 px each side in its pill. */
 @media (--phone) {
-  .counted {
-    padding-inline: 4px;
-  }
-
   .counted .pill {
     padding-inline: 4px;
   }

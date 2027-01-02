@@ -217,8 +217,11 @@ describe('seed: the settings area', () => {
     ['owedLate', 'late orders with no driver'],
     ['repackOnCorrect', 'the first step again after a change of products'],
     ['usualPlaces', 'usual delivery addresses'],
+    ['orderMemos', 'memos on orders'],
     ['deliverTomorrow', 'new orders set to deliver tomorrow'],
     ['orderByMessage', 'orders with no products'],
+    ['speakMessage', 'speaking what the customer sent'],
+    ['rowGoods', 'pieces and products on the orders’ list'],
     ['changedMark', 'the mark on a changed note for its driver'],
     ['placeFromPhoto', 'a place from a delivery photo'],
   ] as const)(
@@ -249,6 +252,20 @@ describe('seed: the settings area', () => {
       }
     },
   );
+
+  it('sets the customer’s link where a kind names it, though no kind does yet', async () => {
+    expect(DEMO_KINDS.filter((kind) => kind.settings.customerTracking !== undefined)).toEqual([]);
+    DEMO.settings.customerTracking = { on: true };
+    try {
+      const state = app();
+      expect((await run(state, {}, ['--kind', DEMO.key, '--areas', 'settings'])).out).toContain(
+        'settings: set the customer’s link to an order',
+      );
+      expect(state.config.customerTracking).toEqual({ on: true });
+    } finally {
+      delete DEMO.settings.customerTracking;
+    }
+  });
 
   it('turns on the paper slip where a kind names it and the company never chose, leaves its choice, and says where its root may not', async () => {
     const printing = DEMO_KINDS.filter((kind) => kind.settings.deliverySlip !== undefined);

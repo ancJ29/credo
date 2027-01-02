@@ -1,6 +1,6 @@
 import type { CustomField, Picks } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { figuresOf, pickGrid, readGrid, rewritten, textsOf } from './pickGrid';
+import { figuresOf, namedIn, pickGrid, readGrid, rewritten, textsIn, textsOf } from './pickGrid';
 
 const option = (value: string, vi: string) => ({ value, label: { vi, en: `${vi}!` } });
 const SIZE: CustomField = {
@@ -191,5 +191,35 @@ describe('the grid of a give', () => {
     expect(readGrid(grid, { [medium]: '4' }, 'vi', most)).toMatchObject({ over: [], ready: true });
     expect(readGrid(grid, {}, 'vi', most)).toMatchObject({ cells: [], ready: true });
     expect(readGrid(grid, {}, 'vi').ready).toBe(false);
+  });
+});
+
+describe('an order’s table, with values typed for the order alone', () => {
+  it('takes them after the product’s own, asking every field that has a value', () => {
+    const grid = pickGrid({ f1: ['s'], f2: ['Đen'] }, FIELDS, 'vi', undefined, [], true, {
+      f2: ['Xám'],
+    })!;
+    expect(names(grid)).toEqual([
+      ['Đen', ['S']],
+      ['Xám', ['S']],
+    ]);
+  });
+
+  it('puts the texts of a window’s boxes on the table’s that name the same values', () => {
+    const asked = pickGrid({ f1: ['s'], f2: ['Đen', 'Trắng'] }, FIELDS, 'vi')!;
+    const table = pickGrid({ f1: ['s'], f2: ['Đen', 'Trắng'] }, FIELDS, 'vi', undefined, [], true)!;
+    const white = asked.blocks[0].boxes[1].id;
+    expect(textsIn(asked, table, { [white]: '3', gone: '1' })).toEqual({
+      [table.blocks[1].boxes[0].id]: '3',
+    });
+    // a box the table has none for is left
+    expect(textsIn(table, asked, { [table.blocks[0].boxes[0].id]: '' })).toEqual({});
+    const smaller = pickGrid({ f1: ['s'], f2: ['Đen', 'Xám'] }, FIELDS, 'vi')!;
+    expect(textsIn(asked, smaller, { [white]: '3' })).toEqual({});
+  });
+
+  it('reads the values the typed boxes name, by field, of this shape alone', () => {
+    const texts = { '["s","Xám"]': 'x', '["m",null]': '2', '["Đỏ"]': '1', '["l","Đen"]': '' };
+    expect(namedIn(['f1', 'f2'], texts)).toEqual({ f1: ['s', 'm'], f2: ['Xám'] });
   });
 });

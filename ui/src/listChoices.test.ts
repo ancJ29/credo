@@ -1,3 +1,4 @@
+import { phoneShown } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import {
@@ -47,8 +48,16 @@ describe('the choices a list draws from its records', () => {
   it('name the customers the records name by name with “Khách lẻ” last where any is a walk-in buyer or it is chosen, and a chosen one none names as the drivers are', () => {
     const [one] = [named as { id: string; name: string }];
     expect(customerChoices([named, buyer], '', 'Khách lẻ')).toEqual([
-      { value: one.id, label: one.name },
+      { value: one.id, label: one.name, phone: phoneShown(named.extra['phone'] as string) },
       { value: WALK_IN, label: 'Khách lẻ' },
+    ]);
+    // the first record read with a phone gives it; a customer with none has no `phone`
+    const of = (id: string, phone?: string) => ({ ...named, id, extra: phone ? { phone } : {} });
+    expect(
+      customerChoices([of('a'), of('a', '0908500001'), of('a', '0908500002'), of('b')], '', ''),
+    ).toEqual([
+      { value: 'a', label: one.name, phone: '0908-500-001' },
+      { value: 'b', label: one.name },
     ]);
     expect(customerChoices([named], '', 'Khách lẻ').some(({ value }) => value === WALK_IN)).toBe(
       false,

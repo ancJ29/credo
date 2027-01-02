@@ -3,8 +3,12 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openApp, person } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -85,13 +89,14 @@ describe('the order’s page leads its driver to the delivery', () => {
     }
   });
 
-  it('stands under the company’s own row of moves, which the head holds at the top', async () => {
+  it('stands before the head’s “⋯”, where below a PC the urgent mark is, so that no row of moves is drawn for it alone', async () => {
     atWidth('rows');
     openApp(at(order), { as: TUNG, ownStatuses: true, language: 'vi' });
 
     const open = await screen.findByRole('link', { name: words.myDeliveries.open });
-    const moves = await screen.findByRole('group', { name: words.orders.statusMoves });
+    const more = await screen.findByRole('button', { name: words.person.moreActs });
 
-    expect(moves.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(open.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('group', { name: words.orders.statusMoves })).toBeNull();
   });
 });

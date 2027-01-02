@@ -30,3 +30,15 @@
 .pills {
   margin-block-start: var(--credo-px-4);
 }
+
+/* Four share the row, equal; where the text is large, two rows of two, never three and one. */
+.four button {
+  flex: 1 1
+    clamp(
+      calc(25% - var(--mantine-spacing-xs)),
+      calc((320px * var(--credo-scale, 1) - 100%) * 999),
+      calc(50% - var(--mantine-spacing-xs))
+    );
+  justify-content: center;
+  padding-inline: var(--credo-px-4);
+}

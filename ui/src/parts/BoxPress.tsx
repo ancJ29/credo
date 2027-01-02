@@ -13,6 +13,8 @@ export function BoxPress({
   readOnly,
   boxRef,
   picks,
+  labelHidden,
+  strong,
   ...box
 }: InputBaseProps & {
   id?: string | undefined;
@@ -29,6 +31,10 @@ export function BoxPress({
   boxRef: Ref<HTMLButtonElement>;
   /** A box of a list's choices: it has the up-and-down mark, a long value wraps, and its name says its value too. */
   picks?: boolean | undefined;
+  /** The label is read and not drawn: the page says it on a line of its own. */
+  labelHidden?: boolean | undefined;
+  /** A chosen value is drawn in bold. */
+  strong?: boolean | undefined;
 }) {
   const made = useId();
   const id = box.id ?? made;
@@ -42,7 +48,10 @@ export function BoxPress({
         ? {
             id,
             multiline: true,
-            classNames: { input: classes.value },
+            classNames: {
+              input: strong && held ? `${classes.value} ${classes.strong}` : classes.value,
+              ...(labelHidden ? { label: classes.labelHidden } : {}),
+            },
             'aria-labelledby': held ? `${named} ${id}-value` : labelledBy,
           }
         : {})}

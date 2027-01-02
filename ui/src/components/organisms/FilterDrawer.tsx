@@ -4,12 +4,14 @@ import { useId, useState, type ReactNode } from 'react';
 import { BottomSheet } from '../atoms/BottomSheet';
 import { ChoicePills } from '../atoms/ChoicePills';
 import { SearchRow } from '../atoms/SearchRow';
-import { TYPE } from '../../design-system/tokens';
+import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import classes from './FilterDrawer.module.css';
 import { useIconSizes } from '../../iconSizes';
+import { useMatches } from '../../useMatches';
 
 // One choice of a filter: its key and its words, and, for a department, `slot` its colour slot (the pill then draws a dot in the colour of its name's words and avatars, `--credo-dept-<slot>`).
-export type FilterChoice = { value: string; label: string; slot?: number };
+/** `phone`: a choice is found by it too, and no line shows it. */
+export type FilterChoice = { value: string; label: string; slot?: number; phone?: string };
 
 // One filter of the drawer: its key, its name, its choices, the key of the choice applied now, and the key "Clear filters" sets it back to (none: that filter is a view, and the clear leaves it). A `multi` filter lets several choices be on at once: its `chosen` and its draft are their keys joined by a comma (none is ''), the choice whose key is '' ("All") clears them, and a press on another toggles it. Its `kind` says how its section is drawn.
 type BaseGroup = {
@@ -85,6 +87,7 @@ export function FilterDrawer({
   onApply: (draft: Record<string, string>) => void;
 }) {
   const [opened, setOpened] = useState(false);
+  const phone = useMatches(null, PHONE_QUERY);
   const icons = useIconSizes();
   return (
     <>
@@ -92,7 +95,9 @@ export function FilterDrawer({
         end={
           <button
             type="button"
-            className={set > 0 ? `${classes.button} ${classes.set}` : classes.button}
+            className={[classes.button, phone && classes.quiet, set > 0 && classes.set]
+              .filter(Boolean)
+              .join(' ')}
             style={{ fontSize: TYPE.filterButton.size, fontWeight: TYPE.filterButton.fw }}
             aria-haspopup="dialog"
             data-set={set > 0}

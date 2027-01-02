@@ -1,12 +1,12 @@
 import type { ConfigDoc, TenantConfig } from '@credo/shared';
 import { DEMO_CONFIG } from '@credo/shared/demo';
-import { cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
 import { OneSaveBar } from './OneSaveBar';
-import { ORDER_RULES, OrderRulesSettings } from './OrderRulesSettings';
+import { ORDER_RULES, OrderRulesSettings, SPEAK_RULES } from './OrderRulesSettings';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -46,10 +46,11 @@ describe('the company’s rules of an order, ticked in Settings', () => {
     expect((await late()).checked).toBe(false);
     await user.click(await late());
     await user.click(tomorrow());
+    await user.click(screen.getByRole('checkbox', { name: words.orderRules.rowGoods }));
     await press();
     expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(save.mock.calls).toEqual([
-      [{ ...DEMO_CONFIG, owedLate: true, deliverTomorrow: true }, 'v1'],
+      [{ ...DEMO_CONFIG, owedLate: true, deliverTomorrow: true, rowGoods: true }, 'v1'],
     ]);
     expect(tomorrow().checked).toBe(true);
     expect(onSaved).toHaveBeenCalledTimes(1);
@@ -85,6 +86,47 @@ describe('the company’s rules of an order, ticked in Settings', () => {
       await screen.findByRole('checkbox', { name: words.orderRules.orderByMessage });
       expect(screen.queryAllByText(words.orderRules.orderByMessageStock)).toHaveLength(shown);
       cleanup();
+    }
+  });
+
+  it('draws the tick of speaking what the customer sent only where orders take a message, saying what goes out', async () => {
+    const pictures = { logo: null, 'logo-on-colour': null, 'tab-icon': null, 'app-icon': null };
+    for (const orderByMessage of [false, true]) {
+      const config = { ...DEMO_CONFIG, orderByMessage };
+      const save = vi.fn((next: TenantConfig) =>
+        Promise.resolve({
+          kind: 'saved' as const,
+          doc: { config: next, version: 'v2', pictures },
+        }),
+      );
+      const read = vi.fn(() => Promise.resolve({ config, version: 'v1', pictures }));
+      draw(
+        <OneSaveBar>
+          <OrderRulesSettings
+            {...SPEAK_RULES}
+            readKey={['speak', String(orderByMessage)]}
+            read={read}
+            save={save}
+            onSignedOut={() => undefined}
+          />
+        </OneSaveBar>,
+        'vi',
+      );
+      await waitFor(() => expect(read).toHaveBeenCalled());
+      if (!orderByMessage) {
+        await act(() => Promise.resolve());
+        expect(screen.queryByRole('checkbox')).toBeNull();
+        cleanup();
+        continue;
+      }
+      await user.click(
+        await screen.findByRole('checkbox', { name: words.orderRules.speakMessage }),
+      );
+      expect(screen.getByText(words.speakSetting.hint)).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: words.settings.save }));
+      await waitFor(() =>
+        expect(save.mock.calls).toEqual([[{ ...config, speakMessage: true }, 'v1']]),
+      );
     }
   });
 });

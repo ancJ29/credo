@@ -12,7 +12,7 @@ import { Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MenuRow } from '../components/atoms/MenuRow';
-import { dayOf, minuteOf, shownDay } from '../day';
+import { shownDay } from '../day';
 import type { PageProps } from '../page';
 import { textIn } from '../listSheet';
 import { useDelivery } from '../sees';
@@ -123,6 +123,7 @@ function OrderCustomerCard({ page, customer }: { page: PageProps; customer: Orde
     <CustomerCard
       page={page}
       customer={customer}
+      joined
       acts={
         isWalkIn(customer) && !reached ? null : <CallAndMap customer={customer} callOnPhoneAlone />
       }
@@ -131,8 +132,8 @@ function OrderCustomerCard({ page, customer }: { page: PageProps; customer: Orde
 }
 
 /**
- * What the request row of a delivered order says without another press: who delivered it and when, the
- * photo, then the link to the delivery. While the delivery is not read, its read failed, or the day held is
+ * What the request row of a delivered order says without another press: who delivered it (the time is the
+ * delivery day's, above), the photo, then the link to the delivery. While the delivery is not read, its read failed, or the day held is
  * from before the delivery, the row says what it says today, `fallback`.
  */
 export function DeliveredBody({
@@ -144,11 +145,9 @@ export function DeliveredBody({
   order: Order;
   fallback: ReactNode;
 }) {
-  const { t, i18n } = useTranslation();
-  const language = i18n.language as Language;
+  const { t } = useTranslation();
   const delivery = useDelivery(page, order.request!).doc?.record;
-  const at = delivery?.deliveredAt;
-  if (!delivery || at === undefined) return <>{fallback}</>;
+  if (delivery?.deliveredAt === undefined) return <>{fallback}</>;
   const to = deliveryPath(delivery);
   return (
     <Stack gap="sm">
@@ -157,11 +156,7 @@ export function DeliveredBody({
           <Text>
             <NamedIn
               quiet
-              sentence={t('orders.markedDelivered', {
-                name: NAME_MARK,
-                time: minuteOf(at, language),
-                day: dayOf(at, language),
-              })}
+              sentence={t('orders.markedBy', { name: NAME_MARK })}
               name={delivery.markedBy.name}
               to={
                 delivery.markedBy.id === null
@@ -177,11 +172,7 @@ export function DeliveredBody({
         <>
           <Text>
             <NamedIn
-              sentence={t('orders.deliveredBy', {
-                name: NAME_MARK,
-                time: minuteOf(at, language),
-                day: dayOf(at, language),
-              })}
+              sentence={t('orders.deliveredBy', { name: NAME_MARK })}
               name={delivery.driver.name}
               to={staffPathFor(page.user, delivery.driver.id)}
             />

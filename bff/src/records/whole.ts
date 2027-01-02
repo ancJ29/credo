@@ -146,11 +146,22 @@ export const movedOf = <R>({ put: [doc], copy }: Changed<R, unknown>) =>
  * change it. */
 export type Lookup = <S extends { id: string }>(of: WholeList<S>) => Whole<S>;
 
+/** A record's entry as an answer carries it, by what the reply's schema names: its version, the record and an
+ * order's memos. What else the store holds beside them, which this version does not know, stays in the store. */
+export function answered<D extends Doc<unknown>>(doc: D): D {
+  const { v, record, memos } = doc as D & { memos?: unknown };
+  return { v, record, ...(memos === undefined ? {} : { memos }) } as unknown as D;
+}
+
 /** What one act does to a list: the records it puts, each in the place of the one of its id or after
  * the last; or the one it takes out, by its id; the last numbers given, once
  * it has drawn one; and what the act answers. With nothing of the first three, nothing is written. */
 export type Step<R, A> = {
   put?: R[];
+  /** Fields written beside the record of the id, in its entry, whose version stays. `landed` tells from that
+   * entry, read after the store's answer was lost, that the act's own change stands, where another may have
+   * changed the fields since; without it they must be as written. */
+  beside?: { id: string; fields: object; landed?: (entry: object) => boolean };
   out?: string;
   numbering?: Record<string, number>;
   answer: A;
@@ -186,6 +197,7 @@ export type Asking = {
 type Plan<R extends { id: string }, A> = {
   done: Changed<R, A>;
   out: string | undefined;
+  beside: Step<R, A>['beside'];
   made: string[];
   next: Whole<R> | null;
 };
@@ -197,14 +209,21 @@ function planned<R extends { id: string }, A>(
   { tag, list }: { tag: string | null; list: Whole<R> },
   step: (list: Whole<R>) => Step<R, A>,
 ): Plan<R, A> {
-  const { put = [], out, numbering = list.numbering, answer } = step(list);
-  const made = put.map((record) => ({ v: newVersion(), record: stamped(of.kind, record) }));
-  const done = { answer, put: made, copy: { before: tag ?? '', after: tag ?? '' } };
-  const ids = made.map(({ v }) => v);
-  if (made.length === 0 && out === undefined) return { done, out, made: ids, next: null };
+  const { put = [], beside, out, numbering = list.numbering, answer } = step(list);
   const records = new Map(list.records.map((one) => [one.record.id, one]));
-  // What a doc holds beside `v` and its record, which this version does not know, stays through its save.
-  for (const one of made) records.set(one.record.id, { ...records.get(one.record.id), ...one });
+  // What a doc holds beside `v` and its record, this version's memos and what it does not know, stays through its
+  // save; the answer carries only what `answered` keeps.
+  const made = put.map((record) => ({
+    ...records.get(record.id),
+    v: newVersion(),
+    record: stamped(of.kind, record),
+  }));
+  const done = { answer, put: made.map(answered), copy: { before: tag ?? '', after: tag ?? '' } };
+  const ids = made.map(({ v }) => v);
+  if (made.length === 0 && out === undefined && beside === undefined)
+    return { done, out, beside, made: ids, next: null };
+  for (const one of made) records.set(one.record.id, one);
+  if (beside) records.set(beside.id, { ...records.get(beside.id)!, ...beside.fields });
   if (out !== undefined) records.delete(out);
   // What this version does not know of the list is kept: it starts from the list read.
   const next: Whole<R> = {
@@ -212,21 +231,32 @@ function planned<R extends { id: string }, A>(
     ...(numbering ? { numbering } : {}),
     records: [...records.values()],
   };
-  if (records.size > list.records.length && sizeOf(next) > LIST_MAX_BYTES) {
+  // Refused only where the list grows: a record added, or what stands beside one.
+  const grown = records.size > list.records.length || (beside && sizeOf(next) > sizeOf(list));
+  if (grown && sizeOf(next) > LIST_MAX_BYTES) {
     throw new HttpError(413, 'The list is full', { details: LIST_FULL });
   }
-  return { done, out, made: ids, next };
+  return { done, out, beside, made: ids, next };
 }
 
-/** Whether a write of the plan landed, read from the list as it stands: it holds a version made for it,
- * or no longer the record taken out. */
+/** Whether a write of the plan landed, read from the list as it stands: it holds a version made for it, or
+ * no longer the record taken out, or beside one what was written there, as the step tells it (`landed`) or
+ * field for field. */
 const landed = <R extends { id: string }>(
-  { out, made }: { out?: string; made: string[] },
+  { out, beside, made }: { out?: string; beside?: Step<R, unknown>['beside']; made: string[] },
   now: Whole<R>,
-) =>
-  out === undefined
-    ? now.records.some(({ v }) => made.includes(v))
-    : !now.records.some(({ record }) => record.id === out);
+) => {
+  if (out !== undefined) return !now.records.some(({ record }) => record.id === out);
+  if (beside === undefined) return now.records.some(({ v }) => made.includes(v));
+  const found: Record<string, unknown> | undefined = now.records.find(
+    ({ record }) => record.id === beside.id,
+  );
+  if (found === undefined) return false;
+  if (beside.landed) return beside.landed(found);
+  return Object.entries(beside.fields).every(([name, value]) =>
+    isDeepStrictEqual(found[name], value),
+  );
+};
 
 /**
  * A list changed in place, the one way it is written: it is read whole, `step` says what to do to it,

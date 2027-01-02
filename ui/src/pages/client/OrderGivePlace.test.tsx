@@ -140,6 +140,15 @@ const withShop = (override: ReturnType<typeof knowing>) => (spied: Spied, origin
 const placeOf = (drawn: Awaited<ReturnType<typeof opened>>['drawn']) =>
   (drawn.api.sendOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place;
 
+/** A company that keeps a customer's usual address. */
+const usualCompany = (override: ReturnType<typeof knowing>) => (spied: Spied, original: Api) => {
+  override(spied, original);
+  spied.getConfig.mockImplementation(async () => {
+    const read = await original.getConfig();
+    return { ...read, config: { ...read.config, usualPlaces: true } };
+  });
+};
+
 describe('the give window’s address on the map', () => {
   it('takes the point the customer’s record holds now for the order’s unpinned address', async () => {
     const { drawn } = await opened(
@@ -195,38 +204,6 @@ describe('the give window’s address', () => {
     expect(
       await dialog.findByRole('radio', { name: (name) => name.startsWith(SECOND) }),
     ).toBeTruthy();
-  });
-
-  it('leads with the customer’s usual address for a person who only sees orders and is named to give them', async () => {
-    // the department gives the right to change orders too, so it is taken off the person
-    office.permissions = { ...rights, 'customers.canView': false, 'orders.canEdit': false };
-    atWidth('wide');
-    const known = knowing(OWN, [{ id: newId(), address: SECOND }], '', 'confirmed');
-    openApp(`/orders/${draft.id}`, {
-      as: LAN,
-      language: 'vi',
-      plain: true,
-      override: (spied, original, device) => {
-        known(spied, original);
-        void byRoot(device, () =>
-          original.savePresses({
-            presses: { 'request/waiting': { departments: [], people: [office.id], without: [] } },
-            version: null,
-          }),
-        );
-      },
-    });
-    await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
-    const dialog = within(await screen.findByRole('dialog'));
-
-    expect(
-      await dialog.findByRole('radio', { name: (name) => name.startsWith(SECOND) }),
-    ).toBeTruthy();
-    expect(
-      dialog
-        .getByRole('radio', { name: (name) => name.startsWith(OWN) })
-        .getAttribute('aria-checked'),
-    ).toBe('true');
   });
 
   it('with none known, the boxes are there at once, and what is typed goes with the give', async () => {
@@ -438,15 +415,6 @@ const andRecord =
   };
 
 describe('the give window’s usual address', () => {
-  /** A company that keeps a customer's usual address. */
-  const usualCompany = (override: ReturnType<typeof knowing>) => (spied: Spied, original: Api) => {
-    override(spied, original);
-    spied.getConfig.mockImplementation(async () => {
-      const read = await original.getConfig();
-      return { ...read, config: { ...read.config, usualPlaces: true } };
-    });
-  };
-
   it('leads the list and is chosen, the give waiting for the customer’s record that says which it is', async () => {
     const third = newId();
     let answer!: () => void;
@@ -610,5 +578,43 @@ describe('a chosen address while the customer’s addresses change', () => {
     expect(give().hasAttribute('disabled')).toBe(true);
     await user.type(await dialog.findByRole('textbox', { name: words.orders.placeText }), OWN);
     expect(give().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('leads with the customer’s usual address for a person who only sees orders and is named to give them', async () => {
+    // the department gives the right to change orders too, so it is taken off the person
+    office.permissions = { ...rights, 'customers.canView': false, 'orders.canEdit': false };
+    atWidth('wide');
+    const second = newId();
+    const known = usualCompany(
+      andRecord(knowing(OWN, [{ id: second, address: SECOND }], '', 'confirmed'), (extra) => ({
+        ...extra,
+        usualPlace: second,
+      })),
+    );
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      plain: true,
+      override: (spied, original, device) => {
+        known(spied, original);
+        void byRoot(device, () =>
+          original.savePresses({
+            presses: { 'request/waiting': { departments: [], people: [office.id], without: [] } },
+            version: null,
+          }),
+        );
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    expect(
+      await dialog.findByRole('radio', { name: (name) => name.startsWith(SECOND) }),
+    ).toBeTruthy();
+    expect(
+      dialog
+        .getByRole('radio', { name: (name) => name.startsWith(SECOND) })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
   });
 });

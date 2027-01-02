@@ -99,6 +99,9 @@ export const CAMERA_QUERY = `(pointer: coarse) and (max-width: ${BREAKS.tablet -
 export const SIDEWAYS_QUERY =
   '(pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-width: 960px) and (max-height: 500px)';
 
+/** A phone's width, or a phone held sideways: for what must not draw another tree as the phone is turned, since words being said would be lost under the screen that asks to turn it back (`TurnUpright`). */
+export const PHONE_EITHER_WAY_QUERY = `${PHONE_QUERY}, ${SIDEWAYS_QUERY}`;
+
 /** Where the pointer can hover: a PC, not a phone or a tablet held by touch. A tooltip shows only where it does. */
 export const HOVER_QUERY = '(hover: hover)';
 
@@ -115,7 +118,13 @@ export const PRESS_QUERY = BREAK_QUERIES['not-wide'];
 
 /** The size of a press below the `lg` break (rule 26), as the length a style or a prop reads: the theme writes `--credo-press` as 44 px, grown by the text size as the other scaled lengths are (`--credo-scale`). A stylesheet reads `var(--credo-press)`; its one number is `PRESS_PX`. */
 export const PRESS = 'var(--credo-press)';
-const PRESS_PX = 44;
+export const PRESS_PX = 44;
+
+/** How long a fold takes to open round what a refusal points at, before it is where it will stay. */
+export const OPENED_MS = 250;
+
+/** The style of words that stay on one line (a code, an amount, a state, a name in a squeezed column): the cell holds the whole word and the free column beside it takes what is left. */
+export const ONE_LINE = { whiteSpace: 'nowrap' } as const;
 
 /** A tablet's width: from `sm` (48em) to below the `lg` break. There the side menu starts closed and every press is 44 px, as on a phone. */
 export const TABLET_QUERY = BREAK_QUERIES.tablet;
@@ -188,6 +197,8 @@ export const SIZES = {
   previewColumnWide: 300,
   /** The least an order line's product name is drawn wide before it wraps. */
   orderNameLeast: 160,
+  /** The least width the status badge keeps beside a name on a phone's order row. */
+  orderBadge: 126,
   /** The flow editor's first card's basis and the other cards' basis, grown by the text size. */
   flowMain: 620,
   flowSide: 360,
@@ -493,6 +504,7 @@ const SIZE_VARS = [
   'previewColumn',
   'previewColumnWide',
   'orderNameLeast',
+  'orderBadge',
   'flowMain',
   'flowSide',
   'moneyCard',

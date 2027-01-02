@@ -4,11 +4,9 @@ import { IconCamera, IconClipboard, IconPhoto } from '@tabler/icons-react';
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Fold } from '../components/atoms/Fold';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
-import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { CAMERA_QUERY, ICON_SIZES, TYPE } from '../design-system/tokens';
+import { CAMERA_QUERY, ICON_SIZES, PRESS, TYPE } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { hasWords, picturesOf, wordsWin } from './clipboard';
@@ -16,9 +14,11 @@ import { HoldForm, isClosed } from './HoldForm';
 import { MessagePhotos, UnsentPhotos } from './MessagePhotos';
 import { MessageContent } from './OrderMessage';
 import { PhotoSquares } from './PhotoSquares';
+import { SpokenArea } from './SpokenInput';
+import spoken from './SpokenInput.module.css';
 import type { MessageState } from './useOrderMessage';
 
-/** What a message holds, as the grey line of its fold and the last stage say it: its lines and its photos; none for
+/** What a message holds, as the grey line of its fold says it: its lines and its photos; none for
  * none. */
 export function heldMessage(t: TFunction, message: string, photos: number) {
   const lines = message.trim() === '' ? 0 : message.trim().split('\n').length;
@@ -42,7 +42,8 @@ const inTextBox = (target: EventTarget | null) =>
  * (where the browser has one to read, a secure page alone), take a picture (a phone) and choose some. A picture pasted
  * anywhere on the page, or dropped on the block, is added while the block is open and the form is not closed. Words
  * pasted, with a picture or without, go by the browser into the text box in hand, and with none in hand to the end of
- * this box, on a line of their own; those that come with a picture are taken in its place (`clipboard.ts`). */
+ * this box, on a line of their own; those that come with a picture are taken in its place (`clipboard.ts`). Where the
+ * company ticked it, a phone's box has a microphone at its end, which opens the window the words are said in. */
 export function MessageBox({
   state,
   labelled,
@@ -173,7 +174,8 @@ export function MessageBox({
         ]
       : []),
   ];
-  const words = (
+  /** The box and its presses, `microphone` at the box's end where there is one. */
+  const words = (microphone: ReactNode) => (
     <Stack gap="xs">
       <Textarea
         ref={setBox}
@@ -181,11 +183,18 @@ export function MessageBox({
         aria-label={labelled ? undefined : t('orders.message')}
         placeholder={t('orders.messageBox')}
         autosize
-        minRows={6}
+        minRows={3}
         maxRows={12}
         value={message}
         error={cut ? t('orders.messageCut', { max: MESSAGE_MAX }) : undefined}
         onChange={(event) => type(event.currentTarget.value)}
+        {...(microphone
+          ? {
+              rightSection: microphone,
+              rightSectionWidth: PRESS,
+              classNames: { section: spoken.end },
+            }
+          : {})}
       />
       {acts.length > 0 && <QuickActs label={t('orders.message')} acts={acts} />}
       {said && <FormMessage kind="warning">{t(said)}</FormMessage>}
@@ -215,37 +224,48 @@ export function MessageBox({
     </Stack>
   );
   return (
-    <div ref={root} onDrop={drop} onDragOver={(event) => event.preventDefault()}>
-      <input
-        ref={setTake}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        hidden
-        data-take
-        onChange={(event) => picked(event.currentTarget)}
-      />
-      <input
-        ref={setChoose}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        data-choose
-        onChange={(event) => picked(event.currentTarget)}
-      />
-      {phone ? (
-        <Stack gap="xs">
-          {words}
-          {pictures}
-        </Stack>
-      ) : (
-        <Grid>
-          <Grid.Col span={{ base: 12, md: 7 }}>{words}</Grid.Col>
-          <Grid.Col span={{ base: 12, md: 5 }}>{pictures}</Grid.Col>
-        </Grid>
+    // outside the width's own layout, so that the window stays through a turn of the phone
+    <SpokenArea
+      name={t('orders.message')}
+      value={message}
+      onChange={type}
+      maxLength={MESSAGE_MAX}
+      spoken={state.page.speaksMessage}
+    >
+      {(microphone) => (
+        <div ref={root} onDrop={drop} onDragOver={(event) => event.preventDefault()}>
+          <input
+            ref={setTake}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            data-take
+            onChange={(event) => picked(event.currentTarget)}
+          />
+          <input
+            ref={setChoose}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            data-choose
+            onChange={(event) => picked(event.currentTarget)}
+          />
+          {phone ? (
+            <Stack gap="xs">
+              {words(microphone)}
+              {pictures}
+            </Stack>
+          ) : (
+            <Grid>
+              <Grid.Col span={{ base: 12, md: 7 }}>{words(microphone)}</Grid.Col>
+              <Grid.Col span={{ base: 12, md: 5 }}>{pictures}</Grid.Col>
+            </Grid>
+          )}
+        </div>
       )}
-    </div>
+    </SpokenArea>
   );
 }
 
@@ -256,63 +276,41 @@ export const messageHold = (state: MessageState, saving: boolean, form: ReactNod
   </HoldForm>
 );
 
-/** The products' part of the order form: the switch at its top and, on, the message in the place of the boxes
- * (`children`), which keep what was typed; off, the boxes and the message in a closed fold under them. */
+/** The products' part of the order form: what the customer sent, open over the products (`children`); where the
+ * company takes no such orders, what the order holds, to read. */
 export function OrderMessageBoxes({
   state,
-  ruledAbove,
   children,
 }: {
   state: MessageState;
-  /** The products above end with a line at the width drawn, so the closed fold draws none of its own. */
-  ruledAbove: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const phone = usePhone();
-  const { noLines, setNoLines, message, photos, switches, offered, held, page, orderId } = state;
+  const { offered, held, page, orderId } = state;
   if (!offered) return children;
-  /** The box, or where the company takes no such orders what the order holds, to read; none for neither. */
-  const block = (labelled: boolean) => {
-    if (page.byMessage === true) return <MessageBox state={state} labelled={labelled} />;
-    return (
-      held && (
-        <MessageContent
-          message={held}
-          photos={
-            <MessagePhotos page={page} of={{ order: state.id! }} ids={held.photos} send={orderId} />
-          }
-        />
-      )
-    );
-  };
   return (
     <Stack gap="md">
-      {switches && (
-        <SettingSwitch
-          label={t('orders.noProducts')}
-          start={phone}
-          checked={noLines}
-          onChange={setNoLines}
-        />
-      )}
-      {noLines ? (
-        block(true)
+      {page.byMessage === true ? (
+        <MessageBox state={state} labelled />
       ) : (
-        <>
-          {children}
-          {(page.byMessage === true || held) && (
-            <Fold
-              title={t('orders.message')}
-              titleProps={TYPE.rowTitle}
-              line={heldMessage(t, message, photos.length)}
-              first={ruledAbove}
-            >
-              {block(false)}
-            </Fold>
-          )}
-        </>
+        held && (
+          <Stack gap="xs">
+            <Text {...TYPE.rowTitle}>{t('orders.message')}</Text>
+            <MessageContent
+              message={held}
+              photos={
+                <MessagePhotos
+                  page={page}
+                  of={{ order: state.id! }}
+                  ids={held.photos}
+                  send={orderId}
+                />
+              }
+            />
+          </Stack>
+        )
       )}
+      {children}
     </Stack>
   );
 }

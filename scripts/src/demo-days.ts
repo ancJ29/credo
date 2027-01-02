@@ -256,7 +256,7 @@ export function daysAround(today: string): DaySpec[] {
   const byTime = (a: DaySpec, b: DaySpec) =>
     a.day.localeCompare(b.day) || minutesOf(a.time) - minutesOf(b.time);
   const all = [...past, ...rest].sort(byTime);
-  // each order still waiting stands at a step of the default flow, by the rule ridge's copies read too
+  // each order still waiting stands at a step of the default flow, by its slot's fate
   let at = 0;
   for (const one of all) {
     if (one.kind !== 'waiting') continue;

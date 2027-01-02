@@ -2,9 +2,10 @@ import { madeOn, type OrderDoc } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -34,6 +35,9 @@ const received = (doc: OrderDoc): OrderDoc => {
   const { returning: _gone, ...record } = doc.record;
   return { ...doc, record };
 };
+
+beforeEach(unhurried);
+afterEach(() => vi.restoreAllMocks());
 
 describe('a driver says a delivery could not be made', () => {
   it.each(['phone', 'wide'] as const)(
@@ -147,6 +151,21 @@ describe('an order whose goods are on their way back', () => {
     const [at, body] = drawn.api.receiveOrderBack.mock.calls[0];
     expect([at, Object.keys(body), body.version.length > 0]).toEqual([order.id, ['version'], true]);
     await waitFor(() => expect(screen.queryByText(words.orders.returning)).toBeNull());
+  });
+
+  it('takes an answer with no order, as who may not see orders is answered, and says no failure', async () => {
+    const drawn = openApp(`/orders/${order.id}`, {
+      language: 'vi',
+      override: (spied, original) => {
+        returning(spied, original);
+        spied.receiveOrderBack.mockResolvedValue({ kind: 'done', doc: null });
+      },
+    });
+    await heading(order.number);
+    await user.click(await screen.findByRole('button', { name: words.orders.receivedBack }));
+
+    await waitFor(() => expect(drawn.api.receiveOrderBack).toHaveBeenCalledOnce());
+    expect(screen.queryByText(words.orders.receivedBackFailed)).toBeNull();
   });
 
   it('says it to a person who may not count stock with no press, and says nothing of an order whose goods did not leave', async () => {

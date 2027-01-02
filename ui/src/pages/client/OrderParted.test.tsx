@@ -9,11 +9,12 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { changeCopy, openApp, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const vi = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -95,13 +96,15 @@ function story(width: 'phone' | 'wide' = 'phone', ownStatuses?: 'prepared') {
   return { api, give, deliver, reread, lastGive };
 }
 
-/** On a phone a section of the information tab is a closed fold: a press on its title opens it (left alone where it is open). */
+/** On a phone a section under the goods is a closed fold: a press on its title opens it (left alone where it is open). */
 const openFold = async (name: string) => {
   const press = await screen.findByRole('button', { name });
   if (press.getAttribute('aria-expanded') === 'false') await user.click(press);
 };
 /** The order's tabs: the information holds the delivery request, the products the lines. */
-const openTab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('an order given in parts, on a phone', () => {
   it('part-give#3: gives 1 of 2, delivers it, gives the rest, delivers it, and the order is fulfilled', async () => {
@@ -117,11 +120,9 @@ describe('an order given in parts, on a phone', () => {
 
     // delivered, the order is still open: what was delivered is said on its line, and what is left is given again
     await reread();
-    await openTab(vi.orders.lines);
     expect(await screen.findAllByText(`Đã giao 1/${line.quantity} ${unit}`)).not.toHaveLength(0);
     expect(screen.queryByRole('button', { name: vi.orders.sendAgain })).toBeNull();
     // between the parts the order lists the delivered part, a link to its delivery, and says the rest is not given: never that no request was made
-    await openTab(vi.orders.tabInfo);
     await openFold(vi.orders.sentTitle);
     expect(
       (
@@ -143,7 +144,6 @@ describe('an order given in parts, on a phone', () => {
       expect(document.querySelector('[data-status]')?.textContent).toBe(vi.orders.state.fulfilled),
     );
     expect(screen.queryByRole('button', { name: vi.orders.giveRest })).toBeNull();
-    await openTab(vi.orders.tabInfo);
     await openFold(vi.orders.sentTitle);
     // both parts are listed, the rest says nothing more
     for (const part of [first.request, rest.request])
@@ -175,7 +175,6 @@ describe('an order given in parts, on a phone', () => {
       expect(document.querySelector('[data-status]')?.textContent).toBe(vi.orders.state.fulfilled),
     );
     // the delivered part stays reachable, and the order says the rest was cancelled, never that no request was made
-    await openTab(vi.orders.tabInfo);
     await openFold(vi.orders.sentTitle);
     expect((await screen.findAllByText(vi.orders.restCancelled)).length).toBeGreaterThan(0);
     // nothing is left to cancel
@@ -188,6 +187,28 @@ describe('an order given in parts, on a phone', () => {
     ).toBe(`/deliveries/${part.id}`);
     expect(screen.queryByText(vi.orders.noRequest)).toBeNull();
   });
+
+  it.each(['phone', 'wide'] as const)(
+    'says the day planned for the rest, and no day once the rest is cancelled (%s)',
+    async (width) => {
+      const { api, give, deliver, reread, lastGive } = story(width);
+      await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
+      await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+      await deliver((await lastGive('sendOrder')).request.id);
+      await reread();
+      await screen.findByRole('button', { name: vi.orders.giveRest });
+
+      expect(screen.getByText(vi.orders.deliverOn)).toBeTruthy();
+
+      await user.click(await screen.findByRole('button', { name: vi.orders.cancelRest }));
+      await user.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: vi.orders.cancelRest,
+        }),
+      );
+      await waitFor(() => expect(screen.queryByText(vi.orders.deliverOn)).toBeNull());
+    },
+  );
 
   it('failed-back: while the rest’s goods are on their way back the order offers "Đã nhận lại hàng" and no cancel of the rest, which comes back once they are received', async () => {
     const { api, give, deliver, reread, lastGive } = story('phone', 'prepared');

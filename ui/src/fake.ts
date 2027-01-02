@@ -86,6 +86,9 @@ import {
   markedNote,
   messagedAs,
   NO_LINES_REFUSED,
+  UNNAMED_REFUSED,
+  isUnnamed,
+  walksInUnnamed,
   type MessagePhotosReply,
   orderPhotoAddressRequestSchema,
   orderPhotoIsValid,
@@ -125,14 +128,25 @@ import {
   mayGoOutside,
   awaitsOutside,
   givenAt,
+  givesNow,
+  reportsNow,
   outsideSentAt,
   orderOpen,
   requestOrderOf,
   noteFieldsOf,
   orderFieldsSentTo,
   orderFieldsVersion,
-  ORDER_FIELDS_MARK,
   withoutOrderFields,
+  withoutMemos,
+  keepsMemos,
+  mayDelete,
+  MEMO_LATE,
+  type MemoRequest,
+  memoRequestSchema,
+  MEMOS_FULL,
+  MEMOS_MAX,
+  MEMOS_OFF,
+  type OrderMemo,
   saveOrderFieldsRequestSchema,
   saveDeliveryFieldsRequestSchema,
   type SaveDeliveryFieldsRequest,
@@ -367,6 +381,10 @@ import {
   trackingAddress,
   trackingHandle,
   trackingOn,
+  slipOn,
+  sendOrderRequestSchema,
+  cancelRequestSchema,
+  moveDeliveryRequestSchema,
   trackedNoteId,
   trackedOrder,
   trackedNewestFirst,
@@ -464,6 +482,29 @@ const SILENT = 'silent';
 /** Where the fake's photo store would be: a name no one answers, so a picture that was not sent
  * leads nowhere. The pictures that were sent are their own data URLs. */
 const PHOTO_STORE = 'https://photos.invalid';
+
+/** A save that turns the slip's or the customers' link's setting off with no phone keeps the one stored, as the BFF
+ * does: whoever read the settings before signing in was not told it, and a page saves back what it read. */
+function withPhoneKept(next: TenantConfig, stored: TenantConfig): TenantConfig {
+  const config = { ...next };
+  for (const field of ['deliverySlip', 'customerTracking'] as const) {
+    const phone = stored[field]?.phone;
+    const setting = config[field];
+    if (phone && setting && !setting.on && !setting.phone) config[field] = { ...setting, phone };
+  }
+  return config;
+}
+
+/** The phone of a setting that is off is told to whoever is signed in alone. */
+function withoutOffPhones(config: TenantConfig): TenantConfig {
+  return {
+    ...config,
+    ...(config.deliverySlip?.phone && !slipOn(config) ? { deliverySlip: { on: false } } : {}),
+    ...(config.customerTracking?.phone && !trackingOn(config)
+      ? { customerTracking: { on: false } }
+      : {}),
+  };
+}
 
 /** The phone another person's save gives a person when the cue `saveEmployee:409` makes the next save lose. */
 const SOMEONE_FIRST_PHONE = '0903 111 999';
@@ -629,7 +670,10 @@ const jsonOf = (raw: string | null): unknown => {
 /** One of the company's lists kept whole, as the BFF keeps it: its records in the order added, each with
  * its version, the last numbers given, and the version of the list, which every write moves. */
 function wholeList<Held extends { id: string }>(seed: Held[]) {
-  const docs = new Map(seed.map((record) => [record.id, { v: newVersion(), record }]));
+  type Entry = { v: string; record: Held; memos?: OrderMemo[] };
+  const docs = new Map<string, Entry>(
+    seed.map((record) => [record.id, { v: newVersion(), record }]),
+  );
   const numbering: Record<string, number> = {};
   let version = seed.length > 0 ? newVersion() : '';
   const moved = () => {
@@ -658,9 +702,20 @@ function wholeList<Held extends { id: string }>(seed: Held[]) {
           },
     /** One write: each record in the place of the one of its id, or after the last. */
     put: (records: Held[]) => {
-      const made = records.map((record) => ({ v: newVersion(), record }));
+      // what stands beside a record, an order's memos, stays through its save
+      const made = records.map((record) => ({
+        ...docs.get(record.id),
+        v: newVersion(),
+        record,
+      }));
       for (const doc of made) docs.set(doc.record.id, doc);
       return { docs: structuredClone(made), copy: moved() };
+    },
+    /** An order's memos written beside it, its version as it was; none leaves no field. */
+    memos: (id: string, memos: OrderMemo[]) => {
+      const { memos: _was, ...rest } = docs.get(id)!;
+      docs.set(id, memos.length === 0 ? rest : { ...rest, memos });
+      return moved();
     },
     remove: (id: string) => {
       docs.delete(id);
@@ -1352,11 +1407,19 @@ export function createFakeApi({
     const handle = device.authId();
     return handle ? orderFieldsSentTo(signedInUser(handle)) : true;
   };
+  /** Whether the signed-in person is sent an order's memos. */
+  const memosNow = () => {
+    const handle = device.authId();
+    return handle ? can(signedInUser(handle), 'orders.canView') : true;
+  };
   /** An answer as the BFF sends it to the person signed in. */
   const asSentNow = <T>(value: T) =>
-    withoutOrderFields(
-      withoutPersonal(withheldFrom(value, sightOf()), personalNow()),
-      orderFieldsNow(),
+    withoutMemos(
+      withoutOrderFields(
+        withoutPersonal(withheldFrom(value, sightOf()), personalNow()),
+        orderFieldsNow(),
+      ),
+      memosNow(),
     );
 
   /** A list's copy as the person is sent it: where a right keeps it from them (`COPY_RIGHTS`), the list read as
@@ -1379,6 +1442,21 @@ export function createFakeApi({
     );
     return { changed: true as const, version, data: structuredClone(part) };
   }
+
+  /** The acts whose answer is an order alone, and those on a note that answer its order beside it. */
+  const ORDER_ACTS = ['receiveOrderBack', 'recordPayment', 'cancelPayment'];
+  const NOTE_ACTS = ['deliver', 'failDelivery', 'cancelDelivery', 'moveDeliveryStatus'];
+  /** An act's answer holds its order only for who is sent orders (`copySentTo`), as the BFF's does. */
+  const orderByRight = <T>(name: string, answered: T): T => {
+    if (!ORDER_ACTS.includes(name) && !NOTE_ACTS.includes(name)) return answered;
+    const handle = device.authId();
+    const done = answered as { kind: string; doc: object };
+    if (done.kind !== 'done' || !handle || copySentTo('orders', signedInUser(handle))) {
+      return answered;
+    }
+    if (ORDER_ACTS.includes(name)) return { ...done, doc: null } as T;
+    return { ...done, doc: { ...done.doc, order: null } } as T;
+  };
 
   /** Runs `answer`, unless the cue names `call` and has not fired: then its status instead, as
    * the real call's own answer for it, or as the error every other call raises. What it answers
@@ -1405,7 +1483,7 @@ export function createFakeApi({
       // The fake's BFF answered, in its own error shape.
       throw new ApiError(status, true);
     }
-    return asSentNow(await answer());
+    return orderByRight(name, asSentNow(await answer()));
   }
 
   /** A copy of a list that holds money, as the BFF sends it: asked for by the tag the device's version names where
@@ -1424,11 +1502,10 @@ export function createFakeApi({
     held: string,
     ask: (tag: string) => Reply,
   ): Reply => {
-    const sent = orderFieldsNow();
-    const mark = `.${ORDER_FIELDS_MARK}`;
-    const mine = sent ? held : held.endsWith(mark) ? held.slice(0, -mark.length) : NO_TAG;
-    const reply = sentFor(mine, ask);
-    return { ...reply, version: orderFieldsVersion(reply.version, sent) };
+    // A version held needs no mark taken off: who is not sent the fields is not sent the copy either (`COPY_RIGHTS`),
+    // so `sentByRight` reads it for them with no version.
+    const reply = sentFor(held, ask);
+    return { ...reply, version: orderFieldsVersion(reply.version, orderFieldsNow()) };
   };
 
   /** The box each company made since the page loaded was put on; the data set's are on the home box. */
@@ -1863,9 +1940,8 @@ export function createFakeApi({
   const priced = (request: SaveOrderRequest, held: readonly OrderLine[] = []) => {
     const customer = request.walkIn
       ? walkInCopyOf(request.walkIn)
-      : request.customerId === undefined
-        ? undefined
-        : customers.at(request.customerId)?.record;
+      : // Every caller's body names a customer or a walk-in buyer, one of the two, as the schema holds it.
+        customers.at(request.customerId as string)?.record;
     const lines = priceLines(
       request.lines,
       products.records(),
@@ -1910,6 +1986,12 @@ export function createFakeApi({
       lines: lines.lines,
       ...total,
     };
+  };
+  /** A walk-in buyer with no name, as the BFF holds it: a 400 while the company has not turned that on, but for a
+   * draft that is so already. */
+  const mustTakeUnnamed = (request: Pick<SaveOrderRequest, 'walkIn'>, held?: Order) => {
+    if (!request.walkIn?.unnamed || (held && isUnnamed(held.customer))) return;
+    if (!walksInUnnamed(config)) throw new ApiError(400, false, null, UNNAMED_REFUSED);
   };
   /** A save that asks for an order with no products, or sends the customer's message, as the BFF holds it: a 400 while
    * the company has not turned that on, but what the order `held` already holds is saved again. */
@@ -2028,7 +2110,7 @@ export function createFakeApi({
     }
     // The fake's own date is the data set's today, as the page's is; judged after the search above.
     if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
-    const allowed = mayGive(found);
+    const allowed = mayGive(found) && givesNow(flowOf(DEMO_CODE), found);
     if (v !== request.version || !allowed) return metIn(ordersAt(day), id);
     const driver = driversNow().find((one) => one.id === request.driverId);
     if (!driver || !sendableOn(orderDayOf(found), madeOn(request.id)!, request.day))
@@ -2071,12 +2153,14 @@ export function createFakeApi({
     // the status the order stands at as it is given, which a part delivered brings it back to
     const from = statusOf(FLOW_KINDS, flowOf(DEMO_CODE), 'order', found);
     const givenStatus = givenAt(flowOf(DEMO_CODE));
+    const after = flowOf(DEMO_CODE).kinds['order']?.rest;
     const link = {
       id: made.id,
       number: made.number,
       day: made.day,
       driver,
       ...(from === 'confirmed' ? {} : { from }),
+      ...(after === undefined ? {} : { after }),
       ...partOfLink(found, given),
       ...(givenStatus === undefined ? {} : { landed: true as const }),
     };
@@ -2814,7 +2898,8 @@ export function createFakeApi({
           throw new ApiError(404, true, null, SIGN_UP_WAITING);
         }
         if (code && refusedCodes.has(code)) throw new ApiError(404, true);
-        return docNow();
+        const doc = docNow();
+        return device.authId() ? doc : { ...doc, config: withoutOffPhones(doc.config) };
       }),
 
     listSignUps: () =>
@@ -2952,14 +3037,19 @@ export function createFakeApi({
       call(
         'saveConfig',
         () => {
+          // (the config alone: the fake's own versions are no tags)
+          if (!saveConfigRequestSchema.shape.config.safeParse(next).success) {
+            throw new ApiError(400);
+          }
           // A moved version is a conflict before anything else, as the back end answers it.
           if (readAt !== `v${version}`) return { kind: 'conflict' as const };
+          const kept = withPhoneKept(structuredClone(next), config);
           // A group credo does not show the company is refused, as the back end refuses it.
-          if (changesHiddenGroup(settingsShownOf(shownNow()), config, next))
+          if (changesHiddenGroup(settingsShownOf(shownNow()), config, kept))
             throw new ApiError(403);
           // The back end trims the name and the description as the shared schema does.
           config = {
-            ...structuredClone(next),
+            ...kept,
             name: next.name.trim(),
             description: next.description.trim(),
           };
@@ -4258,6 +4348,7 @@ export function createFakeApi({
         )
           throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
         mustTakeMessage(request);
+        mustTakeUnnamed(request);
         const madeBy = request.message?.photos ? signedInUser(device.authId()!).person : undefined;
         // Priced before a number is drawn: an order refused uses up none.
         const goods = priced(request);
@@ -4320,6 +4411,7 @@ export function createFakeApi({
           )
             throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
           mustTakeMessage(request, found.record);
+          mustTakeUnnamed(request, found.record);
           const next: Order = datedAs(
             messagedAs(
               notedAs(
@@ -4370,6 +4462,7 @@ export function createFakeApi({
       call(
         'sendOrder',
         () => {
+          if (!sendOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
           mustPass({ press: 'send' }, id, request.version);
           return issue(dayOfOrder(id), id, request);
         },
@@ -4380,6 +4473,7 @@ export function createFakeApi({
       call(
         'cancelOrder',
         (): OrderResult => {
+          if (!cancelRequestSchema.safeParse(request).success) throw new ApiError(400);
           mustPress({ press: 'cancel' });
           return withdraw(dayOfOrder(id), id, request.version, request.reason);
         },
@@ -4444,6 +4538,13 @@ export function createFakeApi({
           const driver = mayDeliver();
           const { v, record: found } = requestAt(id);
           if (found.driver.id !== driver.id) throw new ApiError(403);
+          // a waiting note of a day closed for its driver is delivered by nobody
+          if (found.state === 'waiting' && closedFor(found.day, driver.id)) {
+            throw new ApiError(400, true, null, DAY_CLOSED);
+          }
+          // the goods not taken yet, where the driver takes them first
+          if (found.state === 'waiting' && !reportsNow(flowOf(DEMO_CODE), found))
+            return metIn(dayAt(madeOn(id)!), id);
           // No address asked for, or a photo kept that was never asked for: no photo was meant to be sent,
           // so nothing is delivered.
           if (!deliverSentRequestSchema.shape.photos.safeParse(request.photos).success)
@@ -4706,6 +4807,7 @@ export function createFakeApi({
       call<DeliveryResult>(
         'cancelDelivery',
         () => {
+          if (!cancelRequestSchema.safeParse(request).success) throw new ApiError(400);
           mustPress({ press: 'cancelNote' });
           return settle(
             'delivery.cancel',
@@ -4725,6 +4827,23 @@ export function createFakeApi({
           const driver = mayDeliver();
           if (requestAt(id).record.driver.id !== driver.id) throw new ApiError(403);
           if (!failDeliveryRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const { record: found } = requestAt(id);
+          if (found.state === 'waiting' && !reportsNow(flowOf(DEMO_CODE), found))
+            return metIn(dayAt(madeOn(id)!), id);
+          // the photos the report names are the ones it keeps
+          const { photos } = request;
+          if (photos !== undefined && found.state === 'waiting') {
+            const held = asked.get(id) ?? [];
+            const kept = photos.map((photo) => held.find((one) => one.id === photo));
+            if (kept.includes(undefined)) throw new ApiError(400);
+            asked.set(
+              id,
+              (kept as NonNullable<(typeof kept)[number]>[]).map((one) => ({
+                ...one,
+                pending: false,
+              })),
+            );
+          }
           return settle(
             'delivery.cancel',
             id,
@@ -4993,6 +5112,44 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
+    addOrderMemo: (id, request: MemoRequest) =>
+      call<OrderResult>('addOrderMemo', () => {
+        if (!memoRequestSchema.safeParse(request).success) throw new ApiError(400);
+        const day = dayOfOrder(id);
+        const list = ordersAt(day);
+        const found = orderAt(day, id);
+        const memos = found.memos ?? [];
+        // a press again of the same memo is answered as it stands
+        if (memos.some((one) => one.id === request.id)) {
+          return { kind: 'done', doc: { ...standing(list, id), request: null } };
+        }
+        if (!keepsMemos(config)) throw new ApiError(400, true, null, MEMOS_OFF);
+        if (memos.length >= MEMOS_MAX) throw new ApiError(400, true, null, MEMOS_FULL);
+        const memo = { id: request.id, at: stamp(), by: stockBy(), text: request.text.trim() };
+        const copy = list.memos(id, [...memos, memo]);
+        enter('order.memo', id, found.record, found.record);
+        return { kind: 'done', doc: { ...structuredClone(list.at(id)!), copy, request: null } };
+      }),
+
+    deleteOrderMemo: (id, memoId: string) =>
+      call<OrderResult>('deleteOrderMemo', () => {
+        const day = dayOfOrder(id);
+        const list = ordersAt(day);
+        const found = orderAt(day, id);
+        const memos = found.memos ?? [];
+        const held = memos.find((one) => one.id === memoId);
+        if (!held) return { kind: 'done', doc: { ...standing(list, id), request: null } };
+        const { id: mine } = stockBy();
+        if (held.by.id !== mine) throw new ApiError(403);
+        if (!mayDelete(held, mine, stamp())) throw new ApiError(400, true, null, MEMO_LATE);
+        const copy = list.memos(
+          id,
+          memos.filter((one) => one !== held),
+        );
+        enter('order.memoDelete', id, found.record, found.record);
+        return { kind: 'done', doc: { ...structuredClone(list.at(id)!), copy, request: null } };
+      }),
+
     recordPayment: (id, request: PaymentRequest) =>
       call<OrderResult>(
         'recordPayment',
@@ -5038,7 +5195,8 @@ export function createFakeApi({
               ? { kind: 'done', doc: { ...standing(list, id), request: null } }
               : metIn(list, id);
           }
-          if (!mayGoOutside(found.record)) return metIn(list, id);
+          if (!mayGoOutside(found.record) || !givesNow(flowOf(DEMO_CODE), found.record))
+            return metIn(list, id);
           const { dropped: _dropped, ...rest } = found.record;
           const next: Order = { ...rest, outside: request.outside };
           const sentAt = outsideSentAt(flowOf(DEMO_CODE));
@@ -5154,6 +5312,11 @@ export function createFakeApi({
           const link = found.record.request;
           if (!link) return metIn(ordersAt(day), id);
           const note = requestAt(link.id);
+          const { state, day: noteDay, driver: carrier } = note.record;
+          // a day closed for the driver is delivered by nobody
+          if (state === 'waiting' && closedFor(noteDay, carrier.id)) {
+            throw new ApiError(400, true, null, DAY_CLOSED);
+          }
           // over a version that moved: a note already marked delivered so is answered as it stands, any other is a conflict
           if (found.v !== request.version) {
             return note.record.state === 'delivered' && note.record.markedBy !== undefined
@@ -5290,6 +5453,7 @@ export function createFakeApi({
       call<DeliveryResult>(
         'moveDelivery',
         () => {
+          if (!moveDeliveryRequestSchema.safeParse(request).success) throw new ApiError(400);
           const list = dayAt(madeOn(id)!);
           const found = requestAt(id);
           const { record } = found;

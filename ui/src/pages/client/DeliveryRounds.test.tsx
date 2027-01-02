@@ -158,6 +158,33 @@ describe('the delivery notes’ list of a company with a round and slips', () =>
   });
 });
 
+describe('the line of an order not saved', () => {
+  it('counts no draft of a day read whole on which that driver has nothing waiting', async () => {
+    openApp('/deliveries', {
+      override: (spied, original, device) => {
+        round(first)(spied, original);
+        changeRequests(spied, original, (note) =>
+          note.driver.code === TUNG ? { ...note, state: 'delivered' } : note,
+        );
+        const make = device.listKeep.bind(device);
+        device.listKeep = (scope) => {
+          const keep = make(scope);
+          return {
+            ...keep,
+            read: (list) =>
+              list === 'roundDrafts' ? { [`${driver.id}/${DEMO_TODAY}`]: {} } : keep.read(list),
+          };
+        };
+      },
+    });
+
+    await screen.findByRole('link', { name: words.stops.sort }, SLOW);
+    // said until the days are read whole, gone once they are
+    await waitFor(() => expect(screen.queryByText(words.stops.unsavedList)).toBeNull(), SLOW);
+    expect(screen.getByRole('region', { name: driver.name })).toBeTruthy();
+  });
+});
+
 describe('a round’s count of stops with no point', () => {
   it('leads to the first such note: it is brought into view and takes the focus', async () => {
     atWidth('wide');

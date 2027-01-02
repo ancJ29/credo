@@ -65,7 +65,7 @@ bind as written there.
   at the old version one up
   ([why](docs/memo/c-storage.md#the-schema-version-is-checked-at-open)).
 - **The listener binds one address:** `LISTEN_ADDR`, a single IP and never an unspecified one,
-  loopback when unset; on ridge the box's private address
+  loopback when unset; on fjord the box's private address
   ([why](docs/memo/c-storage.md#the-listener-binds-one-address)).
 - **A second copy follows the file within a second (Litestream, the unit's);** a copy by hand goes through
   SQLite's own backup, never a plain file copy

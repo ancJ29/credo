@@ -1,4 +1,5 @@
 import {
+  type CustomField,
   can,
   type DeliveryDoc,
   type DeliveryRequest,
@@ -6,13 +7,12 @@ import {
   type FlowIcon,
   type Language,
   type OrderAction,
-  isWalkIn,
   type OrderCustomer,
   type OrderDoc,
   type OrderHistoryReply,
   orderDayOf,
   phoneShown,
-  picksShown,
+  picksTable,
 } from '@credo/shared';
 import { useFirstRows } from '../useFirstRows';
 import { Group, Stack, Text } from '@mantine/core';
@@ -30,6 +30,7 @@ import { Tag } from '../components/atoms/Tag';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { CustomerBox } from '../components/atoms/CustomerBox';
 import { LineRows, type LineRow } from '../components/atoms/LineRows';
+import { PicksTable } from '../components/molecules/PicksTable';
 import { TitleRow } from '../components/molecules/TitleRow';
 import { ToneBox } from '../components/atoms/ToneBox';
 import { flowIconNode, ICON_SIZES, TYPE } from '../design-system/tokens';
@@ -42,6 +43,7 @@ import type { CodesNow } from '../codeNow';
 import { useStatusWords } from '../flow';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { initialsOf } from './OrderHead';
+import { buyerCalled } from './OrderParts';
 
 /** The words a delivery note's state falls back on where the company gave none: its colour and its icon, as the status box draws them. */
 const BOX_OF = {
@@ -56,7 +58,7 @@ const BOX_OF = {
 /** A number written inside a sentence with its hyphens non-breaking, so it never breaks across two lines. */
 const whole = (text: string) => text.replaceAll('-', '\u2011');
 
-/** The head of a delivery note's page: the number with its "⋯" menu, the badge with its marks, then the order's line. */
+/** The head of a delivery note's page: the number (with its "⋯" menu where given), the badge with its marks, then the order's line. */
 export function NoteHead({
   request,
   today,
@@ -71,7 +73,8 @@ export function NoteHead({
   request: DeliveryRequest;
   today: string;
   badge: ReactNode;
-  menu: MenuAct[];
+  /** The "⋯" menu's acts; the office's page leaves them to its top row. */
+  menu?: MenuAct[];
   /** A menu of one act alone is drawn as that act's own button, not "⋯". */
   loneAct?: boolean;
   /** The order's line, under the badge: the driver's own page leaves it out. */
@@ -94,7 +97,7 @@ export function NoteHead({
             level="page"
           />
         </div>
-        {loneAct && menu.length === 1 ? (
+        {menu === undefined ? null : loneAct && menu.length === 1 ? (
           <IconAction
             framed
             label={menu[0].label}
@@ -143,24 +146,31 @@ export function CustomerCard({
   page,
   customer,
   acts,
+  joined = false,
 }: {
   page: PageProps;
   customer: OrderCustomer;
   acts: ReactNode;
+  /** The address and the phone in one run: an order's page on a phone, where the destination is not the subject. */
+  joined?: boolean;
 }) {
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
+  const number = phone === '' ? '' : phoneShown(phone);
+  const parts = [address, number].filter((part) => part !== '');
+  const called = buyerCalled(t, customer);
   return (
     <CustomerBox
-      letters={initialsOf(customer.name)}
+      letters={initialsOf(called.name)}
       name={
         <Group gap="xs">
-          <PersonName name={customer.name} to={customerPathFor(page.user, customer)} />
-          {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
+          <PersonName name={called.name} to={customerPathFor(page.user, customer)} />
+          {called.tag && <Tag>{called.tag}</Tag>}
         </Group>
       }
-      lines={[address, phone === '' ? '' : phoneShown(phone)].filter((part) => part !== '')}
+      lines={joined && parts.length > 0 ? [parts.join(' · ')] : parts}
+      whole={joined ? number : undefined}
       acts={acts}
     />
   );
@@ -434,14 +444,18 @@ export function NoteInfo({
   );
 }
 
-/** The "Sản phẩm" tab: a row a line, its name over "quantity unit × price" and its amount at the right, and where the reader sees the total, its own row last. */
+/** The "Sản phẩm" tab: a row a line, its name over "quantity unit × price" and its amount at the right (with no price,
+ * the quantity and its unit at the right and nothing under the name), and where the reader sees the total, its own row last. */
 export function NoteLines({
   request,
   codes,
   prices,
   totalShown,
   user,
+  fields,
 }: {
+  /** The products' own fields, whose options order a picked line's columns. */
+  fields?: readonly CustomField[] | undefined;
   /** Who reads: each good is a link to its product for whoever may open products; left out, words. */
   user?: PageProps['user'];
   request: DeliveryRequest;
@@ -452,26 +466,29 @@ export function NoteLines({
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const first = useFirstRows(request.lines.length);
-  const rows: LineRow[] = request.lines.map((line) => ({
-    key: line.productId,
-    name: (
-      <PersonName
-        quiet
-        name={`${codes('products', { id: line.productId, code: line.code })} · ${line.name}`}
-        to={user && productPathFor(user, line.productId)}
-      />
-    ),
-    line:
-      prices && line.price !== undefined
-        ? t('orders.lineEach', {
-            quantity: numberOf(line.quantity, i18n.language),
-            unit: line.unit,
-            price: money(line.price),
-          })
-        : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
-    figure: prices && line.amount !== undefined ? money(line.amount) : undefined,
-    picks: line.picks && picksShown(line.picks, i18n.language as Language),
-  }));
+  const rows: LineRow[] = request.lines.map((line) => {
+    const quantity = numberOf(line.quantity, i18n.language);
+    // With no price the quantity is what the row is read for, so it stands at the row's end.
+    const sum = prices && line.amount !== undefined ? money(line.amount) : undefined;
+    return {
+      key: line.productId,
+      name: (
+        <PersonName
+          quiet
+          name={`${codes('products', { id: line.productId, code: line.code })} · ${line.name}`}
+          to={user && productPathFor(user, line.productId)}
+        />
+      ),
+      line:
+        sum === undefined
+          ? undefined
+          : t('orders.lineEach', { quantity, unit: line.unit, price: money(line.price!) }),
+      figure: sum ?? `${quantity} ${line.unit}`,
+      picks: line.picks && (
+        <PicksTable table={picksTable(line.picks, i18n.language as Language, fields)} />
+      ),
+    };
+  });
   const drawn = rows.slice(0, first.shown);
   return (
     <Stack gap="xs" align="stretch">

@@ -2,6 +2,7 @@ import type { CustomField, OrderCustomer, OrderDoc, Product } from '@credo/share
 import { describe, expect, it } from 'vitest';
 import {
   buyerOf,
+  copyStart,
   dayRange,
   heldBy,
   joined,
@@ -10,6 +11,8 @@ import {
   pricedLines,
   saveOf,
   stepOf,
+  hasNoProducts,
+  otherBuyer,
   type FormBoxes,
 } from './orderFormState';
 
@@ -39,6 +42,69 @@ describe('the order form state', () => {
       { productId: 'a', quantity: 3 },
     ]);
     expect(joined([], 'a', 2)).toEqual([{ productId: 'a', quantity: 2 }]);
+  });
+
+  it('copies the buyer, the lines without their prices and the note, never days, urgency, own values or photos', () => {
+    const record = {
+      id: 'o1',
+      number: 'DH-1',
+      customer: { kind: 'customer', id: 'c1', name: 'X' },
+      lines: [
+        { productId: 'a', quantity: 2, price: 5, amount: 10 },
+        { productId: 'b', quantity: 1, picks: { cells: [{ values: ['M'], quantity: 1 }] } },
+      ],
+      note: 'gói riêng',
+      message: { text: 'chiều nay', photos: ['ph'] },
+      extra: { k: 1 },
+      urgent: true,
+      orderedOn: '2026-12-19',
+      deliverOn: '2026-12-22',
+    };
+    expect(copyStart(doc(record))).toEqual({
+      customerId: 'c1',
+      lines: [
+        { productId: 'a', quantity: 2 },
+        { productId: 'b', quantity: 1, cells: [{ values: ['M'], quantity: 1 }] },
+      ],
+      note: { text: 'gói riêng', customerId: 'c1' },
+      photosLeft: true,
+      from: { id: 'o1', number: 'DH-1' },
+    });
+    const walkIn = { walkIn: true, name: 'Lan', extra: { phone: '0900000000' } };
+    const spoken = copyStart(
+      doc({ ...record, customer: walkIn, lines: [], note: '', message: { text: '5 áo' } }),
+    );
+    expect(spoken).toMatchObject({ customerId: '', lines: [], message: '5 áo' });
+    expect(spoken.walkIn?.name).toBe('Lan');
+    expect(spoken).not.toHaveProperty('note');
+    expect(spoken).not.toHaveProperty('photosLeft');
+    expect(copyStart(doc({ ...record, customer: walkIn })).note).toEqual({
+      text: 'gói riêng',
+      customerId: '',
+      name: 'Lan',
+      phone: '0900000000',
+    });
+  });
+
+  it('tells another buyer than a copied note’s from nobody chosen and from the same one', () => {
+    const none = { name: '', phone: '', address: '', mapUrl: '' };
+    const listed = { text: 't', customerId: 'c1' };
+    const at = (walkInOn: boolean, customerId: string, name = '', phone = '') => ({
+      walkInOn,
+      customerId,
+      buyer: { ...none, name, phone },
+    });
+    expect(otherBuyer(listed, at(false, 'c1'))).toBe(false);
+    expect(otherBuyer(listed, at(false, ''))).toBe(false);
+    expect(otherBuyer(listed, at(false, 'c2'))).toBe(true);
+    expect(otherBuyer(listed, at(true, 'c1'))).toBe(false);
+    expect(otherBuyer(listed, at(true, 'c1', 'Mai'))).toBe(true);
+    const walkIn = { text: 't', customerId: '', name: 'Lan', phone: '0900000000' };
+    expect(otherBuyer(walkIn, at(true, '', ' Lan '))).toBe(false);
+    expect(otherBuyer(walkIn, at(true, '', 'Lân', '0900000000'))).toBe(false);
+    expect(otherBuyer(walkIn, at(true, '', 'Mai'))).toBe(true);
+    expect(otherBuyer({ ...walkIn, phone: '' }, at(true, '', 'Mai'))).toBe(true);
+    expect(otherBuyer(walkIn, at(false, 'c2'))).toBe(true);
   });
 
   it('draws lines at the saved price, else the list price, else none', () => {
@@ -92,12 +158,31 @@ describe('the order form state', () => {
     );
   });
 
+  it('says an order has no products only with a word or a photo and no product, or as it was saved', () => {
+    const lined = doc({ lines: [{ productId: 'a', quantity: 1 }] });
+    const nothing = doc({ lines: [] });
+    const spoken = doc({ lines: [], message: { text: 'áo' } });
+    expect(hasNoProducts(null, [], '', '', [])).toBe(false);
+    expect(hasNoProducts(null, [], '', '  ', [])).toBe(false);
+    expect(hasNoProducts(null, [], '', 'áo', [])).toBe(true);
+    expect(hasNoProducts(null, [], '', '', ['p'])).toBe(true);
+    expect(hasNoProducts(null, [], 'a', 'áo', [])).toBe(false);
+    expect(hasNoProducts(null, [{ productId: 'a', quantity: 1 }], '', 'áo', [])).toBe(false);
+    expect(hasNoProducts(lined, [], '', '', [])).toBe(false);
+    expect(hasNoProducts(spoken, [], '', '', [])).toBe(false);
+    // saved with nothing before: it still saves as it did
+    expect(hasNoProducts(nothing, [], '', '', [])).toBe(true);
+  });
+
   it('reads which step shows', () => {
     const all = [true, true, true, true];
     expect(stepOf(NaN, all)).toBe(1);
     expect(stepOf(2.5, all)).toBe(1);
     expect(stepOf(0, all)).toBe(1);
-    expect(stepOf(5, all)).toBe(1);
+    // a number past the last is the last: an old address's third or fourth stage of two
+    expect(stepOf(5, all)).toBe(4);
+    expect(stepOf(3, [true, true])).toBe(2);
+    expect(stepOf(4, [false, true])).toBe(1);
     expect(stepOf(3, all)).toBe(3);
     expect(stepOf(3, [true, false, true, true])).toBe(2);
     expect(stepOf(4, all)).toBe(4);
@@ -281,5 +366,71 @@ describe('an order with no products in the form', () => {
   it('holds the order’s lines only where the order has none', () => {
     expect(heldBy({ ...boxes, noLines: true }, '2026-12-20').lines(none)).toBe(true);
     expect(heldBy({ ...boxes, noLines: true }, '2026-12-20').lines(null)).toBe(false);
+  });
+});
+
+describe('a walk-in with a phone and no name', () => {
+  const PHONE = '0903111001';
+  const WRITTEN = 'Khách lẻ · 0903-111-001';
+  const buyer = { name: '', phone: PHONE, address: '', mapUrl: '' };
+  const saved = (name: string) =>
+    doc({
+      day: '2026-12-20',
+      customer: { walkIn: true, unnamed: true, name, extra: { phone: PHONE } },
+      lines: [],
+    });
+  const sent = (over: Partial<typeof buyer>, was: OrderDoc | null = null, word?: string) =>
+    saveOf(
+      {
+        customerId: '',
+        walkInOn: true,
+        buyer: { ...buyer, ...over },
+        lines: [],
+        note: '',
+        orderedOn: '2026-12-20',
+        deliverOn: '',
+      },
+      [],
+      {
+        doc: was,
+        madeDay: '2026-12-20',
+        copyFrom: undefined,
+        urgent: false,
+        repriced: false,
+        ...(word === undefined ? {} : { walkInWord: word }),
+      },
+    ).request.walkIn;
+
+  it('is read back as an empty name box', () => {
+    expect(buyerOf(saved(WRITTEN).record.customer)).toMatchObject({ name: '', phone: PHONE });
+  });
+
+  it('is sent by a name written from the phone, marked, only where the word for it is given', () => {
+    expect(sent({}, null, 'Khách lẻ')).toEqual({ name: WRITTEN, unnamed: true, phone: PHONE });
+    expect(sent({})).toEqual({ name: '', phone: PHONE });
+    expect(sent({ name: 'An' }, null, 'Khách lẻ')).toEqual({ name: 'An', phone: PHONE });
+  });
+
+  it('keeps the saved name while the phone stands, and writes it anew for another', () => {
+    const was = saved(WRITTEN);
+    expect(sent({}, was, 'Walk-in')?.name).toBe(WRITTEN);
+    expect(sent({ phone: '0903111002' }, was, 'Walk-in')?.name).toBe('Walk-in · 0903-111-002');
+  });
+
+  it('is told apart by the phone, so a copied note goes to no other person', () => {
+    const at = (name: string, phone: string) => ({
+      walkInOn: true,
+      customerId: '',
+      buyer: { ...buyer, name, phone },
+    });
+    const note = { text: 't', customerId: '', name: '', phone: PHONE };
+    expect(otherBuyer(note, at('', PHONE))).toBe(false);
+    expect(otherBuyer(note, at('', ''))).toBe(false);
+    expect(otherBuyer(note, at('', '0903111002'))).toBe(true);
+    expect(otherBuyer(note, at('Mai', PHONE))).toBe(false);
+    // an original with a name: its phone tells only where no name is asked
+    const named = { ...note, name: 'Lan' };
+    expect(otherBuyer(named, at('', '0903111002'))).toBe(false);
+    expect(otherBuyer(named, at('', '0903111002'), true)).toBe(true);
   });
 });

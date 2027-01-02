@@ -25,8 +25,6 @@ import {
   IconTrash,
   IconUsers,
   IconX,
-  IconClipboardList,
-  IconHome,
   IconArrowLeft,
 } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -71,7 +69,7 @@ import { PageState } from '../components/organisms/PageState';
 import { StaffNobody, StaffNoMatch } from '../parts/StaffStates';
 import { PageTabs } from '../components/organisms/PageTabs';
 import { PageFoot } from '../components/organisms/PageFoot';
-import { RecordDock } from '../components/organisms/RecordDock';
+import { RecordTop } from '../components/organisms/RecordTop';
 import { BottomBar } from '../components/organisms/BottomBar';
 import { MadeDays } from '../parts/MadeDays';
 import { SaveBar } from '../components/organisms/SaveBar';
@@ -477,21 +475,20 @@ function DataTableSample({ state: { name } }: { state: PartState }) {
 /** A table with a total line, and one whose name opens a page. */
 export const DataTableStates = platesOf('DataTable', (state) => <DataTableSample state={state} />);
 
-/** A panel at each of its states, drawn by the part itself: unnamed and named, over a line. */
-function PanelSample({ state: { name } }: { state: PartState }) {
-  const { t } = useTranslation();
+/** A panel drawn by the part itself, over a line. */
+function PanelSample() {
   const words = SAMPLES[useLanguage()];
   return (
     <Stack w={474} maw="100%">
-      <Panel label={name === 'Named' ? t('services.storage') : undefined}>
+      <Panel>
         <Text>{words.changesKept}</Text>
       </Panel>
     </Stack>
   );
 }
 
-/** A panel with no name, and one named by its label. */
-export const PanelStates = platesOf('Panel', (state) => <PanelSample state={state} />);
+/** A panel, over what it holds. */
+export const PanelStates = platesOf('Panel', () => <PanelSample />);
 
 /** A menu row at each of its states, drawn by the part itself: a way on to an address, and an act with no icon or arrow. */
 function MenuRowSample({ state: { name } }: { state: PartState }) {
@@ -631,9 +628,11 @@ function GroupColumnsSample() {
 /** The groups of a settings list, two to a line where the page is wide. */
 export const GroupColumnsStates = platesOf('GroupColumns', () => <GroupColumnsSample />);
 
-/** The "+" of a list's title row at each of its states, drawn by the part itself: one that goes to an address, one that acts when pressed. */
+/** A list's add at each of its states, drawn by the part itself: a "+" to an address, one that acts when pressed, and the filled press with its word. */
 function AddActSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
+  if (name === 'With a word')
+    return <AddAct onClick={NOTHING} label={t('staff.add')} short={t('common.addShort')} />;
   return name === 'An address' ? (
     <AddAct to="/48b74d079/gallery/molecules/add-act" label={t('staff.add')} />
   ) : (
@@ -1270,13 +1269,12 @@ function SettingSwitchSample({ name }: { name: string }) {
         checked={on}
         onChange={setOn}
         start={name === 'At the row’s end'}
-        named={name === 'Named only'}
       />
     </Stack>
   );
 }
 
-/** The switch after its word, at the row's end, and named for a reader of the screen only. */
+/** The switch after its word, and at the row's end. */
 export const SettingSwitchStates = platesOf('SettingSwitch', ({ name }) => (
   <SettingSwitchSample name={name} />
 ));
@@ -1322,18 +1320,26 @@ export const ChoicePillsStates = platesOf('ChoicePills', ({ name }) => (
 function DayPillsSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const four = name.startsWith('Four');
   const [chosen, setChosen] = useState<string | null>(
-    name.startsWith('No day') ? null : name.startsWith('Another') ? 'other' : 'tomorrow',
+    four
+      ? 'undated'
+      : name.startsWith('No day')
+        ? null
+        : name.startsWith('Another')
+          ? 'other'
+          : 'tomorrow',
   );
   return (
     <Stack w={358} maw="100%">
       <DayPills
         label={t('orders.deliverOn')}
-        day={chosen === null ? '' : weekdayDay(DAY, language)}
+        day={chosen === null || chosen === 'undated' ? '' : weekdayDay(DAY, language)}
         pills={[
           { value: 'tomorrow', label: t('fields.presetTomorrow') },
           { value: 'today', label: t('fields.presetToday') },
           { value: 'other', label: t('fields.dayOther') },
+          ...(four ? [{ value: 'undated', label: t('fields.dayNone') }] : []),
         ]}
         chosen={chosen}
         onPress={setChosen}
@@ -1513,22 +1519,25 @@ function PageFootSample() {
 
 export const PageFootStates = platesOf('PageFoot', () => <PageFootSample />);
 
-/** A record page's dock, on a phone: the back, and the list's and the home page's presses in one pill. */
-function RecordDockSample() {
+/** A record page's top row, on a phone: the way back to the list, and "⋯" at its end. */
+function RecordTopSample() {
   const { t } = useTranslation();
   return (
-    <Stack w={394} maw="100%" mih={120} justify="flex-end">
-      <RecordDock
-        back={t('dock.back')}
-        onBack={NOTHING}
-        list={{ to: '/orders', label: t('nav.orders'), icon: IconClipboardList }}
-        home={{ to: '/home', label: t('dock.home'), icon: IconHome }}
+    <Stack w={394} maw="100%" p="md">
+      <RecordTop
+        back={{ href: '/orders', label: t('orders.back'), words: t('nav.orders') }}
+        acts={
+          <ActionMenu
+            label={t('person.moreActs')}
+            acts={[{ label: t('orders.copy'), onClick: NOTHING }]}
+          />
+        }
       />
     </Stack>
   );
 }
 
-export const RecordDockStates = platesOf('RecordDock', () => <RecordDockSample />);
+export const RecordTopStates = platesOf('RecordTop', () => <RecordTopSample />);
 
 /** A page's bottom bar, on a phone: the back press and the main press filling the rest; drawn by the part at its measures. */
 function BottomBarSample({ name }: { name: string }) {

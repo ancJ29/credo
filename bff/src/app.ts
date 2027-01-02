@@ -9,8 +9,6 @@ import {
   HOME_BOX,
   layersOf,
   limitsPresses,
-  personalSentTo,
-  priceSightOf,
   recordKeys,
   resolvePermissions,
   type SessionReplyBody,
@@ -18,7 +16,7 @@ import {
   storedClientSchema,
   type StoredUser,
   withheldFrom,
-  orderFieldsSentTo,
+  withoutMemos,
   withoutOrderFields,
   withoutPersonal,
 } from '@credo/shared';
@@ -31,6 +29,7 @@ import { guardRoutes } from './guard';
 import { HttpError, replyFor, unauthorized } from './errors';
 import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
+import { sentTo } from './records/copies';
 import { customerOfLink, linkKeyFrom } from './records/customer-link';
 import { firstSetupTold } from './records/first-setup';
 import { readPresses } from './records/presses';
@@ -61,6 +60,7 @@ import { registerManifestRoute } from './routes/manifest';
 import { registerOperatorAuth } from './routes/operator-auth';
 import { registerOperatorTeamRoutes } from './routes/operator-team';
 import { registerOrderHistory } from './routes/order-history';
+import { registerOrderMemoRoutes } from './routes/order-memos';
 import { registerRecordFieldRoutes } from './routes/record-fields';
 import { registerOrderOutsideRoutes } from './routes/order-outside';
 import { registerOrderRoutes } from './routes/orders';
@@ -472,15 +472,18 @@ export function buildApp({
   // that carries a price, an amount or a total loses them on the way out for who holds no right to them, and a
   // person's record its personal items for who may not see them, whatever route answers (a copy, a write's
   // answer, a conflict's current record). A person who holds both rights is sent the answer itself. An
-  // order's own fields go the same way for who holds no right to orders.
+  // order's own fields go the same way for who holds no right to orders, and its memos for who may not see
+  // orders.
   app.addHook('preSerialization', async (request, _reply, payload) => {
-    const { who } = request;
-    return who
-      ? withoutOrderFields(
-          withoutPersonal(withheldFrom(payload, priceSightOf(who)), personalSentTo(who)),
-          orderFieldsSentTo(who),
-        )
-      : payload;
+    if (!request.who) return payload;
+    const sent = sentTo(request.who);
+    return withoutMemos(
+      withoutOrderFields(
+        withoutPersonal(withheldFrom(payload, sent.sight), sent.personal),
+        sent.fields,
+      ),
+      sent.copy('orders'),
+    );
   });
 
   registerConfigRoutes(app, { signedIn });
@@ -534,6 +537,7 @@ export function buildApp({
   registerRecordFieldRoutes(app);
   registerOrderReturnRoutes(app, { now, dateNow: today });
   registerOrderPaymentRoutes(app, { now, dateNow: today });
+  registerOrderMemoRoutes(app, { now });
   registerOrderHistory(app, { activity });
   registerDeliveryRoutes(app, { now, dateNow: today });
   registerDeliveryPhotoRoutes(app, { now, dateNow: today, photoStore, envName });

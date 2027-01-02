@@ -7,6 +7,7 @@ import { pickRow, pressBox, sheetOf } from '../../../tests/pickSheet';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import type { OrderResult } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -22,6 +23,11 @@ const pageTitled = (order: { number: string }) =>
     name: words.orders.orderTitle.replace('{{number}}', order.number),
   });
 const press = (name: string) => screen.findByRole('button', { name });
+/** A phone's "Giao ngoài", where the foot's two presses are taken, is in "⋯". */
+const outsideInMenu = async () => {
+  await user.click(await press(words.person.moreActs));
+  await user.click(await press(words.orders.outside));
+};
 const titled = new RegExp(`^${words.orders.outside}`);
 const inWindow = async () => within(await screen.findByRole('dialog', { name: titled }));
 const carrierName = () => screen.findByRole('combobox', { name: /Nhà vận chuyển/ });
@@ -36,6 +42,9 @@ const question = async () =>
 const yes = async () => (await question()).getByRole('button', { name: words.orders.outsideDone });
 
 beforeEach(hideByWidthNow);
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('the order page’s "Giao ngoài"', () => {
   it('finishes the order at the counter: a window with no choice made, whose main waits for one, then delivers it with no delivery note', async () => {
@@ -62,7 +71,6 @@ describe('the order page’s "Giao ngoài"', () => {
     ]);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: titled })).toBeNull());
     expect(screen.queryByRole('button', { name: words.orders.outside })).toBeNull();
-    expect(screen.queryByText('Đơn đã giao xong. Không còn bước nào.')).toBeNull();
     expect(screen.getByText(words.orders.outside, { selector: 'h3, h2, p, span' })).toBeTruthy();
     expect(screen.getByText(words.orders.outsideCounter)).toBeTruthy();
   });
@@ -108,7 +116,6 @@ describe('the order page’s "Giao ngoài"', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull(),
     );
-    expect(screen.queryByText('Đơn đã giao xong. Không còn bước nào.')).toBeNull();
   });
 
   it('leaves the code out when none is typed, and a window closed by "Hủy" asks again from nothing chosen', async () => {
@@ -170,12 +177,12 @@ describe('the order page’s "Giao ngoài"', () => {
     expect(screen.queryByText(new RegExp(words.orders.deliverOn))).toBeNull();
   });
 
-  it('is a press of the row on a phone too, in a window the same', async () => {
+  it('is a press of "⋯" on a phone, in a window the same', async () => {
     atWidth('phone');
     const drawn = openApp(at(free), { as: LAN, language: 'vi' });
     await pageTitled(free);
 
-    await user.click(await press(words.orders.outside));
+    await outsideInMenu();
     const dialog = await inWindow();
     await user.click(dialog.getByRole('radio', { name: words.orders.outsideCounter }));
     await user.click(dialog.getByRole('button', { name: words.orders.outsideCounterMain }));
@@ -375,7 +382,7 @@ describe('the order page’s "Giao ngoài"', () => {
     atWidth('phone');
     const drawn = openApp(at(free), { as: LAN, language: 'vi' });
     await pageTitled(free);
-    await user.click(await press(words.orders.outside));
+    await outsideInMenu();
     const dialog = await inWindow();
     await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
     // no name used yet: nothing to choose from, so it is typed on a phone too

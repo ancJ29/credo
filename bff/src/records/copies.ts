@@ -1,19 +1,25 @@
 import {
   type CopiesReply,
+  type CopyKind,
   type CopyName,
   copyPartsOf,
+  copySentTo,
   type DayCopy,
   type HeldCopies,
   markedVersion,
+  orderFieldsSentTo,
   orderFieldsVersion,
   partSent,
+  personalSentTo,
   personalVersion,
   type PriceSight,
+  priceSightOf,
   recordKeys,
   sentInPart,
   WITHHELD_DATA,
   withheldVersion,
 } from '@credo/shared';
+import type { Who } from '../routes/request';
 import { closedDaysOf } from './closed-days';
 import { deliveriesOf } from './deliveries';
 import type { TenantStorage } from './records';
@@ -107,38 +113,55 @@ function setupOnce(
   return () => (read ??= handed ? Promise.resolve(handed) : readSetup(storage));
 }
 
-/** Whether a copy is sent to the person asking: the declaration of who each kind goes to (`COPY_RIGHTS`) read for them. */
-export type SentTo = (name: CopyName) => boolean;
-const EVERYBODY: SentTo = () => true;
+/** What a person may be sent, all of it at once: a right added is a fact here, which no caller can leave out. */
+export type Sent = {
+  /** How much of the money. */
+  sight: PriceSight;
+  /** Whether a copy of this name is sent: who each kind goes to (`COPY_RIGHTS`), read for them. */
+  copy: (name: CopyName | CopyKind) => boolean;
+  /** What a copy not sent whole holds in its place (`partSent`): of a kind sent in part the person's own records,
+   * of any other the list read as empty, and `read` is not called. */
+  part: <List>(name: CopyName, read: () => Promise<List>) => Promise<List>;
+  /** Whether people's personal items are. */
+  personal: boolean;
+  /** Whether an order's own fields are. */
+  fields: boolean;
+  /** Who is asking, where a copy's data differs by the reader. */
+  reader: Reader;
+};
+
+/** {@link Sent} for the person calling. */
+export const sentTo = (who: Who): Sent => ({
+  sight: priceSightOf(who),
+  copy: (name) => copySentTo(name, who),
+  part: async <List>(name: CopyName, read: () => Promise<List>) =>
+    partSent(name, sentInPart(name) ? await read() : (WITHHELD_DATA as List), {
+      person: who.employeeId,
+    }),
+  personal: personalSentTo(who),
+  fields: orderFieldsSentTo(who),
+  reader: who,
+});
 
 /** The version a copy is told under to the person asking, and whether its list is withheld from them: a list
  * that holds money (`priced`) is told by a version that names their sight, one that holds personal items
- * (`personal`) by one that says whether they are sent them (`personalSent`), and a copy kept from them
- * (`sent` false) by one that says so. */
+ * (`personal`) by one that says whether they are sent them, one that holds orders (`ordered`) by one that says
+ * whether their own fields are, and a copy kept from them by one that says so. */
 export function toldVersion(
   version: string,
   {
+    name,
     priced = false,
     personal = false,
-    sight,
-    sent,
-    personalSent = true,
     ordered = false,
-    fieldsSent = true,
-  }: {
-    priced?: boolean;
-    personal?: boolean;
-    sight: PriceSight;
-    sent: boolean;
-    personalSent?: boolean;
-    ordered?: boolean;
-    fieldsSent?: boolean;
-  },
+  }: { name: CopyName; priced?: boolean; personal?: boolean; ordered?: boolean },
+  sent: Sent,
 ) {
-  const priceMarked = priced ? markedVersion(version, sight) : version;
-  const money = ordered ? orderFieldsVersion(priceMarked, fieldsSent) : priceMarked;
-  const marked = personal ? personalVersion(money, personalSent) : money;
-  return { version: sent ? marked : withheldVersion(marked), withheld: !sent };
+  const priceMarked = priced ? markedVersion(version, sent.sight) : version;
+  const money = ordered ? orderFieldsVersion(priceMarked, sent.fields) : priceMarked;
+  const marked = personal ? personalVersion(money, sent.personal) : money;
+  const withheld = !sent.copy(name);
+  return { version: withheld ? withheldVersion(marked) : marked, withheld };
 }
 
 /** A copy as it stands: its version now, and what reads its data. Its tags are read before the records
@@ -169,18 +192,14 @@ export const ANSWER_MAX_BYTES = 3 * 1024 * 1024;
  * data, as {@link copyNow} reads one: every tag they are made from is read in one call, and only the
  * lists that moved are read. They go in in the order asked until the next would pass the most an answer
  * holds; that one and those after it are `left`, by name. The first always goes in, whatever its size. One
- * that cannot be read stops no other: it is in `faults`, with why. The staff's setup is read once for its
- * version and its data, or is the one `handed`. */
+ * that cannot be read stops no other: it is in `faults`, with why. `sent` is what the person asking may be
+ * sent. The staff's setup is read once for its version and its data, or is the one `handed`. */
 export async function movedOf(
   storage: TenantStorage,
   held: HeldCopies,
   build: string,
+  sent: Sent,
   handed?: Awaited<ReturnType<typeof readSetup>>,
-  sight: PriceSight = 'prices',
-  sentTo: SentTo = EVERYBODY,
-  personalSent = true,
-  reader: Reader = null,
-  fieldsSent = true,
 ): Promise<Pick<CopiesReply, 'moved' | 'left'> & { faults: Map<CopyName, unknown> }> {
   const asked = (Object.keys(held) as CopyName[]).map((name) => {
     const versioned = versionedOf(name);
@@ -204,27 +223,18 @@ export async function movedOf(
       faults.set(name, version.reason);
       return [];
     }
-    const told = toldVersion(version.value, {
-      priced: versioned.priced,
-      personal: versioned.personal,
-      sight,
-      sent: sentTo(name),
-      personalSent,
-      ordered: versioned.ordered,
-      fieldsSent,
-    });
+    const { priced, personal, ordered } = versioned;
+    const told = toldVersion(version.value, { name, priced, personal, ordered }, sent);
     return held[name] === told.version
       ? []
       : [
           {
             name,
             version: told.version,
-            // A copy kept from the person is read as empty, and no list is read for it, or in part.
+            // A copy kept from the person is read as empty or in part, and of no part is the list read.
             data: async () => {
-              const read = async () => await versioned.data(storage, tags, setup, reader);
-              if (!told.withheld) return await read();
-              const list = sentInPart(name) ? await read() : WITHHELD_DATA;
-              return partSent(name, list, { person: reader?.employeeId });
+              const read = async () => await versioned.data(storage, tags, setup, sent.reader);
+              return told.withheld ? await sent.part(name, read) : await read();
             },
           },
         ];

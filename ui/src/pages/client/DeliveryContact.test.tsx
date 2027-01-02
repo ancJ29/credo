@@ -8,9 +8,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { daysRead, holdRequests } from '../../../tests/deliveries';
 import { docIn } from '../../../tests/lists';
 import { openApp, person, type Spied } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -183,6 +187,30 @@ describe('a phone and an address added from the delivery', () => {
       version: v,
       name: record.name,
       extra: { taxId: '0312345678', group: 'dealer', phone: PHONE, address: ADDRESS },
+    });
+  });
+
+  it.each([
+    ['takes a photo’s point off', true, {}],
+    ['keeps a point a person chose', false, { lat: 10.75, lng: 106.67 }],
+  ])('%s with the address it was beside, changed', async (_name, photo, left) => {
+    rights();
+    const point = { lat: 10.75, lng: 106.67 };
+    const photoPins = photo ? { photoPins: [point] } : {};
+    record.extra = { address: ADDRESS, ...point, ...photoPins };
+    const drawn = open({});
+    await fromMenu(words.contact.addPhone);
+    await windowOf();
+    await user.clear(box(words.lists.columns.address));
+    await user.type(box(words.lists.columns.address), '5 Lê Lợi');
+
+    await user.click(screen.getByRole('button', { name: words.parts.save }));
+
+    await waitFor(() => expect(drawn.api.saveCustomer).toHaveBeenCalledOnce());
+    expect(drawn.api.saveCustomer.mock.calls[0][1].extra).toEqual({
+      address: '5 Lê Lợi',
+      ...photoPins,
+      ...left,
     });
   });
 

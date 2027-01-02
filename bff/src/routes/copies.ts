@@ -4,21 +4,14 @@ import {
   copiesRequestSchema,
   type CopyName,
   copyPartsOf,
-  orderFieldsSentTo,
-  partSent,
   copyQuerySchema,
   copyRoute,
-  copySentTo,
   PAGE_FORMS_HEADER,
-  personalSentTo,
-  priceSightOf,
-  sentInPart,
-  WITHHELD_DATA,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse } from '../errors';
 import { anyPerson, guarded, whoOf } from '../guard';
-import { movedOf, toldVersion } from '../records/copies';
+import { movedOf, sentTo, toldVersion } from '../records/copies';
 import { readWhole, versionOfList, type Whole, type WholeList } from '../records/whole';
 import { userViewOf } from './request';
 
@@ -61,23 +54,15 @@ export function registerListCopy<R extends { id: string }>(
   registerCopy<Whole<R>>(app, name, async (request) => {
     const list = listOf(request);
     const tag = await versionOfList(request.storage, list);
-    const who = whoOf(request);
-    const { version, withheld } = toldVersion(tag, {
-      priced,
-      sight: priceSightOf(who),
-      sent: copySentTo(name, who),
+    const sent = sentTo(whoOf(request));
+    const { version, withheld } = toldVersion(
+      tag,
       // the day's name as it is registered, `orders/:day`, names its kind as any day's does
-      ordered: copyPartsOf(name).kind === 'orders',
-      fieldsSent: orderFieldsSentTo(who),
-    });
+      { name, priced, ordered: copyPartsOf(name).kind === 'orders' },
+      sent,
+    );
     const read = async () => await readWhole(request.storage, list, tag);
-    if (!withheld) return { version, data: read };
-    // a list of which no part is sent is not read
-    const part = async () =>
-      partSent(name, sentInPart(name) ? await read() : WITHHELD_DATA, {
-        person: who.employeeId,
-      });
-    return { version, data: part };
+    return { version, data: withheld ? () => sent.part(name, read) : read };
   });
 }
 
@@ -109,12 +94,8 @@ export function registerCopies(app: FastifyInstance, { build }: { build: string 
         request.storage,
         held,
         build,
+        sentTo(who),
         who.setup,
-        priceSightOf(who),
-        (name) => copySentTo(name, who),
-        personalSentTo(who),
-        who,
-        orderFieldsSentTo(who),
       );
       for (const [copy, error] of faults) {
         request.log.error({ err: error, copy }, 'a copy could not be read');

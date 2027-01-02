@@ -156,6 +156,16 @@ describe('againOver', () => {
     expect(
       boxesOfRequest({ walkIn: { name: 'An' }, lines: mine.lines, extra: {} }, drawn),
     ).toMatchObject({ walkInOn: true, customerId: '', buyer: { ...NOBODY, name: 'An' } });
+    // a buyer with no name leaves the name box empty
+    const unnamed = {
+      name: 'Khách lẻ · 0903-111-001',
+      unnamed: true as const,
+      phone: '0903111001',
+    };
+    expect(boxesOfRequest({ walkIn: unnamed, lines: [], extra: {} }, drawn).buyer).toMatchObject({
+      name: '',
+      phone: '0903111001',
+    });
     // a buyer's pin goes with the address it was set on
     const point = { lat: 10.5, lng: 106.5 };
     expect(

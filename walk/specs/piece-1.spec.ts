@@ -23,9 +23,11 @@ import {
   userMenuRow,
   versionButton,
   WIDTHS,
+  holdStill,
   leaveStep,
   unfold,
   unfoldRights,
+  CLOCK,
 } from '../support';
 
 /**
@@ -241,11 +243,6 @@ async function openGroup(
   ).toBeVisible();
 }
 
-/** The data set's today at ten in the morning, in this Mac's time zone: where the page's clock is held from the order's
- * code settings on, so their example line holds one day on every run. */
-const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
-const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
-
 /** The example line of a code's first number of today, as the page words it for a prefix: the six digits are the held clock's day. */
 const documentExample = (words: (typeof DICTIONARIES)[Language], prefix: string) =>
   new RegExp(
@@ -255,6 +252,8 @@ const documentExample = (words: (typeof DICTIONARIES)[Language], prefix: string)
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
+  // A phone's settings section has no company bar: what the header wears is read from 768.
+  const barred = width >= WIDTHS.tablet;
   /** What saving a group says, by the group's title. */
   const branded = words.settings.savedMark;
   await page.addInitScript((chosen) => localStorage.setItem('credo.language', chosen), language);
@@ -405,9 +404,11 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('radio', { name: words.settings.palettes.brick }).check();
   await page.getByRole('heading', { level: 2 }).click();
   // 13. The preview wears the typed name and Brick before any save, the header still the saved one.
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Minh Phát', exact: true }),
-  ).toBeVisible();
+  if (barred) {
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Minh Phát', exact: true }),
+    ).toBeVisible();
+  }
   await at('13-preview');
   await page.route(ROUTES.config, (route) =>
     route.request().method() === 'PUT'
@@ -450,7 +451,9 @@ async function walk(page: Page, language: Language, width: number) {
   // 4. Saved: the app shows the new name and colour.
   await saveButton(page, words).click();
   await expect(page.getByRole('status')).toHaveText(branded);
-  await expect(page.getByRole('heading', { level: 1, name: NEW_NAME })).toBeVisible();
+  if (barred) {
+    await expect(page.getByRole('heading', { level: 1, name: NEW_NAME })).toBeVisible();
+  }
   await at('4-saved');
 
   // 14. The formatted name and the description typed: their preview, and the preview's header and
@@ -482,8 +485,12 @@ async function walk(page: Page, language: Language, width: number) {
   // 15. Saved: the header shows the formatted name, read by the plain one.
   await saveButton(page, words).click();
   await expect(page.getByRole('status')).toHaveText(branded);
-  await expect(page.getByRole('heading', { level: 1, name: NEW_NAME, exact: true })).toBeVisible();
-  await expect(page.locator('header [aria-hidden="true"] b')).toBeVisible();
+  if (barred) {
+    await expect(
+      page.getByRole('heading', { level: 1, name: NEW_NAME, exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('header [aria-hidden="true"] b')).toBeVisible();
+  }
   await shutAdvanced();
   await at('15-formatted-saved');
 
@@ -497,7 +504,9 @@ async function walk(page: Page, language: Language, width: number) {
     buffer: Buffer.from(LIGHT_MARK),
   });
   await expect(light.getByRole('status')).toHaveText(words.settings.saved);
-  await expect(page.locator('header img')).toHaveAttribute('src', /logo-on-colour/);
+  if (barred) {
+    await expect(page.locator('header img')).toHaveAttribute('src', /logo-on-colour/);
+  }
   await inPreview(page, words, width, () =>
     expect(page.locator('[data-preview="header"] img')).toHaveAttribute('src', /logo-on-colour/),
   );
@@ -549,7 +558,9 @@ async function walk(page: Page, language: Language, width: number) {
   await at('22-icons');
 
   // 16. Signed out: the card shows the formatted name and the description. Signing in again
-  // returns to Settings, for the screens after.
+  // returns to Settings, for the screens after. A phone's section has no bar, so the person signs out
+  // from the Settings landing, whose bar holds their menu.
+  if (!barred) await openSettings(page, words, width, true);
   await page.getByRole('button', { name: ROOT.name, exact: true }).click();
   await userMenuRow(page, words.user.signOut).click();
   await expect(page.getByText(NEW_DESCRIPTION)).toBeVisible();
@@ -557,7 +568,9 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByLabel(words.auth.username, { exact: true }).fill(ROOT.name);
   await page.getByLabel(words.auth.password, { exact: true }).fill(ROOT.password);
   await page.getByRole('button', { name: words.auth.submit, exact: true }).click();
-  // Signing in again returns to the address the page was left at, the Branding group's.
+  // Signing in again returns to the address the page was left at, the Branding group's; a phone's
+  // was the landing, so the group is opened again.
+  if (!barred) await openGroup(page, words, width, 'branding');
   await expect(
     page.getByRole('heading', {
       level: 2,
@@ -568,18 +581,54 @@ async function walk(page: Page, language: Language, width: number) {
   // 5. The language switched, from the header's button: its picture is taken here, while every
   // switch is off, so screens 1 to 9 keep the coloured frame; the menu is closed and the switch made
   // after screen 11.
-  await openLanguageMenu(page, words, width);
-  await expect(
-    languageChoice(page, LANGUAGE_NAMES[language === 'vi' ? 'en' : 'vi'], width),
-  ).toBeVisible();
-  // On a phone More is under the sheet, and its version is the fake's commit or the stack's: masked.
-  // Held by ui/src/parts/FrameVersion.test.tsx ("says the version with the commit’s first seven characters, in the language shown, and dev as it is").
-  await at('5-language-menu', [versionButton(page, words.user.version)]);
-  await page.keyboard.press('Escape');
-  // The menu, or on a phone the sheet, is closed again with nothing chosen.
-  await expect(
-    width < WIDTHS.tablet ? page.getByRole('dialog') : page.getByRole('menuitem'),
-  ).toHaveCount(0);
+  // From 768 the window is made as tall as the page for this screen: a full-page picture of a taller page makes it 1 px
+  // wide for an instant (`shot` of support.ts), a phone's width, where a settings section has no company
+  // bar, so the header and its open menu were unmounted and the menu came back closed. The width is unchanged and the
+  // window is put back after.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const windowBefore = page.viewportSize();
+  if (!windowBefore) throw new Error('5-language-menu: the page has no viewport to restore');
+  try {
+    if (barred) {
+      await page.setViewportSize({
+        width: windowBefore.width,
+        height: await page.evaluate(() => document.documentElement.scrollHeight),
+      });
+      await page.evaluate(
+        () =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          ),
+      );
+    }
+    await openLanguageMenu(page, words, width);
+    const choice = languageChoice(page, LANGUAGE_NAMES[language === 'vi' ? 'en' : 'vi'], width);
+    await expect(choice).toBeVisible();
+    // The dropdown's place holds still across three frames before the picture.
+    if (barred) {
+      await holdStill(
+        page.getByRole('menu'),
+        (dropdown) => {
+          const r = dropdown.getBoundingClientRect();
+          return `${dropdown.getAttribute('data-position')}/${[r.x, r.y, r.width, r.height].map(Math.round).join(',')}`;
+        },
+        3,
+        120,
+      );
+    }
+    // On a phone More is under the sheet, and its version is the fake's commit or the stack's: masked.
+    // Held by ui/src/parts/FrameVersion.test.tsx ("says the version with the commit’s first seven characters, in the language shown, and dev as it is").
+    await at('5-language-menu', [versionButton(page, words.user.version)]);
+    // A menu closed during the shots fails on this line, not as a moved picture.
+    await expect(choice).toBeVisible();
+    await page.keyboard.press('Escape');
+    // The menu, or on a phone the sheet, is closed again with nothing chosen.
+    await expect(
+      width < WIDTHS.tablet ? page.getByRole('dialog') : page.getByRole('menuitem'),
+    ).toHaveCount(0);
+  } finally {
+    await page.setViewportSize(windowBefore);
+  }
   // A phone read the menu on the More page: back to the group it left.
   if (width < WIDTHS.tablet) await page.goBack();
 
@@ -590,7 +639,7 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('heading', { level: 2 }).click();
   await saveButton(page, words).click();
   await expect(page.getByRole('status')).toHaveText(branded);
-  await expect(page.locator('header')).toHaveAttribute('data-white', 'true');
+  if (barred) await expect(page.locator('header')).toHaveAttribute('data-white', 'true');
   await at('10-saved-white');
 
   // 11. The menu hidden to its icons: a PC's strip; a phone has its bar and no menu to hide. A company starts with

@@ -8,11 +8,13 @@ export function CustomerBox({
   letters,
   name,
   lines,
+  whole,
   acts,
 }: {
   letters: string;
   name: ReactNode;
   lines: string[];
+  whole?: string | undefined;
   acts: ReactNode;
 }) {
   return (
@@ -27,12 +29,24 @@ export function CustomerBox({
           </Text>
           {lines.map((line) => (
             <Text key={line} {...TYPE.body} className={classes.wrap}>
-              {line}
+              {whole && line.includes(whole) ? <Kept line={line} piece={whole} /> : line}
             </Text>
           ))}
         </Stack>
       </div>
       {acts}
     </div>
+  );
+}
+
+/** A line with `piece` of it (a phone number) held on one line, the rest wrapping as it does. */
+function Kept({ line, piece }: { line: string; piece: string }) {
+  const at = line.lastIndexOf(piece);
+  return (
+    <>
+      {line.slice(0, at)}
+      <span className={classes.whole}>{piece}</span>
+      {line.slice(at + piece.length)}
+    </>
   );
 }

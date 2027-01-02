@@ -87,31 +87,25 @@ export type DemoKind = {
   key: string;
   /** The question's words, one line. */
   words: string;
-  /** The company's own settings a kind sets where the company has not chosen: its colour, whether a price is required, its
-   * lists of reasons (a delivery not made, an order's cancel), left out for a kind that keeps credo's, and the shop's place,
-   * left out for a kind that puts no delivery note in order, and whether a driver may say a reason in place of typing it,
-   * left out for a kind that does not, and the ready numbers beside an order's quantity box, left out for a kind that
-   * offers none, the paper slip with the shop's phone on it, left out for a kind that prints none, and the three rules of an order (one past its day with no driver is late, a change of products takes it
-   * back a step, a customer's usual delivery address), each left out for a kind that does not use it, and whether a delivery
-   * not delivered may go to another driver, left out for a kind where it may not, and whether a delivery
-   * photo gives an unpinned customer their place, left out for a kind where it does not. */
+  /** The company's own settings a kind sets where the company has not chosen: its colour, whether a price is required, and
+   * any other it names, left out for a kind that does not use it. Not among them: the name and the look beside the colour,
+   * the languages, the stock (the seed's stock area) and Đối soát (`reconcile` below). */
   settings: Required<Pick<TenantConfig, 'colour' | 'prices'>> &
-    Pick<
+    Omit<
       TenantConfig,
-      | 'failReasons'
-      | 'cancelReasons'
-      | 'shopPlace'
-      | 'placeFromPhoto'
-      | 'speakToType'
-      | 'changeDriver'
-      | 'quantityPicks'
-      | 'owedLate'
-      | 'repackOnCorrect'
-      | 'usualPlaces'
-      | 'deliverTomorrow'
-      | 'orderByMessage'
-      | 'changedMark'
-      | 'deliverySlip'
+      | 'name'
+      | 'formattedName'
+      | 'description'
+      | 'markLetters'
+      | 'colour'
+      | 'whiteHeader'
+      | 'whiteMenu'
+      | 'menuIcons'
+      | 'languages'
+      | 'defaultLanguage'
+      | 'prices'
+      | 'stock'
+      | 'reconcile'
     >;
   staff: {
     /** Quyền chung: what every person of the company may do, the lowest layer. */
@@ -2605,47 +2599,108 @@ const SPORTSWEAR_DOCUMENTS: DemoKind['documents'] = {
   ],
 };
 
-/** The sportswear shop's steps, for wholesale to other shops: an order is a draft, confirmed ("Xác nhận") into "Chờ soạn hàng",
- * prepared ("Soạn") into "Có hàng", then given ("Giao") to a driver, keeping its step while the note waits; "Đang giao" once the
- * driver sets off ("Bắt đầu giao"), and done once delivered. A nhà xe is a place of the customer's book, not a step. */
+/** The sportswear shop's steps, for wholesale to other shops, by the shop's own names: an order is a draft, confirmed
+ * ("Xác nhận") into "Chờ kiểm hàng", where the question is whether the goods are there: "Có hàng", or "Chờ hàng" beside the
+ * path; then counted ("Đã kiểm đủ", or "Thiếu hàng" beside the path, counted once it is all there) and packed ("Đã đóng gói
+ * xong"), and only then given ("Giao") to a driver ("Chờ lấy hàng"); "Đang giao" once the driver has taken the goods ("Đã
+ * lấy hàng"), and done once delivered. One delivered in part reads "Giao 1 phần", its rest back at "Chờ hàng". A nhà xe is
+ * a place of the customer's book, not a step. */
 const SPORTSWEAR_FLOW: DemoFlow = {
   line: {
     draft: { word: { vi: 'Nháp', en: 'Draft' } },
     confirmed: {
-      word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
+      word: { vi: 'Chờ kiểm hàng', en: 'To check' },
       act: { vi: 'Xác nhận', en: 'Confirm' },
-      colour: 'hue-7',
+      colour: 'info',
+      ask: { vi: 'Có hàng cho đơn này không?', en: 'Are the goods there?' },
     },
     steps: [
       {
-        key: 'prepared',
-        word: { vi: 'Có hàng', en: 'Ready' },
-        act: { vi: 'Soạn', en: 'Prepare' },
-        colour: 'hue-6',
+        key: 'awaited',
+        aside: true,
+        word: { vi: 'Chờ hàng', en: 'Waiting for goods' },
+        act: { vi: 'Chờ hàng', en: 'Await goods' },
+        colour: 'hue-9',
+        icon: 'clock',
+      },
+      {
+        key: 'found',
+        word: { vi: 'Có hàng, chưa kiểm', en: 'In, not counted' },
+        act: { vi: 'Có hàng', en: 'Goods are in' },
+        colour: 'hue-2',
         icon: 'package',
+        ask: { vi: 'Hàng có đủ số lượng không?', en: 'Is every piece there?' },
+      },
+      {
+        key: 'short',
+        aside: true,
+        word: { vi: 'Thiếu hàng', en: 'Short' },
+        act: { vi: 'Thiếu hàng', en: 'Short' },
+        colour: 'warning',
+        icon: 'file-off',
+      },
+      {
+        key: 'counted',
+        word: { vi: 'Chờ đóng gói', en: 'To pack' },
+        act: { vi: 'Đã kiểm đủ', en: 'Counted' },
+        colour: 'hue-3',
+        icon: 'clipboard-list',
+      },
+      {
+        key: 'prepared',
+        word: { vi: 'Sẵn sàng giao', en: 'Ready to deliver' },
+        act: { vi: 'Đã đóng gói xong', en: 'Packed' },
+        colour: 'hue-7',
+        icon: 'check',
       },
     ],
+    giveFrom: 'prepared',
+    rest: 'awaited',
+    parted: {
+      word: { vi: 'Giao 1 phần', en: 'Part delivered' },
+      colour: 'hue-8',
+      icon: 'package-export',
+    },
     given: {
-      note: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' }, act: { vi: 'Giao', en: 'Deliver' } },
+      note: {
+        word: { vi: 'Chờ lấy hàng', en: 'To pick up' },
+        act: { vi: 'Giao', en: 'Deliver' },
+        colour: 'hue-5',
+        icon: 'clock',
+      },
+      order: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' }, colour: 'hue-5', icon: 'clock' },
     },
     left: {
+      // the driver takes the goods first: nothing is reported before
+      first: true,
       note: {
         word: ON_ITS_WAY,
-        act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
-        colour: 'hue-3',
+        act: { vi: 'Đã lấy hàng', en: 'Picked up' },
+        colour: 'hue-6',
         icon: 'truck-delivery',
       },
-      order: { word: ON_ITS_WAY, colour: 'hue-3', icon: 'truck-delivery' },
+      order: { word: ON_ITS_WAY, colour: 'hue-6', icon: 'truck-delivery' },
     },
     delivered: {
       note: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
-      order: { word: DONE, act: { vi: 'Đã giao', en: 'Delivered' } },
+      order: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
+    },
+    cancelled: {
+      order: {
+        word: { vi: 'Đã hủy', en: 'Cancelled' },
+        act: { vi: 'Hủy đơn', en: 'Cancel the order' },
+        colour: 'danger',
+      },
     },
   },
   presses: {
+    'order/awaited': 'Nhân viên',
+    'order/found': 'Nhân viên',
+    'order/short': 'Nhân viên',
+    'order/counted': 'Nhân viên',
     'order/prepared': 'Nhân viên',
     'request/waiting': 'Nhân viên',
-    // the driver sets off: nobody of the office in their place, the owner aside (the note's own driver is never
+    // the driver takes the goods: nobody of the office in their place, the owner aside (the note's own driver is never
     // asked); a carrier's send asks this list too, so it is the owner's alone
     'request/left': 'Giao hàng',
     // who of the office may report a delivery in the driver's place
@@ -2665,8 +2720,8 @@ const SPORTSWEAR: DemoKind = {
     colour: CREDO_COLOUR,
     prices: false,
     failReasons: [
-      'Khách vắng',
-      'Khách hẹn ngày khác',
+      'Khách không nghe máy',
+      'Khách hẹn lại',
       'Khách không nhận',
       'Sai địa chỉ',
       ...SPORTSWEAR_DEPOT_REASONS,
@@ -2685,10 +2740,17 @@ const SPORTSWEAR: DemoKind = {
     owedLate: true,
     repackOnCorrect: true,
     usualPlaces: true,
+    // whoever packs an order writes what is missing for the next one to read
+    orderMemos: true,
     // most orders are typed for the next day
     deliverTomorrow: true,
+    // somebody who buys once is known by their phone
+    walkInNoName: true,
     // a customer's list comes by Zalo or the phone, and is forwarded to whoever packs it
     orderByMessage: true,
+    speakMessage: true,
+    // many orders of one customer are told apart in the list by their goods
+    rowGoods: true,
     // a driver on the road learns which note the office changed
     changedMark: true,
     // a customer nobody pinned is pinned where the first delivery is photographed

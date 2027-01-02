@@ -127,6 +127,8 @@ export function useOrders(
   return {
     status: drawn ? ('ready' as const) : days.status,
     data: drawn ? docs.map(({ record }) => record) : null,
+    /** The memos that stand beside an order, by its id. */
+    memos: new Map(docs.map(({ record, memos }) => [record.id, memos])),
     /** The first day of the weeks drawn: how far back the list and its search speak for. */
     since: addDays(today, 1 - drawnWeeks * ORDER_LIST_DAYS),
     /** A week asked for is still being read. */

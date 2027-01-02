@@ -98,6 +98,16 @@ export type StepChange = {
   colour?: FlowColour;
   orderWord?: Words | null;
   records?: boolean;
+  /** At "the goods left": whether the driver takes the goods before reporting. */
+  first?: boolean;
+  /** How the step is gone by ("Cách đi"): beside the path, the one step orders are given from, where what is not
+   * delivered goes back, and the question its presses answer (`null`: none). */
+  aside?: boolean;
+  giveFrom?: boolean;
+  rest?: boolean;
+  ask?: Words | null;
+  /** At "delivered": the name of an order delivered in part; `null`: none. */
+  parted?: Words | null;
 };
 
 const changed = (
@@ -125,17 +135,90 @@ export function withStep(
   change: StepChange,
   wordOf: (kind: StepRow['kind'], key: string) => Words,
 ): Line {
-  const { orderWord, records, ...typed } = change;
+  const { orderWord, records, first, aside, giveFrom, rest, ask, parted, ...typed } = change;
   // the step "the goods left" taken off says nothing else of itself; the give's sheet has the switch too, and stays
   if (records === false && row.key === 'left') return notRecorded(line);
-  const changedLine = stepChanged(line, row, typed, wordOf);
+  const changedLine = waysChanged(
+    stepChanged(line, row, typed, wordOf),
+    row,
+    { aside, giveFrom, rest, ask, parted },
+    wordOf,
+  );
   const named =
     orderWord === undefined ? changedLine : ordered(changedLine, row, orderWord, wordOf);
   if (records === false) return notRecorded(named);
   // switched on over somebody who just did so, their step stays
-  return records === true && !named.left
-    ? { ...named, left: structuredClone(DEFAULT_LINE.left) }
-    : named;
+  const saved =
+    records === true && !named.left
+      ? { ...named, left: structuredClone(DEFAULT_LINE.left) }
+      : named;
+  return first === undefined ? saved : takenFirst(saved, first);
+}
+
+/** The line with whether its driver takes the goods first: said of the step "the goods left", so of no line without it. */
+function takenFirst(line: Line, first: boolean): Line {
+  // only that step's sheet says it, so the line has the step
+  const { first: _was, ...left } = line.left!;
+  return { ...line, left: first ? { ...left, first: true } : left };
+}
+
+/** The line with what a step's sheet says of how it is gone by. A step made a side step is no longer the one orders
+ * are given from, which a side step cannot be. */
+function waysChanged(
+  line: Line,
+  row: StepRow,
+  {
+    aside,
+    giveFrom,
+    rest,
+    ask,
+    parted,
+  }: Pick<StepChange, 'aside' | 'giveFrom' | 'rest' | 'ask' | 'parted'>,
+  wordOf: (kind: StepRow['kind'], key: string) => Words,
+): Line {
+  let next = line;
+  if (aside !== undefined) {
+    next = {
+      ...next,
+      steps: next.steps.map((step) => {
+        if (step.key !== row.key) return step;
+        const { aside: _was, ...rest } = step;
+        return aside ? { ...rest, aside: true as const } : rest;
+      }),
+    };
+    if (aside && next.giveFrom === row.key) next = without(next, 'giveFrom');
+  }
+  if (giveFrom !== undefined) {
+    next = giveFrom ? { ...next, giveFrom: row.key } : without(next, 'giveFrom');
+  }
+  if (rest !== undefined) next = rest ? { ...next, rest: row.key } : without(next, 'rest');
+  if (ask !== undefined) {
+    const asked = <Held extends { ask?: Words | undefined }>({ ask: _was, ...held }: Held) => ({
+      ...held,
+      ...(ask ? { ask } : {}),
+    });
+    next =
+      row.key === 'confirmed'
+        ? {
+            ...next,
+            confirmed: asked(next.confirmed ?? { word: wordOf('order', row.key) }),
+          }
+        : {
+            ...next,
+            steps: next.steps.map((step) => (step.key === row.key ? asked(step) : step)),
+          };
+  }
+  if (parted !== undefined) {
+    next = parted ? { ...next, parted: { ...next.parted, word: parted } } : without(next, 'parted');
+  }
+  return next;
+}
+
+/** The line without one of the things it may say nothing of. */
+function without(line: Line, key: 'giveFrom' | 'rest' | 'parted'): Line {
+  const next = { ...line };
+  delete next[key];
+  return next;
 }
 
 /** Credo's own name of an order's end, in both languages. */
@@ -238,11 +321,13 @@ export function newStepKey(taken: ReadonlySet<string>, make: () => string): stri
   return key;
 }
 
-/** The line with a step of the shop's own after its last. */
-export const withNewStep = (line: Line, step: Line['steps'][number]): Line => ({
-  ...line,
-  steps: [...line.steps, step],
-});
+/** The line with a step of the shop's own after its last; before the step orders are given from, where no step of the
+ * path follows that one, so that a new step never stands past the give. */
+export const withNewStep = (line: Line, step: Line['steps'][number]): Line => {
+  const from = line.steps.findIndex(({ key }) => key === line.giveFrom);
+  const last = from >= 0 && line.steps.slice(from + 1).every(({ aside }) => aside);
+  return { ...line, steps: line.steps.toSpliced(last ? from : line.steps.length, 0, step) };
+};
 
 /** The line with a step of its own one place up (`-1`) or down (`1`). */
 export function movedStep(line: Line, key: string, by: -1 | 1): Line {
@@ -253,10 +338,16 @@ export function movedStep(line: Line, key: string, by: -1 | 1): Line {
   return { ...line, steps };
 }
 
-/** The line without a step of its own. Where goods were held from it (a removal the page offers only while the
+/** The line without a step of its own; orders are given from no step and what is left goes to none, where it was
+ * this one. Where goods were held from it (a removal the page offers only while the
  * company keeps no stock), they are then held from the confirm. */
-export const withoutStep = (line: Line, key: string): Line => ({
-  ...line,
-  steps: line.steps.filter((step) => step.key !== key),
-  ...(line.stock?.hold === key ? { stock: { ...line.stock, hold: 'confirmed' } } : {}),
-});
+export const withoutStep = (line: Line, key: string): Line => {
+  let next: Line = {
+    ...line,
+    steps: line.steps.filter((step) => step.key !== key),
+    ...(line.stock?.hold === key ? { stock: { ...line.stock, hold: 'confirmed' } } : {}),
+  };
+  if (next.giveFrom === key) next = without(next, 'giveFrom');
+  if (next.rest === key) next = without(next, 'rest');
+  return next;
+};

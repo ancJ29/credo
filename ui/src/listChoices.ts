@@ -4,9 +4,11 @@ import {
   type Employee,
   isWalkIn,
   type OrderCustomer,
+  phoneShown,
   type StaffSetup,
 } from '@credo/shared';
 import type { FilterChoice } from './components/organisms/FilterDrawer';
+import { textIn } from './listSheet';
 import { byLetters } from './order';
 
 /** The customer choice that names the walk-in buyers ("Khách lẻ"): a value no customer's id can be, as ids are letters, digits and dashes. */
@@ -33,23 +35,30 @@ export function driverChoices(
   return byName(named);
 }
 
-/** The customers a list's records name, by name, "Khách lẻ" (`walkIn`) last where any is a walk-in buyer or it is chosen; a chosen one none names takes its name from the customers' copy (`nameOf`) where it is held, else its key. */
+/** The customers a list's records name, by name, each with its first record's phone, which the filter finds it by; "Khách lẻ" (`walkIn`) last where any is a walk-in buyer or it is chosen; a chosen one none names takes its name from the customers' copy (`nameOf`) where it is held, else its key. */
 export function customerChoices(
   customers: readonly OrderCustomer[],
   chosen: string,
   walkIn: string,
   nameOf: (id: string) => string | undefined = () => undefined,
 ): FilterChoice[] {
-  const named = new Map(
-    customers.flatMap((customer) =>
-      isWalkIn(customer) ? [] : [[customer.id, customer.name] as const],
-    ),
-  );
+  const named = new Map<string, string>();
+  const phones = new Map<string, string>();
+  for (const customer of customers) {
+    if (isWalkIn(customer)) continue;
+    named.set(customer.id, customer.name);
+    const phone = phoneShown(textIn(customer.extra['phone']));
+    if (phone !== '' && !phones.has(customer.id)) phones.set(customer.id, phone);
+  }
   if (chosen !== '' && chosen !== WALK_IN && !named.has(chosen))
     named.set(chosen, nameOf(chosen) ?? chosen);
   const buyers =
     chosen === WALK_IN || customers.some(isWalkIn) ? [{ value: WALK_IN, label: walkIn }] : [];
-  return [...byName(named), ...buyers];
+  const choices = byName(named).map((one) => {
+    const phone = phones.get(one.value);
+    return phone === undefined ? one : { ...one, phone };
+  });
+  return [...choices, ...buyers];
 }
 
 /** Every driver and customer a person may see, whatever days a list holds; none for a list whose records they may not read. */

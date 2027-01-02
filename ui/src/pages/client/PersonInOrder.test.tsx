@@ -4,10 +4,11 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageProps } from '../../page';
 import { useSendChoice } from '../../parts/OrderSend';
 import { choose } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import { changeSetup, openApp, person, type Spied } from '../../../tests/open';
 import { orderDocsOn } from '../../../tests/orders';
 import { answerPrices } from '../../../tests/pricesAsk';
@@ -64,9 +65,10 @@ const CONFIRMS = new RegExp(`^(${words.orders.confirmAlone}|Chốt đơn)$`);
 
 type Options = { override?: (spied: Spied, original: Api) => void };
 
+/** Step 1's way on. */
 const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 
-/** A new owner who went straight to her first order and saved it as a draft: alone in her company, her order read. At every width she confirms it and "Giao đơn này" opens the window that asks the driver. On a phone the new order is filled a stage at a time. */
+/** A new owner who went straight to her first order and saved it as a draft: alone in her company, her order read. At every width she confirms it and "Giao đơn này" opens the window that asks the driver. On a phone the new order is filled in two steps. */
 async function draft(width: Width, { override }: Options = {}) {
   atWidth(width);
   const drawn = openApp('/orders', {
@@ -102,10 +104,7 @@ async function draft(width: Width, { override }: Options = {}) {
   await nameOnPhone(customer, 'Hưng Thịnh');
   await user.click(customer.getByRole('button', { name: words.lists.customers.create }));
   await waitFor(async () => expect(held(await boxOf(words.orders.customer))).toBe('Hưng Thịnh'));
-  if (width === 'phone') {
-    await next();
-    await next();
-  }
+  if (width === 'phone') await next();
   await addFrom(words.orders.product, 'Xi măng', words.lists.products.newButton);
   const product = await dialogOf(words.lists.products.newTitle);
   await nameOnPhone(product, 'Xi măng');
@@ -120,7 +119,6 @@ async function draft(width: Width, { override }: Options = {}) {
   if (width === 'phone') await user.click(await waitFor(quantity));
   else await waitFor(() => expect(quantity()).toBe(document.activeElement));
   await user.keyboard('40');
-  if (width === 'phone') await next();
   await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
   await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
   // saved, then confirmed, then given: the give's window asks the driver
@@ -154,6 +152,8 @@ const addButton = (window: Awaited<ReturnType<typeof dialogOf>>) =>
   window.getByRole('button', { name: words.addPerson.submit });
 const nameIn = (window: Awaited<ReturnType<typeof dialogOf>>) =>
   window.getByRole<HTMLInputElement>('textbox', { name: starting(words.addPerson.name) });
+
+beforeEach(unhurried);
 
 describe.each(['phone', 'wide'] as const)(
   'adding a person while giving an order, at %s',

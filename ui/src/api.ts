@@ -82,6 +82,7 @@ import {
   type PaymentRequest,
   type CancelPaymentRequest,
   type OutsideOrderRequest,
+  type MemoRequest,
   type MendCarrierRequest,
   type OfficeDeliveredRequest,
   type OutsideDoneRequest,
@@ -370,6 +371,8 @@ export type SavePhotoResult =
 /** An order saved, sent, confirmed or cancelled, or the version moved (or a step its state does not
  * allow): a conflict is a result, carrying the order as it is now. */
 export type OrderResult = { kind: 'done'; doc: SavedOrder } | Moved<OrderDoc>;
+/** The answer of an act whose right does not bring the orders with it: no order for who is not sent them. */
+export type OrderActResult = { kind: 'done'; doc: SavedOrder | null } | Moved<OrderDoc>;
 /** A request cancelled or delivered, or the version moved (or a step its state does not allow). */
 export type DeliveryResult = { kind: 'done'; doc: SavedDelivery } | Moved<DeliveryDoc>;
 
@@ -784,6 +787,14 @@ export function createApi({
     if (response.status === 409) return await movedOf(response, orderDocSchema);
     if (!response.ok) throw await marked(response);
     return { kind: 'done', doc: await read(response, savedOrderSchema) };
+  }
+
+  /** {@link orderWrite} for an act whose answer is no order to who is not sent orders. */
+  async function orderAct(path: string, body: unknown): Promise<OrderActResult> {
+    const response = await send('POST', path, body);
+    if (response.status === 409) return await movedOf(response, orderDocSchema);
+    if (!response.ok) throw await marked(response);
+    return { kind: 'done', doc: await read(response, savedOrderSchema.nullable()) };
   }
 
   return {
@@ -1857,7 +1868,7 @@ export function createApi({
       return await orderWrite('PUT', orderRoutes.one(id), request);
     },
 
-    /** A draft confirmed with its driver and day, the order and its request made together; or with the version alone, the order confirmed and nothing sent. */
+    /** A draft confirmed with the version alone, the order confirmed and nothing sent. */
     async confirmOrder(id: string, request: ConfirmAloneRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.confirm(id), request);
     },
@@ -1897,8 +1908,8 @@ export function createApi({
     },
 
     /** The goods of an order that came back received in the warehouse; a 409 carries the order as it is now. */
-    async receiveOrderBack(id: string, request: ReceivedBackRequest): Promise<OrderResult> {
-      return await orderWrite('POST', orderRoutes.receivedBack(id), request);
+    async receiveOrderBack(id: string, request: ReceivedBackRequest): Promise<OrderActResult> {
+      return await orderAct(orderRoutes.receivedBack(id), request);
     },
 
     /** A confirmed order's lines and note put right before its goods are set aside, its waiting delivery with it; a 409 carries the order as it is now. */
@@ -1921,9 +1932,19 @@ export function createApi({
       return await orderWrite('POST', orderRoutes.urgent(id), request);
     },
 
+    /** A memo written beside an order, by its own id (a press again is the same memo); no version. */
+    async addOrderMemo(id: string, request: MemoRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.memos(id), request);
+    },
+
+    /** One's own memo of an order deleted, shortly after it was written. */
+    async deleteOrderMemo(id: string, memoId: string): Promise<OrderResult> {
+      return await orderWrite('DELETE', orderRoutes.memo(id, memoId), undefined);
+    },
+
     /** A payment recorded against an order, by its own id (a press again is the same payment); no version. */
-    async recordPayment(id: string, request: PaymentRequest): Promise<OrderResult> {
-      return await orderWrite('POST', orderRoutes.payments(id), request);
+    async recordPayment(id: string, request: PaymentRequest): Promise<OrderActResult> {
+      return await orderAct(orderRoutes.payments(id), request);
     },
 
     /** One of an order's payments cancelled, with a reason where one is given. */
@@ -1931,8 +1952,8 @@ export function createApi({
       id: string,
       paymentId: string,
       request: CancelPaymentRequest,
-    ): Promise<OrderResult> {
-      return await orderWrite('POST', orderRoutes.paymentCancel(id, paymentId), request);
+    ): Promise<OrderActResult> {
+      return await orderAct(orderRoutes.paymentCancel(id, paymentId), request);
     },
 
     /** An order handed over with no company delivery (at the counter, or sent with a carrier), over the version read. */

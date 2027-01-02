@@ -40,7 +40,6 @@ describe('the Vietnamese dictionary', () => {
       'operator.companyTitle',
       'operator.docsLink',
       'operator.walksLink',
-      'orders.actOn',
       'orders.lineEach',
       'orders.movedPart',
       'orders.pickBox',
@@ -65,8 +64,11 @@ const GALLERY_ONLY = [
   'staff.back',
 ];
 
-describe('the words the gallery reads', () => {
-  it('No word is read by the gallery alone, but the ones listed, which only get fewer', () => {
+/** The groups whose words a page takes off the dictionary as one object, so no source names a key of theirs. */
+const READ_BY_GROUP = ['import.', 'landing.', 'unsupported.'];
+
+describe('the words the app reads', () => {
+  it('No word is read by no source, and none by the gallery alone but the ones listed, which only get fewer', () => {
     const src = `${import.meta.dirname}/..`;
     const files = globSync('**/*.{ts,tsx}', { cwd: src }).filter(
       (path) => !path.startsWith('i18n/') && !/\.test\.tsx?$/.test(path),
@@ -74,7 +76,11 @@ describe('the words the gallery reads', () => {
     const textOf = (paths: string[]) =>
       paths.map((path) => readFileSync(`${src}/${path}`, 'utf8')).join('\n');
     const gallery = textOf(files.filter((path) => path.startsWith('design-system/')));
-    const app = textOf(files.filter((path) => !path.startsWith('design-system/')));
+    // The build's own pages (the landing's, the unsupported browser's) stand beside `src`.
+    const app = textOf([
+      ...files.filter((path) => !path.startsWith('design-system/')),
+      ...globSync('*.ts', { cwd: `${src}/..` }).map((path) => `../${path}`),
+    ]);
     // A glob that found nothing, or a folder moved, would quiet the check below.
     expect(gallery.length).toBeGreaterThan(0);
     expect(app.length).toBeGreaterThan(0);
@@ -85,15 +91,37 @@ describe('the words the gallery reads', () => {
       .filter(([, template]) => template.includes('${'))
       .map(([, template]) => template.split(/\$\{[^}]*\}/).map(literal))
       .map((parts) => new RegExp(`^${parts.join('\\w+')}$`));
-    const quoted = (text: string, key: string) =>
-      new RegExp(`['"\`]${literal(key)}['"\`]`).test(text);
+    // Gathered once, not searched for key by key: the whole dictionary is asked of.
+    const quotedIn = (text: string) =>
+      new Set([...text.matchAll(/(?<=['"`])[\w.]+(?=['"`])/g)].map(([word]) => word));
+    // Every run of parts after a dot: `words.orders.state` reads `orders`, `orders.state` and `state`.
+    const dotted = new Set(
+      [...app.matchAll(/\w+(?:\??\.\w+)+/g)].flatMap(([chain]) => {
+        const parts = chain.split(/\??\./);
+        return parts.flatMap((_, from) =>
+          from === 0
+            ? []
+            : parts.slice(from).map((_, to) => parts.slice(from, from + to + 1).join('.')),
+        );
+      }),
+    );
+    const inApp = quotedIn(app);
+    const inGallery = quotedIn(gallery);
     const appReads = (key: string) =>
-      quoted(app, key) ||
-      new RegExp(`\\w\\.${literal(key)}\\b`).test(app) ||
-      built.some((pattern) => pattern.test(key));
-    const keys = entriesOf(DICTIONARIES.en).map(([key]) => key.replace(/_(one|other)$/, ''));
-    const alone = [...new Set(keys)].filter((key) => quoted(gallery, key) && !appReads(key));
+      inApp.has(key) || dotted.has(key) || built.some((pattern) => pattern.test(key));
+    const keys = [
+      ...new Set(entriesOf(DICTIONARIES.en).map(([key]) => key.replace(/_(one|other)$/, ''))),
+    ];
+    const alone = keys.filter((key) => inGallery.has(key) && !appReads(key));
+    const unread = keys.filter((key) => {
+      if (appReads(key) || inGallery.has(key)) return false;
+      const group = READ_BY_GROUP.find((name) => key.startsWith(name));
+      // Such a word is read by its own name, off the group or a branch of it.
+      const name = key.slice(key.lastIndexOf('.') + 1);
+      return group === undefined || (!dotted.has(name) && !inApp.has(name));
+    });
 
+    expect(unread).toEqual([]);
     expect(alone.sort()).toEqual(GALLERY_ONLY);
   });
 });

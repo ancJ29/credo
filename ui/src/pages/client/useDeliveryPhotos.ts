@@ -306,6 +306,8 @@ export function useDeliveryPhotos({
     useFile,
     send,
     upload: () => sending(() => upload(now.current))(),
+    /** The ids of the photos held now, as a report names them. */
+    heldIds: () => now.current.map(({ id: one }) => one),
     clear: () => drop(now.current.map(({ id: one }) => one)),
     attach: () => attach(),
     unanswered,

@@ -1,7 +1,7 @@
-import { Paper, Stack, Title } from '@mantine/core';
+import { Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { createContext, type ReactNode, useContext } from 'react';
-import { ICON_SIZES, PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, PHONE_EITHER_WAY_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { Fold } from '../atoms/Fold';
 import { IconAction } from '../atoms/IconAction';
@@ -30,9 +30,11 @@ export function SectionCard({
   bare,
   fold,
   line,
+  lineTwo,
   call,
   failed,
   unlined,
+  figure,
 }: {
   icon?: ReactNode;
   title: string;
@@ -43,11 +45,13 @@ export function SectionCard({
   bare?: boolean;
   fold?: string | true;
   line?: string;
+  lineTwo?: boolean;
   call?: Call;
   failed?: boolean;
   unlined?: boolean;
+  figure?: string | undefined;
 }) {
-  const phone = useMatches(null, PHONE_QUERY);
+  const phone = useMatches(null, PHONE_EITHER_WAY_QUERY);
   const sections = useContext(RecordSectionsContext);
   const none = line === '';
   const folded = fold !== undefined;
@@ -76,6 +80,7 @@ export function SectionCard({
           reveal={failed}
           line={none ? sections?.nothing : line}
           lineEmpty={none && sections?.nothing !== undefined}
+          lineTwo={lineTwo}
           call={
             call && (
               <IconAction
@@ -100,20 +105,31 @@ export function SectionCard({
       <Stack
         component="section"
         gap="xs"
-        py="md"
+        pt="md"
+        pb={unlined ? 0 : 'md'}
         style={unlined ? undefined : { borderBottom: '1px solid var(--credo-border)' }}
       >
-        <Title order={3} {...TYPE.rowTitle}>
-          {title}
-        </Title>
+        {figure === undefined ? (
+          <Title order={3} {...TYPE.rowTitle}>
+            {title}
+          </Title>
+        ) : (
+          <Group justify="space-between" align="baseline" gap="xs">
+            <Title order={3} {...TYPE.rowTitle}>
+              {title}
+            </Title>
+            <Text {...TYPE.bodyStrong}>{figure}</Text>
+          </Group>
+        )}
         {children}
       </Stack>
     );
   }
   if (plain) {
+    // `asWritten` in a form's fold: a row title in sentence case over boxes spaced as the form's own.
     return (
-      <Stack component="section" gap="xs" pt="lg">
-        <Title order={3} {...TYPE.groupLabel}>
+      <Stack component="section" gap={asWritten ? undefined : 'xs'} pt="lg">
+        <Title order={3} {...(asWritten ? TYPE.rowTitle : TYPE.groupLabel)}>
           {title}
         </Title>
         {children}

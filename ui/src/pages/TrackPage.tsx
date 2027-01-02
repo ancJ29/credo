@@ -4,7 +4,7 @@ import {
   type Language,
   normaliseClientCode,
   normalisePhone,
-  picksShown,
+  picksTable,
   type TrackedOrder,
   type TrackedReply,
   trackingHandle,
@@ -20,6 +20,7 @@ import { BEFORE_CONFIG } from '../brand';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { Fold } from '../components/atoms/Fold';
 import { type LineRow, LineRows } from '../components/atoms/LineRows';
+import { PicksTable } from '../components/molecules/PicksTable';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { PageFoot } from '../components/organisms/PageFoot';
 import { PageHeader } from '../components/organisms/PageHeader';
@@ -319,7 +320,7 @@ function Goods({ order, language }: { order: TrackedOrder; language: Language })
       line.delivered === undefined
         ? undefined
         : t('track.came', { came: figure(line.delivered), all: figure(line.quantity) }),
-    picks: line.picks && picksShown(line.picks, language),
+    picks: line.picks && <PicksTable table={picksTable(line.picks, language)} />,
   }));
   const rest = order.lines.length - rows.length;
   return (

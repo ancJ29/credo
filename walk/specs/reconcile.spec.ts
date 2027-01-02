@@ -10,7 +10,16 @@ import {
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { allDaysRead, deliveriesOf, required, shot, staffOf, steadyLine, WIDTHS } from '../support';
+import {
+  allDaysRead,
+  deliveriesOf,
+  required,
+  shot,
+  staffOf,
+  steadyLine,
+  WIDTHS,
+  CLOCK,
+} from '../support';
 
 /**
  * Each driver's day settled: the office's walk of nine screens, each in Vietnamese and in English at
@@ -33,10 +42,6 @@ const DAY_PATH = `/deliveries/${DEMO_TODAY}/drivers/${driver.id}`;
 const YESTERDAY = addDays(DEMO_TODAY, -1);
 /** The first day of the week the last screen draws: seven days to today, each with requests. */
 const WEEK_START = addDays(DEMO_TODAY, -6);
-/** The data set's today at ten in the morning, in this Mac's time zone. */
-const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
-const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
-
 /** What the stack's seed door answers: a client made from the data set, with its first passwords. */
 type Seeded = { code: string; rootPassword: string; people: Record<string, string> };
 
@@ -172,6 +177,9 @@ async function walk(page: Page, language: Language, width: number) {
   const asked = async (opening: Opening) => {
     const client = await typed(opening);
     await press(words.reconcile.close);
+    // A second tap where a press was, within half a second, is taken for a double tap and held off on a phone: the
+    // sheet's confirm stands about where the bar's press did, so the walk waits it out.
+    if (width < WIDTHS.tablet) await page.waitForTimeout(500);
     // the question and the day's line under it are one heading, which names the dialog
     await expect(
       page.getByRole('dialog', { name: words.reconcile.closeAsk.replace('{{name}}', driver.name) }),

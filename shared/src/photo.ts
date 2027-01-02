@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { imageDataUrl } from './config';
 import { filedIdSchema, idSchema } from './ids';
-import { MESSAGE_PHOTOS_MAX } from './orders';
+import { cancelReasonSchema, MESSAGE_PHOTOS_MAX } from './orders';
 import { pointSchema } from './point';
 import { nameSchema, photoKindSchema, PHOTO_MIME_TYPES } from './records';
 import { closerSchema } from './reconciliations';
@@ -241,15 +241,27 @@ export type DeliveryPhotoReply = z.infer<typeof deliveryPhotoReplySchema>;
 
 /** Marking a request delivered once its photos were sent: the version read, no picture, and the ids of the
  * photos kept (1 to `PROOF_MAX`, each once, each one asked for); none named keeps the last `PROOF_MAX` asked. */
+// The photos a driver's report names: each once, up to the most a note holds.
+const reportedPhotos = (least: number) =>
+  z
+    .array(idSchema)
+    .min(least)
+    .max(PROOF_MAX)
+    .refine((ids) => new Set(ids).size === ids.length, 'each photo once');
+
 export const deliverSentRequestSchema = z.strictObject({
   version: tagSchema,
-  photos: z
-    .array(idSchema)
-    .min(1)
-    .max(PROOF_MAX)
-    .refine((ids) => new Set(ids).size === ids.length, 'each photo once')
-    .optional(),
+  photos: reportedPhotos(1).optional(),
 });
+
+/** A driver's own waiting delivery that could not be made, over the version read: the reason is required. */
+export const failDeliveryRequestSchema = z.strictObject({
+  version: tagSchema,
+  reason: cancelReasonSchema,
+  /** The photos the report keeps, none too; left out (a page of before), the link stays as it was. */
+  photos: reportedPhotos(0).optional(),
+});
+export type FailDeliveryRequest = z.infer<typeof failDeliveryRequestSchema>;
 export type DeliverSentRequest = z.infer<typeof deliverSentRequestSchema>;
 
 const photoSchema = z.string().refine(photoIsValid, 'an image of at most 50 KB');

@@ -25,7 +25,7 @@ import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { ownMapOf } from './OrderParts';
 import { PhotoPlaceLine } from './PhotoPlaceLine';
 import { PinPlace } from './PinPlace';
-import { pinAlone, type PinOn, pinOf, savedPoint } from '../pin';
+import { heldPin, pinAlone, type PinOn, pinOf, savedPoint } from '../pin';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneText } from '../components/molecules/PhoneText';
@@ -119,6 +119,9 @@ export function CustomerForm({
   const [firstUsual] = useState(() => usualPlaceOf(customer)?.id);
   const [usual, setUsual] = useState(firstUsual);
   const [pin, setPin] = useState(() => pinOf(customer.extra));
+  // What each address holds as its words stand (`heldPin`): all that is drawn and saved reads these, never the state.
+  const mainPin = heldPin(customer.extra, pin, address);
+  const pinAt = (place: Book[number]) => heldPin(customer.extra, place.pin, place.address);
   const changeBook = (id: string, next: Partial<Book[number]>) =>
     setBook((was) => was.map((place) => (place.id === id ? { ...place, ...next } : place)));
   // The fields the form was drawn with: a field that arrives while it is open waits for the next draw.
@@ -127,16 +130,16 @@ export function CustomerForm({
   const [own, setOwn] = useState(firstOwn);
   const [tried, setTried] = useState(false);
   const codeBox = useCodeBox({ first: customer.code, kind: 'customers', tried, taken, holderOf });
-  /** The bag the save would send is past the most `extra` may hold. */
-  const [tooLong, setTooLong] = useState(false);
+  /** The presses refused because the bag the save would send is past the most `extra` may hold. */
+  const [tooLong, setTooLong] = useState(0);
   // A link typed beside no address would be dropped: it holds the save.
   const urlAlone = linkAlone(address, mapUrl, textIn(customer.extra['mapUrl']));
   const placeAlone = (place: Book[number]) =>
     linkAlone(place.address, place.mapUrl, firstBook.find(({ id }) => id === place.id)?.mapUrl);
   // A place chosen beside no address holds the save too.
-  const pinLeft = pinOn !== undefined && pinAlone(address, pin);
+  const pinLeft = pinOn !== undefined && pinAlone(address, mainPin);
   const placeLeft = (place: Book[number]) =>
-    pinOn !== undefined && pinAlone(place.address, place.pin);
+    pinOn !== undefined && pinAlone(place.address, pinAt(place));
   // A value refused after a try is said at its field until it fits.
   // The rule lives in the shared schema, the BFF's authority too: empty or over its limit.
   const nameValue = nameSchema.safeParse(name);
@@ -149,7 +152,7 @@ export function CustomerForm({
       [
         address !== first[2] ||
           mapUrl !== textIn(customer.extra['mapUrl']) ||
-          JSON.stringify(savedPoint(pinOn, pin, address)) !==
+          JSON.stringify(savedPoint(pinOn, mainPin, address)) !==
             JSON.stringify(savedPoint(pinOn, pinOf(customer.extra), first[2])),
         t('lists.columns.address'),
       ],
@@ -170,7 +173,7 @@ export function CustomerForm({
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setTried(true);
-    setTooLong(false);
+    setTooLong(0);
     if (
       !nameValue.success ||
       !codeBox.valid ||
@@ -190,23 +193,24 @@ export function CustomerForm({
       address: address.trim() || undefined,
       // A link beside no address is dropped: a link is never kept beside another address.
       mapUrl: (address.trim() && mapUrl.trim()) || undefined,
-      lat: savedPoint(pinOn, pin, address)?.lat,
-      lng: savedPoint(pinOn, pin, address)?.lng,
+      lat: savedPoint(pinOn, mainPin, address)?.lat,
+      lng: savedPoint(pinOn, mainPin, address)?.lng,
       note: note.trim() || undefined,
       ...ownStored(i18n.language, fields, own, { was: firstOwn, extra: customer.extra }),
     });
-    const kept = book.flatMap(({ id, address: text, mapUrl: url, pin: held }) =>
-      text.trim()
+    const kept = book.flatMap((place) => {
+      const { id, address: text, mapUrl: url } = place;
+      return text.trim()
         ? [
             {
               id,
               address: text.trim(),
               ...(url.trim() ? { mapUrl: url.trim() } : {}),
-              ...savedPoint(pinOn, held, text),
+              ...savedPoint(pinOn, pinAt(place), text),
             },
           ]
-        : [],
-    );
+        : [];
+    });
     const withBook: Record<string, unknown> = Object.fromEntries(
       Object.entries(extra).filter(([key]) => key !== 'addresses' && key !== 'usualPlace'),
     );
@@ -214,7 +218,7 @@ export function CustomerForm({
     // An address taken away or emptied takes the choice with it.
     if (kept.some(({ id }) => id === usual)) withBook['usualPlace'] = usual;
     // Thirty long texts pass the bag's bound: said here, where a save would only say it failed.
-    if (!extraIsValid(withBook)) return setTooLong(true);
+    if (!extraIsValid(withBook)) return setTooLong(tooLong + 1);
     codeBox.send();
     onSave({ code: codeBox.normal, name: name.trim(), extra: withBook });
   };
@@ -334,18 +338,18 @@ export function CustomerForm({
           <PinPlace
             on={pinOn}
             address={address}
-            pin={pin}
+            pin={mainPin}
             onPin={setPin}
             onAddress={setAddress}
             saved={pinOf(customer.extra)}
-            under={photoLine(address, pin)}
+            under={photoLine(address, mainPin)}
           />
           <MapBox
             value={mapUrl}
             onChange={setMapUrl}
             tried={tried}
             alone={urlAlone}
-            pins={{ on: pinOn, address, pin, onPin: setPin }}
+            pins={{ on: pinOn, address, pin: mainPin, onPin: setPin }}
           />
           {book.map((place) => (
             <Stack key={place.id} gap="xs">
@@ -358,11 +362,11 @@ export function CustomerForm({
               <PinPlace
                 on={pinOn}
                 address={place.address}
-                pin={place.pin}
+                pin={pinAt(place)}
                 onPin={(next) => changeBook(place.id, { pin: next })}
                 onAddress={(address) => changeBook(place.id, { address })}
                 saved={firstBook.find(({ id }) => id === place.id)?.pin}
-                under={photoLine(place.address, place.pin)}
+                under={photoLine(place.address, pinAt(place))}
               />
               <MapBox
                 value={place.mapUrl}
@@ -372,7 +376,7 @@ export function CustomerForm({
                 pins={{
                   on: pinOn,
                   address: place.address,
-                  pin: place.pin,
+                  pin: pinAt(place),
                   onPin: (next) => changeBook(place.id, { pin: next }),
                 }}
               />
@@ -406,7 +410,7 @@ export function CustomerForm({
           {address !== '' && (
             <>
               {text(address)}
-              {overLine(linkTo(address, mapUrl, pin), photoLine(address, pin))}
+              {overLine(linkTo(address, mapUrl, mainPin), photoLine(address, mainPin))}
             </>
           )}
           {book.map((place) => (
@@ -415,8 +419,8 @@ export function CustomerForm({
               {usualPlaces && place.id === usual && (
                 <Text {...TYPE.caption}>{t('places.usual')}</Text>
               )}
-              {linkTo(place.address, place.mapUrl, place.pin)}
-              {photoLine(place.address, place.pin)}
+              {linkTo(place.address, place.mapUrl, pinAt(place))}
+              {photoLine(place.address, pinAt(place))}
             </Stack>
           ))}
         </Stack>
@@ -461,8 +465,8 @@ export function CustomerForm({
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        {tooLong && (
-          <FormMessage reveal kind="error">
+        {tooLong > 0 && (
+          <FormMessage reveal={tooLong} kind="error">
             {t('lists.tooLong')}
           </FormMessage>
         )}

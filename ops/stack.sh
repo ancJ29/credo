@@ -9,9 +9,9 @@
 # (the loop over MoreBoxes); a blank value is the word none, which the template reads as no box. Without the flag the stack keeps the list it has: a box is
 # added or taken out by naming the whole list. A box taken out is a removal, which the guard refuses unless it is
 # named with --take (its instance, its records disk, its attachment, its role and its profile).
-# --night on|off (env only) is the stack's NightStop parameter: on makes the box's start schedule at 9:00 +07 (one a box), its group and the role it
-# takes, and the box's own timer, switched on by the next release (ops/release.sh), stops it at 22:00; off takes
-# them away, and the next release switches the timer off, so run it a day before 22:00. Without the flag the stack keeps the value it has
+# --night on|off (env only) is the stack's NightStop parameter: on makes the box's start schedule at 08:00 +07 (one a box), its group and the role it
+# takes, and the box's own timer, switched on by the next release (ops/release.sh), stops it at 01:00; off takes
+# them away, and the next release switches the timer off, so run it and that release between 08:00 and 01:00. Without the flag the stack keeps the value it has
 # (a stack made before the parameter has none, so the template's off stands), as --more-boxes does.
 # --screens-host <host>|none (env only) is the stack's ScreensHost parameter: the host CloudFront takes the screens'
 # files from in place of the UI's bucket; none is the bucket again. Without the flag the stack keeps the value it has.

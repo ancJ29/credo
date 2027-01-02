@@ -3,6 +3,7 @@ import {
   isHexColour,
   markLettersAreDrawn,
   languagesAreValid,
+  pricesOn,
   reconcileOn,
   sameValue as sameShared,
   type SettingsShown,
@@ -64,8 +65,12 @@ export const FIELD_WORDS = {
   owedLate: 'orderRules.owedLate',
   repackOnCorrect: 'orderRules.repackOnCorrect',
   usualPlaces: 'orderRules.usualPlaces',
+  orderMemos: 'orderRules.orderMemos',
   deliverTomorrow: 'orderRules.deliverTomorrow',
+  walkInNoName: 'orderRules.walkInNoName',
   orderByMessage: 'orderRules.orderByMessage',
+  speakMessage: 'orderRules.speakMessage',
+  rowGoods: 'orderRules.rowGoods',
   changedMark: 'changedMark.setting',
   deliverySlip: 'slip.setting',
   customerTracking: 'track.setting',
@@ -241,14 +246,7 @@ export const GROUPS = [
     status: 'ready',
     page: PricesPage,
     fields: ['prices'],
-    summary: (config, t) =>
-      t(
-        config.prices === undefined
-          ? 'settings.prices.unset'
-          : config.prices
-            ? 'settings.prices.required'
-            : 'settings.prices.optional',
-      ),
+    summary: (config, t) => t(pricesOn(config) ? 'settings.prices.on' : 'settings.prices.off'),
     problem: () => null,
   },
   {

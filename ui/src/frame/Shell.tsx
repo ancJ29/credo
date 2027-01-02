@@ -9,7 +9,13 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconChevronDown, IconLayoutGridAdd, IconMenu2, IconX } from '@tabler/icons-react';
+import {
+  IconChevronDown,
+  IconLayoutGridAdd,
+  IconMenu2,
+  IconUser,
+  IconX,
+} from '@tabler/icons-react';
 import { createContext, Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
@@ -24,6 +30,8 @@ import looks from './frameLook.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { usePhone } from '../usePhone';
+import { useCameFrom } from '../cameFrom';
+import { useOpensAtTop } from '../opensAtTop';
 import { FootingContext } from '../footing';
 import { RecordPageContext } from '../recordPage';
 import { asTextSize, textSizeChoices, useTextSize } from '../textSize';
@@ -207,6 +215,9 @@ export function Shell({
   const head = (base: string | undefined, white: string) => twin(!!whiteHeader, base, looks[white]);
   const side = (base: string | undefined, white: string) => twin(!!whiteMenu, base, looks[white]);
   const phone = usePhone();
+  // What each place of the history drew, for a record's way back.
+  useCameFrom();
+  useOpensAtTop();
   const icons = useIconSizes();
   // The bottom bar's icons: the phone's step grown by the text size's scale.
   const tabIcon = Math.round(PHONE_ICON_SIZES.tab * useTextScale());
@@ -219,10 +230,16 @@ export function Shell({
   };
   // A page that pins a foot of its own tells the frame while it is drawn, and a phone's bar is left out under it for as long.
   const [ownFoot, lend] = useLent();
-  // A record's page on a phone draws its own dock: the app bar and the bottom bar are left out under it for as long.
+  // A record's page on a phone draws its own top row and foot: the bottom bar is left out under it for as long.
   const [recordOpen, lendRecord] = useLent();
   const bare = phone && recordOpen;
-  // A phone's header holds the mark alone: a long name would push the brand out.
+  // A phone has the company's bar on the menu's own pages and More alone, by the address: any other page, a form or a record among them, has the whole screen.
+  const headed =
+    !phone ||
+    pathname === '/' ||
+    pathname === morePath ||
+    pages.some(({ path }) => path === pathname);
+  // From 768 the person's letter and name; a phone draws one person icon, a long name would push the brand out.
   const userMark = (
     <>
       {/* The person's one letter on the company's tint, in the colour that reads on it (the stylesheet's). */}
@@ -242,7 +259,7 @@ export function Shell({
 
   return (
     <AppShell
-      header={{ height: bare ? 0 : 56 }}
+      header={{ height: headed ? 56 : 0 }}
       navbar={{
         width: strip ? 60 : 250,
         breakpoint: 'sm',
@@ -251,7 +268,7 @@ export function Shell({
       footer={{ height: ownFoot || bare ? 0 : { base: BAR_HEIGHT, sm: 0 } }}
       padding="md"
     >
-      {!bare && (
+      {headed && (
         <AppShell.Header {...headerLook(!!whiteHeader)}>
           <Group h="100%" px="md" justify="space-between" wrap="nowrap">
             <Group wrap="nowrap" gap="sm">
@@ -322,12 +339,12 @@ export function Shell({
               )}
               {phone ? (
                 <UnstyledButton
-                  className={head(classes.user, 'user')}
+                  className={`${head(classes.button, 'button')} ${classes.account}`}
                   aria-label={user}
                   aria-haspopup="dialog"
                   onClick={() => openSheet(true)}
                 >
-                  {userMark}
+                  <IconUser size={icons.button} aria-hidden />
                 </UnstyledButton>
               ) : (
                 <Menu

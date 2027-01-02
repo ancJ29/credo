@@ -1,11 +1,8 @@
 import {
-  customerIdOf,
   dayCopy,
   filedKindOf,
-  isWalkIn,
   madeOn,
   newFiledId,
-  type OrderDoc,
   PHOTOS_UNSENT,
   type SavedOrder,
   type SaveOrderRequest,
@@ -18,8 +15,9 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { buyerOf, type CopyStart, Editor } from '../../parts/OrderForm';
-import { linesOf } from '../../parts/orderFormState';
+import { Editor } from '../../parts/OrderForm';
+import { type CopyStart, copyStart } from '../../parts/orderFormState';
+import { StepsHead } from '../../parts/OrderStages';
 import { putDoc, putOrder } from '../../copies';
 import { ApiError } from '../../api';
 import { sendOrderPhotos } from '../../orderPhotos';
@@ -27,6 +25,7 @@ import { PricesAsk } from '../../parts/PricesAsk';
 import { NotThere } from '../../parts/NotThere';
 import { beforeState, type NotMoved, useNotMoved } from '../../useBefore';
 import { usePresses } from '../../presses';
+import { useOnScreen } from '../../useOnScreen';
 import { useRecordEdit } from '../../useRecordEdit';
 import { type PageProps, refusal } from '../../page';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -35,7 +34,7 @@ import { Loaded } from '../../frame/Loaded';
 import { useOrder } from '../../orders';
 import { PageState } from '../../components/organisms/PageState';
 import { UnsavedOrders } from '../../parts/UnsavedOrders';
-import { useTypedNew, useVisit } from '../../parts/useTypedOrder';
+import { useSpentForm, useTypedNew, useVisit } from '../../parts/useTypedOrder';
 import { usePhone } from '../../usePhone';
 
 /** A new order: the question about prices first while none is answered, then the form, and the order's own page once it is saved. With `?copy=<order id>` the form starts as a copy of that order; with `?typed=<form id>`, as it was left on this device. */
@@ -62,7 +61,15 @@ function NewVisit({
   const [params] = useSearchParams();
   const [from] = useState(() => params.get('copy'));
   const typed = useTypedNew(page, asked, fresh);
-  if (!typed.ready) return <PageState state="loading" />;
+  const phone = usePhone();
+  const spent = useSpentForm(page, asked);
+  if (spent || !typed.ready)
+    return (
+      <>
+        {phone && <StepsHead />}
+        <PageState state="loading" />
+      </>
+    );
   const copied =
     !typed.found && from !== null && filedKindOf(from) === 'orders' && madeOn(from) !== null;
   return copied ? (
@@ -74,28 +81,24 @@ function NewVisit({
 
 type Typed = ReturnType<typeof useTypedNew>;
 
-/** What a copy starts from: the original's customer (or walk-in buyer) and lines alone, never its note, extra fields, number, dates, state or what came after. */
-const startOf = (doc: OrderDoc): CopyStart => ({
-  customerId: customerIdOf(doc.record.customer) ?? '',
-  ...(isWalkIn(doc.record.customer) ? { walkIn: buyerOf(doc.record.customer) } : {}),
-  lines: linesOf(doc),
-  from: { id: doc.record.id, number: doc.record.number },
-});
-
 /** The original is read first, then the form starts from it; an order that is not there is said so. */
 function CopyOrderPage({ page, id, typed }: { page: PageProps; id: string; typed: Typed }) {
   const { t } = useTranslation();
   const copy = useOrder(page, id);
+  const phone = usePhone();
   return (
-    <Loaded status={copy.status} onRetry={copy.reload}>
-      {copy.doc === null ? (
-        <NotThere back={{ href: '/orders', children: t('orders.back') }}>
-          {t('orders.orderNotThere')}
-        </NotThere>
-      ) : (
-        <NewOrder page={page} start={startOf(copy.doc)} typed={typed} />
-      )}
-    </Loaded>
+    <>
+      {phone && copy.status !== 'ready' && <StepsHead />}
+      <Loaded status={copy.status} onRetry={copy.reload}>
+        {copy.doc === null ? (
+          <NotThere back={{ href: '/orders', children: t('orders.back') }}>
+            {t('orders.orderNotThere')}
+          </NotThere>
+        ) : (
+          <NewOrder page={page} start={copyStart(copy.doc)} typed={typed} />
+        )}
+      </Loaded>
+    </>
   );
 }
 
@@ -115,7 +118,7 @@ function NewOrder({
   useRereadOnRefused(record.detail);
   const presses = usePresses(page);
   const phone = usePhone();
-  const [params] = useSearchParams();
+  const here = useOnScreen();
   /** The add's own id, made at the first press from the form's id and this device's date, kept on the device before the
    * call, and sent at every press after it: a press again after a lost answer or a reload, midnight between, is the same
    * order, found on its first day. Dropped when the BFF refuses it, so the next press makes it anew from the date as it
@@ -207,20 +210,24 @@ function NewOrder({
               record: saved.record,
             });
           else putOrder(client, saved);
-          void navigate(
-            `/orders/${saved.record.id}`,
-            again ? beforeState('saved') : notMoved ? { state: { notMoved } } : undefined,
-          );
+          if (!here.current) return;
+          // in the form's place in the history: back never leads to the form just saved
+          void navigate(`/orders/${saved.record.id}`, {
+            replace: true,
+            ...(again ? beforeState('saved') : notMoved ? { state: { notMoved } } : {}),
+          });
         },
       },
     );
+  const says = <SaveSays outcome={record.outcome} detail={record.detail} onReload={record.clear} />;
+  // A kept order is offered on a new order alone: a copy is its own work, and what is kept stays on the device.
+  const unsaved = start || typed.found?.copy ? null : <UnsavedOrders page={page} open={typed.id} />;
+  // On a phone the title and what is said stand in the form, under its head.
   return (
     <Stack gap="lg">
-      <PageHeader title={t('orders.newTitle')} />
-      <SaveSays outcome={record.outcome} detail={record.detail} onReload={record.clear} />
-      {(!phone || (params.get('step') ?? '1') === '1') && (
-        <UnsavedOrders page={page} open={typed.id} />
-      )}
+      {!phone && <PageHeader title={t('orders.newTitle')} />}
+      {!phone && says}
+      {!phone && unsaved}
       <Editor
         page={page}
         existing={null}
@@ -228,6 +235,7 @@ function NewOrder({
         onSave={create}
         copy={start}
         typed={typed.handle}
+        notices={phone ? { says, first: unsaved } : undefined}
       />
     </Stack>
   );

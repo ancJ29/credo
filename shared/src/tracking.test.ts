@@ -163,6 +163,7 @@ describe('what a customer is sent', () => {
         'madeAt',
         'cancelReason',
         'failed',
+        'byClose',
         'first',
         'note',
         'driverNote',

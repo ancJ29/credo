@@ -34,8 +34,8 @@ function FieldsForm({ tick, setup, saving, outcome, onSave, onReload }: FormProp
     setCounter((n) => n + 1);
     return counter;
   };
-  /** Set once the rows typed were refused: nothing is sent. */
-  const [refused, setRefused] = useState(false);
+  /** The presses refused for the rows typed, nothing sent; 0 for none. */
+  const [refused, setRefused] = useState(0);
   const changed = !sameWhateverTheKeyOrder(own, first);
 
   const submit = useSavePart({
@@ -43,13 +43,13 @@ function FieldsForm({ tick, setup, saving, outcome, onSave, onReload }: FormProp
     busy: saving,
     save: () => {
       const kept = ownFieldsFrom(own);
-      setRefused(!kept.success);
+      setRefused((times) => (kept.success ? 0 : times + 1));
       return kept.success ? onSave({ customFields: kept.data }) : undefined;
     },
     undo: () => {
       setOwn(first);
       setOpen(null);
-      setRefused(false);
+      setRefused(0);
     },
   });
 
@@ -61,13 +61,13 @@ function FieldsForm({ tick, setup, saving, outcome, onSave, onReload }: FormProp
         // A save draws the form anew (its version): what it came to is inside, so the fold opens on it.
         fold={{
           line: setup.customFields.map((field) => field.label[language]).join(', '),
-          opens: outcome !== null || refused,
+          opens: refused ? refused + 1 : outcome !== null,
         }}
       >
         <Stack gap="sm">
           <SetupSays outcome={outcome} onReload={onReload} />
-          {refused && !ownSaidByBoxes(own) && (
-            <FormMessage reveal kind="error">
+          {refused > 0 && !ownSaidByBoxes(own) && (
+            <FormMessage reveal={refused} kind="error">
               {t('setup.ownInvalid')}
             </FormMessage>
           )}

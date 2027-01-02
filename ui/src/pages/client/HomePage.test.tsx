@@ -10,11 +10,12 @@ import {
 import { DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { changeRequests, holdRequests } from '../../../tests/deliveries';
 import { changeOrders, holdOrders } from '../../../tests/orders';
 import { type Api, ApiError } from '../../api';
 import { openApp, person, type Spied } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { DAYS_A_BATCH } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
@@ -76,6 +77,9 @@ const closeOf = (driver: { id: string; name: string }, over: Partial<Reconciliat
     ...over,
   }) as Reconciliation;
 
+/** The words of the cash a driver is to hand in, whatever the sum. */
+const DUE = new RegExp(words.home.dueCash.replace('{{amount}}', '[\\d,]+ VND'));
+
 describe('the owner’s home, at every width and for every kind of person', () => {
   it('home-pages#2: from 768 the blocks are cards of links and "Create order" is in the header; a driver’s day opens that driver’s close', async () => {
     for (const width of ['rows', 'wide'] as const) {
@@ -88,6 +92,7 @@ describe('the owner’s home, at every width and for every kind of person', () =
       expect(within(draft).getByText('3')).toBeTruthy();
       const driver = (await screen.findByText('Võ Thanh Tùng')).closest('a')!;
       expect(driver.getAttribute('href')).toMatch(/^\/deliveries\/[\d-]+\/drivers\//);
+      await waitFor(() => expect(driver.textContent).toMatch(DUE));
       drawn.unmount();
     }
   });
@@ -98,6 +103,12 @@ describe('the owner’s home, at every width and for every kind of person', () =
     await home();
     expect(await screen.findByRole('heading', { name: words.home.open })).toBeTruthy();
     expect(screen.queryByText(words.reconcile.closedTitle)).toBeNull();
+    // an open day's row says the cash as today's does
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button').filter((row) => DUE.test(row.textContent ?? '')).length,
+      ).toBeGreaterThan(1),
+    );
   });
 
   it('home-pages#4: a closed driver-day wears the tag in place of the cash', async () => {
@@ -105,7 +116,38 @@ describe('the owner’s home, at every width and for every kind of person', () =
     const { id, name } = person(TUNG);
     openApp('/home', { override: closedAre([closeOf({ id, name }, { toCollect: 7000 })]) });
     await home();
+    const row = async () =>
+      (await screen.findByText(words.reconcile.closedTitle)).closest('button')!;
+    // the row's line is drawn once every day is read
+    await waitFor(async () => expect((await row()).textContent).toContain('delivered'));
+    expect((await row()).textContent).not.toMatch(DUE);
+  });
+
+  it('home-pages#4b: a driver’s cash to hand in is said only once today’s closes are read: not while they are read, not where the read failed, which the home says, and not for a closed day', async () => {
+    atWidth('phone');
+    const { id, name } = person(TUNG);
+    const row = async () => (await screen.findByText(name)).closest('button')!;
+    const unread = openApp('/home', {
+      override: (spied) => spied.closedDaysCopy.mockImplementation(() => new Promise(() => {})),
+    });
+    await home();
+    await waitFor(async () => expect((await row()).textContent).toContain('delivered'));
+    expect((await row()).textContent).not.toMatch(DUE);
+    unread.unmount();
+
+    const failed = openApp('/home', {
+      override: (spied) => spied.closedDaysCopy.mockRejectedValue(new ApiError(503)),
+    });
+    await home();
+    expect(await screen.findByText(words.common.dayMissed)).toBeTruthy();
+    expect((await row()).textContent).not.toMatch(DUE);
+    failed.unmount();
+
+    openApp('/home', { override: closedAre([closeOf({ id, name }, { toCollect: 7000 })]) });
+    await home();
     expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
+    await waitFor(async () => expect((await row()).textContent).toContain('delivered'));
+    expect((await row()).textContent).not.toMatch(DUE);
   });
 
   it('no-prices: a company whose delivered notes hold no total reads no sum, not "0", beside a driver and an open day', async () => {
@@ -197,7 +239,7 @@ describe('the owner’s home, at every width and for every kind of person', () =
     expect(await screen.findByText(words.orders.yourTurn)).toBeTruthy();
   });
 
-  it('home-pages#8: a confirmed order whose delivery day has passed is "late", with its amber mark, and the row opens the list with that day', async () => {
+  it('home-pages#8: a confirmed order whose delivery day has passed is "late", with its count, and the row opens the list with that day', async () => {
     atWidth('phone');
     const late = {
       id: `O${DEMO_TODAY.replaceAll('-', '')}01ARZ3NDEKTSV4RRFFQ69G5FAV`,
@@ -213,8 +255,9 @@ describe('the owner’s home, at every width and for every kind of person', () =
     openApp('/home', { override: (spied) => holdOrders(spied, [late]) });
     await home();
     const row = (await screen.findByText(words.home.late)).closest('button')!;
-    // the count stands in the mark's own pill, with no second word
-    expect(row.querySelector('[data-mark="late"]')!.textContent).toBe('1');
+    // the count is a plain figure at the row's end, in no pill and with no second word
+    expect(within(row).getByText('1')).toBeTruthy();
+    expect(row.querySelector('[data-mark]')).toBeNull();
     expect(within(row).queryByText(words.orders.late)).toBeNull();
   });
 });
@@ -332,7 +375,7 @@ describe('the driver’s home', () => {
     ).toBeNull();
   });
 
-  it('home-pages#11: a note with no total says no cash is taken; an urgent next note wears its mark', async () => {
+  it('home-pages#11: a note with no total says no cash is taken; an urgent note wears its mark on the next one’s card and on its row', async () => {
     atWidth('phone');
     openApp('/home', {
       as: TUNG,
@@ -346,7 +389,9 @@ describe('the driver’s home', () => {
     });
     await home();
     expect(await screen.findAllByText(words.myDeliveries.noCollect)).not.toEqual([]);
-    expect(screen.getByText(words.orders.urgent)).toBeTruthy();
+    const marks = screen.getAllByText(words.orders.urgent);
+    expect(marks.length).toBeGreaterThan(1);
+    expect(marks.some((mark) => mark.closest('button') !== null)).toBe(true);
   });
 
   it('no-prices: notes with no total draw no money to collect, no sum under the count and none in a row', async () => {
@@ -477,6 +522,10 @@ describe('the driver’s home', () => {
   });
 
   it('home-pages#12c: the last waiting note delivered while the customers are held (the next one’s card read them): the home still says all delivered, never the error page', async () => {
+    unhurried();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
     atWidth('phone');
     openApp('/home', {
       as: TUNG,

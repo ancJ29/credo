@@ -1193,9 +1193,9 @@ night_guard() {
   must "$1" "the night resources are not of the types the plan names" \
     '.Resources | (.NightGroup.Type == "AWS::Scheduler::ScheduleGroup") and (.NightStartRole.Type == "AWS::IAM::Role") and (.BoxStart.Type == "AWS::Scheduler::Schedule")'
   must "$1" "the stack does not output NightStop, which the release reads to switch the box's timer" '.Outputs.NightStop.Value == {"Ref":"NightStop"}'
-  # case 13: the schedule fires at 02:00 UTC, 9:00 +07, by EC2's start through the universal target, on this box, at the minute
-  must "$1" "the start schedule does not fire at 02:00 UTC every day, at the minute" \
-    '.Resources.BoxStart.Properties | .ScheduleExpression == "cron(0 2 * * ? *)" and .ScheduleExpressionTimezone == "UTC" and .FlexibleTimeWindow == {"Mode":"OFF"} and .State == "ENABLED"'
+  # case 13: the schedule fires at 01:00 UTC, 08:00 +07, by EC2's start through the universal target, on this box, at the minute
+  must "$1" "the start schedule does not fire at 01:00 UTC every day, at the minute" \
+    '.Resources.BoxStart.Properties | .ScheduleExpression == "cron(0 1 * * ? *)" and .ScheduleExpressionTimezone == "UTC" and .FlexibleTimeWindow == {"Mode":"OFF"} and .State == "ENABLED"'
   must "$1" "the start schedule does not call EC2's startInstances on this stack's box, through the night role" \
     '.Resources.BoxStart.Properties.Target == {"Arn":"arn:aws:scheduler:::aws-sdk:ec2:startInstances","RoleArn":{"Fn::GetAtt":["NightStartRole","Arn"]},"Input":{"Fn::Join":["",["{\"InstanceIds\":[\"",{"Ref":"Box"},"\"]}"]]}}'
   must "$1" "the start schedule is not in the night group, which it names and waits for" \
@@ -1208,9 +1208,9 @@ night_guard() {
   must "$1" "the deploy role's start right is not ec2:StartInstances on this environment's boxes by tag alone" \
     '[.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "StartOwnBoxes")] == [{"Sid":"StartOwnBoxes","Effect":"Allow","Action":"ec2:StartInstances","Resource":{"Fn::Sub":"arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},"Condition":{"StringEquals":{"ec2:ResourceTag/Env":{"Ref":"Env"}}}}]'
 }
-passes "the night stop: the 02:00 UTC start of this stack's boxes, its group and its role, all behind NightStop (cases 13, 15, 16)" night_guard "$WORK/env.json"
-refuses "  a start at another hour is refused (case 13)" "does not fire at 02:00 UTC" night_guard "$(mut '.Resources.BoxStart.Properties.ScheduleExpression = "cron(0 3 * * ? *)"')"
-refuses "  a start on a flexible window, which may fire late, is refused (case 13)" "does not fire at 02:00 UTC" night_guard "$(mut '.Resources.BoxStart.Properties.FlexibleTimeWindow = {"Mode":"FLEXIBLE","MaximumWindowInMinutes":60}')"
+passes "the night stop: the 01:00 UTC start of this stack's boxes, its group and its role, all behind NightStop (cases 13, 15, 16)" night_guard "$WORK/env.json"
+refuses "  a start at another hour is refused (case 13)" "does not fire at 01:00 UTC" night_guard "$(mut '.Resources.BoxStart.Properties.ScheduleExpression = "cron(0 3 * * ? *)"')"
+refuses "  a start on a flexible window, which may fire late, is refused (case 13)" "does not fire at 01:00 UTC" night_guard "$(mut '.Resources.BoxStart.Properties.FlexibleTimeWindow = {"Mode":"FLEXIBLE","MaximumWindowInMinutes":60}')"
 refuses "  a start that calls stopInstances is refused (case 13)" "does not call EC2's startInstances" night_guard "$(mut '.Resources.BoxStart.Properties.Target.Arn = "arn:aws:scheduler:::aws-sdk:ec2:stopInstances"')"
 refuses "  a start of an instance of no stack box is refused (case 13)" "does not call EC2's startInstances" night_guard "$(mut '.Resources.BoxStart.Properties.Target.Input = "{\"InstanceIds\":[\"i-0123456789abcdef0\"]}"')"
 refuses "  a start schedule outside the night group is refused (case 13)" "not in the night group" night_guard "$(mut '.Resources.BoxStart.Properties.GroupName = "default"')"
@@ -1507,11 +1507,11 @@ check "  and a release that always writes it is seen: the second run rewrites" \
   "$(audit_key_run "$(mutated release-audit-key.sh 's#^if \[ -e "\$f" \]; then$#if false; then#' "$OPS_DIR/release.sh")" "$WORK/audit-key2")"
 echo "== (the release's second half ends here)"
 echo "== the box's timer rides the release (cases 12, 17 and 22 of docs/plans/2026-11-18-ridge-night-stop.md)"
-# case 12 and 13: the timer's hour, from the unit, against the start schedule's hour, from the template: 22:00 and 9:00 +07 in UTC
+# case 12 and 13: the timer's hour, from the unit, against the start schedule's hour, from the template: 01:00 and 08:00 +07 in UTC
 night_timer_guard() { # <timer> <service> <env json>
   local timer=$1 service=$2 tpl=$3 cal hour start_hour
   cal=$(sed -n 's/^OnCalendar=//p' "$timer")
-  [ "$cal" = '*-*-* 15:00:00 UTC' ] || die "the timer does not fire daily at 15:00:00 UTC (22:00 +07): '$cal'"
+  [ "$cal" = '*-*-* 18:00:00 UTC' ] || die "the timer does not fire daily at 18:00:00 UTC (01:00 +07): '$cal'"
   grep -qx 'Persistent=false' "$timer" || die "the timer is not marked Persistent=false (a box started at night would be stopped for a time it missed)"
   [ "$(grep -c '^Persistent=' "$timer")" = 1 ] || die "the timer names Persistent twice"
   grep -qx 'WantedBy=timers.target' "$timer" || die "the timer is not wanted by timers.target"
@@ -1521,17 +1521,17 @@ night_timer_guard() { # <timer> <service> <env json>
   hour=${cal#*-*-* }
   hour=${hour%%:*}
   start_hour=$(jq -r '.Resources.BoxStart.Properties.ScheduleExpression | split(" ")[1]' "$tpl")
-  [ $(((start_hour + 24 - 10#$hour) % 24)) = 11 ] || die "the start schedule (hour $start_hour UTC) is not eleven hours after the timer (hour $hour UTC)"
+  [ $(((start_hour + 24 - 10#$hour) % 24)) = 7 ] || die "the start schedule (hour $start_hour UTC) is not seven hours after the timer (hour $hour UTC)"
 }
-passes "the timer fires at 15:00 UTC every day, not persistent, and the start schedule's 02:00 UTC is eleven hours after it (cases 12 and 13)" \
+passes "the timer fires at 18:00 UTC every day, not persistent, and the start schedule's 01:00 UTC is seven hours after it (cases 12 and 13)" \
   night_timer_guard "$OPS_DIR/night-stop.timer" "$OPS_DIR/night-stop.service" "$WORK/env.json"
-refuses "  a timer at another hour is refused (case 12)" "does not fire daily at 15:00:00 UTC" \
+refuses "  a timer at another hour is refused (case 12)" "does not fire daily at 18:00:00 UTC" \
   night_timer_guard "$(mutated night-timer-hour.timer 's/^OnCalendar=.*/OnCalendar=*-*-* 16:00:00 UTC/' "$OPS_DIR/night-stop.timer")" "$OPS_DIR/night-stop.service" "$WORK/env.json"
-refuses "  a timer in local time, not UTC, is refused (case 12)" "does not fire daily at 15:00:00 UTC" \
+refuses "  a timer in local time, not UTC, is refused (case 12)" "does not fire daily at 18:00:00 UTC" \
   night_timer_guard "$(mutated night-timer-local.timer 's/ UTC$//' "$OPS_DIR/night-stop.timer")" "$OPS_DIR/night-stop.service" "$WORK/env.json"
 refuses "  a persistent timer is refused (case 12)" "Persistent=false" \
   night_timer_guard "$(mutated night-timer-persist.timer 's/^Persistent=false/Persistent=true/' "$OPS_DIR/night-stop.timer")" "$OPS_DIR/night-stop.service" "$WORK/env.json"
-refuses "  a start schedule that is not eleven hours after the timer is refused (case 13)" "not eleven hours after the timer" \
+refuses "  a start schedule that is not seven hours after the timer is refused (case 13)" "not seven hours after the timer" \
   night_timer_guard "$OPS_DIR/night-stop.timer" "$OPS_DIR/night-stop.service" "$(mut '.Resources.BoxStart.Properties.ScheduleExpression = "cron(0 3 * * ? *)"')"
 refuses "  a service that runs another script is refused" "does not run the installed script" \
   night_timer_guard "$OPS_DIR/night-stop.timer" "$(mutated night-service.service 's#^ExecStart=.*#ExecStart=/sbin/poweroff#' "$OPS_DIR/night-stop.service")" "$WORK/env.json"
@@ -1583,7 +1583,7 @@ refuses "  a night half that decides by anything but night_action is refused" "n
 refuses "  a bare die in the night half is refused" "a bare die in the night half" \
   night_release_guard "$(mutated release-night-die.sh 's#night_die "the timer reads#die "the timer reads#' "$OPS_DIR/release.sh")"
 
-# case 22: a full copy lands at least daily though the box sleeps from 22:00 to 9:00. Litestream's boundaries sit at multiples of
+# case 22: a full copy lands at least daily though the box sleeps from 01:00 to 08:00. Litestream's boundaries sit at multiples of
 # the interval since the epoch (00:00 UTC for 24h, which is 7:00 +07: asleep), and its own start makes the full copy that is due
 # (store.go's monitorCompactionLevel and CompactDB, read at 0.5.18), so the interval must be at most a day and the pin the one read.
 snapshot_guard() { # <litestream.yml> <litestream.pin>
@@ -5749,19 +5749,19 @@ check "  the script that arrived is ops/night-stop.sh, whole" "$(cksum <"$OPS_DI
 check "  ridge's records are not read (ridge holds no real data)" gone "$(file_state "$S/holdings.calls")"
 # later 3 of the 2026-12-05 evening review: the last line says what starts the box again, read from the stack's NightStop output
 check "  with the night off (no NightStop output) the last line says nothing starts the box, and gives the command" "1 0" \
-  "$(night_lines '^the way back: nothing starts it (the stack.s night is off, so no schedule at 9:00): ops/night.sh ridge start') $(night_lines "the stack's schedule at 9:00 (+07), starts it")"
+  "$(night_lines '^the way back: nothing starts it (the stack.s night is off, so no schedule at 08:00): ops/night.sh ridge start') $(night_lines "the stack's schedule at 08:00 (+07), starts it")"
 e2e_fresh night-stop-on
 printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
 echo 0 >"$S/proof.rc"
 FAKE_NIGHT=on night_run running ridge stop
-check "  with the night on the last line names the stack's 9:00 schedule, as before, and not the off line" "0 1 0" \
-  "$RC $(night_lines "^the way back: ops/night.sh ridge start, or the stack's schedule at 9:00 (+07), starts it") $(night_lines '^the way back: nothing starts it')"
+check "  with the night on the last line names the stack's 08:00 schedule, as before, and not the off line" "0 1 0" \
+  "$RC $(night_lines "^the way back: ops/night.sh ridge start, or the stack's schedule at 08:00 (+07), starts it") $(night_lines '^the way back: nothing starts it')"
 e2e_fresh night-stop-off
 printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
 echo 0 >"$S/proof.rc"
 FAKE_NIGHT=off night_run running ridge stop
 check "  with NightStop read as off the last line says nothing starts the box" "0 1 0" \
-  "$RC $(night_lines '^the way back: nothing starts it') $(night_lines "the stack's schedule at 9:00 (+07), starts it")"
+  "$RC $(night_lines '^the way back: nothing starts it') $(night_lines "the stack's schedule at 08:00 (+07), starts it")"
 check "  the proof ran before the power-off, and the wait for stopped came after it" "poweroff wait-stopped" "$(grep -E '^(poweroff|wait-stopped)$' "$S/events" | tr '\n' ' ' | sed 's/ $//')"
 # a box that dropped the connection at its power-off answers 255: the proof's own line is what counts
 e2e_fresh night-stop-dropped

@@ -17,8 +17,8 @@ export const CEMENT = DEMO_PRODUCTS[1];
 export const BUYER = DEMO_CUSTOMERS[0];
 /** The data set's today is 4 November: an order of the 1st, planned for the 3rd, is a day past. */
 export const PAST = { orderedOn: '2026-11-01', deliverOn: '2026-11-03' };
-export const LATE = 'Quá hạn';
-export const PRICE = 'Đơn giá (VNĐ)';
+export const LATE = words.orders.late;
+export const PRICE = words.orders.price;
 
 /** A company of the data set over its own fake server, and the app drawn on it, signed in as the root. */
 export function company() {
@@ -69,7 +69,7 @@ export async function written(
 }
 
 /** The settings saved over the company as it stands. */
-export async function saves({ api }: Shop, settings: Partial<TenantConfig>) {
+export async function saves({ api }: Pick<Shop, 'api'>, settings: Partial<TenantConfig>) {
   const { version } = await api.getConfig();
   const reply = await api.saveConfig({ ...DEMO_CONFIG, ...settings }, version);
   expect(reply.kind).toBe('saved');
@@ -83,5 +83,6 @@ export const readyNumbers = (root: HTMLElement = document.body) =>
         .getAllByRole('button')
         .map((button) => button.textContent),
     );
-export const customerBox = () => screen.findByRole('combobox', { name: /^Khách hàng/ }, SLOW);
+export const customerBox = () =>
+  screen.findByRole('combobox', { name: new RegExp(`^${words.orders.customer}`) }, SLOW);
 export const headings = () => screen.queryAllByRole('columnheader').map((cell) => cell.textContent);

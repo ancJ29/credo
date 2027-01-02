@@ -2,7 +2,7 @@ import type { Language } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter, type To } from 'react-router';
+import { BrowserRouter, MemoryRouter, type To } from 'react-router';
 import { Providers } from '../src/frame/Providers';
 import { makeQueryClient } from '../src/queries';
 
@@ -31,7 +31,15 @@ export function draw(screen: ReactNode, language: Language = 'en', path = '/sett
   };
 }
 
-/** The whole app, which brings its own look and words, at `path`. */
-export function drawApp(app: ReactNode, path: To = '/') {
-  return render(<MemoryRouter initialEntries={[path]}>{app}</MemoryRouter>);
+/** The browser's own history, for what reads the entries: `new` starts at the path, `reload` draws the
+ * entry the test stands on again, as a reload of the tab does. */
+export type History = 'new' | 'reload';
+
+/** The whole app, which brings its own look and words, at `path`; in memory unless `history` asks for the browser's. */
+export function drawApp(app: ReactNode, path: To = '/', history?: History) {
+  if (history === undefined) {
+    return render(<MemoryRouter initialEntries={[path]}>{app}</MemoryRouter>);
+  }
+  if (history === 'new') window.history.replaceState(null, '', path as string);
+  return render(<BrowserRouter>{app}</BrowserRouter>);
 }

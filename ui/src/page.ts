@@ -67,6 +67,10 @@ export type PageProps = {
   quantityPicks?: readonly number[] | undefined;
   /** Whether a person on a phone may say words in place of typing them (`speaksToType` of the settings); none where the page is shown without the app (as off). */
   speaks?: boolean;
+  /** Whether a person on a phone may say what the customer sent (`speaksMessage` of the settings); none as off. */
+  speaksMessage?: boolean;
+  /** Whether a row of the orders' list says the goods and the delivery day (`saysGoods` of the settings); none as off. */
+  rowGoods?: boolean;
   /** Whether a delivery not delivered may go to another driver (`changesDriver` of the settings); none as off. */
   changesDriver?: boolean;
   /** Whether an order past its planned delivery day with no driver is late (`owesLate` of the settings); none where the page is shown without the app (as off). */
@@ -75,10 +79,19 @@ export type PageProps = {
   repackOnCorrect?: boolean;
   /** Whether a customer may have a usual delivery address (`keepsUsualPlaces` of the settings); none as off. */
   usualPlaces?: boolean;
+  /** Whether staff may write memos on an order (`keepsMemos` of the settings); none as off. */
+  memos?: boolean;
   /** Whether a new order's form opens with delivery set to tomorrow (`deliversTomorrow` of the settings); none as off. */
   deliverTomorrow?: boolean;
+  /** Whether a walk-in buyer needs no name (`walksInUnnamed` of the settings); none as off. */
+  walkInNoName?: boolean;
+  /** The company's own language: a name the app writes into a record is said in it. */
+  companyLanguage?: Language;
   /** Which changes of their notes this person has opened on this device, where the company marks a changed note for its driver (`marksChanged` of the settings); none while off, or where the page is shown without the app (no mark). */
   seen?: SeenChangeStore | undefined;
+  /** Which cancelled notes this person has opened on this device, for a driver who takes the goods first (the line's
+   * `left.first`); none where the page is shown without the app (nothing is told). */
+  told?: SeenChangeStore | undefined;
   /** Whether customers may follow their orders by a private link (`trackingOn` of the settings); none as off. */
   tracks?: boolean;
   /** Whether an order may be written with no products (`ordersByMessage` of the settings); none as off. */

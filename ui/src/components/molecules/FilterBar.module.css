@@ -12,10 +12,26 @@
   flex: 1 1 0;
 }
 
-/* A select is as wide as its longest option (never cut) and no narrower than 155. */
+/* A select is as wide as its longest option and no narrower than 155; on a tablet it is as wide as its place. */
 .slot {
   flex: 0 0 auto;
   min-width: 155px;
+}
+
+/* On a tablet the selects yield with the search, so that the line stays one with the clear press drawn. */
+@media (--tablet) {
+  .slot {
+    flex: 1 1 0;
+  }
+
+  /* It fills its place and never more, whatever its longest option: `CountSelect` says its least width on itself, which only `!important` overrides. A value with no room ends in "…". */
+  .slot > * {
+    min-width: 0 !important;
+  }
+
+  .slot input {
+    text-overflow: ellipsis;
+  }
 }
 
 .more {

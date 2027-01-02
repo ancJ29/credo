@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PasskeyAlreadyHere, type Passkeys } from '../../passkeys';
 import { useSave } from '../../useSave';
-import { refusal, useLoad, type OperatorPageProps } from '../../page';
+import { useLoad, type OperatorPageProps } from '../../page';
 import { touch } from '../../touch';
 import { usePhone } from '../../usePhone';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -40,6 +40,7 @@ export function PasskeysPage({
   const loaded = useLoad(['operator-passkeys'], () => api.operatorPasskeys(), { onSignedOut });
   const [changed, setChanged] = useState<PasskeyItem[] | null>(null);
   const save = useSave<never>({ onSignedOut });
+  const renaming = useSave<never>({ onSignedOut });
   const { busy } = save;
   /** The act last pressed, and the call's own answer; a call that failed is the save's outcome. */
   const [act, setAct] = useState<'add' | 'remove'>('add');
@@ -53,13 +54,14 @@ export function PasskeysPage({
           ? 'addFailed'
           : 'removeFailed';
   const list = changed ?? loaded.data ?? [];
+  /** The dialog says the rename failed where this throws. */
   async function rename(passkey: PasskeyItem, name: string) {
-    try {
-      setChanged(await api.operatorPasskeyRename(passkey.id, name));
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      throw error;
-    }
+    const done = await renaming.run(async () => ({
+      kind: 'renamed' as const,
+      passkeys: await api.operatorPasskeyRename(passkey.id, name),
+    }));
+    if (!done) throw new Error('The passkey was not renamed.');
+    setChanged(done.passkeys);
   }
 
   async function add() {
@@ -104,6 +106,7 @@ export function PasskeysPage({
             back={more}
             add={{
               label: t('passkey.add'),
+              short: t('common.addShort'),
               // the filled button is busy while a touch runs; the icon has no such state, so it does nothing then
               onClick: () => {
                 if (!busy) void add();

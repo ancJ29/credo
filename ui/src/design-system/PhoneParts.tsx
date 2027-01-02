@@ -212,14 +212,18 @@ function TitleRowSample({ name }: { name: string }) {
 
 export const TitleRowStates = phonePlates('TitleRow', (name) => <TitleRowSample name={name} />);
 
-/** A list's title row with no search: the title alone, with its "+", and with the way back before it. */
+/** A list's title row with no search: the title alone, with its add, and with the way back before it. */
 function ListTitleRowSample({ name }: { name: string }) {
   const { t } = useTranslation();
   return (
     <Box w={394} maw="100%" px="md">
       <ListTitleRow
         title={t('staff.title')}
-        add={name === 'Title alone' ? undefined : { label: t('staff.add'), to: '/staff/new' }}
+        add={
+          name === 'Title alone'
+            ? undefined
+            : { label: t('staff.add'), short: t('common.addShort'), to: '/staff/new' }
+        }
         back={
           name === 'With a way back'
             ? { to: '/more', label: t('nav.more'), words: t('nav.more') }

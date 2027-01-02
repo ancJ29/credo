@@ -64,6 +64,13 @@
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
 }
 
+/* On a phone the button always takes a line of its own, whatever the length of the company's words. */
+@media (--phone) {
+  .aside {
+    flex-basis: 100%;
+  }
+}
+
 /* The button that leads to a step, drawn as the order's page draws it, never pressed here. */
 .preview {
   display: inline-flex;
@@ -82,4 +89,13 @@
   border-top: var(--credo-px-1) dashed var(--credo-border);
   margin-top: var(--mantine-spacing-sm);
   padding-top: var(--mantine-spacing-sm);
+}
+
+/* A side step stands a step in from the path, its line down with it. */
+.item[data-aside] {
+  padding-inline-start: var(--flow-dot);
+}
+
+.item[data-aside]::before {
+  inset-inline-start: calc(var(--flow-dot) * 1.5 - var(--credo-px-1));
 }

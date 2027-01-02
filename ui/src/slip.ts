@@ -6,7 +6,8 @@ import {
   type Language,
   type OrderLine,
   phoneShown,
-  picksShown,
+  type PicksTable,
+  picksTable,
 } from '@credo/shared';
 import { shownDay } from './day';
 import { textIn } from './listSheet';
@@ -33,8 +34,8 @@ export type SlipNote = Pick<
 type SlipLine = {
   code: string;
   name: string;
-  /** The line's sizes and colours, a text a block, none where none was chosen. */
-  picks: string[];
+  /** The line's sizes and colours as a table, none where none was chosen. */
+  picks?: PicksTable | undefined;
   quantity: string;
   price?: number | undefined;
   amount?: number | undefined;
@@ -102,7 +103,7 @@ export function slipOf(note: SlipNote, sight: SlipSight): Slip {
     lines: note.lines.map((line) => ({
       code: codeOf(line),
       name: line.name,
-      picks: line.picks ? picksShown(line.picks, language) : [],
+      picks: line.picks && picksTable(line.picks, language, sight.fields.goods),
       quantity: counted(line.quantity, line.unit),
       ...(priced ? { price: line.price, amount: line.amount } : {}),
     })),

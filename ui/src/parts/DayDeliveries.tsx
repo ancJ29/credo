@@ -1,4 +1,4 @@
-import { type DeliveryRequest, type FlowColour, type FlowIcon, pointOf } from '@credo/shared';
+import { type DeliveryRequest, type FlowColour, pointOf } from '@credo/shared';
 import { Anchor, Group, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -63,7 +63,6 @@ export function useDeliveryQuick(
     own = false,
     word,
     colour,
-    icon,
     prices = true,
     collects = true,
     user,
@@ -82,7 +81,6 @@ export function useDeliveryQuick(
     collects?: boolean;
     word?: (request: DeliveryRequest) => string | undefined;
     colour?: (request: DeliveryRequest) => FlowColour | undefined;
-    icon?: (request: DeliveryRequest) => FlowIcon | undefined;
   },
 ): { open: (id: string) => void; sheet: ReactNode } {
   const navigate = useNavigate();
@@ -99,7 +97,6 @@ export function useDeliveryQuick(
       request={shown}
       word={word?.(shown)}
       colour={colour?.(shown)}
-      icon={icon?.(shown)}
       onClose={close}
       onOpen={() => {
         close();
@@ -115,14 +112,12 @@ function Marked({
   request,
   word,
   colour,
-  icon,
   today,
   pills = false,
 }: {
   request: DeliveryRequest;
   word: string | undefined;
   colour: FlowColour | undefined;
-  icon: FlowIcon | undefined;
   today: string;
   /** The marks are the solid pills of `NoteMark`, after the badge on one line, in place of the tags. */
   pills?: boolean;
@@ -130,7 +125,7 @@ function Marked({
   if (pills) {
     return (
       <Group gap={6} wrap="nowrap" component="span">
-        <StatusBadge status={request.state} word={word} stepColour={colour} stepIcon={icon} />
+        <StatusBadge status={request.state} word={word} stepColour={colour} />
         {isLate(request, today) && <NoteMark kind="late" />}
         {isUrgent(request) && <NoteMark kind="urgent" />}
       </Group>
@@ -141,7 +136,6 @@ function Marked({
       status={request.state}
       word={word}
       stepColour={colour}
-      stepIcon={icon}
       late={isLate(request, today)}
       urgent={isUrgent(request)}
     />
@@ -167,7 +161,6 @@ export function DeliveryTable({
   label,
   word,
   colour,
-  icon,
   today,
   onQuick,
   pills,
@@ -185,8 +178,6 @@ export function DeliveryTable({
   word?: (request: DeliveryRequest) => string | undefined;
   /** The company's own colour for where a delivery stands, where it has one. */
   colour?: (request: DeliveryRequest) => FlowColour | undefined;
-  /** The company's own icon for where a delivery stands, where it has one. */
-  icon?: (request: DeliveryRequest) => FlowIcon | undefined;
   /** Today's day: the state is drawn with "Quá hạn" and "Gấp" where they hold. */
   today: string;
   onQuick: (id: string) => void;
@@ -237,7 +228,6 @@ export function DeliveryTable({
         request={request}
         word={word?.(request)}
         colour={colour?.(request)}
-        icon={icon?.(request)}
         today={today}
         pills={pills}
       />
@@ -294,7 +284,6 @@ export function useDeliveryRow(
   today: string,
   word: (request: DeliveryRequest) => string | undefined,
   colour: (request: DeliveryRequest) => FlowColour | undefined,
-  icon: (request: DeliveryRequest) => FlowIcon | undefined,
 ) {
   const navigate = useNavigate();
   return (
@@ -308,13 +297,7 @@ export function useDeliveryRow(
     ...(state
       ? {
           tag: (
-            <Marked
-              request={request}
-              word={word(request)}
-              colour={colour(request)}
-              icon={icon(request)}
-              today={today}
-            />
+            <Marked request={request} word={word(request)} colour={colour(request)} today={today} />
           ),
         }
       : {}),

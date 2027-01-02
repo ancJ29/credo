@@ -1,13 +1,14 @@
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { named } from '../../../tests/choose';
 import { changeCopy, openApp, type Spied } from '../../../tests/open';
 import { dayPills, pickRow, pressBox } from '../../../tests/pickSheet';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.vi;
 
@@ -58,6 +59,9 @@ const turnTo = (width: 'wide' | 'phone') => {
     atWidth(width);
   });
 };
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('the window that gives an order on a phone, with one person who can deliver', () => {
   it('holds her name in the box, opens with nothing focused and no list open', async () => {

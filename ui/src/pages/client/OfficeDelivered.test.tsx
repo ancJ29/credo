@@ -1,15 +1,16 @@
 import { DEFAULT_LINE, type Line } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_EMPLOYEES } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { changeRequests } from '../../../tests/deliveries';
 import { byRoot, openApp, saves, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
-import type { Api } from '../../api';
+import { type Api, ApiError } from '../../api';
 import { dayOf, minuteOf } from '../../day';
 import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -53,6 +54,9 @@ const flowIs = (line: Line | undefined) => (spied: Spied, original: Api, device:
   if (line) saves(line)(spied, original, device);
 };
 
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
+
 describe('the order page’s report of a delivery, in the driver’s place', () => {
   it.each([
     ['a phone', 'phone'],
@@ -67,7 +71,14 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
         override: flowIs(on()),
       });
 
-      await user.click(await plain(words.orders.outsideDone));
+      // on a phone the office's report is in "⋯", never at the foot
+      if (width === 'phone') {
+        await user.click(await plain(words.person.moreActs));
+        expect(screen.queryByTestId('page-foot')?.textContent ?? '').not.toContain(
+          words.orders.outsideDone,
+        );
+        await user.click(await screen.findByText(words.orders.outsideDone));
+      } else await user.click(await plain(words.orders.outsideDone));
       // asked first, naming the driver reported for
       const question = within(await screen.findByRole('dialog'));
       expect(
@@ -83,10 +94,11 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
       await waitFor(() => expect(drawn.api.markDelivered).toHaveBeenCalledOnce());
       const [id, asked] = drawn.api.markDelivered.mock.lastCall!;
       expect([id, typeof asked.version]).toEqual([order.id, 'string']);
+      // the order reads delivered, and the press is gone
       await waitFor(() =>
-        expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull(),
+        expect(document.querySelector('[data-status="fulfilled"]')).not.toBeNull(),
       );
-      expect(screen.queryByText('Đơn đã giao xong. Không còn bước nào.')).toBeNull();
+      expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull();
       expect(drawn.api.outsideDelivered).not.toHaveBeenCalled();
     },
   );
@@ -133,7 +145,10 @@ describe('a note the office marked delivered', () => {
         ),
     });
 
-    expect(await screen.findAllByText(said)).not.toHaveLength(0);
+    // under the badge who marked it; the time is the delivery day's
+    expect(await screen.findByText(words.orders.markedBy.replace('{{name}}', MARKED.name)));
+    expect(screen.getByText(`${minuteOf(at, 'vi')} · ${dayOf(at, 'vi')}`)).toBeTruthy();
+    expect(screen.queryByText(said)).toBeNull();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
   });
 
@@ -151,7 +166,25 @@ describe('a note the office marked delivered', () => {
 
     const link = await screen.findByRole('link', { name: MARKED.name });
     expect(link.getAttribute('href')).toBe(`/staff/${delivered.driver.id}`);
-    expect(link.parentElement!.textContent).toBe(said);
+    expect(link.parentElement!.textContent).toBe(
+      words.orders.markedBy.replace('{{name}}', MARKED.name),
+    );
+  });
+
+  it('links the name to their page on the note’s own page too, where they have one', async () => {
+    atWidth('wide');
+    openApp(`/deliveries/${delivered.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id
+            ? { ...marked(request), markedBy: { id: delivered.driver.id, name: MARKED.name } }
+            : request,
+        ),
+    });
+
+    const link = await screen.findByRole('link', { name: MARKED.name });
+    expect(link.getAttribute('href')).toBe(`/staff/${delivered.driver.id}`);
   });
 
   it('names a marker who holds no person’s record in words, with no link', async () => {
@@ -192,6 +225,32 @@ describe('a note the office marked delivered', () => {
     expect(await screen.findByText(said)).toBeTruthy();
     expect(screen.queryByRole('tab', { name: words.orders.proofTitle })).toBeNull();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
+  });
+
+  it('keeps the proof tab where its photos could not be read, says so and reads them again', async () => {
+    atWidth('wide');
+    openApp(`/deliveries/${delivered.id}`, {
+      language: 'vi',
+      override: (spied, original) => {
+        spied.getDeliveryPhoto.mockRejectedValueOnce(new ApiError(503));
+        spied.getDeliveryPhoto.mockImplementation((id) => original.getDeliveryPhoto(id));
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id ? marked(request) : request,
+        );
+      },
+    });
+
+    await user.click(await screen.findByRole('tab', { name: words.orders.proofTitle }));
+    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    await user.click(screen.getByRole('button', { name: words.common.retry }));
+
+    expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: words.orders.proofTitle })).toBeTruthy();
+
+    // a picture that then does not load is read again at its own press
+    fireEvent.error(screen.getByRole('img', { name: words.orders.proofAlt }));
+    await user.click(await screen.findByRole('button', { name: words.common.retry }));
+    expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
   });
 
   it('reads who marked it on its driver’s own page, with no photo', async () => {

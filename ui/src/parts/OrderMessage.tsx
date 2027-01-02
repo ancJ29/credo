@@ -11,9 +11,17 @@ import classes from './OrderMessage.module.css';
 /** The most lines of a message drawn before the press that shows the rest. */
 const TEXT_LINES = 12;
 
-/** The customer's words, with their line breaks. `whole` draws all of them at once; else what runs past `TEXT_LINES`
- * lines is behind a press. */
-function MessageText({ text, whole }: { text: string; whole: boolean }) {
+/** A person's words, with their line breaks. `whole` draws all of them at once; else what runs past `lines` lines is
+ * behind a press. */
+export function MessageText({
+  text,
+  whole = false,
+  lines = TEXT_LINES,
+}: {
+  text: string;
+  whole?: boolean;
+  lines?: number;
+}) {
   const { t } = useTranslation();
   const box = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(whole);
@@ -24,10 +32,11 @@ function MessageText({ text, whole }: { text: string; whole: boolean }) {
     const watch = new ResizeObserver(() => setCut(node.scrollHeight > node.clientHeight));
     watch.observe(node);
     return () => watch.disconnect();
-  }, []);
+    // again as the words change: the box may keep its height while its end is cut
+  }, [text]);
   return (
     <>
-      <Text ref={box} className={classes.text} lineClamp={open ? undefined : TEXT_LINES}>
+      <Text ref={box} className={classes.text} lineClamp={open ? undefined : lines}>
         {text}
       </Text>
       {cut && !open && (
@@ -71,6 +80,7 @@ export function OrderMessage({
   onType,
   photos,
   ruledAbove,
+  firstWords,
   children,
 }: {
   /** How many lines the record holds. */
@@ -83,6 +93,8 @@ export function OrderMessage({
   photos?: ReactNode;
   /** The goods end with a line at the width drawn, so the closed fold under them draws none of its own. */
   ruledAbove?: boolean;
+  /** The closed fold says the message's first words in grey under its title. */
+  firstWords?: boolean;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -92,7 +104,12 @@ export function OrderMessage({
       <>
         {children}
         {message && (
-          <Fold title={t('orders.message')} titleProps={TYPE.rowTitle} first={ruledAbove}>
+          <Fold
+            title={t('orders.message')}
+            titleProps={TYPE.rowTitle}
+            first={ruledAbove}
+            line={firstWords ? message.text : undefined}
+          >
             <MessageContent message={message} whole={whole} photos={photos} />
           </Fold>
         )}

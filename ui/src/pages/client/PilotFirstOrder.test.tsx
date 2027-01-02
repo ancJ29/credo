@@ -1,4 +1,5 @@
 import { AN_ID, anOrderIdOn } from '../../../tests/made';
+import { unhurried } from '../../../tests/taps';
 import {
   DEMO_CUSTOMERS,
   DEMO_ORDERS,
@@ -8,7 +9,7 @@ import {
 } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { recordsIn } from '../../../tests/lists';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
@@ -31,9 +32,12 @@ const optionNamed = async (name: string | RegExp) =>
   await within(await screen.findByRole('listbox')).findByRole('option', { name });
 /** What a phone's box holds. */
 const chosen = async (label: string) => (await pressBox(label)).textContent;
+/** Step 1's way on. */
 const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 const dialogOf = async (title: string) =>
   within(await screen.findByRole('dialog', { name: starting(title) }));
+
+beforeEach(unhurried);
 
 describe('the first order of a new company, on a phone', () => {
   it('From the empty orders to a saved order: the customer and the product are added in the order, by name and price alone, no code is asked, and nothing leaves the order', async () => {
@@ -44,7 +48,7 @@ describe('the first order of a new company, on a phone', () => {
     expect(await screen.findByText(words.orders.emptyDays.replace('{{days}}', '7'))).toBeTruthy();
     // the header's button and the empty page's own both lead to it
     await user.click(screen.getAllByRole('link', { name: words.orders.new })[0]);
-    // a new order on a phone is filled a stage at a time: the customer first
+    // a new order on a phone is filled in two steps: the customer first
     await screen.findByRole('button', { name: words.orders.stepNext });
 
     // nobody held yet: the sheet's foot adds, and the name is typed in the window it opens
@@ -60,10 +64,9 @@ describe('the first order of a new company, on a phone', () => {
     ).toBeNull();
     await user.click(customer.getByRole('button', { name: words.lists.customers.create }));
 
-    // the customer is chosen in the order, which was never left; the day's stage is next, then the products
+    // the customer is chosen in the order, which was never left; the next step is what is ordered
     await waitFor(async () => expect(await chosen(words.orders.customer)).toBe('Hưng Thịnh'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await next();
     await next();
 
     await addRow(user, words.orders.product, words.lists.products.newButton);
@@ -94,8 +97,7 @@ describe('the first order of a new company, on a phone', () => {
     // no "no products yet" sentence under a product in hand
     expect(screen.queryByText(words.orders.noLines)).toBeNull();
 
-    // the save, at the last stage, takes the row in hand: no press of "Thêm vào đơn"
-    await next();
+    // the save, at the last step, takes the row in hand: no press of "Thêm vào đơn"
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
@@ -147,7 +149,6 @@ describe('the first order of a new owner who goes straight to it', () => {
     await user.click(customer.getByRole('button', { name: words.lists.customers.create }));
     await waitFor(async () => expect(await chosen(words.orders.customer)).toBe('Hưng Thịnh'));
     await next();
-    await next();
     await addRow(user, words.orders.product, words.lists.products.newButton);
     const product = await dialogOf(words.lists.products.newTitle);
     await user.type(
@@ -162,7 +163,6 @@ describe('the first order of a new owner who goes straight to it', () => {
     await waitFor(async () => expect(await chosen(words.orders.product)).toBe('Xi măng'));
     await user.click(screen.getByLabelText<HTMLInputElement>(words.orders.quantity));
     await user.keyboard('40');
-    await next();
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
 
@@ -211,7 +211,7 @@ describe('what is typed is looked for first', () => {
     expect(byPhone).toHaveLength(2);
     expect(byPhone[0]?.textContent).toBe('Đại lý Sắt thép Phước Lộc 0908-220-004 · KH-004');
 
-    // a customer chosen, the day's stage passed: the products are the third
+    // a customer chosen, the products are next
     await user.click(byPhone[0]);
     const product = await productBox();
     await user.type(product, 'vt-001');
@@ -243,9 +243,8 @@ describe('the order form’s day', () => {
     vi.setSystemTime(new Date(`${DEMO_TODAY}T09:00:00`));
     atWidth('phone');
     openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
-    // on a phone the day is the second stage: a customer is chosen first
+    // the days stand on step 1, under the customer
     await pickRow(user, words.orders.customer, named(DEMO_CUSTOMERS[0].name));
-    await next();
 
     const ordered = await dayPills(words.orders.day);
     expect(ordered.filled()).toBe(words.fields.presetToday);

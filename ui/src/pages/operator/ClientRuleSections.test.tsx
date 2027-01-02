@@ -1,12 +1,25 @@
+import { MAX_QUANTITY_PICKS } from '@credo/shared';
 import { DEMO_CODE } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
 import { DICTIONARIES } from '../../i18n';
+import type { Maps } from '../../page';
+
+// no map is drawn here: the pin's window stays waiting for one, unless a test draws it
+const drawMap = vi.hoisted(() => vi.fn<Maps['draw']>());
+vi.mock('../../mapDraw', () => ({ draw: drawMap }));
+// and no address is looked up: the real lookup asks OpenStreetMap over the network, and the pin's window waits for it
+vi.mock('../../findPlace', () => ({ findPlace: () => Promise.resolve(null) }));
+
+beforeEach(() => {
+  drawMap.mockImplementation(() => new Promise(() => {}));
+});
 
 const words = DICTIONARIES.en;
+const rule = words.quantityPicks.bad.replace('{{max}}', String(MAX_QUANTITY_PICKS));
 const SHOP = { address: '12 Lê Lợi', lat: 10.77, lng: 106.7 };
 const user = userEvent.setup({ delay: null });
 
@@ -81,12 +94,12 @@ describe('a client’s rules of orders, saved by the operator in its root’s pl
 
       await user.click(save());
 
-      expect(await screen.findByText(words.quantityPicks.bad)).toBeTruthy();
+      expect(await screen.findByText(rule)).toBeTruthy();
       expect((await picks()).value).toBe('10, ten');
       expect(api.setClientSettings).not.toHaveBeenCalled();
       await user.click(undo());
       expect((await picks()).value).toBe('');
-      expect(screen.queryByText(words.quantityPicks.bad)).toBeNull();
+      expect(screen.queryByText(rule)).toBeNull();
     },
   );
 
@@ -109,6 +122,30 @@ describe('a client’s rules of orders, saved by the operator in its root’s pl
       await waitFor(() => expect(reloads()).toHaveLength(1));
       await user.click(reloads()[0]);
       await waitFor(() => expect(reloads()).toHaveLength(0));
+    },
+  );
+});
+
+describe('a client’s microphone on the message, in the console', () => {
+  it(
+    'is offered as soon as orders take a message, and saved into the client’s settings',
+    SLOW,
+    async () => {
+      const { api } = open('order');
+      await owed();
+      expect(screen.queryByRole('checkbox', { name: words.orderRules.speakMessage })).toBeNull();
+      await user.click(await box(words.orderRules.title, words.orderRules.orderByMessage));
+      await user.click(save());
+
+      await user.click(await box(words.speakSetting.title, words.orderRules.speakMessage));
+      await user.click(save());
+
+      await waitFor(async () =>
+        expect((await api.getConfig()).config).toMatchObject({
+          orderByMessage: true,
+          speakMessage: true,
+        }),
+      );
     },
   );
 });
@@ -222,6 +259,25 @@ describe('a client’s place from a delivery photo', () => {
     open('delivery');
     await screen.findByRole('checkbox', { name: words.driverChange.tick });
     expect(screen.queryByRole('checkbox', { name: words.photoPlace.tick })).toBeNull();
+  });
+
+  it('is drawn as soon as the shop’s place is saved beside it', SLOW, async () => {
+    drawMap.mockImplementation((_box, _at, _zoom, moved) => {
+      moved({ lat: SHOP.lat, lng: SHOP.lng }, 16);
+      return Promise.resolve({ stop: () => {}, move: () => {} });
+    });
+    open('delivery');
+    await user.type(await address(), SHOP.address);
+    await user.click(screen.getByRole('button', { name: words.pin.press }));
+    const done = await screen.findByRole<HTMLButtonElement>('button', { name: words.pin.done });
+    await waitFor(() => expect(done.disabled).toBe(false), SLOW);
+    await user.click(done);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('checkbox', { name: words.photoPlace.tick })).toBeNull();
+
+    await user.click(save());
+
+    expect(await box(words.photoPlace.setting, words.photoPlace.tick)).toBeTruthy();
   });
 
   it('saves its tick into the client’s settings beside one', SLOW, async () => {

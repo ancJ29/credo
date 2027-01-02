@@ -1,8 +1,10 @@
-import type { OrderDoc } from '@credo/shared';
+import type { CustomField, OrderDoc, Product } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
+import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { TypedBoxes, TypedForm } from '../typedOrders';
 import { linesAndNoteAlone, restoredAddRow, restoredEdit } from './keptEdit';
+import { useFormStart } from './useTypedOrder';
 
 const boxes: TypedBoxes = {
   customerId: 'c1',
@@ -64,6 +66,76 @@ describe('a kept edit read off the device with no order day', () => {
     };
     expect(restoredEdit(undated, doc, [], 'vi').boxes.orderedOn).toBe(
       doc.record.orderedOn ?? doc.record.day,
+    );
+  });
+});
+
+describe('a correction kept with boxes left empty, over a draft again', () => {
+  const size: CustomField = {
+    key: 'size',
+    label: { vi: 'Size', en: 'Size' },
+    kind: 'words',
+    options: [],
+    inList: false,
+    pickedOnOrder: true,
+  };
+  const product = (id: string, extra: Record<string, unknown>) =>
+    ({ id, code: id, name: id, unit: 'cái', extra }) as unknown as Product;
+
+  it('holds none of a card with nothing chosen, and one of a plain product the order does not hold', () => {
+    const doc: OrderDoc = { v: '2', record: DEMO_ORDERS[0] };
+    const lines = [
+      { productId: 'sized', quantity: 0 },
+      { productId: 'plain', quantity: 0 },
+    ];
+    const { result } = renderHook(() =>
+      useFormStart({
+        doc,
+        found: kept({ lines, own: {} }),
+        copy: undefined,
+        customers: [],
+        products: [product('sized', { size: ['M', 'L'] }), product('plain', {})],
+        fields: [],
+        productFields: [size],
+        judged: false,
+        tomorrow: '',
+      }),
+    );
+    expect(
+      result.current.lines.filter(({ productId }) =>
+        lines.some((one) => one.productId === productId),
+      ),
+    ).toEqual([
+      { productId: 'sized', quantity: 0 },
+      { productId: 'plain', quantity: 1 },
+    ]);
+  });
+});
+
+describe('a kept draft whose line by size had its figures erased', () => {
+  it('comes back with none of it, not the order’s quantity with no size', () => {
+    const [first] = DEMO_ORDERS[0].lines;
+    const cells = [{ of: { size: 'M' }, quantity: first.quantity }];
+    const doc: OrderDoc = {
+      v: '2',
+      record: { ...DEMO_ORDERS[0], lines: [{ ...first, picks: { fields: [], cells } }] },
+    };
+    const lines = [{ productId: first.productId, quantity: 0 }];
+    const { result } = renderHook(() =>
+      useFormStart({
+        doc,
+        found: kept({ lines, own: {} }),
+        copy: undefined,
+        customers: [],
+        products: [],
+        fields: [],
+        productFields: [],
+        judged: false,
+        tomorrow: '',
+      }),
+    );
+    expect(result.current.lines.filter((line) => line.productId === first.productId)).toEqual(
+      lines,
     );
   });
 });

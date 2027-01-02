@@ -11,8 +11,10 @@ import type { KeyValue } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 import { loadPages } from '../../lazyPage';
 import { sceneParts } from '../../scene';
+import { turns } from '../../../tests/turn';
 import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
+import { unhurried } from '../../../tests/taps';
 
 await loadPages();
 
@@ -83,7 +85,7 @@ async function arranged({ save: saved = true } = {}) {
   return { api, ids, stored, open, another, turnTo };
 }
 
-const downs = () => screen.findAllByRole('button', { name: /down/i });
+const downs = () => screen.findAllByRole('button', { name: /down/i }, SLOW);
 const save = () => screen.getByRole('button', { name: words.parts.save });
 const drawnIds = () =>
   [...document.querySelectorAll<HTMLElement>('[data-row]')].map((row) => row.dataset.row);
@@ -128,6 +130,68 @@ describe('the sort page over an order that stands', () => {
     expect(await screen.findByText(words.stops.changed)).toBeTruthy();
     expect(call).toHaveBeenCalledTimes(1);
     expect((await stored()).stops).toEqual(theirs);
+  });
+});
+
+describe('a save still on its way while another day is chosen', () => {
+  it('says what it met over the day it was for, and nothing over the other', async () => {
+    // a test presses faster than a hand: a foot's second tap is held off
+    unhurried();
+    atWidth('phone');
+    const { api, open, another } = await arranged();
+    // a second day of the one driver, so that another can be chosen
+    const later = addDays(DAY, 1);
+    const read = api.deliveriesCopy.bind(api);
+    vi.spyOn(api, 'deliveriesCopy').mockImplementation(async (day, version) => {
+      const reply = await read(day, version);
+      if (!reply.changed) return reply;
+      const records = reply.data.records.flatMap((doc) =>
+        doc.record.id === STOPS[0].id
+          ? [doc, { ...doc, record: { ...doc.record, id: `${doc.record.id}-9`, day: later } }]
+          : [doc],
+      );
+      return { ...reply, data: { ...reply.data, records } };
+    });
+    let send = () => {};
+    const held = new Promise<void>((done) => {
+      send = done;
+    });
+    const real = api.orderRound.bind(api);
+    let answered: Promise<unknown> | undefined;
+    open();
+    await userEvent.click((await downs())[0]);
+    await another();
+    vi.spyOn(api, 'orderRound').mockImplementation((day, request) => {
+      const done = held.then(() => real(day, request));
+      answered = done;
+      return done;
+    });
+    await userEvent.click(save());
+    /** Chooses the day picked from the sheet; answers where the day chosen before stands in it. */
+    const chooseDay = async (pick: (days: HTMLElement[]) => number) => {
+      await userEvent.click(
+        screen.getByRole('button', { name: new RegExp(`^${words.stops.chooseDay}: `) }),
+      );
+      const list = await screen.findByRole('radiogroup', { name: words.stops.chooseDay });
+      const days = within(list).getAllByRole('radio');
+      const on = (one: HTMLElement) => one.getAttribute('aria-checked') === 'true';
+      const was = days.findIndex(on);
+      await userEvent.click(days[pick(days)]);
+      await waitFor(() =>
+        expect(screen.queryByRole('radiogroup', { name: words.stops.chooseDay })).toBeNull(),
+      );
+      return was;
+    };
+    const saving = await chooseDay((days) =>
+      days.findIndex((one) => one.getAttribute('aria-checked') !== 'true'),
+    );
+    send();
+    await answered;
+    await turns(20);
+    expect(screen.queryByText(words.stops.changed)).toBeNull();
+
+    await chooseDay(() => saving);
+    expect(await screen.findByText(words.stops.changed)).toBeTruthy();
   });
 });
 
@@ -337,6 +401,24 @@ describe('an order changed and not saved', () => {
     expect(drawnIds()).toEqual(turned(ids));
   });
 
+  it('takes back a step at every tap of "Hoàn tác" on a phone, however quick', async () => {
+    atWidth('phone');
+    const { ids, open } = await arranged();
+    open();
+    // two steps: the first stop down, and down again
+    await userEvent.click((await downs())[0]);
+    await userEvent.click((await downs())[0]);
+    // both taps at one moment of their own clock
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockReturnValue(100_000);
+    const undo = screen.getByRole('button', { name: words.stops.undo });
+
+    await userEvent.click(undo);
+    expect(drawnIds()).toEqual(turned(ids));
+    await userEvent.click(undo);
+
+    expect(drawnIds()).toEqual(ids);
+  });
+
   it('is dropped by a move back, which "Hoàn tác" brings again', async () => {
     const { ids, open } = await arranged();
     open();
@@ -427,6 +509,24 @@ describe('a stop’s place chosen from its number', () => {
       await downs();
     },
   );
+});
+
+describe('a check that brings no answer', () => {
+  it('keeps your order and the warning, and says the check failed', async () => {
+    const { api, ids, open, another } = await arranged();
+    open();
+    await userEvent.click((await downs())[0]);
+    await another();
+    await userEvent.click(save());
+    const reload = await screen.findByRole('button', { name: words.person.conflictReload });
+    vi.spyOn(api, 'roundsCopy').mockRejectedValue(new Error('down'));
+    await userEvent.click(reload);
+
+    expect(await screen.findByText(words.common.copyFailed)).toBeTruthy();
+    expect(screen.getByText(words.stops.changed)).toBeTruthy();
+    expect(drawnIds()).toEqual(turned(ids));
+    expect(save().hasAttribute('disabled')).toBe(false);
+  });
 });
 
 describe('the sort page at its edges', () => {

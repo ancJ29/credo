@@ -17,12 +17,14 @@ import {
 } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { pressMenuAct } from '../../../tests/orderMenu';
 import { Link } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi as vitest } from 'vitest';
 import { holdOrders } from '../../../tests/orders';
 import { holdRequests } from '../../../tests/deliveries';
 import { newId } from '../../ids';
 import { byRoot, openApp } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -58,6 +60,9 @@ const movesOf = async () =>
   within(await row())
     .getAllByRole('button')
     .map((one) => one.textContent);
+
+beforeEach(unhurried);
+afterEach(() => vitest.restoreAllMocks());
 
 describe('the company’s own words and moves on the order’s and the delivery’s pages', () => {
   it('own-statuses#8: the order reads in the company’s word and is moved by the button its map allows, and back', async () => {
@@ -423,7 +428,7 @@ describe('the story of an order and its delivery, on a phone', () => {
     await goTo('the order');
     await waitFor(() => expect(chips()).toEqual(['Hoàn tất']));
     expect(screen.queryByRole('group', { name: vi.orders.statusMoves })).toBeNull();
-    await user.click(await screen.findByRole('tab', { name: vi.history.title }));
+    await pressMenuAct(user, vi.history.title);
     const titles = await screen.findAllByRole('heading', {
       name: /Chuyển sang|tự động|Đã giao/,
     });

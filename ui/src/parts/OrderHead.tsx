@@ -1,9 +1,9 @@
-import type { FlowColour, FlowIcon } from '@credo/shared';
-import { Title } from '@mantine/core';
+import type { FlowColour } from '@credo/shared';
+import { Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { BackLink } from '../components/atoms/BackLink';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
-import { TitleRow, Unbroken } from '../components/molecules/TitleRow';
+import { Unbroken } from '../components/molecules/TitleRow';
 import { usePhone } from '../usePhone';
 import { ActRow } from './ActRow';
 import classes from './OrderHead.module.css';
@@ -22,10 +22,9 @@ const lettersOf = (words: string) =>
     .join('');
 
 /**
- * A record's head: an order's at every width, a delivery note's from 768. On a phone: the number (large, bold, tabular)
- * with the "⋯" menu beside it, under it the status's badge and the day and total, then the buttons; there is no step bar
- * and no way back drawn in it (the dock's), and a draft being edited keeps its title row (the way back and "Cancel"),
- * since the dock is not drawn then. From 768: the way back, one line of the number, the badge with its marks and, at its
+ * A record's head: an order's at every width, a delivery note's from 768. On a phone: the number (large, bold, tabular),
+ * under it the status's badge and the day and total, then `buttons` (whose turn it is); there is no step bar, no "⋯" and
+ * no way back drawn in it (the page's top row's), and its presses are the page's foot's. From 768: the way back, one line of the number, the badge with its marks and, at its
  * end, the day; then one row of acts from the left, the "⋯" among them: what `buttons` marks `data-act="take"` stands at
  * the row's right end and what it marks `under` goes below the row (`MoveRow`'s `inline`). The customer is not the
  * head's: the card under it names them.
@@ -36,12 +35,11 @@ export function OrderHead({
   status,
   statusWord,
   statusColour,
-  statusIcon,
   facts,
   menu,
   back,
-  stopEdit,
   tags,
+  rest,
   buttons,
 }: {
   number: string;
@@ -50,15 +48,14 @@ export function OrderHead({
   status: Status;
   statusWord: string | undefined;
   statusColour: FlowColour | undefined;
-  statusIcon: FlowIcon | undefined;
   /** The day and total, drawn grey after the badge. */
   facts: string;
-  /** The "⋯" menu. */
+  /** The "⋯" menu, from 768. */
   menu: ReactNode;
   back: { href: string; children: string; parent: string };
-  /** A phone editing a draft: the "Cancel" that ends it, in the title row. */
-  stopEdit?: ReactNode;
   tags?: ReactNode;
+  /** Under the badge of an order delivered in part: where the rest stands. */
+  rest?: string | undefined;
   buttons: ReactNode;
 }) {
   const phone = usePhone();
@@ -69,12 +66,7 @@ export function OrderHead({
   );
   const badge = (
     <>
-      <StatusBadge
-        status={status}
-        word={statusWord}
-        stepColour={statusColour}
-        stepIcon={statusIcon}
-      />
+      <StatusBadge status={status} word={statusWord} stepColour={statusColour} />
       {tags}
     </>
   );
@@ -89,6 +81,7 @@ export function OrderHead({
           </div>
           {facts !== '' && <span className={classes.day}>{facts}</span>}
         </div>
+        {rest !== undefined && <Text>{rest}</Text>}
         <ActRow>
           {buttons}
           {menu && <div data-act="menu">{menu}</div>}
@@ -97,21 +90,13 @@ export function OrderHead({
     );
   return (
     <div className={classes.head}>
-      {stopEdit && (
-        <TitleRow
-          back={{ to: back.href, label: back.children, words: back.parent }}
-          acts={stopEdit}
-        />
-      )}
       <div className={classes.left}>
-        <div className={classes.title}>
-          {title}
-          {menu}
-        </div>
+        <div className={classes.title}>{title}</div>
         <div className={classes.facts}>
           {badge}
           <span>{facts}</span>
         </div>
+        {rest !== undefined && <Text>{rest}</Text>}
       </div>
       <div className={classes.buttons}>{buttons}</div>
     </div>

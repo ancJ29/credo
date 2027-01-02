@@ -1,5 +1,5 @@
 import { can, CODE_TAKEN } from '@credo/shared';
-import { Stack, Text, Title } from '@mantine/core';
+import { Box, Stack, Text, Title } from '@mantine/core';
 import { IconLink, IconPencil, IconTrash } from '@tabler/icons-react';
 import { PageState } from '../../components/organisms/PageState';
 import { type ReactNode, useState } from 'react';
@@ -30,6 +30,7 @@ import { BackLink } from '../../components/atoms/BackLink';
 import headClasses from '../../parts/OrderHead.module.css';
 import { RecordHead } from '../../parts/RecordHead';
 import { TrackLinkDialog } from '../../parts/TrackLinkDialog';
+import { EditFoot } from '../../parts/EditFoot';
 import { PageShell } from '../../parts/PageShell';
 import { CUSTOMER, PRODUCT, type Spec } from './recordSpecs';
 import { pinOn } from '../../pin';
@@ -152,7 +153,24 @@ function Record<D extends { v: string }, V>({
     : undefined;
   const head = spec.head(doc);
   // On a phone the head is the card: the title row (the way back, the pencil or its cancel) over the name and the code.
-  const card: RecordCard = { code: head.code, parent: t(`nav.${kind}`), edit };
+  const card: RecordCard = {
+    code: head.code,
+    parent: t(`nav.${kind}`),
+    edit,
+    // a phone's "⋯" holds the tracking link
+    more: linkable
+      ? {
+          label: t('person.moreActs'),
+          acts: [
+            {
+              label: t('track.send'),
+              icon: <IconLink size={ICON_SIZES.button} />,
+              onClick: () => setLinking(true),
+            },
+          ],
+        }
+      : undefined,
+  };
   // What the page says of the last write, and of an add pressed again.
   const said = (
     <>
@@ -200,24 +218,22 @@ function Record<D extends { v: string }, V>({
     />
   );
   const linkIcon = <IconLink size={ICON_SIZES.button} />;
+  const heading = (
+    <div className={headClasses.heading}>
+      <Title order={2} className={headClasses.number}>
+        {head.name}
+      </Title>
+      <Text span {...TYPE.caption} style={TOKENS.codeFace}>
+        {head.code}
+      </Text>
+    </div>
+  );
   // Read from 768: the head, its one row of acts and the card, with no form.
   if (!onPhone && !editing) {
     return (
       <Loaded status={status} onRetry={copy.reload}>
         <Stack gap="md">
-          <RecordHead
-            back={back}
-            title={
-              <div className={headClasses.heading}>
-                <Title order={2} className={headClasses.number}>
-                  {head.name}
-                </Title>
-                <Text span {...TYPE.caption} style={TOKENS.codeFace}>
-                  {head.code}
-                </Text>
-              </div>
-            }
-          >
+          <RecordHead back={back} title={heading}>
             {edit && (
               <div data-act="press">
                 <ActionButton
@@ -281,19 +297,26 @@ function Record<D extends { v: string }, V>({
             {head.code}
           </Text>
         }
-        actions={edit ? <RecordActs acts={[]} edit={edit} /> : undefined}
+        // From 768 an edited record keeps the read head, so "Hủy" stands where "Sửa" stood.
+        head={
+          onPhone || !edit ? undefined : (
+            <Box pb="xs">
+              <RecordHead back={back} title={heading}>
+                <div data-act="press">
+                  <RecordActs acts={[]} edit={edit} />
+                </div>
+              </RecordHead>
+            </Box>
+          )
+        }
         back={back}
         card={card}
+        foot={onPhone && edit && <EditFoot edit={edit} />}
         status="ready"
         onRetry={copy.reload}
       >
         {pulling}
         {said}
-        {linkable && onPhone && !editing && (
-          <ActionButton meaning="other" tall wide icon={linkIcon} onClick={() => setLinking(true)}>
-            {t('track.send')}
-          </ActionButton>
-        )}
         <RecordSections
           editing={editing}
           foldEditing={onPhone}

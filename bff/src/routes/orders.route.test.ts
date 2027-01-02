@@ -26,6 +26,7 @@ import {
   CUSTOMER_KIND,
   newestOf,
   NO_LINES_REFUSED,
+  UNNAMED_REFUSED,
   savedOrderSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
@@ -1501,6 +1502,52 @@ describe('an order delivered in parts', () => {
     expect(sent.record.total! + second.total!).toBe(done.total);
   });
 
+  it('gives an order, to a driver or outside, from the step the company names alone, 409 with the order as it is; a part delivered sends what is left to the step it names', async () => {
+    const { w, give, deliver, docOf, confirmAlone } = await parts(async (one) => {
+      await putPart(one.t.client, one.t.id, 'line', {
+        ...DEMO_PREPARED_LINE,
+        steps: [
+          { key: 'awaited', aside: true, word: { vi: 'Chờ hàng', en: 'Awaited' } },
+          ...DEMO_PREPARED_LINE.steps,
+        ],
+        giveFrom: 'prepared',
+        rest: 'awaited',
+      });
+    });
+    const id = (await w.made()).record.id;
+    await confirmAlone(id);
+
+    const early = await give(id, 'send');
+    expect(early.statusCode).toBe(409);
+    expect(early.json<{ current: OrderDoc }>().current.record).toEqual(await w.storedOrder(id));
+    for (const outside of [{ how: 'counter' }, { how: 'carrier', carrier: 'GHN' }]) {
+      const refused = await w.office.call.send('POST', orderRoutes.outside(id), {
+        version: (await docOf(id)).v,
+        outside,
+      });
+      expect(refused.statusCode, outside.how).toBe(409);
+    }
+    expect(await w.storedOrder(id)).toMatchObject({ state: 'confirmed', request: null });
+
+    const packed = await w.office.call.send('POST', orderRoutes.status(id), {
+      version: (await docOf(id)).v,
+      status: 'prepared',
+    });
+    expect(packed.statusCode).toBe(200);
+    const given = await give(id, 'send', { lines: [{ productId: w.ids.cement, quantity: 6 }] });
+    expect(given.statusCode).toBe(200);
+    expect((await w.storedOrder(id)).request).toMatchObject({ from: 'prepared', after: 'awaited' });
+
+    await deliver(id);
+    expect(await w.storedOrder(id)).toMatchObject({
+      state: 'confirmed',
+      status: 'awaited',
+      request: null,
+    });
+    // and from there, no give again before the goods are packed
+    expect((await give(id, 'send')).statusCode).toBe(409);
+  });
+
   it('part-give#2: refuses a part past a line’s rest, a product that is not the order’s, and half of one, 400, writing nothing', async () => {
     const { w, give, confirmAlone } = await parts();
     const draft = await w.made();
@@ -2118,5 +2165,83 @@ describe('an order with no products, by what the customer sent (`orderByMessage`
     expect((await correct({ note: 'gọi trước', message: words })).statusCode).toBe(200);
     expect((await correct({ message: null })).statusCode).toBe(200);
     expect(await w.storedOrder(id)).not.toHaveProperty('message');
+  });
+});
+
+describe('a walk-in buyer with no name (`walkInNoName`)', () => {
+  const walkIn = { name: 'Khách lẻ · 0903 111 001', unnamed: true, phone: '0903111001' };
+  const unnamed = { customerId: undefined, walkIn };
+  async function taking(walkInNoName: boolean) {
+    const w = await ordersTenant(cs);
+    const tick = (on: boolean) =>
+      putPart(w.t.client, w.t.id, 'config', {
+        name: 'Shop',
+        colour: '#2f7d6d',
+        languages: ['vi'],
+        defaultLanguage: 'vi',
+        walkInNoName: on,
+      });
+    await tick(walkInNoName);
+    return { w, tick };
+  }
+  const refused = (reply: { statusCode: number; json: () => unknown }) => {
+    expect(reply.statusCode).toBe(400);
+    expect((reply.json() as { details: string }).details).toBe(UNNAMED_REFUSED);
+  };
+
+  it('is refused while the company has not turned it on, and writes nothing', async () => {
+    const { w } = await taking(false);
+    refused(await w.office.call.send('POST', ROUTES.orders, w.body(unnamed)));
+    const draft = await w.made({ customerId: undefined, walkIn: { name: 'An' } });
+    refused(
+      await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+        ...w.resaveBody(unnamed),
+        version: draft.v,
+      }),
+    );
+    expect((await w.ordersOn(DAY)).records).toHaveLength(1);
+  });
+
+  it('is refused with no phone, whatever the company says', async () => {
+    const { w } = await taking(true);
+    const reply = await w.office.call.send(
+      'POST',
+      ROUTES.orders,
+      w.body({ customerId: undefined, walkIn: { name: 'Khách lẻ', unnamed: true } }),
+    );
+    expect(reply.statusCode).toBe(400);
+    expect((await w.ordersOn(DAY)).records).toEqual([]);
+  });
+
+  it('is kept marked, makes no customer, is one order when sent again, and is saved again once turned off', async () => {
+    const { w, tick } = await taking(true);
+    const before = await w.office.call.get(copyRoute('customers'));
+    const sent = w.body(unnamed);
+    const first = await w.office.call.send('POST', ROUTES.orders, sent);
+    expect(first.statusCode).toBe(201);
+    expect((await w.office.call.send('POST', ROUTES.orders, sent)).statusCode).toBe(201);
+    expect((await w.ordersOn(DAY)).records).toHaveLength(1);
+    const draft = w.orderDoc(first, 201);
+    expect(draft.record.customer).toMatchObject({
+      walkIn: true,
+      unnamed: true,
+      name: walkIn.name,
+      extra: { phone: '0903111001' },
+    });
+    expect((await w.office.call.get(copyRoute('customers'))).json()).toEqual(before.json());
+
+    await tick(false);
+    const saved = await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
+      ...w.resaveBody(unnamed),
+      version: draft.v,
+    });
+    expect(saved.statusCode).toBe(200);
+  });
+
+  it('saves and confirms an order that names no delivery day', async () => {
+    const { w } = await taking(true);
+    const sent = await w.confirmed(await w.made(unnamed));
+    expect(sent.record.state).toBe('confirmed');
+    expect(await w.storedOrder(sent.record.id)).not.toHaveProperty('deliverOn');
   });
 });

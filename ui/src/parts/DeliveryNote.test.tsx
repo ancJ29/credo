@@ -137,7 +137,9 @@ describe('a delivery note’s box and goods with nothing to add', () => {
       />,
     );
 
-    expect(screen.getByText(`${line.quantity} ${line.unit}`)).toBeTruthy();
+    // once, at the row's end, with no grey line under the name
+    const figure = screen.getByText(`${line.quantity} ${line.unit}`);
+    expect(figure.parentElement!.getAttribute('role')).toBe('listitem');
     expect(screen.getByText(/Đỏ/)).toBeTruthy();
     expect(screen.queryByText(words.total)).toBeNull();
   });

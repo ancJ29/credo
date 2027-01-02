@@ -1,7 +1,11 @@
 import {
+  type CustomField,
   can,
   CANCEL_REASON_MAX,
   type DeliveryRequest,
+  isUnnamed,
+  isWalkIn,
+  type OrderCustomer,
   reasonsOf,
   mapUrlIsValid,
   pointOf,
@@ -12,6 +16,7 @@ import {
   LANGUAGES,
   type Language,
   picksShown,
+  picksTable,
   restOf,
 } from '@credo/shared';
 import { useFirstRows } from '../useFirstRows';
@@ -32,6 +37,15 @@ import { Dialog } from '../components/organisms/Dialog';
 import { textIn } from '../listSheet';
 import type { CodesNow } from '../codeNow';
 import { SpokenInput } from './SpokenInput';
+
+/** How a card and a tag say an order's customer: a walk-in buyer with no name is "Khách lẻ", said once. */
+export function buyerCalled(t: TFunction, customer: OrderCustomer) {
+  const unnamed = isUnnamed(customer);
+  return {
+    name: unnamed ? t('orders.walkIn') : customer.name,
+    tag: isWalkIn(customer) && !unnamed ? t('orders.walkIn') : undefined,
+  };
+}
 
 /** The address a delivery request's customer was kept with, empty where there is none. */
 export const addressOf = ({ customer }: DeliveryRequest) => textIn(customer.extra['address']);
@@ -94,7 +108,7 @@ export const movedOf = (doc: OrderDoc | null, products: readonly Product[] | nul
   );
 
 /** An order line as the goods' row shows it, the one way for the table, the phone's read and the form: the "code · name", the quantity, its unit and price, the amount; given `moved` (the price its product holds now) a note says so, given `note` that note instead, and given `act` a press that removes the line; with `prices` false its grey line says the quantity alone and no note of a moved price is made. */
-export function useLineRow(prices = true) {
+export function useLineRow(prices = true, fields?: readonly CustomField[]) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   return (
@@ -140,7 +154,7 @@ export function useLineRow(prices = true) {
       label: t('orders.removeLine', { name: line.name }),
       onPress: more.act,
     },
-    picks: more.picks ?? (line.picks && picksShown(line.picks, i18n.language as Language)),
+    picks: more.picks ?? (line.picks && picksTable(line.picks, i18n.language as Language, fields)),
     open: more.open,
   });
 }
@@ -158,7 +172,10 @@ export function LinesTable({
   totalShown = prices,
   productTo,
   unitUnder,
+  fields,
 }: {
+  /** The products' own fields, whose options order a picked line's columns. */
+  fields?: readonly CustomField[] | undefined;
   /** The unit under the name and no least width, so long names wrap and the quantity is always in view. */
   unitUnder?: boolean;
   lines: readonly OrderLine[];
@@ -182,7 +199,7 @@ export function LinesTable({
   const { t } = useTranslation();
   const money = useMoney();
   const headings = useLineHeadings();
-  const lineRow = useLineRow(prices);
+  const lineRow = useLineRow(prices, fields);
   const first = useFirstRows(lines.length);
   return (
     <RecordLines
@@ -207,8 +224,13 @@ export function LinesTable({
   );
 }
 
-/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). `unasked` leaves the question to a reader's voice, where the press above has said it; `spoken` lets the words be said on a phone. */
-export function useReason(reasons: readonly string[] | undefined, unasked = false, spoken = false) {
+/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). `unasked` leaves the question to a reader's voice, where the press above has said it; `spoken` lets the words be said on a phone; `asks` is the question where it is not a cancel's. */
+export function useReason(
+  reasons: readonly string[] | undefined,
+  unasked = false,
+  spoken = false,
+  asks?: string,
+) {
   const [chosen, setChosen] = useState('');
   const [typed, setTyped] = useState('');
   const reason = chosen === '' ? '' : chosen === OTHER ? typed.trim() : chosen;
@@ -219,6 +241,7 @@ export function useReason(reasons: readonly string[] | undefined, unasked = fals
       typed={typed}
       unasked={unasked}
       spoken={spoken}
+      asks={asks}
       onChosen={setChosen}
       onTyped={setTyped}
     />
@@ -241,6 +264,7 @@ function ReasonChoice({
   typed,
   unasked,
   spoken,
+  asks,
   onChosen,
   onTyped,
 }: {
@@ -249,14 +273,16 @@ function ReasonChoice({
   typed: string;
   unasked: boolean;
   spoken: boolean;
+  asks: string | undefined;
   onChosen: (value: string) => void;
   onTyped: (words: string) => void;
 }) {
   const { t } = useTranslation();
+  const question = asks ?? t('orders.cancelWhy');
   return (
     <Stack gap="xs">
       <Radio.Group
-        {...(unasked ? { 'aria-label': t('orders.cancelWhy') } : { label: t('orders.cancelWhy') })}
+        {...(unasked ? { 'aria-label': question } : { label: question })}
         value={chosen}
         onChange={onChosen}
       >
@@ -396,8 +422,9 @@ export function noRequestOf(t: TFunction, order: Order) {
         : t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
     }
   }
-  if (order.state !== 'confirmed' || neverGiven(order)) return t('orders.noRequest');
-  return dropped?.reason === undefined
+  // a note is said to be cancelled only where the order keeps that it was
+  if (order.state !== 'confirmed' || dropped === undefined) return t('orders.noRequest');
+  return dropped.reason === undefined
     ? t('orders.notSent')
     : t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
 }

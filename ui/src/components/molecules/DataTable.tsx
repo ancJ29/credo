@@ -8,8 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ORDER_ROWS, TYPE, WEIGHTS } from '../../design-system/tokens';
-import { ONE_LINE, TableScroll } from '../atoms/TableScroll';
+import { ONE_LINE, ORDER_ROWS, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { TableScroll } from '../atoms/TableScroll';
 import classes from './DataTable.module.css';
 
 // What an arrow key moves a column's edge by.
@@ -141,7 +141,7 @@ export function DataTable({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {rows.map(({ key, cells, band, ground }) => (
+          {rows.map(({ key, cells, band, ground, under }) => (
             <Fragment key={key}>
               {band !== undefined && (
                 <Table.Tr bg={ORDER_ROWS.head} data-band="">
@@ -152,7 +152,11 @@ export function DataTable({
                   </Table.Td>
                 </Table.Tr>
               )}
-              <Table.Tr {...(ground !== undefined ? { bg: ground } : {})}>
+              <Table.Tr
+                {...(ground !== undefined ? { bg: ground } : {})}
+                // no rule between a row and what stands under it
+                {...(under ? { style: { borderBottom: 'none' } } : {})}
+              >
                 {cells.map((cell, index) => {
                   const { give, whole } = columns[index];
                   // Only a long text is cut: a drawn part (a badge) and a value of a fixed form stay whole, the column never narrower than they are.
@@ -170,6 +174,13 @@ export function DataTable({
                   );
                 })}
               </Table.Tr>
+              {under && (
+                <Table.Tr {...(ground !== undefined ? { bg: ground } : {})} data-under-row="">
+                  <Table.Td colSpan={columns.length} pt={0}>
+                    {under}
+                  </Table.Td>
+                </Table.Tr>
+              )}
             </Fragment>
           ))}
         </Table.Tbody>
@@ -177,7 +188,7 @@ export function DataTable({
           <Table.Tfoot>
             <Table.Tr fw={WEIGHTS.emphasis}>
               {total.map((cell, index) => (
-                <Table.Td key={ids[index]} ta={side(index)}>
+                <Table.Td key={ids[index]} ta={side(index)} style={ONE_LINE}>
                   {cell}
                 </Table.Td>
               ))}
@@ -263,6 +274,8 @@ type Row = {
   band?: ReactNode;
   /** The row's own ground (an order marked urgent), a colour value. */
   ground?: string;
+  /** What stands under the row, across all its columns, as part of it: no rule between the two. */
+  under?: ReactNode;
 };
 
 /** The least width of a column: no part of its heading is cut (the longest word, or part between “ · ” where the heading has a control, and room for the control and the padding), and never under 72. */

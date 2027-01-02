@@ -2,8 +2,9 @@ import { DEFAULT_LINE } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byRoot, openApp, type Spied } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
 import type { DeviceStore } from '../../device';
@@ -37,6 +38,9 @@ const photoAtFoot = () => {
   expect(inFoot(PHOTO)).toBe(true);
 };
 const picture = () => new File(['x'], 'shot.jpg', { type: 'image/jpeg' });
+
+beforeEach(unhurried);
+afterEach(() => vi.restoreAllMocks());
 
 describe('the driver’s foot on a waiting note', () => {
   it.each(['phone', 'rows', 'wide'] as const)(

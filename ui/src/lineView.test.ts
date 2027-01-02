@@ -16,7 +16,27 @@ import {
   withStep,
 } from './lineView';
 
-const SPORTSWEAR = demoKindOf('sportswear')!.flow!.line;
+const way = (vi: string, en: string) => ({ vi, en });
+/** A shop whose give takes no step of the order's own, whose cancel it never named. */
+const SPORTSWEAR: Line = {
+  draft: { word: way('Nháp', 'Draft') },
+  confirmed: { word: way('Chờ soạn hàng', 'To prepare'), act: way('Xác nhận', 'Confirm') },
+  steps: [{ key: 'prepared', word: way('Có hàng', 'Ready'), act: way('Soạn', 'Prepare') }],
+  given: { note: { word: way('Chờ lấy hàng', 'To pick up'), act: way('Giao', 'Deliver') } },
+  left: {
+    note: {
+      word: way('Đang giao', 'On its way'),
+      act: way('Bắt đầu giao', 'Start delivery'),
+      colour: 'hue-3',
+      icon: 'truck-delivery',
+    },
+    order: { word: way('Đang giao', 'On its way'), colour: 'hue-3', icon: 'truck-delivery' },
+  },
+  delivered: {
+    note: { word: way('Đã giao', 'Delivered'), act: way('Đã giao', 'Delivered') },
+    order: { word: way('Hoàn tất', 'Done'), act: way('Đã giao', 'Delivered') },
+  },
+};
 const HARDWARE = demoKindOf('hardware')!.flow!.line;
 const both = (word: string) => ({ vi: word, en: word });
 /** The page's words of a step, as a test names them. */
@@ -107,6 +127,15 @@ describe('a step changed', () => {
     });
   });
 
+  it('says the driver takes the goods first at "the goods left" alone, and takes it off with the step', () => {
+    const at = (line: Line, changed: object) => change(line, 'request', 'left', changed);
+    const ticked = at(SPORTSWEAR, { first: true });
+    expect(ticked.left).toEqual({ ...SPORTSWEAR.left, first: true });
+    expect(at(ticked, { colour: 'hue-2' }).left).toHaveProperty('first', true);
+    expect(at(ticked, { first: false }).left).toEqual(SPORTSWEAR.left);
+    expect(at(ticked, { records: false })).not.toHaveProperty('left');
+  });
+
   it('renames a delivery step and the order’s name with it where they read the same', () => {
     const same = (kind: StepRow['kind']) => both(kind === 'order' ? 'Đang giao' : 'Đang giao');
     const next = withStep(
@@ -177,6 +206,22 @@ describe('the shop’s own steps', () => {
     for (const next of [two, movedStep(two, 'step-b', -1), withoutStep(two, 'prepared')]) {
       expect(next.stock).toEqual(HARDWARE.stock);
     }
+  });
+
+  it('takes a new step before the one orders are given from, where that one ends the path', () => {
+    const given: Line = {
+      ...two,
+      steps: [...two.steps, { key: 'side', aside: true, word: both('Thiếu') }],
+      giveFrom: 'step-b',
+    };
+    const added = { key: 'step-c', word: both('Dán nhãn') };
+    expect(keys(withNewStep(given, added))).toEqual(['prepared', 'step-c', 'step-b', 'side']);
+    expect(keys(withNewStep({ ...given, giveFrom: 'prepared' }, added))).toEqual([
+      'prepared',
+      'step-b',
+      'side',
+      'step-c',
+    ]);
   });
 
   it('holds goods from the confirm where the step they were held from is taken off', () => {
@@ -263,5 +308,62 @@ describe('the delivery’s sheet', () => {
     });
     const bare: Line = { ...SPORTSWEAR, delivered: { order: { word: both('Xong') } } };
     expect(change(bare, 'delivered', { orderWord: null }).delivered).toEqual({});
+  });
+});
+
+describe('how a step is gone by', () => {
+  const line: Line = {
+    steps: [
+      { key: 'a', word: both('A') },
+      { key: 'b', word: both('B') },
+    ],
+  };
+  const change = (from: Line, key: string, changed: object) =>
+    withStep(from, row(from, 'order', key), changed, wordOf);
+
+  it('sets and takes off the step orders are given from and the one what is left goes to', () => {
+    const given = change(line, 'b', { giveFrom: true, rest: true });
+    expect([given.giveFrom, given.rest]).toEqual(['b', 'b']);
+    expect(change(given, 'a', { giveFrom: true }).giveFrom).toBe('a');
+    const off = change(given, 'b', { giveFrom: false, rest: false });
+    expect(off).toEqual(line);
+  });
+
+  it('makes a side step, which orders are then not given from, and puts it back on the path', () => {
+    const given = change(line, 'b', { giveFrom: true });
+    const side = change(given, 'b', { aside: true });
+    expect(side.steps[1].aside).toBe(true);
+    expect(side).not.toHaveProperty('giveFrom');
+    expect(change(side, 'b', { aside: false })).toEqual(line);
+  });
+
+  it('asks a question at a step, at the confirm too, and takes it off', () => {
+    const asked = change(line, 'confirmed', { ask: both('Có hàng?') });
+    expect(asked.confirmed).toEqual({ word: both('confirmed'), ask: both('Có hàng?') });
+    expect(change(asked, 'confirmed', { ask: null }).confirmed).toEqual({
+      word: both('confirmed'),
+    });
+    const own = change(line, 'a', { ask: both('Đủ?') });
+    expect(own.steps[0].ask).toEqual(both('Đủ?'));
+    expect(change(own, 'a', { ask: null })).toEqual(line);
+  });
+
+  it('names how an order delivered in part reads, at "delivered", keeping its colour, and takes the name off', () => {
+    const at = (from: Line, changed: object) =>
+      withStep(from, row(from, 'request', 'delivered'), changed, wordOf);
+    const named = at(
+      { ...line, parted: { word: both('x'), colour: 'hue-8' } },
+      {
+        parted: both('Một phần'),
+      },
+    );
+    expect(named.parted).toEqual({ word: both('Một phần'), colour: 'hue-8' });
+    expect(at(named, { parted: null })).toEqual(line);
+  });
+
+  it('takes the give and the rest with a step taken off, so that the line is never refused', () => {
+    const given: Line = { ...line, giveFrom: 'b', rest: 'b' };
+    expect(withoutStep(given, 'b')).toEqual({ steps: [line.steps[0]] });
+    expect(withoutStep(given, 'a')).toMatchObject({ giveFrom: 'b', rest: 'b' });
   });
 });

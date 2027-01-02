@@ -10,7 +10,8 @@ import {
   type SavedDelivery,
   toCollectOf,
   type DeliveryRequest,
-  picksShown,
+  picksTable,
+  reportsNow,
 } from '@credo/shared';
 import { MessagePhotos } from '../../parts/MessagePhotos';
 import { Group, Stack, Text } from '@mantine/core';
@@ -24,23 +25,26 @@ import {
   IconList,
   IconRefresh,
 } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { putDelivery, showDelivery } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct, useNextAct } from '../../parts/StatusMoves';
-import { dayOf, minuteOf, shortDay, shownDay } from '../../day';
+import { dayOf, minuteOf, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
+import { StepSays } from '../../parts/StepSays';
 import { deliveryReasons, useReason } from '../../parts/OrderParts';
 import { OrderMessage } from '../../parts/OrderMessage';
 import { ProofList } from '../../parts/ProofPhotos';
 import { CustomerCard, deliveredWords, NoteHead, StatusBox } from '../../parts/DeliveryNote';
 import { myDeliveriesBack } from './MyDeliveriesPage';
+import { takesFirst } from '../../driverTabs';
 import { numberOf, useCollectWords } from '../../number';
 import { type PageProps, useLoad } from '../../page';
 import { carries, useDelivery } from '../../sees';
@@ -48,6 +52,7 @@ import { useSave } from '../../useSave';
 import { flowIconNode, ICON_SIZES, TYPE, WIDTHS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { BarPress } from '../../components/atoms/BarPress';
+import { useIconSizes } from '../../iconSizes';
 import { OpenPress } from '../../components/atoms/OpenPress';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import type { MenuAct } from '../../components/atoms/ActionMenu';
@@ -60,10 +65,11 @@ import { NoteOwn } from '../../parts/NoteOwn';
 import { NoteMark } from '../../components/atoms/NoteMark';
 import { useOpenedNote } from '../../useChanged';
 import { LineRows } from '../../components/atoms/LineRows';
+import { PicksTable } from '../../components/molecules/PicksTable';
 import { CameraView } from '../../components/organisms/CameraView';
 import { BottomBar } from '../../components/organisms/BottomBar';
-import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { useCodesNow } from '../../codeNow';
+import { useListFields } from '../../listFields';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './MyDeliveryPage.module.css';
@@ -109,14 +115,10 @@ function OtherDriver({ page, id }: { page: PageProps; id: string }) {
   const { t } = useTranslation();
   const [held, setHeld] = useState(0);
   const store = page.held;
+  // Nothing to call off: another note's page is drawn anew (`ByRecord`), and an answer after this one is left sets
+  // nothing.
   useEffect(() => {
-    let gone = false;
-    void store?.read(id).then((stored) => {
-      if (!gone) setHeld(stored.length);
-    });
-    return () => {
-      gone = true;
-    };
+    void store?.read(id).then((stored) => setHeld(stored.length));
   }, [store, id]);
   return (
     <Stack gap="md">
@@ -136,6 +138,7 @@ function OtherDriver({ page, id }: { page: PageProps; id: string }) {
 function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
+  const icons = useIconSizes();
   const collectWords = useCollectWords();
   const client = useQueryClient();
   const copy = useDelivery(page, { id }, { own: true });
@@ -156,21 +159,34 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
         },
       }
     : page;
-  const { busy, detail, outcome, run } = useSave<never>(acting);
+  const { busy, detail, outcome, run, clear: forget } = useSave<never>(acting);
   // "Không giao được": its own save, so the photo's message is not shared with it
   const failing = useSave<DeliveryDoc>(acting);
   /** Whether "Không giao được" is open with its reasons, and the one chosen or typed. */
   const [failOpen, setFailOpen] = useState(false);
-  const why = useReason(deliveryReasons(t, page.failReasons), true, page.speaks);
+  const why = useReason(
+    deliveryReasons(t, page.failReasons),
+    true,
+    page.speaks,
+    t('myDeliveries.failWhy'),
+  );
   const { doc } = copy;
   const request = doc?.record;
+  const words = useStatusWords(page);
+  // Where the goods are taken first, nothing is reported, delivered or not, until they are.
+  const takes = takesFirst(words.flow);
+  // a cancelled note opened is written down only where one is told
+  const changed = useOpenedNote(takes ? page : { ...page, told: undefined }, request);
+  /** Holds the head of the reasons, which takes the hand as the foot's press opens them. */
+  const failHead = useRef<HTMLDivElement>(null);
+  const untaken = request?.state === 'waiting' && !reportsNow(words.flow, request);
   // The reasons are open only while the delivery still waits: sent, or cancelled by the office meanwhile, the goods show again.
-  const reasonsOpen = failOpen && request?.state === 'waiting';
+  const reasonsOpen = failOpen && request?.state === 'waiting' && !untaken;
   if (request !== undefined && shownFor === null) setShownFor(request.day);
   const movedTo = request?.state === 'waiting' && request.day !== shownFor ? request.day : null;
   const codes = useCodesNow(page, ['products']);
-  const changed = useOpenedNote(page, request);
-  const words = useStatusWords(page);
+  // whose options order the columns of a picked line's table
+  const productFields = useListFields('products', page).fields;
   // “Báo đã giao”: the act the company named for the delivered step, else credo's words
   const deliverAct = usePressActs(page)('request', 'deliver') ?? t('myDeliveries.send');
   const deliverColour = usePressColours(page)('request', 'deliver');
@@ -199,6 +215,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     attach,
     unanswered,
     remove,
+    heldIds,
   } = useDeliveryPhotos({ page, id, request, run, onAttached: () => void kept.check() });
   const delivered = request?.state === 'delivered';
   // The server's answer says a day closed for this driver, on the read or on a send refused for it.
@@ -216,6 +233,15 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           ? t('myDeliveries.photoFull', { max: PROOF_MAX })
           : // the network is named only where no answer came
             t(unanswered ? 'myDeliveries.unsentText' : 'myDeliveries.unsentAgain');
+  // The foot's press over held photos: the report, or its send again after one that did not go.
+  const resends = outcome !== null && detail !== DAY_CLOSED;
+  const reportAct = resends
+    ? t('myDeliveries.resend')
+    : takes
+      ? t('myDeliveries.finish', {
+          act: deliverAct.charAt(0).toLocaleLowerCase(language) + deliverAct.slice(1),
+        })
+      : deliverAct;
   // Photos still here after a send that failed, or on a note that no longer waits, stay in view over the foot. While
   // the note waits, what did not go is the report itself, said before anything about its photos; with "Không giao
   // được" open the foot is that report's, which says its own failure. A closed day is said of the photos alone once
@@ -241,7 +267,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const result = await failing.run(
       async () => {
         const current = await upload();
-        return current ? { kind: 'conflict', current } : api.failDelivery(id, { version, reason });
+        return current
+          ? { kind: 'conflict', current }
+          : api.failDelivery(id, { version, reason, photos: heldIds() });
       },
       // No longer waiting: the photos reached it, so none is left to send.
       (current) => {
@@ -255,7 +283,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
 
   const today = page.today();
   const dayWords = (day: string) => {
-    const date = shortDay(day);
+    const date = shownDay(day, language);
     return day === today
       ? t('myDeliveries.forToday', { date })
       : day === addDays(today, 1)
@@ -277,7 +305,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const list = myDeliveriesBack(page.lists);
   const back = (
     <Link to={list} className={classes.back} aria-label={t('myDeliveries.back')}>
-      <IconArrowLeft size={ICON_SIZES.bar} aria-hidden />
+      <IconArrowLeft size={icons.bar} aria-hidden />
     </Link>
   );
   const fix = useContactFix(page, request?.customer, request?.state === 'waiting');
@@ -302,9 +330,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     theirs,
   );
   // It is the foot's press until it is taken, the photo then standing where it was; a photo held or
-  // "Không giao được" open keeps the foot's own press.
+  // "Không giao được" open keeps the foot's own press. Where the goods are taken first, no held photo does.
   const startAtFoot =
-    start.next !== undefined && request?.state === 'waiting' && !reasonsOpen && photos.length === 0;
+    start.next !== undefined &&
+    request?.state === 'waiting' &&
+    !reasonsOpen &&
+    (untaken || photos.length === 0);
   const menu: MenuAct[] = [
     {
       label: t('orders.menuCopy'),
@@ -334,6 +365,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               : (dayOfCancelled(request) ?? t('orders.forDay', { day: dayWords(request.day) })),
             parent: t('nav.myDeliveries'),
           }}
+          // the page's own foot holds the way back
+          ownBack
           head={
             <div className={classes.head}>
               <NoteHead
@@ -347,7 +380,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     status={request.state}
                     word={words.of('request', request)}
                     stepColour={words.colourOf('request', request)}
-                    stepIcon={words.iconOf('request', request)}
                   />
                 }
                 menu={menu}
@@ -406,7 +438,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 photos={photos}
                 shown={photo}
                 onShow={setChosen}
-                onRemove={remove}
+                onRemove={(photoId) => {
+                  remove(photoId);
+                  // With the last photo gone there is nothing left to send again, but a closed day and the most
+                  // reached are still true.
+                  if (photos.length === 1 && detail !== DAY_CLOSED && detail !== PHOTOS_FULL)
+                    forget();
+                }}
                 alt={t(
                   request.state === 'cancelled'
                     ? 'myDeliveries.photoAltAny'
@@ -423,6 +461,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {/* one more photo while the note waits: the foot holds the way back and the report */}
             {request.state === 'waiting' &&
               !reasonsOpen &&
+              !untaken &&
               photos.length > 0 &&
               keptCount + photos.length < PROOF_MAX && (
                 <Group>
@@ -437,10 +476,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               )}
             {movedTo !== null && (
               <FormMessage kind="warning">
-                {t('myDeliveries.dayMoved', {
-                  day: dayWords(movedTo),
-                  button: deliverAct,
-                })}
+                {t('myDeliveries.dayMoved', { day: dayWords(movedTo) })}
+                {/* the foot holds the report's press only over held photos */}
+                {photos.length > 0 &&
+                  !reasonsOpen &&
+                  !untaken &&
+                  ` ${t('myDeliveries.dayMovedPress', { button: reportAct })}`}
               </FormMessage>
             )}
             {/* with photos held, the foot says it */}
@@ -509,21 +550,25 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                       name: line.name,
                       line: codes('products', { id: line.productId, code: line.code }),
                       figure: `${numberOf(line.quantity, language)} ${line.unit}`,
-                      picks: line.picks && picksShown(line.picks, language),
+                      picks: line.picks && (
+                        <PicksTable table={picksTable(line.picks, language, productFields)} />
+                      ),
                     }))}
                   />
                 </OrderMessage>
                 {startAtFoot ? (
                   <>
-                    <Group>
-                      <ActionButton
-                        meaning="other"
-                        icon={<IconCamera size={ICON_SIZES.button} />}
-                        onClick={takePicture}
-                      >
-                        {t('myDeliveries.deliver')}
-                      </ActionButton>
-                    </Group>
+                    {!takes && (
+                      <Group>
+                        <ActionButton
+                          meaning="other"
+                          icon={<IconCamera size={ICON_SIZES.button} />}
+                          onClick={takePicture}
+                        >
+                          {t('myDeliveries.deliver')}
+                        </ActionButton>
+                      </Group>
+                    )}
                     {stepBack.says}
                   </>
                 ) : (
@@ -543,28 +588,26 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             )}
             {request.state === 'waiting' && (
               <>
-                <OpenPress
-                  stepColour="danger"
-                  icon={<IconCircleX size={ICON_SIZES.button} aria-hidden />}
-                  open={reasonsOpen}
-                  onToggle={() => setFailOpen(!failOpen)}
-                >
-                  {t('myDeliveries.fail')}
-                </OpenPress>
+                {/* Where the goods are taken first the foot holds this press beside "delivered": here it is the
+                    head of its reasons, and the way to it over held photos. */}
+                {(!takes || reasonsOpen || (!untaken && photos.length > 0)) && (
+                  <div ref={failHead} style={{ display: 'contents' }}>
+                    <OpenPress
+                      stepColour="danger"
+                      icon={<IconCircleX size={ICON_SIZES.button} aria-hidden />}
+                      open={reasonsOpen}
+                      onToggle={() => setFailOpen(!failOpen)}
+                    >
+                      {t('myDeliveries.fail')}
+                    </OpenPress>
+                  </div>
+                )}
                 {reasonsOpen && why.form}
-                <SaveMessage
-                  outcome={failing.outcome?.kind ?? null}
-                  words={{
-                    failed: t('myDeliveries.failFailed'),
-                    forbidden: t('myDeliveries.failForbidden'),
-                    conflict: t('orders.conflict'),
-                    reload: t('orders.showTheirs'),
-                  }}
-                  onReload={() =>
-                    failing.outcome?.kind === 'conflict' &&
-                    failing.outcome.current &&
-                    showDelivery(client, failing.outcome.current)
-                  }
+                <StepSays
+                  save={failing}
+                  failed={t('myDeliveries.failFailed')}
+                  forbidden={t('myDeliveries.failForbidden')}
+                  onTheirs={theirs}
                 />
               </>
             )}
@@ -616,11 +659,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   {t(keptCount === 0 ? 'myDeliveries.takePhoto' : 'myDeliveries.addPhoto')}
                 </BarPress>
               </>
-            ) : request.state !== 'waiting' ? (
-              // A finished note has one way back, the named one: no arrow beside it.
-              <BarPress tone="main" to={list} icon={<IconList size={ICON_SIZES.bar} aria-hidden />}>
-                {t('myDeliveries.toList')}
-              </BarPress>
             ) : reasonsOpen ? (
               <>
                 {back}
@@ -646,6 +684,34 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   {start.next!.word}
                 </BarPress>
               </>
+            ) : request.state !== 'waiting' || untaken ? (
+              // A finished note has one way back, the named one: no arrow beside it. So has one whose goods this reader
+              // may not take.
+              <BarPress tone="main" to={list} icon={<IconList size={ICON_SIZES.bar} aria-hidden />}>
+                {t('myDeliveries.toList')}
+              </BarPress>
+            ) : photos.length === 0 && takes ? (
+              <>
+                {back}
+                <BarPress
+                  tone="outline"
+                  auto
+                  onClick={() => {
+                    flushSync(() => setFailOpen(true));
+                    failHead.current!.querySelector('button')!.focus();
+                  }}
+                >
+                  {t('myDeliveries.fail')}
+                </BarPress>
+                <BarPress
+                  tone="success"
+                  stepColour={deliverColour}
+                  icon={<IconCamera size={ICON_SIZES.bar} aria-hidden />}
+                  onClick={takePicture}
+                >
+                  {deliverAct}
+                </BarPress>
+              </>
             ) : photos.length === 0 ? (
               <>
                 {back}
@@ -664,7 +730,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   tone="success"
                   stepColour={deliverColour}
                   icon={
-                    outcome !== null && detail !== DAY_CLOSED ? (
+                    resends ? (
                       <IconRefresh size={ICON_SIZES.bar} aria-hidden />
                     ) : (
                       <IconCheck size={ICON_SIZES.bar} aria-hidden />
@@ -674,9 +740,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   disabled={busy || start.busy}
                   onClick={() => void send(doc!.v)}
                 >
-                  {outcome !== null && detail !== DAY_CLOSED
-                    ? t('myDeliveries.resend')
-                    : deliverAct}
+                  {reportAct}
                 </BarPress>
               </>
             )}

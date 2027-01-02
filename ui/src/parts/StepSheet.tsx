@@ -1,9 +1,10 @@
 import { FLOW_LIMITS, type FlowColour, type Language, LANGUAGES } from '@credo/shared';
-import { Group, Stack, Text, TextInput } from '@mantine/core';
+import { Checkbox, Group, Stack, Text, TextInput } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { Fold } from '../components/atoms/Fold';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
@@ -21,6 +22,13 @@ export type StepDraft = {
   orderName?: { value: Words; hint: Words };
   /** Whether the shop records that the goods left, on the two sheets that ask it. */
   records?: boolean;
+  /** Whether the driver takes the goods before reporting, at the step "the goods left". */
+  first?: boolean;
+  /** How an order's step is gone by, under "Cách đi": a side step (none for "confirmed", which is never one),
+   * the one step orders are given from, where what is not delivered goes back, and the question its presses answer. */
+  ways?: { aside?: boolean; giveFrom: boolean; rest: boolean; ask: Words };
+  /** At "delivered": the name of an order delivered in part, empty where it keeps its step's. */
+  parted?: Words;
 };
 
 /** "Xóa bước": what a removal brings, said before it is pressed again; or why the step stays. */
@@ -83,14 +91,37 @@ export function StepSheet({
   const [colour, setColour] = useState(draft.colour);
   const [orderName, setOrderName] = useState(draft.orderName?.value);
   const [records, setRecords] = useState(draft.records);
+  const [first, setFirst] = useState(draft.first);
+  const [ways, setWays] = useState(draft.ways);
+  const [parted, setParted] = useState(draft.parted);
   const [removing, setRemoving] = useState(false);
   const single = languages.length === 1;
   const typed = (was: Words, language: Language, text: string): Words =>
     single ? { vi: text, en: text } : { ...was, [language]: text };
   const labelOf = (
-    label: 'flow.sheet.name' | 'flow.sheet.button' | 'flow.sheet.orderName',
+    label:
+      | 'flow.sheet.name'
+      | 'flow.sheet.button'
+      | 'flow.sheet.orderName'
+      | 'flow.sheet.ask'
+      | 'flow.sheet.parted',
     language: Language,
   ) => (single ? t(label) : `${t(label)} (${LANGUAGE_NAMES[language]})`);
+
+  /** What of "Cách đi" was changed. */
+  const waysTyped = (): StepChange => {
+    const was = draft.ways;
+    if (ways === undefined || was === undefined) return {};
+    return {
+      ...(ways.aside === was.aside ? {} : { aside: ways.aside! }),
+      // a side step is never the one orders are given from, whatever was ticked before it was made one
+      ...((ways.giveFrom && !ways.aside) === was.giveFrom
+        ? {}
+        : { giveFrom: ways.giveFrom && !ways.aside }),
+      ...(ways.rest === was.rest ? {} : { rest: ways.rest }),
+      ...(ways.ask === was.ask ? {} : { ask: blank(ways.ask) ? null : filled(ways.ask) }),
+    };
+  };
 
   const save = () => {
     const change: StepChange = {
@@ -101,6 +132,11 @@ export function StepSheet({
         ? {}
         : { orderWord: blank(orderName) ? null : filled(orderName) }),
       ...(records === undefined || records === draft.records ? {} : { records }),
+      ...(first === undefined || first === draft.first ? {} : { first }),
+      ...(parted === undefined || parted === draft.parted
+        ? {}
+        : { parted: blank(parted) ? null : filled(parted) }),
+      ...waysTyped(),
     };
     onSave(change);
   };
@@ -198,6 +234,14 @@ export function StepSheet({
               checked={records}
               onChange={setRecords}
             />
+            {/* said of the step: gone with it */}
+            {first !== undefined && records && (
+              <Checkbox
+                label={t('flow.sheet.first')}
+                checked={first}
+                onChange={({ currentTarget }) => setFirst(currentTarget.checked)}
+              />
+            )}
             {draft.records === true &&
               !records &&
               offLines.map((line) => (
@@ -206,6 +250,58 @@ export function StepSheet({
                 </Text>
               ))}
           </Stack>
+        )}
+        {parted !== undefined &&
+          languages.map((language) => (
+            <TextInput
+              key={`parted-${language}`}
+              label={labelOf('flow.sheet.parted', language)}
+              maxLength={FLOW_LIMITS.name}
+              value={parted[language]}
+              onChange={({ currentTarget }) =>
+                setParted(typed(parted, language, currentTarget.value))
+              }
+            />
+          ))}
+        {ways !== undefined && (
+          <Fold title={t('flow.sheet.ways')}>
+            <Stack gap="md">
+              {ways.aside !== undefined && (
+                <Checkbox
+                  label={t('flow.sheet.aside')}
+                  checked={ways.aside}
+                  onChange={({ currentTarget }) =>
+                    setWays({ ...ways, aside: currentTarget.checked })
+                  }
+                />
+              )}
+              {!ways.aside && (
+                <Checkbox
+                  label={t('flow.sheet.giveFrom')}
+                  checked={ways.giveFrom}
+                  onChange={({ currentTarget }) =>
+                    setWays({ ...ways, giveFrom: currentTarget.checked })
+                  }
+                />
+              )}
+              <Checkbox
+                label={t('flow.sheet.rest')}
+                checked={ways.rest}
+                onChange={({ currentTarget }) => setWays({ ...ways, rest: currentTarget.checked })}
+              />
+              {languages.map((language) => (
+                <TextInput
+                  key={`ask-${language}`}
+                  label={labelOf('flow.sheet.ask', language)}
+                  maxLength={FLOW_LIMITS.name}
+                  value={ways.ask[language]}
+                  onChange={({ currentTarget }) =>
+                    setWays({ ...ways, ask: typed(ways.ask, language, currentTarget.value) })
+                  }
+                />
+              ))}
+            </Stack>
+          </Fold>
         )}
         {(onUp || onDown) && (
           <Group gap="sm">

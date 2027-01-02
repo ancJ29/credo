@@ -1,15 +1,17 @@
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
-import { openApp } from '../../../tests/open';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
+import { unhurried } from '../../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const customer = DEMO_CUSTOMERS[0];
 const product = DEMO_PRODUCTS[0];
+const staffed = person('EMP-0003');
 
 /** A record's page on a phone, edited: every section is folded until it is pressed. */
 async function edited(path: string, name: string) {
@@ -30,6 +32,9 @@ async function refuse(title: string, boxName: string | RegExp, text: string | nu
   expect(isOpen(title)).toBe(false);
   await user.click(screen.getByRole('button', { name: words.settings.save }));
 }
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('a record edited on a phone keeps its sections folded', () => {
   it('a customer: a press opens the one to change, and no other opens', async () => {
@@ -127,4 +132,31 @@ describe('a record edited on a phone keeps its sections folded', () => {
 
     expect(isOpen(words.lists.products.unitPrice)).toBe(true);
   });
+});
+
+describe('a record edited from a tablet', () => {
+  it.each([
+    ['a customer', `/customers/${customer.id}`, customer.name, words.lists.columns.name],
+    ['a product', `/products/${product.id}`, product.name, words.lists.columns.name],
+    ['a person', `/staff/${staffed.id}`, staffed.name, words.person.name],
+  ])(
+    '%s keeps the read head, its stop in the edit’s place, and what was typed over a change of width',
+    async (_kind, path, name, label) => {
+      openApp(path, { language: 'vi' });
+      await screen.findByRole('heading', { level: 2, name });
+      const edit = screen.getByRole('button', { name: words.person.edit });
+      expect(edit.closest('[data-act="press"]')).toBeTruthy();
+      await user.click(edit);
+
+      const stop = screen.getByRole('button', { name: words.person.stopEdit });
+      expect(stop.closest('[data-act="press"]')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 2, name })).toBeTruthy();
+      const box = () =>
+        screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${label}`) });
+      await user.type(box(), ' mới');
+      act(() => atWidth('phone'));
+      act(() => atWidth('wide'));
+      expect(box().value).toBe(`${name} mới`);
+    },
+  );
 });

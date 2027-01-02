@@ -9,6 +9,7 @@ import { usePhone } from '../usePhone';
 import { BoxPress } from './BoxPress';
 import { useSheetBox } from './PickBox';
 import { PickSheet, SheetPress } from './PickSheet';
+import boxClasses from './PickSheet.module.css';
 
 /** What the picker knows of one record: its name (what the box holds once chosen), the grey line drawn under it in the list, the words it is looked for by and its phone (found in any typed form). */
 export type Pickable = {
@@ -53,6 +54,11 @@ type Props = {
   icon?: ReactNode;
   /** In a window, which focuses its first box by itself: the list then opens at a press or a letter alone. */
   inWindow?: boolean;
+  /** The label is read and not drawn, and `strong` draws the chosen name in bold; none draws the box as before. */
+  labelHidden?: boolean;
+  strong?: boolean;
+  /** A phone's sheet alone: the ids that stand first in it (`PickSheet`); none draws it as before. */
+  recent?: (() => readonly string[]) | undefined;
 };
 
 /** The box from 768: typed in, its list under it. */
@@ -71,6 +77,8 @@ function TypedPicker({
   text,
   icon,
   inWindow,
+  labelHidden,
+  strong,
 }: Props) {
   const { t } = useTranslation();
   const [search, setSearch] = useState(text ?? '');
@@ -116,6 +124,14 @@ function TypedPicker({
     <Select
       ref={inputRef}
       label={label}
+      {...(labelHidden || strong
+        ? {
+            classNames: {
+              ...(labelHidden ? { label: boxClasses.labelHidden } : {}),
+              ...(strong && chosen ? { input: boxClasses.strong } : {}),
+            },
+          }
+        : {})}
       placeholder={placeholder}
       leftSection={icon}
       comboboxProps={LIST_PLACE}
@@ -200,6 +216,9 @@ function PressedPicker({
   onText,
   text,
   icon,
+  recent,
+  labelHidden,
+  strong,
 }: Props) {
   const { t } = useTranslation();
   const sheet = useSheetBox();
@@ -223,6 +242,8 @@ function PressedPicker({
         leftSection={icon}
         withAsterisk={required}
         picks
+        labelHidden={labelHidden}
+        strong={strong}
         boxRef={box}
         shown={chosen?.name ?? ''}
         placeholder={placeholder}
@@ -251,6 +272,7 @@ function PressedPicker({
           chosen={value}
           seed={chosen ? '' : held}
           none={noMatch}
+          recent={recent}
           onClose={sheet.close}
           onPick={(id) => {
             sheet.close();

@@ -3,6 +3,7 @@ import { type Order, type OrderMessage, sameGoods, sameMessage } from './orders'
 import { STAGE_LOOKS } from './status-colours';
 import type { FlowColour, FlowIcon, FlowConfig, FlowKinds, FlowRecord } from './flow-config';
 import { statusOf } from './flow';
+import { givenAt } from './orders-flow';
 import { FLOW_KINDS } from './kinds';
 import { listAsked, mayPass, mayStep, type Presses, type PressWho } from './presses';
 
@@ -37,19 +38,51 @@ export function statusWord(
   status: string,
   language: Language,
 ): string | undefined {
-  return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.word[language];
+  return lookOf(flow, kind, status)?.word[language];
 }
+
+/** How a company says one status of a kind reads: a status of its own, or `parted` where it named how a part delivered
+ * reads. */
+const lookOf = (flow: FlowConfig, kind: string, status: string) =>
+  status === 'parted' && flow.kinds[kind]?.parted
+    ? flow.kinds[kind].parted
+    : flow.kinds[kind]?.statuses.find(({ key }) => key === status);
+
+/** Where an order stands, its part delivered aside. For a company that names the step orders are given from
+ * (`giveFrom`), one whose note waits reads the step the give lands on while it stands at that step, where a correction's
+ * way back and forth leaves it, and where it was given from before the company named that step. Else where the engine
+ * reads it. */
+export function unpartedStatusOf(flow: FlowConfig, order: FlowRecord): string {
+  const status = statusOf(FLOW_KINDS, flow, 'order', order);
+  const from = flow.kinds['order']?.giveFrom;
+  const given = from === undefined ? undefined : givenAt(flow);
+  const link = (order as unknown as Order).request;
+  return order.state === 'confirmed' &&
+    given !== undefined &&
+    link &&
+    (status === from || (!link.landed && status === (link.from ?? 'confirmed')))
+    ? given
+    : status;
+}
+
+/** Where an order stands as every screen says it: `parted` where parts are delivered and the rest is not, for a company
+ * that named how that reads; else `unpartedStatusOf`. The engine and the presses go on by `statusOf`. */
+export function shownStatusOf(flow: FlowConfig, order: FlowRecord): string {
+  return flow.kinds['order']?.parted &&
+    order.state === 'confirmed' &&
+    ((order as unknown as Order).delivered?.length ?? 0) > 0
+    ? 'parted'
+    : unpartedStatusOf(flow, order);
+}
+
+/** A record's status as a screen says it: an order's by `shownStatusOf`. */
+const readOf = (flow: FlowConfig, kind: string, record: FlowRecord) =>
+  kind === 'order' ? shownStatusOf(flow, record) : statusOf(FLOW_KINDS, flow, kind, record);
 
 /** The buttons of a kind that a person presses to bring a record to a stage from another stage: the presses of credo's that land on that stage's own step. None for a stage no press lands on (a first stage, or one only a rule reaches). */
 export const pressesLanding = (kinds: FlowKinds, kind: string, stage: string): string[] =>
   Object.entries(kinds[kind].buttons)
     .filter(([, one]) => !one.rule && one.to === stage && one.from.some((from) => from !== stage))
-    .map(([button]) => button);
-
-/** The buttons of a kind that a rule presses and a person presses too, which land on a stage: their word is the stage's act, so the editor asks for it there. */
-export const actedLanding = (kinds: FlowKinds, kind: string, stage: string): string[] =>
-  Object.entries(kinds[kind].buttons)
-    .filter(([, one]) => one.acts === true && one.to === stage)
     .map(([button]) => button);
 
 /** The act the company named for the button that brings a record to a status of a kind, in a language; none where it named none. */
@@ -78,7 +111,7 @@ export function statusColour(
   status: string,
 ): FlowColour | undefined {
   return (
-    flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.colour ??
+    lookOf(flow, kind, status)?.colour ??
     (Object.hasOwn(STAGE_LOOKS, status) ? STAGE_LOOKS[status].colour : undefined)
   );
 }
@@ -89,13 +122,13 @@ export function statusColourOf(
   kind: string,
   record: FlowRecord,
 ): FlowColour | undefined {
-  return statusColour(flow, kind, statusOf(FLOW_KINDS, flow, kind, record));
+  return statusColour(flow, kind, readOf(flow, kind, record));
 }
 
 /** The icon the company gave a status of a kind, else credo's own for a stage's own status (`STAGE_LOOKS`), else none. */
 export function statusIcon(flow: FlowConfig, kind: string, status: string): FlowIcon | undefined {
   return (
-    flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.icon ??
+    lookOf(flow, kind, status)?.icon ??
     (Object.hasOwn(STAGE_LOOKS, status) ? STAGE_LOOKS[status].icon : undefined)
   );
 }
@@ -106,7 +139,7 @@ export function statusIconOf(
   kind: string,
   record: FlowRecord,
 ): FlowIcon | undefined {
-  return statusIcon(flow, kind, statusOf(FLOW_KINDS, flow, kind, record));
+  return statusIcon(flow, kind, readOf(flow, kind, record));
 }
 
 /** The company's word for where a record stands, or none (today's word stays). A status the company
@@ -117,7 +150,7 @@ export function statusWordOf(
   record: FlowRecord,
   language: Language,
 ): string | undefined {
-  return statusWord(flow, kind, statusOf(FLOW_KINDS, flow, kind, record), language);
+  return statusWord(flow, kind, readOf(flow, kind, record), language);
 }
 
 /** Whether this person may move this record inside its stage, to the status `to`: a delivery is moved by
@@ -141,7 +174,7 @@ export function mayMove(
 /** The statuses this person may move the record to from where it stands, by the company's map: none
  * where the company set no move, or the person may not move it. `word` is the company's, if any; `act` is the
  * act the company named for the button that brings a record there, if any: none for a stage's own status that one
- * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named; `actColour` and `icon` are the status's own, as its badge draws them, pressed or not.
+ * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named; `actColour` and `icon` are the status's own: its badge's colour and its button's icon, pressed or not.
  * `presses` are the company's lists, where it limits who presses a step. */
 export function movesFrom(
   flow: FlowConfig,

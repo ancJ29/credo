@@ -28,10 +28,12 @@ type Props = Omit<
     maxDate?: Day;
     /** What an empty box says, for a day that must be given: as it opens empty, is cleared or is left; not while typed in. */
     needed?: string;
+    /** What an empty box that may stay so says, in place of the order it reads a day in. */
+    emptySays?: string | undefined;
   };
 
 /** The box from 768: typed, or picked on the calendar. */
-function TypedDayBox({ error, minDate, maxDate, onChange, needed, ...rest }: Props) {
+function TypedDayBox({ error, minDate, maxDate, onChange, needed, emptySays, ...rest }: Props) {
   const { t } = useTranslation();
   const [refused, setRefused] = useState<string | null>(null);
   // Only text a person typed is judged: a day the box was given outside its bounds is the caller's to say.
@@ -44,7 +46,7 @@ function TypedDayBox({ error, minDate, maxDate, onChange, needed, ...rest }: Pro
       {...rest}
       minDate={minDate}
       maxDate={maxDate}
-      placeholder={t('fields.dayOrder')}
+      placeholder={emptySays ?? t('fields.dayOrder')}
       error={error ?? refused ?? missing}
       onChange={(value) => {
         setRefused(null);
@@ -80,6 +82,7 @@ function WheelDayBox({
   maxDate,
   onChange,
   needed,
+  emptySays,
   value,
   defaultValue,
   clearable = true,
@@ -119,7 +122,7 @@ function WheelDayBox({
         disabled={disabled}
         readOnly={readOnly}
         shown={day ? inBox(day) : ''}
-        placeholder={t('fields.dayOrder')}
+        placeholder={emptySays ?? t('fields.dayOrder')}
         error={error ?? (day ? undefined : needed)}
         onOpen={() => setTurning(opensOn(day, today, span, opensYearsBack))}
         clearLabel={t('fields.dayClear')}

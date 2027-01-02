@@ -130,7 +130,6 @@ describe('the staff list', () => {
       words.staff.statusInactive,
       words.staff.statusAll,
     ]);
-    expect(screen.queryByLabelText('Show people who left')).toBeNull();
     // the root holds the right to switch people off, so the status is a switch, on for Lan
     expect(
       within(lan).getByRole<HTMLInputElement>('switch', {

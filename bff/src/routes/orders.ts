@@ -1,5 +1,4 @@
 import {
-  asksByMessage,
   asShown,
   mayCancel,
   mayCancelRest,
@@ -10,6 +9,7 @@ import {
   DAY_CLOSED,
   FLOW_KINDS,
   givenAt,
+  givesNow,
   dayCopy,
   type CopyMoved,
   type FlowConfig,
@@ -58,8 +58,6 @@ import {
   withToCollect,
   pricesOn,
   messagedAs,
-  NO_LINES_REFUSED,
-  ordersByMessage,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -73,15 +71,15 @@ import { readDocumentSetup } from '../records/document-setup';
 import { driverOf } from '../records/drivers';
 import { readListSetup } from '../records/list-setup';
 import { readSettingOn } from '../records/config';
-import { readSettings } from '../records/settings';
 import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
 import { mustHaveArrived } from '../records/order-photos';
-import { ordersOf } from '../records/orders';
+import { mustTakeMessage, mustTakeUnnamed, ordersOf } from '../records/orders';
 import type { TenantStorage } from '../records/records';
 import {
+  answered,
   change,
   changeAll,
   type Doc,
@@ -157,22 +155,6 @@ async function priced(
   if (isWalkIn(customer)) return { customer, lines: lines.lines, total: lines.total };
   const { addresses: _book, usualPlace: _usual, photoPins: _pins, ...extra } = customer.extra;
   return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
-}
-
-/** A save that asks for an order with no products, or sends the customer's message, is a 400 while the company has not
- * turned that on: but what the order `held` already holds is saved again or less of it, and a message may always be
- * taken off. No settings are read for a save that asks neither. */
-export async function mustTakeMessage(
-  storage: TenantStorage,
-  body: Pick<z.infer<typeof saveOrderRequestSchema>, 'noLines' | 'message'>,
-  held?: Order,
-) {
-  if (!asksByMessage(body, held)) return;
-  // Off unless ticked, so no record of settings is off too.
-  const config = (await readSettings(storage))?.part('config')?.record;
-  if (!config || !ordersByMessage(config)) {
-    throw new HttpError(400, 'Bad request', { details: NO_LINES_REFUSED });
-  }
 }
 
 /** A draft's customer and each product of its lines are still in the lists, else a 400 that names the first one gone. */
@@ -251,7 +233,7 @@ export function registerOrderRoutes(
        * written or entered; the order is the answer where it holds what was sent, else a 409 carries it. */
       const again = async (found: Doc<Order>, copy: CopyMoved) => {
         const standing = pressedAgain(request, found, orderAddedAs(body, found.record));
-        return reply.status(201).send({ ...standing, copy, request: null });
+        return reply.status(201).send({ ...answered(standing), copy, request: null });
       };
       // Before the date is judged and before the customer and the products are priced: a press after
       // midnight, or one after a customer was deleted, finds its order on the day its id says.
@@ -265,6 +247,7 @@ export function registerOrderRoutes(
       mustBeOrderable(day, body.orderedOn);
       mustBePlannable(day, body.orderedOn ?? day, body.deliverOn);
       await mustTakeMessage(storage, body);
+      await mustTakeUnnamed(storage, body);
       const madeBy = body.message?.photos ? whoOf(request).employeeId : null;
       const { customer, lines, total } = await priced(storage, body);
       // The order it is copied from is one of this company's, else a bad link; its number is kept beside its id as a memo.
@@ -332,6 +315,7 @@ export function registerOrderRoutes(
         body.deliverOn ?? held.record.deliverOn,
       );
       await mustTakeMessage(request.storage, body, held.record);
+      await mustTakeUnnamed(request.storage, body, held.record);
       const { customer, lines, total } = await priced(request.storage, body, held.record.lines);
       const saved = await change(request, listOf('orders', id), (list) => {
         mustBeDraft(mustFind(list, id));
@@ -427,10 +411,11 @@ export function registerOrderRoutes(
       const { answer, copy } = await change(request, listOf('deliveries', body.id), (list) => ({
         answer: mustFind(list, sent.id),
       }));
-      return { ...entered(request, entry, standing), request: { ...answer, copy } };
+      return { ...entered(request, entry, standing), request: { ...answered(answer), copy } };
     }
     mustBeToday(body.id, dateNow());
-    const allowed = mayGive({ ...order, request: sent });
+    const { flow } = rules;
+    const allowed = mayGive({ ...order, request: sent }) && givesNow(flow, order);
     if (held.v !== body.version || !allowed) throw conflict(held);
     const driver = await driverOf(storage, body.driverId);
     if (!driver || !sendableOn(orderDayOf(order), madeOn(body.id) as string, body.day)) {
@@ -440,7 +425,6 @@ export function registerOrderRoutes(
     }
     await mustBeOpen(storage, body.day, driver);
     const asked = passing(order);
-    const { flow } = rules;
     const givenStatus = givenAt(flow);
     // How the request's code is made, read once with the flow: a save of it during this press applies to the next.
     const numbering = (await readDocumentSetup(storage, 'deliveries')).setup.numbering;
@@ -456,6 +440,8 @@ export function registerOrderRoutes(
     }
     // the status the order stands at as it is given, which a part delivered brings it back to
     const from = statusOf(FLOW_KINDS, flow, 'order', order);
+    // and where the company says what is left goes then, in its place
+    const after = flow.kinds['order']?.rest;
     // What was taken by hand and no earlier part holds lowers what this one has to collect; read after the order,
     // which the write holds at this version, and only where something was taken by hand.
     const free =
@@ -511,6 +497,7 @@ export function registerOrderRoutes(
           day: made.day,
           driver,
           ...(from === 'confirmed' ? {} : { from }),
+          ...(after === undefined ? {} : { after }),
           ...partOfLink(order, given),
           ...(givenStatus === undefined ? {} : { landed: true as const }),
         };

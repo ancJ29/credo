@@ -11,6 +11,7 @@ import type { Api } from '../api';
 import { DICTIONARIES } from '../i18n';
 import { choose, named } from '../../tests/choose';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
+import { unhurried } from '../../tests/taps';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -74,6 +75,9 @@ const card = () => within(document.querySelector<HTMLElement>('[data-part="recor
 const folded = () => screen.findByRole('button', { name: words.own.title });
 
 beforeEach(hideByWidthNow);
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
 
 describe('an order’s own values on its page', () => {
   it('draws nothing where the company has no field', SLOW, async () => {
@@ -319,14 +323,16 @@ describe('the boxes of a form’s own values', () => {
 
   it.each([
     [{}, ''],
-    [{ channel: 'Zalo' }, words.person.heldCountOne],
-    [{ channel: 'Zalo', taker: 'Lan' }, words.person.heldCount],
-  ])('stand in one fold from the fourth field, which says how many hold a value', (texts, said) => {
-    draw(<Kept fields={FOUR} texts={texts} />, 'vi');
-    const fold = screen.getByRole('button', { name: words.own.title });
-    const line = said.replace('{{count}}', String(Object.keys(texts).length));
-    expect(fold.parentElement!.textContent).toContain(`${words.own.title}${line}`);
-  });
+    [{ channel: 'Zalo' }, CHANNEL.label.vi],
+    [{ channel: 'Zalo', taker: 'Lan' }, `${CHANNEL.label.vi}, ${TAKER.label.vi}`],
+  ])(
+    'stand in one fold from the fourth field, which names the filled ones and no value',
+    (texts, said) => {
+      draw(<Kept fields={FOUR} texts={texts} />, 'vi');
+      const fold = screen.getByRole('button', { name: words.own.title });
+      expect(fold.textContent).toBe(`${words.own.title}${said}`);
+    },
+  );
 
   it('keep only the press on a page of folds where no value is held', () => {
     const onPress = vi.fn();

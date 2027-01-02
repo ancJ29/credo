@@ -1,9 +1,7 @@
-import { storedOf } from './stored';
 import { describe, expect, it } from 'vitest';
 import {
   DEMO_OWN_STATUSES,
   DEMO_PREPARED,
-  DEMO_STAFF_SETUP,
   DEMO_WAREHOUSE,
   DEMO_GIVEN_CONFIG,
   DEMO_HAND_LINE,
@@ -19,6 +17,7 @@ import {
   FLOW_COLOURS,
   type FlowConfig,
   type FlowKinds,
+  FLOW_LIMITS,
   flowConfigSchema,
   hueOfSlot,
   statusStages,
@@ -169,7 +168,7 @@ describe('the check of a flow config', () => {
       expect(flow.kinds['order']).not.toHaveProperty('carrierSent');
     }
     expect([DEFAULT_FLOW, BARE_FLOW, cloth].map(outsideSentAt)).toEqual([
-      'shipped',
+      undefined,
       undefined,
       'on-the-way',
     ]);
@@ -194,37 +193,13 @@ describe('the check of a flow config', () => {
     expect(problemOf(FLOW_KINDS, withGiven('order', 7))).toBe('shape kinds.order.given');
   });
 
-  it('reads and drops what an older version saved, a status’s turn and the office’s switch, by a request and from the store', () => {
-    const old = {
-      ...DEMO_TURNS.flow,
-      kinds: {
-        ...DEMO_TURNS.flow.kinds,
-        order: {
-          ...DEMO_TURNS.flow.kinds.order,
-          officeDelivered: true,
-          statuses: DEMO_TURNS.flow.kinds.order.statuses.map((one) => ({
-            ...one,
-            turn: DEMO_STAFF_SETUP.departments[0].id,
-          })),
-        },
-      },
-    };
-    expect(problemOf(FLOW_KINDS, old)).toBe('valid');
-    for (const read of [flowConfigSchema, storedOf(flowConfigSchema)]) {
-      expect(read.parse(old)).toEqual(DEMO_TURNS.flow);
-    }
-    expect(DEMO_TURNS.presses['order/prepared'].departments).toEqual([
-      DEMO_STAFF_SETUP.departments[0].id,
-    ]);
-  });
-
-  it('flow-ux#11: passes 20 statuses of a stage with every way between them and its own (420 ways), and refuses one way more', () => {
-    const keys = Array.from({ length: 20 }, (_, at) => `s-${at}`);
+  it('flow-ux#11: passes the most statuses of a stage with every way between them and its own, and refuses one way more', () => {
+    const keys = Array.from({ length: FLOW_LIMITS.statuses }, (_, at) => `s-${at}`);
     const all = ['todo', ...keys];
     const moves = all.flatMap((from) =>
       all.filter((to) => to !== from).map((to): [string, string] => [from, to]),
     );
-    expect(moves).toHaveLength(420);
+    expect(moves).toHaveLength(FLOW_LIMITS.moves);
     const config = (ways: [string, string][]) =>
       with_({ kinds: { task: { statuses: keys.map((key) => status(key, 'todo')), moves: ways } } });
     expect(problemOf(TOYS, config(moves))).toBe('valid');

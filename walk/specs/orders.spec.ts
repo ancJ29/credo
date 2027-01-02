@@ -43,6 +43,7 @@ import {
   steadyLine,
   unfold,
   WIDTHS,
+  CLOCK,
 } from '../support';
 
 /**
@@ -81,10 +82,6 @@ const delivered = DEMO_DELIVERIES.find(
 const readProduct = DEMO_PRODUCTS.find(
   (one) => typeof one.extra['note'] === 'string' && one.extra['note'] !== '',
 )!;
-/** The data set's today at ten in the morning, in this Mac's time zone. */
-const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
-const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
-
 /** What the stack's seed door answers: a client made from the data set, with its first passwords. */
 type Seeded = { code: string; rootPassword: string; people: Record<string, string> };
 
@@ -286,7 +283,7 @@ async function walk(page: Page, language: Language, width: number) {
   const pick = (label: string, option: string) => choose(page, label, option);
   const line = (option: string, quantity: string) => addOrderLine(page, words, option, quantity);
   /** An order opened from the list of orders: below 1200 the press on its row (a link) goes to the page; from 1200 the number opens the quick view, whose foot leads on to the page (its title reads as the page's, so a step then waits for what only the page has). */
-  // On a phone the order's delivery section is a closed fold (Thông tin): a press on its title opens it before what it holds is read.
+  // On a phone a delivered order's delivery is a closed fold: a press on its title opens it before what it holds is read.
   const openDelivery = async () => {
     if (width < WIDTHS.tablet)
       await page.getByRole('button', { name: words.orders.sentTitle, exact: true }).click();
@@ -336,6 +333,9 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(page.getByRole('status')).toContainText(
       words.orders.done.confirmedAlone.replace('{{step}}', statusOf('confirmed')),
     );
+    // On a phone the give now stands at the foot where "confirm" stood, and a second tap there within half a second is
+    // taken for a double tap: the walk waits it out, as a thumb does.
+    if (width < WIDTHS.tablet) await page.waitForTimeout(500);
   };
   const listed = async (opening: Opening = { path: '/orders' }) => {
     const office = await open(page, language, opening);
@@ -358,11 +358,8 @@ async function walk(page: Page, language: Language, width: number) {
     }),
   ).toBeVisible();
   await pick(words.orders.customer, customerChoice('KH-001'));
-  // A new order on a phone is filled one stage at a time (customer, day, products, note): the two presses of "Tiếp" reach the products.
-  if (width < WIDTHS.tablet) {
-    await press(words.orders.stepNext);
-    await press(words.orders.stepNext);
-  }
+  // A new order on a phone is filled in two steps (customer and days, then what is ordered): one press reaches the products.
+  if (width < WIDTHS.tablet) await press(words.orders.stepNext);
   await line(productChoice('VT-001'), '40');
   await line(productChoice('VT-002'), '3');
   // The lines are drawn by the goods' part: a table's rows from 768, a ruled list on a phone; the line is found by its name.
@@ -533,9 +530,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', yesterdays.number)),
   ).toBeVisible();
-  // On a phone the read says the moved price in its goods (the Sản phẩm tab), before the confirm; from 768 the form does.
-  if (width < WIDTHS.tablet)
-    await page.getByRole('tab', { name: words.orders.lines, exact: true }).click();
+  // On a phone the read says the moved price in its goods, in view, before the confirm; from 768 the form does.
   await expect(moved).toBeVisible();
   await at('orders-13-moved-price');
 
@@ -609,7 +604,7 @@ async function walk(page: Page, language: Language, width: number) {
   await absent(page.getByRole('button', { name: words.lists.stock.receive, exact: true }));
   await at('orders-18-product-read');
 
-  // 19. A confirmed order: its state and its request as a link (in the Thông tin tab's fold on a phone, in the card from 768), and no
+  // 19. A confirmed order: its state and its request as a link (beside its day on a phone, in the card from 768), and no
   // cancel, no send again and no pencil.
   await open(page, language, { path: '/orders', as: WAREHOUSE });
   await openOrder(waiting.order.number);
@@ -620,7 +615,6 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.locator('[data-status="confirmed"]').getByText(statusOf('confirmed'), { exact: true }),
   ).toBeVisible();
-  await openDelivery();
   await expect(numbered(page, waiting.number)).toBeVisible();
   await absent(page.getByRole('button', { name: words.orders.cancelOrder, exact: true }));
   await absent(page.getByRole('button', { name: words.orders.sendAgain, exact: true }));

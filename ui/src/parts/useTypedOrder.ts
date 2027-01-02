@@ -1,5 +1,6 @@
 import {
   type Customer,
+  type Language,
   type CustomField,
   orderDayOf,
   type OrderDoc,
@@ -7,7 +8,14 @@ import {
 } from '@credo/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router';
+import {
+  NavigationType,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useSearchParams,
+} from 'react-router';
+import { firstEntry } from '../historyPlace';
 import { newId } from '../ids';
 import { plainNumberOf, quantityOf } from '../number';
 import type { OwnTexts } from '../ownTexts';
@@ -25,6 +33,7 @@ import {
   noteOf,
   walkInOf,
 } from './orderFormState';
+import { adopted, takesPicks } from './useLinePicks';
 import { restoredAddRow, restoredEdit, typedBoxesOf } from './keptEdit';
 import { boxesEmpty, typedOf } from './orderBoxes';
 
@@ -54,6 +63,24 @@ export function useVisit() {
     );
   }
   return visit;
+}
+
+/** Whether the address names a form whose order is saved, which is never drawn again: a way back walks on past
+ * each of its entries to where the person came from, any other way in leads to the orders' list. */
+export function useSpentForm(page: PageProps, asked: string | null): boolean {
+  const [spent] = useState(() => asked !== null && page.typed?.wasSaved(asked) === true);
+  const navigate = useNavigate();
+  const how = useNavigationType();
+  const { key } = useLocation();
+  /** The entry already left, so that it is left once. */
+  const left = useRef<string | null>(null);
+  useEffect(() => {
+    if (!spent || left.current === key) return;
+    left.current = key;
+    if (how === NavigationType.Pop && !firstEntry(key)) void navigate(-1);
+    else void navigate('/orders', { replace: true });
+  }, [spent, how, key, navigate]);
+  return spent;
 }
 
 /** What a new order's form is given where the device keeps what is typed. */
@@ -135,7 +162,7 @@ export function useTypedNew(page: PageProps, asked: string | null, fresh: string
     name,
     done: () => {
       over.current = true;
-      void page.typed?.remove(key);
+      void page.typed?.finish(key);
     },
     cancel: () => {
       over.current = true;
@@ -272,15 +299,15 @@ export function useFormStart({
           ...restored.boxes,
           // a box left empty on a correction, the order now a draft whose form has no box a line: the line keeps
           // the order's own quantity, and one the order does not hold counts as one, as the add row's empty box does
-          lines: restored.boxes.lines.map((line) =>
-            line.quantity > 0
-              ? line
-              : {
-                  ...line,
-                  quantity:
-                    linesOf(doc).find((one) => one.productId === line.productId)?.quantity ?? 1,
-                },
-          ),
+          lines: restored.boxes.lines.map((line) => {
+            if (line.quantity > 0) return line;
+            const saved = linesOf(doc).find((one) => one.productId === line.productId);
+            // a line picked by size and colour stays at none: its quantity without its cells is of no size
+            if (saved?.cells) return line;
+            // a card with nothing chosen holds none; a box left empty counts as one
+            const none = takesPicks(line.productId, products, productFields) ? 0 : 1;
+            return { ...line, quantity: saved?.quantity ?? none };
+          }),
           own: found!.boxes.own,
         }
       : found?.boxes;
@@ -288,14 +315,21 @@ export function useFormStart({
     const customerId = source?.customerId ?? '';
     const walkInOn = boxes ? boxes.walkInOn : copy ? copy.walkIn !== undefined : false;
     const held = source?.lines.filter((line) => sold(line.productId)) ?? linesOf(doc);
-    const lines = judged ? keptLines(held, productFields, doc) : held;
-    const grid =
+    const stored = judged ? keptLines(held, productFields, doc) : held;
+    const open =
       found?.grid && sold(found.grid.productId)
         ? {
             productId: found.grid.productId,
             texts: rewritten(found.grid.texts, found.language, i18n.language),
           }
         : undefined;
+    const table = {
+      products,
+      fields: productFields,
+      drawn: doc,
+      language: i18n.language as Language,
+    };
+    const { lines, grid } = judged ? adopted(stored, open, table) : { lines: stored, grid: open };
     const addRow = found && restoredAddRow(found.addRow, lines, grid);
     const typed = quantityOf(addRow?.quantityText ?? '', found?.language ?? i18n.language);
     return {
@@ -303,10 +337,11 @@ export function useFormStart({
       walkInOn: source ? walkInOn : walkInOf(doc?.record.customer),
       buyer: boxes?.buyer ?? copy?.walkIn ?? buyerOf(doc?.record.customer),
       lines,
-      note: boxes?.note ?? noteOf(doc),
-      // a form kept before these were stored holds neither: off and empty
-      noLines: (boxes ?? messageOf(doc)).noLines === true,
-      message: (boxes ?? messageOf(doc)).message ?? '',
+      note: boxes?.note ?? copy?.note?.text ?? noteOf(doc),
+      /** A copy's note nobody has typed over, from the original or as kept. */
+      carried: copy?.note ?? found?.copy?.note,
+      // a form kept before these were stored holds neither: empty
+      message: (boxes ?? copy ?? messageOf(doc)).message ?? '',
       photos: (boxes ?? messageOf(doc)).photos ?? [],
       /** The order's own day as chosen; none while nobody chose one. */
       orderedPick: boxes ? boxes.orderedOn : doc ? orderDayOf(doc.record) : null,
@@ -326,6 +361,8 @@ export function useFormStart({
           ? plainNumberOf(typed.value, i18n.language)
           : (addRow?.quantityText ?? ''),
       from: copy?.from ?? found?.copy,
+      /** Said on the copy's first visit alone: the original is not read again. */
+      photosLeft: copy?.photosLeft === true,
       /** What changed while a kept edit was away. */
       changes: restored?.changes ?? [],
       /** The lines left out. */
@@ -357,7 +394,7 @@ export function useKeepTyped(
     filledDay: string;
     own: OwnTexts;
     urgent: boolean;
-    copy: CopyStart['from'] | undefined;
+    copy: TypedForm['copy'];
     grid?: OpenGrid | undefined;
   },
 ): boolean {

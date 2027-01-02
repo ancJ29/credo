@@ -1057,6 +1057,8 @@ describe('the fake Api', () => {
         'cancelOrder',
         'reopenOrder',
         'markOrderUrgent',
+        'addOrderMemo',
+        'deleteOrderMemo',
         'recordPayment',
         'cancelPayment',
         'sendOrderOutside',
@@ -5539,6 +5541,12 @@ describe('the fake Api’s orders and delivery requests', () => {
       cancelOrder: (api) => api.cancelOrder(order.id, { version: OLD }),
       reopenOrder: (api) => api.reopenOrder(sent.id, { version: OLD }),
       markOrderUrgent: (api) => api.markOrderUrgent(order.id, { version: OLD, urgent: true }),
+      addOrderMemo: async (api) => {
+        // the company ticks memos, once: a later save meets the version moved
+        await api.saveConfig({ ...DEMO_CONFIG, orderMemos: true }, 'v1');
+        return await api.addOrderMemo(order.id, { id: newId(), text: 'x' });
+      },
+      deleteOrderMemo: (api) => api.deleteOrderMemo(order.id, newId()),
       recordPayment: (api) =>
         api.recordPayment(sent.id, { id: newId(), amount: 1, day: DEMO_TODAY, method: 'cash' }),
       cancelPayment: async (api) => {
@@ -5747,6 +5755,67 @@ describe('the fake Api’s deliveries', () => {
     else expect(customer.extra).not.toHaveProperty('lat');
   });
 
+  it('once the words of an address a photo pinned change and its point is gone, the next photo of the new words sets the new place', async () => {
+    const held = { client: 'fake.session' };
+    const api = createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => null },
+      cue: null,
+    });
+    const read = await api.getConfig();
+    const shopPlace = { address: 'Shop', lat: 10, lng: 106 };
+    await api.saveConfig({ ...read.config, shopPlace, placeFromPhoto: true }, read.version);
+    const old = { lat: 10.8, lng: 106.7 };
+    const copy = await api.customersCopy('');
+    if (!copy.changed) throw new Error('a copy held at no version is sent');
+    const { v, record } = copy.data.records.find(
+      ({ record }) => record.id === DEMO_CUSTOMERS[0].id,
+    )!;
+    const { lat: _lat, lng: _lng, mapUrl: _url, addresses: _book, ...rest } = record.extra;
+    // as the customer's page sends it: the new words, no point, the old point still listed
+    await api.saveCustomer(record.id, {
+      version: v,
+      name: record.name,
+      extra: { ...rest, address: '9 New St', photoPins: [old] },
+    });
+    const made = await firstMade(
+      api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: record.id,
+        lines: [{ productId: DEMO_PRODUCTS[1].id, quantity: 1 }],
+        extra: {},
+      }),
+    );
+    const id = deliveryId();
+    await confirmThenSend(api, made.record.id, {
+      id,
+      version: made.v,
+      driverId: DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id,
+      day: DEMO_TODAY,
+    });
+
+    held.client = tung.client;
+    const taken = Date.now();
+    const point = { lat: 10.9, lng: 106.8 };
+    const address = await api.askPhotoAddress(id, {
+      ...ask,
+      id: newId(),
+      source: 'camera',
+      takenAt: taken,
+      place: { ...point, accuracy: 8, at: taken },
+    });
+    await api.putPhoto(address.kind === 'address' ? address.url : '', photo);
+    await api.deliver(id, {
+      version: await versionAt(api, DEMO_TODAY, id),
+      photos: [address.kind === 'address' ? address.url.split('/').at(-1)! : ''],
+    });
+
+    held.client = 'fake.session';
+    const after = await api.customersCopy('');
+    if (!after.changed) throw new Error('a copy held at no version is sent');
+    const customer = after.data.records.find((one) => one.record.id === record.id)!.record;
+    expect(customer.extra).toMatchObject({ address: '9 New St', ...point, photoPins: [point] });
+  });
+
   it('an order and its delivery note keep the main address’s pin and none of the points photos gave the customer', async () => {
     const api = fake('', { client: 'fake.session' });
     const main = { lat: 10.8, lng: 106.7 };
@@ -5892,8 +5961,13 @@ describe('the fake Api’s deliveries', () => {
     });
     expect(done).toMatchObject({
       kind: 'done',
-      doc: { record: { state: 'delivered' }, order: { record: { state: 'fulfilled' } } },
+      // the driver may not see orders, so is answered none of the order the act fulfilled
+      doc: { record: { state: 'delivered' }, order: null },
     });
+    const order = await readBy(held, as('EMP-0001').client, () =>
+      orderAt(api, waiting.order.day, waiting.order.id),
+    );
+    expect(order.record.state).toBe('fulfilled');
   });
 
   /** An order read by the office, who may see orders, the device then back with whoever held it. */
@@ -6040,6 +6114,30 @@ describe('the fake Api’s deliveries', () => {
       expect(
         await api.failDelivery(waiting.id, { version: found.v, reason: 'Khách vắng' }),
       ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.id } } });
+    });
+
+    it('driver-three: where the goods are taken first, no report is taken until then, and the report keeps the photos it names', async () => {
+      const api = createFakeApi({
+        device: { authId: () => tung.client, operatorAuthId: () => null },
+        cue: null,
+        line: { ...DEFAULT_LINE, left: { ...DEFAULT_LINE.left!, first: true } },
+      });
+      const { v } = await deliveryAt(api, DEMO_TODAY, waiting.id);
+      const met = { kind: 'conflict', current: { record: { id: waiting.id, state: 'waiting' } } };
+      expect(await api.deliver(waiting.id, { version: v })).toMatchObject(met);
+      expect(
+        await api.failDelivery(waiting.id, { version: v, reason: 'Khách vắng', photos: [] }),
+      ).toMatchObject(met);
+      await api.moveDeliveryStatus(waiting.id, { version: v, status: 'left' });
+      const { v: taken } = await deliveryAt(api, DEMO_TODAY, waiting.id);
+      const report = { version: taken, reason: 'Khách vắng' };
+      // a photo named that was never asked for reports nothing
+      expect(await status(api.failDelivery(waiting.id, { ...report, photos: [newId()] }))).toBe(
+        400,
+      );
+      expect(await api.failDelivery(waiting.id, { ...report, photos: [] })).toMatchObject({
+        kind: 'done',
+      });
     });
 
     it('failed-back: a driver’s delivery that could not be made is cancelled with its reason, the goods stay out until the office receives them back, and each is as the BFF has it', async () => {
@@ -9084,16 +9182,16 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const first = ask({ amount: 1, note: 'đợt 1' });
     const part = await api.recordPayment(sent.doc.record.id, first);
     if (part.kind !== 'done') throw new Error('the payment was recorded');
-    expect(part.doc.record.payments).toHaveLength(1);
-    expect(part.doc.record.payments?.[0]).toMatchObject({ amount: 1, note: 'đợt 1' });
-    expect(part.doc.request).toBeNull();
+    expect(part.doc!.record.payments).toHaveLength(1);
+    expect(part.doc!.record.payments?.[0]).toMatchObject({ amount: 1, note: 'đợt 1' });
+    expect(part.doc!.request).toBeNull();
     // pressed again with the same id: as it stands
     const again = await api.recordPayment(sent.doc.record.id, first);
     if (again.kind !== 'done') throw new Error('the press was answered');
-    expect(again.doc.record.payments).toHaveLength(1);
+    expect(again.doc!.record.payments).toHaveLength(1);
     const rest = await api.recordPayment(sent.doc.record.id, ask({ amount: total! - 1 }));
     if (rest.kind !== 'done') throw new Error('the rest was recorded');
-    expect(rest.doc.record.payments).toHaveLength(2);
+    expect(rest.doc!.record.payments).toHaveLength(2);
 
     // past what is left, another day than the window allows, no payment at all: a 400
     expect(await status(api.recordPayment(sent.doc.record.id, ask()))).toBe(400);
@@ -9109,13 +9207,13 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     expect(await status(api.recordPayment(fresh.record.id, { amount: 0 } as never))).toBe(400);
 
     // one is cancelled by its id, once, with its reason; the sum no longer counts it
-    const [one] = rest.doc.record.payments!;
+    const [one] = rest.doc!.record.payments!;
     const cancelled = await api.cancelPayment(sent.doc.record.id, one.id, { reason: 'sai' });
     if (cancelled.kind !== 'done') throw new Error('the payment was cancelled');
-    expect(cancelled.doc.record.payments?.[0]?.cancelled).toMatchObject({ reason: 'sai' });
+    expect(cancelled.doc!.record.payments?.[0]?.cancelled).toMatchObject({ reason: 'sai' });
     const twice = await api.cancelPayment(sent.doc.record.id, one.id, { reason: 'khác' });
     if (twice.kind !== 'done') throw new Error('the press was answered');
-    expect(twice.doc.record.payments?.[0]?.cancelled?.reason).toBe('sai');
+    expect(twice.doc!.record.payments?.[0]?.cancelled?.reason).toBe('sai');
     expect(await status(api.cancelPayment(sent.doc.record.id, newId(), {}))).toBe(404);
     expect(await status(api.cancelPayment(draft.record.id, newId(), {}))).toBe(404);
     expect(await status(api.cancelPayment(sent.doc.record.id, one.id, { reason: ' ' }))).toBe(400);

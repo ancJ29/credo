@@ -3,11 +3,10 @@ import { IconPencil } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
-import { ActionMenu, type MenuAct } from '../atoms/ActionMenu';
 import { IconAction } from '../atoms/IconAction';
 import type { QuickAct } from '../atoms/QuickActs';
 
-// The record's edit: its two states' words and what a press does. `RecordActs` draws it in the PC's head, and the phone's title row (`PageHeader`'s `card`) at the end of its row.
+// The record's edit: its two states' words and what a press does. `RecordActs` draws it in the PC's head (while edited, where the read head's edit stood), and a phone's top row (`RecordTop`) its stop, its start being a press of the foot or of "⋯".
 export type EditAct = {
   editing: boolean;
   // The words of the act that starts the edit, and of the one that stops it.
@@ -42,54 +41,32 @@ function TightAct({
   );
 }
 
-// Acts that keep their place in the row unseen and out of reach: no box of their own, so each stands as it would.
-const KEPT = { display: 'contents', visibility: 'hidden' } as const;
-
 /** See its gallery entry. */
-export function RecordActs({
-  acts,
-  edit,
-  menu,
-  keepPlace,
-}: {
-  acts: QuickAct[];
-  edit?: EditAct;
-  menu?: { label: string; acts: MenuAct[] };
-  keepPlace?: boolean;
-}) {
-  const kept = (node: ReactNode) =>
-    keepPlace ? (
-      <Box aria-hidden style={KEPT}>
-        {node}
-      </Box>
-    ) : (
-      node
-    );
+export function RecordActs({ acts, edit }: { acts: QuickAct[]; edit?: EditAct }) {
   return (
     <Group gap="xs" justify="flex-end">
-      {kept(
-        acts
-          .filter(({ only }) => only !== 'phone')
-          .map(({ key, label, icon, onClick, href, tight }) =>
-            tight ? (
-              <TightAct key={key} icon={icon} label={label} onClick={onClick} href={href} />
-            ) : (
-              <ActionButton key={key} meaning="other" icon={icon} onClick={onClick} href={href}>
-                {label}
-              </ActionButton>
-            ),
+      {acts
+        .filter(({ only }) => only !== 'phone')
+        .map(({ key, label, icon, onClick, href, tight }) =>
+          tight ? (
+            <TightAct key={key} icon={icon} label={label} onClick={onClick} href={href} />
+          ) : (
+            <ActionButton key={key} meaning="other" icon={icon} onClick={onClick} href={href}>
+              {label}
+            </ActionButton>
           ),
-      )}
+        )}
       {edit && (
         <ActionButton
           meaning={edit.editing ? 'quiet' : 'main'}
+          // As tall as the read head's edit, whose place the stop takes.
+          tall={edit.editing}
           icon={edit.editing ? undefined : <IconPencil size={ICON_SIZES.button} />}
           onClick={edit.editing ? edit.onStop : edit.onEdit}
         >
           {edit.editing ? edit.stop : edit.edit}
         </ActionButton>
       )}
-      {menu && menu.acts.length > 0 && kept(<ActionMenu label={menu.label} acts={menu.acts} />)}
     </Group>
   );
 }

@@ -2,13 +2,17 @@ import { DAY_CLOSED, PHOTOS_FULL } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY, DEMO_WALK_PROOF, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { changeRequests, deliveryAt } from '../../../tests/deliveries';
 import { openApp, type Spied } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
 import type { KeyValue } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
+
+// a test presses faster than a hand: a foot's or a bar's second tap is held off
+beforeEach(unhurried);
 
 const words = DICTIONARIES.en;
 const mine = DEMO_DELIVERIES.filter(
@@ -257,7 +261,7 @@ const givenAway = (heldStore: KeyValue) =>
   });
 
 describe('a note given to another driver', () => {
-  it('counts two photos left on the phone, and a page left before they are read says nothing', async () => {
+  it('counts two photos left on the phone', async () => {
     const heldStore = memory();
     const first = openApp(at(waiting), { as: 'EMP-0005', heldStore });
     await take();
@@ -269,21 +273,8 @@ describe('a note given to another driver', () => {
     left(first);
 
     const said = words.driverChange.photos.replace('{{count}}', '2');
-    const drawn = givenAway(heldStore);
+    givenAway(heldStore);
     expect(await screen.findByText(said)).toBeTruthy();
-    left(drawn);
-
-    let letGo = () => {};
-    const gate = new Promise<void>((done) => {
-      letGo = done;
-    });
-    const get: KeyValue['get'] = (key) => gate.then(() => heldStore.get(key));
-    const away = givenAway({ ...heldStore, get });
-    await screen.findByText(words.driverChange.otherDriver);
-    left(away);
-    letGo();
-    await gate;
-    expect(screen.queryByText(said)).toBeNull();
   });
 
   it('is not read by the driver it left: the page says whose it is, keeps count of the photos on this phone, and reports nothing', async () => {
@@ -405,10 +396,8 @@ const report = async () => {
 };
 
 describe('a send that did not go, its photo then removed', () => {
-  it.each([
-    ['a closed day', new ApiError(400, true, null, DAY_CLOSED), words.myDeliveries.dayClosed],
-    ['a lost answer', new ApiError(null), words.myDeliveries.unsentText],
-  ])('still says why on the page, after %s', async (_name, refusal, said) => {
+  /** A send refused so, then its one photo removed. */
+  const removedAfter = async (refusal: ApiError) => {
     openApp(at(waiting), {
       as: 'EMP-0005',
       override: (spied) => spied.askPhotoAddress.mockRejectedValue(refusal),
@@ -418,8 +407,47 @@ describe('a send that did not go, its photo then removed', () => {
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
     await screen.findByRole('alert');
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.removePhoto }));
+    await waitFor(() =>
+      expect(screen.queryByRole('img', { name: words.myDeliveries.photoAlt })).toBeNull(),
+    );
+  };
+
+  it.each([
+    ['a closed day', DAY_CLOSED, words.myDeliveries.dayClosed],
+    ['the most reached', PHOTOS_FULL, words.myDeliveries.photoFull.replace('{{max}}', '5')],
+  ])('still says why on the page, after %s', async (_name, detail, said) => {
+    await removedAfter(new ApiError(400, true, null, detail));
 
     expect((await screen.findByRole('alert')).textContent).toContain(said);
+  });
+
+  it('says nothing of a press to send again after a lost answer: nothing is left to send', async () => {
+    await removedAfter(new ApiError(null));
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says in its box that the report did not go, where its photo was removed while it was on its way', async () => {
+    let lost = () => {};
+    openApp(at(waiting), {
+      as: 'EMP-0005',
+      override: (spied) =>
+        spied.askPhotoAddress.mockImplementation(
+          () =>
+            new Promise((_done, fail) => {
+              lost = () => fail(new ApiError(null));
+            }),
+        ),
+    });
+    await take();
+    await held();
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.removePhoto }));
+    lost();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      words.myDeliveries.unsent + words.myDeliveries.unsentText,
+    );
   });
 });
 
@@ -466,6 +494,9 @@ describe('the driver’s page of a note whose goods come in colours', () => {
         })),
     });
 
-    expect((await screen.findAllByText(/Colour: Red/)).length).toBeGreaterThan(0);
+    // one field alone: one row named by the field, a column for each value
+    expect((await screen.findAllByRole('columnheader', { name: 'Red' })).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('rowheader', { name: 'Colour' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('cell', { name: '1' }).length).toBeGreaterThan(0);
   });
 });

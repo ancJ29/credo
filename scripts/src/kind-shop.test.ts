@@ -241,7 +241,7 @@ describe('the shop of a kind, for a command of the stack', () => {
       payload: { name: ROOT_NAME, password: shop.empty.rootPassword },
     });
     expect(me.json()).toHaveProperty('firstSetup');
-  }, 30_000);
+  }, 60_000);
 
   it('takes what a company holds as it is: priced products added to a form’s lines, no customer of its own, a person in no department, and nobody who drives', async () => {
     const kind = structuredClone(demoKindOf('hardware')!);

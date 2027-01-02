@@ -3,7 +3,7 @@ import { Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Caption } from '../components/atoms/Caption';
-import { PersonName } from '../components/atoms/PersonName';
+import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { PageTabs, type PageTab } from '../components/organisms/PageTabs';
 import { type Fact, type FactGroup, RecordFacts } from '../components/organisms/RecordFacts';
@@ -13,7 +13,7 @@ import { useStatusWords } from '../flow';
 import { type PageProps, useLoad } from '../page';
 import { ReturnedLines } from './CustomerReturn';
 import { DeliveredParts, type OrderGoesTo } from './DeliveredOrder';
-import { deliveredWords, OrderCancelledBox } from './DeliveryNote';
+import { OrderCancelledBox } from './DeliveryNote';
 import { hasParts, NoRequest } from './OrderParts';
 import { carrierFacts, deliveryDayFact, returnedLines } from './OrderSays';
 import type { PaymentsShown } from './OrderPayments';
@@ -42,6 +42,8 @@ export type OrderFactsProps = {
   onMend?: ((field: 'carrier' | 'code') => void) | undefined;
   goods: ReactNode;
   history: ReactNode;
+  /** The tab of the memos, where the order has one. */
+  memos?: PageTab | undefined;
   tab: string;
   onTab: (tab: string) => void;
 };
@@ -62,6 +64,7 @@ export function OrderFacts({
   onMend,
   goods,
   history,
+  memos,
   tab,
   onTab,
 }: OrderFactsProps) {
@@ -118,10 +121,23 @@ export function OrderFacts({
                     status={note.state}
                     word={words.of('request', note)}
                     stepColour={words.colourOf('request', note)}
-                    stepIcon={words.iconOf('request', note)}
                   />
                 )}
-                {delivered && <Caption>{deliveredWords(t, note, language, viewer.user)}</Caption>}
+                {/* the time is the day's own cell: who marked it for the driver is said here */}
+                {delivered && note.markedBy && (
+                  <Caption>
+                    <NamedIn
+                      quiet
+                      sentence={t('orders.markedBy', { name: NAME_MARK })}
+                      name={note.markedBy.name}
+                      to={
+                        note.markedBy.id === null
+                          ? undefined
+                          : staffPathFor(viewer.user, note.markedBy.id)
+                      }
+                    />
+                  </Caption>
+                )}
               </Stack>
             ),
           }),
@@ -233,6 +249,7 @@ export function OrderFacts({
           },
         ]
       : []),
+    ...(memos ? [memos] : []),
     { value: 'history', label: t('history.title'), panel: history },
   ];
   return (

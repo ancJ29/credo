@@ -3,7 +3,6 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
-import userEvent from '@testing-library/user-event';
 import { PageHeader, type RecordCard } from './PageHeader';
 import { drawInFrame } from '../../../tests/frame';
 
@@ -18,20 +17,24 @@ describe('PageHeader', () => {
     expect(screen.getByRole('heading', { name: 'Staff', level: 2 })).toBeDefined();
   });
 
+  it('draws the heading it is given with a way back too: the link, the phone’s title row and a record’s card', () => {
+    const back = { href: '/staff', children: 'Back to staff' };
+    const card = { parent: 'Staff' };
+    for (const [width, props] of [
+      ['wide', { back }],
+      ['phone', { back }],
+      ['phone', { back, card }],
+    ] as const) {
+      cleanup();
+      atWidth(width);
+      draw(<PageHeader title="Bob" heading={<b>drawn apart</b>} {...props} />);
+      expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('drawn apart');
+    }
+  });
+
   it('draws a heading in place of its title’s words in the page’s heading', () => {
     draw(<PageHeader title="On the way, due today" heading={<b>drawn apart</b>} />);
     expect(screen.getByRole('heading', { level: 2 }).innerHTML).toBe('<b>drawn apart</b>');
-  });
-
-  it('an act at the title’s own line has the chip after the title where there is a status', () => {
-    const first = draw(<PageHeader title="Order" headAct={<button>More</button>} />);
-    expect(document.querySelector('[data-status]')).toBeNull();
-    first.unmount();
-
-    draw(<PageHeader title="Order" status="inactive" headAct={<button>More</button>} />);
-    const chip = document.querySelector('[data-status="inactive"]')!;
-    expect(chip.parentElement).toBe(screen.getByRole('heading', { name: 'Order' }).parentElement);
-    expect(screen.getByRole('button', { name: 'More' })).toBeTruthy();
   });
 
   it('draws what acts on the page beside it', () => {
@@ -329,17 +332,24 @@ describe('PageHeader', () => {
       );
     };
 
-    it('is the title row over the lead block: the way back named for a reader and worded by the list, the pencil at its end, no title in the row', () => {
+    it('is the title row over the lead block: the way back named for a reader and worded by the list, no act and no title in the row', () => {
       drawn();
 
       const back = screen.getByRole('link', { name: 'Back to staff' });
       expect(back.textContent).toBe('Staff');
-      const pencil = screen.getByRole('button', { name: 'Edit' });
+      expect(screen.queryByRole('button')).toBeNull();
       const row = back.closest<HTMLElement>('[data-title-row]')!;
-      expect(row.contains(pencil)).toBe(true);
       expect(row.contains(screen.getByRole('heading', { name: 'Bob Smith' }))).toBe(false);
       expect(screen.getAllByRole('heading', { name: 'Bob Smith' })).toHaveLength(1);
       expect(screen.getByTestId('pic')).toBeTruthy();
+    });
+
+    it('with no way back given there is no row: the top row is the shell’s', () => {
+      drawn({ back: undefined });
+
+      expect(document.querySelector('[data-title-row]')).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Bob Smith' })).toBeTruthy();
+      expect(screen.getByText('EMP-0002')).toBeTruthy();
     });
 
     it('draws the code in the code face after the words, and the unit’s words below; no chip for "active"', () => {
@@ -374,29 +384,9 @@ describe('PageHeader', () => {
       expect(document.querySelectorAll('[data-status="inactive"]')).toHaveLength(1);
     });
 
-    it('while editing the row ends in "Cancel", a quiet button, and a press stops', async () => {
-      const editing = edit(true);
-      drawn({ card: card({ edit: editing }) });
-
-      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-      const stop = screen.getByRole('button', { name: 'Cancel' });
-      expect(stop.getAttribute('data-meaning')).toBe('quiet');
-      await userEvent.click(stop);
-      expect(editing.onStop).toHaveBeenCalledOnce();
-    });
-
-    it('the pencil starts the edit', async () => {
-      const reading = edit(false);
-      drawn({ card: card({ edit: reading }) });
-
-      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
-      expect(reading.onEdit).toHaveBeenCalledOnce();
-    });
-
-    it('with no edit the row has no act, and with no words or unit the line is the code alone', () => {
+    it('with no words or unit the line is the code alone', () => {
       drawn({ card: card({ edit: undefined, words: '', unit: undefined }) });
 
-      expect(screen.queryByRole('button')).toBeNull();
       expect(screen.getByText('EMP-0002').parentElement?.textContent).toBe('EMP-0002');
     });
 
@@ -448,75 +438,6 @@ describe('PageHeader', () => {
       drawn({ card: card({ wordsBold: true, words: undefined, unit: undefined }) });
 
       expect(screen.getByText('EMP-0002').parentElement?.textContent).toBe('EMP-0002');
-    });
-
-    it('where the page has other acts the row ends in one “⋯” menu: the edit first, then those acts', async () => {
-      const reading = edit(false);
-      const other = vi.fn();
-      drawn({
-        card: card({
-          edit: reading,
-          more: { label: 'More', acts: [{ label: 'Cancel order', onClick: other }] },
-        }),
-      });
-
-      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-      await userEvent.click(screen.getByRole('button', { name: 'More' }));
-      const sheet = within(await screen.findByRole('dialog'));
-      const rows = sheet
-        .getAllByRole('button')
-        .map((one) => one.textContent)
-        .filter((words) => ['Edit', 'Cancel order'].includes(words ?? ''));
-      expect(rows).toEqual(['Edit', 'Cancel order']);
-      await userEvent.click(sheet.getByRole('button', { name: 'Edit' }));
-      expect(reading.onEdit).toHaveBeenCalledOnce();
-    });
-
-    it('the menu holds the other acts alone where there is no edit, and the cancel replaces it while editing', async () => {
-      drawn({
-        card: card({
-          edit: undefined,
-          more: { label: 'More', acts: [{ label: 'Cancel order', onClick: vi.fn() }] },
-        }),
-      });
-      await userEvent.click(screen.getByRole('button', { name: 'More' }));
-      const sheet = within(await screen.findByRole('dialog'));
-      expect(sheet.getByRole('button', { name: 'Cancel order' })).toBeTruthy();
-      expect(sheet.queryByRole('button', { name: 'Edit' })).toBeNull();
-      cleanup();
-
-      drawn({
-        card: card({
-          edit: edit(true),
-          more: { label: 'More', acts: [{ label: 'Cancel order', onClick: vi.fn() }] },
-        }),
-      });
-      expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
-      expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
-    });
-
-    it('docked, the way back is the dock’s: no row, and the edit stands at the end of the title’s own line with the chip', () => {
-      drawn({ docked: true, status: 'inactive' });
-
-      expect(screen.queryByRole('link', { name: 'Back to staff' })).toBeNull();
-      const title = screen.getByRole('heading', { name: 'Bob Smith' });
-      const pencil = screen.getByRole('button', { name: 'Edit' });
-      expect(title.closest('div')!.parentElement!.contains(pencil)).toBe(true);
-      expect(document.querySelector('[data-status="inactive"]')).not.toBeNull();
-    });
-
-    it('docked with no chip (an active record) draws the title and the act alone', () => {
-      drawn({ docked: true, lead: undefined });
-
-      expect(screen.getByRole('heading', { name: 'Bob Smith' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
-      expect(document.querySelector('[data-status]')).toBeNull();
-    });
-
-    it('a status’s icon is drawn in its chip, docked or not', () => {
-      drawn({ docked: true, status: 'inactive', statusIcon: 'package' });
-
-      expect(document.querySelector('[data-status="inactive"] svg')).not.toBeNull();
     });
 
     it('is not drawn from 768: the way back is a link above the title, as without a card', () => {

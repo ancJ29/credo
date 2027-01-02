@@ -1,4 +1,5 @@
-import { FileInput, Paper, Select, Stack, Text, Textarea, TextInput, Box } from '@mantine/core';
+import { EditFoot } from '../parts/EditFoot';
+import { FileInput, Paper, Stack, Text, TextInput, Box } from '@mantine/core';
 import { PasswordBox } from '../components/atoms/PasswordBox';
 import {
   IconBuildingStore,
@@ -6,15 +7,13 @@ import {
   IconFingerprint,
   IconKey,
   IconLockOpen,
-  IconLogin,
-  IconNote,
+  IconLogout,
   IconPackage,
-  IconPhone,
+  IconUserCircle,
   IconPlus,
   IconQrcode,
   IconSend,
   IconTrash,
-  IconUser,
 } from '@tabler/icons-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -77,7 +76,6 @@ import { BrandPreview } from '../parts/BrandPreview';
 import { IconPreview } from '../parts/IconPreview';
 import { IdentityFields } from '../parts/IdentityFields';
 import { PictureField } from '../parts/PictureField';
-import { FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
 import { OrderSample } from './OrderPhoneSample';
@@ -127,6 +125,11 @@ import { DangerZone } from '../components/organisms/DangerZone';
 import { InPlace } from './InPlace';
 import { OwnerMessageSheet } from '../parts/OwnerMessageSheet';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
+import { LanguageRow } from '../components/molecules/LanguageRow';
+import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
+import { LANGUAGE_NAMES } from '../i18n';
+import { AddPersonDialog } from '../parts/AddPersonDialog';
+import { textSizeChoices } from '../textSize';
 import { spokenName } from '../staffNames';
 import { ICON_SIZES, TONES } from './tokens';
 
@@ -148,7 +151,7 @@ function OfficeRequestSample() {
     <Stack p="md">
       <PageShell
         title={t('orders.requestTitle', { number: request.number })}
-        back={{ href: '#', children: t('reconcile.back') }}
+        back={{ href: '/deliveries', children: t('reconcile.back') }}
         card={{ parent: t('nav.short.deliveries') }}
         head={<></>}
         status="ready"
@@ -585,6 +588,7 @@ function RecordListSample({
   const [editing, setEditing] = useState(start);
   const sample = KIND_SAMPLES[kind];
   const head = sample.record;
+  const phone = usePhone();
   const edit: EditAct = {
     editing,
     edit: t('person.edit'),
@@ -615,8 +619,9 @@ function RecordListSample({
         title={head.name}
         subtitle={sample.subtitle}
         actions={reader ? undefined : <RecordActs acts={[]} edit={edit} />}
-        back={{ href: '#', children: t(`lists.${kind}.back`) }}
+        back={{ href: `/${kind}`, children: t(`lists.${kind}.back`) }}
         card={card}
+        foot={phone && card.edit && <EditFoot edit={card.edit} />}
         status="ready"
       >
         <RecordSections editing={editing} nothing={t('person.nothingYet')}>
@@ -677,54 +682,39 @@ const RecordListStates = [
   },
 ];
 
-/** The form page as the staff member's add draws it: the way back above the title, fields in titled blocks two a row, one main at the foot; `refused` adds a whole-form message above the blocks and the code's refusal on its field. */
-function NewRecord({ refused }: { refused: boolean }) {
-  const { t } = useTranslation();
+/** Adding a person as the staff list does it: the app's own window, open over the picture's room. Its setup is read at once, and an add answers with a made-up sign-in, so the window shows what was made. */
+function AddSample() {
   const words = SAMPLES[useLanguage()];
+  const [queries] = useState(() => makeQueryClient());
+  const page = useMemo(
+    () =>
+      ({
+        api: {
+          getStaffSetup: () => Promise.resolve({ setup: { departments: [], positions: [] } }),
+          addEmployee: () =>
+            Promise.resolve({
+              kind: 'added',
+              reply: {
+                employee: {
+                  employee: { id: 'sample', code: words.codeValue, name: words.person },
+                  signIn: { name: words.codeValue },
+                },
+                password: words.secretValue,
+              },
+            }),
+        },
+        user: { id: 'sample', name: 'sample', root: true, permissions: {} },
+        onSignedOut: NOTHING,
+        onForbidden: NOTHING,
+      }) as unknown as PageProps,
+    [words],
+  );
   return (
-    <Stack p="md">
-      <PageShell
-        title={t('addPerson.title')}
-        status="ready"
-        back={{ href: '/staff', children: t('staff.back') }}
-      >
-        <Stack gap="lg">
-          {refused && <FormMessage kind="error">{t('addPerson.failed')}</FormMessage>}
-          <SectionCard icon={<IconUser size={ICON_SIZES.inline} />} title={t('addPerson.basic')}>
-            <FieldPair>
-              <TextInput label={t('addPerson.name')} required defaultValue={words.person} />
-              <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
-              <TextInput
-                label={t('addPerson.code')}
-                error={refused && t('addPerson.codeInvalid')}
-                defaultValue={refused ? '!' : ''}
-              />
-              <Select
-                label={t('addPerson.department')}
-                searchable
-                data={[t('staff.noDepartment'), words.departmentValue]}
-                defaultValue={t('staff.noDepartment')}
-              />
-            </FieldPair>
-          </SectionCard>
-          <SectionCard
-            icon={<IconPhone size={ICON_SIZES.inline} />}
-            title={t('addPerson.contacts')}
-          >
-            <FieldPair>
-              <TextInput label={t('addPerson.phone')} type="tel" defaultValue={words.phone} />
-              <TextInput label={t('addPerson.personalPhone')} type="tel" />
-            </FieldPair>
-          </SectionCard>
-          <SectionCard icon={<IconNote size={ICON_SIZES.inline} />} title={t('addPerson.noteCard')}>
-            <Textarea label={t('addPerson.note')} />
-          </SectionCard>
-          <ActionButton meaning="main" submit>
-            {t('addPerson.submit')}
-          </ActionButton>
-        </Stack>
-      </PageShell>
-    </Stack>
+    <InPlace>
+      <QueryClientProvider client={queries}>
+        <AddPersonDialog page={page} onClose={NOTHING} start={words.person} />
+      </QueryClientProvider>
+    </InPlace>
   );
 }
 
@@ -750,44 +740,10 @@ function OneBlock() {
   );
 }
 
-/** What the add made: the message, the credentials read-only in their block, the main to open it. */
-function Made() {
-  const { t } = useTranslation();
-  const words = SAMPLES[useLanguage()];
-  return (
-    <Stack p="md">
-      <PageShell title={t('addPerson.madeTitle')} status="ready">
-        <Stack gap="lg">
-          <FormMessage kind="success">{t('addPerson.madeIntro')}</FormMessage>
-          <SectionCard
-            icon={<IconLogin size={ICON_SIZES.inline} />}
-            title={t('addPerson.madeCard')}
-          >
-            <FieldPair>
-              <TextInput label={t('addPerson.signInName')} value={words.codeValue} readOnly />
-              <TextInput label={t('addPerson.firstPassword')} value={words.secretValue} readOnly />
-            </FieldPair>
-          </SectionCard>
-          <Stack gap="xs" align="flex-start">
-            <ActionButton meaning="main" to="/staff/s1">
-              {t('addPerson.open')}
-            </ActionButton>
-            <ActionButton meaning="other" to="/staff/new">
-              {t('addPerson.another')}
-            </ActionButton>
-          </Stack>
-        </Stack>
-      </PageShell>
-    </Stack>
-  );
-}
-
-/** The form page's four states: a new record, refused, one block, and made. */
+/** The form page's two states: a person being added, and one block. */
 export const FormPageStates = [
-  { name: 'A new record', node: <NewRecord refused={false} /> },
-  { name: 'Refused', node: <NewRecord refused /> },
+  { name: 'Adding a person', node: <AddSample /> },
   { name: 'One block', node: <OneBlock /> },
-  { name: 'Made', node: <Made /> },
 ];
 
 const IMPORT_ROWS = [
@@ -891,28 +847,53 @@ export const ImportPageStates = [
   { name: 'Done', node: <ImportDone /> },
 ];
 
-/** The phone's More as the company's menu draws it: the pages its bar leaves out in one group of plain rows when there are any, then the person's own link and sign-out last in another, each a row. */
+/** The phone's More as `MorePage` draws it: "My profile" and then the pages its bar leaves out in one group of plain rows, the language and the text size in another, sign-out last. */
 function MenuPage({ others }: { others: boolean }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   return (
     <Stack p="md" gap="md">
       <PageHeader title={t('nav.more')} level="list" />
-      {others && (
-        <MenuGroup>
-          <MenuRow icon={IconBuildingStore} to="/customers">
-            {t('nav.customers')}
+      <Stack gap="md">
+        <MenuGroup framed={false}>
+          <MenuRow icon={IconUserCircle} to="/me">
+            {t('user.profile')}
           </MenuRow>
-          <MenuRow icon={IconPackage} to="/products">
-            {t('nav.products')}
+          {others && (
+            <>
+              <MenuRow icon={IconBuildingStore} to="/customers">
+                {t('nav.customers')}
+              </MenuRow>
+              <MenuRow icon={IconPackage} to="/products">
+                {t('nav.products')}
+              </MenuRow>
+            </>
+          )}
+        </MenuGroup>
+        <MenuGroup framed={false}>
+          <LanguageRow
+            label={t('user.language')}
+            current={language}
+            name={LANGUAGE_NAMES[language]}
+            onOpen={NOTHING}
+          />
+          <TextSizeChoice
+            label={t('user.textSize')}
+            value="normal"
+            data={textSizeChoices({
+              normal: t('user.textSizes.normal'),
+              large: t('user.textSizes.large'),
+              larger: t('user.textSizes.larger'),
+            })}
+            onChange={NOTHING}
+          />
+        </MenuGroup>
+        <MenuGroup framed={false}>
+          <MenuRow icon={IconLogout} onClick={NOTHING}>
+            {t('user.signOut')}
           </MenuRow>
         </MenuGroup>
-      )}
-      <MenuGroup>
-        <MenuRow to="/me">{t('user.profile')}</MenuRow>
-      </MenuGroup>
-      <MenuGroup>
-        <MenuRow>{t('user.signOut')}</MenuRow>
-      </MenuGroup>
+      </Stack>
     </Stack>
   );
 }
@@ -1458,8 +1439,9 @@ function RecordPage({ state }: { state: RecordState }) {
       <PageShell
         title={words.person}
         actions={<RecordActs acts={quick} edit={edit} />}
-        back={{ href: '#', children: t('staff.back') }}
+        back={{ href: '/staff', children: t('staff.back') }}
         card={card}
+        foot={phone && edit && <EditFoot edit={edit} />}
         recordStatus={locked ? 'inactive' : undefined}
         subtitle={line}
         lead={
@@ -1530,7 +1512,7 @@ function DraftEditingSample() {
       <PageShell
         title={t('orders.orderTitle', { number: 'DH-261216-001' })}
         recordStatus="draft"
-        back={{ href: '#', children: t('orders.back') }}
+        back={{ href: '/orders', children: t('orders.back') }}
         card={{
           words: words.people[0].name,
           parent: t('nav.orders'),
@@ -1639,6 +1621,7 @@ function draftStates() {
 function orderStates() {
   return [
     { name: 'An order on a phone', node: <OrderSample />, phone: true as const },
+    { name: 'An order with memos on a phone', node: <OrderSample memos />, phone: true as const },
     { name: 'Confirming on a phone', node: <OrderSample confirming />, phone: true as const },
   ];
 }

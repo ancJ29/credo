@@ -30,12 +30,21 @@ export type TypedForm = {
   language: string;
   /** The last change. */
   at: number;
-  /** The order this one is a copy of. */
-  copy?: { id: string; number: string };
+  /** The order this one is a copy of, and its note while nobody has typed over it. */
+  copy?: { id: string; number: string; note?: CarriedNote };
   /** A new order's id once pressed: a press again is the same order. */
   orderId?: string;
   /** An edit of a saved order: the version and the boxes it was drawn from. */
   from?: { v: string; boxes: TypedBoxes };
+};
+
+/** A copied order's note and whom it was written for: it leaves the box while another buyer is chosen. */
+export type CarriedNote = {
+  text: string;
+  /** '' for a walk-in buyer, who is told by `name` or `phone`. */
+  customerId: string;
+  name?: string;
+  phone?: string;
 };
 
 /** A grid left open: the product and each box's text, by the box's combination. */
@@ -47,17 +56,18 @@ export type TypedDraft = Omit<TypedForm, 'at'>;
 /** A new order by its form's own id, or an edit by the order's. */
 export type TypedKey = { form: 'new' | 'order'; id: string };
 
-/** What one store holds beside its keys: the write waiting for each key (the latest alone), and the new orders just
- * discarded, in memory alone, for "Nhập lại". */
+/** What one store holds beside its keys: the write waiting for each key (the latest alone), and in memory alone the new
+ * orders just discarded, for "Nhập lại", and those saved, so that their forms are never opened again. */
 type Beside = {
   waiting: Map<string, string | null>;
   discarded: Map<string, TypedForm>;
+  saved: Set<string>;
 };
 const besides = new WeakMap<KeyValue, Beside>();
 function besideOf(kv: KeyValue) {
   let beside = besides.get(kv);
   if (!beside) {
-    beside = { waiting: new Map(), discarded: new Map() };
+    beside = { waiting: new Map(), discarded: new Map(), saved: new Set() };
     besides.set(kv, beside);
   }
   return beside;
@@ -71,6 +81,12 @@ const isGrid = (one: unknown) =>
     isObject(one['texts']) &&
     Object.values(one['texts']).every((text) => typeof text === 'string'));
 
+const isCopy = (one: unknown) => {
+  if (!areStrings(one, ['id', 'number'])) return false;
+  const { note } = one as Record<string, unknown>;
+  return note === undefined || areStrings(note, ['text', 'customerId']);
+};
+
 /** Whether a value read back is a typed form of this shape, not older than `TYPED_MS`. */
 const isTyped = (one: unknown, now: number): one is TypedForm => {
   if (!isObject(one) || typeof one['at'] !== 'number' || one['at'] <= now - TYPED_MS) return false;
@@ -81,7 +97,7 @@ const isTyped = (one: unknown, now: number): one is TypedForm => {
     areStrings(addRow, ['productId', 'productText', 'quantityText']) &&
     typeof urgent === 'boolean' &&
     typeof language === 'string' &&
-    (copy === undefined || areStrings(copy, ['id', 'number'])) &&
+    (copy === undefined || isCopy(copy)) &&
     (orderId === undefined || typeof orderId === 'string') &&
     (from === undefined || (areStrings(from, ['v']) && isBoxes((from as { boxes: unknown }).boxes)))
   );
@@ -100,7 +116,8 @@ async function typedAt(kv: KeyValue, key: string, now: number) {
 }
 
 /** What one person typed on orders and has not saved, kept on the device. Every read takes the scope, never a bare
- * id. `alive` says whether anybody is still signed in: nothing is written once nobody is. */
+ * id. `alive` says whether the session held is still the one the store was made for: nothing is written once it is
+ * not, whether nobody or another person is signed in, from this tab or from another. */
 export function typedOrders(
   kv: KeyValue,
   scope: HeldScope,
@@ -109,9 +126,9 @@ export function typedOrders(
   const prefix = scopeKey(PREFIX, scope);
   const beside = besideOf(kv);
   const visit = visitOf(kv, prefix);
-  const photos = orderPhotos(kv, scope, now);
+  const photos = orderPhotos(kv, scope, now, alive);
   const keyOf = ({ form, id }: TypedKey) => `${prefix}${form}|${id}`;
-  /** Whether this store's person has not signed out since it was made. */
+  /** Whether this store's person has not signed out since it was made, and their session is still the one held. */
   const open = () => visit.open() && alive();
   /** A change to one key: one that comes while a write is under way waits, the latest alone. */
   const put = (key: string, text: string | null) => {
@@ -138,6 +155,12 @@ export function typedOrders(
       return put(keyOf(key), JSON.stringify(stamped(draft)));
     },
     remove: (key: TypedKey) => put(keyOf(key), null),
+    /** A new order's form once its order is saved: off the device, and remembered while the app is open. */
+    finish: (key: TypedKey) => {
+      beside.saved.add(keyOf(key));
+      return put(keyOf(key), null);
+    },
+    wasSaved: (id: string) => beside.saved.has(keyOf({ form: 'new', id })),
     /** Every one of a kind, the last changed first. */
     list: (form: TypedKey['form']) =>
       queued(kv, async () => {

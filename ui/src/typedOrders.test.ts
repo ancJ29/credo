@@ -193,6 +193,19 @@ describe('a kept form read back', () => {
     expect(read?.boxes.buyer.pin).toEqual(pin);
     expect(read?.copy).toEqual({ id: 'O1', number: 'DH-1' });
 
+    const note = { text: 'n', customerId: 'C1' };
+    const noted = { ...kept, copy: { id: 'O1', number: 'DH-1', note } };
+    await typedOrders(kv, lan, at(NOW)).write(key, noted);
+    expect((await typedOrders(kv, lan, at(NOW)).read(key))?.copy?.note).toEqual(note);
+    await typedOrders(kv, lan, at(NOW)).write(key, {
+      ...noted,
+      copy: { ...noted.copy, note: { text: 1 } as never },
+    });
+    expect(await typedOrders(kv, lan, at(NOW)).read(key)).toBeUndefined();
+    await typedOrders(kv, lan, at(NOW)).write(key, { ...kept, copy: { id: 'O1' } as never });
+    expect(await typedOrders(kv, lan, at(NOW)).read(key)).toBeUndefined();
+    await typedOrders(kv, lan, at(NOW)).write(key, kept);
+
     const [at0, stored] = [...kv.held][0];
     kv.held.set(at0, stored.replace('"lat":10.7', '"lat":"10.7"'));
     expect(await typedOrders(kv, lan, at(NOW)).read(key)).toBeUndefined();

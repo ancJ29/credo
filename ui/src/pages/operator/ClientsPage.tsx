@@ -14,6 +14,7 @@ import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/ico
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { ApiError } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -73,7 +74,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   const [said, setSaid] = useState<
     | { kind: 'copied'; name: string }
     | { kind: 'taken' | 'unavailable' | 'signUpCopied' }
-    | { kind: 'failed'; name: string }
+    | { kind: 'failed' | 'unsure' | 'gone'; name: string }
     | { kind: 'clipboard'; address: string }
     | null
   >(null);
@@ -82,10 +83,27 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
     if (sending.current) return;
     sending.current = true;
     setSaid(null);
-    const result = await approving.run(() => api.approveSignUp(one.code));
+    let kind: 'failed' | 'unsure' | 'gone' = 'failed';
+    const result = await approving.run(async () => {
+      try {
+        return await api.approveSignUp(one.code);
+      } catch (error) {
+        const status = error instanceof ApiError ? error.status : null;
+        // No answer, or the server's own failure: the company may have been made. A 404: the request is not waiting.
+        if (status === null || status >= 500) kind = 'unsure';
+        else if (status === 404) kind = 'gone';
+        throw error;
+      }
+    });
     sending.current = false;
     setAsking(null);
-    if (result === null) return setSaid({ kind: 'failed', name: one.name });
+    if (result === null) {
+      if (kind !== 'failed') {
+        signUps.reload();
+        loaded.reload();
+      }
+      return setSaid({ kind, name: one.name });
+    }
     if (result.kind === 'taken') return setSaid({ kind: 'taken' });
     signUps.put(latest.current.filter((other) => other.code !== one.code));
     setMade({ company: one, password: result.password });
@@ -143,7 +161,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       key: one.code,
       title: one.name,
       subtitle: one.code,
-      line: [one.code, one.contactName, whole].join(' · '),
+      line: [one.code, one.contactName, whole, asked].join(' · '),
       cells: [[one.contactName, phoneShown(one.contactPhone)], asked],
       call: `tel:${normalisePhone(one.contactPhone)}`,
       quick: [
@@ -220,7 +238,11 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       {onPhone ? (
         <ListTitleRow
           title={t('nav.clients')}
-          add={{ label: t('operator.add'), to: '/operator/clients/new' }}
+          add={{
+            label: t('operator.add'),
+            short: t('common.addShort'),
+            to: '/operator/clients/new',
+          }}
         />
       ) : (
         <PageHeader
@@ -246,6 +268,12 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       {said?.kind === 'taken' && <FormMessage kind="error">{t('operator.taken')}</FormMessage>}
       {said?.kind === 'failed' && (
         <FormMessage kind="error">{t('operator.approveFailed', { name: said.name })}</FormMessage>
+      )}
+      {said?.kind === 'unsure' && (
+        <FormMessage kind="error">{t('operator.approveUnsure', { name: said.name })}</FormMessage>
+      )}
+      {said?.kind === 'gone' && (
+        <FormMessage kind="error">{t('operator.approveGone', { name: said.name })}</FormMessage>
       )}
       {said?.kind === 'clipboard' && (
         <FormMessage

@@ -11,8 +11,9 @@ import {
 } from '@tabler/icons-react';
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ICON_SIZES, PHONE_QUERY, PRESS, ROLES, TYPE } from '../../design-system/tokens';
+import { PHONE_QUERY, PRESS, ROLES, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
+import { useIconSizes } from '../../iconSizes';
 
 // The kinds of act, one icon each.
 export type ActKind = 'order' | 'delivery' | 'customer' | 'product' | 'person' | 'key' | 'setting';
@@ -44,6 +45,7 @@ export type ActLine = {
 /** See its gallery entry. */
 export function ActList({ acts }: { acts: ActLine[] }) {
   const phone = useMatches(null, PHONE_QUERY);
+  const icons = useIconSizes();
   const grouped = acts.some((act) => act.day !== undefined);
   const level = phone ? 3 : 4;
   return (
@@ -62,20 +64,6 @@ export function ActList({ acts }: { acts: ActLine[] }) {
             {act.at}
           </Text>
         );
-        // A phone's second line: who (or what) and when, wrapping only where a name is long.
-        const whoWhen = act.object ? (
-          <Group gap="xs" align="center">
-            <Group gap="xs" wrap="nowrap">
-              {act.object}
-              <Text {...TYPE.caption} aria-hidden>
-                ·
-              </Text>
-            </Group>
-            {when}
-          </Group>
-        ) : (
-          when
-        );
         const row = (
           <Group gap="sm" wrap="nowrap" align="flex-start" w="100%">
             <Box
@@ -92,28 +80,24 @@ export function ActList({ acts }: { acts: ActLine[] }) {
               }}
               aria-hidden
             >
-              <Icon size={ICON_SIZES.field} />
+              <Icon size={icons.field} />
             </Box>
             <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
-              {phone ? (
-                <>
+              {/* The time ends the title's line at every width; who (or what) stands beside the title from the
+                  tablet and on a line of its own on a phone. */}
+              <Group justify="space-between" wrap="nowrap" align="flex-start" w="100%">
+                <Group gap="xs" align="center" style={{ minWidth: 0 }}>
                   {title}
-                  {whoWhen}
-                </>
-              ) : (
-                <Group justify="space-between" wrap="nowrap" align="flex-start" w="100%">
-                  <Group gap="xs" align="center" style={{ minWidth: 0 }}>
-                    {title}
-                    {act.object}
-                  </Group>
-                  {when}
+                  {!phone && act.object}
                 </Group>
-              )}
+                {when}
+              </Group>
+              {phone && act.object}
               {act.changed !== undefined && act.changed !== '' && <Text>{act.changed}</Text>}
             </Stack>
             {target !== undefined && (
               <Box c="dimmed" style={{ flex: 'none', alignSelf: 'center' }} aria-hidden>
-                <IconChevronRight size={ICON_SIZES.field} />
+                <IconChevronRight size={icons.field} />
               </Box>
             )}
           </Group>

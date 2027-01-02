@@ -29,20 +29,22 @@ const record = (href: string) => (
 );
 const bars = () => screen.queryAllByRole('navigation', { name: words.nav.menu }).length;
 
+const ORDER = '/orders/1';
+
 describe('a record’s page in the frame', () => {
-  it('leaves the app bar and the bottom bar out on a phone while it is drawn, and has both back as it goes', () => {
+  it('leaves the bottom bar out on a phone while it is drawn, and has it back as it goes, with no app bar at its address', () => {
     atWidth('phone');
-    const { rerender } = draw(frame(<p>a list</p>));
-    expect(document.querySelector('header')).not.toBeNull();
+    const { rerender } = draw(frame(<p>not there</p>), 'en', ORDER);
+    expect(document.querySelector('header')).toBeNull();
     expect(bars()).toBe(2);
 
     rerender(frame(record('/orders')));
     expect(document.querySelector('header')).toBeNull();
     expect(bars()).toBe(1);
-    expect(screen.getByTestId('record-dock')).toBeTruthy();
+    expect(screen.getByTestId('record-top')).toBeTruthy();
 
-    rerender(frame(<p>a list</p>));
-    expect(document.querySelector('header')).not.toBeNull();
+    rerender(frame(<p>not there</p>));
+    expect(document.querySelector('header')).toBeNull();
     expect(bars()).toBe(2);
   });
 
@@ -54,15 +56,15 @@ describe('a record’s page in the frame', () => {
     expect(bars()).toBe(2);
   });
 
-  it('keeps both bars and draws no dock from a tablet’s width', () => {
+  it('keeps both bars and draws no top row from a tablet’s width', () => {
     draw(frame(record('/orders')));
 
     expect(document.querySelector('header')).not.toBeNull();
     expect(bars()).toBe(2);
-    expect(screen.queryByTestId('record-dock')).toBeNull();
+    expect(screen.queryByTestId('record-top')).toBeNull();
   });
 
-  it('leaves both bars out on a phone from the first frame of a record route, while its page loads', () => {
+  it('leaves both bars out on a phone from the first frame of a record route, and keeps the bottom bar as the way out of one that failed', () => {
     atWidth('phone');
     const loader = (status: 'loading' | 'failed' | 'ready', inRecord: boolean) =>
       frame(
@@ -72,16 +74,16 @@ describe('a record’s page in the frame', () => {
           </Loaded>
         </RecordRouteContext.Provider>,
       );
-    const { rerender } = draw(loader('loading', true));
+    const { rerender } = draw(loader('loading', true), 'en', ORDER);
     expect(document.querySelector('header')).toBeNull();
     expect(bars()).toBe(1);
 
     rerender(loader('failed', true));
-    expect(document.querySelector('header')).not.toBeNull();
+    expect(document.querySelector('header')).toBeNull();
     expect(bars()).toBe(2);
 
     rerender(loader('loading', false));
-    expect(document.querySelector('header')).not.toBeNull();
+    expect(document.querySelector('header')).toBeNull();
     expect(bars()).toBe(2);
   });
 });

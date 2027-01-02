@@ -2,13 +2,14 @@ import { addDays, customerIdOf, ORDER_LIST_DAYS, toCollectOf } from '@credo/shar
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { changeRequests, daysRead, deliveryAt, holdRequests } from '../../../tests/deliveries';
 import { bareRequest } from '../../../tests/noPrices';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { changeOrders, orderAt as heldOrder } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
+import { unhurried } from '../../../tests/taps';
 import { dayOf, minuteOf } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
@@ -41,6 +42,9 @@ beforeEach(() => {
 afterEach(() => {
   driver.permissions = first;
 });
+
+beforeEach(unhurried);
+afterEach(() => vi.restoreAllMocks());
 
 describe('for you to deliver, first in the orders', () => {
   it('stands over the list for his own waiting deliveries of today: the customer, then the number and the money to collect; a press opens the delivery', async () => {
@@ -243,19 +247,21 @@ describe('the order reads delivered', () => {
       const drawn = openApp(orderAt(delivered), { language: 'vi' });
 
       const at = delivered.deliveredAt!;
-      const said = words.orders.deliveredBy
-        .replace('{{name}}', delivered.driver.name)
-        .replace('{{time}}', minuteOf(at, 'vi'))
-        .replace('{{day}}', dayOf(at, 'vi'));
+      const said = words.orders.deliveredBy.replace('{{name}}', delivered.driver.name);
+      const time = `${minuteOf(at, 'vi')} · ${dayOf(at, 'vi')}`;
       if (width === 'phone') {
         await openFold(words.orders.sentTitle);
         expect(await screen.findByText(sentence(said))).toBeTruthy();
+        // the time is said once, by the delivery day above the fold
+        expect(screen.getByText(time)).toBeTruthy();
+        expect(screen.queryByText(new RegExp(`đã giao lúc`))).toBeNull();
       } else {
-        // from 768 the driver is a fact of the head, the time its line, and the photo its own tab
+        // from 768 the driver is a fact of the head, the delivery day holds the time, and the photo its own tab
+        expect(await screen.findByText(time)).toBeTruthy();
         const line = words.orders.deliveredAt
           .replace('{{time}}', minuteOf(at, 'vi'))
           .replace('{{day}}', dayOf(at, 'vi'));
-        expect(await screen.findByText(line)).toBeTruthy();
+        expect(screen.queryByText(line)).toBeNull();
         expect(screen.getByRole('link', { name: delivered.driver.name })).toBeTruthy();
         await user.click(await screen.findByRole('tab', { name: words.orders.proofTitle }));
       }
@@ -325,7 +331,7 @@ describe('the order reads delivered', () => {
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
     // the driver's name stays in the sent line, bold; the delivered line is not drawn
     expect(
-      screen.queryByText(sentence(new RegExp(`^${delivered.driver.name} đã giao lúc`))),
+      screen.queryByText(sentence(new RegExp(`^${delivered.driver.name} đã giao$`))),
     ).toBeNull();
     expect(drawn.api.deliveriesCopy).not.toHaveBeenCalled();
   });
@@ -414,7 +420,7 @@ describe('the story on the phone', () => {
       ).toBeNull();
       await user.click(await screen.findByRole('link', { name: new RegExp(waiting.order.number) }));
       expect(
-        await screen.findByText(sentence(new RegExp(`^${waiting.driver.name} đã giao lúc`))),
+        await screen.findByText(sentence(new RegExp(`^${waiting.driver.name} đã giao$`))),
       ).toBeTruthy();
       await openFold(words.orders.sentTitle);
       expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();

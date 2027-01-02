@@ -13,7 +13,7 @@ const edit = (editing: boolean): EditAct => ({
 });
 
 describe('RecordActs', () => {
-  it('draws the acts in order, then the edit, then the menu', () => {
+  it('draws the acts in order, then the edit', () => {
     draw(
       <RecordActs
         acts={[
@@ -21,14 +21,13 @@ describe('RecordActs', () => {
           { key: 'call', label: 'Call', icon: <svg />, href: 'tel:0901', only: 'phone' },
         ]}
         edit={edit(false)}
-        menu={{ label: 'More', acts: [{ label: 'Code', onClick: vi.fn() }] }}
       />,
     );
 
     const names = screen
       .getAllByRole('button')
       .map((one) => one.getAttribute('aria-label') ?? one.textContent);
-    expect(names).toEqual(['Unlock', 'Edit', 'More']);
+    expect(names).toEqual(['Unlock', 'Edit']);
     expect(screen.queryByRole('link', { name: 'Call' })).toBeNull();
   });
 
@@ -75,8 +74,8 @@ describe('RecordActs', () => {
     expect(writing.onStop).toHaveBeenCalledOnce();
   });
 
-  it('draws no menu where it holds no act, and nothing where it has nothing', () => {
-    draw(<RecordActs acts={[]} menu={{ label: 'More', acts: [] }} />);
+  it('draws nothing where it has nothing', () => {
+    draw(<RecordActs acts={[]} />);
 
     expect(screen.queryByRole('button')).toBeNull();
   });
@@ -90,26 +89,5 @@ describe('RecordActs', () => {
     const links = screen.getAllByRole('link', { name: 'Call' });
     expect(links).toHaveLength(2);
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['tel:0901', 'tel:0901']);
-  });
-});
-
-describe('RecordActs keeping its place', () => {
-  it('while edited the acts and the menu stand unseen and out of reach, and "stop" alone is pressed', () => {
-    const { container } = draw(
-      <RecordActs
-        acts={[{ key: 'qr', label: 'QR code', icon: <svg />, onClick: vi.fn() }]}
-        edit={edit(true)}
-        menu={{ label: 'More', acts: [{ label: 'Code', onClick: vi.fn() }] }}
-        keepPlace
-      />,
-    );
-
-    expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual(['Cancel']);
-    const kept = [...container.querySelectorAll<HTMLElement>('[aria-hidden="true"]')].filter(
-      (one) => one.style.visibility === 'hidden',
-    );
-    expect(kept).toHaveLength(2);
-    expect(kept[0].textContent).toBe('QR code');
-    expect(kept[0].style.display).toBe('contents');
   });
 });

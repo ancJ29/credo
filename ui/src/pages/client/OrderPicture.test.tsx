@@ -73,13 +73,10 @@ describe('the goods of a draft below 1200', () => {
 
 describe('an order’s delivery block', () => {
   const block = () => screen.queryByRole('button', { name: words.orders.sentTitle });
-  /** The words a folded row says under its title. */
-  const lineOf = (press: HTMLElement) =>
-    document.getElementById(press.getAttribute('aria-describedby')!)?.textContent;
   const drawn = async (id: string, override?: ReturnType<typeof as>) => {
     atWidth('phone');
     open(id, override);
-    await screen.findByRole('tabpanel');
+    await screen.findByRole('heading', { level: 3, name: words.orders.lines });
   };
   const cancelled = (reason?: string) =>
     as(sent.id, (record) => ({
@@ -110,21 +107,25 @@ describe('an order’s delivery block', () => {
     ).toBeTruthy();
   });
 
-  it('says that no note is made under its name, no fold, for a confirmed order with none', async () => {
+  it('says nothing of a note not made, for a confirmed order with none', async () => {
     await drawn(
       sent.id,
       as(sent.id, (record) => ({ ...record, request: null, confirmedOn: DEMO_TODAY })),
     );
 
     expect(block()).toBeNull();
-    const fields = screen.getAllByText(words.orders.sentTitle).map((one) => one.parentElement!);
-    expect(fields.some((field) => field.textContent.includes(words.orders.noRequest))).toBe(true);
+    expect(screen.queryByText(words.orders.noRequest)).toBeNull();
   });
 
-  it('keeps the driver and the day on the folded line of a sent order', async () => {
+  it('says the note’s number and its driver beside the day of a sent order, no fold', async () => {
     await drawn(sent.id);
 
-    expect(lineOf(block()!)).toContain(sent.request!.driver.name);
+    const number = await screen.findByRole('link', {
+      name: new RegExp(`^${sent.request!.number}`),
+    });
+    expect(number.getAttribute('href')).toBe(`/deliveries/${sent.request!.id}`);
+    expect(screen.getByText(sent.request!.driver.name)).toBeTruthy();
+    expect(block()).toBeNull();
   });
 });
 

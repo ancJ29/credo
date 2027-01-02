@@ -18,6 +18,7 @@ import {
   staffOf,
   steadyLine,
   WIDTHS,
+  CLOCK,
 } from '../support';
 
 /**
@@ -38,9 +39,6 @@ const driverId = DEMO_EMPLOYEES.find((one) => one.code === DRIVER)!.id;
 const waiting = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === DRIVER,
 )!;
-/** The data set's today at ten in the morning, in this Mac's time zone. */
-const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
-const CLOCK = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
 /** The camera's file: the data set's first drawn picture. */
 const PHOTO = {
   name: 'photo.png',
@@ -213,6 +211,9 @@ async function walk(page: Page, language: Language, width: number) {
   ) => {
     if (width < WIDTHS.tablet) {
       await press(opener);
+      // A second tap where a press was, within half a second, is taken for a double tap and held off: the shutter stands
+      // about where the bar's press did, and the bar's report about where "Use" did, so the walk waits it out twice.
+      await page.waitForTimeout(500);
       await expect(
         page.getByRole('dialog', { name: words.camera.title }).getByRole('status'),
       ).toHaveText(words.camera.live);
@@ -220,6 +221,7 @@ async function walk(page: Page, language: Language, width: number) {
       await press(words.camera.shutter);
       // the picture is held up to be used or taken again
       await press(words.camera.use);
+      await page.waitForTimeout(500);
     } else {
       const chosen = page.waitForEvent('filechooser');
       await press(opener);

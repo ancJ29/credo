@@ -13,14 +13,14 @@ const card = () =>
 beforeEach(hideByWidthNow);
 
 describe('Settings › Giá bán', () => {
-  it('has a card of its own under Operations that says what is set now: required, optional or not chosen', async () => {
+  it('has a card of its own under Operations that says whether prices are on or off', async () => {
     atWidth('wide');
     const required = openApp('/settings', { language: 'vi' });
-    expect((await card()).textContent).toContain(words.settings.prices.required);
+    expect((await card()).textContent).toContain(words.settings.prices.on);
     required.unmount();
 
     openApp('/settings', { language: 'vi', prices: 'off' });
-    expect((await card()).textContent).toContain(words.settings.prices.optional);
+    expect((await card()).textContent).toContain(words.settings.prices.off);
   });
 
   it('draws its one switch on, turns it off, marks it edited and saves the choice by the config’s own save', async () => {
@@ -50,10 +50,10 @@ describe('Settings › Giá bán', () => {
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
   });
 
-  it('reads a company that has chosen nothing as on, and says "not chosen" on its card', async () => {
+  it('reads a company that has chosen nothing as on, on its card as on its switch', async () => {
     atWidth('wide');
     const landing = openApp('/settings', { language: 'vi', firstSetup: 'off' });
-    expect((await card()).textContent).toContain(words.settings.prices.unset);
+    expect((await card()).textContent).toContain(words.settings.prices.on);
     landing.unmount();
 
     openApp('/settings/prices', { language: 'vi', firstSetup: 'off' });

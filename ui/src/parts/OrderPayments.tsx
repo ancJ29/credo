@@ -208,7 +208,7 @@ export function OrderPayments({
       .then((done) => {
         if (!done) return;
         setOpen(null);
-        stored(done.doc);
+        if (done.doc) stored(done.doc);
       });
   };
   const cancelPress = (payment: Payment) => {
@@ -221,7 +221,7 @@ export function OrderPayments({
       .then((done) => {
         if (!done) return;
         setCancelling(null);
-        stored(done.doc);
+        if (done.doc) stored(done.doc);
       });
   };
   const summary =

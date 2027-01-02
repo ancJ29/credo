@@ -395,7 +395,7 @@ What you will see: the company's own first page. This is the proof that the whol
 
 ### Step 24. Let it sleep at night
 
-The machine can stop itself at 22:00 and start again at 9:00, Vietnam's time. While it sleeps the app says that the service is unavailable for the moment. Leave this step out if somebody needs it at night.
+The machine can stop itself at 01:00 and start again at 08:00, Vietnam's time. While it sleeps the app says that the service is unavailable for the moment. Leave this step out if somebody needs it at night.
 
 ```sh
 bash ops/stack.sh env fjord --night on
@@ -439,7 +439,7 @@ What you will see: `box home started; c-storage answers`, then `== green`. About
 bash ops/night.sh fjord stop
 ```
 
-What you will see: `proved`, which means that the safety copy holds the last change, then the machine's state, `stopped`. About 2 minutes. With the night of Step 24 on, it starts by itself at 9:00; without it, only the command above starts it.
+What you will see: `proved`, which means that the safety copy holds the last change, then the machine's state, `stopped`. About 2 minutes. With the night of Step 24 on, it starts by itself at 08:00; without it, only the command above starts it.
 
 **Anything else** (a key to replace, records to put back) is in [the operator guide](../operator-guide.md) and [the runbook](../../ops/README.md). Put your environment's name where they say `fjord`.
 

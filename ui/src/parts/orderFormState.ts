@@ -6,8 +6,11 @@ import {
   ORDER_BEHIND_DAYS,
   SEND_AHEAD_DAYS,
   amountOf,
+  isUnnamed,
   isWalkIn,
   normalisePhone,
+  phoneIsValid,
+  phoneShown,
   orderDayOf,
   QUANTITY_MAX,
   sameValue,
@@ -24,9 +27,10 @@ import {
 } from '@credo/shared';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
-import { quantityOf, type TypedQuantity } from '../number';
+import { numberOf, quantityOf, type TypedQuantity } from '../number';
 import type { Moved } from '../orderFollow';
 import { pinOf, savedPoint } from '../pin';
+import type { CarriedNote } from '../typedOrders';
 import { sameCustomer, sameWords } from './orderBoxes';
 import type { useTypedEdit } from './useTypedOrder';
 
@@ -46,12 +50,16 @@ export type Buyer = {
 };
 const NO_BUYER: Buyer = { name: '', phone: '', address: '', mapUrl: '' };
 
-/** The buyer an order's customer copy holds, as the boxes hold them; none for a customer's copy. */
+/** The name written for a walk-in buyer who gave none: "Khách lẻ · 0903-111-001". */
+export const unnamedName = (word: string, phone: string) => `${word} · ${phoneShown(phone)}`;
+
+/** The buyer an order's customer copy holds, as the boxes hold them, the name box empty where none was given; none
+ * for a customer's copy. */
 export const buyerOf = (customer: OrderCustomer | undefined): Buyer => {
   if (!customer || !isWalkIn(customer)) return NO_BUYER;
   const pin = pinOf(customer.extra);
   return {
-    name: customer.name,
+    name: customer.unnamed ? '' : customer.name,
     phone: normalisePhone(textIn(customer.extra['phone'])),
     address: textIn(customer.extra['address']),
     mapUrl: textIn(customer.extra['mapUrl']),
@@ -79,14 +87,78 @@ export type Existing = {
   mayCorrect?: boolean;
 };
 
-/** What a new order starts from when it is a copy: the original's customer and lines alone, and where it came from. */
+/** What a new order starts from when it is a copy, and where it came from. */
 export type CopyStart = {
   customerId: string;
   /** The original's buyer where it was for a walk-in (`customerId` is then empty). */
   walkIn?: Buyer;
   lines: Lines;
+  note?: CarriedNote;
+  /** The customer's words, of an order with no products alone: there they are the goods. */
+  message?: string;
+  /** The original has photos, which are not copied. */
+  photosLeft?: true;
   from: { id: string; number: string };
 };
+
+/** A copy takes the original's buyer, lines and note, and its words only where it has no product. Its days, urgent
+ * mark, own fields, photos, memos and prices stay with the original. */
+export function copyStart({ record }: OrderDoc): CopyStart {
+  const { customer, note, message, lines } = record;
+  const buyer = isWalkIn(customer) ? buyerOf(customer) : undefined;
+  const customerId = customerIdOf(customer) ?? '';
+  return {
+    customerId,
+    ...(buyer ? { walkIn: buyer } : {}),
+    lines: lines.map(({ productId, quantity, picks }) => ({
+      productId,
+      quantity,
+      ...(picks ? { cells: picks.cells } : {}),
+    })),
+    ...(note
+      ? {
+          note: {
+            text: note,
+            customerId,
+            ...(buyer ? { name: buyer.name, phone: buyer.phone } : {}),
+          },
+        }
+      : {}),
+    ...(lines.length === 0 && message?.text !== undefined ? { message: message.text } : {}),
+    ...(message?.photos?.length ? { photosLeft: true as const } : {}),
+    from: { id: record.id, number: record.number },
+  };
+}
+
+/** Another buyer than a copied note's is chosen; with nobody chosen, none is. A buyer with no name is told by the
+ * phone, against an original with none, or where the company takes such a buyer (`mayUnnamed`). */
+export function otherBuyer(
+  note: CarriedNote,
+  { walkInOn, customerId, buyer }: Pick<FormBoxes, 'walkInOn' | 'customerId' | 'buyer'>,
+  mayUnnamed = false,
+) {
+  if (!walkInOn) return customerId !== '' && customerId !== note.customerId;
+  const name = buyer.name.trim();
+  if (name === '') {
+    const told = note.name === '' || mayUnnamed;
+    return told && phoneIsValid(buyer.phone) && buyer.phone !== note.phone;
+  }
+  // the same walk-in by the name, or by a phone whose name was put right
+  return name !== note.name && !(note.phone && buyer.phone === note.phone);
+}
+
+/** A card with nothing chosen holds the quantity 0: no line yet, which no save sends. */
+export const figured = (lines: Lines) => lines.filter((line) => line.quantity !== 0);
+
+/** What an order's lines hold, a unit at a time, in the order they first name them: "170 cái, 20 đôi"; '' for none. */
+export function unitSums(lines: Lines, products: readonly Product[], language: Language): string {
+  const sums = new Map<string, number>();
+  for (const { productId, quantity } of figured(lines)) {
+    const unit = products.find((one) => one.id === productId)?.unit;
+    if (unit !== undefined) sums.set(unit, addQuantities(sums.get(unit) ?? 0, quantity));
+  }
+  return [...sums].map(([unit, sum]) => `${numberOf(sum, language)} ${unit}`).join(', ');
+}
 
 /** A product added twice is one line: its quantity grows, up to the most a line holds. Given `cells` (the grid's),
  * they are the line's figures, in place of what it held; the quantity box never adds to a line that is picked. */
@@ -119,7 +191,7 @@ export const rowInHand = (productId: string, productText: string, typed: TypedQu
 
 export const noteOf = (doc: OrderDoc | null) => doc?.record.note ?? '';
 
-/** What the switch "no products" and the message's box hold for an order, each left out where it is off or empty. */
+/** What an order says of no products and of the message's box, each left out where it is off or empty. */
 export const messageOf = (
   doc: OrderDoc | null,
 ): Pick<FormBoxes, 'noLines' | 'message' | 'photos'> => ({
@@ -157,7 +229,7 @@ export type FormBoxes = {
   buyer: Buyer;
   lines: Lines;
   note: string;
-  /** The switch "no products": on, `lines` is kept and not sent. Left out, it is off. */
+  /** The order has no products (`hasNoProducts`); left out, it has some or nothing yet. */
   noLines?: boolean;
   /** The customer's words; left out, none. */
   message?: string;
@@ -176,11 +248,11 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
     const kept = { walkInOn: walkInOf(copy), customerId: choiceOf(copy), buyer: buyerOf(copy) };
     return boxes.walkInOn === kept.walkInOn && sameCustomer(boxes, kept, 'held');
   };
-  // with the switch on the lines typed are not sent: what counts is that the order has none
+  // an order with no products: what counts is that the saved one has none either
   const lines = (order: OrderDoc | null) =>
     boxes.noLines
       ? order !== null && order.record.lines.length === 0
-      : sameValue(boxes.lines, linesOf(order));
+      : sameValue(figured(boxes.lines), linesOf(order));
   const photos = (order: OrderDoc | null) =>
     sameValue(boxes.photos ?? [], messageOf(order).photos ?? []);
   const message = (order: OrderDoc | null) =>
@@ -251,9 +323,25 @@ export function dayRange(
   return { first: shownDay(first, language), last: shownDay(last, language) };
 }
 
-/** The stage a phone's new order shows: the one asked for (`?step=N`), or the first unfinished one if an earlier one is not valid. */
+/** The one rule of "no products": no line, none chosen, and the customer's words or a photo of theirs in their place,
+ * or a saved order that was made with nothing at all. */
+export const hasNoProducts = (
+  doc: OrderDoc | null,
+  lines: Lines,
+  productId: string,
+  message: string,
+  photos: readonly string[],
+) =>
+  lines.length === 0 &&
+  productId === '' &&
+  (message.trim() !== '' ||
+    photos.length > 0 ||
+    (doc !== null && doc.record.lines.length === 0 && !doc.record.message));
+
+/** The step a phone's new order shows: the one asked for (`?step=N`, a number past the last being the last, none the
+ * first), or the first unfinished one if an earlier one is not valid. */
 export function stepOf(asked: number, ready: boolean[]): number {
-  const wanted = Number.isInteger(asked) && asked >= 1 && asked <= ready.length ? asked : 1;
+  const wanted = Number.isInteger(asked) && asked >= 1 ? Math.min(asked, ready.length) : 1;
   return Math.min(wanted, ready.findIndex((one) => !one) + 1 || ready.length);
 }
 
@@ -277,17 +365,30 @@ export function saveOf(
     repriced: boolean;
     /** Whether the company pins (`pinOn`): the buyer's pin then stands whatever the address says. */
     pins?: boolean;
+    /** "Khách lẻ": given, a walk-in with a phone and no name is sent as unnamed, by a name written from the phone. */
+    walkInWord?: string;
   },
 ): { request: SaveOrderRequest & { copiedFrom?: string; urgent?: true }; changed: string[] } {
   const { doc, madeDay } = context;
+  const lines = figured(sent);
   const { buyer, walkInOn, note, orderedOn, deliverOn } = boxes;
   const held = heldBy(boxes, madeDay);
+  const named = buyer.name.trim();
+  const word = context.walkInWord;
+  const unnamed = named === '' && buyer.phone !== '' && word !== undefined;
+  const was = doc?.record.customer;
+  // the saved name stands while its phone does, whatever language the page is read in now
+  const written =
+    unnamed && was && isUnnamed(was) && buyerOf(was).phone === buyer.phone
+      ? was.name
+      : unnamedName(word ?? '', buyer.phone);
   return {
     request: {
       ...(walkInOn
         ? {
             walkIn: {
-              name: buyer.name.trim(),
+              name: unnamed ? written : named,
+              ...(unnamed ? { unnamed: true as const } : {}),
               ...(buyer.phone ? { phone: buyer.phone } : {}),
               ...(buyer.address.trim() ? { address: buyer.address.trim() } : {}),
               ...(buyer.address.trim() && buyer.mapUrl.trim()
@@ -297,7 +398,7 @@ export function saveOf(
             },
           }
         : { customerId: boxes.customerId }),
-      lines: sent,
+      lines,
       ...(boxes.noLines ? { noLines: true as const } : {}),
       // Sent only where it differs from the order's: emptied, it is taken off.
       ...(held.message(doc) ? {} : { message: askedMessage(boxes) }),
@@ -314,7 +415,9 @@ export function saveOf(
     changed: [
       ...(held.customer(doc) && held.ordered(doc) && held.deliver(doc) ? [] : ['details']),
       ...(held.own(doc) ? [] : ['own']),
-      ...(sameValue(sent, linesOf(doc)) && !context.repriced && held.message(doc) ? [] : ['lines']),
+      ...(sameValue(lines, linesOf(doc)) && !context.repriced && held.message(doc)
+        ? []
+        : ['lines']),
     ],
   };
 }

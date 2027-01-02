@@ -33,6 +33,7 @@ import {
   virtualAuthenticator,
   WIDTHS,
   staffOf,
+  CLOCK,
 } from '../support';
 
 /**
@@ -778,9 +779,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await typed(words.person.emailNew, 'hung@minh-phat.example');
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    // A phone's record page has no app bar: the dock's list press goes to the staff list, whose bar holds the person's menu.
+    // A phone's record page has no app bar: the way back on top goes to the staff list, whose bar holds the person's menu.
     if (width < WIDTHS.tablet) {
-      await page.getByTestId('record-dock').getByRole('link', { name: words.nav.staff }).click();
+      await page.getByTestId('record-top').getByRole('link').click();
     }
     await page.getByRole('banner').getByRole('button', { name: 'root', exact: true }).click();
     await userMenuRow(page, words.user.signOut).click();
@@ -822,13 +823,23 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await typePassword(await open(page, language, { path: '/passkey', as: 'EMP-0002' }));
     await press(words.ownPasskey.submit);
     await expect(page.getByRole('status')).toHaveText(words.ownPasskey.added);
+    // A phone's own page has no app bar: he signs out from "Khác", whose bar holds his menu, and lands back there.
+    const phone = width < WIDTHS.tablet;
+    if (phone) {
+      await page
+        .getByRole('navigation', { name: words.nav.menu })
+        .getByRole('link', { name: words.nav.more, exact: true })
+        .click();
+    }
     await ownMenu(words.user.signOut);
     await press(words.auth.passkey);
     await expect(
       page.getByRole('banner').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
     ).toBeVisible();
-    await expect(title(words.ownPasskey.title)).toBeVisible();
-    await expect(page.getByLabel(exactly(words.ownPassword.current))).toBeVisible();
+    if (!phone) {
+      await expect(title(words.ownPasskey.title)).toBeVisible();
+      await expect(page.getByLabel(exactly(words.ownPassword.current))).toBeVisible();
+    }
     await at('staff-27-passkey-sign-in');
 
     // 28. The device gives no passkey: the fake is cued, the stack's authenticator cannot verify the user.
@@ -864,7 +875,6 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.signIn);
-  await unfold(words.person.passkeysTitle);
   await expect(page.getByText(words.person.passkeysCount)).toBeVisible();
   await at('staff-31-person-passkeys');
 
@@ -1134,10 +1144,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // 11. What the person did: back to the list, her own page, the history, and the side of her own
   // acts. The one line is the add just made; the time is masked.
-  // A phone's record page has no title-row way back: its dock's list press goes to the staff list.
+  // A phone's record page has no app bar: the way back on top goes to the staff list.
   await (
     width < WIDTHS.tablet
-      ? page.getByTestId('record-dock').getByRole('link', { name: words.nav.staff })
+      ? page.getByTestId('record-top').getByRole('link')
       : page.getByRole('main').getByRole('link', { name: words.staff.title, exact: true })
   ).click();
   await personNamed(page, 'Nguyễn Thị Lan', language);
@@ -1236,9 +1246,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await typed(words.addPerson.note, 'Mới vào làm.');
   await press(words.addPerson.submit);
   await tab(words.person.tab.signIn);
-  // A phone's record page has no header (no banner, so no user menu): its dock's list press goes to the staff list, whose header has it.
+  // A phone's record page has no header (no banner, so no user menu): the way back on top goes to the staff list, whose header has it.
   if (width < WIDTHS.tablet) {
-    await page.getByTestId('record-dock').getByRole('link', { name: words.nav.staff }).click();
+    await page.getByTestId('record-top').getByRole('link').click();
   }
   await page.getByRole('banner').getByRole('button', { name: 'Nguyễn Thị Lan' }).click();
   // The profile says the day the password was set, on the stack the run's own: the stack's reply is handed on with the
@@ -1272,8 +1282,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // The phone's walk: a QR code opened on a phone that is signed out.
   // The person lands on the home page, blank for now; the clock is the data set's today as the other walks have it.
-  const [year, month, day] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
-  await page.clock.setFixedTime(new Date(year, month - 1, day, 10, 0, 0));
+  await page.clock.setFixedTime(CLOCK);
   await open(page, language, { path: qrAddress(page, false), out: true });
   await expect(
     page.getByRole('heading', { level: 2, name: words.nav.home, exact: true }),

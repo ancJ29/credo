@@ -334,11 +334,11 @@ describe('a delivery request opened on a phone', () => {
     const drawn = openApp(at(waiting), { as: LAN });
 
     expect(await heading(title(waiting))).toBeTruthy();
-    // the phone has the floating back and no link above the title
+    // the phone has its way back in the top row and no link above the title
+    const back = within(screen.getByTestId('record-top')).getByRole('link');
     expect(
-      within(screen.getByRole('main')).queryByText(words.reconcile.back, { selector: 'a' }),
-    ).toBeNull();
-    expect(screen.getByRole('button', { name: words.dock.back })).toBeTruthy();
+      within(screen.getByRole('main')).getAllByRole('link', { name: words.reconcile.back }),
+    ).toEqual([back]);
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
     // the "⋯" menu, a sheet on a phone, holds the driver's call and the copy of the number
     await userEvent.click(screen.getByRole('button', { name: words.orders.requestActs }));
@@ -382,7 +382,7 @@ describe('a delivery request opened on a phone', () => {
     });
 
     expect(await heading(title(cancelled))).toBeTruthy();
-    expect(screen.getByRole('button', { name: words.dock.back })).toBeTruthy();
+    expect(within(screen.getByTestId('record-top')).getByRole('link')).toBeTruthy();
     expect(screen.queryByRole('group', { name: words.orders.requestActs })).toBeNull();
     expect(screen.queryByRole('button', { name: words.orders.cancelRequest })).toBeNull();
   });
@@ -1118,6 +1118,21 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     openApp(`/my-deliveries/${mine.id}`, { as: 'EMP-0005' });
     expect(await screen.findByRole('link', { name: words.myDeliveries.call })).toBeTruthy();
     expect(map()).toBeTruthy();
+  });
+
+  it('reads a picked line on the driver’s own page as its table', async () => {
+    const mine = today.find((one) => one.state === 'waiting' && one.driver.code === 'EMP-0005')!;
+    const picks = {
+      fields: [{ key: 'size', label: { vi: 'Cỡ', en: 'Size' } }],
+      cells: [{ of: { size: 'M' }, quantity: mine.lines[0].quantity }],
+    };
+    const [line, ...rest] = mine.lines;
+    openApp(`/my-deliveries/${mine.id}`, {
+      as: 'EMP-0005',
+      override: (spied) => holdRequests(spied, [{ ...mine, lines: [{ ...line, picks }, ...rest] }]),
+    });
+    expect(await screen.findByRole('columnheader', { name: 'M' })).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: 'Size' })).toBeTruthy();
   });
 
   it('draws no address in the quick view of a customer who holds none', async () => {

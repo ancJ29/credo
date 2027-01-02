@@ -3,13 +3,17 @@ import {
   marksChanged,
   type ConfigDoc,
   deliversTomorrow,
+  keepsMemos,
   keepsUsualPlaces,
   ordersByMessage,
+  speaksMessage,
   owesLate,
   placesFromPhoto,
   repacksOnCorrect,
+  saysGoods,
   stockOn,
   type TenantConfig,
+  walksInUnnamed,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
@@ -29,8 +33,12 @@ const READ = {
   owedLate: owesLate,
   repackOnCorrect: repacksOnCorrect,
   usualPlaces: keepsUsualPlaces,
+  orderMemos: keepsMemos,
   deliverTomorrow: deliversTomorrow,
+  walkInNoName: walksInUnnamed,
   orderByMessage: ordersByMessage,
+  speakMessage: speaksMessage,
+  rowGoods: saysGoods,
   changeDriver: changesDriver,
   changedMark: marksChanged,
   placeFromPhoto: placesFromPhoto,
@@ -54,8 +62,18 @@ export const ORDER_RULES: Section = {
     { key: 'repackOnCorrect', label: 'orderRules.repackOnCorrect' },
     { key: 'usualPlaces', label: 'orderRules.usualPlaces' },
     { key: 'deliverTomorrow', label: 'orderRules.deliverTomorrow' },
+    { key: 'walkInNoName', label: 'orderRules.walkInNoName' },
     { key: 'orderByMessage', label: 'orderRules.orderByMessage' },
+    { key: 'orderMemos', label: 'orderRules.orderMemos' },
+    { key: 'rowGoods', label: 'orderRules.rowGoods' },
   ],
+};
+
+/** Settings > Orders' microphone on the box of what the customer sent, only where orders take a message. */
+export const SPEAK_RULES: Section = {
+  title: 'speakSetting.title',
+  rules: [{ key: 'speakMessage', label: 'orderRules.speakMessage' }],
+  needs: ordersByMessage,
 };
 
 /** Settings > Delivery notes' change of driver. */
@@ -83,6 +101,7 @@ const ticksOf = (config: TenantConfig, rules: Section['rules']): Ticks =>
 /** The line under a rule's tick, by the company's settings, where a person would not know what the tick does not do. */
 const UNDER: Partial<Record<Rule, (config: TenantConfig) => ParseKeys | undefined>> = {
   orderByMessage: (config) => (stockOn(config) ? 'orderRules.orderByMessageStock' : undefined),
+  speakMessage: () => 'speakSetting.hint',
 };
 
 type FormProps = Section & {

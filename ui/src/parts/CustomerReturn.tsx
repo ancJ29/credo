@@ -5,12 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
+import type { MenuAct } from '../components/atoms/ActionMenu';
 import { TYPE } from '../design-system/tokens';
 import { newId } from '../ids';
 import { numberOf, plainNumberOf } from '../number';
 import type { PageProps } from '../page';
 import { returnOf, type ReturnTyped } from '../returnLines';
-import { usePhone } from '../usePhone';
 import { useSave } from '../useSave';
 import { StepSays } from './StepSays';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
@@ -48,16 +48,17 @@ export function ReturnedLines({ page, order }: { page: PageProps; order: OrderDo
 }
 
 /** Whether this person is offered "Khách trả hàng" on this order now. */
-export const mayReturnOf = (user: PageProps['user'], order: OrderDoc['record']) =>
+const mayReturnOf = (user: PageProps['user'], order: OrderDoc['record']) =>
   order.state === 'fulfilled' && can(user, 'orders.canEdit') && returnableOf(order).length > 0;
 
 /**
  * A fulfilled order's customer returns: for whoever may
  * edit orders "Khách trả hàng" while something of the order may still come back. Its window asks, per product left,
  * how much came back and how much of it is still good; the good part goes back on the shelf of a product whose stock is
- * kept. No money moves. The order stays fulfilled. The return's id is made here and stays while what is typed does, so a
- * press again after a lost answer records it once; a changed box, or a return saved, takes a new one. `press` is the
- * button, `says` what the page says once it is saved and `window` the boxes: held by the page, which draws each where
+ * kept. No money moves. The order stays fulfilled. The window opens with its boxes empty. The return's id is made here
+ * and stays while what is typed does, so a press again after a lost answer records it once; a changed box, or the
+ * window opened again, takes a new one. `press` is the
+ * button (`act` the same press for a phone's "⋯"), `says` what the page says once it is saved and `window` the boxes: held by the page, which draws each where
  * its width puts it.
  */
 export function useCustomerReturn(
@@ -65,17 +66,16 @@ export function useCustomerReturn(
   doc: OrderDoc | null,
   onDone: (saved: SavedOrder) => void,
   onTheirs: (current: OrderDoc) => void,
-): { says: ReactNode; press: ReactNode; window: ReactNode } {
+): { says: ReactNode; press: ReactNode; act: MenuAct | undefined; window: ReactNode } {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const save = useSave<OrderDoc>(page);
-  const phone = usePhone();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState<ReturnTyped>({});
   const [done, setDone] = useState(false);
   const [returnId, setReturnId] = useState(newId);
   if (doc === null || doc.record.state !== 'fulfilled')
-    return { says: null, press: null, window: null };
+    return { says: null, press: null, act: undefined, window: null };
   const { record: order } = doc;
   const left = returnableOf(order);
   const mayReturn = mayReturnOf(page.user, order);
@@ -92,23 +92,24 @@ export function useCustomerReturn(
       .then((saved) => {
         if (!saved) return;
         setOpen(false);
-        setTyped({});
-        setReturnId(newId());
         setDone(true);
         onDone(saved.doc);
       });
+  const ask = () => {
+    save.clear();
+    setDone(false);
+    // what a "Hủy" dropped is not recorded with the next return
+    setTyped({});
+    setReturnId(newId());
+    setOpen(true);
+  };
   return {
+    // a phone's "⋯" holds it; from 768 it is `press`
+    act: mayReturn ? { label: t('orders.customerReturn'), onClick: ask } : undefined,
     says: done && !open && <FormMessage kind="success">{t('orders.returnDone')}</FormMessage>,
     press: mayReturn && (
-      <ActionButton
-        // from 768 it stands in the head's row, as that row's other second acts
-        meaning={phone ? 'other' : 'plain'}
-        onClick={() => {
-          save.clear();
-          setDone(false);
-          setOpen(true);
-        }}
-      >
+      // from 768 it stands in the head's row, as that row's other second acts
+      <ActionButton meaning="plain" onClick={ask}>
         {t('orders.customerReturn')}
       </ActionButton>
     ),

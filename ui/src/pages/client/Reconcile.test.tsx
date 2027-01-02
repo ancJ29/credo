@@ -2,7 +2,7 @@ import { addDays, MADE_DAYS, madeOn, newFiledId, TOTAL_MAX } from '@credo/shared
 import { DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliveriesAddress } from '../../parts/DayDeliveries';
 import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
 import { changeCodes } from '../../../tests/codes';
@@ -10,6 +10,7 @@ import { openApp, person, type Spied } from '../../../tests/open';
 import { type Api, ApiError } from '../../api';
 import { shownDay } from '../../day';
 import { atWidth } from '../../../tests/width';
+import { unhurried } from '../../../tests/taps';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -57,14 +58,17 @@ const deliveredHead = (n: number, w: typeof words = words) =>
   w.reconcile.deliveredHead.replace('{{n}}', String(n));
 const waitingHead = (n: number, w: typeof words = words) =>
   w.reconcile.waitingHead.replace('{{n}}', String(n));
-/** A card of the close, by its head: the section holding it. */
+/** A card of the close, by how its head starts: the section holding it. "Delivered" and "Not delivered" are two heads. */
 const cardOf = async (head: string) =>
-  (await screen.findByText(head, { exact: false })).closest<HTMLElement>('section')!;
+  (await screen.findByText(new RegExp(`^${head}`))).closest<HTMLElement>('section')!;
 /** The words of a card's rows, one string a row. */
 const rowsOf = (card: HTMLElement) =>
   within(card)
     .getAllByRole('link')
     .map((row) => row.textContent);
+
+beforeEach(unhurried);
+afterEach(() => vi.restoreAllMocks());
 
 describe('the day’s end in Delivery requests', () => {
   it('At the day’s end the office settles each driver’s day on the PC, in Delivery requests: each driver’s group shows what they are to bring back, how many of their requests are delivered, and whether the day is open or closed, with its gap once closed', async () => {
@@ -362,9 +366,10 @@ describe('closing the day', () => {
     expect(screen.getByText('47,380,000 VND')).toBeTruthy();
     expect(gapBox().textContent).toBe(gapSays('short', 20_000));
     // the request that waited is cancelled: the day lists it as not delivered, never as waiting, and no cash or close is offered
-    expect(screen.queryByText(waitingHead(1))).toBeNull();
+    expect(screen.queryByText(words.reconcile.waitingLine)).toBeNull();
     // (the data set's own cancelled request, with no reason, was not cancelled by this close)
     const undelivered = await cardOf(words.reconcile.undeliveredHead.split(' · ')[0]);
+    expect(within(undelivered).getByText(words.reconcile.undeliveredLine)).toBeTruthy();
     expect(rowsOf(undelivered).some((row) => row.includes(waiting.number))).toBe(true);
     expect(screen.queryByLabelText(words.reconcile.cash)).toBeNull();
     expect(screen.queryByRole('button', { name: words.reconcile.close })).toBeNull();
@@ -457,7 +462,7 @@ describe('a day that moved, a close that failed', () => {
     await waitFor(() => expect(drawn.api.checkCopies).toHaveBeenCalledTimes(2));
     expect(drawn.api.deliveriesCopy).toHaveBeenCalledTimes(MADE_DAYS);
     expect(screen.queryByText(words.reconcile.closedTitle)).toBeNull();
-    expect(screen.queryByText(words.reconcile.waitingHead.split(' · ')[0])).toBeNull();
+    expect(screen.queryByText(words.reconcile.waitingLine)).toBeNull();
     const delivered = await cardOf(deliveredHead(2));
     expect(within(delivered).getAllByRole('link')).toHaveLength(2);
     expect(screen.getAllByText('49,290,000 VND').length).toBeGreaterThan(0);

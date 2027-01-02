@@ -124,6 +124,7 @@ export function RecordList({
           icon={only.icon}
           danger={only.danger}
           onClick={only.onClick}
+          disabled={only.disabled}
           describedBy={nameId(item.key)}
         />
       );

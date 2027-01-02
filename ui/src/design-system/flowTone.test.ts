@@ -1,6 +1,6 @@
-import { FLOW_COLOURS, type FlowColour, STATUS_COLOURS } from '@credo/shared';
+import { FLOW_COLOURS, type FlowColour, type FlowIcon, STATUS_COLOURS } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { flowInk, flowTone } from './tokens';
+import { flowIconNode, flowInk, flowTone } from './tokens';
 
 describe('flowTone and flowInk', () => {
   it('status-colors#S14: each of the thirteen names has its fixed values from the one table, and its ink is the text value', () => {
@@ -17,6 +17,15 @@ describe('flowTone and flowInk', () => {
     for (const name of ['constructor', 'toString', '__proto__', 'hue-10', 'purple', '']) {
       expect(flowTone(name as FlowColour), name).toBeUndefined();
       expect(flowInk(name as FlowColour), name).toBeUndefined();
+    }
+  });
+});
+
+describe('flowIconNode', () => {
+  it('draws nothing for a name not in the list (a newer release’s, an inherited one)', () => {
+    expect(flowIconNode('truck')).toBeDefined();
+    for (const name of ['constructor', 'toString', 'rocket', '']) {
+      expect(flowIconNode(name as FlowIcon), name).toBeUndefined();
     }
   });
 });

@@ -9,6 +9,14 @@ import { type Api, ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
 
 const words = DICTIONARIES.vi.track;
+/** A sentence of the page with its values filled. */
+const said = (sentence: string, values: Record<string, string | number>) =>
+  Object.entries(values).reduce(
+    (text, [key, value]) => text.replace(`{{${key}}}`, String(value)),
+    sentence,
+  );
+/** The page's heading, whoever it names. */
+const anyones = new RegExp(words.ofName.split('{{')[0]);
 const user = userEvent.setup({ delay: null });
 const PHONE = '0907500001';
 const customer = DEMO_CUSTOMERS[0];
@@ -42,7 +50,7 @@ describe('a customer’s own orders, by their link', () => {
     const signedIn = device.authId();
 
     expect(
-      await screen.findByRole('heading', { name: `Đơn hàng của ${customer.name}` }),
+      await screen.findByRole('heading', { name: said(words.ofName, { name: customer.name }) }),
     ).toBeTruthy();
     expect(call().getAttribute('href')).toBe(`tel:${PHONE}`);
     expect(signedIn).not.toBeNull();
@@ -96,25 +104,29 @@ describe('a customer’s own orders, by their link', () => {
 
     expect(await screen.findByText('Sản phẩm 5')).toBeTruthy();
     expect(screen.queryByText('Sản phẩm 6')).toBeNull();
-    expect(screen.getByRole('heading', { name: /Đang chờ giao.*Thứ\s+Năm\s+31\/12/ })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Xem thêm 6 sản phẩm' }));
+    expect(
+      screen.getByRole('heading', { name: new RegExp(`${words.waiting}.*Thứ\\s+Năm\\s+31\\/12`) }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: said(words.more, { count: 6 }) }));
     expect(screen.getByText('Sản phẩm 11')).toBeTruthy();
 
     for (const stage of [
       words.part,
-      'Đã giao 29/12',
-      'Đã gửi qua Nhà xe Kim Long',
+      said(words.delivered, { day: '29/12' }),
+      said(words.carrier, { carrier: 'Nhà xe Kim Long' }),
       words.onTheWay,
       words.received,
     ]) {
       expect(screen.getByRole('button', { name: stage })).toBeTruthy();
     }
     await user.click(screen.getByRole('button', { name: words.part }));
-    expect(screen.getByText('đã giao 20/50')).toBeTruthy();
-    expect(screen.getByText('Cỡ: M 50')).toBeTruthy();
-    expect(screen.getByText('Đã gửi qua Viettel Post')).toBeTruthy();
-    expect(screen.getByText('Mã vận đơn: VT123')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Đã giao 29/12' }));
+    expect(screen.getByText(said(words.came, { came: 20, all: 50 }))).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: 'Cỡ', hidden: true })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'M', hidden: true })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '50', hidden: true })).toBeTruthy();
+    expect(screen.getByText(said(words.carrier, { carrier: 'Viettel Post' }))).toBeTruthy();
+    expect(screen.getByText(said(words.code, { code: 'VT123' }))).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: said(words.delivered, { day: '29/12' }) }));
     expect(screen.getByText('cho chị 20 cái')).toBeTruthy();
   });
 
@@ -143,19 +155,22 @@ describe('a customer’s own orders, by their link', () => {
         })),
       }),
     });
-    await screen.findByRole('heading', { name: /Đơn hàng của/ });
+    await screen.findByRole('heading', { name: anyones });
     // the first is the open one's heading, the others the folds' presses; a comma parts what the eye reads by a dot
+    const on = 'Thứ Năm 31/12';
+    const due = said(words.due, { day: on });
+    const after = said(words.dueAfter, { day: on });
     const [first, ...others] = [
-      'Đã nhận đơn, Dự kiến giao Thứ Năm 31/12',
-      'Đang chờ giao, Dự kiến giao Thứ Năm 31/12',
-      'Đang chờ giao một phần, Dự kiến giao Thứ Năm 31/12',
-      'Đang giao một phần',
-      'Đã giao một phần, Phần còn lại dự kiến giao Thứ Năm 31/12',
-      'Đã giao một phần, Phần còn lại đang chờ giao',
-      'Đã giao một phần, Phần còn lại đang giao',
-      'Đã giao một phần, Một phần còn lại dự kiến giao Thứ Năm 31/12',
-      'Đã giao một phần, Một phần còn lại đang chờ giao',
-      'Đã giao một phần, Một phần còn lại đang giao',
+      `${words.received}, ${due}`,
+      `${words.waiting}, ${due}`,
+      `${words.waitingPart}, ${due}`,
+      words.onTheWayPart,
+      `${words.part}, ${said(words.restDue, { due: after })}`,
+      `${words.part}, ${words.restWaiting}`,
+      `${words.part}, ${words.restOnTheWay}`,
+      `${words.part}, ${said(words.someDue, { due: after })}`,
+      `${words.part}, ${words.someWaiting}`,
+      `${words.part}, ${words.someOnTheWay}`,
     ];
     // the day is glued to its weekday by no-break spaces
     const read = (expected: string) => (name: string) =>
@@ -167,12 +182,12 @@ describe('a customer’s own orders, by their link', () => {
 
   it('marks what it drew where it could not be read again, and reads again at a press', async () => {
     const { api } = openApp(address, { language: 'vi', override: tracking });
-    expect(await screen.findByRole('heading', { name: /Đơn hàng của/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: anyones })).toBeTruthy();
     expect(screen.queryByText(words.loadFailed)).toBeNull();
     api.getTracked.mockRejectedValueOnce(new ApiError(null));
     window.dispatchEvent(new Event('visibilitychange'));
     expect(await screen.findByText(words.loadFailed)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Đơn hàng của/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: anyones })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: DICTIONARIES.vi.common.retry }));
     await vi.waitFor(() => expect(screen.queryByText(words.loadFailed)).toBeNull());
   });
@@ -187,7 +202,7 @@ describe('a customer’s own orders, by their link', () => {
     expect(await screen.findByText(words.refused)).toBeTruthy();
     expect(screen.getByText(words.askAgain)).toBeTruthy();
     expect(call()).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: /Đơn hàng của/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: anyones })).toBeNull();
   });
 
   it('asks nothing of a link cut short', async () => {
@@ -221,7 +236,7 @@ describe('a customer’s own orders, by their link', () => {
     await user.click(await retry());
     expect(await screen.findByText(words.loadFailed)).toBeTruthy();
     await user.click(await retry());
-    expect(await screen.findByRole('heading', { name: /Đơn hàng của/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: anyones })).toBeTruthy();
   });
 
   it('offers to try again where the settings’ read is answered as to nobody signed in', async () => {
@@ -234,10 +249,10 @@ describe('a customer’s own orders, by their link', () => {
 
   it('takes what it read away when a later read is refused: the link was turned off', async () => {
     const { api } = openApp(address, { override: tracking });
-    expect(await screen.findByRole('heading', { name: /Đơn hàng của/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: anyones })).toBeTruthy();
     api.getTracked.mockRejectedValue(new ApiError(401));
     window.dispatchEvent(new Event('visibilitychange'));
     expect(await screen.findByText(words.refused)).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: /Đơn hàng của/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: anyones })).toBeNull();
   });
 });

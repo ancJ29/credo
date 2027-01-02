@@ -2,9 +2,8 @@ import { handedInSchema, TOTAL_MAX } from '@credo/shared';
 import { NumberInput } from '@mantine/core';
 import {
   IconAlertTriangle,
-  IconArrowLeft,
   IconCheck,
-  IconMenu2,
+  IconEqual,
   IconLock,
   IconMinus,
   IconPlus,
@@ -13,9 +12,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { BarPress } from '../components/atoms/BarPress';
 import { ToneFrame } from '../components/atoms/ToneFrame';
-import { BottomBar } from '../components/organisms/BottomBar';
+import { PageFoot } from '../components/organisms/PageFoot';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
 import { useIconSizes } from '../iconSizes';
@@ -29,7 +27,7 @@ function useGapLook(gap: number | null) {
   if (gap === null)
     return {
       kind: 'empty',
-      icon: IconMenu2,
+      icon: IconEqual,
       words: t('reconcile.gapEmpty'),
       amount: '',
     };
@@ -231,41 +229,19 @@ function CloseButton({
   );
 }
 
-/** The close's press on a phone, fixed at the foot: the way back (a square) and "Chốt sổ ngày", off until a sum is typed. A closed day has the way back alone. */
+/** The close's press on a phone, fixed at the foot: "Chốt sổ ngày", off until a sum is typed. A closed day has none. */
 export function DayBar({
-  back,
-  backLabel,
   onClose,
   off,
   words,
 }: {
-  back: string;
-  backLabel: string;
-  /** None: the day is closed and the bar holds the way back alone. */
+  /** None: the day is closed and no foot is drawn. */
   onClose: (() => void) | null;
   off: boolean;
   words: string;
 }) {
-  const icons = useIconSizes();
-  return (
-    <BottomBar>
-      <Link to={back} className={classes.back} aria-label={backLabel}>
-        <IconArrowLeft size={icons.bar} aria-hidden />
-      </Link>
-      {onClose === null ? (
-        <span aria-hidden />
-      ) : (
-        <BarPress
-          tone="main"
-          icon={<IconLock size={icons.bar} aria-hidden />}
-          disabled={off}
-          onClick={onClose}
-        >
-          {words}
-        </BarPress>
-      )}
-    </BottomBar>
-  );
+  if (onClose === null) return null;
+  return <PageFoot main={<CloseButton off={off} onClose={onClose} words={words} />} />;
 }
 
 /** The close's press under the money card, from a tablet up. */

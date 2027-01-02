@@ -38,3 +38,9 @@
 tbody tr:hover > .first {
   background-color: var(--table-highlight-on-hover-color);
 }
+
+/* A row and what stands under it (`under`) are one line: they light as one. */
+tbody tr:has(+ tr[data-under-row]:hover),
+tbody tr:hover + tr[data-under-row] {
+  background-color: var(--table-highlight-on-hover-color);
+}

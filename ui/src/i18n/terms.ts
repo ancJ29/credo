@@ -43,7 +43,6 @@ export const TERMS: Term[] = [
       { at: 'orders.barAllCustomer', why: "an order's customer, the filter's word for every one" },
       { at: 'orders.unsavedNobody', why: "an order's customer, none chosen yet" },
       { at: 'orders.copyCustomerGone', why: "a copied order's customer, gone" },
-      { at: 'orders.stage1', why: "an order's customer, the first stage of its form on a phone" },
       {
         at: 'landing.home.howto1',
         why: "a company's own customers, which the sales page tells a visitor to add",
@@ -125,8 +124,12 @@ export const TERMS: Term[] = [
   {
     thing: 'a delivery note',
     use: 'phiếu giao',
-    variants: [/đơn giao/i],
+    variants: [/đơn giao/i, /lượt giao/i],
     kept: [
+      {
+        at: 'history.by.deliveryCancel',
+        why: 'a key of the partner’s words file, changed when it is back',
+      },
       {
         at: 'nav.myDeliveries',
         why: "the driver's menu name, in the partner's words file, changed when it is back",
@@ -138,7 +141,7 @@ export const TERMS: Term[] = [
   {
     thing: 'a web address',
     use: 'đường dẫn',
-    variants: [/liên kết/i, /sao chép địa chỉ/i, /địa chỉ này đã có người/i],
+    variants: [/liên kết/i, /sao chép địa chỉ/i, /địa chỉ này đã có người/i, /(?<!\{\{)\blink\b/i],
     kept: [
       {
         at: 'auth.passkeyRefused',

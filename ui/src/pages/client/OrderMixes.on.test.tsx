@@ -13,12 +13,14 @@
 // - who sets off and a carrier: the send by carrier asks the list of "Bắt đầu giao".
 // - sizes and repack, sizes and the ready numbers: a line picked in its grid is offered the company's numbers,
 //   and a changed pick takes the order back.
+// - row goods and any order: the orders' list says each order's products.
 import { DEFAULT_LINE, GROUP_FIELDS, type Line, type TenantConfig } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_TODAY } from '@credo/shared/demo';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
+import { unhurried } from '../../../tests/taps';
 import {
   BUYER,
   CEMENT,
@@ -43,6 +45,7 @@ const user = userEvent.setup({ delay: null });
 const DRIVER = DEMO_DELIVERIES[0].driver;
 const MANAGER = DEMO_EMPLOYEES.find(({ code }) => code === 'EMP-0001')!;
 
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 
 // ---- every order setting on, with prices and stock ------------------------------------------------------
@@ -55,7 +58,11 @@ const ALL_ON = {
   repackOnCorrect: true,
   usualPlaces: true,
   deliverTomorrow: true,
+  walkInNoName: true,
   orderByMessage: true,
+  speakMessage: true,
+  orderMemos: true,
+  rowGoods: true,
   customerTracking: { on: true, phone: '0907500001' },
 } satisfies Partial<TenantConfig>;
 const WITH = { ...ALL_ON, prices: true, stock: true };
@@ -86,6 +93,7 @@ async function theOrder({ api }: Shop, id: string) {
   return read.data.records.find(({ record }) => record.id === id)!;
 }
 
+/** Step 1's way on. */
 const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
 
 /** A new order filled and saved by the form's "Lưu", which confirms it at once. */
@@ -96,7 +104,6 @@ async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
   const drawn = shop.draw('/orders/new');
   if (phone) await pickRow(user, words.orders.customer, named(BUYER.name));
   else await choose(user, await customerBox(), named(BUYER.name));
-  if (phone) await next();
   // tomorrow is filled in: a box from 768, a chosen pill on a phone
   // (a phone's pills name the days by the device's clock, so the chosen day is read in words)
   if (phone) expect((await dayPills(words.orders.deliverOn)).says()).toContain('05/11');
@@ -106,10 +113,7 @@ async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
     ).toBe('05/11/2026');
   if (phone) await next();
   if (byMessage) {
-    await user.click(screen.getByRole('switch', { name: words.orders.noProducts }));
     await user.type(screen.getByRole('textbox', { name: words.orders.message }), '10 bao');
-    expect(readyNumbers()).toEqual([]);
-    expect(screen.queryByRole('combobox', { name: words.orders.product })).toBeNull();
   } else {
     if (phone) await pickRow(user, words.orders.product, named(CEMENT.name));
     else
@@ -128,20 +132,21 @@ async function formSaves(shop: Shop, width: Width, byMessage: boolean) {
     // three bags at 95.000 đ
     expect(document.body.textContent).toContain('285.000');
   }
-  if (phone) await next();
-  await user.click(await screen.findByRole('button', { name: 'Lưu' }));
-  await screen.findByRole('button', { name: 'Tạo phiếu giao' }, SLOW);
+  await user.click(
+    await screen.findByRole('button', { name: new RegExp(`^${words.orders.saveOrder}( · |$)`) }),
+  );
+  await screen.findByRole('button', { name: words.orders.confirm }, SLOW);
   return { id: create.mock.calls[0][0].id, drawn };
 }
 
 /** The page has read the order's delivery note, which decides what it may still offer: the press that moves the
  * note's day is drawn from the note. */
-const noteRead = () => screen.findByRole('button', { name: 'Đổi ngày giao' }, SLOW);
+const noteRead = () => screen.findByRole('button', { name: words.orders.moveDay }, SLOW);
 
 /** The confirmed order given to a driver by the page's own press. */
 async function pageGives(shop: Shop, id: string, width: Width) {
   const usePhoneWidth = width === 'phone';
-  await user.click(await screen.findByRole('button', { name: 'Tạo phiếu giao' }));
+  await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
   const window_ = within(await screen.findByRole('dialog'));
   if (usePhoneWidth) await pickRow(user, words.orders.driver, named(DRIVER.name));
   else
@@ -150,7 +155,7 @@ async function pageGives(shop: Shop, id: string, width: Width) {
       await window_.findByRole('combobox', { name: words.orders.driver }, SLOW),
       named(DRIVER.name),
     );
-  await user.click(window_.getByRole('button', { name: 'Tạo phiếu giao' }));
+  await user.click(window_.getByRole('button', { name: words.orders.confirm }));
   await waitFor(async () => expect((await theOrder(shop, id)).record.request).not.toBeNull(), SLOW);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), SLOW);
   await noteRead();
@@ -192,7 +197,7 @@ describe.each(['phone', 'wide'] as const)('every order setting on, at the width 
     expect(await held(shop)).toBe(before + 3000);
     await pageGives(shop, id, width);
     expect(await correctItem()).toBeNull();
-  }, 30_000);
+  });
 
   it('an order by message: saved and confirmed, nothing set aside, given', async () => {
     const shop = await allOn(AT_CONFIRM);
@@ -205,7 +210,7 @@ describe.each(['phone', 'wide'] as const)('every order setting on, at the width 
     });
     expect(await held(shop)).toBe(before);
     await pageGives(shop, id, width);
-  }, 30_000);
+  });
 
   it('an order by message with stock that leaves at delivery: given, moved on, corrected and taken back', async () => {
     const shop = await allOn(AT_DELIVERY);
@@ -230,7 +235,7 @@ describe.each(['phone', 'wide'] as const)('every order setting on, at the width 
       SLOW,
     );
     expect((await theOrder(shop, id)).record.status).not.toBe('accepted');
-  }, 30_000);
+  });
 
   it('an order of products with stock that leaves at delivery: given, corrected and taken back', async () => {
     const shop = await allOn(AT_DELIVERY);
@@ -252,7 +257,7 @@ describe.each(['phone', 'wide'] as const)('every order setting on, at the width 
       SLOW,
     );
     expect((await theOrder(shop, id)).record.status).not.toBe('accepted');
-  }, 30_000);
+  });
 });
 
 it('an order by message in a company that sets stock aside at the confirm still offers “Nhập sản phẩm”', async () => {
@@ -265,7 +270,7 @@ it('an order by message in a company that sets stock aside at the confirm still 
   atWidth('wide');
   shop.draw(`/orders/${id}`);
   expect(await screen.findByRole('button', { name: words.orders.typeProducts }, SLOW)).toBeTruthy();
-}, 30_000);
+});
 
 it('sizes with the ready numbers and repack: the grid offers the numbers, and a changed pick takes the order back', async () => {
   const shop = await allOn(AT_DELIVERY);
@@ -316,7 +321,7 @@ it('sizes with the ready numbers and repack: the grid offers the numbers, and a 
   await user.click(grid.getByRole('button', { name: /^Xong/ }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByText(RETURNS)).toBeTruthy();
-}, 30_000);
+});
 
 it('late with a carrier: an order past its day says so until it is gone with a carrier', async () => {
   const shop = await allOn(AT_DELIVERY);
@@ -334,7 +339,7 @@ it('late with a carrier: an order past its day says so until it is gone with a c
   shop.draw(`/orders/${gone.id}`);
   await screen.findByRole('button', { name: words.person.moreActs }, SLOW);
   expect(screen.queryByText(LATE)).toBeNull();
-}, 30_000);
+});
 
 it('who sets off, with a carrier: the send by carrier is kept from whoever may not press “Bắt đầu giao”', async () => {
   const shop = await allOn(AT_DELIVERY);
@@ -351,7 +356,7 @@ it('who sets off, with a carrier: the send by carrier is kept from whoever may n
   const carrier = { name: words.orders.outsideCarrier };
   const goOutside = async () => {
     shop.draw(`/orders/${id}`);
-    await user.click(await screen.findByRole('button', { name: 'Giao ngoài' }, SLOW));
+    await user.click(await screen.findByRole('button', { name: words.orders.outside }, SLOW));
     return within(await screen.findByRole('dialog'));
   };
   // the owner is asked by no list
@@ -363,7 +368,7 @@ it('who sets off, with a carrier: the send by carrier is kept from whoever may n
   const manager = await goOutside();
   expect(manager.getByRole('radio', { name: words.orders.outsideCounter })).toBeTruthy();
   expect(manager.queryByRole('radio', carrier)).toBeNull();
-}, 30_000);
+});
 
 it('a private link: its press stands on the customer’s page until turned off, the order’s form and page alike with and without', async () => {
   const shop = await allOn(AT_DELIVERY);
@@ -378,12 +383,12 @@ it('a private link: its press stands on the customer’s page until turned off, 
     drawn.unmount();
     drawn = shop.draw(`/orders/${id}`);
     await correctItem();
-    await screen.findByRole('button', { name: 'Tạo phiếu giao' }, SLOW);
+    await screen.findByRole('button', { name: words.orders.confirm }, SLOW);
     const page = screen.getAllByRole('button').map((button) => button.textContent);
     drawn.unmount();
     drawn = shop.draw('/orders/new');
     await customerBox();
-    await screen.findByRole('switch', { name: words.orders.noProducts }, SLOW);
+    await screen.findByRole('textbox', { name: words.orders.message }, SLOW);
     const form = screen.getAllByRole('button').map((button) => button.textContent);
     drawn.unmount();
     cleanup();
@@ -395,7 +400,17 @@ it('a private link: its press stands on the customer’s page until turned off, 
   const off = await seen();
   expect([on.press, off.press]).toEqual([true, false]);
   expect([off.page, off.form]).toEqual([on.page, on.form]);
-}, 30_000);
+});
+
+it('row goods: a computer’s list of orders has “Sản phẩm” and names the order’s product', async () => {
+  const shop = await allOn(AT_DELIVERY);
+  await written(shop, {}, true);
+  atWidth('wide');
+  shop.draw('/orders');
+  const table = await screen.findByRole('table', { name: words.nav.orders }, SLOW);
+  expect(screen.getByRole('columnheader', { name: words.nav.products })).toBeTruthy();
+  await waitFor(() => expect(table.textContent).toContain(CEMENT.name), SLOW);
+});
 
 // ---- the settings turned off over the orders written ----------------------------------------------------
 
@@ -443,4 +458,4 @@ it('every order setting turned off again: a draft of each sort opens and saves, 
     SLOW,
   );
   expect((await theOrder(shop, confirmed.id)).record.status).toBe('accepted');
-}, 30_000);
+});

@@ -5,9 +5,12 @@ import {
   type Order,
   paymentStateShown,
   paymentStateOf,
+  isUnnamed,
 } from '@credo/shared';
-import { Group } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import type { TFunction } from 'i18next';
+import { Caption } from '../../components/atoms/Caption';
+import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { Tag } from '../../components/atoms/Tag';
 import { RecordCode } from '../../components/atoms/RecordCode';
 import type { OrderGroup } from '../../parts/OrderPhoneList';
@@ -15,12 +18,13 @@ import { ORDER_ROWS } from '../../design-system/tokens';
 import { namedDay, shownDay } from '../../day';
 import type { useMoney } from '../../number';
 import { heldDays } from '../../deliveryMarks';
-import { StatusMarked } from '../../parts/StatusMarked';
+import { isMarked, StatusMarked, StatusMarks } from '../../parts/StatusMarked';
 import type { useStatusWords } from '../../flow';
 import { orderIsLate, orderIsUrgent } from '../../orderFilter';
+import { orderGoods } from '../../orderGoods';
 import { PaymentTag } from '../../parts/OrderPayments';
 import { groupsShown } from '../../paging';
-import { outsideTag } from '../../parts/OrderParts';
+import { outsideTag, buyerCalled } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
 import { PersonName } from '../../components/atoms/PersonName';
 import { customerPathFor, staffPathFor } from '../../parts/personPaths';
@@ -36,6 +40,7 @@ export function orderRows({
   words,
   today,
   owed,
+  goods,
   phone,
   rowsShown,
   urgentFound,
@@ -59,6 +64,8 @@ export function orderRows({
   today: string;
   /** The company's setting `owedLate`. */
   owed: boolean | undefined;
+  /** The company's setting `rowGoods`. */
+  goods: boolean | undefined;
   phone: boolean;
   rowsShown: number;
   urgentFound: Order[];
@@ -73,7 +80,7 @@ export function orderRows({
 }) {
   /** An order's customer cell: the name, with "Khách lẻ" beside it for a walk-in buyer. */
   const customerCell = (order: Order) =>
-    isWalkIn(order.customer) ? (
+    isWalkIn(order.customer) && !isUnnamed(order.customer) ? (
       <Group gap="xs" wrap="wrap">
         {order.customer.name}
         <Tag>{t('orders.walkIn')}</Tag>
@@ -81,20 +88,20 @@ export function orderRows({
     ) : (
       <PersonName quiet name={order.customer.name} to={customerPathFor(user, order.customer)} />
     );
-  /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
-  const marked = (order: Order, inTable = false) => (
-    <StatusMarked
-      oneLine={inTable}
-      status={order.state}
-      size="sm"
-      word={words.of('order', order)}
-      stepColour={words.colourOf('order', order)}
-      stepIcon={words.iconOf('order', order)}
-      late={orderIsLate(order, today, owed)}
-      urgent={orderIsUrgent(order)}
-      held={heldDays(order, today)}
-    />
-  );
+  /** The marks an order's status carries: late, urgent and its goods held. */
+  const flagsOf = (order: Order) => ({
+    late: orderIsLate(order, today, owed),
+    urgent: orderIsUrgent(order),
+    held: heldDays(order, today),
+  });
+  /** An order's status as a chip, in the company's colour for the step where it names one. */
+  const chipOf = (order: Order) => ({
+    status: order.state,
+    size: 'sm' as const,
+    word: words.of('order', order),
+    stepColour: words.colourOf('order', order),
+  });
+  const marked = (order: Order) => <StatusMarked oneLine {...chipOf(order)} {...flagsOf(order)} />;
   /** How many of the found each day holds, the urgent ones aside (their group counts them): every width says the day's count, not the page's. */
   const dayCounts = new Map<string, number>();
   for (const order of restFound) dayCounts.set(order.day, (dayCounts.get(order.day) ?? 0) + 1);
@@ -120,23 +127,30 @@ export function orderRows({
       title: dayHead(day),
       rows: orders,
     }));
-    const rowOf = (order: Order, withDriver: boolean) => ({
-      key: order.id,
-      to: `/orders/${order.id}`,
-      name: order.customer.name,
-      line: [
-        order.number,
-        isWalkIn(order.customer) ? t('orders.walkIn') : undefined,
-        withDriver ? (order.request?.driver.name ?? outsideTag(t, order)) : undefined,
-        withDriver && orderDayOf(order) !== order.day
-          ? t('orders.orderedOnRow', { day: shownDay(orderDayOf(order), language) })
-          : undefined,
-      ].filter((part): part is string => part !== undefined && part !== ''),
-      total: prices && order.total !== undefined ? money(order.total) : undefined,
-      payment: paymentWords(order),
-      badge: marked(order),
-      urgent: orderIsUrgent(order),
-    });
+    const rowOf = (order: Order, withDriver: boolean) => {
+      const said = goods ? orderGoods(t, order, today, language) : undefined;
+      const flags = flagsOf(order);
+      return {
+        key: order.id,
+        to: `/orders/${order.id}`,
+        name: order.customer.name,
+        line: [
+          order.number,
+          said?.pieces,
+          buyerCalled(t, order.customer).tag,
+          withDriver ? (order.request?.driver.name ?? outsideTag(t, order)) : undefined,
+          withDriver && orderDayOf(order) !== order.day
+            ? t('orders.orderedOnRow', { day: shownDay(orderDayOf(order), language) })
+            : undefined,
+        ].filter((part): part is string => part !== undefined && part !== ''),
+        total: prices && order.total !== undefined ? money(order.total) : undefined,
+        payment: paymentWords(order),
+        badge: <StatusBadge {...chipOf(order)} />,
+        marks: isMarked(flags) ? <StatusMarks {...flags} /> : undefined,
+        goods: said,
+        urgent: orderIsUrgent(order),
+      };
+    };
     // "Đơn gấp · N" above every other group, counted with the rows shown; "Đang xử lý" follows it.
     const shown = groupsShown(
       [
@@ -181,6 +195,16 @@ export function orderRows({
       ...shown.slice(urgentGroup.length),
     ];
   };
+  /** The PC's table cell of an order's goods: its products over its pieces. */
+  const goodsCell = (order: Order) => {
+    const { products, pieces } = orderGoods(t, order, today, language);
+    return (
+      <Stack key="products" gap={0}>
+        <span>{products}</span>
+        {pieces !== undefined && <Caption component="span">{pieces}</Caption>}
+      </Stack>
+    );
+  };
   /** The PC's table rows, a band over each day's first and the urgent ones'. */
   const tableRows = () =>
     pageRows.map((order, at) => {
@@ -208,8 +232,9 @@ export function orderRows({
           />,
           shownDay(orderDayOf(order), language),
           customerCell(order),
+          ...(goods ? [goodsCell(order)] : []),
           ...(prices && moneyShown ? [order.total === undefined ? '' : money(order.total)] : []),
-          marked(order, true),
+          marked(order),
           ...(moneyShown ? [<PaymentTag key="payment" order={order} />] : []),
           order.request ? (
             <PersonName
@@ -237,7 +262,7 @@ export function orderRows({
           onClick={plainPress(() => quick.open(order.id))}
         />,
         customerCell(order),
-        marked(order, true),
+        marked(order),
       ],
     }));
 
