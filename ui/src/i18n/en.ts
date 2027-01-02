@@ -959,7 +959,7 @@ export const en = {
     chooseDay: 'Choose a day',
     unsaved: 'Not saved',
     unsavedList: 'An order is not saved',
-    nobody: 'No note is waiting',
+    nobody: 'No deliveries to put in order.',
     deliveredAhead: '{{n}} earlier stops delivered',
     deliveredAheadOne: '{{n}} earlier stop delivered',
     up: 'Move up: {{name}}',

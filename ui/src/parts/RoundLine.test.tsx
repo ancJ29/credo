@@ -13,6 +13,8 @@ const note: DeliveryRequest = {
   ...DEMO_DELIVERIES.find((one) => one.day === DEMO_TODAY)!,
   state: 'waiting',
 };
+/** Another waiting note of the same driver and day: with it there is something to sort. */
+const second: DeliveryRequest = { ...note, id: `${note.id}-2` };
 const page = {
   user: { name: 'root', root: true, permissions: {} },
   today: () => DEMO_TODAY,
@@ -29,7 +31,7 @@ type Drawn = {
 };
 const line = ({
   status = 'ready',
-  notes = [note],
+  notes = [note, second],
   drawn = [note],
   order,
   whole = true,
@@ -90,6 +92,17 @@ describe('the line of a driver’s day', () => {
 
     line();
     expect(screen.getByText(words.notArranged)).toBeTruthy();
+  });
+
+  it('says neither that nobody arranged it nor when, of a day with one note waiting, and still counts its stop with no point', () => {
+    const order = { at: Date.parse(`${DEMO_TODAY}T01:00:00Z`), by: { name: 'Minh' } };
+    const one = line({ notes: [note, { ...second, state: 'delivered' }], order });
+    expect(screen.queryByText(/^Arranged at /)).toBeNull();
+    expect(screen.getByRole('button', { name: lost })).toBeTruthy();
+    one.unmount();
+
+    line({ notes: [note] });
+    expect(screen.queryByText(words.notArranged)).toBeNull();
   });
 
   it('counts no stop until every day is read', () => {

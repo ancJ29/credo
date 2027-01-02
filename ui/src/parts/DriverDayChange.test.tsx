@@ -196,6 +196,30 @@ describe('what a change of a driver’s day says it came to', () => {
     30_000,
   );
 
+  it('offers no sort of the new driver’s day where it has one note waiting', async () => {
+    const dialog = await open(3, (spied) => {
+      const read = spied.deliveriesCopy.getMockImplementation()!;
+      spied.deliveriesCopy.mockImplementation(async (day, version) => {
+        const reply = await read(day, version);
+        if (!reply.changed) return reply;
+        const [kept] = today.filter((one) => one.driver.id === other.id && one.state === 'waiting');
+        const records = reply.data.records.map((doc) =>
+          doc.record.driver.id === other.id && doc.record.id !== kept.id
+            ? { ...doc, record: { ...doc.record, state: 'delivered' as const } }
+            : doc,
+        );
+        return { ...reply, data: { ...reply.data, records } };
+      });
+      spied.changeDayDriver.mockResolvedValue({ moved: [waiting[0]] });
+    });
+    await give(dialog);
+
+    const moved = words.driverChange.movedOne.replace('{{name}}', other.name);
+    await screen.findByText(moved.replace('{{count}}', '1'), { exact: false });
+    // the list's own press alone
+    expect(screen.getAllByRole('link', { name: words.stops.sort })).toHaveLength(1);
+  }, 30_000);
+
   it('names the one note of a driver who has one', async () => {
     await open(1);
 

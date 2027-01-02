@@ -33,6 +33,7 @@ import {
   readDrafts,
   type RoundDraft,
   sameStops,
+  toSort,
 } from '../../roundDraft';
 import { byDriverThenNumber } from '../../sees';
 import { usePhone } from '../../usePhone';
@@ -157,20 +158,18 @@ function Sort(page: PageProps) {
   /** The driver's day saved last, said until the next act. */
   const [saved, setSaved] = useState<string>();
 
-  const waiting = made.docs
-    .map(({ record }) => record)
-    .filter((note) => note.state === 'waiting' && note.day >= today)
+  const all = made.docs.map(({ record }) => record);
+  const sortable = toSort(all, today);
+  const waiting = all
+    .filter((note) => note.state === 'waiting' && sortable.has(draftKey(note.driver.id, note.day)))
     .sort(byDriverThenNumber(codes));
   const ready = made.status === 'ready' && made.whole && rounds.status === 'ready';
   const orderOf = (driver: string, day: string): RoundDay | undefined =>
     rounds.data?.records
       .find(({ record }) => record.id === driver)
       ?.record.days.find((one) => one.day === day);
-  /** Every note of one driver and day, whatever its state. */
   const notesOf = (driver: string, day: string) =>
-    made.docs
-      .map(({ record }) => record)
-      .filter((note) => note.driver.id === driver && note.day === day);
+    all.filter((note) => note.driver.id === driver && note.day === day);
   /** The waiting stops the saved order numbers. */
   const savedStops = (driver: string, day: string) => {
     const order = orderOf(driver, day);
@@ -184,11 +183,11 @@ function Sort(page: PageProps) {
   const without = (held: Record<string, RoundDraft>, key: string) =>
     Object.fromEntries(Object.entries(held).filter(([other]) => other !== key));
 
-  // A draft equal to the saved order is none, and so is one of a day with nothing left to sort.
+  // A draft equal to the saved order is none, and so is one of a day with nothing to sort.
   const none = ready
     ? Object.keys(drafts).filter((key) => {
         const [driver, day] = key.split('/') as [string, string];
-        if (day < today) return true;
+        if (!sortable.has(key)) return true;
         const order = orderOf(driver, day);
         const view = dayView(notesOf(driver, day), order, drafts[key].stops);
         return sameStops(placedIds(view), savedStops(driver, day));

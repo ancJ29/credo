@@ -321,6 +321,10 @@ grey line, an optional `Tag`, and "⋯" only where its menu holds two acts or mo
 - **A driver's stops are sorted in one mode** (2026-12-28), by whoever holds the sorting right and sees every note: one press on the
   delivery notes, "Xếp thứ tự giao", a driver, a day. "Xếp tự động", then each stop moves by its two arrows or a drag handle; one
   "Lưu" writes it, and nothing is stored before. A driver only reads the numbers.
+  **Sorting is offered only from two** (2027-01-02): a driver's day has something to sort when two or more of its notes wait,
+  from today on (`toSort`). Below that there is no press, the day is no choice of the sort page (with none at all it says
+  "Không có phiếu nào cần xếp thứ tự."), a card says neither "Chưa xếp thứ tự" nor "Đã xếp lúc …", and an order changed and not
+  saved is dropped.
 - **A driver's card of one day holds "In {{count}} phiếu"** where the company prints slips.
 
 **Sorting** is one arrow icon on a column's heading that cycles none, A→Z, Z→A; there is no sort menu (2026-12-03). With no sort

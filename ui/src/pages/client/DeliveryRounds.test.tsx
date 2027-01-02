@@ -3,11 +3,13 @@ import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { changeRequests } from '../../../tests/deliveries';
+import { changeRequests, wholeLine } from '../../../tests/deliveries';
 import { openApp, person, type Spied } from '../../../tests/open';
 import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
 import { type Api } from '../../api';
+import { encodeState } from '../../addressState';
+import type { Device } from '../../device';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -182,6 +184,106 @@ describe('the line of an order not saved', () => {
     // said until the days are read whole, gone once they are
     await waitFor(() => expect(screen.queryByText(words.stops.unsavedList)).toBeNull(), SLOW);
     expect(screen.getByRole('region', { name: driver.name })).toBeTruthy();
+  });
+});
+
+const elsewhere = DEMO_DELIVERIES.find(
+  (one) => one.day === DEMO_TODAY && one.driver.code !== TUNG,
+)!;
+
+/** A company with a shop's place whose only waiting notes are these; the kept orders not saved are `drafts`, which the
+ * page's writes change. */
+const only =
+  (waiting: readonly { id: string }[], drafts: Record<string, unknown> = {}) =>
+  (spied: Spied, original: Api, device: Device) => {
+    round([])(spied, original);
+    const ids = new Set(waiting.map(({ id }) => id));
+    changeRequests(spied, original, (note) => ({
+      ...note,
+      state: ids.has(note.id) ? 'waiting' : 'delivered',
+    }));
+    const make = device.listKeep.bind(device);
+    device.listKeep = (scope) => {
+      const keep = make(scope);
+      return {
+        read: (list) => (list === 'roundDrafts' ? { ...drafts } : keep.read(list)),
+        write: (list, state) => {
+          if (list !== 'roundDrafts') return keep.write(list, state);
+          for (const key of Object.keys(drafts)) if (!(key in state)) delete drafts[key];
+        },
+      };
+    };
+  };
+const sortPress = () => screen.queryByRole('link', { name: words.stops.sort });
+
+describe('the press that sorts', () => {
+  const two = [...theirs.slice(0, 2), elsewhere];
+  const asked = (day: string, driver = '') =>
+    `/deliveries?day=${day}${driver && `&f=${encodeState({ r: driver })}`}`;
+
+  it.each([
+    ['nothing chosen', '/deliveries', true],
+    ['the driver who has two', asked(DEMO_TODAY, driver.id), true],
+    ['a driver who has one', asked(DEMO_TODAY, elsewhere.driver.id), false],
+    ['a day on which nothing waits', asked(addDays(DEMO_TODAY, 1)), false],
+    [
+      'a day long gone, whose list reads none of today’s days',
+      asked(addDays(DEMO_TODAY, -40)),
+      false,
+    ],
+    [
+      'a range that ends long ago, which leaves the days from today on',
+      `/deliveries?day=${addDays(DEMO_TODAY, -45)}&to=${addDays(DEMO_TODAY, -40)}`,
+      true,
+    ],
+  ])('under %s', async (_what, address, there) => {
+    atWidth('wide');
+    openApp(address, { override: only(two) });
+
+    await wholeLine();
+    await waitFor(() => expect(sortPress() !== null).toBe(there), SLOW);
+  });
+
+  it('is not drawn where no driver has two notes on one day', async () => {
+    atWidth('wide');
+    openApp('/deliveries', { override: only([theirs[0], elsewhere]) });
+
+    await screen.findByRole('region', { name: driver.name }, SLOW);
+    await wholeLine();
+    expect(sortPress()).toBeNull();
+  });
+});
+
+describe('an order not saved of a day down to one note', () => {
+  const kept = () => ({
+    [`${driver.id}/${DEMO_TODAY}`]: {},
+    [`${elsewhere.driver.id}/${DEMO_TODAY}`]: {},
+  });
+
+  it('is dropped with its line once the days are read whole', async () => {
+    const drafts = kept();
+    openApp('/deliveries', { override: only([...theirs.slice(0, 2), elsewhere], drafts) });
+
+    await screen.findByRole('link', { name: words.stops.sort }, SLOW);
+    await waitFor(() => expect(Object.keys(drafts)).toEqual([`${driver.id}/${DEMO_TODAY}`]), SLOW);
+    expect(screen.getByText(words.stops.unsavedList)).toBeTruthy();
+  });
+
+  it('is kept where a day could not be read', async () => {
+    const drafts = kept();
+    openApp('/deliveries', {
+      override: (spied, original, device) => {
+        only([theirs[0], elsewhere], drafts)(spied, original, device);
+        const read = spied.deliveriesCopy.getMockImplementation()!;
+        spied.deliveriesCopy.mockImplementation((day, version) =>
+          day === addDays(DEMO_TODAY, -20) ? Promise.reject(new Error('down')) : read(day, version),
+        );
+      },
+    });
+
+    await screen.findByRole('region', { name: driver.name }, SLOW);
+    expect(await screen.findByText(words.stops.unsavedList, {}, SLOW)).toBeTruthy();
+    expect(Object.keys(drafts)).toHaveLength(2);
   });
 });
 

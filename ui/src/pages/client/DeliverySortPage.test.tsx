@@ -60,7 +60,7 @@ async function arranged({ save: saved = true } = {}) {
     return copy.data.records.find(({ record }) => record.id === DRIVER)!.record.days[0];
   };
   const copyStore = memory();
-  const open = (address = ADDRESS) =>
+  const open = (address = ADDRESS, store: KeyValue = copyStore) =>
     drawApp(
       <App
         api={api}
@@ -68,7 +68,7 @@ async function arranged({ save: saved = true } = {}) {
         passkeys={parts.passkeys}
         build={parts.build}
         today={() => now}
-        copyStore={copyStore}
+        copyStore={store}
         test
       />,
       address,
@@ -547,15 +547,17 @@ describe('a check that brings no answer', () => {
 
 describe('the sort page at its edges', () => {
   /** Every delivery read changed by `change`; `undefined` leaves it out. */
-  const reading = (api: Api, change: (note: DeliveryRequest) => DeliveryRequest | undefined) => {
+  const reading = (
+    api: Api,
+    change: (note: DeliveryRequest) => DeliveryRequest | DeliveryRequest[] | undefined,
+  ) => {
     const read = api.deliveriesCopy.bind(api);
     return vi.spyOn(api, 'deliveriesCopy').mockImplementation(async (day, version) => {
       const reply = await read(day, version);
       if (!reply.changed) return reply;
-      const records = reply.data.records.flatMap((doc) => {
-        const record = change(doc.record);
-        return record ? [{ ...doc, record }] : [];
-      });
+      const records = reply.data.records.flatMap((doc) =>
+        [change(doc.record) ?? []].flat().map((record) => ({ ...doc, record })),
+      );
       return { ...reply, data: { ...reply.data, records } };
     });
   };
@@ -683,17 +685,48 @@ describe('the sort page at its edges', () => {
     },
   );
 
-  it('leaves a day’s only stop where it is when it is dragged', async () => {
+  it('offers no day of one note, and says so where no day has two', async () => {
     const { api, ids, open } = await arranged();
-    reading(api, (note) => (ids.slice(1).includes(note.id) ? undefined : note));
+    // the day of the link down to one note, two days later of the same driver with two each
+    reading(api, (note) => {
+      if (note.id !== ids[0]) return ids.includes(note.id) ? undefined : note;
+      return [0, 1, 1, 2, 2].map((later, at) => ({
+        ...note,
+        id: at ? `${note.id}-${at}` : note.id,
+        day: addDays(DAY, later),
+      }));
+    });
+    const first = open();
+    const days = await screen.findByRole('radiogroup', { name: words.stops.chooseDay }, SLOW);
+    expect(within(days).getAllByRole('radio')).toHaveLength(2);
+    first.unmount();
+
+    vi.restoreAllMocks();
+    reading(api, (note) => (note.id === ids[0] ? note : undefined));
+    open(ADDRESS, memory());
+    expect(await screen.findByText(words.stops.nobody, {}, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryByRole('button', { name: words.parts.save })).toBeNull();
+  });
+
+  it('drops a draft of a day down to one note, one nobody had arranged too', async () => {
+    const { api, ids, open } = await arranged({ save: false });
+    const first = open();
+    await downs();
+    const given = drawnIds() as string[];
+    await userEvent.click((await downs())[0]);
+    first.unmount();
+
+    // a device that reads the days anew, where one note of the day is left waiting
+    reading(api, (note) => (note.id === ids[0] ? note : undefined));
+    const second = open(ADDRESS, memory());
+    expect(await screen.findByText(words.stops.nobody, {}, SLOW)).toBeTruthy();
+    second.unmount();
+
+    vi.restoreAllMocks();
     open();
     await downs();
-
-    fireEvent.pointerDown(numberOfRow(0), finger(40));
-    fireEvent.pointerMove(numberOfRow(0), finger(150));
-    fireEvent.pointerUp(numberOfRow(0), finger(150));
-    expect(drawnIds()).toEqual(ids.slice(0, 1));
-    expect(save().hasAttribute('disabled')).toBe(true);
+    expect(drawnIds()).toEqual(given);
   });
 
   it('tells two stops of one customer apart, says one has no number yet, and moves nothing past an end or to its own place', async () => {
@@ -721,7 +754,8 @@ describe('the sort page at its edges', () => {
     const { api, open } = await arranged();
     reading(api, (note) => {
       if (note.driver.id !== DRIVER) return undefined;
-      return note.id === STOPS[0].id ? { ...note, day: addDays(DAY, 1) } : note;
+      // each of the day's notes twice, the second a day later: two days with two waiting or more
+      return [note, { ...note, id: `${note.id}-2`, day: addDays(note.day, 1) }];
     });
     open('/deliveries/sort');
 
