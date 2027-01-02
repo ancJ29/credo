@@ -31,7 +31,7 @@ import {
   totalOf,
 } from '@credo/shared';
 import { sealedFetch } from './ridge-seal';
-import { Refused } from './root-password';
+import { Refused } from './refused';
 
 const USAGE =
   'usage: close-measure <code> <environment> (the new company to make: its code must be free; the environment’s name, whose function’s log holds the close’s time; the connection in C_STORAGE_URL, INTERNAL_ACCESS_KEY, SERVICE_CODE and SERVICE_ACCESS_KEY, the app address in APP_ORIGIN)';

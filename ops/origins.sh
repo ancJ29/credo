@@ -5,7 +5,8 @@
 # shows the list. --add and --remove take one address, print the list before and after, and hold within a minute.
 # Then each proves itself: it asks the environment's own address the question a browser asks before a call from that
 # page (OPTIONS /api/request with that Origin) until the answer is the one wanted, at most 90 seconds: allowed after
-# --add, 403 after --remove. An environment whose function was not told of the list yet answers 404: deploy it first.
+# --add, 403 after --remove. An address already there, or after --remove not there, writes nothing and is proved the
+# same way, so a run can be run again after its own red. An environment whose function was not told of the list yet answers 404: deploy it first.
 # A refusal is said only after 60 seconds from the write: the function holds the list that long (bff/src/origins.ts's
 # ORIGINS_FRESH_MS), so one 403 before then may come from an instance that read it since, while another still allows.
 # For the tests only: ORIGINS_PROVE_S (90), ORIGINS_PROVE_TICK (5) and ORIGINS_FRESH_S (60).
@@ -158,7 +159,14 @@ if [ "$ACT" != show ]; then
     cp "$WORK/lines" "$WORK/after"
     printf '%s\n' "$ADDRESS" >>"$WORK/after"
   else
-    grep -qxF -- "$ADDRESS" "$WORK/lines" || die "$ADDRESS is not in the list: nothing was written"
+    if ! grep -qxF -- "$ADDRESS" "$WORK/lines"; then
+      ok "$ADDRESS is not in the list: nothing was written"
+      # a run stopped just after its write may be run again at once: the back end can still hold the old list
+      written=$(date +%s)
+      prove
+      verdict
+      exit
+    fi
     grep -vxF -- "$ADDRESS" "$WORK/lines" >"$WORK/after" || true
   fi
   aws s3 cp "$WORK/after" "s3://$bucket/$ORIGINS_KEY" --content-type 'text/plain; charset=utf-8' --only-show-errors

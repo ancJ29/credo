@@ -23,10 +23,6 @@
     "file": "demo/days.test.ts",
     "ms": 5
   },
-  "422b4de5e877d739": {
-    "file": "demo/mapping.test.ts",
-    "ms": 4
-  },
   "4b2dbf4f196fa265": {
     "file": "due.test.ts",
     "ms": 9
@@ -62,10 +58,6 @@
   "117c8ad006a20fce": {
     "file": "ridge-move.test.ts",
     "ms": 1035
-  },
-  "faef9914a638fb6b": {
-    "file": "ridge-root-password.test.ts",
-    "ms": 39509
   },
   "27453c081ac66f4f": {
     "file": "ridge.test.ts",

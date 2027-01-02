@@ -7,7 +7,7 @@ import {
   TUNNEL_TYPE,
   tunnelRequestSchema,
 } from '@credo/shared';
-import { Refused } from './root-password';
+import { Refused } from './refused';
 
 /** The verb's usage clause, which `ridge.ts`'s `USAGE` builds its own from. */
 export const SEAL_CLAUSE =

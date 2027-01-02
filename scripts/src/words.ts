@@ -1,7 +1,7 @@
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { DICTIONARIES } from '@credo/ui/words';
-import { Refused } from './root-password';
+import { Refused } from './refused';
 import { findWords, formatWords, replaceWords, type FoundWord } from './words-files';
 import { readWords, tidy, type WordsRow } from './words-read';
 

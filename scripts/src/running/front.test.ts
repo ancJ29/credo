@@ -173,6 +173,21 @@ describe('the local front', () => {
     }
   });
 
+  it('asks for the BFF’s address at each call where it is given what answers it', async () => {
+    let at = 'http://127.0.0.1:1';
+    const moved = createFront({ staticDir: dir, bffUrl: () => at });
+    const movedUrl = await listen(moved);
+    try {
+      expect((await fetch(`${movedUrl}/api/config`)).status).toBe(502);
+      at = bffUrl;
+      seen = [];
+      await fetch(`${movedUrl}/api/config`);
+      expect(seen.map((call) => call.url)).toEqual(['/api/config']);
+    } finally {
+      await close(moved);
+    }
+  });
+
   it('answers 502 when the BFF cannot be reached', async () => {
     const lonely = createFront({ staticDir: dir, bffUrl: 'http://127.0.0.1:1' });
     const lonelyUrl = await listen(lonely);

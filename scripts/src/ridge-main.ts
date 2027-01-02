@@ -1,7 +1,7 @@
 import { writeSync } from 'node:fs';
 import { runRidge } from './ridge';
 
-/** Everything on the standard input: `root-password`'s new password arrives on a pipe. */
+/** Everything on the standard input: `rekey`'s new key arrives on a pipe. */
 async function readStdin() {
   let text = '';
   for await (const chunk of process.stdin) text += String(chunk);
