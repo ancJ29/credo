@@ -1929,6 +1929,8 @@ export const en = {
     count: 'Count the goods',
     countHere: 'Here',
     countAll: 'All there',
+    countEvery: 'All of it is there',
+    countRest: 'The rest is there',
     countShort: '{{n}} short',
     countLeft: '{{n}} products to count',
     countDone: 'Confirm all {{sum}}',

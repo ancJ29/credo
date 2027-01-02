@@ -3070,7 +3070,7 @@ export const GUIDELINE: {
         { name: 'On a phone', line: 'The whole screen, its buttons at full width.' },
         {
           name: 'A count of goods',
-          line: 'A product each, its boxes at what is ordered; the foot outlined until each is counted.',
+          line: 'A product each, its boxes at what is ordered; the foot outlined until each is counted, with one press that counts them all.',
         },
         {
           name: 'A shortage’s answers',

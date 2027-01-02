@@ -507,7 +507,10 @@ history) it stays text (`PickLines`). A phone's list of goods is one everywhere 
 step, 2027-01-02). At that step "Kiểm hàng" is the one filled press, with no question over it. It opens a window over the order:
 a product each, its boxes at what is ordered, a tick "Đủ hàng" that becomes "Thiếu n" as a figure is lowered, the short boxes bold
 on amber; no box in hand as it opens. The foot is outlined ("Còn n sản phẩm chưa kiểm", a press goes to the next) until every
-product is counted, then filled, saying what is confirmed. An order with something missing shows what is there of what was ordered
+product is counted, then filled, saying what is confirmed. While two products or more are not counted, an outlined press
+in the same foot counts them all ("Tất cả đủ hàng", after the first tick "Còn lại đủ hàng"), keeping every figure; a quiet
+"Hoàn tác" then stands in its place until the next tick or figure. It sends nothing, and a second quick tap on the foot
+takes nothing. An order with something missing shows what is there of what was ordered
 on amber ("42/50"), what is missing in a line under its row, "Thiếu n" in the list's row, and one press, "Chọn cách giao", whose
 sheet holds the answers with nothing chosen. While something is short "Giao ngoài" is not offered, whatever was answered,
 since it hands over the whole order. Counting again and another answer are in "⋯" until a note is made. What the customer

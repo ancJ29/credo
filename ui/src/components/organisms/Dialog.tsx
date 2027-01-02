@@ -1,6 +1,6 @@
 import type { FlowColour } from '@credo/shared';
 import { Drawer, Group, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
-import { type ReactNode, type SubmitEvent, useEffect, useRef } from 'react';
+import { type MouseEvent, type ReactNode, type SubmitEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   PHONE_QUERY,
@@ -14,6 +14,7 @@ import {
 import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
+import { holdSecondTap } from '../holdSecondTap';
 import { FormMessage } from '../molecules/FormMessage';
 import { InRowOnPhone } from '../../inRowOnPhone';
 import { BottomSheet } from '../atoms/BottomSheet';
@@ -29,10 +30,18 @@ export type DialogAct = {
   colour?: FlowColour;
   /** The main drawn outlined: it leads somewhere in the window and finishes nothing. */
   outlined?: boolean;
+  /** Another drawn quiet: it takes the last press back. */
+  quiet?: boolean;
 };
 
 // The foot's acts: the one main (pressed by Enter too), the others before it, and whether the main is a danger.
-export type DialogActs = { main: DialogAct; others?: DialogAct[]; danger?: boolean };
+// `held`: a second tap where a press of the foot was takes nothing, for a foot whose acts change under the finger.
+export type DialogActs = {
+  main: DialogAct;
+  others?: DialogAct[];
+  danger?: boolean;
+  held?: boolean;
+};
 
 // What a confirm says about what will happen: the tile in a tone with its icon, which starts the header, and the lines.
 export type DialogConfirm = { tone: keyof typeof TONES; icon: ReactNode; lines: string[] };
@@ -72,7 +81,10 @@ export function Dialog({
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
-  const { main, others = [], danger } = acts ?? {};
+  const { main, others = [], danger, held } = acts ?? {};
+  const holdTaps = held
+    ? (event: MouseEvent<HTMLDivElement>) => holdSecondTap(event.nativeEvent)
+    : undefined;
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     // React carries a submit up through the portal to every form the dialog is drawn inside; this form's submit is its own.
@@ -86,7 +98,7 @@ export function Dialog({
           ...others.map((act) => (
             <ActionButton
               key={act.label}
-              meaning="other"
+              meaning={act.quiet ? 'quiet' : 'other'}
               wide={phone}
               onClick={act.onClick}
               busy={act.busy}
@@ -191,12 +203,13 @@ export function Dialog({
         {foot.length === 0 ? null : phone ? (
           <Stack
             gap="xs"
+            onClickCapture={holdTaps}
             className={asSheet ? `${classes.pinned} ${classes.sheetFoot}` : classes.foot}
           >
             {foot.reverse()}
           </Stack>
         ) : (
-          <div className={classes.pinned}>
+          <div className={classes.pinned} onClickCapture={holdTaps}>
             <ActionRow>{foot}</ActionRow>
           </div>
         )}

@@ -1,0 +1,31 @@
+/* A phone's presses: two in equal halves, the second at the left, one alone the whole width; where a name does not fit its half on one line, one a line, each the whole width, the main one (written second) on top. A name wider than the line breaks and its press grows. */
+.pair {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: var(--mantine-spacing-sm);
+}
+
+/* The main one written first (the home's pair): at the left, and on top where they stand one a line. */
+.mainFirst {
+  flex-wrap: wrap;
+}
+
+.pair > * {
+  display: grid;
+  flex: 1 1 calc(50% - var(--mantine-spacing-sm) / 2);
+  min-width: fit-content;
+}
+
+/* A press's own width (as its words) is said in its style. */
+.pair > * > * {
+  width: 100% !important;
+  height: auto;
+  min-height: max(var(--button-height), var(--credo-press));
+}
+
+.pair > * :global(.mantine-Button-label) {
+  height: auto;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

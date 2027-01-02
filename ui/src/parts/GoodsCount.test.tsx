@@ -1,8 +1,9 @@
 import { flowOfLine, type Line, type OrderDoc } from '@credo/shared';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { unhurried } from '../../tests/taps';
 import { DICTIONARIES } from '../i18n';
 import { GivenUp } from './GivenUp';
 import { GoodsCount } from './GoodsCount';
@@ -10,6 +11,7 @@ import { ShortSheet } from './ShortAnswer';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
+afterEach(() => void vi.restoreAllMocks());
 const size = (of: string, quantity: number) => ({ of: { size: of }, quantity });
 const fields = [{ key: 'size', label: { vi: 'Cỡ', en: 'Size' } }];
 
@@ -103,6 +105,96 @@ describe('the count’s window of several products', () => {
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getAllByRole('checkbox')).toHaveLength(2);
     expect(dialog.getAllByRole('separator')).toHaveLength(1);
+  });
+});
+
+describe('the press that counts every product', () => {
+  const line = (productId: string, code: string, quantity: number) => ({
+    productId,
+    code,
+    name: 'Áo bra',
+    unit: 'đôi',
+    quantity,
+    price: 1000,
+    amount: quantity * 1000,
+  });
+  const three = (id: number) =>
+    docOf(id, { lines: [line('a', 'AB-01', 2), line('b', 'AB-02', 3), line('c', 'AB-03', 4)] });
+  const open = async (doc: OrderDoc) => {
+    const onCount = vi.fn();
+    const drawn = draw(window(doc, onCount), 'vi');
+    const dialog = within(await screen.findByRole('dialog'));
+    const ticks = () => dialog.getAllByRole<HTMLInputElement>('checkbox').map((one) => one.checked);
+    const press = (name: string) => user.click(dialog.getByRole('button', { name }));
+    const quick = () =>
+      [words.orders.countEvery, words.orders.countRest, words.orders.undoDrop].filter((name) =>
+        dialog.queryByRole('button', { name }),
+      );
+    return { drawn, dialog, ticks, press, quick, onCount };
+  };
+  const allThere = words.orders.countDone.replace('{{sum}}', '9 đôi');
+
+  it('sends nothing, nor does a second quick tap where it was', async () => {
+    const { dialog, ticks, onCount } = await open(three(21));
+    const tap = (name: string) =>
+      fireEvent.click(dialog.getByRole('button', { name }), { detail: 1 });
+    // an earlier test's press may still be holding: a tap far from it ends that
+    fireEvent.click(document.body, { detail: 1, clientX: 500 });
+    tap(words.orders.countEvery);
+    expect(ticks()).toEqual([true, true, true]);
+    // at once and in the same place: the press now under the finger takes nothing
+    tap(allThere);
+    tap(words.orders.undoDrop);
+    expect(onCount).not.toHaveBeenCalled();
+    expect(ticks()).toEqual([true, true, true]);
+  });
+
+  it('keeps a shortage typed before it, which alone is sent at the confirm', async () => {
+    unhurried();
+    const { dialog, press, quick, onCount } = await open(three(22));
+    const box = dialog.getAllByRole('textbox')[1];
+    await user.clear(box);
+    await user.type(box, '1');
+    expect(quick()).toEqual([words.orders.countRest]);
+    await press(words.orders.countRest);
+    expect(onCount).not.toHaveBeenCalled();
+    await press(words.orders.countDoneShort.replace('{{sum}}', '2 đôi'));
+    expect(onCount).toHaveBeenCalledExactlyOnceWith([{ productId: 'b', quantity: 2 }]);
+  });
+
+  it('is taken back by "Hoàn tác" to the ticks as they stood, until the next tick or figure', async () => {
+    unhurried();
+    const { dialog, ticks, press, quick } = await open(three(23));
+    const tick = (at: number) => user.click(dialog.getAllByRole('checkbox')[at]);
+    await tick(2);
+    await press(words.orders.countRest);
+    expect(quick()).toEqual([words.orders.undoDrop]);
+    await press(words.orders.undoDrop);
+    expect(ticks()).toEqual([false, false, true]);
+    await press(words.orders.countRest);
+    await tick(0);
+    // one left has its own tick
+    expect(quick()).toEqual([]);
+    await tick(1);
+    await press(words.orders.countRest);
+    const box = dialog.getAllByRole('textbox')[0];
+    await user.clear(box);
+    expect(quick()).toEqual([]);
+  });
+
+  it('cannot be taken back once the window was closed, the ticks kept', async () => {
+    unhurried();
+    const first = await open(three(24));
+    await first.press(words.orders.countEvery);
+    first.drawn.unmount();
+    const again = await open(three(24));
+    expect(again.ticks()).toEqual([true, true, true]);
+    expect(again.quick()).toEqual([]);
+  });
+
+  it('is not drawn for an order of one product', async () => {
+    const { quick } = await open(docOf(25));
+    expect(quick()).toEqual([]);
   });
 });
 
