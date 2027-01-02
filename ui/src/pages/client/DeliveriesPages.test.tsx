@@ -21,7 +21,7 @@ import {
 } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   daysRead,
   holdRequests,
@@ -895,6 +895,9 @@ describe('a waiting delivery’s day changed on its own page', () => {
     expect(none()).toBeNull();
     document.body.innerHTML = '';
 
+    // the phone's quick days are read from the clock: it stands at the data's day
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${DEMO_TODAY}T10:00:00`) });
+    onTestFinished(() => void vi.useRealTimers());
     atWidth('phone');
     await opened();
     await openWindow();
