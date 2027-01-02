@@ -6494,7 +6494,7 @@ export const GUIDELINE: {
         },
         {
           name: 'A step that counts goods',
-          line: 'Under the fold, the tick on with its box for the button’s words; “Xuống” says the count would go.',
+          line: 'Under the fold, the tick on with its box for the button’s words; “Xuống” and the removal say the count would go.',
         },
         {
           name: 'A step that cannot count',

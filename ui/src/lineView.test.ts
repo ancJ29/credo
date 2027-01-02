@@ -241,6 +241,10 @@ describe('a step’s icon', () => {
     expect(drawn.parted).toEqual({ word: both('Một phần'), colour: 'hue-2', icon: 'truck' });
     expect(at(drawn, { partedIcon: null }).parted).toEqual(named.parted);
     expect(at(SPORTSWEAR, { partedIcon: 'truck' })).not.toHaveProperty('parted');
+    expect(at(SPORTSWEAR, { parted: both('Một phần'), partedIcon: 'truck' }).parted).toEqual({
+      word: both('Một phần'),
+      icon: 'truck',
+    });
   });
 });
 

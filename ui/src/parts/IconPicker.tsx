@@ -7,6 +7,22 @@ import { flowIconNode } from '../design-system/tokens';
 import { useIconSizes } from '../iconSizes';
 import classes from './ColourPicker.module.css';
 
+/** Each icon's own name in the dictionaries. */
+const NAMES = {
+  'clipboard-list': 'flow.icon.clipboardList',
+  check: 'flow.icon.check',
+  package: 'flow.icon.package',
+  'truck-delivery': 'flow.icon.truckDelivery',
+  'package-export': 'flow.icon.packageExport',
+  'file-off': 'flow.icon.fileOff',
+  pencil: 'flow.icon.pencil',
+  'file-plus': 'flow.icon.filePlus',
+  'circle-check': 'flow.icon.circleCheck',
+  truck: 'flow.icon.truck',
+  clock: 'flow.icon.clock',
+  'circle-x': 'flow.icon.circleX',
+} as const satisfies Record<FlowIcon, string>;
+
 /**
  * The picker of a status's one icon, built as `ColourPicker` is: a trigger (the icon, its name, a chevron) that
  * opens a press for each of `FLOW_ICONS` and one for none, the chosen one ringed. Choosing sets the one stored
@@ -27,7 +43,7 @@ export function IconPicker({
   const { t } = useTranslation();
   const icons = useIconSizes();
   const wordOf = (icon: FlowIcon | undefined) =>
-    icon === undefined ? t('flow.sheet.noIcon') : t(`flow.icon.${icon}`);
+    t(icon === undefined ? 'flow.sheet.noIcon' : NAMES[icon]);
   return (
     <ButtonPopover
       button={(opened) => (

@@ -84,6 +84,21 @@ describe('the pickers of a step’s look', () => {
     expect(onSave).toHaveBeenLastCalledWith({});
   });
 
+  it('saves an icon taken off, of a step and of a name in part', async () => {
+    const onSave = vi.fn();
+    const draft: StepDraft = {
+      ...DRAFT,
+      icon: 'truck',
+      parted: { vi: 'Một phần', en: 'Một phần' },
+      partedLook: { colour: 'info', icon: 'truck' },
+    };
+    draw(<StepSheet draft={draft} languages={['vi']} onSave={onSave} onClose={vi.fn()} />, 'vi');
+    await pick('Có hàng', words.flow.sheet.noIcon);
+    await pick('Một phần', words.flow.sheet.noIcon);
+    await save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ icon: null, partedIcon: null });
+  });
+
   it('offers no “Không có” at a step that always draws an icon', async () => {
     draw(
       <StepSheet

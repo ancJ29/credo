@@ -197,7 +197,9 @@ export const StepSheetStates = [
             countHint: { vi: 'Kiểm hàng', en: 'Count the goods' },
           },
         }}
+        onUp={() => {}}
         onDown={() => {}}
+        removal={{ lines: ['Nút “Kiểm hàng” sẽ không còn.'], onRemove: () => {} }}
         countGoes={{ down: 'Nút “Kiểm hàng” sẽ không còn.' }}
       />
     ),

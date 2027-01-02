@@ -82,8 +82,7 @@ export type Line = z.infer<typeof lineSchema>;
  * beside the path; what is left sent to no step it has; goods counted at a step that is not of the path, has no
  * side step right after it, or no step of the path after that one; words for the count's button where nothing
  * is counted. */
-export type LineProblem =
-  'shape' | 'key' | 'hold' | 'out' | 'give' | 'rest' | 'count' | 'countAct';
+export type LineProblem = 'shape' | 'key' | 'hold' | 'out' | 'give' | 'rest' | 'count' | 'countAct';
 export type LineChecked = { line: Line } | { problem: LineProblem; at: string };
 
 /** The steps a count at `at` goes between: the side step right after it, where an order short of something stands,

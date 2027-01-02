@@ -669,6 +669,26 @@ describe('Settings › Statuses and rules: how a step is gone by', () => {
     expect(api.saveFlowSetup).not.toHaveBeenCalled();
   });
 
+  it('saves a new step with the icon picked for it', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    await user.type(box(words.flow.sheet.name, 'English'), 'Packed');
+    await user.click(
+      screen.getByRole('button', {
+        name: words.flow.edit.iconOf.replace('{{name}}', 'Packed'),
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: words.flow.icon.package }));
+    await save();
+
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalled());
+    expect(api.saveFlowSetup.mock.lastCall![0].line.steps.at(-1)).toMatchObject({
+      icon: 'package',
+    });
+  });
+
   it('says before the press, at the move, the side tick and the removal, that the count’s button will go', async () => {
     const step = (key: string, name: string) => ({ key, word: { vi: name, en: name } });
     const line: Line = {
