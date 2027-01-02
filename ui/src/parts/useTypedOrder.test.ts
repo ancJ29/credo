@@ -1,10 +1,13 @@
 import type { CustomField, OrderDoc, Product } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import type { PageProps } from '../page';
 import type { TypedBoxes, TypedForm } from '../typedOrders';
 import { linesAndNoteAlone, restoredAddRow, restoredEdit } from './keptEdit';
-import { useFormStart } from './useTypedOrder';
+import { useFormStart, useSpentForm } from './useTypedOrder';
 
 const boxes: TypedBoxes = {
   customerId: 'c1',
@@ -137,5 +140,38 @@ describe('a kept draft whose line by size had its figures erased', () => {
     expect(result.current.lines.filter((line) => line.productId === first.productId)).toEqual(
       lines,
     );
+  });
+});
+
+describe('a new order’s form once its saved order’s page is asked for', () => {
+  const router = ({ children }: { children: ReactNode }) =>
+    createElement(MemoryRouter, {
+      initialEntries: ['/orders', '/orders/new?typed=a', '/orders/new?typed=a&step=2'],
+      initialIndex: 2,
+      children,
+    });
+  /** The form still on the screen, on step 2. */
+  const drawn = () =>
+    renderHook(
+      () => ({
+        ...useSpentForm({} as PageProps, 'a'),
+        go: useNavigate(),
+        path: useLocation().pathname,
+      }),
+      { wrapper: router },
+    ).result;
+
+  it('walks on past a way back made before that page is drawn', () => {
+    const form = drawn();
+    act(() => form.current.opened());
+    act(() => void form.current.go(-1));
+    expect(form.current.path).toBe('/orders');
+  });
+
+  it('stays through any other change of its address', () => {
+    const form = drawn();
+    act(() => form.current.opened());
+    act(() => void form.current.go('/orders/new?typed=a&step=1', { replace: true }));
+    expect(form.current.path).toBe('/orders/new');
   });
 });

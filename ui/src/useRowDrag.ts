@@ -101,7 +101,8 @@ export function useRowDrag<Row>({
       const middle = other.top + other.height / 2;
       return index < from ? top > middle : top + own.height > middle;
     }).length;
-    const gap = spans.length > 1 ? spans[1].top - first.top - first.height : 0;
+    // two rows or more: a day of one note is offered no order (`toSort`)
+    const gap = spans[1].top - first.top - first.height;
     const shifts: Record<string, number> = { [held.id]: moved };
     others.forEach(({ id }, index) => {
       if (index >= from && index < held.to) shifts[id] = -(own.height + gap);
