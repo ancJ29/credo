@@ -2676,8 +2676,8 @@ refuses "  a step that may fail and go on is refused" "may fail and go on" ci_de
 # app_guards <workflow>: row 34, the app's gate in CI, and row 24's half: the bundle under Node 24. One job a package
 # (every package pnpm-workspace.yaml lists, so none is dropped), each running that package's own check under a
 # 15-minute cap, 28 for `app-visual` alone (it ran to 14.8 minutes and was stopped at 15 on a loaded runner; the scripts' and
-# ui's tests run in their shards, under 28, and `app-scripts` and `app-ui` only merge them), and the job `app`, which the
-# deploy waits on, needing every one of them with no `if` of its own.
+# ui's tests run in their shards, under 28, and `app-scripts` and `app-ui` only merge them), and the job `app`, the app's
+# one verdict, needing every one of them with no `if` of its own.
 job_block() { awk -v j="$2" '$0 == "  " j ":" {f = 1; next} f && /^  [A-Za-z0-9_-]+:/ {exit} f' "$1"; }
 app_guards() {
   local pkgs p block missing='' want_needs='' n24 n26 chk have
