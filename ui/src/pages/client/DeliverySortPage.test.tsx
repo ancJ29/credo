@@ -339,6 +339,22 @@ describe('a stop dragged by its number', () => {
     await waitFor(() => expect(window.scrollY).toBeLessThan(low));
     fireEvent.keyDown(window, { key: 'Escape' });
   });
+
+  it('scrolls both ways on a phone, which draws no bar at this page', async () => {
+    atWidth('phone');
+    const { open } = await arranged();
+    open();
+    await downs();
+    laidOut();
+
+    fireEvent.pointerDown(numberOfRow(0), finger(40));
+    fireEvent.pointerMove(numberOfRow(0), finger(690));
+    await waitFor(() => expect(window.scrollY).toBeGreaterThan(100));
+    const low = window.scrollY;
+    fireEvent.pointerMove(numberOfRow(0), finger(10));
+    await waitFor(() => expect(window.scrollY).toBeLessThan(low));
+    fireEvent.keyDown(window, { key: 'Escape' });
+  });
 });
 
 describe('an order changed and not saved', () => {
