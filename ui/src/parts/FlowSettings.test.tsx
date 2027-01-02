@@ -638,6 +638,37 @@ describe('Settings › Statuses and rules: how a step is gone by', () => {
     expect(api.saveFlowSetup.mock.lastCall![0].line.count).toBe('found');
   });
 
+  it('refuses words for the count’s button that another button of the order says, and a button that says the count’s', async () => {
+    const step = (key: string, name: string) => ({
+      key,
+      word: { vi: name, en: name },
+      act: { vi: `Go ${name}`, en: `Go ${name}` },
+    });
+    const line: Line = {
+      steps: [step('found', 'Found'), { ...step('short', 'Short'), aside: true }, step('ok', 'Ok')],
+      count: 'found',
+    };
+    const { api } = openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+    const said = (name: string) => words.flow.sheet.sameAct.replace('{{name}}', name);
+
+    await open('Found');
+    await ways();
+    await user.type(box(words.flow.sheet.countAct, 'English'), 'go ok');
+    await save();
+    expect(sheet().getByText(said('go ok'))).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await open('Ok');
+    await retype(box(words.flow.sheet.button, 'English'), words.orders.count);
+    await save();
+    expect(sheet().getByText(said(words.orders.count))).toBeTruthy();
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
+  });
+
   it('says, before a step is removed, that orders are then given from any step and what is left goes back', async () => {
     const line: Line = {
       steps: [{ key: 'packed', word: { vi: 'Đã gói', en: 'Packed' } }],

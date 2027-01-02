@@ -146,6 +146,7 @@ describe('what a line may not say', () => {
     [{ count: 'side' }, 'count'],
     [{ count: 'b' }, 'count'],
     [{ count: 'last' }, 'count'],
+    [{ countAct: { vi: 'Cân', en: 'Weigh' } }, 'countAct'],
     [{ steps: [{ key: 'parted', ...look('x') }] }, 'key'],
   ])('refuses %o', (more, problem) => {
     expect(checkLine({ ...LINE, ...more })).toMatchObject({ problem });
@@ -164,6 +165,22 @@ describe('a line that counts no goods', () => {
     const { count, ...order } = flowOfLine({ ...LINE, count: 'a' }).kinds['order'];
     expect(count).toEqual({ at: 'a', short: 'side', next: 'b' });
     expect(order).toStrictEqual(plain.kinds['order']);
+  });
+});
+
+describe('the words of the count’s button', () => {
+  const words = { vi: 'Cân bánh', en: 'Weigh' };
+
+  it('are kept on a line that counts, change nothing the engine runs, and a line stored without reads as before', () => {
+    const line = { ...LINE, count: 'a', countAct: words };
+    expect(checkLine(line)).toMatchObject({ line: { countAct: words } });
+    expect(flowOfLine(line)).toStrictEqual(flowOfLine({ ...LINE, count: 'a' }));
+    expect(checkLine({ ...LINE, count: 'a' })).toStrictEqual({ line: { ...LINE, count: 'a' } });
+  });
+
+  it('are at most as long as a step’s name', () => {
+    const long = { vi: 'x'.repeat(41), en: 'x' };
+    expect(checkLine({ ...LINE, count: 'a', countAct: long })).toMatchObject({ problem: 'shape' });
   });
 });
 

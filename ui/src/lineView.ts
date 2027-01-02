@@ -3,6 +3,7 @@ import {
   DEFAULT_LINE,
   type FlowColour,
   flowOfLine,
+  type Language,
   type Line,
   type Look,
   sameValue,
@@ -66,8 +67,18 @@ export function goodsMark(line: Line, { kind, key }: StepRow): 'held' | 'out' | 
 
 export type Words = Look['word'];
 
+/** The company's own words for the count's button in the language read, none where it typed none. */
+const ownCountWord = (line: Line, language: Language) => line.countAct?.[language].trim();
+
 /** The words of the count's button, as the order's page and everything that names it says them. */
-export const countWord = (t: TFunction): string => t('orders.count');
+export const countWord = (line: Line, language: Language, t: TFunction): string =>
+  ownCountWord(line, language) || t('orders.count');
+
+/** The words of the press that counts again, by the company's own word where it typed one. */
+export const countAgainWord = (line: Line, language: Language, t: TFunction): string => {
+  const word = ownCountWord(line, language);
+  return word ? t('orders.countAgainOwn', { word }) : t('orders.countAgain');
+};
 
 /** The words the company gave the button of a step, none where its button says credo's words. A delivery's cancel is the order's own "Hủy"; the give's is the order's where it reads one. */
 export function actOfRow(line: Line, { kind, key }: StepRow): Words | undefined {
@@ -111,6 +122,8 @@ export type StepChange = {
   rest?: boolean;
   /** Goods are counted at this step. */
   count?: boolean;
+  /** The company's own words for the count's button; `null`: credo's. */
+  countAct?: Words | null;
   /** At "delivered": the name of an order delivered in part; `null`: none. */
   parted?: Words | null;
 };
@@ -140,7 +153,8 @@ export function withStep(
   change: StepChange,
   wordOf: (kind: StepRow['kind'], key: string) => Words,
 ): Line {
-  const { orderWord, records, first, aside, giveFrom, rest, count, parted, ...typed } = change;
+  const { orderWord, records, first, aside, giveFrom, rest, count, countAct, parted, ...typed } =
+    change;
   // the step "the goods left" taken off says nothing else of itself; the give's sheet has the switch too, and stays
   if (records === false && row.key === 'left') return notRecorded(line);
   const changedLine = waysChanged(stepChanged(line, row, typed, wordOf), row, {
@@ -148,6 +162,7 @@ export function withStep(
     giveFrom,
     rest,
     count,
+    countAct,
     parted,
   });
   const named =
@@ -178,8 +193,9 @@ function waysChanged(
     giveFrom,
     rest,
     count,
+    countAct,
     parted,
-  }: Pick<StepChange, 'aside' | 'giveFrom' | 'rest' | 'count' | 'parted'>,
+  }: Pick<StepChange, 'aside' | 'giveFrom' | 'rest' | 'count' | 'countAct' | 'parted'>,
 ): Line {
   let next = line;
   if (aside !== undefined) {
@@ -198,6 +214,9 @@ function waysChanged(
   }
   if (rest !== undefined) next = rest ? { ...next, rest: row.key } : without(next, 'rest');
   if (count !== undefined) next = count ? { ...next, count: row.key } : without(next, 'count');
+  if (countAct !== undefined) {
+    next = countAct ? { ...next, countAct } : without(next, 'countAct');
+  }
   if (parted !== undefined) {
     next = parted ? { ...next, parted: { ...next.parted, word: parted } } : without(next, 'parted');
   }
@@ -205,12 +224,14 @@ function waysChanged(
 }
 
 /** The line with its count only where its steps still make one: a step moved, removed or made a side step takes the
- * tick with it where the line would be refused. */
-const stillCounted = (line: Line): Line =>
-  line.count !== undefined && !countSteps(line.steps, line.count) ? without(line, 'count') : line;
+ * tick with it where the line would be refused, and the count's words go with the tick. */
+const stillCounted = (line: Line): Line => {
+  if (line.count !== undefined && countSteps(line.steps, line.count)) return line;
+  return without(without(line, 'count'), 'countAct');
+};
 
 /** The line without one of the things it may say nothing of. */
-function without(line: Line, key: 'giveFrom' | 'rest' | 'parted' | 'count'): Line {
+function without(line: Line, key: 'giveFrom' | 'rest' | 'parted' | 'count' | 'countAct'): Line {
   const next = { ...line };
   delete next[key];
   return next;

@@ -33,6 +33,9 @@ export type StepDraft = {
     /** Goods counted at this step; none on "confirmed". `countClosed`: the steps make no count here. */
     count?: boolean;
     countClosed?: boolean;
+    /** The company's words for the count's button, empty where it says credo's, which `countHint` shows faint. */
+    countAct?: Words;
+    countHint?: Words;
   };
   /** At "delivered": the name of an order delivered in part, empty where it keeps its step's. */
   parted?: Words;
@@ -106,7 +109,12 @@ export function StepSheet({
   const typed = (was: Words, language: Language, text: string): Words =>
     single ? { vi: text, en: text } : { ...was, [language]: text };
   const labelOf = (
-    label: 'flow.sheet.name' | 'flow.sheet.button' | 'flow.sheet.orderName' | 'flow.sheet.parted',
+    label:
+      | 'flow.sheet.name'
+      | 'flow.sheet.button'
+      | 'flow.sheet.countAct'
+      | 'flow.sheet.orderName'
+      | 'flow.sheet.parted',
     language: Language,
   ) => (single ? t(label) : `${t(label)} (${LANGUAGE_NAMES[language]})`);
 
@@ -122,6 +130,10 @@ export function StepSheet({
         : { giveFrom: ways.giveFrom && !ways.aside }),
       ...(ways.rest === was.rest ? {} : { rest: ways.rest }),
       ...(ways.count === was.count ? {} : { count: ways.count! }),
+      // the box stands only under a tick that is on
+      ...(ways.count && !ways.aside && ways.countAct !== was.countAct
+        ? { countAct: blank(ways.countAct!) ? null : filled(ways.countAct!) }
+        : {}),
     };
   };
 
@@ -301,6 +313,26 @@ export function StepSheet({
                     setWays({ ...ways, count: currentTarget.checked })
                   }
                 />
+              )}
+              {/* set in from the tick it belongs to */}
+              {ways.count && !ways.aside && ways.countAct !== undefined && (
+                <Stack gap="md" pl="xl">
+                  {languages.map((language) => (
+                    <TextInput
+                      key={`count-${language}`}
+                      label={labelOf('flow.sheet.countAct', language)}
+                      maxLength={FLOW_LIMITS.name}
+                      placeholder={ways.countHint?.[language]}
+                      value={ways.countAct![language]}
+                      onChange={({ currentTarget }) =>
+                        setWays({
+                          ...ways,
+                          countAct: typed(ways.countAct!, language, currentTarget.value),
+                        })
+                      }
+                    />
+                  ))}
+                </Stack>
               )}
             </Stack>
           </Fold>

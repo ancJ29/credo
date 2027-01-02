@@ -148,6 +148,12 @@ export function useStepEditor({
       ...(step
         ? {
             count: line.count === key,
+            // the words are the line's: they stay with the company where the tick moves
+            countAct: line.countAct ?? NONE,
+            countHint: {
+              vi: i18n.getFixedT('vi')('orders.count'),
+              en: i18n.getFixedT('en')('orders.count'),
+            },
             ...(line.count === key || countSteps(onPath(line.steps, key), key)
               ? {}
               : { countClosed: true }),
@@ -164,7 +170,10 @@ export function useStepEditor({
    * same record draws. Only what is typed now is judged, so a line stored so still opens and saves. `row` none:
    * a new step.
    */
-  const saidTwice = (row: StepRow | undefined, { word, act, orderWord, parted }: StepChange) => {
+  const saidTwice = (
+    row: StepRow | undefined,
+    { word, act, orderWord, parted, count, countAct }: StepChange,
+  ) => {
     const { line } = doc!;
     const plain = (word: string) => word.trim().toLocaleLowerCase();
     // judged in the languages whose word changes: a box left alone says what was stored
@@ -210,15 +219,32 @@ export function useStepEditor({
       twin ?? names.find(({ typed, was }) => read.some((word) => same(typed, word, was)));
     if (name)
       return t('flow.sheet.sameName', { name: name.typed[i18n.language as Language].trim() });
-    if (!act) return undefined;
     // the order draws its own buttons, the give's and the cancel's; a note its other two
     const onOrder = (one: StepRow) =>
       one.kind === 'order' || one.key === 'waiting' || one.key === 'cancelled';
-    const beside = others([...rows.order, ...rows.request]).filter(
-      (one) => onOrder(one) === (row === undefined || onOrder(row)),
-    );
-    return beside.some((one) => same(act, buttonOf(one), row && buttonOf(row)))
-      ? t('flow.sheet.sameAct', { name: act[i18n.language as Language].trim() })
+    const said = (button: Words) =>
+      t('flow.sheet.sameAct', { name: button[i18n.language as Language].trim() });
+    const counting: Words = line.countAct ?? {
+      vi: i18n.getFixedT('vi')('orders.count'),
+      en: i18n.getFixedT('en')('orders.count'),
+    };
+    // the count's button stands among the order's, so its words are judged against every one of them
+    if (
+      countAct &&
+      [...rows.order, ...rows.request]
+        .filter(onOrder)
+        .some((one) => same(countAct, buttonOf(one), counting))
+    )
+      return said(countAct);
+    if (!act) return undefined;
+    const mine = row === undefined || onOrder(row);
+    const beside = others([...rows.order, ...rows.request]).filter((one) => onOrder(one) === mine);
+    const counted =
+      mine && line.count !== undefined && count !== false ? [countAct ?? counting] : [];
+    return [...counted, ...beside.map(buttonOf)].some((one) =>
+      same(act, one, row && buttonOf(row)),
+    )
+      ? said(act)
       : undefined;
   };
 

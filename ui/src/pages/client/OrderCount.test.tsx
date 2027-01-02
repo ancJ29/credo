@@ -38,7 +38,8 @@ async function atCount(width: 'phone' | 'wide' = 'phone', line: Line = LINE) {
   });
   await user.click(await screen.findByRole('button', { name: vi.orders.confirmAlone }));
   await user.click(await screen.findByRole('button', { name: 'Có hàng' }));
-  await user.click(await screen.findByRole('button', { name: vi.orders.count }));
+  const press = line.countAct?.vi ?? vi.orders.count;
+  await user.click(await screen.findByRole('button', { name: press }));
   return drawn;
 }
 
@@ -103,6 +104,19 @@ describe('the count of an order’s goods on a phone', () => {
     await waitFor(() => expect(api.answerShort).toHaveBeenCalledTimes(2));
     // what was given up stands under the goods, and no amber is left
     expect(await screen.findByText(new RegExp(vi.orders.givenUp.split(':')[0], 'u'))).toBeTruthy();
+  });
+
+  it('says the company’s own words on the press, its window, the count again and the history', async () => {
+    await atCount('phone', { ...LINE, countAct: { vi: 'Cân bánh', en: 'Weigh' } });
+    const dialog = await inWindow();
+    expect(dialog.getByText('Cân bánh')).toBeTruthy();
+    await countShort();
+    await pressMenuAct(user, vi.orders.countAgainOwn.replace('{{word}}', 'Cân bánh'));
+    await user.click((await inWindow()).getByRole('button', { name: vi.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await pressMenuAct(user, vi.history.title);
+    expect(await screen.findByText(/Cân bánh: Thiếu hàng/u)).toBeTruthy();
+    expect(screen.queryByText(/Kiểm hàng/u)).toBeNull();
   });
 
   it('draws the shortage from 768 with the answer in the row', async () => {

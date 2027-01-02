@@ -27,6 +27,7 @@ import { StepSays } from './StepSays';
  * until the app is reloaded or its goods change. */
 export function GoodsCount({
   doc,
+  title,
   busy,
   outcome,
   onCount,
@@ -34,6 +35,8 @@ export function GoodsCount({
   onClose,
 }: {
   doc: OrderDoc;
+  /** The window's title, the count's button's words; none: credo's. */
+  title?: string;
   busy: boolean;
   outcome: Outcome<OrderDoc>;
   /** The shortage as it is to be sent, none where all is there. */
@@ -94,7 +97,7 @@ export function GoodsCount({
       quiet
       wide
       onClose={onClose}
-      title={t('orders.count')}
+      title={title ?? t('orders.count')}
       subject={t('orders.sendSubject', { number: order.number, name: order.customer.name })}
       acts={{
         held: true,

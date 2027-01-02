@@ -121,6 +121,19 @@ describe('the sheet of an order’s step: how it goes', () => {
     expect(screen.getByText(words.flow.sheet.countNeeds)).toBeTruthy();
   });
 
+  it('has a box for the count’s button under the tick while it is on, and takes the company’s words off one left empty', async () => {
+    const count = { count: true, countAct: { vi: 'Cân bánh', en: 'Cân bánh' }, countHint: { vi: 'Kiểm hàng', en: 'Count' } };
+    const onSave = await openWays({ ...WAYS, ways: { ...WAYS.ways!, ...count } });
+
+    expect(box(words.flow.sheet.countAct).getAttribute('placeholder')).toBe('Kiểm hàng');
+    await user.clear(box(words.flow.sheet.countAct));
+    await save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ countAct: null });
+
+    await user.click(tick(words.flow.sheet.count));
+    expect(screen.queryByRole('textbox', { name: words.flow.sheet.countAct })).toBeNull();
+  });
+
   it('never offers the confirm as a side step', async () => {
     await openWays({ ...DRAFT, ways: { giveFrom: false, rest: false } });
     expect(screen.queryByRole('checkbox', { name: words.flow.sheet.aside })).toBeNull();

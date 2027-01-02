@@ -193,6 +193,33 @@ describe('a step changed', () => {
   });
 });
 
+describe('the count’s words', () => {
+  it('stay while a step counts, and go with the tick, unticked or lost to a move or a removal', () => {
+    const counting: Line = {
+      ...SPORTSWEAR,
+      steps: [
+        ...SPORTSWEAR.steps,
+        { key: 'short', word: both('Thiếu'), aside: true },
+        { key: 'boxed', word: both('Đóng hộp') },
+      ],
+      count: 'prepared',
+      countAct: both('Cân bánh'),
+    };
+    const change = (changed: object) =>
+      withStep(counting, row(counting, 'order', 'prepared'), changed, wordOf);
+    const short = 'short';
+
+    expect(change({ countAct: both('Đếm') }).countAct).toEqual(both('Đếm'));
+    expect(change({ countAct: null })).not.toHaveProperty('countAct');
+    expect(change({ count: false })).not.toHaveProperty('countAct');
+    expect(change({ colour: 'hue-2' }).countAct).toEqual(both('Cân bánh'));
+    for (const next of [movedStep(counting, short, -1), withoutStep(counting, short)]) {
+      expect(next).not.toHaveProperty('count');
+      expect(next).not.toHaveProperty('countAct');
+    }
+  });
+});
+
 describe('the shop’s own steps', () => {
   const extra = { key: 'step-b', word: both('Đã gói') };
   const two = withNewStep(HARDWARE, extra);
