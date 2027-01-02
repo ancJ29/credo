@@ -14,9 +14,9 @@ import { IconMicrophone, IconPlayerStopFilled, IconX } from '@tabler/icons-react
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { browserOf } from '../browser';
 import { ICON_SIZES, WEIGHTS } from '../design-system/tokens';
 import {
-  isApple,
   type Listener,
   listenerWith,
   type Listening,
@@ -97,7 +97,7 @@ function SpokenWindow({
   const run = useRef<Listening | null>(null);
   const inSight = useInSight(view);
   const low = inSight !== null && inSight.height < LOW;
-  const apple = isApple(view.navigator);
+  const { apple } = browserOf(view.navigator);
 
   const silent = since !== null && draft === since && !trying;
   useEffect(() => {
