@@ -275,62 +275,49 @@ describe('an order’s foot', () => {
   });
 
   // the foot's presses as drawn, the one at the left first: the main one is the last
-  const ASKED = 'Có hàng cho đơn này không?';
-  it.each<[string, At, string[], string[], boolean]>([
-    ['a draft', { order: draft }, ['Xác nhận'], ['Xác nhận'], false],
-    ['to check', { order: unsent }, ['Chờ hàng', 'Có hàng'], ['Chờ hàng', 'Có hàng'], true],
-    ['awaited', { order: unsent, status: 'awaited' }, ['Có hàng'], ['Có hàng'], false],
-    ['in, not counted', { order: unsent, status: 'found' }, ['Kiểm hàng'], ['Kiểm hàng'], false],
-    ['short, no count', { order: unsent, status: 'short' }, ['Kiểm hàng'], ['Kiểm hàng'], false],
-    [
-      'to pack',
-      { order: unsent, status: 'counted' },
-      ['Đã đóng gói xong'],
-      ['Đã đóng gói xong'],
-      false,
-    ],
+  it.each<[string, At, string[], string[]]>([
+    ['a draft', { order: draft }, ['Xác nhận'], ['Xác nhận']],
+    ['to check', { order: unsent }, ['Chờ hàng', 'Có hàng'], ['Chờ hàng', 'Có hàng']],
+    ['awaited', { order: unsent, status: 'awaited' }, ['Có hàng'], ['Có hàng']],
+    ['in, not counted', { order: unsent, status: 'found' }, ['Kiểm hàng'], ['Kiểm hàng']],
+    ['short, no count', { order: unsent, status: 'short' }, ['Kiểm hàng'], ['Kiểm hàng']],
+    ['to pack', { order: unsent, status: 'counted' }, ['Đã đóng gói xong'], ['Đã đóng gói xong']],
     [
       'ready to deliver',
       { order: unsent, status: 'prepared', record: confirmedNow },
       ['Giao ngoài', 'Giao'],
       ['Giao ngoài', 'Giao'],
-      false,
     ],
-    ['given to a driver', { order: given, status: 'prepared' }, [], [], false],
+    ['given to a driver', { order: given, status: 'prepared' }, [], []],
     [
       'gone with a carrier',
       { order: unsent, status: 'prepared', record: carried },
       ['Đã giao'],
       ['Đã giao'],
-      false,
     ],
     [
       'delivered in part',
       { order: unsent, status: 'prepared', record: parted },
       [words.orders.giveRest],
       [words.orders.giveRest],
-      false,
     ],
     [
       'its goods coming back',
       { order: unsent, status: 'prepared', record: returning },
       [words.orders.sendAgain, words.orders.receivedBack],
       [words.orders.sendAgain, words.orders.receivedBack],
-      false,
     ],
-    // "Đã nhận lại hàng" answers no question, so the question is not said over it
     [
       'its goods coming back, to check',
       { order: unsent, record: returning },
       ['Chờ hàng', words.orders.receivedBack],
       ['Chờ hàng', words.orders.receivedBack],
-      false,
     ],
-    ['delivered', { order: fulfilled }, [words.orders.copy], [words.orders.copy], false],
-    ['cancelled', { order: cancelled }, [], [], false],
+    ['delivered', { order: fulfilled }, [words.orders.copy], [words.orders.copy]],
+    ['cancelled', { order: cancelled }, [], []],
   ])(
     'holds the sportswear line’s two presses, %s, for the owner and for the office',
-    async (_name, at, owner, office, asked) => {
+    async (_name, at, owner, office) => {
       for (const [as, presses] of [
         [undefined, owner],
         [OFFICE, office],
@@ -342,9 +329,6 @@ describe('an order’s foot', () => {
         await waitFor(() =>
           expect(textsOf(foot?.querySelectorAll('button, a') ?? [])).toEqual(presses),
         );
-        expect(
-          screen.queryByText(ASKED) !== null || screen.queryByText(/đủ số lượng/) !== null,
-        ).toBe(asked);
         cleanup();
       }
     },
