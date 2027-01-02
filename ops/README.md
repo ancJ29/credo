@@ -284,8 +284,8 @@ old loopback listener does not answer: the log then finds no running commit, and
 
 Use this when you want to deploy, or to know why a deploy stopped.
 
-Each environment is deployed from its own branch, `deploy/<env>`; a push of `main` checks and publishes the docs and
-deploys nothing. The environments are `DEPLOY_ENVS` in `ops/lib.sh` (today `fjord` alone), and a GitHub ruleset on `deploy/*` (`ops/deploy-ruleset.json`)
+Each environment is deployed from its own branch, `deploy/<env>`; a push of `main` publishes the docs site and the
+walks page, starts no `ci` and deploys nothing. The environments are `DEPLOY_ENVS` in `ops/lib.sh` (today `fjord` alone), and a GitHub ruleset on `deploy/*` (`ops/deploy-ruleset.json`)
 is what lets the repository's admin alone create, move, delete or rewrite those branches. To send `main`'s tip to fjord:
 
 ```sh
@@ -301,8 +301,9 @@ The job `gate` runs first, with no environment and no role (`ops/deploy-gate.sh`
 hold, and a commit on which `ci` is not green: a red or timed-out run of `ci` on that very commit refuses; else one
 success passes (a pull request's run does not count); else it waits, 30 minutes at most. Where the commit has one parent
 and differs from it by `walk/pictures.sha256` alone (modified), and its own `ci` has ended neither red nor green, a
-parent on which `ci` is green passes it too. With no run listed after 3 minutes it refuses: press `ci` on `main` while
-`main`'s tip is that commit, then `deploy` on `deploy/<env>`.
+parent on which `ci` is green passes it too. The runs it reads are the ones a press left, [`candidate`](#the-check-queue)'s
+before the commit reached `main` or one made since: a push of `main` starts none. With no run listed after 3 minutes it
+refuses: press `ci` on `main` while `main`'s tip is that commit, then `deploy` on `deploy/<env>`.
 
 The job `deploy` then builds the binary, the BFF's bundle and the UI (before it holds the
 role, since those run third-party code), takes the deploy role (environment `fjord`, secret
@@ -664,8 +665,8 @@ reads the password with no echo, twice from a terminal or one line from a pipe, 
 fixed prefix `credo-site-gate:`) into `ops/site-password.sha256`, replacing what was there. Run it again to change the
 password, always in `pre-merge`'s worktree (`cd <the credo root>/pre-merge && bash ops/site-password.sh`); it touches nothing else and never commits or pushes. After it
 the machine commits that one file alone there, runs the site's gate and the walks page's build, moves `main` and hands you the
-push; the push starts the docs and walks workflows alone (`ci.yml` leaves `ops/site-password.sha256` out of its trigger by a
-negative pattern after `ops/**`, so no app checks or deploy run for it), and the new password takes effect once they have published. A browser that remembered the old password is asked again, because it
+push; the push starts the docs and walks workflows alone (`ci.yml` runs on no push of `main`, and on another branch leaves
+`ops/site-password.sha256` out of its trigger by a negative pattern after `ops/**`), and the new password takes effect once they have published. A browser that remembered the old password is asked again, because it
 remembers the hash, not a flag. Both builds (`pnpm report` and the docs site's build) stop, naming the command,
 when the file is missing or is not one 64-digit hash. A preview of the walks page (`ops/walks-preview.sh`) carries
 the box too, since its address is open to anyone with the link.

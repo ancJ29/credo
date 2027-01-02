@@ -350,11 +350,11 @@ which the next deploy points the app at: a push that deploys before the records 
 (`ops/stack.sh`'s `origin/main:ops/`). There is no CDK, SAM or Terraform anywhere.
 
 **What CI does.** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) holds five
-gate jobs that run on a push or pull request changing c-storage, the activity log, ops, the app's packages but `site/`, the root's configs or `ci.yml` itself (`on.push.paths`: a docs-only push runs
+gate jobs that run on a press, and on a pull request or a push of a branch other than `main`, `candidate`, `deploy/**` and `screens/**` changing c-storage, the activity log, ops, the app's packages but `site/`, the root's configs or `ci.yml` itself (`on.push.paths`: a docs-only push runs
 none, and a change to `site/` alone runs [`docs.yml`](../.github/workflows/docs.yml)'s build and none of these) — `check` (`make check` in c-storage), `audit` (the activity log's `make check`),
 `e2e` (c-storage's Bruno collection against its built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its test shards (`scripts-shard`) and on `scripts-stages`, which runs its typecheck, eslint, prettier and knip) and
 `ops` (ShellCheck at a pinned SHA-256 plus cfn-lint over the three templates, then the guards, `ops/test.sh`, and three
-tests of the scripts' own, `ops/logged-test.sh`, `ops/lock-test.sh` and `ops/check-queue-test.sh`). It deploys nothing.
+tests of the scripts' own, `ops/logged-test.sh`, `ops/lock-test.sh` and `ops/check-queue-test.sh`). A push of `main` starts none of them: the commit is pushed there after the check queue has pressed `ci` on it on the branch `candidate` ([the check queue](../ops/README.md#the-check-queue)). It deploys nothing.
 [`deploy.yml`](../.github/workflows/deploy.yml) does, on a push of a branch `deploy/<env>` or a press on it: its job `gate`
 refuses all but a commit `main` holds with `ci` green, for an environment `ops/lib.sh`'s `DEPLOY_ENVS` lists, and then its
 job `deploy` runs in that GitHub environment (today `fjord`). That job ships **code, never stack

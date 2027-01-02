@@ -386,7 +386,7 @@ reads each back as gone. The log's verdict is `== verdict: fjord is destroyed, d
 and it ends `== exit 0`. If it stops part-way, run the same block again: it looks again and skips what is
 gone.
 
-While fjord is down, a push of `deploy/fjord` runs nothing; a push to `main` is checked by `ci` as before.
+While fjord is down, a push of `deploy/fjord` runs nothing; code is checked by `ci` before it reaches `main`, as before.
 
 ### Bring fjord back (Monday morning)
 
