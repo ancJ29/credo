@@ -180,7 +180,11 @@ describe('the sheet of an order’s step: how it goes', () => {
   });
 
   it('has a box for the count’s button under the tick while it is on, and takes the company’s words off one left empty', async () => {
-    const count = { count: true, countAct: { vi: 'Cân bánh', en: 'Cân bánh' }, countHint: { vi: 'Kiểm hàng', en: 'Count' } };
+    const count = {
+      count: true,
+      countAct: { vi: 'Cân bánh', en: 'Cân bánh' },
+      countHint: { vi: 'Kiểm hàng', en: 'Count' },
+    };
     const onSave = await openWays({ ...WAYS, ways: { ...WAYS.ways!, ...count } });
 
     expect(box(words.flow.sheet.countAct).getAttribute('placeholder')).toBe('Kiểm hàng');

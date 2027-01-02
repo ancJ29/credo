@@ -256,9 +256,7 @@ export function useStepEditor({
     const beside = others([...rows.order, ...rows.request]).filter((one) => onOrder(one) === mine);
     const counted =
       mine && line.count !== undefined && count !== false ? [countAct ?? counting] : [];
-    return [...counted, ...beside.map(buttonOf)].some((one) =>
-      same(act, one, row && buttonOf(row)),
-    )
+    return [...counted, ...beside.map(buttonOf)].some((one) => same(act, one, row && buttonOf(row)))
       ? said(act)
       : undefined;
   };
@@ -371,12 +369,8 @@ export function useStepEditor({
             ? {
                 up: at > 0 ? countGone(movedStep(line, row.key, -1)) : undefined,
                 down:
-                  at < line.steps.length - 1
-                    ? countGone(movedStep(line, row.key, 1))
-                    : undefined,
-                aside: countGone(
-                  withStep(line, row, { aside: !line.steps[at].aside }, wordOf),
-                ),
+                  at < line.steps.length - 1 ? countGone(movedStep(line, row.key, 1)) : undefined,
+                aside: countGone(withStep(line, row, { aside: !line.steps[at].aside }, wordOf)),
               }
             : undefined
         }

@@ -1,4 +1,10 @@
-import { FLOW_LIMITS, type FlowColour, type FlowIcon, type Language, LANGUAGES } from '@credo/shared';
+import {
+  FLOW_LIMITS,
+  type FlowColour,
+  type FlowIcon,
+  type Language,
+  LANGUAGES,
+} from '@credo/shared';
 import { Checkbox, Group, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';

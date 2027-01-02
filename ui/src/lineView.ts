@@ -209,14 +209,7 @@ function waysChanged(
     partedIcon,
   }: Pick<
     StepChange,
-    | 'aside'
-    | 'giveFrom'
-    | 'rest'
-    | 'count'
-    | 'countAct'
-    | 'parted'
-    | 'partedColour'
-    | 'partedIcon'
+    'aside' | 'giveFrom' | 'rest' | 'count' | 'countAct' | 'parted' | 'partedColour' | 'partedIcon'
   >,
 ): Line {
   let next = line;
@@ -247,7 +240,10 @@ function waysChanged(
     const { word, ...look } = next.parted;
     next = {
       ...next,
-      parted: { word, ...drawnAs(changed({ ...look, word }, { colour: partedColour, icon: partedIcon })) },
+      parted: {
+        word,
+        ...drawnAs(changed({ ...look, word }, { colour: partedColour, icon: partedIcon })),
+      },
     };
   }
   return stillCounted(next);

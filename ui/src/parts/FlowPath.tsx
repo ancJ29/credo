@@ -152,7 +152,9 @@ export function FlowPath({
             <Text {...TYPE.caption}>{t('flow.line.onOrder', { name: theirs })}</Text>
           )}
           {kind === 'order' && (key === counted?.next || key === counted?.short) && (
-            <Text {...TYPE.caption}>{t('flow.line.counted', { word: countWord(line, language, t) })}</Text>
+            <Text {...TYPE.caption}>
+              {t('flow.line.counted', { word: countWord(line, language, t) })}
+            </Text>
           )}
           {kind === 'request' && key === 'waiting' && order === undefined && (
             <Text {...TYPE.caption}>{t('flow.line.keeps')}</Text>
