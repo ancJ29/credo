@@ -581,6 +581,7 @@ describe('the kinds of company a seed fills', () => {
         speakToType: true,
         changeDriver: true,
         quantityPicks: [10, 20, 50, 100, 1000],
+        photoYears: 1,
         owedLate: true,
         repackOnCorrect: true,
         usualPlaces: true,

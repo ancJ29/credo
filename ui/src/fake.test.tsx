@@ -683,6 +683,7 @@ describe('the fake Api', () => {
     expect((await telling.getOrderPhotos(pictured)).photos).toEqual([]);
     await telling.orderPhotoSent(pictured, { id: shot });
     checked['orderPhotoSent'] = true;
+    checked['pictureIsGone'] = (await telling.pictureIsGone(address1)) === false;
     expect(await telling.askOrderPhotoAddress(pictured, { id: shot, ...ask })).toEqual({
       kind: 'arrived',
     });
@@ -1122,6 +1123,7 @@ describe('the fake Api', () => {
         'askPhotoAddress',
         'putPhoto',
         'photoSent',
+        'pictureIsGone',
         'getDeliveryPhoto',
         'askOrderPhotoAddress',
         'orderPhotoSent',
@@ -5722,6 +5724,36 @@ describe('the fake Api’s deliveries', () => {
     const asked = await api.askPhotoAddress(id, ask);
     await api.putPhoto(asked.kind === 'address' ? asked.url : '', photo);
   };
+
+  it('A photo taken before the years the company chose is answered as old, with no address, of a delivered request; one within them keeps its address', async () => {
+    let held = tung.client;
+    const api = createFakeApi({
+      device: { authId: () => held, operatorAuthId: () => null },
+      cue: null,
+    });
+    const send = async (takenAt: string) => {
+      const asked = await api.askPhotoAddress(waiting.id, {
+        ...ask,
+        id: newId(),
+        takenAt: Date.parse(takenAt),
+      });
+      await api.putPhoto(asked.kind === 'address' ? asked.url : '', photo);
+    };
+    await send('2020-01-01T00:00:00Z');
+    await send(`${DEMO_TODAY}T00:00:00Z`);
+    await api.deliver(waiting.id, { version: await versionAt(api, DEMO_TODAY, waiting.id) });
+    held = 'fake.session';
+    const before = (await api.getDeliveryPhoto(waiting.id)).photos;
+    expect(before.map((one) => one.old)).toEqual([undefined, undefined]);
+
+    const doc = await api.getConfig();
+    await api.saveConfig({ ...doc.config, photoYears: 1 }, doc.version);
+
+    const after = (await api.getDeliveryPhoto(waiting.id)).photos;
+    expect(after[0]).toMatchObject({ old: true, taken: before[0].taken });
+    expect(after[0]).not.toHaveProperty('url');
+    expect(after[1]).toEqual(before[1]);
+  });
 
   it('A person of the warehouse, who sees no price, is sent each order’s payment state and no sum; the office is sent the sums', async () => {
     const warehouse = as('EMP-0003');
@@ -10468,5 +10500,14 @@ describe('the fake keeps what the BFF does at the edges of an act', () => {
     expect(await cued.saveDocumentSetup('deliveries', setup, version)).toEqual({
       kind: 'conflict',
     });
+  });
+});
+
+describe('a picture the fake’s store does not have', () => {
+  it('is gone at an address that leads nowhere, and not at a picture that was sent', async () => {
+    const api = fake();
+    const url = 'https://photos.invalid/never-arrived/x/1';
+    await expect(api.pictureIsGone(url)).resolves.toBe(true);
+    await expect(api.pictureIsGone(DEMO_PHOTO)).resolves.toBe(false);
   });
 });

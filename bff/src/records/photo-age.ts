@@ -19,8 +19,7 @@ export async function photoSources<P extends { name: string; receivedAt?: number
   const config = (await readSettings(storage))?.part('config')?.record;
   const years = config && photoYearsOf(config);
   return photos.map(({ name, receivedAt, ...said }) => {
-    const day =
-      photoDayOf(name) ?? (receivedAt === undefined ? null : vietnamDay(receivedAt));
+    const day = photoDayOf(name) ?? (receivedAt === undefined ? null : vietnamDay(receivedAt));
     return {
       ...said,
       ...(photoTooOld(day, today, years)

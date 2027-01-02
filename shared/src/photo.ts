@@ -240,15 +240,15 @@ export type PhotoAddressReply = z.infer<typeof photoAddressReplySchema>;
 export const deliveryPhotoItemSchema = z
   .strictObject({
     ...photoSource,
-  taken: z
-    .strictObject({
-      by: nameSchema,
-      at: z.int().min(0),
-      source: photoSourceSchema.default('file'),
-      place: pointSchema.optional(),
-    })
-    .optional(),
-})
+    taken: z
+      .strictObject({
+        by: nameSchema,
+        at: z.int().min(0),
+        source: photoSourceSchema.default('file'),
+        place: pointSchema.optional(),
+      })
+      .optional(),
+  })
   .refine(oneSource, 'a url or old');
 export type DeliveryPhotoItem = z.infer<typeof deliveryPhotoItemSchema>;
 

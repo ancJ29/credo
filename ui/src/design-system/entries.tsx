@@ -1748,7 +1748,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Frame',
     description:
       'Where a stored photo would be and is not: the picture mark and one line, in a soft frame that fills its place. Not pressable.',
-    props: "kind?: 'old' | 'none'",
+    props: "kind?: 'old' | 'none' | undefined",
     useWhen: [
       'A delivery’s or a customer’s photo is past the time its company keeps photos (`old`), or the store has none (`none`).',
     ],

@@ -163,7 +163,7 @@ export function photoDayOf(key: string): string | null {
     photoDaySchema.safeParse(day).success &&
     idSchema.safeParse(id).success &&
     Object.values<string | undefined>(PHOTO_EXT).includes(ext);
-  return made ? day! : null;
+  return made ? day : null;
 }
 
 /** What a customer's link is made from and when it ends, in milliseconds since the epoch. The link's secret is an

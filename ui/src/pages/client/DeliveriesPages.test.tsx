@@ -475,7 +475,7 @@ describe('a delivered request', () => {
     expect(screen.queryByText(/^Taken by/)).toBeNull();
   });
 
-  it('A delivered request whose picture never arrived shows the office “The photo did not arrive.”, never a broken picture', async () => {
+  it('A delivered request whose picture never arrived shows the office “No photo”, never a broken picture', async () => {
     const lost = DEMO_DELIVERIES.filter(
       (one) => one.state === 'delivered' && one.day < DEMO_TODAY && one.driver.code !== 'EMP-0005',
     ).at(-1)!;
@@ -488,11 +488,12 @@ describe('a delivered request', () => {
     expect(picture.getAttribute('src')).toBe(`https://photos.invalid/never-arrived/${lost.id}/1`);
     fireEvent.error(picture);
 
-    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.proofMissing);
+    expect(await screen.findByText(words.orders.photoNone)).toBeTruthy();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.common.retry })).toBeNull();
   });
 
-  it('The walk’s fifteenth screen: the second driver’s request delivered with no picture sent, opened from the list as the office does, says “The photo did not arrive.”', async () => {
+  it('The walk’s fifteenth screen: the second driver’s request delivered with no picture sent, opened from the list as the office does, says “No photo”', async () => {
     openApp('/deliveries', { as: LAN, photoLost: true });
 
     await openRecordPage(
@@ -513,7 +514,7 @@ describe('a delivered request', () => {
     );
     fireEvent.error(picture);
 
-    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.proofMissing);
+    expect(await screen.findByText(words.orders.photoNone)).toBeTruthy();
   });
 
   it('says the photo could not be loaded, and tries again', async () => {

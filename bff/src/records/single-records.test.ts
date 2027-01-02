@@ -111,6 +111,7 @@ describe('the photo records of a delivery', () => {
     expect(await readPhotos(storage, REQUEST)).toStrictEqual([
       {
         name,
+        receivedAt: FILING.receivedAt,
         taken: {
           by: 'Minh',
           at: FILING.takenAt,

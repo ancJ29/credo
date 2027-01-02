@@ -1,7 +1,7 @@
 import net from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import { canonicalRequest, photoAddress, photoStoreOf, signUrl } from './photo-store';
+import { canonicalRequest, photoAddress, photoStoreOf, type SignInput, signUrl } from './photo-store';
 
 // AWS's published example of a signed address: a GET of `test.txt` from `examplebucket`, signed
 // with the documented example key on 2013-05-24, valid 86400 seconds, region us-east-1.
@@ -48,6 +48,22 @@ describe('the signer of a photo address', () => {
     expect(createHash('sha256').update(request).digest('hex')).toBe(
       '7344ae5b7ee6c3e7e6b0fe0640412a37625d1fbfff95c48bbb2dc43964946972',
     );
+  });
+
+  it('signs no delete: the app has no way to remove a picture', () => {
+    // `tsc` is red here once the signer takes the method
+    // @ts-expect-error a delete is signed in `scripts` alone
+    const method: SignInput['method'] = 'DELETE';
+    const store = { url: 'https://store.example/b', keyId: 'k', keySecret: 's' };
+    const addresses = [
+      photoAddress(store, 'a.jpg', 0),
+      photoAddress(store, 'a.jpg', 0, { type: 'image/jpeg', bytes: 1 }),
+    ];
+    expect(method).toBe('DELETE');
+    expect(addresses.map((one) => new URL(one).searchParams.get('X-Amz-SignedHeaders'))).toEqual([
+      'host',
+      'content-length;content-type;host',
+    ]);
   });
 
   it('changes with one byte of the secret', () => {
