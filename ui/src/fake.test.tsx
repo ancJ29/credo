@@ -5,6 +5,8 @@ import {
   type Line,
   PARTS_MAX,
   stockReplySchema,
+  copySentTo,
+  type StoredDeliveries,
   dayCopy,
   codeCandidates,
   passwordIsValid,
@@ -5858,26 +5860,40 @@ describe('the fake Api’s deliveries', () => {
     }
   });
 
-  it('A day’s copy is the same for everybody of the company, the requests made on it and the closed days for it; "no change" at the version it is at, until a write to that day', async () => {
+  it('A day’s copy is the same for who may see notes, a driver’s own notes to the driver, the requests made on it and the closed days for it; "no change" at the version it is at, until a write to that day', async () => {
     const yesterday = addDays(DEMO_TODAY, -1);
     for (const held of [tung, nam, as('EMP-0007'), { client: 'fake.session' }]) {
       // each is sent the money its sight holds: a driver the total of a delivery and no price of its lines
-      const sight = priceSightOf((await fake('', held).me()).user);
+      const { user } = await fake('', held).me();
+      const sight = priceSightOf(user);
       const day = await dayOf(fake('', held), yesterday);
+      const whole = copySentTo(dayCopy('deliveries', yesterday), user);
       expect(day.records.map(({ record }) => record)).toEqual(
         withheldFrom(
-          DEMO_DELIVERIES.filter((one) => madeOn(one.id) === yesterday),
+          DEMO_DELIVERIES.filter(
+            (one) => madeOn(one.id) === yesterday && (whole || one.driver.id === user.person),
+          ),
           sight,
         ),
       );
       expect(await closedOn(fake('', held), yesterday)).toEqual(
         withheldFrom(
-          DEMO_RECONCILIATIONS.filter((one) => one.day === yesterday),
+          DEMO_RECONCILIATIONS.filter(
+            (one) => one.day === yesterday && (whole || one.driver.id === user.person),
+          ),
           sight,
         ),
       );
     }
     const api = fake('', tung);
+    // the minute's ask sends a driver the same part
+    const { moved, user } = await api.checkCopies({ [dayCopy('deliveries', yesterday)]: '' });
+    const asked = moved[dayCopy('deliveries', yesterday)]!.data as StoredDeliveries;
+    expect(asked.records.map(({ record }) => record.driver.id)).toEqual(
+      DEMO_DELIVERIES.filter(
+        (one) => madeOn(one.id) === yesterday && one.driver.id === user.person,
+      ).map(() => user.person),
+    );
     expect(await api.deliveriesCopy('2026-01-01', '')).toEqual({
       changed: true,
       version: '',
@@ -6587,7 +6603,8 @@ describe('the fake Api’s deliveries', () => {
     expect(
       await status(
         fake('', nam).deliver(waiting.id, {
-          version: await versionAt(fake('', nam), DEMO_TODAY, waiting.id),
+          // another driver is not sent the note, and so holds no version of it but one they were told
+          version: await versionAt(api, DEMO_TODAY, waiting.id),
         }),
       ),
     ).toBe(403);

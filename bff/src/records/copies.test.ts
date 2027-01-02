@@ -6,6 +6,7 @@ import {
   NO_SWITCHES,
   PRODUCT_KIND,
   recordKeys,
+  WITHHELD_DATA,
 } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { memoryStorage } from '../../tests/memory-storage';
@@ -23,6 +24,8 @@ const TAG = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 const EVERYTHING: Sent = {
   sight: 'prices',
   copy: () => true,
+  // asked only for a copy kept from the person, and none of the kinds so kept here is sent in part
+  part: () => Promise.resolve(WITHHELD_DATA as never),
   personal: true,
   fields: true,
   reader: null,

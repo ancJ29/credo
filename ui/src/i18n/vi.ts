@@ -836,7 +836,7 @@ export const vi: Dictionary = {
     closed: 'Ngày này đã chốt sổ cho tài xế đó. Hãy chọn người khác.',
     failed: 'Chưa đổi được tài xế. Hãy thử lại.',
     forbidden: 'Bạn không được đổi tài xế.',
-    otherDriver: 'Phiếu này của tài xế khác.',
+    otherDriver: 'Phiếu này không phải của bạn.',
     photos: '{{count}} ảnh chưa gửi vẫn còn trên máy này.',
     photosOne: '{{count}} ảnh chưa gửi vẫn còn trên máy này.',
   },

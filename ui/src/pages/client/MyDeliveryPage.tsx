@@ -99,11 +99,12 @@ export function MyDeliveryPage(page: PageProps) {
   );
 }
 
-/** Where the company changes drivers, the day's copy says whether the note is another driver's now: then the page says
- * so, with the photos still on this device, and holds no press but the way back. */
+/** Where the company changes drivers, a note the day's copy lacks once read, or holds under another driver's name, is
+ * not this person's: then the page says so, with the photos still on this device, and holds no press but the way back.
+ * The note given away is not sent to them (`partSent`), so the words are true of a wrong link too. */
 function OwnOrOther({ page, id }: { page: PageProps; id: string }) {
-  const { doc } = useDelivery(page, { id });
-  return doc && !carries(page.user, doc.record) ? (
+  const { doc, status } = useDelivery(page, { id });
+  return status === 'ready' && !(doc && carries(page.user, doc.record)) ? (
     <OtherDriver page={page} id={id} />
   ) : (
     <MyDeliveryOf page={page} id={id} />

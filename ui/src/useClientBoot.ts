@@ -165,8 +165,8 @@ export function useClientBoot({
     return copyStore && handle ? copyPersisters(copyStore, String(code), handle) : null;
   }, [owner, copyStore, code, handle]);
   if (persister) persistCopies(queries, persister);
-  usePersonalKept(persister, user);
   const pageApi = useMemo(() => withStaleMarks(api, queries), [api, queries]);
+  usePersonalKept(persister, user, pageApi);
 
   // Once at boot: a kept narrowing never read again would stay in the browser for good.
   useEffect(() => device.sweepLists(), [device]);

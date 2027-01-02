@@ -9,11 +9,13 @@ import {
   markedVersion,
   orderFieldsSentTo,
   orderFieldsVersion,
+  partSent,
   personalSentTo,
   personalVersion,
   type PriceSight,
   priceSightOf,
   recordKeys,
+  sentInPart,
   WITHHELD_DATA,
   withheldVersion,
 } from '@credo/shared';
@@ -117,6 +119,9 @@ export type Sent = {
   sight: PriceSight;
   /** Whether a copy of this name is sent: who each kind goes to (`COPY_RIGHTS`), read for them. */
   copy: (name: CopyName | CopyKind) => boolean;
+  /** What a copy not sent whole holds in its place (`partSent`): of a kind sent in part the person's own records,
+   * of any other the list read as empty, and `read` is not called. */
+  part: <List>(name: CopyName, read: () => Promise<List>) => Promise<List>;
   /** Whether people's personal items are. */
   personal: boolean;
   /** Whether an order's own fields are. */
@@ -129,6 +134,10 @@ export type Sent = {
 export const sentTo = (who: Who): Sent => ({
   sight: priceSightOf(who),
   copy: (name) => copySentTo(name, who),
+  part: async <List>(name: CopyName, read: () => Promise<List>) =>
+    partSent(name, sentInPart(name) ? await read() : (WITHHELD_DATA as List), {
+      person: who.employeeId,
+    }),
   personal: personalSentTo(who),
   fields: orderFieldsSentTo(who),
   reader: who,
@@ -222,11 +231,11 @@ export async function movedOf(
           {
             name,
             version: told.version,
-            // A copy kept from the person is read as empty: no list is read for it.
-            data: async () =>
-              told.withheld
-                ? WITHHELD_DATA
-                : await versioned.data(storage, tags, setup, sent.reader),
+            // A copy kept from the person is read as empty or in part, and of no part is the list read.
+            data: async () => {
+              const read = async () => await versioned.data(storage, tags, setup, sent.reader);
+              return told.withheld ? await sent.part(name, read) : await read();
+            },
           },
         ];
   });
