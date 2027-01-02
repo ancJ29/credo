@@ -187,3 +187,21 @@
 .barLink[aria-current='page'] .barIcon {
   color: var(--credo-brand-text);
 }
+
+/* `--credo-bar-top` is how much of the screen's top the company's bar covers while the page scrolls, and the one thing a
+   sticky row or a scroll margin reads for it. From 768 the bar is fixed, and it is the bar's height. A phone's bar goes
+   up with the page (the room the page keeps for it stays), so it covers nothing. By css alone: a full-page picture
+   crosses the phone's width for an instant. */
+.frame {
+  --credo-bar-top: var(--app-shell-header-height, 0rem);
+}
+
+@media (--phone) {
+  .frame {
+    --credo-bar-top: 0rem;
+  }
+
+  .frame > header {
+    position: absolute;
+  }
+}

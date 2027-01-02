@@ -1,12 +1,14 @@
 /* A list’s search row: the box and, where there is one, what stands at its end, one row, 44 px tall (rule 26). */
 .row {
   position: sticky;
-  /* Under the app bar, which is fixed, and under a list's title row where there is one (`ListTitleRow` writes its height): the search box and the button stay in reach while the list scrolls, above the rows' own layers. */
-  top: calc(var(--app-shell-header-height, 56px) + var(--credo-list-title, 0px));
+  /* Under the company's bar where that covers the top (`--credo-bar-top`), and under a list's title row where there is one (`ListTitleRow` writes its height): the search box and the button stay in reach while the list scrolls, above the rows' own layers. */
+  top: calc(
+    var(--credo-bar-top, var(--app-shell-header-height, 56px)) + var(--credo-list-title, 0px)
+  );
   z-index: 5;
   display: flex;
   gap: var(--mantine-spacing-xs);
-  /* 8 from the title row (4 of padding under a 4 pull up, then the title row's gap), 4 of white above the box when stuck under the bar, and 10 under it, on the row's white ground, so the list's first row is 10 below. */
+  /* 8 from the title row (4 of padding under a 4 pull up, then the title row's gap), 4 of white above the box when stuck, and 10 under it, on the row's white ground, so the list's first row is 10 below. */
   margin-top: calc(-4px * var(--credo-scale, 1));
   padding: calc(4px * var(--credo-scale, 1)) 0 calc(10px * var(--credo-scale, 1));
   background: var(--mantine-color-body);
