@@ -24,9 +24,9 @@ export type FlowPress =
     }
   | { kind: string; id: string; move: string }
   /** A change of the record in place: the record as it is now, the same stage and status, no rule set off; its goods settle.
-   * `to` names a status of the record's own stage it lands on instead and the rule that says so: it needs no way among
-   * the moves, is told as moved by that rule and sets off what follows; a status of another stage is refused. */
-  | { kind: string; id: string; touch: FlowRecord; to?: { status: string; rule: string } };
+   * `to` names a status of the record's own stage it lands on instead and, where a rule says so, that rule: it needs no
+   * way among the moves, is told as moved by that rule and sets off what follows; a status of another stage is refused. */
+  | { kind: string; id: string; touch: FlowRecord; to?: { status: string; rule?: string } };
 
 export type FlowRefusal =
   'missing' | 'unknown-button' | 'stage' | 'no-move' | 'no-button' | 'too-deep' | 'goods-word';

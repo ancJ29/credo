@@ -17,6 +17,9 @@ import { Tag } from '../components/atoms/Tag';
 import { customerFields } from './customerFields';
 import { awaitedDay } from './dayAwaited';
 import { hasParts, LinesTable, NoRequest, useDeliveredNotes, buyerCalled } from './OrderParts';
+import { useFlow } from '../flow';
+import { shortByProduct } from '../goodsCount';
+import { GivenUp } from './GivenUp';
 import { lineParts } from '../lineParts';
 import classes from './OrderSheet.module.css';
 import { ownSection } from './ownFields';
@@ -71,6 +74,7 @@ export function OrderSheet({
   const language = i18n.language as Language;
   const money = useMoney();
   const notes = useDeliveredNotes(order);
+  const short = shortByProduct(useFlow(page), order);
   const goodsFields = useListFields('products', page).fields;
   const { customer, request } = order;
   const lastDay = awaitedDay(order, page.owedLate);
@@ -166,6 +170,7 @@ export function OrderSheet({
               }
             >
               <LinesTable
+                short={short}
                 fields={goodsFields}
                 lines={order.lines}
                 total={order.total}
@@ -175,6 +180,7 @@ export function OrderSheet({
                 prices={prices}
                 productTo={user && ((id) => productPathFor(user, id))}
               />
+              <GivenUp order={order} />
             </OrderMessage>
           ),
         },

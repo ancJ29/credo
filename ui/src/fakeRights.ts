@@ -97,6 +97,12 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
     sees: 'orders.canView',
   },
   markOrderUrgent: { routes: ['POST /orders/:id/urgent'], right: 'orders.canEdit' },
+  countOrder: {
+    routes: ['POST /orders/:id/count'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
+  answerShort: { routes: ['POST /orders/:id/short'], right: 'orders.canEdit' },
   saveOrderFields: { routes: ['POST /orders/:id/fields'], right: 'orders.canEdit' },
   sendOrderOutside: {
     routes: ['POST /orders/:id/outside'],

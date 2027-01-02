@@ -42,6 +42,23 @@ describe('An order’s history route', () => {
   });
 });
 
+describe('A count and the answer to a shortage', () => {
+  const after = (more: object) => ({ by: 'Tuấn', before: null, after: more, outcome: 'saved' });
+
+  it('names the step the count came to and the answer, never a quantity, and no line without them', () => {
+    const count = { short: [{ productId: 'p', quantity: 8 }], answer: 'drop' };
+    const counted = orderActOf(
+      entry({ action: 'order.count', memo: after({ state: 'confirmed', status: 'short' }) }),
+    );
+    expect(counted).toMatchObject({ action: 'order.count', status: 'short' });
+    const answered = orderActOf(entry({ action: 'order.short', memo: after({ count }) }));
+    expect(answered).toMatchObject({ action: 'order.short', answer: 'drop' });
+    expect(JSON.stringify(answered)).not.toContain('quantity');
+    expect(orderActOf(entry({ action: 'order.count', memo: after({}) }))).toBeNull();
+    expect(orderActOf(entry({ action: 'order.short', memo: after({}) }))).toBeNull();
+  });
+});
+
 describe('One entry of an order or its delivery is one line of who did what', () => {
   it('names the act, when and who, and for a given order to whom, never a value', () => {
     const made = entry();

@@ -1,4 +1,5 @@
 import {
+  countSteps,
   type ClientFlowReply,
   DEFAULT_LINE,
   flowOfLine,
@@ -137,6 +138,8 @@ export function useStepEditor({
       ...(step ? { aside: !!step.aside } : {}),
       giveFrom: line.giveFrom === key,
       rest: line.rest === key,
+      // only where the steps make a count, or one is ticked
+      ...(countSteps(line.steps, key) || line.count === key ? { count: line.count === key } : {}),
       ask: (step ? step.ask : line.confirmed?.ask) ?? NONE,
     };
   };

@@ -7,6 +7,7 @@ import i18next from 'i18next';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { byRoot, openApp, saves } from '../../../tests/open';
 import { changeOrders, orderAt } from '../../../tests/orders';
+import { pressMenuAct } from '../../../tests/orderMenu';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 import { newId } from '../../ids';
@@ -38,6 +39,25 @@ const row = async () =>
   within(await screen.findByRole('group', { name: words.orders.statusMoves }));
 const press = async (name: string) => await user.click((await row()).getByRole('button', { name }));
 const offered = async (name: string) => (await row()).queryByRole('button', { name });
+/** Every product ticked in the count's window, the first lowered by one where `short`, and the count confirmed. */
+async function confirmCount(short = false) {
+  const dialog = within(await screen.findByRole('dialog'));
+  if (short) {
+    const box = dialog.getAllByRole<HTMLInputElement>('textbox')[0];
+    const ordered = Number(box.value);
+    await user.clear(box);
+    await user.type(box, String(ordered - 1));
+  }
+  for (const tick of dialog.getAllByRole<HTMLInputElement>('checkbox')) {
+    if (!tick.checked) await user.click(tick);
+  }
+  await user.click(dialog.getByRole('button', { name: /^Xác nhận/u }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+const countAll = async () => {
+  await press(words.orders.count);
+  await confirmCount();
+};
 
 // a test presses faster than a hand: a foot's second tap is held off
 beforeEach(unhurried);
@@ -65,7 +85,7 @@ describe('an order page under a line that gives from one step', () => {
 
     await press('Có hàng');
     await waitFor(() => expect(badges()).toEqual(['Có hàng, chưa kiểm']));
-    await press('Đã kiểm đủ');
+    await countAll();
     await waitFor(() => expect(badges()).toEqual(['Chờ đóng gói']));
     expect(await offered(words.orders.sendAgain)).toBeNull();
     await press('Đã đóng gói xong');
@@ -74,31 +94,32 @@ describe('an order page under a line that gives from one step', () => {
     expect((await offered(words.orders.sendAgain))!.getAttribute('data-meaning')).toBe('main');
   });
 
-  it('asks at the goods found whether all are there, and counts from the step of a shortage', async () => {
+  it('counts the goods found with no question, and again from the step of a shortage', async () => {
     atWidth('phone');
     openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves(LINE) });
     await screen.findByText(QUESTION);
 
     await press('Có hàng');
     await waitFor(() => expect(badges()).toEqual(['Có hàng, chưa kiểm']));
-    expect(screen.getByText('Hàng có đủ số lượng không?')).toBeTruthy();
-    const answers = (await row()).getAllByRole('button');
-    expect(
-      answers.slice(0, 2).map((one) => [one.textContent, one.getAttribute('data-look')]),
-    ).toEqual([
-      ['Thiếu hàng', 'outline'],
-      ['Đã kiểm đủ', 'filled'],
-    ]);
-
-    await press('Thiếu hàng');
-    await waitFor(() => expect(badges()).toEqual(['Thiếu hàng']));
     expect(screen.queryByText('Hàng có đủ số lượng không?')).toBeNull();
-    expect((await offered('Đã kiểm đủ'))!.getAttribute('data-look')).toBe('filled');
+    expect(await offered('Thiếu hàng')).toBeNull();
+    expect(await offered('Đã kiểm đủ')).toBeNull();
+
+    await press(words.orders.count);
+    await confirmCount(true);
+    await waitFor(() => expect(badges()).toEqual(['Thiếu hàng']));
+    expect(await offered('Đã kiểm đủ')).toBeNull();
     expect(await offered('Có hàng')).toBeNull();
     const filter = orderStatusChoices(flowOfLine(LINE), (key) => key, i18next.t, false);
     expect(filter.map(({ value }) => value)).toContain('short');
 
-    await press('Đã kiểm đủ');
+    await pressMenuAct(user, words.orders.countAgain);
+    const box = within(await screen.findByRole('dialog')).getAllByRole<HTMLInputElement>(
+      'textbox',
+    )[0];
+    await user.clear(box);
+    await user.type(box, String(unsent.lines[0].quantity));
+    await confirmCount();
     await waitFor(() => expect(badges()).toEqual(['Chờ đóng gói']));
   });
 
@@ -109,7 +130,7 @@ describe('an order page under a line that gives from one step', () => {
     await screen.findByText(QUESTION);
 
     await press('Có hàng');
-    await press('Đã kiểm đủ');
+    await countAll();
     await press('Đã đóng gói xong');
     await waitFor(() => expect(badges()).toEqual(['Sẵn sàng giao']));
     expect((await offered(words.orders.sendAgain))!.getAttribute('data-meaning')).toBe('main');

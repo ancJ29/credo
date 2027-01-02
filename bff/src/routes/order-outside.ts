@@ -1,9 +1,8 @@
 import {
   type Order,
   orderRoutes,
-  mayGoOutside,
+  goesOutsideNow,
   awaitsOutside,
-  givesNow,
   outsideSentAt,
   officeDeliveredRequestSchema,
   awaitsOffice,
@@ -32,7 +31,7 @@ export function registerOrderOutsideRoutes(
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
 ) {
   /** An order handed over with no company delivery ("Giao ngoài"; who the list of the step it lands on names, else `orders.canEdit`), over the version read, while it is
-   * confirmed with no live delivery (`mayGoOutside`): at the counter it is fulfilled at once (one engine press `fulfil`);
+   * confirmed with no live delivery and nothing short (`goesOutsideNow`): at the counter it is fulfilled at once (one engine press `fulfil`);
    * with a carrier it is sent (the press `send`) and lands on "Đã gửi" where the company's flow holds it, else keeps its
    * step. No delivery is made. A version moved where the order already stands as asked is answered as it stands; any other
    * moved version, or an order not offered it, is a 409. */
@@ -59,7 +58,7 @@ export function registerOrderOutsideRoutes(
             if (sameValue(found.record.outside, body.outside)) return [];
             throw conflict(found);
           }
-          if (!mayGoOutside(found.record) || !givesNow(flow, found.record)) throw conflict(found);
+          if (!goesOutsideNow(flow, found.record)) throw conflict(found);
           const { dropped: _dropped, ...rest } = found.record;
           const next: Order = { ...rest, outside: body.outside };
           const sentAt = outsideSentAt(flow);

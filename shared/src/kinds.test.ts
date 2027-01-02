@@ -30,6 +30,7 @@ const STAMP_ONLY = new Set([
   'order:20261230-1027-5bec',
   'order:20261231-1733-94bf',
   'order:20270101-1458-f06e',
+  'order:20270102-1008-c04a',
   'request:20270101-1458-1d2b',
   'request:20261230-1045-df44',
   'request:20261230-0904-6239',

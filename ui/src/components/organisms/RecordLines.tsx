@@ -64,6 +64,7 @@ export function RecordLines({
             after,
             act,
             open,
+            short,
           } = line;
           // A table of picks takes a row of its own under the line's; texts stand under the name.
           const table = line.picks && 'columns' in line.picks ? line.picks : undefined;
@@ -122,7 +123,7 @@ export function RecordLines({
                   ]
                 : []),
               // with no unit column the unit goes with its figure
-              unitUnder ? `${quantity} ${unit}`.trim() : quantity,
+              amber(unitUnder ? `${quantity} ${unit}`.trim() : quantity, short),
               ...(prices ? [amount] : []),
               // always at the end, so “Xóa” stands in one column whether or not a row has “Sửa”
               ...(acting
@@ -164,7 +165,7 @@ export function RecordLines({
       underLine={underLine}
       more={more}
       total={totalShown ? { name: total.label, figure: total.amount } : undefined}
-      rows={lines.map(({ key, name, to, each, sum, note, after, act, picks, open }) => {
+      rows={lines.map(({ key, name, to, each, sum, note, after, act, picks, open, short }) => {
         const last = atEnd(open);
         // No price and nothing to press: the quantity is what the row is read for, so it stands at the row's end.
         const counted = !last && !act && !(prices && sum);
@@ -173,6 +174,7 @@ export function RecordLines({
           name: <PersonName quiet name={name} to={to} />,
           line: counted ? undefined : each,
           figure: counted ? each : prices ? sum : undefined,
+          short,
           note,
           picks:
             picks &&
@@ -202,6 +204,16 @@ function Act({ act }: { act: LineAct }) {
     </ActionButton>
   );
 }
+
+/** A quantity short of what was ordered, in the warning tone. */
+const amber = (words: string, short: boolean | undefined) =>
+  short ? (
+    <Text span inherit c="var(--credo-warning-text)">
+      {words}
+    </Text>
+  ) : (
+    words
+  );
 
 /** A note of more than one line keeps its lines; one of a single line is drawn as ever. */
 const lined = (note: string) =>
@@ -254,6 +266,8 @@ export type RecordLine = {
   note?: string;
   /** A line in the warning tone under the name and its picks, at every width (“Đã giao …”, “Còn lại: …”). */
   after?: string | undefined;
+  /** The quantity is short of what was ordered: said in the warning tone. */
+  short?: boolean | undefined;
   /** A plain quiet button: the table’s last column from 768, under the amount at the row’s end on a phone. */
   act?: LineAct;
   /** How the quantity is made up: a table (`picksTable`) under the line, or one text a line under the name (`picksShown`). */

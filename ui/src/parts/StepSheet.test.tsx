@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -104,6 +104,16 @@ describe('the sheet of an order’s step: how it goes', () => {
     await save();
 
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ aside: true, giveFrom: false });
+  });
+
+  it('draws the count’s tick only on a step that may carry it, and saves it', async () => {
+    await openWays();
+    expect(screen.queryByRole('checkbox', { name: words.flow.sheet.count })).toBeNull();
+    cleanup();
+    const onSave = await openWays({ ...WAYS, ways: { ...WAYS.ways!, count: false } });
+    await user.click(tick(words.flow.sheet.count));
+    await save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ count: true });
   });
 
   it('takes a question off a box left empty, and never offers the confirm as a side step', async () => {

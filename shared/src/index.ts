@@ -10,6 +10,7 @@ export * from './flow';
 export * from './flow-config';
 export * from './flow-goods';
 export * from './flow-read';
+export * from './goods-count';
 export * from './flow-setting';
 export * from './first-setup';
 export * from './numberText';

@@ -7,6 +7,9 @@ import { OrderGoesTo } from './DeliveredOrder';
 import { dayAwaited, awaitedDay } from './dayAwaited';
 import { shownDay } from '../day';
 import { LinesTable, hasParts, useDeliveredNotes } from './OrderParts';
+import { useFlow } from '../flow';
+import { shortByProduct } from '../goodsCount';
+import { GivenUp } from './GivenUp';
 import { OrderPayments, type PaymentsShown } from './OrderPayments';
 import { productPathFor } from './personPaths';
 import { OrderMessage } from './OrderMessage';
@@ -62,6 +65,7 @@ export function OrderView({
   const goodsFields = useListFields('products', viewer).fields;
   const prices = seesPrices(viewer.user);
   const notes = useDeliveredNotes(order);
+  const short = shortByProduct(useFlow(viewer), order);
   // The planned day shows while no delivery is live and something is still to deliver; once sent, the delivery's own day does; with none, its "not chosen" word.
   const day = request ? request.day : awaitedDay(order, viewer.owedLate);
   const planned = day === undefined ? t('orders.deliverOnNone') : shownDay(day, language);
@@ -105,6 +109,7 @@ export function OrderView({
       }
     >
       <LinesTable
+        short={short}
         fields={goodsFields}
         lines={order.lines}
         total={order.total}
@@ -114,6 +119,7 @@ export function OrderView({
         productTo={(id) => productPathFor(viewer.user, id)}
         unitUnder={!wide}
       />
+      <GivenUp order={order} />
     </OrderMessage>
   );
   // drawn inside the payments' render, so that its windows are held whatever the width draws

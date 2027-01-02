@@ -90,6 +90,13 @@
   scroll-margin-block: calc(3 * var(--credo-press)) calc(4 * var(--credo-press));
 }
 
+/* A box a count found short. */
+.input[data-marked='true'] {
+  background: color-mix(in srgb, var(--credo-warning-dot) 22%, transparent);
+  color: var(--credo-warning-text);
+  font-weight: var(--credo-weight-title);
+}
+
 /* The box in hand: the one the minus, plus and ready numbers act on. */
 .input[data-hand='true'] {
   outline: var(--credo-px-2) solid var(--credo-brand-text);

@@ -37,7 +37,7 @@ import {
   vietnamDay,
   type StoredOrders,
 } from '@credo/shared';
-import { companyCalls, ownSteps, pictures } from './days-make';
+import { companyCalls, ownSteps, pictures, stepTo } from './days-make';
 import { type PhotoSink, sendPicture } from './running/photo-store';
 
 /** The records of a shop that stand at the app's limits: a customer, two orders and their delivery notes (none where the
@@ -246,7 +246,9 @@ export async function makeLimits({
     const confirmed = async (body: object) => {
       const order = await written(body);
       await order.press(orderRoutes.confirm(order.id));
-      for (const status of orderSteps) await order.press(orderRoutes.status(order.id), { status });
+      for (const status of orderSteps) {
+        await order.press(...stepTo(flow, order.saved().record, status));
+      }
       return order;
     };
     /** A confirmed order given to the driver, where somebody drives. */

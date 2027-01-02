@@ -105,3 +105,17 @@ describe('LineRows with notes, acts, more rows and a total', () => {
     expect(screen.getByText('Black 3').nextElementSibling!.textContent).toBe('Delivered 1/3');
   });
 });
+
+describe('LineRows with a quantity short of what was ordered', () => {
+  const row = { key: 'a', name: 'Rice', line: '42/50 kg', figure: '42/50' };
+
+  it('draws as ever where the setting is left out, and says the line and the figure in the warning tone with it', () => {
+    draw(<LineRows rows={[row]} />);
+    expect(screen.getByRole('list').querySelector('[style*="warning"]')).toBeNull();
+    document.body.innerHTML = '';
+
+    draw(<LineRows rows={[{ ...row, short: true }]} />);
+    for (const words of [row.line, row.figure])
+      expect(screen.getByText(words).getAttribute('style')).toContain('--credo-warning-text');
+  });
+});

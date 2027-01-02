@@ -497,6 +497,16 @@ its columns it reads as text, a colour a line with its total at the end. On the 
 end never parts it from its line. Where one line of text is enough (a folded card of the form, a correction, a give, the
 history) it stays text (`PickLines`). A phone's list of goods is one everywhere (`LineRows`), inside the page's edges. Where a line holds no price (or the reader sees none) and no act, its quantity with the unit stands bold at the row's end, on the name's line, with nothing grey under the name; with a price, "10 cái × 120.000 đ" is under the name and the sum at the end (2027-01-01).
 
+**An order's goods counted** (`GoodsCount`, `ShortAnswer`, `ui/src/goodsCount.ts`; only where the company's line counts at a
+step, 2027-01-02). At that step "Kiểm hàng" is the one filled press, with no question over it. It opens a window over the order:
+a product each, its boxes at what is ordered, a tick "Đủ hàng" that becomes "Thiếu n" as a figure is lowered, the short boxes bold
+on amber; no box in hand as it opens. The foot is outlined ("Còn n sản phẩm chưa kiểm", a press goes to the next) until every
+product is counted, then filled, saying what is confirmed. An order with something missing shows what is there of what was ordered
+on amber ("42/50"), what is missing in a line under its row, "Thiếu n" in the list's row, and one press, "Chọn cách giao", whose
+sheet holds the answers with nothing chosen. While something is short "Giao ngoài" is not offered, whatever was answered,
+since it hands over the whole order. Counting again and another answer are in "⋯" until a note is made. What the customer
+went without stands grey under the goods.
+
 **An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,
 2026-12-26) follows the note's. The head holds the number, "⋯", the badge with its marks, the day it was placed and the total,
 then the step's presses; never the customer. **Where the company's step asks a question** (`ask`, 2026-12-31), it stands over
@@ -779,7 +789,8 @@ the words the box shows.
 - **A window opened from a line is titled with what tells that line from its neighbours.**
 - **A map of statuses** (the flow page: one card a kind, steps numbered from 1, a badge and the button each step wears) shows the
   button in the company's colour per step. A side step is drawn a step in from the path. A step's sheet holds how the step is gone by
-  under a closed fold "Cách đi" (ticks: a side step, orders given from this step alone, what is not delivered comes back here; a box
+  under a closed fold "Cách đi" (ticks: a side step, orders given from this step alone, what is not delivered comes back here, and, only
+  on a step with a side step right after it and another after that, goods counted at this step; a box
   for the question asked there), and at "Đã giao" a box for the name of an order delivered in part. At the step "the goods left", under the switch that records it, a tick: the driver takes the goods before reporting (`left.first`), gone with the step.
 - **A new settings group** is an entry of `SHOWN_GROUPS` in `shared/src/config.ts`, a row of `ui/src/settingsGroups.ts` and a tick on
   the operator's ticks page; a new company's root sees Branding alone (`STARTING_SHOWN`).
@@ -1031,6 +1042,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow, and "Chưa hẹn" is offered for the delivery day; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
 | Orders with no products (`orderByMessage`), off (2026-12-30)                                                                                          | the box of what the customer sent, open over the products (no switch: an order with no product and a word or a photo is sent as one with none, 2026-12-31), and that content wherever the products are read; an order that holds one is read with the setting off too | `ui/src/parts/OrderMessage.tsx`                                       |
 | What the customer sent said in place of typed (`speakMessage`), off, and only where `orderByMessage` is on (2026-12-31) | the tick under Orders; on a phone a microphone at the end of the box, which opens the full screen of the driver's reason, line breaks kept and the words added to the box's own; the box still takes typing and a long-press paste; from 768, and off, no microphone | `ui/src/parts/SpokenInput.tsx`, `ui/src/parts/OrderMessageBoxes.tsx` |
+| Goods counted at a step (the line's `count`), none (2027-01-02) | "Kiểm hàng" in place of the moves to the next step and the side step after it, the count's window, the shortage on the order and its row, the answers; the tick in the step's sheet (4.6); none, no new press, word or row | `ui/src/parts/GoodsCount.tsx`, `ui/src/parts/useCountActs.ts` |
 | A driver who takes the goods first (the line's `left.first`), off (2026-12-31) | the driver's ticks, press and tabs, "Gọi khách" on a card on its way, the cancelled note told, the note's foot (4.10); the tick in the step's sheet (4.6) | `shared/src/line.ts`, `ui/src/driverTabs.ts` |
 | A mark on a changed note (`changedMark`), off (2026-12-30) | the driver's "Vừa đổi" on their list and home, and on the note beside the day or the goods that changed | `ui/src/useChanged.ts` |
 | Ready quantities (`quantityPicks`), none saved                                                                                                       | the presses under the line in hand                                                                                                                                               | `ui/src/parts/QuantityBox.tsx`                                        |

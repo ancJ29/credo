@@ -1,9 +1,17 @@
-import { newFiledId, type OrderDoc, type SavedOrder, type SendOrderRequest } from '@credo/shared';
+import {
+  type AskedLine,
+  newFiledId,
+  type OrderDoc,
+  type SavedOrder,
+  type SendOrderRequest,
+  type ShortAnswer,
+} from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
 import { newId } from '../ids';
+import { dropCount } from '../goodsCount';
 import { usePressActs } from '../flow';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ICON_SIZES } from '../design-system/tokens';
@@ -18,7 +26,8 @@ import { StepSays } from './StepSays';
 import { type OrderPressProps, useOrderPresses } from './useOrderPresses';
 
 /** What the page tells after a step that went through. */
-export type Done = 'given' | 'confirmedAlone' | 'sent' | 'cancelled' | 'reopened';
+export type Done =
+  'given' | 'confirmedAlone' | 'sent' | 'cancelled' | 'reopened' | 'counted' | 'answered';
 
 /** What a give says of the delivery it makes: the request's own shape, less the id and the version the press adds. */
 type SendAsk = Omit<SendOrderRequest, 'id' | 'version'>;
@@ -30,6 +39,7 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
   const sending = useSave<OrderDoc>(page);
   const cancelling = useSave<OrderDoc>(page);
   const reopening = useSave<OrderDoc>(page);
+  const counting = useSave<OrderDoc>(page);
 
   async function run(save: typeof sending.run, call: () => Promise<OrderResult>, done: Done) {
     const result = await save(call);
@@ -82,6 +92,24 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
       () => page.api.reopenOrder(doc.record.id, { version: doc.v }),
       'reopened',
     );
+  /** The goods counted; what was typed of the count is let go once it is stored. */
+  const count = (doc: OrderDoc) => (short: AskedLine[]) =>
+    void run(
+      counting.run,
+      async () => {
+        const result = await page.api.countOrder(doc.record.id, { version: doc.v, short });
+        if (result.kind === 'done') dropCount(doc.record.id);
+        return result;
+      },
+      'counted',
+    );
+  /** The customer's answer to what is short. */
+  const answer = (doc: OrderDoc) => (choice: ShortAnswer) =>
+    void run(
+      counting.run,
+      () => page.api.answerShort(doc.record.id, { version: doc.v, answer: choice }),
+      'answered',
+    );
   // A refusal is said by the page itself (`refusal`): a 403 makes the app read the person again, so the right
   // that was refused may be gone and with it the card or dialog that held the step. The step's own block
   // and dialog say every other outcome.
@@ -92,10 +120,12 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
   const quietSending = calm(sending);
   const quietCancelling = calm(cancelling);
   const quietReopening = calm(reopening);
+  const quietCounting = calm(counting);
   return {
     sending: quietSending,
     cancelling: quietCancelling,
     reopening: quietReopening,
+    counting: quietCounting,
     refusal:
       sending.outcome?.kind === 'forbidden'
         ? ('orders.sendForbidden' as const)
@@ -103,19 +133,28 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
           ? ('orders.cancelOrderForbidden' as const)
           : reopening.outcome?.kind === 'forbidden'
             ? ('orders.reopenForbidden' as const)
-            : null,
+            : counting.outcome?.kind === 'forbidden'
+              ? ('orders.pressForbidden' as const)
+              : null,
     // from 768 one card reads both: it is busy while either runs and says the one that failed
-    busy: sending.busy || cancelling.busy || reopening.busy,
-    outcome: quietSending.outcome ?? quietCancelling.outcome ?? quietReopening.outcome,
+    busy: sending.busy || cancelling.busy || reopening.busy || counting.busy,
+    outcome:
+      quietSending.outcome ??
+      quietCancelling.outcome ??
+      quietReopening.outcome ??
+      quietCounting.outcome,
     send,
     confirmAlone,
     cancel,
     reopen,
+    count,
+    answer,
     clearSend: sending.clear,
     clear: () => {
       sending.clear();
       cancelling.clear();
       reopening.clear();
+      counting.clear();
     },
   };
 }
@@ -147,7 +186,7 @@ export function useReopenAct(
 }
 
 /** The window of a press that asks first: the give's, the cancel's or the reopen's; none is closed. */
-export type Asking = 'give' | 'cancel' | 'reopen' | null;
+export type Asking = 'give' | 'cancel' | 'reopen' | 'count' | 'short' | null;
 
 /** An order's status buttons in one row, where the legacy app puts them from 768: the main act filled (the confirm of a draft, the give of a confirmed order whose delivery is gone, else the company's next move), the company's moves, the give again or of the rest, and last the take-away in red (the rest's cancel, or the order's), and above them whose turn it is where the next step's list leaves the reader out, with none filled then (`useOrderPresses`). A phone draws the take-away alone from here; its other presses are the foot's and "⋯"'s (`PhoneOrderPresses`). */
 export function OrderStatusRow(
@@ -180,7 +219,7 @@ export function OrderStatusRow(
   } = props;
   const { t } = useTranslation();
   const phone = usePhone();
-  const { turn, asked, acts, movesFilled, said, take, cancelling, windows } =
+  const { turn, asked, acts, movesFilled, shortSaid, said, take, cancelling, windows } =
     useOrderPresses(props);
   if (part === 'cancel') {
     if (take === undefined) return null;
@@ -228,6 +267,7 @@ export function OrderStatusRow(
       {/* beside the buttons, at whichever side the row puts them */}
       {turn !== null && <Text data-act="turn">{turn}</Text>}
       {asked !== undefined && <Text data-act="turn">{asked}</Text>}
+      {shortSaid !== undefined && <Text data-act="turn">{shortSaid}</Text>}
       <OrderMoves
         page={page}
         doc={doc}

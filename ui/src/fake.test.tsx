@@ -719,6 +719,38 @@ describe('the fake Api', () => {
       reconciliationSchema,
       closing.kind === 'closed' ? closing.reconciliation : null,
     );
+    // a company that counts its goods, at its first step
+    const counting = fake('', { client: 'fake.session' });
+    const step = (key: string) => ({ key, word: { vi: key, en: key } });
+    await counting.saveFlowSetup({
+      line: {
+        steps: [step('found'), { ...step('short'), aside: true }, step('counted')],
+        count: 'found',
+      },
+      version: (await counting.getFlowSetup()).version,
+    });
+    const asked = await counting.createOrder({
+      id: newFiledId('orders', DEMO_TODAY, newId()),
+      customerId: DEMO_CUSTOMERS[0].id,
+      lines: [{ productId: DEMO_PRODUCTS[0].id, quantity: 2 }],
+      extra: {},
+    });
+    if (asked.kind !== 'done') throw new Error('not made');
+    const at = asked.doc.record.id;
+    const sure = await counting.confirmOrder(at, { version: asked.doc.v });
+    if (sure.kind !== 'done') throw new Error('not confirmed');
+    const found = await counting.moveOrderStatus(at, { version: sure.doc.v, status: 'found' });
+    if (found.kind !== 'done') throw new Error('not moved');
+    const counted0 = await counting.countOrder(at, {
+      version: found.doc.v,
+      short: [{ productId: DEMO_PRODUCTS[0].id, quantity: 1 }],
+    });
+    parses('countOrder', savedOrderSchema, counted0.kind === 'done' ? counted0.doc : null);
+    const answered0 = await counting.answerShort(at, {
+      version: counted0.kind === 'done' ? counted0.doc.v : '',
+      answer: 'part',
+    });
+    parses('answerShort', savedOrderSchema, answered0.kind === 'done' ? answered0.doc : null);
     const { v: draftAt } = await orderAt(shop, draft.day, draft.id);
     const cancelledOrder = await shop.cancelOrder(draft.id, { version: draftAt });
     parses(
@@ -1066,6 +1098,8 @@ describe('the fake Api', () => {
         'outsideDelivered',
         'markDelivered',
         'moveOrderStatus',
+        'countOrder',
+        'answerShort',
         'moveDeliveryStatus',
         'deliveriesCopy',
         'closedDaysCopy',

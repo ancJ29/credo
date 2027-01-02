@@ -67,6 +67,8 @@ export const lineSchema = z.strictObject({
   giveFrom: flowKeySchema.optional(),
   /** Where what is left goes once a part is delivered. Left out: where the order stood at the give. */
   rest: flowKeySchema.optional(),
+  /** The step at which the goods are counted; the side step right after it takes what is short. Left out: none. */
+  count: flowKeySchema.optional(),
   /** How an order with a part delivered reads until it is whole. Left out: its step's name. */
   parted: lookSchema.pick({ word: true, colour: true, icon: true }).optional(),
 });
@@ -74,9 +76,20 @@ export type Line = z.infer<typeof lineSchema>;
 
 /** Why a line is refused: not the shape; a step's key twice or one of credo's; goods held from no step it
  * has; goods leaving at "left" on a line without that step; orders given from no step it has, or from one
- * beside the path; what is left sent to no step it has. */
-export type LineProblem = 'shape' | 'key' | 'hold' | 'out' | 'give' | 'rest';
+ * beside the path; what is left sent to no step it has; goods counted at a step that is not of the path, has no
+ * side step right after it, or no step of the path after that one. */
+export type LineProblem = 'shape' | 'key' | 'hold' | 'out' | 'give' | 'rest' | 'count';
 export type LineChecked = { line: Line } | { problem: LineProblem; at: string };
+
+/** The steps a count at `at` goes between: the side step right after it, where an order short of something stands,
+ * and the path's next step after that one; none where the line does not make them. */
+export function countSteps(steps: Line['steps'], at: string) {
+  const index = steps.findIndex(({ key }) => key === at);
+  const beside = steps[index + 1];
+  const next = steps.slice(index + 2).find(({ aside }) => !aside);
+  if (index < 0 || steps[index].aside || !beside?.aside || !next) return undefined;
+  return { at, short: beside.key, next: next.key };
+}
 
 /** What a line read by its shape still says wrong, or none: what is stored (read by `storedOf`, which keeps a
  * field this version does not know) is judged by this, never by the strict shape a request is read by. */
@@ -86,6 +99,7 @@ export function lineProblem({
   stock,
   giveFrom,
   rest,
+  count,
 }: Line): { problem: LineProblem; at: string } | undefined {
   const keys = steps.map(({ key }) => key);
   const wrong = keys.find((key, at) => CREDO_KEYS.includes(key) || keys.indexOf(key) !== at);
@@ -97,6 +111,7 @@ export function lineProblem({
   )
     return { problem: 'give', at: giveFrom };
   if (rest !== undefined && !has(rest)) return { problem: 'rest', at: rest };
+  if (count !== undefined && !countSteps(steps, count)) return { problem: 'count', at: count };
   if (!stock) return undefined;
   const { hold, out } = stock;
   if (hold !== null && hold !== 'confirmed' && !keys.includes(hold))
@@ -188,7 +203,8 @@ export const DEFAULT_LINE: Line = {
 
 /** The config the engine runs for a line. */
 export function flowOfLine(line: Line): FlowConfig {
-  const { steps, given, left, delivered, cancelled, stock, giveFrom, rest, parted } = line;
+  const { steps, given, left, delivered, cancelled, stock, giveFrom, rest, parted, count } = line;
+  const counted = count === undefined ? undefined : countSteps(steps, count);
   // an order step "the goods left" only where something hangs on it
   const orderLeft =
     left && (left.order || stock?.out === 'left')
@@ -244,6 +260,7 @@ export function flowOfLine(line: Line): FlowConfig {
         ...(giveFrom === undefined ? {} : { giveFrom }),
         ...(rest === undefined ? {} : { rest }),
         ...(parted ? { parted } : {}),
+        ...(counted ? { count: counted } : {}),
       },
       request: {
         statuses: [

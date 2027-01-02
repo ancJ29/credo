@@ -58,6 +58,8 @@ export type OrderRow = {
   badge: ReactNode;
   marks?: ReactNode;
   goods?: { products: string; day?: string | undefined; dropped?: string | undefined } | undefined;
+  /** What the order was counted short of, in the warning tone. */
+  short?: string | undefined;
   /** An order marked urgent and not finished: its row on the red ground. */
   urgent?: boolean;
 };
@@ -107,6 +109,7 @@ function Row({
   badge,
   marks,
   goods,
+  short,
   urgent,
 }: Omit<OrderRow, 'key'>) {
   return (
@@ -137,6 +140,11 @@ function Row({
           </span>
         )}
       </span>
+      {short !== undefined && (
+        <Text component="span" className={classes.dropped} size="sm">
+          {short}
+        </Text>
+      )}
       {goods && (
         <>
           <Text component="span" className={classes.goods} size="sm">

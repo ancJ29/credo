@@ -36,6 +36,21 @@ function TableSample({ colours, sizes }: { colours: readonly string[]; sizes: re
   );
 }
 
+/** A count's boxes, one of them lowered: what was ordered is the most of each, and the short box is marked. */
+function CountedSample() {
+  const grid = sampleGrid(COLOURS.slice(0, 2), SIZES_FEW);
+  const ordered = Object.fromEntries(
+    grid.blocks.flatMap((block) => block.boxes.map((box) => [box.id, 10])),
+  );
+  const [texts, setTexts] = useState<Record<string, string>>(
+    Object.fromEntries(Object.keys(ordered).map((id, at) => [id, at === 1 ? '2' : '10'])),
+  );
+  const marked = Object.keys(ordered).filter((id) => Number(texts[id]) < ordered[id]);
+  return (
+    <PickTable grid={grid} texts={texts} onTexts={setTexts} most={ordered} atMost marked={marked} />
+  );
+}
+
 function CardSample({ open }: { open: boolean }) {
   const [texts, setTexts] = useState<Record<string, string>>({ 'Đen-M': '20' });
   return (
@@ -65,6 +80,8 @@ export const PickTableStates = contractOf('PickTable')!.states.map(({ name }) =>
       <TableSample colours={COLOURS} sizes={SIZES_FEW} />
     ) : name === 'One row' ? (
       <TableSample colours={COLOURS.slice(0, 1)} sizes={SIZES_FEW} />
+    ) : name === 'Counted short' ? (
+      <CountedSample />
     ) : name === 'A block a row' ? (
       <TableSample colours={COLOURS} sizes={SIZES_MANY} />
     ) : (

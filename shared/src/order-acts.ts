@@ -8,6 +8,7 @@ import {
   mayReopen,
   type Order,
 } from './orders';
+import { goesOutsideNow } from './goods-count';
 import { givesNow } from './orders-flow';
 import type { FlowConfig } from './flow-config';
 import type { Press } from './presses';
@@ -29,7 +30,7 @@ export type OfferedAct =
 /** What of an order says which acts it offers. */
 export type ActedOrder = Pick<
   Order,
-  'state' | 'request' | 'outside' | 'goods' | 'returning' | 'delivered'
+  'state' | 'request' | 'outside' | 'goods' | 'returning' | 'delivered' | 'count'
 >;
 
 /** Each act with the press it asks of a person and the rule of the order it needs. */
@@ -47,22 +48,24 @@ export const ORDER_ACTS: Readonly<
   cancelRest: { press: { press: 'cancel' }, rule: mayCancelRest },
 };
 
-/** The acts that give an order away: to a driver, over the counter or to a carrier. */
-const GIVES: readonly OfferedAct[] = ['give', 'counter', 'carrier'];
+/** The acts that hand an order over outside: over the counter or to a carrier. */
+const OUTSIDE: readonly OfferedAct[] = ['counter', 'carrier'];
 
 /** The acts offered on an order to a person who `may` make these presses, under the company's `flow`: no give from a
- * step it does not give from (`givesNow`). */
+ * step it does not give from (`givesNow`), and nothing outside while goods are short (`goesOutsideNow`). */
 export const orderActs = (
   order: ActedOrder & { status?: string | undefined },
   may: (press: Press) => boolean,
   flow?: FlowConfig,
 ): Set<OfferedAct> => {
   const gives = !flow || givesNow(flow, order as unknown as Order);
+  const goesOutside = !flow || goesOutsideNow(flow, order as unknown as Order);
   return new Set(
     (Object.keys(ORDER_ACTS) as OfferedAct[]).filter(
       (act) =>
         ORDER_ACTS[act].rule(order) &&
-        (gives || !GIVES.includes(act)) &&
+        (gives || act !== 'give') &&
+        (goesOutside || !OUTSIDE.includes(act)) &&
         may(ORDER_ACTS[act].press),
     ),
   );

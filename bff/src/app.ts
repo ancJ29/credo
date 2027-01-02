@@ -66,6 +66,7 @@ import { registerOrderOutsideRoutes } from './routes/order-outside';
 import { registerOrderRoutes } from './routes/orders';
 import { registerOrderPaymentRoutes } from './routes/order-payments';
 import { registerOrderReturnRoutes } from './routes/order-return';
+import { registerOrderCountRoutes } from './routes/order-count';
 import { registerOrderStatusRoutes } from './routes/order-status';
 import { registerOwnPasskeyRoutes } from './routes/own-passkeys';
 import { registerPersonHistory } from './routes/person-history';
@@ -533,6 +534,7 @@ export function buildApp({
   registerTrackingRoutes(app, { now, dateNow: today, linkKey });
   registerOrderRoutes(app, { now, dateNow: today });
   registerOrderStatusRoutes(app, { now, dateNow: today });
+  registerOrderCountRoutes(app, { now, dateNow: today });
   registerOrderOutsideRoutes(app, { now, dateNow: today });
   registerRecordFieldRoutes(app);
   registerOrderReturnRoutes(app, { now, dateNow: today });

@@ -42,6 +42,16 @@ const KEEPS_STEP: Line = {
   ...DEMO_OWN_LINE,
   left: { note: DEMO_OWN_LINE.left!.note },
 };
+const look = (word: string) => ({ word: { vi: word, en: word } });
+/** A company that counts its goods at "found". */
+const COUNTS: Line = {
+  steps: [
+    { key: 'found', ...look('found') },
+    { key: 'short', aside: true, ...look('short') },
+    { key: 'counted', ...look('counted') },
+  ],
+  count: 'found',
+};
 const SEES = { 'orders.canView': true, 'deliveries.canView': true };
 const list = (named: Partial<PressList> = {}): PressList => ({
   departments: [],
@@ -179,6 +189,22 @@ const ROWS: Row[] = [
         }),
       );
       return post(orderRoutes.status(doc.record.id), { version: moved.v, status: 'confirmed' });
+    },
+  },
+  {
+    route: 'POST /api/orders/:id/count',
+    what: 'a count with all there',
+    flow: COUNTS,
+    steps: ['order/counted'],
+    ready: async (t) => {
+      const doc = await alone(t);
+      const moved = t.w.orderDoc(
+        await t.w.office.call.send('POST', orderRoutes.status(doc.record.id), {
+          version: doc.v,
+          status: 'found',
+        }),
+      );
+      return post(orderRoutes.count(doc.record.id), { version: moved.v, short: [] });
     },
   },
   {

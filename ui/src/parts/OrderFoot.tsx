@@ -57,7 +57,7 @@ export function PhoneOrderPresses({
   const { t } = useTranslation();
   const { page, doc, steps, outside, onTheirs } = row;
   const rightsOn = usePresses(page).on;
-  const { turn, asked, acts, movesFilled, said, windows } = useOrderPresses(row);
+  const { turn, asked, acts, movesFilled, shortSaid, said, windows } = useOrderPresses(row);
   const moves = usePhoneMoves(
     page,
     'order',
@@ -89,6 +89,7 @@ export function PhoneOrderPresses({
   );
   const says = (
     <>
+      {!main && shortSaid !== undefined && <Text>{shortSaid}</Text>}
       {steps.refusal && (
         // under the head, the press gone with the last of the foot's, it may be out of view
         <FormMessage kind="error" reveal={!main}>
@@ -110,6 +111,7 @@ export function PhoneOrderPresses({
         message={
           <>
             {answered && asked !== undefined && <Text>{asked}</Text>}
+            {shortSaid !== undefined && <Text>{shortSaid}</Text>}
             {says}
           </>
         }

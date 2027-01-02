@@ -43,7 +43,7 @@ import {
   nextDayNumber,
   firstSaveOrderRequestSchema,
   PARTS_MAX,
-  partOf,
+  giveOf,
   partOfLink,
   statusOf,
   withoutRest,
@@ -433,8 +433,9 @@ export function registerOrderRoutes(
       Object.keys(order.extra).length === 0
         ? undefined
         : noteFieldsOf(order.extra, (await readListSetup(storage, 'orders')).setup.customFields);
-    // The part this delivery carries: the whole rest, or the lines asked, each within its line's rest.
-    const given = partOf(order, body.lines);
+    // The part this delivery carries: the whole rest, or the lines asked, each within its line's rest; never more
+    // than was counted, where the goods were.
+    const given = giveOf(rules.flow, order, body.lines);
     if (!given || (order.delivered?.length ?? 0) >= PARTS_MAX) {
       throw new HttpError(400, 'Bad request', { details: 'a part within what is left to deliver' });
     }

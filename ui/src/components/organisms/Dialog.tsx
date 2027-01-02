@@ -27,6 +27,8 @@ export type DialogAct = {
   busy?: boolean;
   disabled?: boolean;
   colour?: FlowColour;
+  /** The main drawn outlined: it leads somewhere in the window and finishes nothing. */
+  outlined?: boolean;
 };
 
 // The foot's acts: the one main (pressed by Enter too), the others before it, and whether the main is a danger.
@@ -95,7 +97,7 @@ export function Dialog({
           )),
           <ActionButton
             key={main.label}
-            meaning={danger ? 'danger' : 'main'}
+            meaning={danger ? 'danger' : main.outlined ? 'other' : 'main'}
             actColour={danger ? undefined : main.colour}
             submit
             wide={phone}

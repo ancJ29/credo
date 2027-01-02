@@ -21,6 +21,13 @@ import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { staffPathFor } from './personPaths';
 import { usePhone } from '../usePhone';
 
+/** The line of each answer to a shortage. */
+const ANSWERED = {
+  part: 'history.order.shortPart',
+  wait: 'history.order.shortWait',
+  drop: 'history.order.shortDrop',
+} as const;
+
 /** What each act reads as where it names no driver: the words the person's history already has. */
 const WORD = {
   'order.create': 'history.by.orderCreate',
@@ -30,6 +37,8 @@ const WORD = {
   'order.cancel': 'history.by.orderCancel',
   'order.reopen': 'history.by.orderReopen',
   'order.status': 'history.by.orderStatus',
+  'order.count': 'history.by.orderCount',
+  'order.short': 'history.by.orderShort',
   'order.received-back': 'history.order.receivedBack',
   'order.correct': 'history.by.orderCorrect',
   'order.fields': 'history.by.orderFields',
@@ -152,40 +161,46 @@ function useLines(page: PageProps) {
             )
         : act.byClose
           ? t('history.order.closed')
-          : act.status !== undefined
-            ? t('history.order.movedTo', {
-                word: said(act.action === 'order.status' ? 'order' : 'request', act.status),
-              })
-            : act.to !== undefined && act.action === 'order.confirm'
-              ? given(act, 'history.order.given')
-              : act.to !== undefined && act.action === 'order.send'
-                ? // the lines come newest first: "again" only where an older one gave the order to somebody
-                  given(
-                    act,
-                    acts.slice(at + 1).some((older) => older.to !== undefined)
-                      ? 'history.order.givenAgain'
-                      : 'history.order.given',
-                  )
-                : act.to !== undefined && act.action === 'delivery.driver'
-                  ? given(act, 'history.order.driver')
-                  : act.action === 'order.confirm' && act.to === undefined
-                    ? // confirmed with nobody given: the step it reached, in the company's word
-                      t('history.order.movedTo', { word: said('order', 'confirmed') })
-                    : act.day !== undefined && act.action === 'delivery.day'
-                      ? t('history.order.moved', { day: shownDay(act.day, language) })
-                      : act.urgent !== undefined && act.action === 'order.urgent'
-                        ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
-                        : act.outside !== undefined && act.action === 'order.outside'
-                          ? act.outside.how === 'counter'
-                            ? t('history.order.outsideCounter')
-                            : t('history.order.outsideCarrier', { carrier: act.outside.carrier })
-                          : act.action === 'order.outside-done'
-                            ? t('history.order.outsideDone')
-                            : act.action === 'order.delivered'
-                              ? t('history.order.officeDelivered')
-                              : act.mended !== undefined
-                                ? put(act.mended)
-                                : (cancel ?? t(word));
+          : act.status !== undefined && act.action === 'order.count'
+            ? t('history.order.counted', { word: said('order', act.status) })
+            : act.answer !== undefined
+              ? t(ANSWERED[act.answer])
+              : act.status !== undefined
+                ? t('history.order.movedTo', {
+                    word: said(act.action === 'order.status' ? 'order' : 'request', act.status),
+                  })
+                : act.to !== undefined && act.action === 'order.confirm'
+                  ? given(act, 'history.order.given')
+                  : act.to !== undefined && act.action === 'order.send'
+                    ? // the lines come newest first: "again" only where an older one gave the order to somebody
+                      given(
+                        act,
+                        acts.slice(at + 1).some((older) => older.to !== undefined)
+                          ? 'history.order.givenAgain'
+                          : 'history.order.given',
+                      )
+                    : act.to !== undefined && act.action === 'delivery.driver'
+                      ? given(act, 'history.order.driver')
+                      : act.action === 'order.confirm' && act.to === undefined
+                        ? // confirmed with nobody given: the step it reached, in the company's word
+                          t('history.order.movedTo', { word: said('order', 'confirmed') })
+                        : act.day !== undefined && act.action === 'delivery.day'
+                          ? t('history.order.moved', { day: shownDay(act.day, language) })
+                          : act.urgent !== undefined && act.action === 'order.urgent'
+                            ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
+                            : act.outside !== undefined && act.action === 'order.outside'
+                              ? act.outside.how === 'counter'
+                                ? t('history.order.outsideCounter')
+                                : t('history.order.outsideCarrier', {
+                                    carrier: act.outside.carrier,
+                                  })
+                              : act.action === 'order.outside-done'
+                                ? t('history.order.outsideDone')
+                                : act.action === 'order.delivered'
+                                  ? t('history.order.officeDelivered')
+                                  : act.mended !== undefined
+                                    ? put(act.mended)
+                                    : (cancel ?? t(word));
       // a payment's line says how it was taken, and that a day's close recorded it
       const paid =
         act.action === 'order.payment'

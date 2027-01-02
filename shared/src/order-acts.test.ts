@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_LINE, flowOfLine, type Line } from './line';
 import { type ActedOrder, ORDER_ACTS, orderActs } from './order-acts';
 import type { Press } from './presses';
 
@@ -44,6 +45,28 @@ describe('the acts an order offers by where it stands', () => {
     ['cancelled', { state: 'cancelled', request: null }, []],
   ])('%s', (_, order, offered) => {
     expect([...orderActs(order, () => true)]).toEqual(offered);
+  });
+
+  it('offers nothing outside while goods are short, and counts no shortage where the line counts none', () => {
+    const word = { vi: 'x', en: 'x' };
+    const counting: Line = {
+      steps: [
+        { key: 'found', word },
+        { key: 'short', aside: true, word },
+        { key: 'counted', word },
+      ],
+      count: 'found',
+    };
+    const count = { short: [{ productId: 'p', quantity: 1 }] } as NonNullable<ActedOrder['count']>;
+    const short = confirmed({ count });
+    expect([...orderActs(short, () => true, flowOfLine(counting))]).toEqual([
+      'give',
+      'reopen',
+      'cancel',
+    ]);
+    const all = ['give', 'reopen', 'counter', 'carrier', 'cancel'];
+    expect([...orderActs(confirmed(), () => true, flowOfLine(counting))]).toEqual(all);
+    expect([...orderActs(short, () => true, flowOfLine(DEFAULT_LINE))]).toEqual(all);
   });
 
   it('asks each act by its press, and offers none a person may not make', () => {

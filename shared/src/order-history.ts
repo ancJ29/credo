@@ -7,7 +7,7 @@ import {
   ROOT_ACTOR,
   type ReadEntry,
 } from './activity';
-import { daySchema, outsideSchema } from './orders';
+import { daySchema, outsideSchema, shortAnswerSchema } from './orders';
 
 /** The most entries one read of the log gives, as the audit service allows. */
 export const ORDER_HISTORY_PAGE = 100;
@@ -30,6 +30,8 @@ export const ORDER_ACTIONS = [
   'order.cancel',
   'order.reopen',
   'order.status',
+  'order.count',
+  'order.short',
   'order.received-back',
   'order.correct',
   'order.fields',
@@ -92,6 +94,8 @@ export const orderActSchema = z.strictObject({
     .optional(),
   /** For the mark of an order urgent or not: which it was set to. */
   urgent: z.boolean().optional(),
+  /** For the customer's answer to a shortage: which it was. */
+  answer: shortAnswerSchema.optional(),
   /** For a payment recorded: how it was taken (never the amount: this history holds no price). */
   method: z.enum(['cash', 'transfer']).optional(),
   /** For the hand-over outside the company: how the order left, with the carrier's name (never its code). */
@@ -265,6 +269,17 @@ const mendedBy = (memo: z.infer<typeof memoSchema>): OrderAct['mended'] => {
   return Object.keys(mended).length === 0 ? undefined : mended;
 };
 
+const answeredSchema = z.looseObject({ count: z.looseObject({ answer: shortAnswerSchema }) });
+
+/** The customer's answer to a shortage, as the memo's order after the act holds it. */
+const answerAfter = (memo: z.infer<typeof memoSchema>) => {
+  const after = answeredSchema.safeParse(memo.after);
+  return after.success ? after.data.count.answer : undefined;
+};
+
+/** The acts whose line says the step the record came to. */
+const STATUS_ACTS: readonly OrderAction[] = ['order.status', 'order.count', 'delivery.status'];
+
 /** The memo of an entry that stood: none for a refused attempt or a memo in no known shape. */
 const stoodOf = (entry: ReadEntry) => {
   const memo = memoSchema.safeParse(entry.memo);
@@ -294,12 +309,10 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
   if (action.data === 'delivery.driver' && driver === undefined) return null;
   const day = action.data === 'delivery.day' ? movedTo(memo) : undefined;
   if (action.data === 'delivery.day' && day === undefined) return null;
-  const status =
-    action.data === 'order.status' || action.data === 'delivery.status'
-      ? standingAfter(memo)
-      : undefined;
-  if ((action.data === 'order.status' || action.data === 'delivery.status') && status === undefined)
-    return null;
+  const status = STATUS_ACTS.includes(action.data) ? standingAfter(memo) : undefined;
+  if (STATUS_ACTS.includes(action.data) && status === undefined) return null;
+  const answer = action.data === 'order.short' ? answerAfter(memo) : undefined;
+  if (action.data === 'order.short' && answer === undefined) return null;
   const outside = action.data === 'order.outside' ? outsideAfter(memo) : undefined;
   if (action.data === 'order.outside' && outside === undefined) return null;
   const mended = action.data === 'order.carrier' ? mendedBy(memo) : undefined;
@@ -332,6 +345,7 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     ...(driver?.id === undefined ? {} : { toId: driver.id }),
     ...(day === undefined ? {} : { day }),
     ...(status === undefined ? {} : { status }),
+    ...(answer === undefined ? {} : { answer }),
     ...((action.data === 'delivery.cancel' || action.data === 'order.payment') &&
     memo.byClose === true
       ? { byClose: true as const }

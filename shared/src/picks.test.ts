@@ -417,3 +417,47 @@ describe('the picks as a table', () => {
     }
   });
 });
+
+describe('a line’s table where goods were counted short', () => {
+  const ordered: PickCell[] = [
+    { of: { size: 'M', colour: 'black' }, quantity: 5 },
+    { of: { size: 'L', colour: 'black' }, quantity: 10 },
+    { of: { size: 'L', colour: 'white' }, quantity: 5 },
+  ];
+  const words = { vi: 'Cỡ', en: 'Size' };
+  const both = [
+    { key: 'size', label: words },
+    { key: 'colour', label: words },
+  ];
+
+  it('says what is there, none of it as 0, and what is missing of each row that is short', () => {
+    const { rows } = picksTable(
+      { fields: both, cells: ordered },
+      'en',
+      [],
+      [
+        { of: { size: 'L', colour: 'black' }, quantity: 8 },
+        { of: { size: 'M', colour: 'black' }, quantity: 5 },
+        { of: { size: 'L', colour: 'white' }, quantity: 2 },
+      ],
+    );
+    expect(rows).toEqual([
+      { name: 'black', figures: [0, 2], total: 2, short: [5, 8] },
+      { name: 'white', figures: [undefined, 3], total: 3, short: [undefined, 2] },
+    ]);
+  });
+
+  it('says the same of one field alone', () => {
+    const one: PickCell[] = [
+      { of: { size: 'M' }, quantity: 5 },
+      { of: { size: 'L' }, quantity: 5 },
+    ];
+    const { rows } = picksTable(
+      { fields: [both[0]], cells: one },
+      'en',
+      [],
+      [{ of: { size: 'L' }, quantity: 1 }],
+    );
+    expect(rows[0]).toMatchObject({ figures: [5, 4], total: 9, short: [undefined, 1] });
+  });
+});

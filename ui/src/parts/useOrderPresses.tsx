@@ -5,9 +5,10 @@ import {
   type OrderDoc,
   type OrderCustomer,
   type OrderLine,
-  restOf,
+  hereOf,
   type SendOrderRequest,
   statusOf,
+  statusWord,
 } from '@credo/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,9 +29,13 @@ import { useMatches } from '../useMatches';
 import { type useOutside } from './OrderOutside';
 import { IconFileArrowLeft, IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
+import { seesPrices } from '../sees';
 import { type Outcome } from '../useSave';
 import { usePresses } from '../presses';
+import { GoodsCount } from './GoodsCount';
+import { ShortSheet } from './ShortAnswer';
 import { CancelAsk, hasParts, neverGiven, orderReasons } from './OrderParts';
+import { useCountActs } from './useCountActs';
 import { type SendChoice, SendForm, useSendBoxes } from './OrderSend';
 import { StepSays } from './StepSays';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -78,26 +83,42 @@ export function useOrderPresses({
   const colourOf = usePressColours(page);
   const iconOf = usePressIcons(page);
   const flow = useFlow(page);
+  const language = i18n.language as Language;
   const presses = usePresses(page);
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
-  const rest = restOf(order);
+  // what a give may carry: never more than was counted
+  const rest = hereOf(flow, order);
   const resting = hasParts(order);
   const confirming = order.state === 'draft';
   // while it is another's turn, every press of the row is a second act: none is filled
   const turn = presses.turnOf(order);
+  const counted = useCountActs(page, order);
+  // a shortage the customer has not answered: its press, and the words over it
+  const unanswered = counted.missing !== undefined && order.count?.answer === undefined;
+  const asksShort = unanswered && counted.answers.length > 0;
+  // nothing at all to give now: waiting is the one answer, made at the press with no sheet of one choice
+  const onlyWaits = asksShort && rest.length === 0 && counted.answers.join() === 'wait';
+  const shortSaid = unanswered
+    ? t(asksShort ? 'orders.shortAsk' : 'orders.shortOnly', { sum: counted.missing })
+    : undefined;
   // the question the presses of this step answer, for whoever may press one, while no note lives
   const answers = presses.moves('order', order, i18n.language as Language);
   const forward = answers.length - backMovesFor(flow, 'order', order, answers).length;
   const asked =
-    turn === null && order.state === 'confirmed' && order.request === null && forward > 0
+    !counted.count &&
+    turn === null &&
+    order.state === 'confirmed' &&
+    order.request === null &&
+    forward > 0
       ? flow.kinds['order']?.statuses.find(
           ({ key }) => key === statusOf(FLOW_KINDS, flow, 'order', order),
         )?.ask?.[i18n.language as Language]
       : undefined;
   // a confirmed order's filled button is its next step while it has one, the give plain beside it
   const hasNext = nextMoveFor(flow, 'order', order, answers) !== undefined;
-  const giveMain = turn === null && (confirming || (filled && !hasNext));
+  const counting = counted.count || asksShort;
+  const giveMain = !counting && turn === null && (confirming || (filled && !hasNext));
   // an order never given is given as a first send reads: "Giao đơn này"
   const first = neverGiven(order);
   const cancelAct = actOf('order', 'cancel');
@@ -133,6 +154,30 @@ export function useOrderPresses({
         },
       ]
     : [];
+  // the goods not counted yet: the count is the step's one filled press
+  if (counted.count) {
+    acts.unshift({
+      key: 'count',
+      word: t('orders.count'),
+      main: true,
+      onPress: () => {
+        steps.clear();
+        onAsk('count');
+      },
+    });
+  }
+  if (asksShort) {
+    acts.unshift({
+      key: 'short',
+      word: onlyWaits ? t('orders.answerWait') : t('orders.shortChoose'),
+      main: true,
+      onPress: () => {
+        steps.clear();
+        if (onlyWaits) steps.answer(doc)('wait');
+        else onAsk('short');
+      },
+    });
+  }
   // a confirmed order whose goods have not left goes back to draft, before the take-away
   const reopens = offered.has('reopen');
   const reopenAct = actOf('order', 'reopen');
@@ -261,6 +306,42 @@ export function useOrderPresses({
           }}
         />
       )}
+      {asking === 'count' && (
+        <GoodsCount
+          doc={doc}
+          busy={steps.counting.busy}
+          outcome={steps.counting.outcome}
+          onCount={steps.count(doc)}
+          onTheirs={(current) => {
+            steps.clear();
+            onTheirs(current);
+          }}
+          onClose={() => {
+            closeAsk();
+            steps.clear();
+          }}
+        />
+      )}
+      {asking === 'short' && (
+        <ShortSheet
+          flow={flow}
+          waitStep={statusWord(flow, 'order', flow.kinds['order'].rest!, language)}
+          doc={doc}
+          answers={counted.answers}
+          prices={seesPrices(page.user)}
+          busy={steps.counting.busy}
+          outcome={steps.counting.outcome}
+          onAnswer={steps.answer(doc)}
+          onTheirs={(current) => {
+            steps.clear();
+            onTheirs(current);
+          }}
+          onClose={() => {
+            closeAsk();
+            steps.clear();
+          }}
+        />
+      )}
       {outside?.dialog}
       {reopens && (
         <CancelAsk
@@ -291,8 +372,10 @@ export function useOrderPresses({
     turn,
     asked,
     acts,
+    /** What is missing of a shortage not answered yet. */
+    shortSaid,
     /** The company's next move is filled where the page draws no other main act and the row no confirm. */
-    movesFilled: turn === null && filled && (!gives || !confirming),
+    movesFilled: !counting && turn === null && filled && (!gives || !confirming),
     /** What the confirm made at once, or else the reopen, was left with. */
     said: (
       <StepSays

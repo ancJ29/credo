@@ -203,6 +203,9 @@ export const ORDER_KIND: RecordKind = {
     { version: '20261231-1733-94bf', migrate: null },
     // A walk-in buyer with no name is marked (`unnamed`): a page of before would save the order without the mark.
     { version: '20270101-1458-f06e', migrate: null },
+    // The goods counted (`count`) and what the customer went without (`givenUp`): a page of before would give more
+    // than is there.
+    { version: '20270102-1008-c04a', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -640,6 +643,55 @@ export const outsideSchema = z.discriminatedUnion('how', [
 ]);
 export type Outside = z.infer<typeof outsideSchema>;
 
+/** A line as a save or a correction asks it: the product and the quantity, and where it was picked, its cells, which
+ * add up to it. The words of the cells are the server's, from the settings. */
+const askedLineSchema = z
+  .strictObject({
+    productId: idSchema,
+    quantity: quantitySchema,
+    cells: pickCellsSchema.optional(),
+  })
+  .refine((line) => cellsAddUp(line.cells, line.quantity), {
+    path: ['cells'],
+    error: 'cells that add up to the quantity',
+  });
+export type AskedLine = z.infer<typeof askedLineSchema>;
+
+/** The lines a save or a correction asks: each product once. */
+const askedLinesSchema = z
+  .array(askedLineSchema)
+  .max(LINES_MAX)
+  .refine(
+    (lines) => new Set(lines.map((line) => line.productId)).size === lines.length,
+    'a product once',
+  );
+
+/** How the customer answered a shortage: given what is there now, waiting for all, or going without the rest. */
+export const SHORT_ANSWERS = ['part', 'wait', 'drop'] as const;
+export const shortAnswerSchema = z.enum(SHORT_ANSWERS);
+export type ShortAnswer = z.infer<typeof shortAnswerSchema>;
+
+/** The goods of an order counted (`goods-count.ts`): when and by whom, what is missing of what was left to deliver
+ * (empty: all there; emptied too once the customer went without it) and the customer's answer, none yet. */
+export const orderCountSchema = z.strictObject({
+  at: z.number(),
+  by: z.strictObject({ id: idSchema.nullable(), name: nameSchema }),
+  short: askedLinesSchema,
+  answer: shortAnswerSchema.optional(),
+});
+export type OrderCount = z.infer<typeof orderCountSchema>;
+
+/** What the customer went without of one product, and never a price. */
+export const givenUpSchema = z.strictObject({
+  productId: idSchema,
+  code: codeSchema,
+  name: nameSchema,
+  unit: unitSchema,
+  quantity: quantitySchema,
+  picks: picksSchema.optional(),
+});
+export type GivenUp = z.infer<typeof givenUpSchema>;
+
 /** An order: its customer as at the order, the lines and total priced by the app, and its live
  * request (none for a draft, a cancelled order, or a confirmed one whose request was cancelled). A
  * fulfilled order keeps its delivered request. */
@@ -698,6 +750,10 @@ export const orderSchema = z
     delivered: z.array(deliveredPartSchema).max(PARTS_MAX).optional(),
     /** The goods of the order left the warehouse and have not been received back: its delivery or the order itself was cancelled while they were out. They stay out whatever the status says, until "received back" clears this. Written by the flow alone. */
     returning: z.literal(true).optional(),
+    /** The goods counted at the company's counting step, until a part is delivered or the goods change. */
+    count: orderCountSchema.optional(),
+    /** What the customer went without of a shortage, taken off the lines. */
+    givenUp: z.array(givenUpSchema).max(LINES_MAX).optional(),
     /** The goods customers brought back after the delivery, oldest first; none for an order that nobody returned. The order stays fulfilled. Written by the return alone. */
     returns: z.array(orderReturnSchema).max(RETURNS_MAX).optional(),
     /** The sums taken against the order, oldest first; none for an order nobody paid. Its state is worked out from them (`paymentStateOf`). Written by the payment routes and the close of a driver's day alone. */
@@ -969,7 +1025,8 @@ export function afterPart(
   const next = withPart(order, delivery);
   // an order delivered whole in one delivery keeps the shape it always had; the last of several parts is kept with the rest
   if (isWhole(next)) return order.delivered === undefined ? order : next;
-  const { status: _status, ...rest } = next;
+  // what was counted has left: what is left is counted again
+  const { status: _status, count: _count, ...rest } = next;
   const at = next.request?.after ?? next.request?.from;
   return {
     ...rest,
@@ -1131,28 +1188,19 @@ const saysNoLines = (body: { lines: readonly unknown[]; noLines?: true | undefin
   (body.lines.length === 0) === (body.noLines === true);
 const NO_LINES_RULE = { path: ['lines'], error: 'at least one line, or `noLines` with none' };
 
-/** A line as a save or a correction asks it: the product and the quantity, and where it was picked, its cells, which
- * add up to it. The words of the cells are the server's, from the settings. */
-const askedLineSchema = z
-  .strictObject({
-    productId: idSchema,
-    quantity: quantitySchema,
-    cells: pickCellsSchema.optional(),
-  })
-  .refine((line) => cellsAddUp(line.cells, line.quantity), {
-    path: ['cells'],
-    error: 'cells that add up to the quantity',
-  });
-export type AskedLine = z.infer<typeof askedLineSchema>;
+/** The goods of an order counted, over the version read: what is missing, none where all is there. */
+export const countOrderRequestSchema = z.strictObject({
+  version: tagSchema,
+  short: askedLinesSchema,
+});
+export type CountOrderRequest = z.infer<typeof countOrderRequestSchema>;
 
-/** The lines a save or a correction asks: each product once. */
-const askedLinesSchema = z
-  .array(askedLineSchema)
-  .max(LINES_MAX)
-  .refine(
-    (lines) => new Set(lines.map((line) => line.productId)).size === lines.length,
-    'a product once',
-  );
+/** The customer's answer to a shortage, over the version read. */
+export const answerShortRequestSchema = z.strictObject({
+  version: tagSchema,
+  answer: shortAnswerSchema,
+});
+export type AnswerShortRequest = z.infer<typeof answerShortRequestSchema>;
 
 /** A confirmed order's correction over the version read: its lines by id and quantity, and the note as a save
  * takes it (left out, the stored one stays; `''` removes it). */

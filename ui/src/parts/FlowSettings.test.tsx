@@ -615,6 +615,29 @@ describe('Settings › Statuses and rules: how a step is gone by', () => {
     return await sheet().findByRole('checkbox', { name: words.flow.sheet.rest });
   };
 
+  it('ticks the count on a step with a side step after it and another after that', async () => {
+    const step = (key: string, en: string) => ({ key, word: { vi: en, en } });
+    const line: Line = {
+      steps: [
+        step('found', 'Found'),
+        { ...step('short', 'Short'), aside: true },
+        step('counted', 'Counted'),
+      ],
+    };
+    const { api } = openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+
+    await open('Found');
+    await ways();
+    await user.click(sheet().getByRole('checkbox', { name: words.flow.sheet.count }));
+    await save();
+
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalled());
+    expect(api.saveFlowSetup.mock.lastCall![0].line.count).toBe('found');
+  });
+
   it('says, before a step is removed, that orders are then given from any step and what is left goes back', async () => {
     const line: Line = {
       steps: [{ key: 'packed', word: { vi: 'Đã gói', en: 'Packed' } }],

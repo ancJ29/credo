@@ -141,6 +141,11 @@ describe('what a line may not say', () => {
     [{ giveFrom: 'gone' }, 'give'],
     [{ giveFrom: 'side' }, 'give'],
     [{ rest: 'gone' }, 'rest'],
+    // goods are counted at a step of the path, with a side step right after it and a step of the path after that
+    [{ count: 'gone' }, 'count'],
+    [{ count: 'side' }, 'count'],
+    [{ count: 'b' }, 'count'],
+    [{ count: 'last' }, 'count'],
     [{ steps: [{ key: 'parted', ...look('x') }] }, 'key'],
   ])('refuses %o', (more, problem) => {
     expect(checkLine({ ...LINE, ...more })).toMatchObject({ problem });
@@ -149,6 +154,16 @@ describe('what a line may not say', () => {
   it('takes the confirm and any step of the path as the one to give from, and any step for what is left', () => {
     expect(checkLine({ ...LINE, giveFrom: 'confirmed', rest: 'side' })).toHaveProperty('line');
     expect(checkLine({ ...LINE, giveFrom: 'b', rest: 'confirmed' })).toHaveProperty('line');
+  });
+});
+
+describe('a line that counts no goods', () => {
+  it('makes the config it made, and counting adds its three steps and nothing else', () => {
+    const plain = flowOfLine(LINE);
+    expect(plain.kinds['order']).not.toHaveProperty('count');
+    const { count, ...order } = flowOfLine({ ...LINE, count: 'a' }).kinds['order'];
+    expect(count).toEqual({ at: 'a', short: 'side', next: 'b' });
+    expect(order).toStrictEqual(plain.kinds['order']);
   });
 });
 

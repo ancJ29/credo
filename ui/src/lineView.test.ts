@@ -361,6 +361,30 @@ describe('how a step is gone by', () => {
     expect(at(named, { parted: null })).toEqual(line);
   });
 
+  it('ticks the step goods are counted at, and takes the tick off where a change leaves the line refused', () => {
+    const counting: Line = {
+      steps: [
+        { key: 'a', word: both('A') },
+        { key: 's', word: both('S'), aside: true },
+        { key: 'b', word: both('B') },
+      ],
+    };
+    const ticked = change(counting, 'a', { count: true });
+    expect(ticked.count).toBe('a');
+    expect(change(ticked, 'a', { count: false })).toEqual(counting);
+    for (const broken of [
+      change(ticked, 's', { aside: false }),
+      change(ticked, 'a', { aside: true }),
+      movedStep(ticked, 's', 1),
+      withoutStep(ticked, 'b'),
+      withoutStep(ticked, 'a'),
+    ]) {
+      expect(broken).not.toHaveProperty('count');
+    }
+    expect(movedStep(ticked, 'b', -1)).not.toHaveProperty('count');
+    expect(withNewStep(ticked, { key: 'n', word: both('N') }).count).toBe('a');
+  });
+
   it('takes the give and the rest with a step taken off, so that the line is never refused', () => {
     const given: Line = { ...line, giveFrom: 'b', rest: 'b' };
     expect(withoutStep(given, 'b')).toEqual({ steps: [line.steps[0]] });

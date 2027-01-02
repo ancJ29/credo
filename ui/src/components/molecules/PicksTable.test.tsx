@@ -112,3 +112,44 @@ describe('a line’s picks as a table', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 });
+
+describe('a line’s picks counted short', () => {
+  const short: Table = {
+    ...tableOf(['M', 'L']),
+    rows: [{ name: 'Đen', figures: [10, 2], total: 12, short: [undefined, 8] }],
+  };
+  // the matcher reads a value and its figure's fixed space as a space
+  const said = words.orders.shortCells.replace('{{cells}}', 'L 8');
+
+  it('marks what is there where it is short and says what is missing under the row', () => {
+    draw(<PicksTable table={short} />, 'vi');
+    expect(screen.getByText(said)).toBeTruthy();
+    expect([...document.querySelectorAll('td[data-short]')].map((one) => one.textContent)).toEqual([
+      '2',
+    ]);
+  });
+
+  it('spans a table of one column with no total', () => {
+    const one: Table = {
+      ...tableOf(['M']),
+      rows: [{ name: 'Đen', figures: [2], total: 2, short: [8] }],
+    };
+    draw(<PicksTable table={one} />, 'vi');
+    expect(
+      screen.getByText(words.orders.shortCells.replace('{{cells}}', 'M 8')).getAttribute('colspan'),
+    ).toBe('2');
+  });
+
+  it('says it in the text where the table does not fit', () => {
+    measured.width = 50;
+    draw(<PicksTable table={short} />, 'vi');
+    expect(screen.getByText(new RegExp(said, 'u'))).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('says nothing of it for a line that is not short', () => {
+    draw(<PicksTable table={tableOf(['M', 'L'])} />, 'vi');
+    expect(document.querySelector('[data-short]')).toBeNull();
+    expect(screen.queryByText(/Thiếu/u)).toBeNull();
+  });
+});

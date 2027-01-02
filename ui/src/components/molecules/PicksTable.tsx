@@ -1,5 +1,6 @@
 import { figureIn, type Language, type PicksTable as Table } from '@credo/shared';
 import { useElementSize } from '@mantine/hooks';
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PRESS, PRESS_PX } from '../../design-system/tokens';
 import { PickLines } from '../atoms/PickLines';
@@ -38,6 +39,14 @@ export function PicksTable({
   const { columns, rows, totalled } = table;
   const format = figureIn(said);
   const figure = (quantity: number | undefined) => (quantity === undefined ? '' : format(quantity));
+  /** What a row is short of, as its own line: "Thiếu L 8". */
+  const missing = (row: Table['rows'][number]) => {
+    const cells = columns.flatMap((column, at) => {
+      const quantity = row.short?.[at];
+      return quantity === undefined ? [] : [`${column}\u00a0${format(quantity)}`];
+    });
+    return cells.length > 0 ? t('orders.shortCells', { cells: cells.join(', ') }) : undefined;
+  };
   const need = () => {
     const widths = columns.map((column, at) => {
       const letters = Math.max(column.length, ...rows.map((row) => figure(row.figures[at]).length));
@@ -75,19 +84,35 @@ export function PicksTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, line) => (
-              <tr key={line}>
-                <th scope="row" className={classes.name}>
-                  {row.name}
-                </th>
-                {columns.map((column, at) => (
-                  <td key={at} className={classes.column}>
-                    {figure(row.figures[at])}
-                  </td>
-                ))}
-                {totalled && <td className={classes.total}>{figure(row.total)}</td>}
-              </tr>
-            ))}
+            {rows.map((row, line) => {
+              const said = missing(row);
+              return (
+                <Fragment key={line}>
+                  <tr>
+                    <th scope="row" className={classes.name}>
+                      {row.name}
+                    </th>
+                    {columns.map((column, at) => (
+                      <td
+                        key={at}
+                        className={classes.column}
+                        data-short={row.short?.[at] !== undefined || undefined}
+                      >
+                        {figure(row.figures[at])}
+                      </td>
+                    ))}
+                    {totalled && <td className={classes.total}>{figure(row.total)}</td>}
+                  </tr>
+                  {said !== undefined && (
+                    <tr>
+                      <td colSpan={columns.length + (totalled ? 2 : 1)} className={classes.missing}>
+                        {said}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       ) : (
@@ -99,7 +124,8 @@ export function PicksTable({
               // a value and its figure never part
               return quantity === undefined ? [] : [`${column}\u00a0${figure(quantity)}`];
             });
-            return `${row.name}: ${held.join(', ')}`;
+            const said = missing(row);
+            return `${row.name}: ${held.join(', ')}${said === undefined ? '' : ` · ${said}`}`;
           })}
           totals={totalled ? rows.map((row) => figure(row.total)) : undefined}
         />

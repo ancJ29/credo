@@ -4,7 +4,7 @@ import { flowKey, run, statusOf } from './flow';
 import { checkFlow, type FlowConfig, type FlowRecord, LINE_STEPS_MAX } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { givesNow } from './orders-flow';
-import { checkLine, DEFAULT_LINE, flowOfLine, type Line } from './line';
+import { checkLine, countSteps, DEFAULT_LINE, flowOfLine, type Line } from './line';
 import { stepsAsked, stepsPassed, unaskedSteps } from './presses';
 
 /** A small seeded generator, so a counterexample is the same every run. */
@@ -35,8 +35,10 @@ function lineOf(random: Random): Line {
   const left = random.chance(0.7)
     ? { note: look('left'), ...(random.chance(0.5) ? { order: look('gone') } : {}) }
     : undefined;
+  const countable = steps.flatMap(({ key }) => (countSteps(steps, key) ? [key] : []));
   return {
     steps,
+    ...(countable.length > 0 && random.chance(0.7) ? { count: random.pick(countable) } : {}),
     ...(random.chance(0.4) ? { giveFrom: random.pick(main) } : {}),
     ...(random.chance(0.4)
       ? { rest: random.pick(['confirmed', ...steps.map(({ key }) => key)]) }

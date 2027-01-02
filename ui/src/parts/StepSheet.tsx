@@ -26,7 +26,7 @@ export type StepDraft = {
   first?: boolean;
   /** How an order's step is gone by, under "Cách đi": a side step (none for "confirmed", which is never one),
    * the one step orders are given from, where what is not delivered goes back, and the question its presses answer. */
-  ways?: { aside?: boolean; giveFrom: boolean; rest: boolean; ask: Words };
+  ways?: { aside?: boolean; giveFrom: boolean; rest: boolean; count?: boolean; ask: Words };
   /** At "delivered": the name of an order delivered in part, empty where it keeps its step's. */
   parted?: Words;
 };
@@ -119,6 +119,7 @@ export function StepSheet({
         ? {}
         : { giveFrom: ways.giveFrom && !ways.aside }),
       ...(ways.rest === was.rest ? {} : { rest: ways.rest }),
+      ...(ways.count === was.count ? {} : { count: ways.count! }),
       ...(ways.ask === was.ask ? {} : { ask: blank(ways.ask) ? null : filled(ways.ask) }),
     };
   };
@@ -289,6 +290,15 @@ export function StepSheet({
                 checked={ways.rest}
                 onChange={({ currentTarget }) => setWays({ ...ways, rest: currentTarget.checked })}
               />
+              {ways.count !== undefined && !ways.aside && (
+                <Checkbox
+                  label={t('flow.sheet.count')}
+                  checked={ways.count}
+                  onChange={({ currentTarget }) =>
+                    setWays({ ...ways, count: currentTarget.checked })
+                  }
+                />
+              )}
               {languages.map((language) => (
                 <TextInput
                   key={`ask-${language}`}

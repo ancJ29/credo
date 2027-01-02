@@ -59,6 +59,20 @@
   }
 }
 
+/* A figure that is short of what was ordered: what is there, bold on amber; what is missing under its row. */
+.table td[data-short] {
+  background: color-mix(in srgb, var(--credo-warning-dot) 22%, transparent);
+  color: var(--credo-warning-text);
+  font-weight: var(--credo-weight-title);
+}
+
+.table .missing {
+  text-align: start;
+  white-space: normal;
+  padding-inline-start: 0;
+  color: var(--credo-warning-text);
+}
+
 /* On the paper: millimetres, black on white, the line's own quantity the only bold figure. */
 .paper {
   width: auto;
