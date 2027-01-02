@@ -39,7 +39,7 @@ import {
   vietnamDay,
 } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeDays, ownSteps, standsOf } from './days-make';
 import { type DemoDays, planDays } from './days-plan';
 import { LOCAL_ROOT_PASSWORD, setUpShops } from './local-companies';
@@ -78,6 +78,8 @@ const photos = createPhotoStore({ keyId: 'k', secret: 's', allowedOrigin: () => 
 const sink = () => ({ store: photos.settingsAt(1), keep: photos.keep });
 
 beforeEach(async () => {
+  // `up` makes the days at the machine's clock: it stands where `read` looks for them, the timers left running
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
   store = memoryStorage();
   app = buildApp({
     storage: store.storage,
@@ -95,6 +97,7 @@ afterEach(async () => {
   KIND.days = WHOLE;
   KIND.flow = STEPS;
   await app.close();
+  vi.useRealTimers();
 });
 
 /** A start of the copy over the shop, its days made where `days` says so. */
