@@ -4727,6 +4727,9 @@ export function createFakeApi({
         sent.set(photoId, photo);
       }),
 
+    pictureIsGone: (url) =>
+      call('pictureIsGone', () => url.startsWith(`${PHOTO_STORE}/never-arrived/`)),
+
     orderPhotoSent: (id, request) =>
       call('orderPhotoSent', () => {
         const { record } = orderAt(dayOfOrder(id), id);

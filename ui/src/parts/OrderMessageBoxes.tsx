@@ -225,6 +225,7 @@ export function MessageBox({
   const pictures = (
     <Stack gap="xs">
       <PhotoSquares
+        api={state.page.api}
         across={phone ? 3 : 4}
         photos={state.squares}
         onRemove={state.remove}

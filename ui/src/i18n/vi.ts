@@ -2293,6 +2293,8 @@ export const vi: Dictionary = {
     proofAlt: 'Ảnh tài xế chụp khi giao hàng',
     proofAltAny: 'Ảnh tài xế chụp',
     proofMissing: 'Không tải được ảnh.',
+    photoOld: 'Ảnh quá hạn lưu',
+    photoNone: 'Không có ảnh',
     deliveredBy: '{{name}} đã giao',
     proofTaken: '{{name}} chụp lúc {{time}} · {{day}}',
     proofTakenFile: '{{name}} gửi từ tệp lúc {{time}} · {{day}}',

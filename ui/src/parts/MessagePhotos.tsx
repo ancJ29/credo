@@ -72,6 +72,7 @@ export function MessagePhotos({
   return (
     <Stack gap="xs">
       <PhotoSquares
+        api={page.api}
         across={phone ? 2 : 4}
         photos={squares}
         onRetry={again}

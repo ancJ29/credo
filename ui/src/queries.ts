@@ -223,6 +223,7 @@ const STALE_AFTER = {
   getOrderPhotos: NOTHING,
   getNotePhotos: NOTHING,
   getDeliveryPhoto: NOTHING,
+  pictureIsGone: NOTHING,
   issueQr: NOTHING,
   issueOwnQr: NOTHING,
   issueInvite: NOTHING,
