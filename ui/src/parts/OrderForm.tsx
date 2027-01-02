@@ -834,7 +834,9 @@ export function Editor(props: {
       : customerRecords && productRecords && own.answered && ofProducts.answered
         ? 'ready'
         : 'loading';
-  const form = (
+  // an order's page says a failed read of the fields itself, once (`useRecordRead`), and its retry reads them
+  const saidByPage = status === 'failed' && !!existing && own.failed;
+  const form = !saidByPage && (
     <Loaded
       status={status}
       onRetry={() => {
