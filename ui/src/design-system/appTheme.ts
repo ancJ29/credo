@@ -32,7 +32,7 @@ import { typedOptions } from '../listSearch';
 import { buildPalette, greysOf, neutralOf, tenOf } from './brandPalette';
 import { gradientOf, onBrand, type Pick, beforeOf } from './onBrand';
 import classes from './theme.module.css';
-import { RADII, SPACING, TOKENS, WEIGHTS } from './tokens';
+import { DANGER_INK, RADII, SPACING, TOKENS, TONES, WEIGHTS } from './tokens';
 
 const FONT = '"Be Vietnam Pro", sans-serif';
 
@@ -55,6 +55,9 @@ const textOf = (pick: Pick) => (pick.ink === 'white' ? 'var(--mantine-color-whit
  */
 const variantColorResolver: VariantColorsResolver = (input) => {
   const base = defaultVariantColorsResolver(input);
+  // A quiet danger's words are on white: the red for words there, not the dark one made for a pink ground.
+  if (input.color === TONES.danger && input.variant === 'subtle')
+    return { ...base, color: DANGER_INK };
   if (input.color !== 'brand') return base;
   const shades = input.theme.colors['brand'];
   const surface =

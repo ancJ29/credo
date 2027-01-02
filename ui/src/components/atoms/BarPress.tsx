@@ -2,7 +2,7 @@ import type { FlowColour } from '@credo/shared';
 import { Button } from '@mantine/core';
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router';
-import { flowTone, STATUS_BUTTON } from '../../design-system/tokens';
+import { DANGER_INK, flowTone, STATUS_BUTTON } from '../../design-system/tokens';
 import { useSizedIcon } from '../../iconSizes';
 import classes from './BarPress.module.css';
 
@@ -36,8 +36,8 @@ export function BarPress({
       : danger !== undefined
         ? {
             '--button-bg': 'transparent',
-            '--button-hover': danger.tint,
-            '--button-color': danger.text,
+            '--button-hover': 'var(--mantine-color-danger-light-hover)',
+            '--button-color': DANGER_INK,
             '--button-bd': `1px solid ${danger.solid}`,
           }
         : solid === undefined

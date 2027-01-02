@@ -257,7 +257,7 @@ export const GUIDELINE: {
         followed: 'yes',
       },
       {
-        says: 'The act that opens the confirm of a delete (a menu’s item, a sheet’s foot) wears the danger tone in its words and is never filled; the red button is the confirm’s own last press.',
+        says: 'The act that opens the confirm of a delete (a menu’s item, a sheet’s foot) wears the danger tone in its words and is never filled; the red button is the confirm’s own last press. Red words on white are the danger’s one lighter red (shade 6); on a pink ground they keep the dark one.',
         why: 'The opening act warns without shouting, so the one filled red button a person meets is the one that cannot be taken back.',
         heldBy: { check: 'ui/src/components/atoms/ActionMenu.test.tsx' },
         followed: 'yes',
