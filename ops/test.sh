@@ -3055,6 +3055,9 @@ screens_step_guards() {
   # shellcheck disable=SC2016 # the workflow's literal text
   must "$WORK/screens-step.json" "an earlier try's build can be published" \
     '.jobs.build.outputs.attempt == "${{ github.run_attempt }}" and .jobs.publish.if == "needs.build.outputs.ready == '"'"'true'"'"' && needs.build.outputs.attempt == github.run_attempt"'
+  # shellcheck disable=SC2016 # the workflow's literal text
+  must "$WORK/screens-step.json" "a run that published nothing can read green" \
+    '.jobs.unpublished.needs == ["build","publish"] and .jobs.unpublished.if == "${{ !cancelled() && needs.build.outputs.ready == '"'"'true'"'"' && needs.build.outputs.attempt != github.run_attempt }}" and ([.jobs.unpublished.steps[].run | test("exit 1\n?$")] == [true])'
   must "$WORK/screens-step.json" "the workflow sets an env or defaults over its jobs" '(has("env") or has("defaults")) | not'
   cat >"$WORK/screens-publish.json" <<'JSON'
 {
@@ -3112,6 +3115,10 @@ awk '$0 == "  asked:" {print; print "    environment: screens-review"; next} 1' 
 refuses "  an environment on the asking job" "an environment or a secret" screens_step_guards "$WORK/sc-asked-env.yml"
 awk '$0 == "          SCRIPT: ${{ needs.build.outputs.script }}" {print; print "          KEY: ${{ secrets.NETLIFY_AUTH_TOKEN }}"; next} 1' "$SCREENS_WF" >"$WORK/sc-asked-secret.yml"
 refuses "  and a secret given to it" "an environment or a secret" screens_step_guards "$WORK/sc-asked-secret.yml"
+sed 's/^          exit 1$/          exit 0/' "$SCREENS_WF" >"$WORK/sc-green.yml"
+refuses "  a run that published nothing and ends green is refused" "can read green" screens_step_guards "$WORK/sc-green.yml"
+sed 's/needs\.build\.outputs\.attempt != github\.run_attempt/false/' "$SCREENS_WF" >"$WORK/sc-never.yml"
+refuses "  and one that is never asked" "can read green" screens_step_guards "$WORK/sc-never.yml"
 sed 's/^    needs: \[build, publish\]$/    needs: [build]/' "$SCREENS_WF" >"$WORK/sc-asked-early.yml"
 refuses "  and one that does not wait for the publish" "does not wait for the publish" screens_step_guards "$WORK/sc-asked-early.yml"
 awk '$0 == "      - name: Publish" {print "      - name: One more"; print "        run: echo"} 1' "$SCREENS_WF" >"$WORK/sc-more.yml"
