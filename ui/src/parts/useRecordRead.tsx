@@ -38,7 +38,7 @@ export function useRecordRead(
           </ActionButton>
         }
       >
-        {t('common.loadFailed')}
+        {t('common.partFailed')}
       </FormMessage>
     ) : (
       <CopyFailed failed={record.checkFailed} />

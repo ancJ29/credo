@@ -6,6 +6,7 @@ export const vi: Dictionary = {
     loading: 'Đang tải...',
     retry: 'Thử lại',
     loadFailed: 'Không thể tải trang. Vui lòng thử lại.',
+    partFailed: 'Trang chưa tải đủ. Vui lòng thử lại.',
     unavailable: 'Dịch vụ tạm thời gián đoạn. Vui lòng thử lại sau giây lát.',
     copyNow: 'Vừa cập nhật',
     copyMinutes: 'Cập nhật {{count}} phút trước',

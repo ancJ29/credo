@@ -6473,7 +6473,7 @@ export const GUIDELINE: {
       decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
       fixes: [
         'A sheet from the bottom on a phone, a window from 768.',
-        'The name’s boxes, then the button’s, then the colour and the icon, side by side from 768; then what only this step has.',
+        'The name’s boxes, then the button’s, then the colour and the icon under it; then what only this step has.',
         'The count’s tick stands on every step of the shop’s own path, closed with what it needs where the steps make no count; ticked, the count button’s own words set in under it.',
         'A button’s box left empty says credo’s words, shown faint in it.',
         'Nothing is stored before “Lưu”; a step with no name cannot be saved.',

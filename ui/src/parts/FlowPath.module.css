@@ -71,6 +71,13 @@
   }
 }
 
+/* On a phone the button stands on a line of its own, and a grey line right under it keeps off it. */
+@media (--phone) {
+  .line + .note {
+    margin-top: var(--mantine-spacing-xs);
+  }
+}
+
 /* The button that leads to a step, drawn as the order's page draws it, never pressed here. */
 .preview {
   display: inline-flex;

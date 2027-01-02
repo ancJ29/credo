@@ -128,7 +128,7 @@ const failsFirst = () => {
   return { copy, override };
 };
 
-const said = () => screen.queryAllByText(vi.common.loadFailed);
+const said = () => screen.queryAllByText(vi.common.partFailed);
 const retry = () => screen.getByRole('button', { name: vi.common.retry });
 
 describe('what a page says of steps that could not be read', () => {
@@ -138,7 +138,7 @@ describe('what a page says of steps that could not be read', () => {
       atWidth(width);
       const { copy, override } = failsFirst();
       open(`/orders/${draft.id}`, override);
-      await screen.findByText(vi.common.loadFailed);
+      await screen.findByText(vi.common.partFailed);
       expect(said()).toHaveLength(1);
       expect(offered(STEPS)).toEqual([]);
 
@@ -154,7 +154,7 @@ describe('what a page says of steps that could not be read', () => {
     atWidth('wide');
     const { copy, override } = failsFirst();
     open(`/deliveries/${waiting.id}`, override);
-    await screen.findByText(vi.common.loadFailed);
+    await screen.findByText(vi.common.partFailed);
     expect(said()).toHaveLength(1);
 
     copy.failing = false;
@@ -186,13 +186,13 @@ describe('what a page says of steps that could not be read', () => {
       );
     });
     await screen.findByText(vi.common.loadFailed);
-    expect(said()).toHaveLength(1);
+    expect(screen.getAllByText(vi.common.loadFailed)).toHaveLength(1);
 
     copy.failing = false;
     await user.click(retry());
 
     expect(await screen.findByRole('button', { name: PLACE })).toBeTruthy();
-    expect(said()).toEqual([]);
+    expect(screen.queryByText(vi.common.loadFailed)).toBeNull();
   });
 
   it('reads the order alone by its retry where the steps were read', async () => {
@@ -220,7 +220,7 @@ describe('what a page says of steps that could not be read', () => {
     it('says one line, whose retry reads both', async () => {
       atWidth('wide');
       const { api } = open(`/orders/${draft.id}`, unread);
-      await screen.findByText(vi.common.loadFailed);
+      await screen.findByText(vi.common.partFailed);
       api.checkCopies.mockImplementation(() => Promise.reject(new Error('down')));
       await vitest.advanceTimersByTimeAsync(61_000);
 

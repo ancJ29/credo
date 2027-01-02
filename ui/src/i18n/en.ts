@@ -5,6 +5,7 @@ export const en = {
     loading: 'Loading...',
     retry: 'Try again',
     loadFailed: 'Unable to load page. Please try again.',
+    partFailed: 'Part of this page could not be loaded. Please try again.',
     unavailable: 'Service temporarily unavailable. Please try again shortly.',
     copyNow: 'Updated just now',
     copyMinutes: 'Updated {{count}} min ago',
