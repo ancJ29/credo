@@ -729,6 +729,22 @@ describe('the sort page at its edges', () => {
     expect(drawnIds()).toEqual(given);
   });
 
+  it('offers each driver who has two on a day, and takes the day of the one picked', async () => {
+    const { api, open } = await arranged();
+    // the day's notes a second time, another driver's, a day later
+    const other = { id: person('EMP-0004').id, code: 'EMP-0004', name: 'Other driver' };
+    reading(api, (note) => {
+      if (note.driver.id !== DRIVER) return undefined;
+      return [note, { ...note, id: `${note.id}-2`, driver: other, day: addDays(note.day, 1) }];
+    });
+    open('/deliveries/sort');
+
+    const drivers = await screen.findByRole('radiogroup', { name: words.stops.chooseDriver }, SLOW);
+    await userEvent.click(within(drivers).getByRole('radio', { name: new RegExp(other.name) }));
+
+    expect(await downs()).not.toHaveLength(0);
+  });
+
   it('tells two stops of one customer apart, says one has no number yet, and moves nothing past an end or to its own place', async () => {
     const { api, ids, open } = await arranged({ save: false });
     await api.orderRound(DAY, { driver: DRIVER, stops: ids.slice(0, 1), seen: null });

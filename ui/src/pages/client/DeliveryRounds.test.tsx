@@ -9,7 +9,7 @@ import { SLOW } from '../../../tests/wait';
 import { atWidth } from '../../../tests/width';
 import { type Api } from '../../api';
 import { encodeState } from '../../addressState';
-import type { Device } from '../../device';
+import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -195,7 +195,7 @@ const elsewhere = DEMO_DELIVERIES.find(
  * page's writes change. */
 const only =
   (waiting: readonly { id: string }[], drafts: Record<string, unknown> = {}) =>
-  (spied: Spied, original: Api, device: Device) => {
+  (spied: Spied, original: Api, device: DeviceStore) => {
     round([])(spied, original);
     const ids = new Set(waiting.map(({ id }) => id));
     changeRequests(spied, original, (note) => ({
