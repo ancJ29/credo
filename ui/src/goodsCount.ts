@@ -125,6 +125,15 @@ export function typed(
   };
 }
 
+/** The count with every product counted: no figure typed, no shortage and no tick already there changes. */
+export const allCounted = (lines: readonly CountLine[], counting: Counting): Counting => ({
+  ...counting,
+  ticks: {
+    ...counting.ticks,
+    ...Object.fromEntries(lines.map(({ line }) => [line.productId, true])),
+  },
+});
+
 /** What the whole count says: the shortage to send, the quantities that are there and missing by unit, the products
  * still to count and whether any box is wrong. */
 export function countOf(lines: readonly CountLine[], counting: Counting, language: string) {

@@ -1916,6 +1916,8 @@ export const vi: Dictionary = {
     count: 'Kiểm hàng',
     countHere: 'Có',
     countAll: 'Đủ hàng',
+    countEvery: 'Tất cả đủ hàng',
+    countRest: 'Còn lại đủ hàng',
     countShort: 'Thiếu {{n}}',
     countLeft: 'Còn {{n}} sản phẩm chưa kiểm',
     countDone: 'Xác nhận đủ {{sum}}',

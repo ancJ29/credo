@@ -2,6 +2,7 @@ import { flowOfLine, type Line, type Order, type OrderLine } from '@credo/shared
 import i18next from 'i18next';
 import { describe, expect, it } from 'vitest';
 import {
+  allCounted,
   countLines,
   countOf,
   type Counting,
@@ -83,6 +84,15 @@ describe('the count of an order’s lines', () => {
     const none = typed(fresh, drawn[1], { '[]': '' }, 'vi');
     expect(countOf(drawn, none, 'vi').short).toEqual([{ productId: 'b', quantity: 12 }]);
     expect(typed(fresh, drawn[1], { '[]': '12' }, 'vi').ticks).toEqual({});
+  });
+
+  it('counts every product at once, no figure, shortage or tick there changed', () => {
+    const lowered = typed(fresh, drawn[1], { '[]': '10' }, 'vi');
+    const all = allCounted(drawn, lowered);
+    expect(all.ticks).toEqual({ a: true, b: true });
+    expect(all.texts).toBe(lowered.texts);
+    expect(countOf(drawn, all, 'vi').short).toEqual([{ productId: 'b', quantity: 2 }]);
+    expect(lowered.ticks).toEqual({ b: true });
   });
 
   it('is wrong with more than is ordered, or no quantity', () => {
