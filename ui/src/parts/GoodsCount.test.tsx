@@ -88,6 +88,24 @@ describe('the count’s window of a product with sizes', () => {
   });
 });
 
+describe('the count’s window of several products', () => {
+  it('draws a divider between two products and none after the last', async () => {
+    const line = (productId: string, code: string) => ({
+      productId,
+      code,
+      name: 'Áo bra',
+      unit: 'đôi',
+      quantity: 2,
+      price: 1000,
+      amount: 2000,
+    });
+    draw(window(docOf(20, { lines: [line('a', 'AB-01'), line('b', 'AB-02')] })), 'vi');
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getAllByRole('checkbox')).toHaveLength(2);
+    expect(dialog.getAllByRole('separator')).toHaveLength(1);
+  });
+});
+
 describe('the sheet of a shortage’s answers', () => {
   const look = (word: string) => ({ word: { vi: word, en: word } });
   const LINE: Line = {
