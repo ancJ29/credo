@@ -403,7 +403,10 @@ describe('a double tap on “Sao chép đơn” on a phone', () => {
     await waitFor(() => expect(save.disabled).toBe(false), SLOW);
 
     tap(save, 1200);
-    expect(api.createOrder).not.toHaveBeenCalled();
+    // the save reaches the call only after the order is kept on the device: wait for it not to
+    await expect(
+      waitFor(() => expect(api.createOrder).toHaveBeenCalled(), { timeout: 700 }),
+    ).rejects.toThrow();
     // a press meant, later, saves
     tap(save, 5000);
     await sent(api);
