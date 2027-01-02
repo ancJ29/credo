@@ -20,6 +20,7 @@ export function useListFields(list: SetupList, page: PageProps) {
   return {
     fields: copy.data?.[list] ?? NONE,
     answered: copy.status !== 'loading' || copy.paused,
+    failed: copy.status === 'failed',
     version: copy.data?.version ?? '',
     /** Reads the fields again after a first read that failed. */
     reload: copy.reload,

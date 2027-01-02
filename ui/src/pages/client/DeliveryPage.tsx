@@ -62,7 +62,7 @@ import { useSave } from '../../useSave';
 import { ICON_SIZES, WIDE_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { CopyFailed } from '../../parts/CopyAge';
+import { useRecordRead } from '../../parts/useRecordRead';
 import { PageShell } from '../../parts/PageShell';
 import { PageTabs, type PageTab } from '../../components/organisms/PageTabs';
 import { seesCollect, seesPrices, useDelivery, useStaff } from '../../sees';
@@ -97,6 +97,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const collects = seesCollect(page.user);
   const client = useQueryClient();
   const copy = useDelivery(page, { id });
+  const recordRead = useRecordRead(page, copy);
   const phone = usePhone();
   const wide = useMatches(null, WIDE_QUERY);
   const flow = useFlow(page);
@@ -578,7 +579,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       : undefined;
 
   return (
-    <Loaded status={copy.status} onRetry={copy.reload}>
+    <Loaded status={copy.status} onRetry={recordRead.reload}>
       {request === undefined || doc === null ? (
         <NotThere back={{ href: '/deliveries', children: t('reconcile.back') }}>
           {t('orders.requestNotThere')}
@@ -614,7 +615,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               onRetry={copy.reload}
             >
               {pulling}
-              <CopyFailed failed={copy.checkFailed} />
+              {recordRead.says}
               {layout(doc, request, atFoot)}
               {dayMove.window}
               {driverChange.window}
