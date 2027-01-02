@@ -142,6 +142,7 @@ describe('An act on a note by a person who is not sent it: one right alone, no r
       deliveryRoutes.point,
       () => ({ point: { lat: 10.7, lng: 106.6 } }),
     ],
+    ['writes its own values', 'orders.canEdit', deliveryRoutes.fields, () => ({ extra: { a: 1 } })],
   ])('%s, as before: it is written, and answered with no record', async (_, held, route, body) => {
     const { d, other, id, v } = await lone(held);
     const send = (version: string) =>
