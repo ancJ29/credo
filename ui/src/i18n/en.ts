@@ -1184,7 +1184,7 @@ export const en = {
     noNotes: 'No deliveries today.',
     nothing: 'Nothing waiting.',
     copyOther: 'Choose another customer',
-    copyNone: 'No order from this customer in the last {{days}} days.',
+    copyNone: 'No order to copy in the last {{days}} days.',
     copyUnread: 'Older orders could not be read.',
   },
   parts: {

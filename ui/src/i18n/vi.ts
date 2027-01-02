@@ -1180,7 +1180,7 @@ export const vi: Dictionary = {
     noNotes: 'Không có phiếu giao hôm nay.',
     nothing: 'Không có việc đang chờ.',
     copyOther: 'Chọn khách khác',
-    copyNone: 'Khách này chưa có đơn nào trong {{days}} ngày qua.',
+    copyNone: 'Không có đơn nào để sao chép trong {{days}} ngày qua.',
     copyUnread: 'Chưa đọc được các đơn cũ hơn.',
   },
   parts: {
