@@ -20,6 +20,7 @@ import {
   type StoredMove,
 } from '@credo/shared';
 import { OPERATOR_NAME } from '@credo/shared/demo';
+import { runPhotoSweep } from './photo-sweep';
 import { SEAL_CLAUSE, sealedCall } from './ridge-seal';
 import { pageWithEncoding, pageWithLinks } from './running/page';
 import { Refused } from './refused';
@@ -161,7 +162,7 @@ async function homeCompany(store: CStorageClient, code: string) {
 }
 
 const USAGE =
-  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | company-hash [--neighbour] <code> | hold-company <code> <on|off> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out> [<walks address> <docs address>]' +
+  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | company-hash [--neighbour] <code> | hold-company <code> <on|off> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out> [<walks address> <docs address>] | photo-sweep list <env> | photo-sweep delete <env> <mark> (PHOTO_STORE_URL, PHOTO_STORE_KEY_ID and PHOTO_STORE_KEY_SECRET in the environment)' +
   ` | ${SEAL_CLAUSE}`;
 
 /**
@@ -175,6 +176,7 @@ const USAGE =
  * code, one line each, the rest still going after a failure and the exit 1. The connection comes from the environment (C_STORAGE_URL and the BFF's
  * three keys; X_SUPER_ADMIN_KEY for `register` alone). Nothing it prints holds a key; a password is
  * printed once: the operator's to `show`, a client's root's to `out`.
+ * `photo-sweep` lists, and deletes, the photos past the time their own company keeps them (`photo-sweep.ts`).
  * `page <on|off> <in> <out>` writes the UI's `index.html`
  * with the body encoding's meta (or none, off) and needs no connection either; `plain-key` shows the environment's plain key
  * (worked out from INTERNAL_ACCESS_KEY alone) to the terminal and prints no key; `seal <method> <path> <base> <headers out> <body out>` makes one sealed call to an app's address, as a page does (`ridge-seal.ts`).
@@ -220,6 +222,8 @@ export async function runRidge(
     const service = { code: storage.SERVICE_CODE, accessKey: storage.SERVICE_ACCESS_KEY };
     const client = () =>
       createCStorageClient({ ...connection, ...service, serviceCode: service.code });
+
+    if (command === 'photo-sweep') return await runPhotoSweep(rest, env, client(), io);
 
     if (command === 'register') {
       const superAdminKey = env['X_SUPER_ADMIN_KEY'];

@@ -688,3 +688,25 @@ describe('what the ops scripts ask of ridge', () => {
     });
   });
 });
+
+describe('the photo sweep', () => {
+  it('is reached by ridge with the store the environment names, and is refused without it', async () => {
+    const server = memoryCStorage();
+    const page = '<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>';
+    const call: typeof fetch = (input, init) =>
+      urlOf(input).startsWith('http://photos.test')
+        ? Promise.resolve(new Response(page))
+        : server.call(input, init);
+    const store = {
+      PHOTO_STORE_URL: 'http://photos.test/bucket',
+      PHOTO_STORE_KEY_ID: 'id',
+      PHOTO_STORE_KEY_SECRET: 'secret',
+    };
+    const listed = await run(['photo-sweep', 'list', 'fjord'], { ...KEYS, ...store }, call);
+    expect(listed.status).toBe(0);
+    expect(listed.out).toEqual([expect.stringMatching(/^to delete: 0 photos \(list 0-/)]);
+    const bare = await run(['photo-sweep', 'list', 'fjord'], KEYS, call);
+    expect(bare.status).toBe(2);
+    expect(bare.err.join()).toContain('photo-sweep list <env>');
+  });
+});

@@ -11,6 +11,7 @@
     "./operators": "./src/records/operators.ts",
     "./sessions": "./src/calling/sessions.ts",
     "./staff-records": "./src/records/staff-records.ts",
+    "./settings": "./src/records/settings.ts",
     "./env": "./src/env.ts",
     "./ids": "./src/ids.ts",
     "./filed": "./src/records/filed.ts",

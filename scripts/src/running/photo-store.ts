@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { newId } from '@credo/bff/ids';
 import { signUrl } from '@credo/bff/photo-store';
 import type { PhotoPlace, Point } from '@credo/shared';
+import { signStoreCall } from '../photo-sweep';
 
 /** What the back end is handed to sign with: the bucket's address by path, and its key. */
 export type PhotoStoreSettings = { url: string; keyId: string; keySecret: string };
@@ -41,7 +42,8 @@ async function readBody(request: IncomingMessage) {
  * pictures in memory behind the same signed addresses the back end makes, checks each with the back
  * end's own signer, and answers the browser's cross-origin preflight as the bucket will, for the
  * app's address alone. An address that is expired, signed for another method, name, type or length,
- * or made with another key, is a 403, as the bucket answers it. Given a `folder`, the pictures are kept in it instead, so
+ * or made with another key, is a 403, as the bucket answers it. It also lists and deletes, as the sweep asks it
+ * (signed in the headers), a page of at most 1,000 names; no page of the app may. Given a `folder`, the pictures are kept in it instead, so
  * a stand-in made again over the same folder (the local copy, stopped and started) still holds them.
  */
 export function createPhotoStore({
@@ -60,11 +62,14 @@ export function createPhotoStore({
 }) {
   type Held = { bytes: Buffer; type: string };
   const memory = new Map<string, Held>();
+  // what a listing reads: the names put since this stand-in was made
+  const names = new Set<string>();
   if (folder !== undefined) mkdirSync(folder, { recursive: true, mode: 0o700 });
   // a file is named by its object's own name hashed, and holds the type on its first line
   const fileOf = (folder: string, name: string) =>
     join(folder, createHash('sha256').update(name).digest('hex'));
   const hold = (name: string, { bytes, type }: Held) => {
+    names.add(name);
     if (folder === undefined) memory.set(name, { bytes, type });
     else writeFileSync(fileOf(folder, name), Buffer.concat([Buffer.from(`${type}\n`), bytes]));
   };
@@ -76,6 +81,58 @@ export function createPhotoStore({
     const end = content.indexOf('\n');
     return { type: content.subarray(0, end).toString(), bytes: content.subarray(end + 1) };
   };
+
+  const drop = (name: string) => {
+    names.delete(name);
+    if (folder === undefined) memory.delete(name);
+    else rmSync(fileOf(folder, name), { force: true });
+  };
+
+  /** Whether a call signed in its headers is one this stand-in's key signed for this very request. */
+  function signedInHeaders(request: IncomingMessage) {
+    const stamp = String(request.headers['x-amz-date']);
+    const at = Date.parse(
+      stamp.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, '$1-$2-$3T$4:$5:$6Z'),
+    );
+    if (Number.isNaN(at)) return false;
+    const expected = signStoreCall({
+      method: request.method as 'GET' | 'DELETE',
+      url: `http://${request.headers.host}${request.url}`,
+      keyId,
+      keySecret: secret,
+      region: 'auto',
+      now: new Date(at),
+    });
+    return request.headers.authorization === expected.authorization;
+  }
+
+  /** The bucket's `ListObjectsV2`: the names under a prefix, or the folders under it, a page at a time. */
+  function listing(query: URLSearchParams) {
+    const prefix = query.get('prefix') ?? '';
+    const delimiter = query.get('delimiter');
+    const root = `/${BUCKET}/`;
+    const found = new Map<string, boolean>();
+    for (const name of names) {
+      if (!name.startsWith(root + prefix)) continue;
+      const key = name.slice(root.length);
+      const end = delimiter ? key.indexOf(delimiter, prefix.length) : -1;
+      if (end < 0) found.set(key, false);
+      else found.set(key.slice(0, end + 1), true);
+    }
+    const after = Buffer.from(query.get('continuation-token') ?? '', 'base64').toString();
+    const rest = [...found].filter(([key]) => key > after).sort(([a], [b]) => (a < b ? -1 : 1));
+    const page = rest.slice(0, 1000);
+    const truncated = rest.length > page.length;
+    const items = page.map(([key, isFolder]) =>
+      isFolder
+        ? `<CommonPrefixes><Prefix>${key}</Prefix></CommonPrefixes>`
+        : `<Contents><Key>${key}</Key></Contents>`,
+    );
+    const next = truncated
+      ? `<NextContinuationToken>${Buffer.from(page.at(-1)![0]).toString('base64')}</NextContinuationToken>`
+      : '';
+    return `<ListBucketResult><Prefix>${prefix}</Prefix>${items.join('')}<IsTruncated>${truncated}</IsTruncated>${next}</ListBucketResult>`;
+  }
 
   /** The headers that let the app's page use the answer: only the app's own address is allowed. */
   const cors = (request: IncomingMessage): Record<string, string> =>
@@ -125,6 +182,16 @@ export function createPhotoStore({
         'access-control-allow-headers': 'content-type',
         'access-control-max-age': '3600',
       });
+    }
+    const { authorization } = request.headers;
+    if (authorization && (request.method === 'DELETE' || url.searchParams.has('list-type'))) {
+      if (!signedInHeaders(request)) return send(response, 403);
+      if (request.method === 'DELETE') {
+        drop(decodeURIComponent(url.pathname));
+        return send(response, 204);
+      }
+      send(response, 200, { 'content-type': 'application/xml' });
+      return void response.end(listing(url.searchParams));
     }
     if (request.method !== 'PUT' && request.method !== 'GET') return send(response, 405);
     if (!signedFor(request, url)) return send(response, 403, cors(request));
