@@ -233,8 +233,9 @@ points here for this and does not word it again.
   (`shared/src/records.ts`'s `deliveryPhoto`) holds only the name of an object
   (`deliveryPhotoObject`, built from the company's minted id, the day and the request), and the picture
   is in Cloudflare R2, written by the phone at an address the back end signs for five minutes after its
-  own checks (`bff/src/photo-store.ts`'s `photoAddress`). Nothing deletes a company's pictures yet
-  (open item 266). A premium tenant is a group of one. The operator's own records, the tenant list
+  own checks (`bff/src/photo-store.ts`'s `photoAddress`). A company's pictures are
+  deleted only past the time it chose to keep them, by `ops/photo-sweep.sh`, which the human runs
+  ([old photos](../ops/README.md#old-photos)); a deleted company's stay (open item 266). A premium tenant is a group of one. The operator's own records, the tenant list
   among them, stay on the first box, the home box: a box of their own would be a fixed charge that
   buys nothing yet, since every call still reads the list first.
 - **The record.** Built: `storedClientSchema` gains the tenant's box, and never a key, and the move's

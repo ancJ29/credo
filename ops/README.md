@@ -32,6 +32,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | an environment of `INVENTED_ENVS` destroyed, from your terminal | `ops/destroy.sh <env>`, then type its name ([fjord down and back](#fjord-down-and-back)) | about 5 minutes |
 | an environment of `INVENTED_ENVS` made again from `main`, and `deploy.yml` turned on (with `CREDO_DOMAIN`, `CREDO_CERTIFICATE_ARN` in the environment where it had a domain; a new box stops at the check until its photo store's file is written) | `ops/remake.sh <env>`, then `ops/operator.sh <env>` ([fjord down and back](#fjord-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
 | the delivery photos' bucket and its key put on an environment's box (it asks four values and shows none) | `ops/photo-store.sh <env>` ([the photo store's file](#the-photo-stores-file)) | under a minute |
+| the delivery and order photos past the time their own company chose, listed; with `--delete` deleted for good after the environment's name is typed | `ops/photo-sweep.sh <env> [--delete]` ([old photos](#old-photos)) | about a minute |
 | fjord's box put to sleep or woken at any hour, by hand | `ops/night.sh fjord stop`, then `ops/night.sh fjord start` ([fjord asleep at night](#fjord-asleep-at-night)) | about 2 minutes each |
 | the nightly sleep switched on or off for fjord (01:00 to 08:00 +07) | `ops/stack.sh env fjord --night on` (or `off`), then a release ([fjord asleep at night](#fjord-asleep-at-night)) | about 5 minutes, then a press of `deploy` |
 | the password of the walks page and the docs site, set or changed (run in `pre-merge`'s worktree; it writes only `ops/site-password.sha256`, which the machine then commits there, checks, moves `main` over and hands you the push for; the push publishes the two pages and runs no app checks) | `cd <the credo root>/pre-merge && bash ops/site-password.sh` ([the site's password](#the-sites-password)) | under a minute, plus the typing |
@@ -74,7 +75,7 @@ Use this when you are about to run any script here: it lists what to hold first,
    - `check.sh` also needs Bruno CLI 4.2.0: `npm install -g --ignore-scripts @usebruno/cli@4.2.0`.
 4. With fjord's night on, between 01:00 and 08:00 (+07) its box sleeps, and every script here that reaches the box
    (`release.sh`, `app.sh`, `check.sh`, `keys.sh`, `tunnel.sh`,
-   `drill.sh`, `restore.sh`, `company-restore.sh`, `operator.sh`) reads it only as "the box does not answer through
+   `drill.sh`, `restore.sh`, `company-restore.sh`, `operator.sh`, `photo-sweep.sh`) reads it only as "the box does not answer through
    the endpoint". Run `ops/night.sh fjord start` first ([fjord asleep at night](#fjord-asleep-at-night)); only the
    deploy job does it by itself.
 
@@ -121,6 +122,7 @@ until a plain deploy puts `on` back, unless the check is run with the same `BODY
 | `ops/destroy.sh` | refuses | it deletes by name in an account that holds other stacks, a client's among them; it destroys an environment of `INVENTED_ENVS` alone |
 | `ops/remake.sh` | refuses | it makes the stack, ships and turns `deploy.yml` on for an environment of `INVENTED_ENVS` alone |
 | `ops/photo-store.sh` | works | it writes one file on the box from what you type, reads it back and asks the bucket twice; nothing typed is in the log, and it refuses a run with no terminal |
+| `ops/photo-sweep.sh` | works | it deletes only photos past the time their own company chose, after they are listed; it refuses GitHub's job and a run with no terminal |
 | `ops/night.sh` | works | `start` anywhere; `stop` is refused, box by box, while the box's records hold a company, one being deleted or a waiting sign-up (read on the box, no key leaving it), so only a real environment's empty box (production before its first client) is parked by it |
 
 `ops/walks-preview.sh` and `ops/pages-preview.sh` are not credo's environment: they send a folder to
@@ -390,6 +392,31 @@ three settings"). `ops/destroy.sh` deletes the box's root disk, which holds the 
 step on the new box: write the file with `ops/photo-store.sh <env>`, then run `ops/remake.sh <env>` again
 (every step can be run again). For an environment that already runs, a press of `deploy` on its branch
 (`gh workflow run deploy.yml --ref deploy/<env>`) hands the function the new values.
+
+### Old photos
+
+Use this when a company's delivery and order photos past their time are to go. A company chooses the time itself
+(Settings > Delivery notes; none, and its photos are kept for ever). The app hides a photo the day it is past the
+time; this deletes it from the bucket 30 days later, and nothing else does. No record is written, and no key is made
+or changed.
+
+1. From a worktree at `main` with `pnpm install` done, after the photo store's file is written:
+   `ops/photo-sweep.sh <env>`. It lists and ends.
+
+       an-sport    1 year    delivery: 41 days, 23/12/2025 to 01/02/2026, 920 photos    order: none
+       shop-cu    no company of this code: 312 photos, left as they are
+       to delete: 920 photos (list 920-…)
+
+   A company with no time chosen is not listed. A folder whose company is no longer there is counted and never
+   deleted from.
+2. To delete what it listed: `ops/photo-sweep.sh <env> --delete`, then type the environment's name. A deleted photo
+   cannot be brought back. Nothing is deleted where the list is no longer the one shown (a time changed, or a day
+   passed): run it again.
+3. **Red:**
+   - **a company was skipped:** it is moving, on another box, or its records could not be read. Nothing of it is
+     deleted; the others are.
+   - **the delete ended red:** the photos deleted so far are gone and the rest are there. Run it again. A first
+     delete refused (`HTTP 403`) means the bucket's key may not delete.
 
 ## The keys
 
