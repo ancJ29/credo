@@ -4782,6 +4782,10 @@ export function createFakeApi({
             user.person === found.driver.id &&
             (can(user, 'deliveries.canDeliver') || can(user, 'deliveries.canEdit'));
           if (!own) {
+            // another's note to who is not sent the notes whole: refused, whatever right the move asks
+            if (user.person !== found.driver.id && !copySentTo('deliveries', user)) {
+              throw new ApiError(403);
+            }
             const press = { press: 'move', kind: 'request', to: request.status } as const;
             mustPress(press);
             // the order's steps the move passes, asked of who is not the note's driver

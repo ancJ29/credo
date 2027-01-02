@@ -331,3 +331,29 @@ describe('the fake Api answers a payment with no order to who may not see orders
     expect(paid).toEqual({ kind: 'done', doc: null });
   });
 });
+
+describe('the fake Api moves no note for who is not sent it, as the back end does', () => {
+  it('a person who may edit deliveries and see none is refused another’s step', async () => {
+    const { api, as } = shop('fake.root');
+    const clerk = warehouse.slice('fake.session.'.length);
+    const own = await personOf(api, clerk);
+    await api.saveEmployee(clerk, {
+      version: own.version,
+      name: own.employee.name,
+      extra: own.employee.extra,
+      permissions: {
+        'deliveries.canEdit': true,
+        'deliveries.canView': false,
+        'orders.canView': false,
+      },
+    });
+    const [note] = (await dayOf(api, DEMO_TODAY)).records.filter(
+      ({ record }) => record.state === 'waiting',
+    );
+
+    as(warehouse);
+    const move = api.moveDeliveryStatus(note.record.id, { version: note.v, status: 'left' });
+
+    expect(await status(move)).toBe(403);
+  });
+});

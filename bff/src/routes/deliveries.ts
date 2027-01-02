@@ -1,6 +1,7 @@
 import {
   can,
   cancelRequestSchema,
+  copySentTo,
   DAY_CLOSED,
   dayCopy,
   type DeliveryRequest,
@@ -34,6 +35,7 @@ import { ordersOf } from '../records/orders';
 import { pinFromPhoto } from '../records/photo-pin';
 import { changeAll, movedOf, mustFind, readWhole, saveOver, type Whole } from '../records/whole';
 import { registerListCopy } from './copies';
+import { noteAct } from './note-sent';
 import { orderSent } from './order-sent';
 import { dayOf, filedIdOf, type Deps } from './request';
 import { registerDeliveryMendRoutes, settle } from './delivery-mend';
@@ -249,12 +251,12 @@ export function registerDeliveryRoutes(
       audit: 'delivery.cancel',
       target: ':id',
     }),
-    async (request) => {
+    noteAct(async (request) => {
       const body = parse(cancelRequestSchema, request.body);
       const rules = await readFlowAndPresses(request.storage);
       const asked = mustPress(whoOf(request), rules, { press: 'cancelNote' });
       return await cancelling(request, body, asked, rules.flow);
-    },
+    }),
   );
 
   /** The driver's own waiting delivery that could not be made: cancelled with the reason they give (never the
@@ -313,8 +315,14 @@ export function registerDeliveryRoutes(
         ],
         (lookup) => {
           const found = mustFind(lookup(listOf('deliveries', id)), id);
-          // given to another since it was read: refused with no record, as the report is
-          if (own && found.record.driver.id !== who.employeeId) throw forbidden();
+          // Refused with no record, as the report is: a note given to another since it was read, and another's to
+          // who is not sent the notes whole, whatever right the move asks.
+          if (
+            (own || !copySentTo('deliveries', who)) &&
+            found.record.driver.id !== who.employeeId
+          ) {
+            throw forbidden();
+          }
           if (found.v !== body.version) {
             if (statusOf(FLOW_KINDS, flow, 'request', found.record) === body.status) return [];
             throw conflict(found);

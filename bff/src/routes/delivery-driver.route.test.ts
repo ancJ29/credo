@@ -10,6 +10,7 @@ import {
   employeeRoutes,
   newFiledId,
   orderActOf,
+  type PermissionId,
   type ReadEntry,
   reconciliationRoutes,
   ROUTES,
@@ -83,6 +84,62 @@ async function changingTenant({ on = true } = {}) {
     logged.filter((one) => one.action === 'delivery.driver' && one.memo.outcome === 'saved');
   return { w, tung, nam, sentFor, change, changeDay, closeDay, written };
 }
+
+describe('An act on a note by a person who is not sent it: one right alone, no right to see notes or orders', () => {
+  /** A note of a driver's, and a person who holds `held` and nothing else. */
+  async function lone(held: PermissionId) {
+    const d = await changingTenant();
+    const todo = await d.sentFor();
+    const other = await d.w.t.staff('ONE-RIGHT', { department: { [held]: true } });
+    return { d, other, ...todo.request, id: todo.request.record.id };
+  }
+
+  it('moves its step: a 403 that carries no record, and nothing is written', async () => {
+    const { d, other, id, v } = await lone('deliveries.canEdit');
+
+    const reply = await other.call.send('POST', deliveryRoutes.status(id), {
+      version: v,
+      status: 'left',
+    });
+
+    expect(reply.statusCode).toBe(403);
+    expect(reply.body).not.toContain(id);
+    expect((await d.w.requestDoc(id)).v).toBe(v);
+  });
+
+  it.each<[string, PermissionId, (id: string) => string, (to: string) => object]>([
+    ['cancels it', 'deliveries.canDelete', deliveryRoutes.cancel, () => ({})],
+    ['changes its day', 'orders.canEdit', deliveryRoutes.day, () => ({ day: NEXT })],
+    ['changes its driver', 'orders.canEdit', deliveryRoutes.driver, (driverId) => ({ driverId })],
+    [
+      'writes its memo',
+      'orders.canEdit',
+      deliveryRoutes.driverNote,
+      () => ({ driverNote: 'Gate 2' }),
+    ],
+    [
+      'pins its address',
+      'orders.canEdit',
+      deliveryRoutes.point,
+      () => ({ point: { lat: 10.7, lng: 106.6 } }),
+    ],
+  ])('%s, as before: it is written, and answered with no record', async (_, held, route, body) => {
+    const { d, other, id, v } = await lone(held);
+    const send = (version: string) =>
+      other.call.send('POST', route(id), { version, ...body(d.nam.employee.id) });
+
+    const met = await send(newId());
+    expect(met.statusCode).toBe(409);
+    expect(met.json()).toHaveProperty('current', null);
+    expect(met.body).not.toContain(id);
+
+    const reply = await send(v);
+
+    expect(reply.statusCode).toBe(200);
+    expect(reply.json()).toBeNull();
+    expect((await d.w.requestDoc(id)).v).not.toBe(v);
+  });
+});
 
 describe('A waiting delivery given to another driver', () => {
   it('as its driver moves its step: the move is a 403 that carries no record of the note', async () => {

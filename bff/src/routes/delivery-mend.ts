@@ -22,6 +22,7 @@ import { closedDayOf } from '../records/closed-days';
 import { mustChangeDriver, newDriver } from '../records/drivers';
 import { findFiled, listOf } from '../records/filed';
 import { change, mustFind, saveOver, type Step, type Whole } from '../records/whole';
+import { noteAct } from './note-sent';
 import { filedIdOf, type Deps } from './request';
 
 /** One request changed in its day's list, and the request's entry: none where nothing was written. */
@@ -37,7 +38,8 @@ export async function settle(
 }
 
 /** The office's changes to a waiting delivery: its day, its driver, its driver's memo and the pin of its address. Each
- * writes the delivery alone over the version read and answers no order. */
+ * writes the delivery alone over the version read and answers no order, and no record to who may not be sent it
+ * (`noteAct`). */
 export function registerDeliveryMendRoutes(app: FastifyInstance, { now }: Pick<Deps, 'now'>) {
   /** A waiting delivery's day changed in place: one write of the delivery alone, over the version read. Its
    * id, its list, its photo and its order's link stay (the order reads the delivery's day while it waits).
@@ -47,7 +49,7 @@ export function registerDeliveryMendRoutes(app: FastifyInstance, { now }: Pick<D
   app.post(
     deliveryRoutes.day(':id'),
     guarded(right('orders.canEdit'), { audit: 'delivery.day', target: ':id' }),
-    async (request) => {
+    noteAct(async (request) => {
       const entry = entryOf(request);
       const body = parse(moveDeliveryRequestSchema, request.body);
       const id = filedIdOf(request, 'deliveries');
@@ -74,7 +76,7 @@ export function registerDeliveryMendRoutes(app: FastifyInstance, { now }: Pick<D
         );
       });
       return { ...saved, order: null };
-    },
+    }),
   );
 
   /** A waiting delivery given to another driver, set off or not: one write of the driver alone over the version
@@ -85,7 +87,7 @@ export function registerDeliveryMendRoutes(app: FastifyInstance, { now }: Pick<D
   app.post(
     deliveryRoutes.driver(':id'),
     guarded(step('orders.canEdit', 'orders.canView'), { audit: 'delivery.driver', target: ':id' }),
-    async (request) => {
+    noteAct(async (request) => {
       const entry = entryOf(request);
       const body = parse(changeDriverRequestSchema, request.body);
       const id = filedIdOf(request, 'deliveries');
@@ -104,7 +106,7 @@ export function registerDeliveryMendRoutes(app: FastifyInstance, { now }: Pick<D
         return saveOver(list, id, body.version, (was) => handedNote(was, driver));
       });
       return { ...saved, order: null };
-    },
+    }),
   );
 
   /** A waiting delivery's memo for its driver changed or, with `''`, taken off: one write of the delivery alone,
@@ -113,7 +115,7 @@ export function registerDeliveryMendRoutes(app: FastifyInstance, { now }: Pick<D
   app.post(
     deliveryRoutes.driverNote(':id'),
     guarded(right('orders.canEdit'), { audit: 'delivery.driverNote', target: ':id' }),
-    async (request) => {
+    noteAct(async (request) => {
       const entry = entryOf(request);
       const body = parse(driverNoteRequestSchema, request.body);
       const id = filedIdOf(request, 'deliveries');
@@ -125,7 +127,7 @@ export function registerDeliveryMendRoutes(app: FastifyInstance, { now }: Pick<D
         return saveOver(list, id, body.version, (was) => driverNotedAs(was, body.driverNote));
       });
       return { ...saved, order: null };
-    },
+    }),
   );
 
   /** A waiting delivery changed by an act on its stop, as its memo is: one write of the delivery alone over the
@@ -149,9 +151,9 @@ export function registerDeliveryMendRoutes(app: FastifyInstance, { now }: Pick<D
   app.post(
     deliveryRoutes.point(':id'),
     guarded(right('orders.canEdit'), { audit: 'delivery.point', target: ':id' }),
-    async (request) => {
+    noteAct(async (request) => {
       const body = parse(pointRequestSchema, request.body);
       return await stopSet(request, body.version, (was) => pointedAs(was, body.point));
-    },
+    }),
   );
 }
