@@ -1,4 +1,6 @@
 import {
+  partSent,
+  dayCopy,
   addDays,
   type DeliveryRequest,
   type Order,
@@ -469,6 +471,28 @@ describe('the driver’s home', () => {
     expect(screen.queryByText(words.home.allDone)).toBeNull();
     expect(screen.getByText(/^Cash remitted: .*55/)).toBeTruthy();
     expect(screen.queryByText(words.home.toHandIn)).toBeNull();
+  });
+
+  it('a driver sent only their own closed day (`partSent`) still reads it on their home', async () => {
+    atWidth('phone');
+    openApp('/home', {
+      as: TUNG,
+      override: (spied, original) => {
+        changeRequests(spied, original, (request) => ({ ...request, state: 'delivered' }));
+        const { id, name } = person(TUNG);
+        const docs = [closeOf({ id: 'other', name: 'Other' }), closeOf({ id, name })].map(
+          (record, n) => ({ v: `c${n}`, record }),
+        );
+        const sent = partSent(
+          dayCopy('closed-days', DEMO_TODAY),
+          { records: docs },
+          { person: id },
+        );
+        spied.closedDaysCopy.mockResolvedValue({ changed: true, version: 'v1', data: sent });
+      },
+    });
+    await home();
+    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
   });
 
   it('home-pages#12b: a driver whose delivered notes hold no total is told they are all delivered, with no cash to hand in, and the close with no cash reads closed with none', async () => {

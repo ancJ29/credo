@@ -15,6 +15,8 @@ import {
   type CustomerDoc,
   type DayCopy,
   dayCopy,
+  deliveriesCopyDataSchema,
+  type DeliveriesCopyData,
   type DeliveryDoc,
   newestOrdersFirst,
   type OrderDoc,
@@ -36,9 +38,7 @@ import {
   type StoredCustomers,
   storedCustomersSchema,
   type StoredClosedDays,
-  type StoredDeliveries,
   storedClosedDaysSchema,
-  storedDeliveriesSchema,
   type StoredProducts,
   storedProductsSchema,
   type StoredRounds,
@@ -57,6 +57,9 @@ import {
   numberOrder,
   PERSONAL_MARK,
   personalSentTo,
+  partSent,
+  sentInPart,
+  withheldVersion,
 } from '@credo/shared';
 import {
   experimental_createQueryPersister as createQueryPersister,
@@ -79,7 +82,7 @@ export type CopyData = {
   /** Every driver's stored orders of their days, one record a driver. */
   rounds: { version: string } & StoredRounds;
   orders: { version: string } & StoredOrders;
-  deliveries: { version: string } & StoredDeliveries;
+  deliveries: { version: string } & DeliveriesCopyData;
   'closed-days': { version: string } & StoredClosedDays;
   /** The own fields of the lists: a copy that is no list, so no record of it is ever written. */
   'list-fields': { version: string } & ListFieldsData;
@@ -173,7 +176,7 @@ export const COPIES = {
     key: ['deliveries'] as const,
     call: (api: Api, version: string, day: string): Promise<Reply> =>
       api.deliveriesCopy(day, version),
-    schema: storedDeliveriesSchema,
+    schema: deliveriesCopyDataSchema,
     list: 'records',
     recordOf: (doc: DeliveryDoc) => doc.record,
     /** By number: a made-day's list as the back end keeps it; the pages order them (`sees.ts`). */
@@ -229,6 +232,8 @@ export const CHECK_EVERY_MS = 60_000;
  * this one. */
 const writes = new WeakMap<QueryClient, Partial<Record<CopyName, number>>>();
 const writesOf = (client: QueryClient, name: CopyName) => writes.get(client)?.[name] ?? 0;
+const countWrite = (client: QueryClient, name: CopyName) =>
+  writes.set(client, { ...writes.get(client), [name]: writesOf(client, name) + 1 });
 
 /** When each app last read a copy because a person opened it, which is what keeps them signed in: the app's
  * own ask does not. */
@@ -284,7 +289,8 @@ type AskedDay = {
 
 /** Which days of each list kept by day the minute's ask names, besides the last week's (`ORDER_LIST_DAYS`),
  * which are always named: a day that may still change. A day of orders or of closed days that a page draws; a
- * day of deliveries that a read failed, an older made-day that still holds a waiting delivery (once all
+ * day of deliveries that a read failed, an older made-day that still holds a waiting delivery, one's own or, as a part
+ * says, somebody else's (`othersWait`: it may be given to this person) (once all
  * are delivered or cancelled it can no longer change: nothing is added to a past made-day), and one last checked
  * before it was over (a tab asleep for a week has read the day before it ended). Any other is
  * checked when a page opens it. One entry a kind, so that a kind to come names its own, or it does not
@@ -295,6 +301,7 @@ const MAY_CHANGE: Record<DayCopy, (one: AskedDay) => boolean> = {
   deliveries: ({ failed, held, unfinished }) =>
     failed ||
     unfinished || // (a day with no data was never checked, and is one)
+    (held as CopyData['deliveries']).othersWait === true ||
     (held as CopyData['deliveries']).records.some(({ record }) => record.state === 'waiting'),
 };
 
@@ -336,7 +343,10 @@ function askedAt(client: QueryClient, name: CopyName) {
   const query = client
     .getQueryCache()
     .find<CopyData[CopyKind]>({ queryKey: keyOf(name), exact: true });
-  const missed = query?.state.status === 'error' && query.isActive() ? null : undefined;
+  // drawn with nothing held and no read out: one that failed, or one emptied to be asked (`usePersonalKept`)
+  const empty =
+    query?.state.status === 'error' || query?.state.fetchStatus === 'idle' ? query : undefined;
+  const missed = empty?.isActive() ? null : undefined;
   return query?.state.data?.version ?? missed;
 }
 
@@ -352,11 +362,14 @@ function brought(client: QueryClient, name: CopyName, { version, data }: Brought
 }
 type Brought = NonNullable<CopiesReply['moved'][CopyName]>;
 
+/** What an ask needs of a page. */
+type Asker = Pick<PageProps, 'api' | 'onSignedOut'> & Partial<Pick<PageProps, 'onForbidden'>>;
+
 /** One ask about the copies of `names` (no more than one call names, `HELD_COPIES_MAX`), each at the version
  * held: those that moved are put in their place, the others are as good as checked now, and a failure marks
  * each copy's last check failed. A copy that changed while the ask was out was not asked about, and is left
  * to the next. Gives who the person is now and the back end's build, which the minute's ask hands on. */
-async function askAbout(client: QueryClient, page: PageProps, names: readonly CopyName[]) {
+async function askAbout(client: QueryClient, page: Asker, names: readonly CopyName[]) {
   const held: HeldCopies = Object.fromEntries(names.map((name) => [name, askedAt(client, name)]));
   const before = new Map(names.map((name) => [name, writesOf(client, name)]));
   const { moved, user, build, missed } = await page.api
@@ -699,7 +712,7 @@ export function useMadeDays<K extends MadeKind>(
 }
 
 /** The copies of these names asked about at once, as many as a call may name a time, each at its version held. */
-async function askSome(client: QueryClient, page: PageProps, names: readonly CopyName[]) {
+async function askSome(client: QueryClient, page: Asker, names: readonly CopyName[]) {
   const held = names.filter((name) => askedAt(client, name) !== undefined);
   for (let at = 0; at < held.length; at += HELD_COPIES_MAX) {
     await askAbout(client, page, held.slice(at, at + HELD_COPIES_MAX));
@@ -747,7 +760,7 @@ function written<N extends CopyName>(
   const kind = copyPartsOf(name).kind as KindOf<N>;
   const key = keyOf(name);
   const checked = client.getQueryState(key)?.dataUpdatedAt;
-  writes.set(client, { ...writes.get(client), [name]: writesOf(client, name) + 1 });
+  countWrite(client, name);
   client.setQueryData<CopyData[KindOf<N>]>(
     key,
     (held) =>
@@ -876,14 +889,35 @@ export const DAYS_KEPT: Record<DayCopy, number> = {
   'closed-days': 35,
 };
 
+/** Whether a copy's version says it was read to the person as empty, or in part (`withheldVersion`). */
+const readAsEmpty = (version: string) => version.endsWith(`.${WITHHELD_MARK}`);
+
+/** Whether the person is sent only a part of this copy (`sentInPart`); nobody known is sent it whole. */
+const inPart = (name: CopyName | CopyKind, user: UserView | null): user is UserView =>
+  user !== null && sentInPart(name) && !copySentTo(name, user);
+
+/** A copy held, as far as the person is sent it: one they are sent in part is cut to their part, as the server cuts it
+ * (`partSent`), under the version the server tells that part by, so that the next ask finds it unmoved and no day is
+ * read again. One cut already stays as it is. */
+function cutFor<Copy extends { version: string }>(
+  name: CopyName | CopyKind,
+  user: UserView | null,
+  copy: Copy,
+): Copy {
+  if (!inPart(name, user) || readAsEmpty(copy.version)) return copy;
+  return { ...partSent(name, copy, user), version: withheldVersion(copy.version) };
+}
+
 /** How a copy kept as text is read back: by the shared schema of its kind, one that does not read is an error, which
- * the persister takes for no copy. */
-function deserializerOf(schema: (typeof COPIES)[CopyKind]['schema']) {
+ * the persister takes for no copy; and cut to the person's part (`cutFor`) as `viewer` says who they are. */
+function deserializerOf(kind: CopyKind, viewer: () => UserView | null) {
+  const { schema } = COPIES[kind];
   return (stored: string) => {
     const held = JSON.parse(stored) as PersistedQuery;
     const { version, ...data } = held.state.data as { version: string };
     if (typeof version !== 'string') throw new Error('a copy has a version');
-    return { ...held, state: { ...held.state, data: { version, ...schema.parse(data) } } };
+    const read = cutFor(kind, viewer(), { version, ...schema.parse(data) });
+    return { ...held, state: { ...held.state, data: read } };
   };
 }
 
@@ -905,14 +939,14 @@ function keptVersion(stored: string) {
  * day every day is a copy of its own. */
 const BY_RIGHT = Object.keys(COPY_RIGHTS) as (keyof typeof COPY_RIGHTS)[];
 const byDay = (kind: CopyKind): kind is DayCopy => (DAY_COPIES as readonly string[]).includes(kind);
-/** Whether a copy's version says it was read to the person as empty (`withheldVersion`). */
-const readAsEmpty = (version: string) => version.endsWith(`.${WITHHELD_MARK}`);
 
 /** Whether a kept copy may stay for this person, and be read. The staff's, for one not sent the personal items,
  * only without them. A list a right may keep from a person (`COPY_RIGHTS`), only for one it is sent to, and never one
- * kept while it was read to them as empty: a right given back would draw a list with no record. */
+ * kept while it was read to them as empty or in part: a right given back would draw a part of the list as the whole.
+ * A list they are sent in part stays, and is cut as it is read (`cutFor`). */
 function mayStay(name: CopyName, user: UserView, stored: string) {
   if (name === 'staff') return personalSentTo(user) || withoutItems(keptVersion(stored));
+  if (inPart(name, user)) return true;
   return (
     copySentTo(name, user) &&
     !(copyPartsOf(name).kind in COPY_RIGHTS && readAsEmpty(keptVersion(stored)))
@@ -929,8 +963,8 @@ function copyPersister(
   mayKeep: () => Promise<boolean>,
   mayHold: (stored: string) => boolean,
   mayWrite: () => boolean,
+  viewer: () => UserView | null,
 ) {
-  const { schema } = COPIES[copyPartsOf(name).kind];
   const place = async () => `${await home()}${name}`;
   const getItem = async () => {
     const at = await place();
@@ -956,7 +990,7 @@ function copyPersister(
     // A copy whose data the shared schema refuses is no copy: the persister drops it. What the schema
     // gives is what is drawn: a copy kept in an older form is migrated here, and one a newer release
     // kept keeps its unknown fields.
-    deserialize: deserializerOf(schema),
+    deserialize: deserializerOf(copyPartsOf(name).kind, viewer),
   });
   return {
     persisterFn: persister.persisterFn,
@@ -981,8 +1015,9 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
   let viewer: UserView | null = null;
   const mayHold = (name: CopyName) => (stored: string) =>
     viewer === null || mayStay(name, viewer, stored);
-  /** Nothing is written of a list the person is not sent. */
-  const mayWrite = (name: CopyName) => () => viewer === null || copySentTo(name, viewer);
+  /** Nothing is written of a list the person is not sent; one sent in part is kept as they are sent it. */
+  const mayWrite = (name: CopyName) => () =>
+    viewer === null || sentInPart(name) || copySentTo(name, viewer);
   /** The last of the days drawn being written down. */
   let last = Promise.resolve();
   /** The days of each list that stay in the browser, once a page has drawn one. */
@@ -1000,7 +1035,15 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
   const of = (name: CopyName) => {
     const one =
       made.get(name) ??
-      copyPersister(kv, home, name, () => mayKeep(name), mayHold(name), mayWrite(name));
+      copyPersister(
+        kv,
+        home,
+        name,
+        () => mayKeep(name),
+        mayHold(name),
+        mayWrite(name),
+        () => viewer,
+      );
     made.set(name, one);
     return one;
   };
@@ -1029,7 +1072,7 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
      * restoring is a call a copy). A day the app already holds is left as it is; a copy of another `FORMAT`, or
      * one that no longer reads, is dropped as the library drops it. A session that has ended restores nothing. */
     restore: async (kind: DayCopy, days: readonly string[], client: QueryClient) => {
-      const read = deserializerOf(COPIES[kind].schema);
+      const read = deserializerOf(kind, () => viewer);
       const place = await home();
       const stored = await Promise.all(
         days.map(async (day) => ({ day, text: await kv.get(`${place}${dayCopy(kind, day)}`) })),
@@ -1043,7 +1086,12 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
         let copy: PersistedQuery | null = null;
         try {
           const found = read(text);
-          if (found.buster === FORMAT && Number.isFinite(found.state.dataUpdatedAt)) copy = found;
+          if (
+            mayHold(name)(text) &&
+            found.buster === FORMAT &&
+            Number.isFinite(found.state.dataUpdatedAt)
+          )
+            copy = found;
         } catch {
           // a copy that no longer reads is no copy
         }
@@ -1060,6 +1108,28 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
     clearDays: async (kind: DayCopy) => {
       const prefix = `${await home()}${kind}/`;
       for (const key of await kv.keys()) if (key.startsWith(prefix)) await kv.del(key);
+    },
+    /** A copy held, as far as the person said last (`sends`) is sent it (`cutFor`). */
+    cut: <Copy extends { version: string }>(name: CopyName | CopyKind, copy: Copy) =>
+      cutFor(name, viewer, copy),
+    /** Every day of one list this session keeps is cut to the person's part (`cutFor`), whether or not a page reads
+     * it; one that does not read leaves. */
+    cutDays: async (kind: DayCopy) => {
+      const prefix = `${await home()}${kind}/`;
+      for (const key of await kv.keys()) {
+        const text = key.startsWith(prefix) ? await kv.get(key) : undefined;
+        if (text === undefined) continue;
+        try {
+          const found = JSON.parse(text) as PersistedQuery;
+          const data = found.state.data as { version: string };
+          const cut = cutFor(kind, viewer, data);
+          if (cut !== data && !session.ended) {
+            await kv.set(key, JSON.stringify({ ...found, state: { ...found.state, data: cut } }));
+          }
+        } catch {
+          await kv.del(key);
+        }
+      }
     },
     /** The session these were made for is over: nothing is kept from now on. */
     end: () => {
@@ -1114,19 +1184,57 @@ export function persistCopies(client: QueryClient, kept: CopyPersisters) {
  * with no page reading the staff, and one held in memory too, so that no write of the page's own keeps it
  * again. The next page that needs the staff reads it anew. A copy already without the items stays.
  * A list a right keeps from them (`COPY_RIGHTS`) leaves both the same way, whatever it holds, of a list kept by
- * day every day. A day held in memory as it was read to them empty leaves once they are sent the list, so that
- * it is read whole. */
-export function usePersonalKept(kept: CopyPersisters | null, user: UserView | null) {
+ * day every day. A list they are sent in part is not dropped: every day held is cut to their part, here and in the
+ * browser, and none is read again.
+ * Where a right to a list moves with the app open, no read or ask begun before lands after it (`overtake`). A copy
+ * held in memory as it was read to them empty or in part leaves once they are sent the list, so that no page draws
+ * it as the whole. The copies a page draws that are left with nothing are asked together, in as few calls as name
+ * them (`askSome`); any other is read when a page opens it. */
+export function usePersonalKept(
+  kept: CopyPersisters | null,
+  user: UserView | null,
+  api: PageProps['api'],
+) {
   const client = useQueryClient();
   const sent = !user || personalSentTo(user);
   /** The lists not sent to the person, as words, so that an answer naming the same rights drops nothing again. */
-  const withheld = user ? BY_RIGHT.filter((kind) => !copySentTo(kind, user)).join(' ') : '';
-  /** The lists kept by day that a right could keep from them and does not. */
-  const sentDays = user
-    ? BY_RIGHT.filter((kind) => byDay(kind) && copySentTo(kind, user)).join(' ')
+  const withheld = user
+    ? BY_RIGHT.filter((kind) => !copySentTo(kind, user) && !sentInPart(kind)).join(' ')
     : '';
+  /** The lists sent to the person in part. */
+  const parted = user ? BY_RIGHT.filter((kind) => inPart(kind, user)).join(' ') : '';
+  /** How much of each list a right may keep from a person they are sent, in the order of `BY_RIGHT`. */
+  const sight = user
+    ? BY_RIGHT.map((kind) =>
+        copySentTo(kind, user) ? 'whole' : inPart(kind, user) ? 'part' : 'none',
+      ).join(' ')
+    : '';
+  const seen = useRef(sight);
   // Said while drawing, as the persisters are set: a page's own read starts before any effect here.
   kept?.sends(user);
+  // Before the lists below are dropped or cut: a read cancelled here goes back to what was held, which they then take.
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = sight;
+    if (!kept || before === '' || sight === '') return;
+    const was = before.split(' ');
+    const is = sight.split(' ');
+    const moved = BY_RIGHT.map((kind, at) => ({ kind, now: is[at], moved: was[at] !== is[at] }));
+    const drawn: CopyName[] = [];
+    for (const { kind, now } of moved.filter((one) => one.moved)) {
+      for (const { query, name } of overtake(client, kind)) {
+        // one they are no longer sent at all is dropped below, and read again where it is drawn
+        if (now === 'none') continue;
+        const version = (query.state.data as { version: string } | undefined)?.version;
+        if (now === 'whole' && readAsEmpty(version ?? '')) query.reset();
+        // (one that could not be read says so already, and is the minute's ask's)
+        const { data, status } = query.state;
+        if (data === undefined && status !== 'error' && query.isActive()) drawn.push(name);
+      }
+    }
+    // (a sign-out the answer asks for is the next read's to say: there is no page here)
+    void askSome(client, { api, onSignedOut: () => undefined }, drawn);
+  }, [client, kept, sight, api]);
   useEffect(() => {
     if (!kept || withheld === '') return;
     for (const kind of withheld.split(' ') as (keyof typeof COPY_RIGHTS)[]) {
@@ -1134,15 +1242,9 @@ export function usePersonalKept(kept: CopyPersisters | null, user: UserView | nu
     }
   }, [client, kept, withheld]);
   useEffect(() => {
-    if (!kept || sentDays === '') return;
-    for (const kind of sentDays.split(' ') as DayCopy[]) {
-      void client.resetQueries({
-        queryKey: COPIES[kind].key,
-        predicate: ({ state }) =>
-          readAsEmpty((state.data as { version: string } | undefined)?.version ?? ''),
-      });
-    }
-  }, [client, kept, sentDays]);
+    if (!kept || parted === '') return;
+    for (const kind of parted.split(' ') as DayCopy[]) cutDays(client, kept, kind);
+  }, [client, kept, parted]);
   useEffect(() => {
     if (!kept || sent) return;
     const held = client.getQueryData<CopyData['staff']>(COPIES.staff.key);
@@ -1151,11 +1253,40 @@ export function usePersonalKept(kept: CopyPersisters | null, user: UserView | nu
   }, [client, kept, sent]);
 }
 
+/** The right to a list of this kind moved: each read of it still out is cancelled, so that its answer, given under the
+ * old right, lands nowhere, and each ask still out about it is passed over, as after a write. Gives its copies. */
+function overtake(client: QueryClient, kind: (typeof BY_RIGHT)[number]) {
+  const queryKey = COPIES[kind].key;
+  const copies = client
+    .getQueryCache()
+    .findAll({ queryKey })
+    .map((query) => ({
+      query,
+      name: byDay(kind) ? dayCopy(kind, query.queryKey[1] as string) : kind,
+    }));
+  for (const { name } of copies) countWrite(client, name);
+  void client.cancelQueries({ queryKey });
+  return copies;
+}
+
 /** Every day of a list emptied, here and in the browser, as `dropCopy` empties one copy. */
 async function dropDays(client: QueryClient, kind: DayCopy) {
   const stored = persisters.get(client)?.clearDays(kind);
   await client.resetQueries({ queryKey: COPIES[kind].key });
   await stored;
+}
+
+/** Every day of a list cut to the person's part, here and in the browser, each as checked when it was. */
+function cutDays(client: QueryClient, kept: CopyPersisters, kind: DayCopy) {
+  void kept.cutDays(kind);
+  for (const query of client.getQueryCache().findAll({ queryKey: COPIES[kind].key })) {
+    const held = query.state.data as CopyData[DayCopy] | undefined;
+    if (held === undefined) continue;
+    const cut = kept.cut(kind, held);
+    if (cut !== held) {
+      client.setQueryData(query.queryKey, cut, { updatedAt: query.state.dataUpdatedAt });
+    }
+  }
 }
 
 /** The session's copies are over: nothing more is kept in the browser, whatever call is still out. */

@@ -249,6 +249,41 @@ describe('the notes a driver takes together', () => {
     },
   );
 
+  it('drop a note the office gave to another meanwhile, once its press is refused and the days are asked again', async () => {
+    const [gone, ...kept] = waiting;
+    let given = false;
+    open('/my-deliveries', {
+      override: (spied, original) => {
+        // the server refuses the driver it left, and sends them its day without it from then on (`partSent`)
+        spied.moveDeliveryStatus.mockImplementation((id, body) => {
+          if (id !== gone.id) return original.moveDeliveryStatus(id, body);
+          given = true;
+          return Promise.reject(new ApiError(403));
+        });
+        spied.checkCopies.mockImplementation(async (held) => {
+          const blank = Object.fromEntries(Object.keys(held).map((name) => [name, '']));
+          const read = await original.checkCopies(given ? blank : held);
+          for (const one of Object.values(read.moved)) {
+            const day = one!.data as { records?: { record: { id: string } }[] };
+            if (given && day.records) {
+              day.records = day.records.filter(({ record }) => record.id !== gone.id);
+            }
+          }
+          return read;
+        });
+      },
+    });
+    await ready();
+    await takeAll();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      words.myDeliveries.noteForbidden.replace('{{number}}', gone.number),
+    );
+    await waitFor(() => expect(screen.queryByText(gone.customer.name)).toBeNull());
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.getByRole('tab', { name: `Đang giao${kept.length}` })).toBeTruthy();
+  });
+
   it('count no note answered "done" that is another’s by now', async () => {
     const other = DEMO_DELIVERIES.find((one) => one.driver.code === ONE)!.driver;
     const { api } = open('/my-deliveries', {

@@ -1,6 +1,8 @@
 import {
   heldTagFor,
   copySentTo,
+  partSent,
+  sentInPart,
   dayCopy,
   markedVersion,
   type PriceSight,
@@ -1421,18 +1423,24 @@ export function createFakeApi({
     );
 
   /** A list's copy as the person is sent it: where a right keeps it from them (`COPY_RIGHTS`), the list read as
-   * empty, under a version that says so. */
-  function sentByRight<Reply extends { version: string }>(
+   * empty, or their own part of it (`partSent`), under a version that says so. */
+  function sentByRight<Reply extends { version: string; data?: unknown }>(
     name: CopyName,
     held: string,
     read: (held: string) => Reply,
   ) {
     const handle = device.authId();
     if (!handle || copySentTo(name, signedInUser(handle))) return read(held);
-    const version = withheldVersion(read('').version);
-    return held !== '' && held === version
-      ? { changed: false as const, version }
-      : { changed: true as const, version, data: structuredClone(WITHHELD_DATA) };
+    const all = read('');
+    const version = withheldVersion(all.version);
+    if (held !== '' && held === version) return { changed: false as const, version };
+    // typed as no record, which every list is: a part holds some of this one's
+    const part = partSent(
+      name,
+      sentInPart(name) ? (all.data as typeof WITHHELD_DATA) : WITHHELD_DATA,
+      signedInUser(handle),
+    );
+    return { changed: true as const, version, data: structuredClone(part) };
   }
 
   /** The acts whose answer is an order alone, and those on a note that answer its order beside it. */
@@ -3740,8 +3748,10 @@ export function createFakeApi({
           // A copy kept from the person is read as empty, under a version that says so.
           const kept = !copySentTo(name, signedInUser(handle));
           const version = kept ? withheldVersion(marked) : marked;
-          if (held[name] !== version)
-            moved[name] = { version, data: kept ? WITHHELD_DATA : read.data };
+          if (held[name] !== version) {
+            const data = kept ? partSent(name, read.data, signedInUser(handle)) : read.data;
+            moved[name] = { version, data };
+          }
         }
         return { moved, user: signedInUser(handle) };
       }),
@@ -3977,8 +3987,8 @@ export function createFakeApi({
 
     listFieldsCopy: (held) => call('listFieldsCopy', () => listFields.copy(held)),
 
-    /** A day's orders, sent to who may see orders (`COPY_RIGHTS`), and its deliveries, the same for everybody of the
-     * company. */
+    /** A day's orders, sent to who may see orders, and its deliveries and closed days, each whole to who holds its right
+     * and in part to anybody else (`COPY_RIGHTS`). */
     ordersCopy: (day, held) =>
       call('ordersCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
@@ -3990,7 +4000,9 @@ export function createFakeApi({
     deliveriesCopy: (day, held) =>
       call('deliveriesCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
-        return sentFor(held, (tag) => dayAt(day).copy(tag));
+        return sentByRight(dayCopy('deliveries', day), held, (mine) =>
+          sentFor(mine, (tag) => dayAt(day).copy(tag)),
+        );
       }),
 
     roundsCopy: (held) => call('roundsCopy', () => rounds.copy(held)),
@@ -4011,7 +4023,9 @@ export function createFakeApi({
     closedDaysCopy: (day, held) =>
       call('closedDaysCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
-        return sentFor(held, (tag) => closedAt(day).copy(tag));
+        return sentByRight(dayCopy('closed-days', day), held, (mine) =>
+          sentFor(mine, (tag) => closedAt(day).copy(tag)),
+        );
       }),
 
     addCustomer: (request) =>
@@ -4768,6 +4782,10 @@ export function createFakeApi({
             user.person === found.driver.id &&
             (can(user, 'deliveries.canDeliver') || can(user, 'deliveries.canEdit'));
           if (!own) {
+            // another's note to who is not sent the notes whole: refused, whatever right the move asks
+            if (user.person !== found.driver.id && !copySentTo('deliveries', user)) {
+              throw new ApiError(403);
+            }
             const press = { press: 'move', kind: 'request', to: request.status } as const;
             mustPress(press);
             // the order's steps the move passes, asked of who is not the note's driver
