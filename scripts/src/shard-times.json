@@ -1,23 +1,47 @@
 {
-  "ff226c817e9fec23": {
+  "192df95b410241e2": {
+    "file": "built.test.ts",
+    "ms": 280
+  },
+  "ff8acbb2676e41a6": {
     "file": "citations.test.ts",
-    "ms": 256
+    "ms": 779
   },
-  "39cd0dbf044027fb": {
+  "d816f4a8aa07c7e8": {
+    "file": "cli-shop.test.ts",
+    "ms": 214
+  },
+  "87b3ac7849e704ae": {
+    "file": "close-measure.test.ts",
+    "ms": 605
+  },
+  "399b8c5f540f0ed2": {
     "file": "counts.test.ts",
-    "ms": 240
+    "ms": 2162
   },
-  "d20ed5941ecb2afb": {
+  "7413dee92b918aca": {
     "file": "dashboard-list.test.ts",
-    "ms": 1353
+    "ms": 1217
+  },
+  "f4adf5956f1062af": {
+    "file": "days-make.test.ts",
+    "ms": 47333
+  },
+  "09db5099c88eed8b": {
+    "file": "days-pace.test.ts",
+    "ms": 3
+  },
+  "e88871120bc12c4f": {
+    "file": "days-plan.test.ts",
+    "ms": 2617
   },
   "aa0166ae230e6b6b": {
     "file": "demo-days.test.ts",
-    "ms": 108
+    "ms": 89
   },
-  "3ddc6055073c81a6": {
+  "aba65bcf049e879c": {
     "file": "demo-log.test.ts",
-    "ms": 10
+    "ms": 13
   },
   "76b12788e9d776a9": {
     "file": "demo/days.test.ts",
@@ -25,102 +49,218 @@
   },
   "4b2dbf4f196fa265": {
     "file": "due.test.ts",
-    "ms": 9
+    "ms": 11
   },
-  "cdcd38d34b62b964": {
+  "5357091c153ec784": {
+    "file": "fake-rights.test.ts",
+    "ms": 3
+  },
+  "abc4be777bd69b39": {
     "file": "fake.test.ts",
-    "ms": 4841
+    "ms": 6925
   },
-  "1208a94860bf3c7c": {
+  "f50903bcae70b60a": {
+    "file": "gate-beside-demo.test.ts",
+    "ms": 275
+  },
+  "0094bb6f0a74a017": {
     "file": "generator.test.ts",
-    "ms": 20017
+    "ms": 37705
   },
-  "3fff848e0fca2ae4": {
+  "042f9d712fa331d1": {
+    "file": "kind-shop.test.ts",
+    "ms": 20775
+  },
+  "8d7e175f9cb8e947": {
+    "file": "lists.test.ts",
+    "ms": 103
+  },
+  "c244e0ff639904f0": {
+    "file": "local-companies.test.ts",
+    "ms": 12145
+  },
+  "d3b62ab0af1d0326": {
     "file": "local.test.ts",
-    "ms": 37669
+    "ms": 11238
   },
-  "dae54d6e1293bd8c": {
+  "23dd1c6cef751543": {
     "file": "local.walk.test.ts",
-    "ms": 5967
+    "ms": 16798
   },
-  "5aa6344c9eed33bc": {
+  "dddf91f5b0660fee": {
     "file": "main.test.ts",
-    "ms": 52333
+    "ms": 16397
+  },
+  "746748ed41e8214c": {
+    "file": "measure.test.ts",
+    "ms": 19336
+  },
+  "c5fc5f6efe98024a": {
+    "file": "photo-sweep.test.ts",
+    "ms": 6742
+  },
+  "52427f658d3324c4": {
+    "file": "pictures.test.ts",
+    "ms": 691
   },
   "5f35311b65c2492e": {
     "file": "register.test.ts",
-    "ms": 42
+    "ms": 19
   },
-  "2d550c6bce52cce2": {
+  "346fb9ce29b90202": {
     "file": "ridge-copy.test.ts",
-    "ms": 3123
+    "ms": 7721
   },
-  "117c8ad006a20fce": {
+  "93e4b8bf09f24906": {
     "file": "ridge-move.test.ts",
-    "ms": 1035
+    "ms": 1893
   },
-  "27453c081ac66f4f": {
+  "165595e421df4758": {
+    "file": "ridge-page.test.ts",
+    "ms": 39
+  },
+  "5db5172e528748cc": {
+    "file": "ridge-seal.test.ts",
+    "ms": 148
+  },
+  "57d133b14cae8c6c": {
     "file": "ridge.test.ts",
-    "ms": 2064
+    "ms": 1115
   },
   "7cd3a3a01dd35469": {
     "file": "running/claim.test.ts",
-    "ms": 31
+    "ms": 38
   },
-  "0c341284f13dc768": {
+  "6cc16db537760a2a": {
     "file": "running/front.test.ts",
-    "ms": 2346
+    "ms": 2224
   },
-  "c9695658c992c517": {
+  "77fffe1a1206c899": {
+    "file": "running/page.test.ts",
+    "ms": 5
+  },
+  "95b1747a196a6509": {
+    "file": "running/photo-store.test.ts",
+    "ms": 129
+  },
+  "6190eee94d28d764": {
     "file": "running/pixels.test.ts",
-    "ms": 27
+    "ms": 17
   },
-  "6b58baf7f8f46bbc": {
+  "cbbb5778acd93348": {
     "file": "running/processes.keep.test.ts",
-    "ms": 697
+    "ms": 449
   },
-  "46624f9ac4cda858": {
+  "35abd6f46288ba5b": {
     "file": "running/processes.test.ts",
-    "ms": 738
+    "ms": 1696
+  },
+  "36b25e951624cd49": {
+    "file": "running/source.test.ts",
+    "ms": 586
   },
   "752b2e64eefd6c52": {
     "file": "running/strays.test.ts",
+    "ms": 4
+  },
+  "c8aa8ba07c7ac2d0": {
+    "file": "screens-quick.test.ts",
+    "ms": 486
+  },
+  "569d1f652d58e8df": {
+    "file": "screens.test.ts",
+    "ms": 86
+  },
+  "3f18432723ff51a4": {
+    "file": "seed-customers.test.ts",
+    "ms": 1162
+  },
+  "f1eb8a9b6876b7a3": {
+    "file": "seed-kinds.test.ts",
+    "ms": 448
+  },
+  "897e33cf2a643a0f": {
+    "file": "seed-products.test.ts",
+    "ms": 527
+  },
+  "22764b52b89193bc": {
+    "file": "seed-prompt.test.ts",
     "ms": 10
+  },
+  "b6ed8b86372e3fda": {
+    "file": "seed-reconcile.test.ts",
+    "ms": 423
+  },
+  "deddd87eb6b1e1d3": {
+    "file": "seed-refresh.test.ts",
+    "ms": 1258
+  },
+  "1da4f7bcc0ad526c": {
+    "file": "seed-staff.test.ts",
+    "ms": 2069
+  },
+  "6c6f8b68d58edf49": {
+    "file": "seed-stock.test.ts",
+    "ms": 1006
+  },
+  "30ddfd9d7fb4cc95": {
+    "file": "seed.test.ts",
+    "ms": 536
   },
   "c248e4b120ea7337": {
     "file": "seeding.test.ts",
-    "ms": 61
+    "ms": 34
   },
   "10e19c447379c2d1": {
     "file": "shard-sequencer.test.ts",
-    "ms": 32
+    "ms": 38
   },
   "573d9e275082b3f7": {
     "file": "shard-times.test.ts",
-    "ms": 19
+    "ms": 57
   },
-  "856ae182850faa97": {
+  "526ac6d1be459cb7": {
+    "file": "stack-encoding.test.ts",
+    "ms": 8
+  },
+  "c04fe02f56440c79": {
+    "file": "stack-watch.test.ts",
+    "ms": 5
+  },
+  "f5b1f66f4a3e322f": {
     "file": "stack.test.ts",
-    "ms": 138815
+    "ms": 107228
+  },
+  "c94fc5be6178c707": {
+    "file": "test-habits.test.ts",
+    "ms": 598
+  },
+  "b71fb0a19769d337": {
+    "file": "until-support.test.ts",
+    "ms": 28
   },
   "bd6cacb2c2e9312a": {
     "file": "walk-run.browser.test.ts",
-    "ms": 22961
+    "ms": 87475
   },
-  "53091d077317744e": {
+  "b412f0130e3e3f5e": {
     "file": "walk-run.lanes.test.ts",
-    "ms": 24533
+    "ms": 90895
   },
-  "d04bf0686aa4f1ff": {
+  "a59d78cc19e8dc23": {
     "file": "walk-run.looks.test.ts",
-    "ms": 25673
+    "ms": 108202
   },
-  "ee100e43e125c840": {
+  "3200da50e27e267c": {
     "file": "walk-run.refuses.test.ts",
-    "ms": 24183
+    "ms": 90247
   },
-  "d0847353283473aa": {
+  "fcd63d48f95f820a": {
     "file": "walks.test.ts",
-    "ms": 63
+    "ms": 83
+  },
+  "b0d04c73ba1826f7": {
+    "file": "words.test.ts",
+    "ms": 1826
   }
 }
