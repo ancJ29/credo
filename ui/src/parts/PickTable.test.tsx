@@ -93,3 +93,22 @@ describe('a line’s table', () => {
     expect(screen.getByText('Đen · 5')).toBeTruthy();
   });
 });
+
+describe('a count’s table', () => {
+  const grid = gridOf(['Đen'], ['M', 'L']);
+  const most = { 'Đen-M': 5, 'Đen-L': 5 };
+  const table = (more: object) => (
+    <PickTable grid={grid} texts={{ 'Đen-M': '6' }} onTexts={() => {}} most={most} {...more} />
+  );
+
+  it('draws as a give’s where neither setting is given, and marks and words a count’s', () => {
+    draw(table({}), 'vi');
+    expect(screen.getByText(words.orders.pickOnly.replace('{{n}}', '5'))).toBeTruthy();
+    expect(document.querySelector('[data-marked]')).toBeNull();
+    document.body.innerHTML = '';
+
+    draw(table({ atMost: true, marked: ['Đen-L'] }), 'vi');
+    expect(screen.getByText(words.orders.pickMost.replace('{{n}}', '5'))).toBeTruthy();
+    expect(document.querySelector('[data-marked]')!.getAttribute('data-box')).toBe('Đen-L');
+  });
+});

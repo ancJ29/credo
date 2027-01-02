@@ -547,7 +547,7 @@ describe('the days of a shop, made through the product’s own back end', () => 
         const one = recent.find((order) => order.status === key && !order.delivered)!;
         const pressed = (await history(one)).flatMap((line) => line.status ?? []);
         // the order left short has a piece or two counted missing
-        if (key === 'short') expect(one.count!.short[0]!.quantity).toBeLessThanOrEqual(2);
+        if (key === 'short') expect(one.count!.short[0].quantity).toBeLessThanOrEqual(2);
         expect(pressed).toEqual(
           [...data.line.steps.slice(0, at).filter((step) => !step.aside), { key }].map(
             (step) => step.key,

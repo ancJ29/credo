@@ -63,7 +63,7 @@
 .table td[data-short] {
   background: color-mix(in srgb, var(--credo-warning-dot) 22%, transparent);
   color: var(--credo-warning-text);
-  font-weight: 700;
+  font-weight: var(--credo-weight-title);
 }
 
 .table .missing {

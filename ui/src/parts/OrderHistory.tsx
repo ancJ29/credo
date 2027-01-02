@@ -166,39 +166,41 @@ function useLines(page: PageProps) {
             : act.answer !== undefined
               ? t(ANSWERED[act.answer])
               : act.status !== undefined
-            ? t('history.order.movedTo', {
-                word: said(act.action === 'order.status' ? 'order' : 'request', act.status),
-              })
-            : act.to !== undefined && act.action === 'order.confirm'
-              ? given(act, 'history.order.given')
-              : act.to !== undefined && act.action === 'order.send'
-                ? // the lines come newest first: "again" only where an older one gave the order to somebody
-                  given(
-                    act,
-                    acts.slice(at + 1).some((older) => older.to !== undefined)
-                      ? 'history.order.givenAgain'
-                      : 'history.order.given',
-                  )
-                : act.to !== undefined && act.action === 'delivery.driver'
-                  ? given(act, 'history.order.driver')
-                  : act.action === 'order.confirm' && act.to === undefined
-                    ? // confirmed with nobody given: the step it reached, in the company's word
-                      t('history.order.movedTo', { word: said('order', 'confirmed') })
-                    : act.day !== undefined && act.action === 'delivery.day'
-                      ? t('history.order.moved', { day: shownDay(act.day, language) })
-                      : act.urgent !== undefined && act.action === 'order.urgent'
-                        ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
-                        : act.outside !== undefined && act.action === 'order.outside'
-                          ? act.outside.how === 'counter'
-                            ? t('history.order.outsideCounter')
-                            : t('history.order.outsideCarrier', { carrier: act.outside.carrier })
-                          : act.action === 'order.outside-done'
-                            ? t('history.order.outsideDone')
-                            : act.action === 'order.delivered'
-                              ? t('history.order.officeDelivered')
-                              : act.mended !== undefined
-                                ? put(act.mended)
-                                : (cancel ?? t(word));
+                ? t('history.order.movedTo', {
+                    word: said(act.action === 'order.status' ? 'order' : 'request', act.status),
+                  })
+                : act.to !== undefined && act.action === 'order.confirm'
+                  ? given(act, 'history.order.given')
+                  : act.to !== undefined && act.action === 'order.send'
+                    ? // the lines come newest first: "again" only where an older one gave the order to somebody
+                      given(
+                        act,
+                        acts.slice(at + 1).some((older) => older.to !== undefined)
+                          ? 'history.order.givenAgain'
+                          : 'history.order.given',
+                      )
+                    : act.to !== undefined && act.action === 'delivery.driver'
+                      ? given(act, 'history.order.driver')
+                      : act.action === 'order.confirm' && act.to === undefined
+                        ? // confirmed with nobody given: the step it reached, in the company's word
+                          t('history.order.movedTo', { word: said('order', 'confirmed') })
+                        : act.day !== undefined && act.action === 'delivery.day'
+                          ? t('history.order.moved', { day: shownDay(act.day, language) })
+                          : act.urgent !== undefined && act.action === 'order.urgent'
+                            ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
+                            : act.outside !== undefined && act.action === 'order.outside'
+                              ? act.outside.how === 'counter'
+                                ? t('history.order.outsideCounter')
+                                : t('history.order.outsideCarrier', {
+                                    carrier: act.outside.carrier,
+                                  })
+                              : act.action === 'order.outside-done'
+                                ? t('history.order.outsideDone')
+                                : act.action === 'order.delivered'
+                                  ? t('history.order.officeDelivered')
+                                  : act.mended !== undefined
+                                    ? put(act.mended)
+                                    : (cancel ?? t(word));
       // a payment's line says how it was taken, and that a day's close recorded it
       const paid =
         act.action === 'order.payment'

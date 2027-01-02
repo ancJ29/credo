@@ -44,9 +44,10 @@ export function useCountActs(page: PageProps, order: Order | undefined) {
   return {
     count: counts && !recount,
     recount,
-    answers: can(page.user, 'orders.canEdit')
-      ? answersOf(flow, order).filter((answer) => may(answerLands(flow, answer)))
-      : [],
+    // an answer settles what the customer gets: the right to edit orders, besides the step it leads to
+    answers: answersOf(flow, order).filter(
+      (answer) => can(page.user, 'orders.canEdit') && may(answerLands(flow, answer)),
+    ),
     missing:
       order.state === 'confirmed' && short.length > 0
         ? piecesOf(lines, i18n.language as Language)

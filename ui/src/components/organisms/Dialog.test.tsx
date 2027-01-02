@@ -564,3 +564,19 @@ describe('Dialog’s title', () => {
     expect(within(title).getByText('DH-261219-001')).not.toBe(title);
   });
 });
+
+describe('a main that finishes nothing', () => {
+  const main = { label: 'Next', onClick: () => {} };
+  const drawn = (more: object) => {
+    draw(<Dialog opened onClose={() => {}} title="Count" acts={{ main: { ...main, ...more } }} />);
+    const press = screen.getByRole('button', { name: 'Next' });
+    const look = press.getAttribute('data-variant');
+    document.body.innerHTML = '';
+    return look;
+  };
+
+  it('is drawn outlined where asked, and as ever where the setting is left out', () => {
+    expect(drawn({})).toBe(drawn({ outlined: false }));
+    expect(drawn({ outlined: true })).not.toBe(drawn({}));
+  });
+});

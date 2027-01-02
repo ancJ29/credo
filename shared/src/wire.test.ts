@@ -124,6 +124,8 @@ describe('the wire contract', () => {
     expect(employeeRoutes.delete('i')).toBe('/api/employees/i/delete');
     expect(employeeRoutes.password('i')).toBe('/api/employees/i/password');
     expect(employeeRoutes.history('i')).toBe('/api/employees/i/history');
+    expect(orderRoutes.count('i')).toBe('/api/orders/i/count');
+    expect(orderRoutes.short('i')).toBe('/api/orders/i/short');
     expect(orderRoutes.photoAddress('i')).toBe('/api/orders/i/photo-address');
     expect(orderRoutes.photoSent('i')).toBe('/api/orders/i/photo-sent');
     expect(orderRoutes.photos('i')).toBe('/api/orders/i/photos');

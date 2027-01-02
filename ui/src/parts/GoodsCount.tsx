@@ -65,7 +65,7 @@ export function GoodsCount({
   /** The first product not counted yet takes the hand: its tick, which raises no keyboard. */
   const toNext = () => {
     const tick = window.current!.querySelector<HTMLElement>(
-      `[data-tick="${read.left[0]!.line.productId}"]`,
+      `[data-tick="${read.left[0].line.productId}"]`,
     )!;
     tick.focus();
     tick.scrollIntoView?.({ block: 'center' });

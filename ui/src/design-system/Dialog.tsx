@@ -56,7 +56,6 @@ const sampleCounted = (customer: string, short: boolean): OrderDoc =>
 
 /** The count's window or the answer's sheet, opened by a press. */
 function CountSample({ name }: { name: string }) {
-  const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const [opened, setOpened] = useState(false);
   const close = () => setOpened(false);
@@ -71,14 +70,14 @@ function CountSample({ name }: { name: string }) {
   return (
     <>
       <ActionButton meaning="other" onClick={() => setOpened(true)}>
-        {counting ? t('orders.count') : t('orders.shortChoose')}
+        {name}
       </ActionButton>
       {opened && counting && <GoodsCount {...shared} onCount={close} />}
       {opened && !counting && (
         <ShortSheet
           {...shared}
           flow={COUNT_FLOW}
-          waitStep={COUNT_FLOW.kinds['order']!.statuses.at(-1)!.word.vi}
+          waitStep={COUNT_FLOW.kinds['order'].statuses.at(-1)!.word.vi}
           answers={['part', 'wait', 'drop']}
           prices={false}
           onAnswer={close}
@@ -212,8 +211,6 @@ export const DialogStates: {
   tall?: true;
 }[] = contractOf('Dialog')!.states.map(({ name }) => {
   const phone = name === 'On a phone' || name === 'As a bottom sheet';
-  if (name === 'A count of goods' || name === 'A shortage’s answers')
-    return { name, node: <CountSample name={name} />, phone: true as const, tall: true as const };
   // A phone's frame stands as tall as a page, for the screen or the sheet it opens; a computer's dialog opens in a box of its own.
   return phone
     ? { name, node: <DialogSample name={name} />, phone: true as const, tall: true as const }
@@ -221,7 +218,11 @@ export const DialogStates: {
         name,
         node: (
           <InPlace>
-            <DialogSample name={name} />
+            {name === 'A count of goods' || name === 'A shortage’s answers' ? (
+              <CountSample name={name} />
+            ) : (
+              <DialogSample name={name} />
+            )}
           </InPlace>
         ),
       };

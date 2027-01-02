@@ -205,6 +205,8 @@ describe('Gallery', () => {
         'A refusal',
         'A main in a colour',
         'On a phone',
+        'A count of goods',
+        'A shortage’s answers',
       ]);
       expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
     });
@@ -213,6 +215,15 @@ describe('Gallery', () => {
       open(`${BASE}/organisms/dialog`);
       expect(part().getByTitle('On a phone, at the phone’s width')).toBeDefined();
       expect(part().getByTitle('As a bottom sheet, at the phone’s width')).toBeDefined();
+    });
+
+    it('a count of goods and a shortage’s answers open on a press and close', async () => {
+      for (const name of ['A count of goods', 'A shortage’s answers']) {
+        const dialog = await press(name);
+        await user.click(dialog.getByRole('button', { name: words.parts.close }));
+        await waitFor(() => expect(state(name).queryByRole('dialog')).toBeNull());
+        cleanup();
+      }
     });
 
     it('a form opens on a press and closes on its main act', async () => {

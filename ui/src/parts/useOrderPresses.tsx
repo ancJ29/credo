@@ -325,7 +325,7 @@ export function useOrderPresses({
       {asking === 'short' && (
         <ShortSheet
           flow={flow}
-          waitStep={statusWord(flow, 'order', flow.kinds['order'].rest ?? '', language)}
+          waitStep={statusWord(flow, 'order', flow.kinds['order'].rest!, language)}
           doc={doc}
           answers={counted.answers}
           prices={seesPrices(page.user)}
@@ -372,9 +372,9 @@ export function useOrderPresses({
     turn,
     asked,
     acts,
-    /** The company's next move is filled where the page draws no other main act and the row no confirm. */
     /** What is missing of a shortage not answered yet. */
     shortSaid,
+    /** The company's next move is filled where the page draws no other main act and the row no confirm. */
     movesFilled: !counting && turn === null && filled && (!gives || !confirming),
     /** What the confirm made at once, or else the reopen, was left with. */
     said: (

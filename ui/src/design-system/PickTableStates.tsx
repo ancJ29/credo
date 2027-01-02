@@ -45,7 +45,7 @@ function CountedSample() {
   const [texts, setTexts] = useState<Record<string, string>>(
     Object.fromEntries(Object.keys(ordered).map((id, at) => [id, at === 1 ? '2' : '10'])),
   );
-  const marked = Object.keys(ordered).filter((id) => Number(texts[id]) < ordered[id]!);
+  const marked = Object.keys(ordered).filter((id) => Number(texts[id]) < ordered[id]);
   return (
     <PickTable grid={grid} texts={texts} onTexts={setTexts} most={ordered} atMost marked={marked} />
   );

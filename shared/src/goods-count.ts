@@ -2,7 +2,7 @@
 // deliver, the hand's moves the count takes the place of, and the customer's answers to a shortage. Pure: the server,
 // the page and the fake alike ask it. A company with no counting step, or an order never counted, is as it was.
 import { statusOf } from './flow';
-import type { FlowConfig, FlowRecord } from './flow-config';
+import type { FlowConfig } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import {
   type AskedLine,
@@ -20,8 +20,7 @@ import { thousandthsOf } from './quantity';
 
 const countOf = (flow: FlowConfig) => flow.kinds['order']?.count;
 
-const standsAt = (flow: FlowConfig, order: Order) =>
-  statusOf(FLOW_KINDS, flow, 'order', order as unknown as FlowRecord);
+const standsAt = (flow: FlowConfig, order: Order) => statusOf(FLOW_KINDS, flow, 'order', order);
 
 /** Whether the goods of this order are here to be counted or given: confirmed, with no delivery note, not sent
  * outside and nothing of it on its way back. */
@@ -58,7 +57,10 @@ export function countReplaces(flow: FlowConfig, order: Order, to: string): boole
 
 /** Whether a shortage names only what is left to deliver, size by size: each product one of the rest, no more of it
  * than is left, and a picked line by its cells. */
-export function shortWithin(order: Pick<Order, 'lines' | 'delivered'>, short: readonly AskedLine[]) {
+export function shortWithin(
+  order: Pick<Order, 'lines' | 'delivered'>,
+  short: readonly AskedLine[],
+) {
   const rest = restOf(order);
   return short.every(({ productId, quantity, cells }) => {
     const left = rest.find((line) => line.productId === productId);

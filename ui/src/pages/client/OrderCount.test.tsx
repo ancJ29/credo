@@ -7,6 +7,7 @@ import { byRoot, openApp } from '../../../tests/open';
 import { pressMenuAct } from '../../../tests/orderMenu';
 import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
+import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const vi = DICTIONARIES.vi;
@@ -28,12 +29,12 @@ const LINE: Line = {
 };
 
 /** The draft confirmed and moved to the counting step, by a company that counts its goods. */
-async function atCount(width: 'phone' | 'wide' = 'phone') {
+async function atCount(width: 'phone' | 'wide' = 'phone', line: Line = LINE) {
   atWidth(width);
   const drawn = openApp(`/orders/${draft.id}`, {
     language: 'vi',
     override: (_spied, original, device) =>
-      void byRoot(device, () => original.saveFlowSetup({ line: LINE, version: null })),
+      void byRoot(device, () => original.saveFlowSetup({ line, version: null })),
   });
   await user.click(await screen.findByRole('button', { name: vi.orders.confirmAlone }));
   await user.click(await screen.findByRole('button', { name: 'Có hàng' }));
@@ -87,21 +88,21 @@ describe('the count of an order’s goods on a phone', () => {
     ).toBe(true);
     const radios = dialog.getAllByRole<HTMLInputElement>('radio');
     expect(radios).toHaveLength(3);
-    await user.click(radios[0]!);
-    const sum = radios[0]!.labels![0]!.textContent!;
+    await user.click(radios[0]);
+    const sum = radios[0].labels![0].textContent;
     await user.click(dialog.getByRole('button', { name: sum }));
     await waitFor(() => expect(api.answerShort).toHaveBeenCalledOnce());
-    expect(api.answerShort.mock.calls[0]![1]).toMatchObject({ answer: 'part' });
+    expect(api.answerShort.mock.calls[0][1]).toMatchObject({ answer: 'part' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByText(said(vi.orders.shortAsk, one))).toBeNull();
     await pressMenuAct(user, vi.orders.shortChange);
     dialog = await inWindow();
-    expect(dialog.getAllByRole<HTMLInputElement>('radio')[0]!.checked).toBe(true);
-    await user.click(dialog.getAllByRole('radio')[2]!);
+    expect(dialog.getAllByRole<HTMLInputElement>('radio')[0].checked).toBe(true);
+    await user.click(dialog.getAllByRole('radio')[2]);
     await user.click(dialog.getByRole('button', { name: vi.orders.answerDrop }));
     await waitFor(() => expect(api.answerShort).toHaveBeenCalledTimes(2));
     // what was given up stands under the goods, and no amber is left
-    expect(await screen.findByText(new RegExp(vi.orders.givenUp.split(':')[0]!, 'u'))).toBeTruthy();
+    expect(await screen.findByText(new RegExp(vi.orders.givenUp.split(':')[0], 'u'))).toBeTruthy();
   });
 
   it('draws the shortage from 768 with the answer in the row', async () => {
@@ -111,11 +112,92 @@ describe('the count of an order’s goods on a phone', () => {
     expect(screen.getByRole('button', { name: vi.orders.shortChoose })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: vi.orders.shortChoose }));
     const dialog = await inWindow();
-    await user.click(dialog.getAllByRole('radio')[1]!);
+    await user.click(dialog.getAllByRole('radio')[1]);
     await user.click(dialog.getByRole('button', { name: vi.orders.answerWait }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await screen.findAllByText('Chờ hàng')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: vi.orders.shortChoose })).toBeNull();
+  });
+
+  it('closes the sheet with nothing done, and shows a newer order where the answer met one', async () => {
+    const { api, device } = await atCount();
+    await countShort();
+    await user.click(await screen.findByRole('button', { name: vi.orders.shortChoose }));
+    let dialog = await inWindow();
+    await user.click(dialog.getByRole('button', { name: vi.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.answerShort).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: vi.orders.shortChoose }));
+    dialog = await inWindow();
+    // somebody else marks the order urgent meanwhile
+    const read = await api.ordersCopy(DEMO_TODAY, '');
+    if (!read.changed) throw new Error('a copy held at no version is sent');
+    const theirs = read.data.records.find((one) => one.record.id === draft.id)!;
+    await byRoot(device, () => api.markOrderUrgent(draft.id, { version: theirs.v, urgent: true }));
+    await user.click(dialog.getAllByRole('radio')[1]);
+    await user.click(dialog.getByRole('button', { name: vi.orders.answerWait }));
+    await user.click(await dialog.findByRole('button', { name: vi.orders.showTheirs }));
+    await waitFor(() => expect(dialog.queryByRole('alert')).toBeNull());
+  });
+
+  it('says the count and the answer in the history, and the shortage on the list’s row', async () => {
+    await atCount();
+    await countShort();
+    const row = said(vi.orders.shortRow, one);
+    await pressMenuAct(user, vi.history.title);
+    let dialog = await inWindow();
+    const counted = vi.history.order.counted.replace('{{word}}', 'Thiếu hàng');
+    expect(await dialog.findByText(counted)).toBeTruthy();
+    await user.click(dialog.getByRole('button', { name: vi.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(await screen.findByRole('button', { name: vi.orders.shortChoose }));
+    dialog = await inWindow();
+    await user.click(dialog.getAllByRole('radio')[0]);
+    const chosen = dialog.getAllByRole<HTMLInputElement>('radio')[0].labels![0].textContent;
+    await user.click(dialog.getByRole('button', { name: chosen }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await pressMenuAct(user, vi.history.title);
+    dialog = await inWindow();
+    expect(await dialog.findByText(vi.history.order.shortPart)).toBeTruthy();
+    expect(row).toBeTruthy();
+  });
+
+  it.each(['phone', 'wide'] as const)('marks the shortage on the %s list’s row', async (width) => {
+    await atCount(width);
+    await countShort();
+    await user.click((await screen.findAllByRole('link', { name: vi.nav.orders }))[0]);
+    expect((await screen.findAllByText(said(vi.orders.shortRow, one))).length).toBeGreaterThan(0);
+  });
+
+  it('says a refusal of the count', async () => {
+    const { api } = await atCount();
+    api.countOrder.mockRejectedValueOnce(new ApiError(403));
+    const dialog = await inWindow();
+    for (const line of draft.lines) await user.click(product(dialog, line).tick);
+    await user.click(
+      dialog.getByRole('button', {
+        name: new RegExp(`^${vi.orders.countDone.split(' {{')[0]}`, 'u'),
+      }),
+    );
+    expect((await screen.findAllByText(vi.orders.pressForbidden)).length).toBeGreaterThan(0);
+  });
+
+  it('asks nothing it cannot be answered: no press where nothing is there and nowhere to wait', async () => {
+    const { rest: _rest, ...noRest } = LINE;
+    // given from the packed step alone, so that no press stands at the foot at all
+    await atCount('phone', { ...noRest, giveFrom: 'counted' });
+    const dialog = await inWindow();
+    for (const line of draft.lines) await user.clear(product(dialog, line).box);
+    await user.click(
+      dialog.getByRole('button', {
+        name: new RegExp(`^${vi.orders.countDoneShort.split(' {{')[0]}`, 'u'),
+      }),
+    );
+    const asked = vi.orders.shortOnly.replace('{{sum}}', '').trim().split(' ')[0];
+    expect((await screen.findAllByText(new RegExp(`^${asked} .*\\.$`, 'u'))).length).toBe(1);
+    expect(screen.queryByRole('button', { name: vi.orders.shortChoose })).toBeNull();
+    expect(screen.queryByRole('button', { name: vi.orders.answerWait })).toBeNull();
   });
 
   it('waits at the press where nothing at all is there', async () => {
@@ -127,7 +209,7 @@ describe('the count of an order’s goods on a phone', () => {
     }
     await user.click(
       dialog.getByRole('button', {
-        name: new RegExp(`^${vi.orders.countDoneShort.split(' {{')[0]!}`, 'u'),
+        name: new RegExp(`^${vi.orders.countDoneShort.split(' {{')[0]}`, 'u'),
       }),
     );
     await user.click(await screen.findByRole('button', { name: vi.orders.answerWait }));
@@ -143,6 +225,9 @@ describe('the count of an order’s goods on a phone', () => {
     const { box, tick } = product(dialog, first);
     expect(box.value).toBe(String(first.quantity));
     expect((tick as HTMLInputElement).checked).toBe(false);
+    // the foot's outlined press goes to the first product not counted
+    await user.click(dialog.getByRole('button', { name: left() }));
+    expect(document.activeElement).toBe(tick);
     await user.clear(box);
     await user.type(box, String(first.quantity - 1));
     expect((tick as HTMLInputElement).checked).toBe(true);
