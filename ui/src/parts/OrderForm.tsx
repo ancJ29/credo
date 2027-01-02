@@ -521,7 +521,7 @@ function FormFields({
       inHand={inHand}
       empty={
         page.byMessage === true
-          ? noLines || productId !== ''
+          ? noLines || productId !== '' || lines.length > 0
             ? null
             : t('orders.needsGoods')
           : undefined
