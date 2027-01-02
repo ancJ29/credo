@@ -140,7 +140,6 @@ export function useStepEditor({
       rest: line.rest === key,
       // only where the steps make a count, or one is ticked
       ...(countSteps(line.steps, key) || line.count === key ? { count: line.count === key } : {}),
-      ask: (step ? step.ask : line.confirmed?.ask) ?? NONE,
     };
   };
 

@@ -432,8 +432,10 @@ From the top:
    đồ" sits under its address (2026-12-21). An act that asks for something (an order's "Sửa đơn", "Chuyển về
    nháp") is inside "⋯" at every width; **the change of one value is not there: it is the value's own pencil** (section 4.5); the status step that moves the record on is the main press: from 768 in the head's row, on a phone at the foot (`PageFoot`;
    2027-01-01, "yes"). The foot holds at most two, the next one at the right and the other at the left in equal halves, one a
-   line with the next on top where a name does not fit its half; over them the step's question where each press there
-   answers it, or what the last press was refused with. The other presses are in "⋯", even where one alone. **The office's
+   line with the next on top where a name does not fit its half; over them a fact the press needs (a shortage,
+   "Thiếu 8 cái.") or what the last press was refused with. **An order's presses stand with no question over them**
+   (2027-01-02, the human's words: "I think the question like these one is irrelevant, plz remove it, just the actions
+   is enough"). The other presses are in "⋯", even where one alone. **The office's
    report of a delivery in the driver's place ("Đã giao") is in "⋯" on a phone, never at the foot** (2027-01-01: it is for
    good, and at the foot it reads as the next thing to do); a carrier's delivery stays at the foot. Where nobody may press,
    there is no foot. A second tap where a press of a phone's foot, bar or camera was, within half a second and with no tap elsewhere between, takes nothing; a
@@ -509,8 +511,7 @@ went without stands grey under the goods.
 
 **An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,
 2026-12-26) follows the note's. The head holds the number, "⋯", the badge with its marks, the day it was placed and the total,
-then the step's presses; never the customer. **Where the company's step asks a question** (`ask`, 2026-12-31), it stands over
-the presses that answer it, for whoever may press one while no note lives; a side step's press is a plain one beside the next.
+then the step's presses; never the customer. A side step's press is a plain one beside the next.
 **An order delivered in part** of a company that names that reading says it on its badge, "Phần còn lại: <step>" under it.
 An order gets no give and no "Giao ngoài" from a step the company does not give from. Below a computer's width the urgent mark
 is an act of "⋯", so that the row of presses stays one row. The page opens with the customer's card. **While a delivery
@@ -801,8 +802,7 @@ the words the box shows.
 - **A map of statuses** (the flow page: one card a kind, steps numbered from 1, a badge and the button each step wears) shows the
   button in the company's colour per step. A side step is drawn a step in from the path. A step's sheet holds how the step is gone by
   under a closed fold "Cách đi" (ticks: a side step, orders given from this step alone, what is not delivered comes back here, and, only
-  on a step with a side step right after it and another after that, goods counted at this step; a box
-  for the question asked there), and at "Đã giao" a box for the name of an order delivered in part. At the step "the goods left", under the switch that records it, a tick: the driver takes the goods before reporting (`left.first`), gone with the step.
+  on a step with a side step right after it and another after that, goods counted at this step), and at "Đã giao" a box for the name of an order delivered in part. At the step "the goods left", under the switch that records it, a tick: the driver takes the goods before reporting (`left.first`), gone with the step.
 - **A new settings group** is an entry of `SHOWN_GROUPS` in `shared/src/config.ts`, a row of `ui/src/settingsGroups.ts` and a tick on
   the operator's ticks page; a new company's root sees Branding alone (`STARTING_SHOWN`).
 - **A list a company writes** (its reasons, `ReasonSettings` in `ui/src/parts/ReasonSettings.tsx`) is a box a line with its
@@ -1044,7 +1044,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | Reconciling on or off (`reconcile`)                                                                                                                  | the close of a driver's day and the closed days                                                                                                                                  | `ui/src/pages/client/DriverDayPage.tsx`                               |
 | The company's reasons (`failReasons`, `cancelReasons`; none saved: credo's three; a saved line that is credo's own is read in the reader's language) | the choices under the driver's "Không giao được" and in the office's cancel of a note and of an order, each ending in "Lý do khác"                                               | `deliveryReasons` and `orderReasons` in `ui/src/parts/OrderParts.tsx` |
 | Which settings groups the company is shown (`shared/src/settings-shown.ts`)                                                                          | the landing's rows and each group's page                                                                                                                                         | `ui/src/companySections.ts`, `ui/src/settingsGroups.ts`               |
-| The order's and the delivery's steps as one line (`shared/src/line.ts`, `shared/src/flow-setting.ts`)                                                | status badges everywhere, an order's step buttons, the step's colour and icon, the day's delivery notes; a side step, the question a step asks, the one step an order is given from, where the rest of a part goes and how it reads, each off | `StatusBadge`, `MoveRow`, `ui/src/parts/FlowView.tsx`                 |
+| The order's and the delivery's steps as one line (`shared/src/line.ts`, `shared/src/flow-setting.ts`)                                                | status badges everywhere, an order's step buttons, the step's colour and icon, the day's delivery notes; a side step, the one step an order is given from, where the rest of a part goes and how it reads, each off | `StatusBadge`, `MoveRow`, `ui/src/parts/FlowView.tsx`                 |
 | The staff setup (departments, positions, which personal items, its own fields)                                                                       | the staff list's columns, a person's page, the quick view, the add dialog, the import                                                                                            | `ui/src/sees.ts`, `ui/src/parts/staffTable.tsx`                       |
 | A company's own fields on customers and products (`shared/src/extra.ts`)                                                                             | list columns, the record's section, forms, the import                                                                                                                            | `ui/src/listFields.ts`, `ui/src/listColumns.ts`                       |
 | A company's own fields of orders and of delivery notes                                                                                               | the order's form, page and quick view; the note's pages and quick views, the driver's too; the give's window                                                                     | `ui/src/parts/RecordOwn.tsx`, `ui/src/parts/NoteOwn.tsx`              |

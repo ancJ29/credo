@@ -654,8 +654,7 @@ describe('the kinds of company a seed fills', () => {
         ['counted', undefined],
         ['prepared', undefined],
       ]);
-      expect(confirmed?.ask?.vi).toBe('Có hàng cho đơn này không?');
-      expect(steps.find(({ key }) => key === 'found')?.ask?.vi).toBe('Hàng có đủ số lượng không?');
+      expect([confirmed, ...steps].filter((look) => look?.ask)).toEqual([]);
       expect([flow.line.giveFrom, flow.line.rest, flow.line.parted?.word.vi]).toEqual([
         'prepared',
         'awaited',

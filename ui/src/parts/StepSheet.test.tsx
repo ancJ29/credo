@@ -69,7 +69,7 @@ describe('the sheet of a step', () => {
 describe('the sheet of an order’s step: how it goes', () => {
   const WAYS: StepDraft = {
     ...DRAFT,
-    ways: { aside: false, giveFrom: false, rest: false, ask: { vi: '', en: '' } },
+    ways: { aside: false, giveFrom: false, rest: false },
   };
   const openWays = async (draft: StepDraft = WAYS) => {
     const onSave = vi.fn();
@@ -86,13 +86,11 @@ describe('the sheet of an order’s step: how it goes', () => {
 
     await user.click(tick(words.flow.sheet.giveFrom));
     await user.click(tick(words.flow.sheet.rest));
-    await user.type(box(words.flow.sheet.ask), 'Đủ chưa?');
     await save();
 
     expect(onSave).toHaveBeenCalledExactlyOnceWith({
       giveFrom: true,
       rest: true,
-      ask: { vi: 'Đủ chưa?', en: 'Đủ chưa?' },
     });
   });
 
@@ -116,17 +114,9 @@ describe('the sheet of an order’s step: how it goes', () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ count: true });
   });
 
-  it('takes a question off a box left empty, and never offers the confirm as a side step', async () => {
-    const onSave = await openWays({
-      ...DRAFT,
-      ways: { giveFrom: false, rest: false, ask: { vi: 'Đủ?', en: 'Đủ?' } },
-    });
+  it('never offers the confirm as a side step', async () => {
+    await openWays({ ...DRAFT, ways: { giveFrom: false, rest: false } });
     expect(screen.queryByRole('checkbox', { name: words.flow.sheet.aside })).toBeNull();
-
-    await user.clear(box(words.flow.sheet.ask));
-    await save();
-
-    expect(onSave).toHaveBeenCalledExactlyOnceWith({ ask: null });
   });
 
   it('asks whether the goods are taken first while their leaving is recorded, and says only what changed', async () => {

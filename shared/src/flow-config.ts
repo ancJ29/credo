@@ -146,7 +146,7 @@ export const flowStatusSchema = z.strictObject({
   actColour: z.enum(FLOW_COLOURS).optional(),
   /** A step beside the path: reached from the step before it, left to the step after it or back. The path passes it by. */
   aside: z.literal(true).optional(),
-  /** The question the presses of a record standing here answer, said over them. */
+  /** Kept readable so no stored company breaks; no screen draws it (2027-01-02). */
   ask: z.strictObject({ vi: wordSchema, en: wordSchema }).optional(),
 });
 const kindConfigSchema = z.strictObject({

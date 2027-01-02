@@ -112,8 +112,6 @@ export type Press = {
   open?: boolean;
   aside?: boolean;
   menuOnPhone?: boolean;
-  /** It moves the status, so it answers the step's question. */
-  isMove?: boolean;
   to?: string;
   onPress?: () => void;
 };
@@ -122,7 +120,7 @@ const movePress = (
   move: Move,
   meaning: Press['meaning'],
   onMove: (key: string) => void,
-): Press => ({ ...move, meaning, isMove: true, onPress: () => onMove(move.key) });
+): Press => ({ ...move, meaning, onPress: () => onMove(move.key) });
 
 const actPress = (act: RowAct, meaning: Press['meaning']): Press => ({
   ...act,

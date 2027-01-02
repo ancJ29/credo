@@ -70,7 +70,7 @@ describe('the count of an order’s goods on a phone', () => {
   it('asks the customer’s answer of a short order, gives what is there, and offers another answer', async () => {
     const { api } = await atCount();
     await countShort();
-    expect(await screen.findByText(said(vi.orders.shortAsk, one))).toBeTruthy();
+    expect(await screen.findByText(said(vi.orders.shortOnly, one))).toBeTruthy();
     const there = new RegExp(`${first.quantity - 1}/${first.quantity}`, 'u');
     expect(screen.getAllByText(there).length).toBeGreaterThan(0);
     // counting again is in "⋯", the boxes as they were counted
@@ -94,7 +94,7 @@ describe('the count of an order’s goods on a phone', () => {
     await waitFor(() => expect(api.answerShort).toHaveBeenCalledOnce());
     expect(api.answerShort.mock.calls[0][1]).toMatchObject({ answer: 'part' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.queryByText(said(vi.orders.shortAsk, one))).toBeNull();
+    expect(screen.queryByText(said(vi.orders.shortOnly, one))).toBeNull();
     await pressMenuAct(user, vi.orders.shortChange);
     dialog = await inWindow();
     expect(dialog.getAllByRole<HTMLInputElement>('radio')[0].checked).toBe(true);
@@ -108,7 +108,7 @@ describe('the count of an order’s goods on a phone', () => {
   it('draws the shortage from 768 with the answer in the row', async () => {
     await atCount('wide');
     await countShort();
-    expect(await screen.findByText(said(vi.orders.shortAsk, one))).toBeTruthy();
+    expect(await screen.findByText(said(vi.orders.shortOnly, one))).toBeTruthy();
     expect(screen.getByRole('button', { name: vi.orders.shortChoose })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: vi.orders.shortChoose }));
     const dialog = await inWindow();

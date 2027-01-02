@@ -15,7 +15,7 @@ import { type OrderPressProps, useOrderPresses } from './useOrderPresses';
 
 /** What an order's page on a phone draws of its presses. */
 export type PhonePresses = {
-  /** The first two presses that may stand there, the step's question where they answer it and what a press was refused with, pinned at the page's foot; none for a person with no such press. */
+  /** The first two presses that may stand there, what is missing of a shortage and what a press was refused with, pinned at the page's foot; none for a person with no such press. */
   foot: ReactNode;
   /** The other presses, for "⋯", even where one alone. */
   menu: MenuAct[];
@@ -61,7 +61,7 @@ export function PhoneOrderPresses({
   const { t } = useTranslation();
   const { page, doc, steps, outside, onTheirs } = row;
   const rightsOn = usePresses(page).on;
-  const { turn, asked, acts, movesFilled, shortSaid, said, windows } = useOrderPresses(row);
+  const { turn, acts, movesFilled, shortSaid, said, windows } = useOrderPresses(row);
   const moves = usePhoneMoves(
     page,
     'order',
@@ -87,8 +87,6 @@ export function PhoneOrderPresses({
   ];
   const atFoot = all.filter((press) => press.menuOnPhone !== true).slice(0, 2);
   const [main, second] = atFoot;
-  // the question is said only over presses that each answer it
-  const answered = atFoot.every((press) => press.isMove);
   const button = (press: Press) => (
     <PressButton press={press} busy={busy} tall wide disabled={false} />
   );
@@ -115,7 +113,6 @@ export function PhoneOrderPresses({
         label={t('orders.statusMoves')}
         message={
           <>
-            {answered && asked !== undefined && <Text>{asked}</Text>}
             {shortSaid !== undefined && <Text>{shortSaid}</Text>}
             {says}
           </>

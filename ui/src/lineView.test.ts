@@ -337,17 +337,6 @@ describe('how a step is gone by', () => {
     expect(change(side, 'b', { aside: false })).toEqual(line);
   });
 
-  it('asks a question at a step, at the confirm too, and takes it off', () => {
-    const asked = change(line, 'confirmed', { ask: both('Có hàng?') });
-    expect(asked.confirmed).toEqual({ word: both('confirmed'), ask: both('Có hàng?') });
-    expect(change(asked, 'confirmed', { ask: null }).confirmed).toEqual({
-      word: both('confirmed'),
-    });
-    const own = change(line, 'a', { ask: both('Đủ?') });
-    expect(own.steps[0].ask).toEqual(both('Đủ?'));
-    expect(change(own, 'a', { ask: null })).toEqual(line);
-  });
-
   it('names how an order delivered in part reads, at "delivered", keeping its colour, and takes the name off', () => {
     const at = (from: Line, changed: object) =>
       withStep(from, row(from, 'request', 'delivered'), changed, wordOf);
