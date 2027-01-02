@@ -47,6 +47,8 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { useListFields } from '../listFields';
 import { useCountActs } from './useCountActs';
 import { useCopyActs } from './useCopyActs';
+import { useLine } from '../flow';
+import { countAgainWord } from '../lineView';
 import type { Made } from '../useBefore';
 import { useOwnWindow } from './RecordOwn';
 import { OrderHead } from './OrderHead';
@@ -230,6 +232,7 @@ export function OrderOf({
   );
   const reopen = useReopenAct(page, doc);
   const counted = useCountActs(page, doc?.record);
+  const countAgain = countAgainWord(useLine(page).line, i18n.language as Language, t);
   const again = useCopyActs(page, doc, id, phone);
   const returns = useCustomerReturn(page, doc, (saved) => putOrder(client, saved), onTheirs);
   const goods = useGoodsBack(page, doc, (saved) => putOrder(client, saved), onTheirs);
@@ -269,7 +272,7 @@ export function OrderOf({
     ...(counted.recount
       ? [
           {
-            label: t('orders.countAgain'),
+            label: countAgain,
             icon: <IconListCheck size={ICON_SIZES.button} />,
             onClick: () => setAsking('count'),
           },

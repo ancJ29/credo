@@ -5664,6 +5664,7 @@ export const GUIDELINE: {
         'One path: the order’s steps, then the delivery’s, numbered through from 1; the cancel last, under a dashed line, a × and no number.',
         'A step’s name is its badge, in the colour the company gave it, else its stage’s; its button is drawn as the order’s page draws it and is never pressed here.',
         'Where the order reads another name than the delivery’s step, a line says it; where the goods are held or leave, a small framed word, at those two steps alone.',
+        'Where the goods are counted, the count’s words in a frame beside that step, and under each of the two steps the count brings an order to, a line saying so; a line that counts nothing draws neither.',
         'The only presses it draws itself open a sheet: a step’s, a new step’s, credo’s default again.',
       ],
       states: [
@@ -5681,6 +5682,10 @@ export const GUIDELINE: {
         },
         { name: 'With the keys', line: 'The same with each step’s key beside its word.' },
         { name: 'Each step opens its sheet', line: 'A pencil at the end of each step.' },
+        {
+          name: 'A line that counts its goods',
+          line: 'The company’s own long words for the count beside the counting step, and a line under the two steps after it.',
+        },
         {
           name: 'A line of its own, on a phone',
           line: 'The same path in one column, each button and pencil wrapping under the name.',
@@ -6440,6 +6445,11 @@ export const GUIDELINE: {
           line: 'What a removal brings, said before the second press, or why the step stays; none draws neither.',
         },
         {
+          prop: 'countGoes',
+          is: 'content',
+          line: 'What is said under “Lên”, “Xuống” and “Bước phụ” where the press would take the count; none says nothing.',
+        },
+        {
           prop: 'offLines',
           is: 'content',
           line: 'What is said as the recording of the goods’ leaving is switched off.',
@@ -6463,7 +6473,8 @@ export const GUIDELINE: {
       decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
       fixes: [
         'A sheet from the bottom on a phone, a window from 768.',
-        'The name’s boxes, then the button’s, then the colour; then what only this step has.',
+        'The name’s boxes, then the button’s, then the colour and the icon, side by side from 768; then what only this step has.',
+        'The count’s tick stands on every step of the shop’s own path, closed with what it needs where the steps make no count; ticked, the count button’s own words set in under it.',
         'A button’s box left empty says credo’s words, shown faint in it.',
         'Nothing is stored before “Lưu”; a step with no name cannot be saved.',
       ],
@@ -6480,6 +6491,18 @@ export const GUIDELINE: {
         {
           name: 'A delivery step',
           line: 'The order’s own name too, and whether the goods’ leaving is recorded.',
+        },
+        {
+          name: 'A step that counts goods',
+          line: 'Under the fold, the tick on with its box for the button’s words; “Xuống” and the removal say the count would go.',
+        },
+        {
+          name: 'A step that cannot count',
+          line: 'Under the fold, the tick closed with one sentence of what it needs.',
+        },
+        {
+          name: 'A name for an order delivered in part',
+          line: 'Under its box, that name’s own colour and icon.',
         },
         {
           name: 'Back to credo’s default',

@@ -66,6 +66,79 @@ describe('the sheet of a step', () => {
   });
 });
 
+describe('the pickers of a step’s look', () => {
+  const named = (name: string) => words.flow.edit.iconOf.replace('{{name}}', name);
+  const pick = async (name: string, icon: string) => {
+    await user.click(screen.getByRole('button', { name: named(name) }));
+    await user.click(await screen.findByRole('button', { name: icon }));
+  };
+
+  it('picks an icon by its name, and takes it off with “Không có”', async () => {
+    const onSave = open(['vi']);
+    await pick('Có hàng', words.flow.icon.package);
+    await save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ icon: 'package' });
+
+    await pick('Có hàng', words.flow.sheet.noIcon);
+    await save();
+    expect(onSave).toHaveBeenLastCalledWith({});
+  });
+
+  it('saves an icon taken off, of a step and of a name in part', async () => {
+    const onSave = vi.fn();
+    const draft: StepDraft = {
+      ...DRAFT,
+      icon: 'truck',
+      parted: { vi: 'Một phần', en: 'Một phần' },
+      partedLook: { colour: 'info', icon: 'truck' },
+    };
+    draw(<StepSheet draft={draft} languages={['vi']} onSave={onSave} onClose={vi.fn()} />, 'vi');
+    await pick('Có hàng', words.flow.sheet.noIcon);
+    await pick('Một phần', words.flow.sheet.noIcon);
+    await save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ icon: null, partedIcon: null });
+  });
+
+  it('offers no “Không có” at a step that always draws an icon', async () => {
+    draw(
+      <StepSheet
+        draft={{ ...DRAFT, icon: 'pencil', alwaysIcon: true }}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+      />,
+      'vi',
+    );
+    await user.click(screen.getByRole('button', { name: named('Có hàng') }));
+    expect(await screen.findByRole('button', { name: words.flow.icon.truck })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.flow.sheet.noIcon })).toBeNull();
+  });
+
+  it('draws the two pickers of a name in part only while the box holds one, and saves what is picked', async () => {
+    const onSave = vi.fn();
+    const draft: StepDraft = {
+      ...DRAFT,
+      parted: { vi: '', en: '' },
+      partedLook: { colour: 'info' },
+    };
+    draw(<StepSheet draft={draft} languages={['vi']} onSave={onSave} onClose={vi.fn()} />, 'vi');
+    expect(screen.queryByRole('button', { name: named('Giao một phần') })).toBeNull();
+    await user.type(box(words.flow.sheet.parted), 'Giao một phần');
+    await pick('Giao một phần', words.flow.icon.truck);
+    await user.click(
+      screen.getByRole('button', {
+        name: words.flow.edit.colourOf.replace('{{name}}', 'Giao một phần'),
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Đỏ' }));
+    await save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({
+      parted: { vi: 'Giao một phần', en: 'Giao một phần' },
+      partedColour: 'danger',
+      partedIcon: 'truck',
+    });
+  });
+});
+
 describe('the sheet of an order’s step: how it goes', () => {
   const WAYS: StepDraft = {
     ...DRAFT,
@@ -79,7 +152,7 @@ describe('the sheet of an order’s step: how it goes', () => {
     await screen.findByRole('checkbox', { name: words.flow.sheet.rest });
     return onSave;
   };
-  const tick = (name: string) => screen.getByRole('checkbox', { name });
+  const tick = (name: string | RegExp) => screen.getByRole('checkbox', { name });
 
   it('saves only what was ticked and typed', async () => {
     const onSave = await openWays();
@@ -112,6 +185,30 @@ describe('the sheet of an order’s step: how it goes', () => {
     await user.click(tick(words.flow.sheet.count));
     await save();
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ count: true });
+  });
+
+  it('draws the count’s tick closed, saying what it needs, where the steps make no count at the step', async () => {
+    await openWays({ ...WAYS, ways: { ...WAYS.ways!, count: false, countClosed: true } });
+
+    expect((tick(new RegExp(words.flow.sheet.count)) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(words.flow.sheet.countNeeds)).toBeTruthy();
+  });
+
+  it('has a box for the count’s button under the tick while it is on, and takes the company’s words off one left empty', async () => {
+    const count = {
+      count: true,
+      countAct: { vi: 'Cân bánh', en: 'Cân bánh' },
+      countHint: { vi: 'Kiểm hàng', en: 'Count' },
+    };
+    const onSave = await openWays({ ...WAYS, ways: { ...WAYS.ways!, ...count } });
+
+    expect(box(words.flow.sheet.countAct).getAttribute('placeholder')).toBe('Kiểm hàng');
+    await user.clear(box(words.flow.sheet.countAct));
+    await save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ countAct: null });
+
+    await user.click(tick(words.flow.sheet.count));
+    expect(screen.queryByRole('textbox', { name: words.flow.sheet.countAct })).toBeNull();
   });
 
   it('never offers the confirm as a side step', async () => {

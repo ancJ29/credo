@@ -30,6 +30,18 @@ const SAMPLE_LINE: Line = {
   stock: { hold: 'confirmed', out: 'left' },
 };
 
+/** The same shop counting its goods: a side step after the counting one for what is short, and its own words for the count. */
+const COUNTING_LINE: Line = {
+  ...SAMPLE_LINE,
+  steps: [
+    ...SAMPLE_LINE.steps,
+    { key: 'short', word: { vi: 'Thiếu hàng', en: 'Short' }, colour: 'hue-2', aside: true },
+    { key: 'boxed', word: { vi: 'Đã đóng thùng', en: 'Boxed' }, icon: 'package' },
+  ],
+  count: 'packed',
+  countAct: { vi: 'Cân bánh, đếm khay rồi dán tem từng hộp', en: 'Weigh and count' },
+};
+
 const shown = (props: ComponentProps<typeof FlowView>) => (
   <Stack p="md">
     <FlowView {...props} />
@@ -46,6 +58,7 @@ export const FlowViewStates = [
     name: 'Each step opens its sheet',
     node: shown({ line: SAMPLE_LINE, onEdit: () => {}, onAdd: () => {}, onReset: () => {} }),
   },
+  { name: 'A line that counts its goods', node: shown({ line: COUNTING_LINE }) },
   {
     name: 'A line of its own, on a phone',
     node: shown({ line: SAMPLE_LINE, onEdit: () => {} }),
@@ -77,6 +90,7 @@ function Sheet({
     | 'onUp'
     | 'onDown'
     | 'removal'
+    | 'countGoes'
     | 'offLines'
     | 'unnamedLines'
   >
@@ -163,6 +177,57 @@ export const StepSheetStates = [
         draft={DELIVERY}
         offLines={['Không còn bước này nữa.']}
         unnamedLines={['Đơn ở bước này sẽ hiện lại bước trước khi giao.']}
+      />
+    ),
+  },
+  {
+    name: 'A step that counts goods',
+    node: (
+      <Sheet
+        name="A step that counts goods"
+        draft={{
+          ...DRAFT,
+          icon: 'package',
+          ways: {
+            aside: false,
+            giveFrom: false,
+            rest: false,
+            count: true,
+            countAct: EMPTY,
+            countHint: { vi: 'Kiểm hàng', en: 'Count the goods' },
+          },
+        }}
+        onUp={() => {}}
+        onDown={() => {}}
+        removal={{ lines: ['Nút “Kiểm hàng” sẽ không còn.'], onRemove: () => {} }}
+        countGoes={{ down: 'Nút “Kiểm hàng” sẽ không còn.' }}
+      />
+    ),
+  },
+  {
+    name: 'A step that cannot count',
+    node: (
+      <Sheet
+        name="A step that cannot count"
+        draft={{
+          ...DRAFT,
+          ways: { aside: false, giveFrom: false, rest: false, count: false, countClosed: true },
+        }}
+      />
+    ),
+  },
+  {
+    name: 'A name for an order delivered in part',
+    node: (
+      <Sheet
+        name="A name for an order delivered in part"
+        draft={{
+          ...DELIVERY,
+          alwaysIcon: true,
+          icon: 'package-export',
+          parted: { vi: 'Giao 1 phần', en: 'In part' },
+          partedLook: { colour: 'hue-2', icon: 'truck' },
+        }}
       />
     ),
   },

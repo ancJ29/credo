@@ -70,6 +70,8 @@ export const lineSchema = z.strictObject({
   rest: flowKeySchema.optional(),
   /** The step at which the goods are counted; the side step right after it takes what is short. Left out: none. */
   count: flowKeySchema.optional(),
+  /** The company's own words for the count's button, said of no line without a count. Left out: credo's. */
+  countAct: flowStatusSchema.shape.act,
   /** How an order with a part delivered reads until it is whole. Left out: its step's name. */
   parted: lookSchema.pick({ word: true, colour: true, icon: true }).optional(),
 });
@@ -78,8 +80,9 @@ export type Line = z.infer<typeof lineSchema>;
 /** Why a line is refused: not the shape; a step's key twice or one of credo's; goods held from no step it
  * has; goods leaving at "left" on a line without that step; orders given from no step it has, or from one
  * beside the path; what is left sent to no step it has; goods counted at a step that is not of the path, has no
- * side step right after it, or no step of the path after that one. */
-export type LineProblem = 'shape' | 'key' | 'hold' | 'out' | 'give' | 'rest' | 'count';
+ * side step right after it, or no step of the path after that one; words for the count's button where nothing
+ * is counted. */
+export type LineProblem = 'shape' | 'key' | 'hold' | 'out' | 'give' | 'rest' | 'count' | 'countAct';
 export type LineChecked = { line: Line } | { problem: LineProblem; at: string };
 
 /** The steps a count at `at` goes between: the side step right after it, where an order short of something stands,
@@ -101,6 +104,7 @@ export function lineProblem({
   giveFrom,
   rest,
   count,
+  countAct,
 }: Line): { problem: LineProblem; at: string } | undefined {
   const keys = steps.map(({ key }) => key);
   const wrong = keys.find((key, at) => CREDO_KEYS.includes(key) || keys.indexOf(key) !== at);
@@ -113,6 +117,7 @@ export function lineProblem({
     return { problem: 'give', at: giveFrom };
   if (rest !== undefined && !has(rest)) return { problem: 'rest', at: rest };
   if (count !== undefined && !countSteps(steps, count)) return { problem: 'count', at: count };
+  if (count === undefined && countAct !== undefined) return { problem: 'countAct', at: 'countAct' };
   if (!stock) return undefined;
   const { hold, out } = stock;
   if (hold !== null && hold !== 'confirmed' && !keys.includes(hold))

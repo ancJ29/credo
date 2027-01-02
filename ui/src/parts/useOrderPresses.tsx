@@ -17,6 +17,7 @@ import {
   nextMoveFor,
   useFlow,
   useGiveAct,
+  useLine,
   usePressActs,
   usePressColours,
   usePressIcons,
@@ -29,6 +30,7 @@ import { type PageProps } from '../page';
 import { seesPrices } from '../sees';
 import { type Outcome } from '../useSave';
 import { usePresses } from '../presses';
+import { countWord } from '../lineView';
 import { GoodsCount } from './GoodsCount';
 import { ShortSheet } from './ShortAnswer';
 import { CancelAsk, hasParts, neverGiven, orderReasons } from './OrderParts';
@@ -81,6 +83,7 @@ export function useOrderPresses({
   const iconOf = usePressIcons(page);
   const flow = useFlow(page);
   const language = i18n.language as Language;
+  const countLabel = countWord(useLine(page).line, language, t);
   const presses = usePresses(page);
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
@@ -141,7 +144,7 @@ export function useOrderPresses({
   if (counted.count) {
     acts.unshift({
       key: 'count',
-      word: t('orders.count'),
+      word: countLabel,
       main: true,
       onPress: () => {
         steps.clear();
@@ -292,6 +295,7 @@ export function useOrderPresses({
       {asking === 'count' && (
         <GoodsCount
           doc={doc}
+          title={countLabel}
           busy={steps.counting.busy}
           outcome={steps.counting.outcome}
           onCount={steps.count(doc)}

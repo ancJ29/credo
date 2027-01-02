@@ -1,5 +1,11 @@
-import { FLOW_LIMITS, type FlowColour, type Language, LANGUAGES } from '@credo/shared';
-import { Checkbox, Group, Stack, Text, TextInput } from '@mantine/core';
+import {
+  FLOW_LIMITS,
+  type FlowColour,
+  type FlowIcon,
+  type Language,
+  LANGUAGES,
+} from '@credo/shared';
+import { Checkbox, Group, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +17,7 @@ import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { LANGUAGE_NAMES } from '../i18n';
 import type { StepChange, Words } from '../lineView';
 import { ColourPicker } from './ColourPicker';
+import { IconPicker } from './IconPicker';
 
 /** A step as its sheet opens on it: its name, the company's words for its button (empty where the button says credo's), what the button says then, and its colour. */
 export type StepDraft = {
@@ -18,6 +25,10 @@ export type StepDraft = {
   act: Words;
   hint: Words;
   colour: FlowColour;
+  /** The icon the step's button draws, none where it draws none. */
+  icon?: FlowIcon;
+  /** A step that draws one of credo's icons where the company picked none: "Không có" is not offered. */
+  alwaysIcon?: boolean;
   /** The order's own name at a delivery step, empty where the order reads none; what it reads then. None on an order's step. */
   orderName?: { value: Words; hint: Words };
   /** Whether the shop records that the goods left, on the two sheets that ask it. */
@@ -26,9 +37,21 @@ export type StepDraft = {
   first?: boolean;
   /** How an order's step is gone by, under "Cách đi": a side step (none for "confirmed", which is never one),
    * the one step orders are given from, and where what is not delivered goes back. */
-  ways?: { aside?: boolean; giveFrom: boolean; rest: boolean; count?: boolean };
+  ways?: {
+    aside?: boolean;
+    giveFrom: boolean;
+    rest: boolean;
+    /** Goods counted at this step; none on "confirmed". `countClosed`: the steps make no count here. */
+    count?: boolean;
+    countClosed?: boolean;
+    /** The company's words for the count's button, empty where it says credo's, which `countHint` shows faint. */
+    countAct?: Words;
+    countHint?: Words;
+  };
   /** At "delivered": the name of an order delivered in part, empty where it keeps its step's. */
   parted?: Words;
+  /** The colour and icon of that name. */
+  partedLook?: { colour: FlowColour; icon?: FlowIcon | undefined };
 };
 
 /** "Xóa bước": what a removal brings, said before it is pressed again; or why the step stays. */
@@ -58,6 +81,7 @@ export function StepSheet({
   onUp,
   onDown,
   removal,
+  countGoes = {},
   offLines = [],
   unnamedLines = [],
   onSave,
@@ -76,6 +100,9 @@ export function StepSheet({
   onUp?: () => void;
   onDown?: () => void;
   removal?: Removal;
+  /** What is said where the step's place or its side tick would take the count away: under "Lên", "Xuống" and
+   * "Bước phụ". */
+  countGoes?: { up?: string | undefined; down?: string | undefined; aside?: string | undefined };
   /** What is said as the goods' leaving is switched off. */
   offLines?: string[];
   /** What is said as the order's own name, there as the sheet opened, is emptied. */
@@ -89,6 +116,8 @@ export function StepSheet({
   const [name, setName] = useState(draft.name);
   const [act, setAct] = useState(draft.act);
   const [colour, setColour] = useState(draft.colour);
+  const [icon, setIcon] = useState(draft.icon);
+  const [partedLook, setPartedLook] = useState(draft.partedLook);
   const [orderName, setOrderName] = useState(draft.orderName?.value);
   const [records, setRecords] = useState(draft.records);
   const [first, setFirst] = useState(draft.first);
@@ -99,9 +128,52 @@ export function StepSheet({
   const typed = (was: Words, language: Language, text: string): Words =>
     single ? { vi: text, en: text } : { ...was, [language]: text };
   const labelOf = (
-    label: 'flow.sheet.name' | 'flow.sheet.button' | 'flow.sheet.orderName' | 'flow.sheet.parted',
+    label:
+      | 'flow.sheet.name'
+      | 'flow.sheet.button'
+      | 'flow.sheet.countAct'
+      | 'flow.sheet.orderName'
+      | 'flow.sheet.parted',
     language: Language,
   ) => (single ? t(label) : `${t(label)} (${LANGUAGE_NAMES[language]})`);
+
+  /** What the moves offered say of the count, naming the press where only one of the two takes it. */
+  const moveSaid = (() => {
+    const up = onUp && countGoes.up;
+    const down = onDown && countGoes.down;
+    if (up && down) return up;
+    if (up) return `${t('flow.sheet.up')}: ${up}`;
+    return down ? `${t('flow.sheet.down')}: ${down}` : undefined;
+  })();
+
+  /** The two pickers of a look, side by side from 768 and on two rows below. */
+  const look = (
+    of: string,
+    {
+      colour,
+      onColour,
+      icon,
+      onIcon,
+      none,
+    }: {
+      colour: FlowColour;
+      onColour: (colour: FlowColour) => void;
+      icon: FlowIcon | undefined;
+      onIcon: (icon: FlowIcon | undefined) => void;
+      none: boolean;
+    },
+  ) => (
+    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+      <Group gap="sm">
+        <Text span>{t('flow.sheet.colour')}</Text>
+        <ColourPicker value={colour} name={of} onChange={onColour} keys={keys} />
+      </Group>
+      <Group gap="sm">
+        <Text span>{t('flow.sheet.icon')}</Text>
+        <IconPicker value={icon} name={of} onChange={onIcon} none={none} />
+      </Group>
+    </SimpleGrid>
+  );
 
   /** What of "Cách đi" was changed. */
   const waysTyped = (): StepChange => {
@@ -115,6 +187,10 @@ export function StepSheet({
         : { giveFrom: ways.giveFrom && !ways.aside }),
       ...(ways.rest === was.rest ? {} : { rest: ways.rest }),
       ...(ways.count === was.count ? {} : { count: ways.count! }),
+      // the box stands only under a tick that is on
+      ...(ways.count && !ways.aside && ways.countAct !== was.countAct
+        ? { countAct: blank(ways.countAct!) ? null : filled(ways.countAct!) }
+        : {}),
     };
   };
 
@@ -123,6 +199,18 @@ export function StepSheet({
       ...(name === draft.name ? {} : { word: filled(name) }),
       ...(act === draft.act ? {} : { act: blank(act) ? null : filled(act) }),
       ...(colour === draft.colour ? {} : { colour }),
+      ...(icon === draft.icon ? {} : { icon: icon ?? null }),
+      // the pickers stand under a name in part that is held
+      ...(partedLook === undefined || blank(parted!)
+        ? {}
+        : {
+            ...(partedLook.colour === draft.partedLook!.colour
+              ? {}
+              : { partedColour: partedLook.colour }),
+            ...(partedLook.icon === draft.partedLook!.icon
+              ? {}
+              : { partedIcon: partedLook.icon ?? null }),
+          }),
       ...(orderName === undefined || orderName === draft.orderName!.value
         ? {}
         : { orderWord: blank(orderName) ? null : filled(orderName) }),
@@ -192,15 +280,13 @@ export function StepSheet({
             onChange={({ currentTarget }) => setAct(typed(act, language, currentTarget.value))}
           />
         ))}
-        <Group gap="sm">
-          <Text span>{t('flow.sheet.colour')}</Text>
-          <ColourPicker
-            value={colour}
-            name={adding ? name[i18n.language as Language] : called}
-            onChange={setColour}
-            keys={keys}
-          />
-        </Group>
+        {look(adding ? name[i18n.language as Language] : called, {
+          colour,
+          onColour: setColour,
+          icon,
+          onIcon: setIcon,
+          none: !draft.alwaysIcon,
+        })}
         {orderName !== undefined &&
           languages.map((language) => (
             <TextInput
@@ -258,6 +344,15 @@ export function StepSheet({
               }
             />
           ))}
+        {partedLook !== undefined &&
+          !blank(parted!) &&
+          look(filled(parted!)[i18n.language as Language], {
+            ...partedLook,
+            onColour: (colour) => setPartedLook({ ...partedLook, colour }),
+            icon: partedLook.icon,
+            onIcon: (icon) => setPartedLook({ ...partedLook, icon }),
+            none: true,
+          })}
         {ways !== undefined && (
           <Fold title={t('flow.sheet.ways')}>
             <Stack gap="md">
@@ -269,6 +364,9 @@ export function StepSheet({
                     setWays({ ...ways, aside: currentTarget.checked })
                   }
                 />
+              )}
+              {ways.aside !== draft.ways!.aside && countGoes.aside !== undefined && (
+                <Text {...TYPE.caption}>{countGoes.aside}</Text>
               )}
               {!ways.aside && (
                 <Checkbox
@@ -287,38 +385,64 @@ export function StepSheet({
               {ways.count !== undefined && !ways.aside && (
                 <Checkbox
                   label={t('flow.sheet.count')}
+                  description={ways.countClosed ? t('flow.sheet.countNeeds') : undefined}
+                  disabled={ways.countClosed}
                   checked={ways.count}
                   onChange={({ currentTarget }) =>
                     setWays({ ...ways, count: currentTarget.checked })
                   }
                 />
               )}
+              {/* set in from the tick it belongs to */}
+              {ways.count && !ways.aside && ways.countAct !== undefined && (
+                <Stack gap="md" pl="xl">
+                  {languages.map((language) => (
+                    <TextInput
+                      key={`count-${language}`}
+                      label={labelOf('flow.sheet.countAct', language)}
+                      maxLength={FLOW_LIMITS.name}
+                      placeholder={ways.countHint?.[language]}
+                      value={ways.countAct![language]}
+                      onChange={({ currentTarget }) =>
+                        setWays({
+                          ...ways,
+                          countAct: typed(ways.countAct!, language, currentTarget.value),
+                        })
+                      }
+                    />
+                  ))}
+                </Stack>
+              )}
             </Stack>
           </Fold>
         )}
         {(onUp || onDown) && (
-          <Group gap="sm">
-            {onUp && (
-              <ActionButton
-                meaning="other"
-                icon={<IconArrowUp size={ICON_SIZES.button} />}
-                disabled={busy}
-                onClick={onUp}
-              >
-                {t('flow.sheet.up')}
-              </ActionButton>
-            )}
-            {onDown && (
-              <ActionButton
-                meaning="other"
-                icon={<IconArrowDown size={ICON_SIZES.button} />}
-                disabled={busy}
-                onClick={onDown}
-              >
-                {t('flow.sheet.down')}
-              </ActionButton>
-            )}
-          </Group>
+          <Stack gap="xs">
+            <Group gap="sm">
+              {onUp && (
+                <ActionButton
+                  meaning="other"
+                  icon={<IconArrowUp size={ICON_SIZES.button} />}
+                  disabled={busy}
+                  onClick={onUp}
+                >
+                  {t('flow.sheet.up')}
+                </ActionButton>
+              )}
+              {onDown && (
+                <ActionButton
+                  meaning="other"
+                  icon={<IconArrowDown size={ICON_SIZES.button} />}
+                  disabled={busy}
+                  onClick={onDown}
+                >
+                  {t('flow.sheet.down')}
+                </ActionButton>
+              )}
+            </Group>
+            {/* one line where both would, else the one button it is true of is named */}
+            {moveSaid !== undefined && <Text {...TYPE.caption}>{moveSaid}</Text>}
+          </Stack>
         )}
         {removal &&
           ('refused' in removal ? (

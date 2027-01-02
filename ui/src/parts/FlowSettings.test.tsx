@@ -638,6 +638,86 @@ describe('Settings › Statuses and rules: how a step is gone by', () => {
     expect(api.saveFlowSetup.mock.lastCall![0].line.count).toBe('found');
   });
 
+  it('refuses words for the count’s button that another button of the order says, and a button that says the count’s', async () => {
+    const step = (key: string, name: string) => ({
+      key,
+      word: { vi: name, en: name },
+      act: { vi: `Go ${name}`, en: `Go ${name}` },
+    });
+    const line: Line = {
+      steps: [step('found', 'Found'), { ...step('short', 'Short'), aside: true }, step('ok', 'Ok')],
+      count: 'found',
+    };
+    const { api } = openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+    const said = (name: string) => words.flow.sheet.sameAct.replace('{{name}}', name);
+
+    await open('Found');
+    await ways();
+    await user.type(box(words.flow.sheet.countAct, 'English'), 'go ok');
+    await save();
+    expect(sheet().getByText(said('go ok'))).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await open('Ok');
+    await retype(box(words.flow.sheet.button, 'English'), words.orders.count);
+    await save();
+    expect(sheet().getByText(said(words.orders.count))).toBeTruthy();
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
+  });
+
+  it('saves a new step with the icon picked for it', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    await user.type(box(words.flow.sheet.name, 'English'), 'Packed');
+    await user.click(
+      screen.getByRole('button', {
+        name: words.flow.edit.iconOf.replace('{{name}}', 'Packed'),
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: words.flow.icon.package }));
+    await save();
+
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalled());
+    expect(api.saveFlowSetup.mock.lastCall![0].line.steps.at(-1)).toMatchObject({
+      icon: 'package',
+    });
+  });
+
+  it('says before the press, at the move, the side tick and the removal, that the count’s button will go', async () => {
+    const step = (key: string, name: string) => ({ key, word: { vi: name, en: name } });
+    const line: Line = {
+      steps: [step('found', 'Found'), { ...step('short', 'Short'), aside: true }, step('ok', 'Ok')],
+      count: 'found',
+      countAct: { vi: 'Weigh', en: 'Weigh' },
+    };
+    openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+    const gone = words.flow.sheet.countGoes.replace('{{word}}', 'Weigh');
+
+    await open('Short');
+    // either way takes it: said once
+    expect(sheet().getByText(gone)).toBeTruthy();
+    await ways();
+    await user.click(sheet().getByRole('checkbox', { name: words.flow.sheet.aside }));
+    expect(sheet().getAllByText(gone)).toHaveLength(2);
+    await user.click(sheet().getByRole('button', { name: words.flow.sheet.remove }));
+    expect(await screen.findByText(gone)).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // the last step: its one move is up, which takes the step the count goes to
+    await open('Ok');
+    expect(sheet().getByText(`${words.flow.sheet.up}: ${gone}`)).toBeTruthy();
+  });
+
   it('says, before a step is removed, that orders are then given from any step and what is left goes back', async () => {
     const line: Line = {
       steps: [{ key: 'packed', word: { vi: 'Đã gói', en: 'Packed' } }],

@@ -104,6 +104,23 @@ describe('the page of a company’s line', () => {
     expect(screen.queryByText(words.flow.goods.out)).toBeNull();
   });
 
+  it('says at which step the goods are counted and that the count brings orders to the two after it, and nothing where nothing is counted', () => {
+    const line = words.flow.line.counted.replace('{{word}}', words.orders.count);
+    const view = draw(<FlowView line={SPORTSWEAR} />, 'vi');
+
+    expect(stepOf('order', 'Có hàng, chưa kiểm').getByText(words.orders.count)).toBeTruthy();
+    expect(screen.getAllByText(words.orders.count)).toHaveLength(1);
+    expect(stepOf('order', 'Thiếu hàng').getByText(line)).toBeTruthy();
+    expect(stepOf('order', 'Chờ đóng gói').getByText(line)).toBeTruthy();
+    expect(screen.getAllByText(line)).toHaveLength(2);
+
+    view.unmount();
+    const { count: _count, ...uncounted } = SPORTSWEAR;
+    draw(<FlowView line={uncounted} />, 'vi');
+    expect(screen.queryByText(words.orders.count)).toBeNull();
+    expect(screen.queryByText(line)).toBeNull();
+  });
+
   it('tells a company that set nothing it uses credo’s default, with no key and no press', () => {
     draw(<FlowView line={DEFAULT_LINE} />, 'vi');
 

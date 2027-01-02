@@ -810,9 +810,17 @@ the words the box shows.
   a phone. A preview that says it holds unsaved changes draws every part from the draft, the generated icons too. On a tablet a preview that is not the form's own folds as on a phone or sits beside the form; the first box starts near the title.
 - **A window opened from a line is titled with what tells that line from its neighbours.**
 - **A map of statuses** (the flow page: one card a kind, steps numbered from 1, a badge and the button each step wears) shows the
-  button in the company's colour per step. A side step is drawn a step in from the path. A step's sheet holds how the step is gone by
-  under a closed fold "Cách đi" (ticks: a side step, orders given from this step alone, what is not delivered comes back here, and, only
-  on a step with a side step right after it and another after that, goods counted at this step), and at "Đã giao" a box for the name of an order delivered in part. At the step "the goods left", under the switch that records it, a tick: the driver takes the goods before reporting (`left.first`), gone with the step.
+  button in the company's colour per step. A side step is drawn a step in from the path. Where the goods are counted, the page says
+  so: the count's words in a frame beside that step, and under each of the two steps after it "Đơn có sản phẩm: bấm “…”" (their own
+  buttons stay, for an order with no products). A step's sheet holds its name, its button, its colour and its icon (the design's
+  twelve by name, and "Không có" where the step draws none of credo's by itself), then how the step is gone by under a closed fold
+  "Cách đi" (ticks: a side step, orders given from this step alone, what is not delivered comes back here, and goods counted at this
+  step). The count's tick stands on every step of the shop's own path; where no side step comes right after it with another step
+  after that, it is closed with one sentence of what it needs; ticked, a box "Tên nút kiểm hàng" set in under it holds the company's
+  own words (`countAct`), said by the press, the count's window, the history and "… lại". A press that would take the count (a
+  removal, "Lên", "Xuống", the side step's tick) says so before it is made. At "Đã giao" a box for the name of an order delivered in
+  part, with that name's colour and icon while it holds one. At the step "the goods left", under the switch that records it, a tick:
+  the driver takes the goods before reporting (`left.first`), gone with the step.
 - **A new settings group** is an entry of `SHOWN_GROUPS` in `shared/src/config.ts`, a row of `ui/src/settingsGroups.ts` and a tick on
   the operator's ticks page; a new company's root sees Branding alone (`STARTING_SHOWN`).
 - **A list a company writes** (its reasons, `ReasonSettings` in `ui/src/parts/ReasonSettings.tsx`) is a box a line with its
@@ -1068,7 +1076,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | A customer's last order offered again (`orderAgain`), off (2027-01-02) | the line "Sao chép đơn trước" on a new order; a copy opens at the products where the day is filled; the old note waits for "Dùng lại"; off, no line, a copy opens at step 1 with its note; on a phone's home "Sao chép đơn" beside "Tạo đơn", off, "Tạo đơn hàng" alone | `ui/src/parts/LastOrder.tsx`, `ui/src/parts/useCopyActs.tsx`, `ui/src/parts/CopyFromHome.tsx` |
 | Orders with no products (`orderByMessage`), off (2026-12-30)                                                                                          | the box of what the customer sent, open over the products (no switch: an order with no product and a word or a photo is sent as one with none, 2026-12-31), and that content wherever the products are read; an order that holds one is read with the setting off too | `ui/src/parts/OrderMessage.tsx`                                       |
 | What the customer sent said in place of typed (`speakMessage`), off, and only where `orderByMessage` is on (2026-12-31) | the tick under Orders; on a phone a microphone at the end of the box, which opens the full screen of the driver's reason, line breaks kept and the words added to the box's own; the box still takes typing and a long-press paste; from 768, and off, no microphone | `ui/src/parts/SpokenInput.tsx`, `ui/src/parts/OrderMessageBoxes.tsx` |
-| Goods counted at a step (the line's `count`), none (2027-01-02) | "Kiểm hàng" in place of the moves to the next step and the side step after it, the count's window, the shortage on the order and its row, the answers; the tick in the step's sheet (4.6); none, no new press, word or row | `ui/src/parts/GoodsCount.tsx`, `ui/src/parts/useCountActs.ts` |
+| Goods counted at a step (the line's `count`), none (2027-01-02) | "Kiểm hàng", or the company's own words (`countAct`), in place of the moves to the next step and the side step after it, the count's window, the shortage on the order and its row, the answers; the tick in the step's sheet (4.6); none, no new press, word or row | `ui/src/parts/GoodsCount.tsx`, `ui/src/parts/useCountActs.ts` |
 | A driver who takes the goods first (the line's `left.first`), off (2026-12-31) | the driver's ticks, press and tabs, "Gọi khách" on a card on its way, the cancelled note told, the note's foot (4.10); the tick in the step's sheet (4.6) | `shared/src/line.ts`, `ui/src/driverTabs.ts` |
 | A mark on a changed note (`changedMark`), off (2026-12-30) | the driver's "Vừa đổi" on their list and home, and on the note beside the day or the goods that changed | `ui/src/useChanged.ts` |
 | How long delivery and order photos are kept (`photoYears`), for ever (2027-01-02) | a section "Thời gian lưu ảnh" under Delivery notes, "Giữ mãi" or 1, 2, 3 or 5 years, a shorter time saying what it deletes; an older photo reads "Ảnh quá hạn lưu"; none saved, no photo is hidden | `ui/src/parts/PhotoYearsSettings.tsx`, `ui/src/parts/usePicture.ts` |

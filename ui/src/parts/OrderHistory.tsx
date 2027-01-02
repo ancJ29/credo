@@ -15,7 +15,8 @@ import { Placeholder } from '../components/atoms/Placeholder';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { shownDay } from '../day';
 import { type PageProps, useLoad } from '../page';
-import { isState, useStateWord, useStatusWords } from '../flow';
+import { isState, useLine, useStateWord, useStatusWords } from '../flow';
+import { countWord } from '../lineView';
 import { Named, useStamp } from './PersonHistory';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { staffPathFor } from './personPaths';
@@ -85,6 +86,7 @@ function useLines(page: PageProps) {
   const language = i18n.language as Language;
   const stamp = useStamp(page.today());
   const words = useStatusWords(page);
+  const { line } = useLine(page);
   const stateWord = useStateWord();
   /** The page of a person a line names by their id, for whoever may open staff; none for a line that kept no id. */
   const personTo = (id: string | undefined) =>
@@ -162,7 +164,9 @@ function useLines(page: PageProps) {
         : act.byClose
           ? t('history.order.closed')
           : act.status !== undefined && act.action === 'order.count'
-            ? t('history.order.counted', { word: said('order', act.status) })
+            ? line.countAct
+              ? `${countWord(line, language, t)}: ${said('order', act.status)}`
+              : t('history.order.counted', { word: said('order', act.status) })
             : act.answer !== undefined
               ? t(ANSWERED[act.answer])
               : act.status !== undefined

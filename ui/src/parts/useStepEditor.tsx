@@ -9,6 +9,8 @@ import {
   type OrderState,
   type RequestState,
   sameValue,
+  STAGE_LOOKS,
+  statusIcon,
   statusWord,
 } from '@credo/shared';
 import { useState } from 'react';
@@ -17,6 +19,7 @@ import type { SaveFlowResult } from '../api';
 import { newId } from '../ids';
 import {
   actOfRow,
+  countWord,
   credoButton,
   lineRows,
   movedStep,
@@ -30,11 +33,18 @@ import {
   withStep,
 } from '../lineView';
 import { useSave } from '../useSave';
+import { STATUS_COLOUR } from '../components/atoms/StatusBadge';
 import { stepColourOf } from './FlowPath';
 import { ResetAsk, type StepDraft, StepGone, StepSheet } from './StepSheet';
 
 /** The empty words of a box. */
 const NONE: Words = { vi: '', en: '' };
+
+/** The steps with `key` on the path: what a side step would be, once its tick is taken off in the sheet. */
+const onPath = (steps: ClientFlowReply['line']['steps'], key: string) =>
+  steps.map(({ aside, ...step }) =>
+    step.key === key || !aside ? step : { ...step, aside: true as const },
+  );
 
 /** What is open: a step's sheet, the sheet of a new step, or the question of taking credo's default. */
 type Asked = { row: StepRow; draft: StepDraft } | { add: StepDraft } | { reset: true };
@@ -123,11 +133,22 @@ export function useStepEditor({
     act: actOfRow(doc!.line, row) ?? NONE,
     hint: { vi: hintOf(row, 'vi'), en: hintOf(row, 'en') },
     colour: stepColourOf(config!, row.kind, row.key),
+    icon: statusIcon(config!, row.kind, row.key),
+    alwaysIcon: Object.hasOwn(STAGE_LOOKS, row.key),
     ...(row.kind === 'request' ? { orderName: orderNameOf(row) } : {}),
     ...(row.key === 'waiting' || row.key === 'left' ? { records: !!doc!.line.left } : {}),
     ...(row.key === 'left' ? { first: !!doc!.line.left?.first } : {}),
     ...(row.kind === 'order' && row.key !== 'draft' ? { ways: waysOf(row.key) } : {}),
-    ...(row.key === 'delivered' ? { parted: doc!.line.parted?.word ?? NONE } : {}),
+    ...(row.key === 'delivered'
+      ? {
+          parted: doc!.line.parted?.word ?? NONE,
+          // without a colour of its own, an order in part is drawn in its stage's
+          partedLook: {
+            colour: doc!.line.parted?.colour ?? STATUS_COLOUR.confirmed,
+            icon: doc!.line.parted?.icon,
+          },
+        }
+      : {}),
   });
 
   /** How a step of the order's own is gone by; "confirmed" is never a side step. */
@@ -138,8 +159,21 @@ export function useStepEditor({
       ...(step ? { aside: !!step.aside } : {}),
       giveFrom: line.giveFrom === key,
       rest: line.rest === key,
-      // only where the steps make a count, or one is ticked
-      ...(countSteps(line.steps, key) || line.count === key ? { count: line.count === key } : {}),
+      // every step of the shop's own, closed where the steps make no count at it, read as on the path
+      ...(step
+        ? {
+            count: line.count === key,
+            // the words are the line's: they stay with the company where the tick moves
+            countAct: line.countAct ?? NONE,
+            countHint: {
+              vi: i18n.getFixedT('vi')('orders.count'),
+              en: i18n.getFixedT('en')('orders.count'),
+            },
+            ...(line.count === key || countSteps(onPath(line.steps, key), key)
+              ? {}
+              : { countClosed: true }),
+          }
+        : {}),
     };
   };
 
@@ -151,7 +185,10 @@ export function useStepEditor({
    * same record draws. Only what is typed now is judged, so a line stored so still opens and saves. `row` none:
    * a new step.
    */
-  const saidTwice = (row: StepRow | undefined, { word, act, orderWord, parted }: StepChange) => {
+  const saidTwice = (
+    row: StepRow | undefined,
+    { word, act, orderWord, parted, count, countAct }: StepChange,
+  ) => {
     const { line } = doc!;
     const plain = (word: string) => word.trim().toLocaleLowerCase();
     // judged in the languages whose word changes: a box left alone says what was stored
@@ -197,15 +234,30 @@ export function useStepEditor({
       twin ?? names.find(({ typed, was }) => read.some((word) => same(typed, word, was)));
     if (name)
       return t('flow.sheet.sameName', { name: name.typed[i18n.language as Language].trim() });
-    if (!act) return undefined;
     // the order draws its own buttons, the give's and the cancel's; a note its other two
     const onOrder = (one: StepRow) =>
       one.kind === 'order' || one.key === 'waiting' || one.key === 'cancelled';
-    const beside = others([...rows.order, ...rows.request]).filter(
-      (one) => onOrder(one) === (row === undefined || onOrder(row)),
-    );
-    return beside.some((one) => same(act, buttonOf(one), row && buttonOf(row)))
-      ? t('flow.sheet.sameAct', { name: act[i18n.language as Language].trim() })
+    const said = (button: Words) =>
+      t('flow.sheet.sameAct', { name: button[i18n.language as Language].trim() });
+    const counting: Words = line.countAct ?? {
+      vi: i18n.getFixedT('vi')('orders.count'),
+      en: i18n.getFixedT('en')('orders.count'),
+    };
+    // the count's button stands among the order's, so its words are judged against every one of them
+    if (
+      countAct &&
+      [...rows.order, ...rows.request]
+        .filter(onOrder)
+        .some((one) => same(countAct, buttonOf(one), counting))
+    )
+      return said(countAct);
+    if (!act) return undefined;
+    const mine = row === undefined || onOrder(row);
+    const beside = others([...rows.order, ...rows.request]).filter((one) => onOrder(one) === mine);
+    const counted =
+      mine && line.count !== undefined && count !== false ? [countAct ?? counting] : [];
+    return [...counted, ...beside.map(buttonOf)].some((one) => same(act, one, row && buttonOf(row)))
+      ? said(act)
       : undefined;
   };
 
@@ -243,12 +295,21 @@ export function useStepEditor({
       : t(write.outcome.kind === 'conflict' ? 'setup.conflict' : 'setup.saveFailed'));
   const sheetProps = { languages, keys, busy: write.busy, problem, onClose: close };
 
+  /** Said where `next`, the line as a press would leave it, counts no more though the line does. */
+  const countGone = (next: ClientFlowReply['line']) => {
+    const { line } = doc!;
+    return line.count !== undefined && next.count === undefined
+      ? t('flow.sheet.countGoes', { word: countWord(line, i18n.language as Language, t) })
+      : undefined;
+  };
+
   /** "Xóa bước" of an own step: where its orders will show, and whose list goes with it. */
   const removalOf = (key: string) => {
     const { line } = doc!;
     if (stockKept && line.stock?.hold === key)
       return { refused: t(stockBelow ? 'flow.sheet.holdsHere' : 'flow.sheet.holds') };
     const who = listed(`order/${key}`);
+    const gone = countGone(withoutStep(line, key));
     return {
       lines: [
         t('flow.sheet.removed', { name: wordOf('order', 'confirmed')[i18n.language as Language] }),
@@ -256,6 +317,7 @@ export function useStepEditor({
         ...(line.giveFrom === key ? [t('flow.sheet.giveFromGoes')] : []),
         ...(line.rest === key ? [t('flow.sheet.restGoes')] : []),
         ...(who === undefined ? [] : [t('flow.sheet.listGoes', { who })]),
+        ...(gone === undefined ? [] : [gone]),
       ],
       onRemove: () => void store(withoutStep(line, key)),
     };
@@ -302,6 +364,16 @@ export function useStepEditor({
         onUp={at > 0 ? move(-1) : undefined}
         onDown={at >= 0 && at < line.steps.length - 1 ? move(1) : undefined}
         removal={at >= 0 ? removalOf(row.key) : undefined}
+        countGoes={
+          at >= 0
+            ? {
+                up: at > 0 ? countGone(movedStep(line, row.key, -1)) : undefined,
+                down:
+                  at < line.steps.length - 1 ? countGone(movedStep(line, row.key, 1)) : undefined,
+                aside: countGone(withStep(line, row, { aside: !line.steps[at].aside }, wordOf)),
+              }
+            : undefined
+        }
         unnamedLines={unnamedLines(row)}
         offLines={[
           t(orderLeaves ? 'flow.sheet.leftOff' : 'flow.sheet.leftOffNote', { name: leaving }),
@@ -325,7 +397,7 @@ export function useStepEditor({
       {...sheetProps}
       adding
       draft={draft}
-      onSave={({ word, act, colour = draft.colour }) => {
+      onSave={({ word, act, colour = draft.colour, icon }) => {
         const said = saidTwice(undefined, { word, act });
         if (said) return setTwice(said);
         const taken = new Set([
@@ -334,7 +406,15 @@ export function useStepEditor({
         ]);
         const key = newStepKey(taken, () => newId().slice(-8).toLowerCase());
         // "Lưu" waits for a name, so there is always one
-        void store(withNewStep(doc!.line, { key, word: word!, ...(act ? { act } : {}), colour }));
+        void store(
+          withNewStep(doc!.line, {
+            key,
+            word: word!,
+            ...(act ? { act } : {}),
+            colour,
+            ...(icon ? { icon } : {}),
+          }),
+        );
       }}
     />
   );
