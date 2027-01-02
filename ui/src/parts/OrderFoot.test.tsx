@@ -211,6 +211,8 @@ describe.each(LINES)('an order’s presses under the line of %s', (_name, line) 
           .filter((one) => !(at.order === draft && one === words.orders.correct))
           // the history is a tab from 768 and the last act of a phone's "⋯"
           .filter((one) => one !== words.history.title)
+          // and "Tạo đơn", which no row from 768 needs: the side menu is in view
+          .filter((one) => one !== words.orders.newShort)
           .sort();
         const label = `${at.order.state} ${at.status ?? ''} ${JSON.stringify(at.record ?? {})}`;
         expect(phone, label).toEqual(wide);
@@ -324,7 +326,7 @@ describe('an order’s foot', () => {
       ['Chờ hàng', words.orders.receivedBack],
       false,
     ],
-    ['delivered', { order: fulfilled }, [], [], false],
+    ['delivered', { order: fulfilled }, [words.orders.copy], [words.orders.copy], false],
     ['cancelled', { order: cancelled }, [], [], false],
   ])(
     'holds the sportswear line’s two presses, %s, for the owner and for the office',

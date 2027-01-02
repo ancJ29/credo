@@ -58,6 +58,7 @@ const ALL_ON = {
   repackOnCorrect: true,
   usualPlaces: true,
   deliverTomorrow: true,
+  orderAgain: true,
   walkInNoName: true,
   orderByMessage: true,
   speakMessage: true,

@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -21,6 +22,9 @@ const titled = (order: { number: string }) =>
 const press = (name: string) => screen.findByRole('button', { name });
 
 beforeEach(hideByWidthNow);
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('the order page’s urgent press', () => {
   it('marks an open order urgent from the status row and takes the mark off again, each press naming the version it read', async () => {

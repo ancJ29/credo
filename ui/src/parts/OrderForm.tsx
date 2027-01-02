@@ -1,5 +1,4 @@
 import {
-  ADDRESS_MAX,
   can,
   isUnnamed,
   phoneShown,
@@ -7,7 +6,6 @@ import {
   type CustomField,
   type Language,
   phoneIsValid,
-  NAME_MAX,
   NOTE_MAX,
   type Product,
   type SaveOrderRequest,
@@ -35,7 +33,7 @@ import {
 import { messageHold, OrderMessageBoxes } from './OrderMessageBoxes';
 import { useOrderMessage } from './useOrderMessage';
 import { OrderStages, type Stage, StepsHead, useStages } from './OrderStages';
-import { Box, Group, Input, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Group, Input, Stack, Text, Textarea } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { IconListDetails, IconPackage, IconPlus } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -65,15 +63,14 @@ import { ICON_SIZES, PHONE_EITHER_WAY_QUERY, TYPE, WIDE_QUERY } from '../design-
 import { textIn } from '../listSheet';
 import { AddRecordDialog } from './AddRecordDialog';
 import { OrderFormMore } from './OrderFormMore';
-import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
-import { PinPlace } from './PinPlace';
+import { linkAlone, mapUrlTyped } from './MapBox';
 import { pinAlone, pinOn } from '../pin';
-import { oneLineBox } from '../oneLineBox';
-import { PhoneInput } from '../components/atoms/PhoneInput';
 import { useRecentCustomers } from './recentCustomers';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
 import { useCopiedNote } from './useCopiedNote';
+import { useOrderAgain } from './LastOrder';
+import { WalkInBoxes } from './WalkInBoxes';
 import { type TypedHandle, useFormStart, useKeepEdit, useKeepTyped } from './useTypedOrder';
 import { StartSays } from './UnsavedOrders';
 
@@ -169,11 +166,8 @@ function FormFields({
   const mayUnnamed = page.walkInNoName === true || (doc !== null && isUnnamed(doc.record.customer));
   /** The walk-in's boxes were left: what they lack is said from then on. */
   const [buyerLeft, setBuyerLeft] = useState(false);
-  const {
-    note,
-    setNote,
-    copy: keptCopy,
-  } = useCopiedNote(start, { walkInOn, customerId, buyer }, mayUnnamed);
+  const copied = useCopiedNote(start, { walkInOn, customerId, buyer }, mayUnnamed, page.orderAgain);
+  const { note, setNote, from, copy: keptCopy } = copied;
   const byMessage = useOrderMessage(page, doc, start);
   /** A new order's note box on a phone, a line until it is asked for; it stays once open, emptied or not. */
   const [noteOpen, setNoteOpen] = useState(note !== '');
@@ -265,7 +259,7 @@ function FormFields({
   };
   const differs = useKeepTyped(kept, boxes, addRowTyped, notInBoxes);
   const held = heldBy(boxes, madeDay);
-  const dirty = !held.all(doc) || start.from !== undefined || own.invalid;
+  const dirty = !held.all(doc) || from !== undefined || own.invalid;
   // What the page is told also counts the add row (a product chosen, a quantity typed, not added yet):
   // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
   // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
@@ -352,7 +346,7 @@ function FormFields({
     saveOf(boxes, inHand ? add.into(lines) : lines, {
       doc,
       madeDay,
-      copyFrom: start.from?.id,
+      copyFrom: from?.id,
       urgent: !existing && urgent,
       repriced,
       pins: pinOn(page) !== undefined,
@@ -424,60 +418,17 @@ function FormFields({
         </Stack>
       )}
       {walkInOn && (
-        <Stack gap="md">
-          <Box
-            display="contents"
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setBuyerLeft(true);
-            }}
-          >
-            <TextInput
-              ref={nameBox}
-              label={t('orders.walkInName')}
-              required={!mayUnnamed}
-              maxLength={NAME_MAX}
-              value={buyer.name}
-              onChange={(event) => setBuyer({ ...buyer, name: event.currentTarget.value })}
-            />
-            <PhoneInput
-              label={t('lists.columns.phone')}
-              required={mayUnnamed && buyer.name.trim() === ''}
-              value={buyer.phone}
-              onChange={(phoneText) => setBuyer({ ...buyer, phone: phoneText })}
-              {...(mayUnnamed && buyerLeft && buyer.name.trim() === '' && buyer.phone === ''
-                ? { error: t('orders.walkInNeeds') }
-                : {})}
-            />
-          </Box>
-          <Textarea
-            label={t('lists.columns.address')}
-            maxLength={ADDRESS_MAX}
-            error={
-              pinOn(page) && pinAlone(buyer.address, buyer.pin) ? t('pin.needsAddress') : undefined
-            }
-            {...oneLineBox(buyer.address, (address) => setBuyer({ ...buyer, address }))}
-          />
-          <PinPlace
-            on={pinOn(page)}
-            address={buyer.address}
-            pin={buyer.pin}
-            onPin={(pin) => setBuyer({ ...buyer, pin })}
-            onAddress={(address) => setBuyer((was) => ({ ...was, address }))}
-            saved={buyerOf(doc?.record.customer).pin}
-          />
-          <MapBox
-            value={buyer.mapUrl}
-            onChange={(mapUrl) => setBuyer({ ...buyer, mapUrl })}
-            tried
-            alone={urlAlone}
-            pins={{
-              on: pinOn(page),
-              address: buyer.address,
-              pin: buyer.pin,
-              onPin: (pin) => setBuyer((was) => ({ ...was, pin })),
-            }}
-          />
-        </Stack>
+        <WalkInBoxes
+          page={page}
+          doc={doc}
+          buyer={buyer}
+          setBuyer={setBuyer}
+          nameBox={nameBox}
+          mayUnnamed={mayUnnamed}
+          left={buyerLeft}
+          onLeft={() => setBuyerLeft(true)}
+          urlAlone={urlAlone}
+        />
       )}
     </Stack>
   );
@@ -528,8 +479,39 @@ function FormFields({
       }
     />
   );
-  /** The products' part: where the company takes it what the customer sent, and the boxes. */
-  const goodsPart = <OrderMessageBoxes state={byMessage}>{linesPart}</OrderMessageBoxes>;
+  // A new order on a phone is filled in two steps (`?step=N`); a draft's form and any width from 768 are one page.
+  const staged = phone && !existing;
+  const again = useOrderAgain({
+    page,
+    offered:
+      !existing &&
+      !walkInOn &&
+      customerId !== '' &&
+      lines.length === 0 &&
+      productId === '' &&
+      productText === '' &&
+      byMessage.message.trim() === '' &&
+      byMessage.photos.length === 0 &&
+      byMessage.making === 0,
+    customerId,
+    products,
+    productFields,
+    judged,
+    lines,
+    setLines,
+    copied,
+    staged,
+    startedAsCopy: start.from !== undefined,
+  });
+  /** The order the form started as a copy of, as it is now. */
+  const started = { ...start, from: start.from && from };
+  /** The products' part: where the company takes it what the customer sent, the last order's line, and the boxes. */
+  const goodsPart = (
+    <OrderMessageBoxes state={byMessage}>
+      {again.line}
+      {linesPart}
+    </OrderMessageBoxes>
+  );
   const dayBoxes = (
     <OrderFormDays
       madeDay={madeDay}
@@ -544,8 +526,6 @@ function FormFields({
       mayHaveNoDay={page.deliverTomorrow}
     />
   );
-  // A new order on a phone is filled in two steps (`?step=N`); a draft's form and any width from 768 are one page.
-  const staged = phone && !existing;
   const noteBox = (
     <Textarea
       ref={noteInput}
@@ -596,7 +576,17 @@ function FormFields({
       >
         {goodsPart}
       </SectionCard>
-      <OrderFormMore phone={phone} own={own} note={note} noteBox={noteBox} />
+      <OrderFormMore
+        phone={phone}
+        own={own}
+        note={note}
+        noteBox={
+          <>
+            {noteBox}
+            {again.note}
+          </>
+        }
+      />
     </>
   );
   /** A new order's two steps on a phone. Each `ready` says its boxes are valid by the form's rules: "Tiếp" waits for
@@ -635,6 +625,7 @@ function FormFields({
               {t('orders.addNote')}
             </ActionButton>
           )}
+          {again.note}
           <RecordOwn own={own} />
         </>
       ),
@@ -712,7 +703,7 @@ function FormFields({
   );
   const main = (
     <Stack gap="lg" data-open-form>
-      {!staged && <StartSays {...start} />}
+      {!staged && <StartSays {...started} />}
       {!staged && addedBefore}
       {existing && (
         <OrderMoved
@@ -749,7 +740,7 @@ function FormFields({
             </>
           }
           first={notices?.first}
-          start={start}
+          start={started}
           save={{
             message: leftOutSaid,
             ...(confirmPress ? { main: confirmPress, quiet: keepPress } : { main: keepPress }),

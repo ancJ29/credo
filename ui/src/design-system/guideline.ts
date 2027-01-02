@@ -2504,7 +2504,7 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'The acts: each its words, its icon, what it does and whether it is a danger.',
+          line: 'The acts: each its words, its icon, what it does and whether it is a danger; on a phone’s sheet the second tap of a double tap takes nothing.',
         },
         {
           prop: 'describedBy',

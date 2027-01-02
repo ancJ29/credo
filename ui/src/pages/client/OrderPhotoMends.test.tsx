@@ -9,6 +9,7 @@ import { byRoot } from '../../../tests/open';
 import { menuAct } from '../../../tests/orderMenu';
 import { drawApp } from '../../../tests/render';
 import { SLOW } from '../../../tests/wait';
+import { unhurried } from '../../../tests/taps';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { App } from '../../App';
 import { type Api, ApiError } from '../../api';
@@ -157,6 +158,9 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'clipboard');
   onlineManager.setOnline(true);
 });
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('a square says what is true of its photo', () => {
   it.each([

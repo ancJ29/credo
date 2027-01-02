@@ -10,6 +10,7 @@ import { readable } from '../../../tests/address';
 import { openApp, type Spied } from '../../../tests/open';
 import { draw } from '../../../tests/render';
 import { stockRows } from '../../../tests/stockChanges';
+import { unhurried } from '../../../tests/taps';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -93,6 +94,9 @@ const nameBox = () =>
   screen.getByRole<HTMLInputElement>('textbox', { name: starting(words.lists.columns.name) });
 
 beforeEach(hideByWidthNow);
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('the products’ list, drawn as the customers’ list is', () => {
   it('from 1200 is a framed table in code order: the name a link with its code under it, the unit, the price at the right, the stock and the acts', async () => {

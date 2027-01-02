@@ -28,7 +28,7 @@ export type PhonePresses = {
 
 /**
  * An order's presses on a phone, in the order the row from 768 has them (`orderedPresses`): the press to the driver's
- * page (`toDriver`) and "Đã nhận lại hàng" (`goods`) come before the row's. The first two go to the foot, the first of
+ * page (`toDriver`) and "Đã nhận lại hàng" (`goods`) come before the row's, a delivered order's copy (`again`) after. The first two go to the foot, the first of
  * them at the right, and the rest to "⋯" with "Khách trả hàng" (`returnAct`); the office's report of a delivery in the
  * driver's place is always in "⋯" (`menuOnPhone`). The moves' own save is held here, and
  * every refusal of a press is said over the foot's presses.
@@ -39,6 +39,7 @@ export function PhoneOrderPresses({
   goods,
   goodsMain,
   returnAct,
+  again,
   back,
   says: urgentSays,
   onDone,
@@ -50,6 +51,8 @@ export function PhoneOrderPresses({
   /** "Đã nhận lại hàng" is the filled press: the page draws no other main act. */
   goodsMain: boolean;
   returnAct: MenuAct | undefined;
+  /** A delivered order's "Sao chép đơn", after every other press. */
+  again: Press | undefined;
   back: { busy: boolean; says: ReactNode };
   says: ReactNode;
   onDone: (saved: SavedOrder) => void;
@@ -79,6 +82,7 @@ export function PhoneOrderPresses({
     ...(toDriver ? [toDriver] : []),
     ...(received ? [received] : []),
     ...orderedPresses(moves.moves, moves.next, acts, moves.press),
+    ...(again ? [again] : []),
   ];
   const atFoot = all.filter((press) => press.menuOnPhone !== true).slice(0, 2);
   const [main, second] = atFoot;

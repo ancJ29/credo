@@ -4,6 +4,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../tests/open';
+import { unhurried } from '../../tests/taps';
 import { atWidth, hideByWidthNow } from '../../tests/width';
 import { type Api, ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
@@ -29,6 +30,9 @@ beforeEach(() => {
   hideByWidthNow();
   atWidth('wide');
 });
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('the press that sends a customer their link', () => {
   it.each(['phone', 'wide'] as const)(

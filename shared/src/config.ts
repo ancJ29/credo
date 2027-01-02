@@ -54,6 +54,8 @@ export type TenantConfig = {
   orderMemos?: boolean;
   /** Whether a new order's form, and a copy's, opens with the planned delivery day set to the day after it is opened (`true`); absent or `false`, the box opens empty. Read through `deliversTomorrow`. */
   deliverTomorrow?: boolean;
+  /** Whether a new order offers to copy its customer's last one, a copy then opening at the products where the day is filled and holding the old note back until asked (`true`); absent or `false`, nothing is offered and a copy takes the note. Read through `offersOrderAgain`. */
+  orderAgain?: boolean;
   /** Whether a walk-in buyer may be saved with a phone and no name (`true`); absent or `false`, the name is asked. Read through `walksInUnnamed`. */
   walkInNoName?: boolean;
   /** Whether a driver is shown which of their notes changed since they last opened it (`true`); absent or `false`, no mark. Read through `marksChanged`. */
@@ -143,6 +145,10 @@ export const keepsMemos = (config: Pick<TenantConfig, 'orderMemos'>) => config.o
 /** Whether a new order opens with delivery set to tomorrow: on only where the company ticked it. The one reader of `deliverTomorrow`. */
 export const deliversTomorrow = (config: Pick<TenantConfig, 'deliverTomorrow'>) =>
   config.deliverTomorrow === true;
+
+/** Whether a new order offers the customer's last one: on only where the company ticked it. The one reader of `orderAgain`. */
+export const offersOrderAgain = (config: Pick<TenantConfig, 'orderAgain'>) =>
+  config.orderAgain === true;
 
 /** Whether a walk-in buyer needs no name, a phone being enough: on only where the company ticked it. The one reader of `walkInNoName`. */
 export const walksInUnnamed = (config: Pick<TenantConfig, 'walkInNoName'>) =>
@@ -305,6 +311,7 @@ const configShape = {
   usualPlaces: z.boolean().optional(),
   orderMemos: z.boolean().optional(),
   deliverTomorrow: z.boolean().optional(),
+  orderAgain: z.boolean().optional(),
   walkInNoName: z.boolean().optional(),
   orderByMessage: z.boolean().optional(),
   speakMessage: z.boolean().optional(),
@@ -423,6 +430,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   usualPlaces: 'orders',
   orderMemos: 'orders',
   deliverTomorrow: 'orders',
+  orderAgain: 'orders',
   walkInNoName: 'orders',
   orderByMessage: 'orders',
   speakMessage: 'orders',

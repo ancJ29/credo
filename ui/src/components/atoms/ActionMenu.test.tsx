@@ -1,8 +1,9 @@
 import { IconTrash } from '@tabler/icons-react';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { TOKENS, TONES } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
@@ -14,6 +15,9 @@ const open = async (acts: Parameters<typeof ActionMenu>[0]['acts']) => {
   draw(<ActionMenu label="More" acts={acts} />);
   await userEvent.click(screen.getByRole('button', { name: 'More' }));
 };
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('ActionMenu', () => {
   it('is closed until its button is pressed, then draws each act as a menu item with its icon, in the order given', async () => {

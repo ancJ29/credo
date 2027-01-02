@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { confirmThenSend } from '../../tests/give';
 import { openApp, person, saves } from '../../tests/open';
 import { menuAct } from '../../tests/orderMenu';
+import { unhurried } from '../../tests/taps';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
@@ -43,6 +44,9 @@ const reading = (lines: OrderAct[]) => (spied: ReturnType<typeof openApp>['api']
 const inMenu = async () => (await menuAct(user, vi.history.title))!;
 /** The history's tab under the order's head from 768: its press, named by the title. */
 const fold = () => screen.findByRole('tab', { name: vi.history.title });
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('the history of an order, on a phone', () => {
   beforeEach(() => atWidth('phone'));

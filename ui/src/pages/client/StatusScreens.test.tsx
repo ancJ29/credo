@@ -427,7 +427,13 @@ describe('the story of an order and its delivery, on a phone', () => {
     });
     await goTo('the order');
     await waitFor(() => expect(chips()).toEqual(['Hoàn tất']));
-    expect(screen.queryByRole('group', { name: vi.orders.statusMoves })).toBeNull();
+    // delivered: no move is left, and the foot holds the copy alone
+    const foot = screen.getByRole('group', { name: vi.orders.statusMoves });
+    expect(
+      within(foot)
+        .getAllByRole('button')
+        .map((one) => one.textContent),
+    ).toEqual([vi.orders.copy]);
     await pressMenuAct(user, vi.history.title);
     const titles = await screen.findAllByRole('heading', {
       name: /Chuyển sang|tự động|Đã giao/,
