@@ -107,6 +107,25 @@ describe('An act on a note by a person who is not sent it: one right alone, no r
     expect((await d.w.requestDoc(id)).v).toBe(v);
   });
 
+  it('cancels it where the company’s rules refuse: the 409 keeps its reason', async () => {
+    const { d, other, id, v } = await lone('deliveries.canDelete');
+    const real = vi.mocked(readFlowAndPresses).getMockImplementation()!;
+    // a rule that takes the order where no button leads
+    vi.mocked(readFlowAndPresses).mockImplementationOnce(async (storage) => {
+      const rules = await real(storage);
+      const when = { kind: 'request', status: 'cancelled' };
+      const then = { link: 'order', status: 'fulfilled' };
+      return { ...rules, flow: { ...rules.flow, rules: [{ key: 'r', when, then }] } };
+    });
+
+    const reply = await other.call.send('POST', deliveryRoutes.cancel(id), { version: v });
+
+    expect(reply.statusCode).toBe(409);
+    expect(reply.json()).toMatchObject({ details: 'flow:no-button' });
+    expect(reply.body).not.toContain(id);
+    expect((await d.w.requestDoc(id)).v).toBe(v);
+  });
+
   it.each<[string, PermissionId, (id: string) => string, (to: string) => object]>([
     ['cancels it', 'deliveries.canDelete', deliveryRoutes.cancel, () => ({})],
     ['changes its day', 'orders.canEdit', deliveryRoutes.day, () => ({ day: NEXT })],
