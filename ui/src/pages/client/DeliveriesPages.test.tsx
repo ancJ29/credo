@@ -21,7 +21,7 @@ import {
 } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   daysRead,
   holdRequests,
@@ -37,7 +37,6 @@ import { openApp, type Spied, saves } from '../../../tests/open';
 import { refusedWith } from '../../../tests/refused';
 import { boxDay, boxDays, pickDays, typeDay } from '../../../tests/typeDay';
 import { openRecordPage } from '../../../tests/record';
-import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError, type DeliveryResult } from '../../api';
 import { dayOf, minuteOf, shownDay } from '../../day';
@@ -88,9 +87,6 @@ const heading = (name: string | RegExp, level = 2) => screen.findByRole('heading
 /** The way back the page draws, apart from the menu's own link of the same name. */
 const wayBack = () =>
   within(screen.getByRole('main')).queryByRole('link', { name: words.reconcile.back });
-
-// a press after one of the "⋯" sheet's is no second tap of it
-beforeEach(unhurried);
 
 describe('the delivery requests', () => {
   it('Delivery requests shows a day’s, today unless another is picked, one group per driver, each with its number, customer, address, order number, total and state; the office opens one to read it', async () => {
