@@ -2406,6 +2406,7 @@ export const vi: Dictionary = {
       count: 'Kiểm số lượng từng sản phẩm ở bước này',
       countNeeds: 'Cần một bước phụ ngay sau bước này và một bước nữa sau đó.',
       countAct: 'Tên nút kiểm hàng',
+      countGoes: 'Nút “{{word}}” sẽ không còn.',
       parted: 'Tên khi mới giao một phần',
       records: 'Ghi nhận lúc hàng rời cửa hàng',
       first: 'Lấy hàng rồi mới báo giao',

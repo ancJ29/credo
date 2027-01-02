@@ -75,6 +75,7 @@ export function StepSheet({
   onUp,
   onDown,
   removal,
+  countGoes = {},
   offLines = [],
   unnamedLines = [],
   onSave,
@@ -93,6 +94,9 @@ export function StepSheet({
   onUp?: () => void;
   onDown?: () => void;
   removal?: Removal;
+  /** What is said where the step's place or its side tick would take the count away: under "Lên", "Xuống" and
+   * "Bước phụ". */
+  countGoes?: { up?: string | undefined; down?: string | undefined; aside?: string | undefined };
   /** What is said as the goods' leaving is switched off. */
   offLines?: string[];
   /** What is said as the order's own name, there as the sheet opened, is emptied. */
@@ -126,6 +130,15 @@ export function StepSheet({
       | 'flow.sheet.parted',
     language: Language,
   ) => (single ? t(label) : `${t(label)} (${LANGUAGE_NAMES[language]})`);
+
+  /** What the moves offered say of the count, naming the press where only one of the two takes it. */
+  const moveSaid = (() => {
+    const up = onUp && countGoes.up;
+    const down = onDown && countGoes.down;
+    if (up && down) return up;
+    if (up) return `${t('flow.sheet.up')}: ${up}`;
+    return down ? `${t('flow.sheet.down')}: ${down}` : undefined;
+  })();
 
   /** The two pickers of a look, side by side from 768 and on two rows below. */
   const look = (
@@ -346,6 +359,9 @@ export function StepSheet({
                   }
                 />
               )}
+              {ways.aside !== draft.ways!.aside && countGoes.aside !== undefined && (
+                <Text {...TYPE.caption}>{countGoes.aside}</Text>
+              )}
               {!ways.aside && (
                 <Checkbox
                   label={t('flow.sheet.giveFrom')}
@@ -395,28 +411,32 @@ export function StepSheet({
           </Fold>
         )}
         {(onUp || onDown) && (
-          <Group gap="sm">
-            {onUp && (
-              <ActionButton
-                meaning="other"
-                icon={<IconArrowUp size={ICON_SIZES.button} />}
-                disabled={busy}
-                onClick={onUp}
-              >
-                {t('flow.sheet.up')}
-              </ActionButton>
-            )}
-            {onDown && (
-              <ActionButton
-                meaning="other"
-                icon={<IconArrowDown size={ICON_SIZES.button} />}
-                disabled={busy}
-                onClick={onDown}
-              >
-                {t('flow.sheet.down')}
-              </ActionButton>
-            )}
-          </Group>
+          <Stack gap="xs">
+            <Group gap="sm">
+              {onUp && (
+                <ActionButton
+                  meaning="other"
+                  icon={<IconArrowUp size={ICON_SIZES.button} />}
+                  disabled={busy}
+                  onClick={onUp}
+                >
+                  {t('flow.sheet.up')}
+                </ActionButton>
+              )}
+              {onDown && (
+                <ActionButton
+                  meaning="other"
+                  icon={<IconArrowDown size={ICON_SIZES.button} />}
+                  disabled={busy}
+                  onClick={onDown}
+                >
+                  {t('flow.sheet.down')}
+                </ActionButton>
+              )}
+            </Group>
+            {/* one line where both would, else the one button it is true of is named */}
+            {moveSaid !== undefined && <Text {...TYPE.caption}>{moveSaid}</Text>}
+          </Stack>
         )}
         {removal &&
           ('refused' in removal ? (

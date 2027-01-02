@@ -2424,6 +2424,7 @@ export const en = {
       count: 'Goods are counted at this step',
       countNeeds: 'Needs a side step right after this step and another step after that.',
       countAct: 'Count button name',
+      countGoes: 'The “{{word}}” button will go.',
       parted: 'Name while delivered in part',
       records: 'Record when the goods leave the shop',
       first: 'The goods are taken before a delivery is reported',

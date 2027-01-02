@@ -19,6 +19,7 @@ import type { SaveFlowResult } from '../api';
 import { newId } from '../ids';
 import {
   actOfRow,
+  countWord,
   credoButton,
   lineRows,
   movedStep,
@@ -296,12 +297,21 @@ export function useStepEditor({
       : t(write.outcome.kind === 'conflict' ? 'setup.conflict' : 'setup.saveFailed'));
   const sheetProps = { languages, keys, busy: write.busy, problem, onClose: close };
 
+  /** Said where `next`, the line as a press would leave it, counts no more though the line does. */
+  const countGone = (next: ClientFlowReply['line']) => {
+    const { line } = doc!;
+    return line.count !== undefined && next.count === undefined
+      ? t('flow.sheet.countGoes', { word: countWord(line, i18n.language as Language, t) })
+      : undefined;
+  };
+
   /** "Xóa bước" of an own step: where its orders will show, and whose list goes with it. */
   const removalOf = (key: string) => {
     const { line } = doc!;
     if (stockKept && line.stock?.hold === key)
       return { refused: t(stockBelow ? 'flow.sheet.holdsHere' : 'flow.sheet.holds') };
     const who = listed(`order/${key}`);
+    const gone = countGone(withoutStep(line, key));
     return {
       lines: [
         t('flow.sheet.removed', { name: wordOf('order', 'confirmed')[i18n.language as Language] }),
@@ -309,6 +319,7 @@ export function useStepEditor({
         ...(line.giveFrom === key ? [t('flow.sheet.giveFromGoes')] : []),
         ...(line.rest === key ? [t('flow.sheet.restGoes')] : []),
         ...(who === undefined ? [] : [t('flow.sheet.listGoes', { who })]),
+        ...(gone === undefined ? [] : [gone]),
       ],
       onRemove: () => void store(withoutStep(line, key)),
     };
@@ -355,6 +366,20 @@ export function useStepEditor({
         onUp={at > 0 ? move(-1) : undefined}
         onDown={at >= 0 && at < line.steps.length - 1 ? move(1) : undefined}
         removal={at >= 0 ? removalOf(row.key) : undefined}
+        countGoes={
+          at >= 0
+            ? {
+                up: at > 0 ? countGone(movedStep(line, row.key, -1)) : undefined,
+                down:
+                  at < line.steps.length - 1
+                    ? countGone(movedStep(line, row.key, 1))
+                    : undefined,
+                aside: countGone(
+                  withStep(line, row, { aside: !line.steps[at].aside }, wordOf),
+                ),
+              }
+            : undefined
+        }
         unnamedLines={unnamedLines(row)}
         offLines={[
           t(orderLeaves ? 'flow.sheet.leftOff' : 'flow.sheet.leftOffNote', { name: leaving }),
