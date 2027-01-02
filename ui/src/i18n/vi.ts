@@ -2037,7 +2037,11 @@ export const vi: Dictionary = {
     messageLinesOne: '{{count}} dòng',
     paste: 'Dán',
     pasteNothing: 'Không có gì để dán.',
-    pasteDenied: 'Bấm Dán lần nữa, rồi bấm chữ Dán nhỏ hiện ra. Hoặc giữ vào ô trên để dán.',
+    pasteTwice: 'Bấm 2 lần: bấm Dán, rồi bấm chữ “Dán” (Paste) nhỏ vừa hiện ra.',
+    pasteDenied: 'Bấm Dán lần nữa, rồi bấm chữ “Dán” (Paste) nhỏ vừa hiện ra.',
+    pasteDeniedOrHold:
+      'Bấm Dán lần nữa, rồi bấm chữ “Dán” (Paste) nhỏ vừa hiện ra. Hoặc giữ vào ô trên để dán.',
+    pasteDeniedHold: 'Trình duyệt chưa cho đọc. Giữ vào ô trên rồi chọn Dán.',
     pasteDeniedKeys: 'Trình duyệt chưa cho đọc. Nhấn Ctrl+V, trên máy Mac ⌘V.',
     pasteFailed: 'Chưa dán được. Thử lại.',
     messageCut: 'Chỉ giữ {{max}} ký tự đầu.',

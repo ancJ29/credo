@@ -2051,8 +2051,11 @@ export const en = {
     messageLinesOne: '1 line',
     paste: 'Paste',
     pasteNothing: 'Nothing to paste.',
-    pasteDenied:
-      'Press Paste again, then the small Paste that appears. Or hold the box above to paste.',
+    pasteTwice: 'Press twice: Paste, then the small “Paste” that appears.',
+    pasteDenied: 'Press Paste again, then the small “Paste” that appears.',
+    pasteDeniedOrHold:
+      'Press Paste again, then the small “Paste” that appears. Or hold the box above to paste.',
+    pasteDeniedHold: 'The browser did not allow it. Hold the box above, then choose Paste.',
     pasteDeniedKeys: 'The browser did not allow it. Press Ctrl+V, on a Mac ⌘V.',
     pasteFailed: 'It did not paste. Try again.',
     messageCut: 'Only the first {{max}} characters are kept.',

@@ -10,6 +10,7 @@ import {
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BROWSER, browserOf } from '../../browser';
 import { choose, named } from '../../../tests/choose';
 import { unhurried } from '../../../tests/taps';
 import { byRoot, openApp, type Spied } from '../../../tests/open';
@@ -226,11 +227,11 @@ describe('a company that takes orders with no products', () => {
     clipboard(() => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })));
     theBox().setSelectionRange(2, 2);
     await press();
-    expect(await screen.findByText(words.orders.pasteDenied)).toBeTruthy();
+    expect(await screen.findByText(words.orders.pasteDeniedKeys)).toBeTruthy();
     expect(document.activeElement).toBe(theBox());
     expect(theBox().selectionStart).toBe(2);
     await user.keyboard('c');
-    expect(screen.queryByText(words.orders.pasteDenied)).toBeNull();
+    expect(screen.queryByText(words.orders.pasteDeniedKeys)).toBeNull();
     clipboard(() => Promise.reject(new Error('broken')));
     await press();
     expect(await screen.findByText(words.orders.pasteFailed)).toBeTruthy();
@@ -238,11 +239,53 @@ describe('a company that takes orders with no products', () => {
     expect(screen.queryByText(words.orders.pasteFailed)).toBeNull();
   });
 
+  const refused = () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' }));
+  const own = { ...BROWSER };
+  /** The page is read as on this browser. */
+  const browser = (userAgent: string) =>
+    Object.assign(BROWSER, browserOf({ userAgent, platform: '', maxTouchPoints: 0 }));
+  afterEach(() => Object.assign(BROWSER, own));
+
+  it.each([
+    ['an iPhone', 'iPhone Safari/604.1', 'pasteDeniedOrHold'],
+    ['Safari on a computer', 'Macintosh Safari/605.1.15', 'pasteDenied'],
+  ] as const)(
+    'on %s says before the press that it takes two, until something is in',
+    async (_, agent, after) => {
+      browser(agent);
+      clipboard(refused);
+      await toProducts();
+      expect(screen.getByText(words.orders.pasteTwice)).toBeTruthy();
+
+      await user.click(screen.getByRole('button', { name: words.orders.paste }));
+      expect(await screen.findByText(words.orders[after])).toBeTruthy();
+      expect(screen.queryByText(words.orders.pasteTwice)).toBeNull();
+      await user.type(theBox(), 'a');
+      expect(screen.queryByText(words.orders.pasteTwice)).toBeNull();
+      await user.clear(theBox());
+      expect(screen.getByText(words.orders.pasteTwice)).toBeTruthy();
+      fireEvent.paste(window, { clipboardData: { files: [png()] } });
+      await waitFor(() => expect(screen.queryByText(words.orders.pasteTwice)).toBeNull());
+    },
+  );
+
+  it('on Android says nothing before the press, and once refused to hold the box', async () => {
+    browser('Android Chrome/120.0 Mobile Safari/537.36');
+    clipboard(refused);
+    await toProducts();
+    expect(screen.queryByText(words.orders.pasteTwice)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: words.orders.paste }));
+    expect(await screen.findByText(words.orders.pasteDeniedHold)).toBeTruthy();
+  });
+
   it('draws no paste press where the browser reads no clipboard', async () => {
     clipboard(undefined as never);
+    browser('iPhone');
     await toProducts();
 
     expect(screen.queryByRole('button', { name: words.orders.paste })).toBeNull();
+    expect(screen.queryByText(words.orders.pasteTwice)).toBeNull();
   });
 
   it('keeps the words on the device, and the unsaved block says no products', async () => {
