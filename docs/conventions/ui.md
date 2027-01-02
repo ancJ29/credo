@@ -437,7 +437,7 @@ From the top:
    report of a delivery in the driver's place ("Đã giao") is in "⋯" on a phone, never at the foot** (2027-01-01: it is for
    good, and at the foot it reads as the next thing to do); a carrier's delivery stays at the foot. Where nobody may press,
    there is no foot. A second tap where a press of a phone's foot, bar or camera was, within half a second and with no tap elsewhere between, takes nothing; a
-   press meant again and again (the sort page's "Hoàn tác") is not held. A person's or a customer's name on a record is bold and links to their page (the order's customer,
+   press meant again and again (the sort page's "Hoàn tác") is not held; a phone's sheet of "⋯" holds off the second tap the same way (2027-01-02). **A delivered order's "Sao chép đơn" is a press of a phone's foot**, outlined, after any other, and then not in "⋯"; **"Tạo đơn" is in the "⋯" of every order's page on a phone**, right before "Sao chép đơn", since no menu stands on a record's page (2027-01-02). A person's or a customer's name on a record is bold and links to their page (the order's customer,
    2026-12-20). A row left with no quick act is not drawn. **From 768 a lone menu act is its own press in the row of the record's other presses,
    under no line of its own. From 768 to 1200, head acts that do not fit beside the picture stand under the whole head in one
    line; the main one never drops alone** (2026-12-27). **On a phone, at most four quick acts (the columns of `QuickActs`); the rest are in "⋯".**
@@ -642,10 +642,21 @@ the words the box shows.
   (`deliverTomorrow`), the delivery day has a fourth answer, "Chưa hẹn" (from 768, what the empty box says), and the four
   pills share the row, two rows of two at a large text size. An order with no day says "Chưa hẹn". The urgent switch is "Giao
   gấp".
-- **A copy of an order** (2026-12-31) is a new order that opens at step 1, since the days are never copied. It takes the buyer,
-  the products at today's prices and the note; with no product, the customer's words, where the company takes orders by message.
-  It takes no date, urgent mark, own field, photo or memo; photos left behind are said on that first visit. The copied note
-  leaves the box while another buyer is chosen, until somebody types in it. An order of photos alone offers no copy.
+- **A copy of an order** (2026-12-31) is a new order, since the days are never copied. It takes the buyer, the products at
+  today's prices and the note; with no product, the customer's words, where the company takes orders by message. It takes
+  no date, urgent mark, own field, photo or memo; photos left behind are said on that first visit. It opens at step 1. The
+  copied note leaves the box while another buyer is chosen, until somebody types in it. An order of photos alone offers no
+  copy.
+- **Where the company offers the last order again** (`orderAgain`, 2027-01-02):
+  - A new order whose customer is chosen, with no product, word or photo in it, offers "Sao chép đơn trước" above the
+    product's box, with that order's day and pieces: the customer's newest confirmed or delivered order of the past five
+    weeks with a product still listed. Never an older one over a day not read, and no line for a walk-in.
+  - The press fills the products in place and keeps everything else typed; the form says which order, what was left out,
+    and offers "Hoàn tác" while the products are as filled.
+  - The old note is not copied: "Ghi chú đơn cũ" stands under the note with "Dùng lại", until it is used, a note is typed
+    or another buyer is chosen.
+  - A copy from an order's page opens at step 2 where the delivery day is filled too (`deliverTomorrow`); with no day
+    filled it opens at step 1, so that the day is asked.
 - **An order typed is kept on the device** (2026-12-27): three days, for that person alone, gone at sign-out. "Tạo đơn hàng"
   opens empty with the unsaved one offered; "Hủy" asks nothing and the list offers it back; an unsaved correction is offered on
   its order. What another changed meanwhile is said line by line and waits for one press.
@@ -746,7 +757,7 @@ the words the box shows.
 - **A code is a box like the name** (2026-12-15): whoever may edit may change it in the same save; a code already taken is said at
   its box with whose it is.
 - **A field a person may not change** is drawn disabled, without its hint, the label staying.
-- **After a save** the page says so once (`ui/src/components/organisms/SaveMessage.tsx`) and stays where it was. If someone else
+- **After a save** (a new order's too: "Đã tạo đơn.", or "Đã lưu đơn hàng." for a draft, on the order's page until its next version) the page says so once (`ui/src/components/organisms/SaveMessage.tsx`) and stays where it was. If someone else
   saved first, a warning offers their version ("Tải thông tin mới nhất"); nothing is overwritten.
 - **A phone number** has one box for bare digits and one part to read, 0912-345-678; the call is a phone's alone.
 
@@ -1040,6 +1051,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | Memos on an order (`orderMemos`), off (2026-12-31)                                                                                                   | a tab "Nội bộ" on an order's page (on a phone its one other tab, "Thông tin" beside it) and a section of its quick view; the box only while ticked                                                                                                                    | `ui/src/parts/OrderMemos.tsx`                                            |
 | A walk-in buyer with no name (`walkInNoName`), off (2027-01-01) | the name is not asked where a phone is given; the order reads "Khách lẻ · " and the phone; off, the name is asked and the server refuses one without | `ui/src/parts/OrderForm.tsx` |
 | A new order set to deliver tomorrow (`deliverTomorrow`), off (2026-12-30)                                                                            | a new order's and a copy's form opens with the planned day on tomorrow, and "Chưa hẹn" is offered for the delivery day; never a draft, a correction or a kept order; the filled day alone is no typed work                        | `ui/src/parts/useTypedOrder.ts`                                       |
+| A customer's last order offered again (`orderAgain`), off (2027-01-02) | the line "Sao chép đơn trước" on a new order; a copy opens at the products where the day is filled; the old note waits for "Dùng lại"; off, no line, a copy opens at step 1 with its note | `ui/src/parts/LastOrder.tsx`, `ui/src/parts/useCopyActs.tsx` |
 | Orders with no products (`orderByMessage`), off (2026-12-30)                                                                                          | the box of what the customer sent, open over the products (no switch: an order with no product and a word or a photo is sent as one with none, 2026-12-31), and that content wherever the products are read; an order that holds one is read with the setting off too | `ui/src/parts/OrderMessage.tsx`                                       |
 | What the customer sent said in place of typed (`speakMessage`), off, and only where `orderByMessage` is on (2026-12-31) | the tick under Orders; on a phone a microphone at the end of the box, which opens the full screen of the driver's reason, line breaks kept and the words added to the box's own; the box still takes typing and a long-press paste; from 768, and off, no microphone | `ui/src/parts/SpokenInput.tsx`, `ui/src/parts/OrderMessageBoxes.tsx` |
 | Goods counted at a step (the line's `count`), none (2027-01-02) | "Kiểm hàng" in place of the moves to the next step and the side step after it, the count's window, the shortage on the order and its row, the answers; the tick in the step's sheet (4.6); none, no new press, word or row | `ui/src/parts/GoodsCount.tsx`, `ui/src/parts/useCountActs.ts` |
