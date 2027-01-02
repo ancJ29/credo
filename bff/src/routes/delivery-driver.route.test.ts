@@ -159,6 +159,39 @@ describe('An act on a note by a person who is not sent it: one right alone, no r
     expect(reply.json()).toBeNull();
     expect((await d.w.requestDoc(id)).v).not.toBe(v);
   });
+
+  it('is answered whole where it is her own note, and so is a 409 of an old version', async () => {
+    const d = await changingTenant();
+    const own = await d.w.t.staff('OWN-NOTE', {
+      department: { 'deliveries.canDeliver': true, 'orders.canEdit': true },
+    });
+    const { request } = await d.sentFor(DAY, own);
+    const { id } = request.record;
+    // she sees no orders, so the prices are kept from her, as in every answer to her
+    const unpriced = (record: typeof request.record) => ({
+      ...record,
+      lines: record.lines.map(({ price: _price, amount: _amount, ...line }) => line),
+    });
+    const send = (version: string) =>
+      own.call.send('POST', deliveryRoutes.driverNote(id), { version, driverNote: 'Gate 2' });
+
+    // a refusal that is no conflict stays as it is
+    const bad = await own.call.send('POST', deliveryRoutes.driverNote(id), { version: request.v });
+    expect(bad.statusCode).toBe(400);
+
+    const met = await send(newId());
+    expect(met.statusCode).toBe(409);
+    expect(met.json()).toMatchObject({
+      current: { v: request.v, record: unpriced(request.record) },
+    });
+
+    const reply = await send(request.v);
+
+    expect(reply.statusCode).toBe(200);
+    const saved = await d.w.requestDoc(id);
+    expect(saved.record.driver.id).toBe(own.employee.id);
+    expect(reply.json()).toMatchObject({ v: saved.v, record: unpriced(saved.record) });
+  });
 });
 
 describe('A waiting delivery given to another driver', () => {
