@@ -60,13 +60,25 @@ export function MessageBox({
   const [box, setBox] = useState<HTMLTextAreaElement | null>(null);
   const [take, setTake] = useState<HTMLInputElement | null>(null);
   const [choose, setChoose] = useState<HTMLInputElement | null>(null);
-  const [said, setSaid] = useState<'orders.pasteDenied' | 'orders.pasteNothing' | null>(null);
+  /** What the last press of "Dán" came to, until something gets in. */
+  const [said, setSaid] = useState<
+    | 'orders.pasteDenied'
+    | 'orders.pasteDeniedKeys'
+    | 'orders.pasteNothing'
+    | 'orders.pasteFailed'
+    | null
+  >(null);
   /** The words were longer than a message holds, whichever way they came: the end was left out, and is said so. */
   const [cut, setCut] = useState(false);
   const full = state.photos.length + state.making >= MESSAGE_PHOTOS_MAX;
   const type = (text: string) => {
+    setSaid(null);
     setCut(text.length > MESSAGE_MAX);
     setMessage(text.slice(0, MESSAGE_MAX));
+  };
+  const addPictures = (files: File[]) => {
+    setSaid(null);
+    void add(files);
   };
   /** A text goes into the box at the cursor, over what is chosen in it. */
   const insert = (text: string) => {
@@ -94,7 +106,7 @@ export function MessageBox({
       if (words && inTextBox(event.target)) return;
       event.preventDefault();
       if (words) append(event.clipboardData.getData('text/plain'));
-      else void add(files);
+      else addPictures(files);
     };
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);
@@ -104,9 +116,10 @@ export function MessageBox({
     if (files.length === 0) return;
     // taken over even where nothing is added: the browser would open the file in the page's place
     event.preventDefault();
-    if (!isClosed(root.current!)) void add(files);
+    if (!isClosed(root.current!)) addPictures(files);
   };
-  /** "Dán": words go into the box; a picture with no words is added. */
+  /** "Dán": words go into the box; a picture with no words is added. Refused by the browser, the box takes the cursor
+   * where it stood, for the browser's own paste, and the sentence names that way for the device. */
   const paste = () => {
     setSaid(null);
     // the read is asked at once in the press: a browser gives the clipboard to a press alone
@@ -129,16 +142,14 @@ export function MessageBox({
         if (files.length === 0 || hasWords(text)) insert(text);
         else await add(files);
       })
-      .catch((error: unknown) =>
-        setSaid(
-          (error as Error).name === 'NotAllowedError'
-            ? 'orders.pasteDenied'
-            : 'orders.pasteNothing',
-        ),
-      );
+      .catch((error: unknown) => {
+        if ((error as Error).name !== 'NotAllowedError') return setSaid('orders.pasteFailed');
+        box!.focus({ preventScroll: true });
+        setSaid(camera ? 'orders.pasteDenied' : 'orders.pasteDeniedKeys');
+      });
   };
   const picked = (input: HTMLInputElement) => {
-    void add([...input.files!]);
+    addPictures([...input.files!]);
     // the same file chosen again is a change again
     input.value = '';
   };

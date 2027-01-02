@@ -259,6 +259,7 @@ export function Shell({
 
   return (
     <AppShell
+      className={classes.frame}
       header={{ height: headed ? 56 : 0 }}
       navbar={{
         width: strip ? 60 : 250,
