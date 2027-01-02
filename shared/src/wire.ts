@@ -128,6 +128,10 @@ export const orderRoutes = {
   delivered: (id: string) => `${ROUTES.orders}/${id}/delivered`,
   /** The order moved to another of the company's statuses inside its stage. */
   status: (id: string) => `${ROUTES.orders}/${id}/status`,
+  /** The order's goods counted. */
+  count: (id: string) => `${ROUTES.orders}/${id}/count`,
+  /** The customer's answer to what the count found short. */
+  short: (id: string) => `${ROUTES.orders}/${id}/short`,
   /** A payment recorded against the order. */
   payments: (id: string) => `${ROUTES.orders}/${id}/payments`,
   /** A memo written beside the order, and one deleted. */
