@@ -7,7 +7,6 @@ import {
   copyQuerySchema,
   copyRoute,
   PAGE_FORMS_HEADER,
-  WITHHELD_DATA,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse } from '../errors';
@@ -18,13 +17,13 @@ import { userViewOf } from './request';
 
 /** Why a copy asks no right of its caller. */
 const COPY_FOR_ALL =
-  'a list holds the same records for everybody of its company, what a right keeps from a person taken off each (prices, personal items) on the way out, and the app draws the rest; a copy a right keeps whole from a person (`COPY_RIGHTS`) is read to them as empty, never refused';
+  'a list holds the same records for everybody of its company, what a right keeps from a person taken off each (prices, personal items) on the way out, and the app draws the rest; a copy a right keeps from a person (`COPY_RIGHTS`) is read to them as empty, or their own part of it, never refused';
 
 /**
  * One copy route, as every kind has it: the call is signed in, a version that is no version is a
  * 400, and a version the browser holds that is the one the records stand at now is answered "no
  * change" without the data being read. No right is asked: a list holds the same records for everybody of its
- * company, what a right keeps from a person is taken off on the way out, and the app draws the rest; a copy that a right keeps from the person is answered as an empty list. `answer` works out the version first, from the
+ * company, what a right keeps from a person is taken off on the way out, and the app draws the rest; a copy that a right keeps from the person is answered as an empty list, or their own part of it. `answer` works out the version first, from the
  * store's tags, and hands back what reads the data once it is wanted.
  */
 export function registerCopy<Data>(
@@ -42,7 +41,8 @@ export function registerCopy<Data>(
 
 /** The copy of a list kept whole: the list as it is stored, at its record's tag; to a person it is not sent to
  * (`COPY_RIGHTS`: the stock's goes with the right to see products, the customers' with the right to see them or to
- * see or change orders, a day's orders with the right to see orders) the list read as empty, under a version that says so, so a right given or taken away brings the list at the next ask. A list that holds money
+ * see or change orders, a day's orders with the right to see orders) the list read as empty, or, of a day's deliveries
+ * (the right to see notes or orders) or closed days (the right to see notes), the person's own (`partSent`), under a version that says so, so a right given or taken away brings the list at the next ask. A list that holds money
  * (`priced`) is told, to a person who is not sent every price, by a version that names their sight, so
  * a right given or taken away brings the whole list at the next ask; its prices are taken off on the way out. */
 export function registerListCopy<R extends { id: string }>(
@@ -54,14 +54,15 @@ export function registerListCopy<R extends { id: string }>(
   registerCopy<Whole<R>>(app, name, async (request) => {
     const list = listOf(request);
     const tag = await versionOfList(request.storage, list);
+    const sent = sentTo(whoOf(request));
     const { version, withheld } = toldVersion(
       tag,
       // the day's name as it is registered, `orders/:day`, names its kind as any day's does
       { name, priced, ordered: copyPartsOf(name).kind === 'orders' },
-      sentTo(whoOf(request)),
+      sent,
     );
-    if (withheld) return { version, data: () => Promise.resolve(WITHHELD_DATA) };
-    return { version, data: async () => await readWhole(request.storage, list, tag) };
+    const read = async () => await readWhole(request.storage, list, tag);
+    return { version, data: withheld ? () => sent.part(name, read) : read };
   });
 }
 

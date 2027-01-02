@@ -1,6 +1,7 @@
 import {
   can,
   cancelRequestSchema,
+  copySentTo,
   DAY_CLOSED,
   dayCopy,
   type DeliveryRequest,
@@ -34,6 +35,7 @@ import { ordersOf } from '../records/orders';
 import { pinFromPhoto } from '../records/photo-pin';
 import { changeAll, movedOf, mustFind, readWhole, saveOver, type Whole } from '../records/whole';
 import { registerListCopy } from './copies';
+import { noteAct } from './note-sent';
 import { orderSent } from './order-sent';
 import { dayOf, filedIdOf, type Deps } from './request';
 import { registerDeliveryMendRoutes, settle } from './delivery-mend';
@@ -66,10 +68,11 @@ function settled(
   return saveOver(list, id, version, next);
 }
 
-/** The delivery requests' routes but the office's changes to a waiting one (`delivery-mend.ts`): a day's copy, the same
- * for everybody of the company; a request delivered or said to be undeliverable by its own driver, cancelled by the
- * office, moved between statuses, and its "corrected" mark read. An act that writes the order writes both in one call,
- * so both stand or neither, and answers both, each as its list now holds it, the order to who is sent orders. */
+/** The delivery requests' routes but the office's changes to a waiting one (`delivery-mend.ts`): a day's copy, whole to
+ * who may see notes or orders and to anybody else the notes they carry (`COPY_RIGHTS`); a request delivered or said to
+ * be undeliverable by its own driver, cancelled by the office, moved between statuses, and its "corrected" mark read.
+ * An act that writes the order writes both in one call, so both stand or neither, and answers both, each as its list
+ * now holds it, the order to who is sent orders. */
 export function registerDeliveryRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -248,12 +251,12 @@ export function registerDeliveryRoutes(
       audit: 'delivery.cancel',
       target: ':id',
     }),
-    async (request) => {
+    noteAct(async (request) => {
       const body = parse(cancelRequestSchema, request.body);
       const rules = await readFlowAndPresses(request.storage);
       const asked = mustPress(whoOf(request), rules, { press: 'cancelNote' });
       return await cancelling(request, body, asked, rules.flow);
-    },
+    }),
   );
 
   /** The driver's own waiting delivery that could not be made: cancelled with the reason they give (never the
@@ -312,6 +315,14 @@ export function registerDeliveryRoutes(
         ],
         (lookup) => {
           const found = mustFind(lookup(listOf('deliveries', id)), id);
+          // Refused with no record, as the report is: a note given to another since it was read, and another's to
+          // who is not sent the notes whole, whatever right the move asks.
+          if (
+            (own || !copySentTo('deliveries', who)) &&
+            found.record.driver.id !== who.employeeId
+          ) {
+            throw forbidden();
+          }
           if (found.v !== body.version) {
             if (statusOf(FLOW_KINDS, flow, 'request', found.record) === body.status) return [];
             throw conflict(found);

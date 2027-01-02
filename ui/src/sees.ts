@@ -119,8 +119,8 @@ export const mineOf = <Row extends { employee: { id: string } }>(
   user: UserView,
 ) => people.find(({ employee }) => employee.id === user.person);
 
-/** Whether this person carries a delivery request: a device holds a day's whole, and a driver's own pages
- * draw what its driver is named on. The server refuses an act on any other by itself. */
+/** Whether this person carries a delivery request: who may see notes or orders holds a day whole, and a driver's own
+ * pages draw what its driver is named on; anybody else is sent those alone (`partSent`). The server refuses an act on any other by itself. */
 export const carries = (user: UserView, request: Pick<DeliveryRequest, 'driver'>) =>
   request.driver.id === user.person;
 

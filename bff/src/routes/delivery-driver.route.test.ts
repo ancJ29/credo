@@ -10,6 +10,7 @@ import {
   employeeRoutes,
   newFiledId,
   orderActOf,
+  type PermissionId,
   type ReadEntry,
   reconciliationRoutes,
   ROUTES,
@@ -17,12 +18,19 @@ import {
   savedDeliverySchema,
   startingConfig,
 } from '@credo/shared';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId } from '../ids';
+import { readFlowAndPresses } from '../records/flow';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, logTo, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
 import { personCalls } from '../../tests/staff';
+
+/** As it is, but a test may run something between a route's first read of a note and its write. */
+vi.mock('../records/flow', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../records/flow')>();
+  return { ...real, readFlowAndPresses: vi.fn(real.readFlowAndPresses) };
+});
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -77,7 +85,103 @@ async function changingTenant({ on = true } = {}) {
   return { w, tung, nam, sentFor, change, changeDay, closeDay, written };
 }
 
+describe('An act on a note by a person who is not sent it: one right alone, no right to see notes or orders', () => {
+  /** A note of a driver's, and a person who holds `held` and nothing else. */
+  async function lone(held: PermissionId) {
+    const d = await changingTenant();
+    const todo = await d.sentFor();
+    const other = await d.w.t.staff('ONE-RIGHT', { department: { [held]: true } });
+    return { d, other, ...todo.request, id: todo.request.record.id };
+  }
+
+  it('moves its step: a 403 that carries no record, and nothing is written', async () => {
+    const { d, other, id, v } = await lone('deliveries.canEdit');
+
+    const reply = await other.call.send('POST', deliveryRoutes.status(id), {
+      version: v,
+      status: 'left',
+    });
+
+    expect(reply.statusCode).toBe(403);
+    expect(reply.body).not.toContain(id);
+    expect((await d.w.requestDoc(id)).v).toBe(v);
+  });
+
+  it('cancels it where the company’s rules refuse: the 409 keeps its reason', async () => {
+    const { d, other, id, v } = await lone('deliveries.canDelete');
+    const real = vi.mocked(readFlowAndPresses).getMockImplementation()!;
+    // a rule that takes the order where no button leads
+    vi.mocked(readFlowAndPresses).mockImplementationOnce(async (storage) => {
+      const rules = await real(storage);
+      const when = { kind: 'request', status: 'cancelled' };
+      const then = { link: 'order', status: 'fulfilled' };
+      return { ...rules, flow: { ...rules.flow, rules: [{ key: 'r', when, then }] } };
+    });
+
+    const reply = await other.call.send('POST', deliveryRoutes.cancel(id), { version: v });
+
+    expect(reply.statusCode).toBe(409);
+    expect(reply.json()).toMatchObject({ details: 'flow:no-button' });
+    expect(reply.body).not.toContain(id);
+    expect((await d.w.requestDoc(id)).v).toBe(v);
+  });
+
+  it.each<[string, PermissionId, (id: string) => string, (to: string) => object]>([
+    ['cancels it', 'deliveries.canDelete', deliveryRoutes.cancel, () => ({})],
+    ['changes its day', 'orders.canEdit', deliveryRoutes.day, () => ({ day: NEXT })],
+    ['changes its driver', 'orders.canEdit', deliveryRoutes.driver, (driverId) => ({ driverId })],
+    [
+      'writes its memo',
+      'orders.canEdit',
+      deliveryRoutes.driverNote,
+      () => ({ driverNote: 'Gate 2' }),
+    ],
+    [
+      'pins its address',
+      'orders.canEdit',
+      deliveryRoutes.point,
+      () => ({ point: { lat: 10.7, lng: 106.6 } }),
+    ],
+  ])('%s, as before: it is written, and answered with no record', async (_, held, route, body) => {
+    const { d, other, id, v } = await lone(held);
+    const send = (version: string) =>
+      other.call.send('POST', route(id), { version, ...body(d.nam.employee.id) });
+
+    const met = await send(newId());
+    expect(met.statusCode).toBe(409);
+    expect(met.json()).toHaveProperty('current', null);
+    expect(met.body).not.toContain(id);
+
+    const reply = await send(v);
+
+    expect(reply.statusCode).toBe(200);
+    expect(reply.json()).toBeNull();
+    expect((await d.w.requestDoc(id)).v).not.toBe(v);
+  });
+});
+
 describe('A waiting delivery given to another driver', () => {
+  it('as its driver moves its step: the move is a 403 that carries no record of the note', async () => {
+    const d = await changingTenant();
+    const todo = await d.sentFor();
+    const { id } = todo.request.record;
+    const real = vi.mocked(readFlowAndPresses).getMockImplementation()!;
+    // the office gives the note away after the move has read it and found it its driver's
+    vi.mocked(readFlowAndPresses).mockImplementationOnce(async (storage) => {
+      expect((await d.change(id, todo.request.v, d.nam.employee.id)).statusCode).toBe(200);
+      return await real(storage);
+    });
+
+    const reply = await d.tung.call.send('POST', deliveryRoutes.status(id), {
+      version: todo.request.v,
+      status: 'left',
+    });
+
+    expect(reply.statusCode).toBe(403);
+    expect(reply.body).not.toContain(id);
+    expect(reply.json()).not.toHaveProperty('current');
+  });
+
   it('takes the mark of a change off, one note or a driver’s day: all of it is new to them', async () => {
     const d = await changingTenant();
     for (const give of [

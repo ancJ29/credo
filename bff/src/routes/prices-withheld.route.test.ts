@@ -194,7 +194,7 @@ describe('Who may not see prices is sent none, by every copy and every answer', 
     expect(own.record.total).toBeGreaterThan(0);
     expect(hasMoney(own.record.lines)).toBe(false);
     const reply = await driver.call.get(copyRoute(dayCopy('deliveries', DAY)));
-    expect(reply.json<{ version: string }>().version).toMatch(/\.c$/);
+    expect(reply.json<{ version: string }>().version).toMatch(/\.c\.w$/);
     // a driver, who may not see orders, is sent none of them
     expect(await w.ordersOn(DAY, driver.call)).toEqual({ records: [] });
   });
