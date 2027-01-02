@@ -77,11 +77,20 @@
   pointer-events: none;
 }
 
-.goods {
+.goods,
+.counting {
   border: var(--credo-px-1) solid var(--credo-border);
   border-radius: var(--mantine-radius-sm);
   padding: 0 var(--mantine-spacing-xs);
+}
+
+.goods {
   white-space: nowrap;
+}
+
+/* A company's own words: wrapped under the badge, and broken only where they are wider than the whole line. */
+.counting {
+  max-width: 100%;
 }
 
 /* The first exit stands under a dashed line, apart from the path. */

@@ -66,6 +66,9 @@ export function goodsMark(line: Line, { kind, key }: StepRow): 'held' | 'out' | 
 
 export type Words = Look['word'];
 
+/** The words of the count's button, as the order's page and everything that names it says them. */
+export const countWord = (t: TFunction): string => t('orders.count');
+
 /** The words the company gave the button of a step, none where its button says credo's words. A delivery's cancel is the order's own "Hủy"; the give's is the order's where it reads one. */
 export function actOfRow(line: Line, { kind, key }: StepRow): Words | undefined {
   if (kind === 'order') {

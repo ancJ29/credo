@@ -2433,6 +2433,7 @@ export const vi: Dictionary = {
     line: {
       onOrder: 'Trên đơn hàng: “{{name}}”',
       keeps: 'Đơn hàng giữ nguyên bước đang có.',
+      counted: 'Đơn có sản phẩm: bấm “{{word}}”',
       cancelled: 'Hủy đơn thì phiếu giao đang chờ cũng bị hủy.',
     },
     edit: { colourOf: 'Màu của {{name}}' },

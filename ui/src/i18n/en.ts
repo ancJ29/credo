@@ -2452,6 +2452,7 @@ export const en = {
     line: {
       onOrder: 'On the order: “{{name}}”',
       keeps: 'The order keeps the step it has.',
+      counted: 'An order with products: press “{{word}}”',
       cancelled: 'Cancelling an order cancels its waiting delivery too.',
     },
     edit: { colourOf: '{{name}}’s colour' },

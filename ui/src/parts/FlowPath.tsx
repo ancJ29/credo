@@ -22,7 +22,7 @@ import { Swatch } from '../components/atoms/Swatch';
 import { flowTone, ICON_SIZES, TOKENS, TYPE } from '../design-system/tokens';
 import { useStateWord } from '../flow';
 import { flowPath, type FlowStep, stageOf } from '../flowView';
-import { actOfRow, credoButton, goodsMark, lineRows, type StepRow } from '../lineView';
+import { actOfRow, countWord, credoButton, goodsMark, lineRows, type StepRow } from '../lineView';
 import classes from './FlowPath.module.css';
 
 /** The colour a step is drawn in: the company's, else its stage's. */
@@ -62,6 +62,8 @@ export function FlowPath({
   const stateWord = useStateWord();
   const config = stockKept ? flowOfLine(line) : withoutGoods(flowOfLine(line));
   const rows = lineRows(line);
+  // the steps the count goes between, by their place; none for a company that counts nothing
+  const counted = config.kinds['order'].count;
   const nameOf = (kind: StepRow['kind'], key: string) =>
     statusWord(config, kind, key, language) ?? stateWord(key);
   const stepsOf = {
@@ -122,6 +124,11 @@ export function FlowPath({
                 {t(`flow.goods.${mark}`)}
               </Text>
             )}
+            {kind === 'order' && key === counted?.at && (
+              <Text span {...TYPE.caption} className={classes.counting}>
+                {countWord(t)}
+              </Text>
+            )}
             <span className={classes.aside}>
               <span className={classes.preview} inert aria-hidden>
                 <StatusButton
@@ -143,6 +150,9 @@ export function FlowPath({
           </div>
           {theirs !== name && (
             <Text {...TYPE.caption}>{t('flow.line.onOrder', { name: theirs })}</Text>
+          )}
+          {kind === 'order' && (key === counted?.next || key === counted?.short) && (
+            <Text {...TYPE.caption}>{t('flow.line.counted', { word: countWord(t) })}</Text>
           )}
           {kind === 'request' && key === 'waiting' && order === undefined && (
             <Text {...TYPE.caption}>{t('flow.line.keeps')}</Text>
