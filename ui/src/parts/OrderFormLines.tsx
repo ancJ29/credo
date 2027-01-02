@@ -253,13 +253,6 @@ export function OrderFormLines({
               <Text {...TYPE.bodyStrong}>{money(total)}</Text>
             </Group>
           )}
-          {/* a company that takes words for products: with no figure yet, what the foot waits for is said */}
-          {typeof empty === 'string' &&
-            !inHand &&
-            rows.length === 0 &&
-            tabled.every(({ line }) => line.quantity === 0) && (
-              <Text {...TYPE.caption}>{empty}</Text>
-            )}
         </Stack>
       )}
       {/* there before anything is said in it, so that a product taken off is read out */}
