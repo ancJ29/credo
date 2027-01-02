@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { photoAddress } from '@credo/bff/photo-store';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { signStoreCall } from '../photo-sweep';
 import {
   createPhotoStore,
   FORGETTING_SINK,
@@ -203,6 +204,19 @@ describe('the stand-in over a folder', () => {
         ]);
       }
       expect((await fetch(photoAddress(again, 'never.jpg', NOW))).status).toBe(404);
+      // and a delete, as the sweep signs one, takes the picture out of the folder
+      const url = `${first.url}/kept.jpg`;
+      const headers = signStoreCall({
+        method: 'DELETE',
+        url,
+        keyId: key.keyId,
+        keySecret: key.secret,
+        region: 'auto',
+        now: new Date(NOW),
+      });
+      expect((await fetch(url, { method: 'DELETE', headers })).status).toBe(204);
+      expect((await fetch(photoAddress(first, 'kept.jpg', NOW))).status).toBe(404);
+      expect(stands[0].size()).toBe(1);
     } finally {
       for (const stand of stands) await new Promise((resolve) => stand.server.close(resolve));
       await rm(folder, { recursive: true, force: true });
