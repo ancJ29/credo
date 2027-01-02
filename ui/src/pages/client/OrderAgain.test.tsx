@@ -301,7 +301,7 @@ describe('the copied order and the old note, kept on the device', () => {
     expect(undo()).toBeTruthy();
     cleanup();
 
-    open(`/orders/new?typed=${keptOf(kv)!.id}`, [order], { kv });
+    open(`/orders/new?typed=${keptOf(kv).id}`, [order], { kv });
     await stillHeld();
     await user.click(screen.getByRole('button', { name: words.parts.cancel }));
     await user.click(await screen.findByRole('button', { name: words.orders.letGoBack }, SLOW));
@@ -322,8 +322,8 @@ describe('the copied order and the old note, kept on the device', () => {
     expect(screen.queryByRole('button', { name: words.orders.oldNoteUse })).toBeNull();
     expect(noteBox().value).toBe('');
     await waitFor(() => expect(keptOf(kv)?.typed.boxes.lines).toEqual([]));
-    expect(keptOf(kv)!.typed.copy).toBeUndefined();
-    expect(keptOf(kv)!.typed.boxes.note).toBe('');
+    expect(keptOf(kv).typed.copy).toBeUndefined();
+    expect(keptOf(kv).typed.boxes.note).toBe('');
   });
 
   it('is no longer undone once a figure is changed', async () => {

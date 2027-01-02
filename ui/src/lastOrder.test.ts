@@ -11,7 +11,7 @@ const sold = new Set(base.lines.map((line) => line.productId));
 
 const doc = (n: number, over: Partial<Order> = {}): OrderDoc => ({
   v: demoId(n),
-  record: { ...base, number: `DH-${n}`, day: DEMO_TODAY, ...over } as Order,
+  record: { ...base, number: `DH-${n}`, day: DEMO_TODAY, ...over },
 });
 const yesterday = addDays(DEMO_TODAY, -1);
 
@@ -30,7 +30,7 @@ describe('a customer’s last order', () => {
     ['a cancelled one', { state: 'cancelled' }],
     ['one by message alone', { lines: [] }],
     ['one with no product still listed', { lines: [{ ...base.lines[0], productId: demoId(1) }] }],
-    ['another customer’s', { customer: { ...base.customer, id: demoId(2) } as Order['customer'] }],
+    ['another customer’s', { customer: { ...base.customer, id: demoId(2) } }],
   ])('passes over %s', (_what, over) => {
     const older = doc(1, { day: yesterday });
 
