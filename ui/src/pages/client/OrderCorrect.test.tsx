@@ -3,13 +3,14 @@ import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
 import { changeOrders, orderDocsOn } from '../../../tests/orders';
 import { menuAct, pressMenuAct } from '../../../tests/orderMenu';
 import { shownDay } from '../../day';
 import { typeDay } from '../../../tests/typeDay';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
 import { CHECK_EVERY_MS } from '../../copies';
@@ -34,6 +35,9 @@ const AT = Date.parse(`${DEMO_TODAY}T09:00:00Z`);
 const mark = { at: AT, by: 'Lan' };
 
 afterEach(() => atWidth('wide'));
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('order-correct: a confirmed order put right', () => {
   it.each(['phone', 'wide'] as const)(

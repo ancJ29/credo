@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pressMenuAct } from '../../tests/orderMenu';
 import { byRoot, openApp, person, type Spied } from '../../tests/open';
 import { SLOW } from '../../tests/wait';
+import { unhurried } from '../../tests/taps';
 import { atWidth, hideByWidthNow, type Width } from '../../tests/width';
 import { type Api, ApiError } from '../api';
 import type { DeviceStore } from '../device';
@@ -57,6 +58,9 @@ const box = () => screen.findByRole<HTMLTextAreaElement>('textbox', { name: word
 const save = () => screen.getByRole('button', { name: words.memos.save });
 const bins = () => screen.queryAllByRole('button', { name: words.memos.remove });
 const sent = (api: Spied) => api.addOrderMemo.mock.calls.map((call) => call[1]);
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('the box of an order’s memos', () => {
   it('writes a memo, which stands under it with its bin, and counts it on the tab', async () => {

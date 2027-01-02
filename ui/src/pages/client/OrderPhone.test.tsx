@@ -518,6 +518,7 @@ describe('a draft on a phone', () => {
     expect(await menu()).toEqual([
       vi.orders.correct,
       vi.orders.urgentOn,
+      vi.orders.newShort,
       vi.orders.copy,
       vi.history.title,
     ]);

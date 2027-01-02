@@ -1,8 +1,9 @@
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -36,6 +37,9 @@ const without = (permission: string) => (spied: Spied, original: Api) =>
       user: { ...read.user, permissions: { ...read.user.permissions, [permission]: false } },
     };
   });
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('a customer’s return of a delivered order', () => {
   it.each(['phone', 'wide'] as const)(

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
+import { unhurried } from '../../../tests/taps';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -21,6 +22,8 @@ const titleOf = (number: string) => words.orders.orderTitle.replace('{{number}}'
 const heading = (number: string) =>
   screen.findByRole('heading', { level: 2, name: titleOf(number) });
 
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 afterEach(() => vi.unstubAllGlobals());
 

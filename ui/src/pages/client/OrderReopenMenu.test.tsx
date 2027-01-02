@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
 import { atWidth, hideByWidthNow, type Width } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -14,6 +15,8 @@ const LAN = 'EMP-0001';
 const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
 const REOPEN = 'Chuyển về nháp';
 
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 beforeEach(hideByWidthNow);
 
 /** The page's "⋯" menu, opened at a width: a phone's is a sheet of buttons, the others' a menu of items. */
