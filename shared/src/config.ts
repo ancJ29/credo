@@ -34,6 +34,8 @@ export type TenantConfig = {
   failReasons?: string[];
   /** The reasons the company offers where an order is cancelled, as `failReasons`. */
   cancelReasons?: string[];
+  /** For how many years the company keeps the photos of its deliveries and of what its customers sent; absent, for ever, and none is hidden or deleted. Read through `photoYearsOf`. */
+  photoYears?: PhotoYears;
   /** The ready numbers offered beside an order line's quantity box; absent until the company saved them, and then none is offered. Read through `quantityPicksOf`. */
   quantityPicks?: number[];
   /** The shop's own place, its address with the point confirmed on the map: where a driver's round starts. None until it saved one, and then no note is put in order. */
@@ -184,6 +186,15 @@ export const reasonsOf = (
   standard: readonly string[],
 ): readonly string[] => saved ?? standard;
 
+/** The years a company may keep its delivery and order photos for, in whole years. */
+export const PHOTO_YEARS = [1, 2, 3, 5] as const;
+export type PhotoYears = (typeof PHOTO_YEARS)[number];
+
+/** How long the company keeps those photos, none while it saved none: then they are kept for ever. The one reader of
+ * `photoYears`. */
+export const photoYearsOf = (config: Pick<TenantConfig, 'photoYears'>): PhotoYears | undefined =>
+  config.photoYears;
+
 /** The most ready numbers a company lists. */
 export const MAX_QUANTITY_PICKS = 6;
 
@@ -302,6 +313,7 @@ const configShape = {
   failReasons: reasonsSchema.optional(),
   cancelReasons: reasonsSchema.optional(),
   quantityPicks: quantityPicksSchema.optional(),
+  photoYears: z.literal(PHOTO_YEARS).optional(),
   shopPlace: shopPlaceSchema.optional(),
   placeFromPhoto: z.boolean().optional(),
   speakToType: z.boolean().optional(),
@@ -421,6 +433,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   failReasons: 'deliveries',
   cancelReasons: 'orders',
   quantityPicks: 'orders',
+  photoYears: 'deliveries',
   shopPlace: 'deliveries',
   placeFromPhoto: 'deliveries',
   speakToType: 'deliveries',

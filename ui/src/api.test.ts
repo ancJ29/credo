@@ -3333,6 +3333,25 @@ describe('the API client', () => {
       timeout.mockRestore();
     });
 
+    it('says a picture is gone on a 404 alone, asked by a plain GET with no handle', async () => {
+      const url = 'https://photos.example/a?sig=1';
+      const { calls, api } = fake(
+        new Response(null, { status: 404 }),
+        new Response('x', { status: 200 }),
+        new Response(null, { status: 403 }),
+        new Response(null, { status: 500 }),
+        new Error('offline'),
+      );
+
+      // the last call finds no answer at all: no network, or a store that lets the page read nothing
+      for (const gone of [true, false, false, false, false]) {
+        await expect(api.pictureIsGone(url)).resolves.toBe(gone);
+      }
+      expect(calls[0]?.path).toBe(url);
+      expect(calls[0]?.init.method).toBeUndefined();
+      expect(calls[0]?.init.headers).toBeUndefined();
+    });
+
     it('gives a larger picture longer to reach its address, by its size', async () => {
       const timeout = vi.spyOn(AbortSignal, 'timeout');
       const { api } = fake(new Response(null, { status: 200 }));

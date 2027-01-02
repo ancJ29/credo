@@ -8,7 +8,8 @@ export type PhotosOf = { order: string } | { note: string };
 
 /**
  * The pictures of a message's photos: `local` those the device still holds (not arrived yet), `urls` the addresses of
- * those that arrived, read as the page opens and kept nowhere. `of` none, or no ids, asks nothing.
+ * those that arrived, read as the page opens and kept nowhere; one past the time the company keeps photos arrived and
+ * has none. `of` none, or no ids, asks nothing.
  */
 export function useMessagePhotos(page: PageProps, of: PhotosOf | null, ids: readonly string[]) {
   const named = ids.join();
@@ -43,9 +44,14 @@ export function useMessagePhotos(page: PageProps, of: PhotosOf | null, ids: read
     };
   }, [store, named, read, arrived]);
   const local = held.found;
+  const answered = loaded.data?.photos ?? [];
   const urls: Record<string, string> = Object.fromEntries(
-    loaded.data?.photos.map(({ id, url }) => [id, url]) ?? [],
+    answered.flatMap(({ id, url }) => (url === undefined ? [] : [[id, url]])),
   );
+  /** Those the server says are too old to be shown. */
+  const old = new Set(answered.filter((photo) => photo.old).map(({ id }) => id));
+  /** The server has not said it arrived: one still on this device is then to be sent. */
+  const lacks = (id: string) => !urls[id] && !old.has(id);
   const asks = of !== null && named !== '';
   /** The addresses are being read. */
   const reading = asks && loaded.status === 'loading' && !loaded.paused;
@@ -64,9 +70,11 @@ export function useMessagePhotos(page: PageProps, of: PhotosOf | null, ids: read
   };
   /** One photo as a square draws it, `src` where it has a picture. */
   const squareOf = (id: string, src = local[id] ?? urls[id]): Square => {
+    // one too old is opened by nobody, a copy still on this device or not
+    if (old.has(id)) return { id, state: 'old' };
     if (src !== undefined) return { id, src };
     if (reading || !looked.has(id)) return { id, state: 'reading' };
     return failed ? { id, state: 'failed' } : { id };
   };
-  return { local, urls, reading, failed, again, squareOf };
+  return { local, urls, lacks, reading, failed, again, squareOf };
 }

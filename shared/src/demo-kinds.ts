@@ -2736,6 +2736,8 @@ const SPORTSWEAR: DemoKind = {
     ],
     // a wholesale order's usual quantities
     quantityPicks: [10, 20, 50, 100, 1000],
+    // customers' doors and messages are kept no longer than a year
+    photoYears: 1,
     // where a driver's round starts (© OpenStreetMap contributors, ODbL)
     speakToType: true,
     changeDriver: true,

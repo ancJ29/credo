@@ -36,6 +36,8 @@ import {
   orderPhotoAddressRequestSchema,
   orderPhotoIsValid,
   orderPhotoSize,
+  photoTooOld,
+  messagePhotosReplySchema,
 } from './photo';
 
 /** A data URL whose payload decodes to exactly `bytes` bytes. */
@@ -380,5 +382,43 @@ describe('a photo of what a customer sent', () => {
     expect(orderPhotoAddressRequestSchema.safeParse({ ...ask, bytes: ask.bytes + 1 }).success).toBe(
       false,
     );
+  });
+});
+
+describe('a photo past the time its company keeps photos', () => {
+  it('is kept through the same date that many years on, and old from the next day', () => {
+    expect(photoTooOld('2026-01-02', '2027-01-02', 1)).toBe(false);
+    expect(photoTooOld('2026-01-02', '2027-01-03', 1)).toBe(true);
+    expect(photoTooOld('2026-01-02', '2029-01-02', 3)).toBe(false);
+    expect(photoTooOld('2026-01-02', '2029-01-03', 3)).toBe(true);
+  });
+
+  it('counts a 29 February whichever side of the years it falls on', () => {
+    // filed on it: kept through 28 February a year on, old from 1 March
+    expect(photoTooOld('2028-02-29', '2029-02-28', 1)).toBe(false);
+    expect(photoTooOld('2028-02-29', '2029-03-01', 1)).toBe(true);
+    // read on it: the 28th of the year before is past its year, 1 March is not
+    expect(photoTooOld('2027-02-28', '2028-02-29', 1)).toBe(true);
+    expect(photoTooOld('2027-03-01', '2028-02-29', 1)).toBe(false);
+  });
+
+  it('is never old where the company chose no time or no day is known', () => {
+    expect(photoTooOld('2000-01-01', '2027-01-02', undefined)).toBe(false);
+    expect(photoTooOld(null, '2027-01-02', 1)).toBe(false);
+  });
+
+  it('is answered with no address: a stored photo has one or is old, never both or neither', () => {
+    const url = 'https://photos.example/a?sig=1';
+    const id = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+    for (const [said, taken] of [
+      [{ url }, true],
+      [{ old: true }, true],
+      [{}, false],
+      [{ url, old: true }, false],
+      [{ old: false }, false],
+    ] as const) {
+      expect(deliveryPhotoItemSchema.safeParse(said).success).toBe(taken);
+      expect(messagePhotosReplySchema.safeParse({ photos: [{ id, ...said }] }).success).toBe(taken);
+    }
   });
 });

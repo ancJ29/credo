@@ -10,6 +10,7 @@ import { SETUP_CALLS } from '../setupCalls';
 import { DeliveryDrivers } from './DeliveryDrivers';
 import { OneSaveBar } from './OneSaveBar';
 import { OwnFieldsSettings } from './OwnFieldsSettings';
+import { PhotoYearsSettings } from './PhotoYearsSettings';
 import {
   CHANGED_RULES,
   DRIVER_RULES,
@@ -158,6 +159,7 @@ export const DeliverySettings = (page: PageProps) => (
         <OrderRulesSettings {...PLACE_RULES} readKey={['photo-place-doc']} {...ownSettings(page)} />
       )}
       <SlipSettings readKey={['slip-doc']} {...ownSettings(page)} />
+      <PhotoYearsSettings readKey={['photo-years-doc']} {...ownSettings(page)} />
       <SpeakSettings readKey={['speak-doc']} {...ownSettings(page)} />
       <OrderRulesSettings
         {...DRIVER_RULES}

@@ -202,10 +202,29 @@ export const orderPhotoAddressRequestSchema = z.strictObject({
 });
 export type OrderPhotoAddressRequest = z.infer<typeof orderPhotoAddressRequestSchema>;
 
-/** The photos of an order's or a note's message that arrived, each with an address to read it from, which lives five
- * minutes: in the order the message names them. */
+/**
+ * Whether a photo filed on `day` is past the `years` its company keeps photos, as of `today` (both `YYYY-MM-DD`, in
+ * Vietnam): kept through the same date that many years on, old from the next day. One of 29 February is old from
+ * 1 March. Never old where the company chose no time, or the day is not known.
+ */
+export const photoTooOld = (day: string | null, today: string, years: number | undefined) =>
+  years !== undefined &&
+  day !== null &&
+  // compared as texts, so `29 February` of a year that has none stands between the 28th and 1 March
+  day < `${Number(today.slice(0, 4)) - years}${today.slice(4)}`;
+
+/** What a stored photo is answered with: the address it is read from, which lives five minutes, or `old`, said by
+ * the server alone, of one past the time its company keeps photos, which gets no address. */
+const photoSource = { url: z.url().optional(), old: z.literal(true).optional() };
+const oneSource = ({ url, old }: { url?: string | undefined; old?: true | undefined }) =>
+  (url === undefined) === (old === true);
+
+/** The photos of an order's or a note's message that arrived, each with where it is read from: in the order the
+ * message names them. */
 export const messagePhotosReplySchema = z.strictObject({
-  photos: z.array(z.strictObject({ id: idSchema, url: z.url() })).max(MESSAGE_PHOTOS_MAX),
+  photos: z
+    .array(z.strictObject({ id: idSchema, ...photoSource }).refine(oneSource, 'a url or old'))
+    .max(MESSAGE_PHOTOS_MAX),
 });
 export type MessagePhotosReply = z.infer<typeof messagePhotosReplySchema>;
 
@@ -214,21 +233,23 @@ export type MessagePhotosReply = z.infer<typeof messagePhotosReplySchema>;
 export const photoAddressReplySchema = z.strictObject({ url: z.url() });
 export type PhotoAddressReply = z.infer<typeof photoAddressReplySchema>;
 
-/** The address one of a delivery's photos is read from, and who took it, when and how where its link names a
+/** Where one of a delivery's photos is read from (an address, or `old`), and who took it, when and how where its link names a
  * record (`by` is the name as it was at the time, `at` the phone's time, `source` `file` where the record has
  * none, which the wire's default says too). `place` is the point it was taken at, where the record has one: never how
  * far off the fix was, its clock, the place's words or why there is none. */
-export const deliveryPhotoItemSchema = z.strictObject({
-  url: z.url(),
-  taken: z
-    .strictObject({
-      by: nameSchema,
-      at: z.int().min(0),
-      source: photoSourceSchema.default('file'),
-      place: pointSchema.optional(),
-    })
-    .optional(),
-});
+export const deliveryPhotoItemSchema = z
+  .strictObject({
+    ...photoSource,
+    taken: z
+      .strictObject({
+        by: nameSchema,
+        at: z.int().min(0),
+        source: photoSourceSchema.default('file'),
+        place: pointSchema.optional(),
+      })
+      .optional(),
+  })
+  .refine(oneSource, 'a url or old');
 export type DeliveryPhotoItem = z.infer<typeof deliveryPhotoItemSchema>;
 
 /** A delivery's photos, in the order it keeps them; none for a cancelled one nobody photographed. */

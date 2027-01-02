@@ -16,6 +16,7 @@ import { actorOf } from '../records/actor';
 import { findRequest } from '../records/deliveries';
 import { findFiled } from '../records/filed';
 import { arrivedPhotos, filePhoto, markArrived } from '../records/order-photos';
+import { photoSources } from '../records/photo-age';
 import type { TenantStorage } from '../records/records';
 import { mustTakeMessage } from '../records/orders';
 import { codeOf, filedIdOf, type Deps } from './request';
@@ -62,13 +63,12 @@ export function registerOrderPhotoRoutes(
 ) {
   const writes = right('orders.canCreate', 'orders.canEdit');
 
-  /** The addresses the arrived ones among `ids` are read from; no store is needed where there is none to sign. */
+  /** Where the arrived ones among `ids` are read from; no store is needed where there is none to sign. */
   async function read(storage: TenantStorage, orderId: string, ids: readonly string[]) {
     const arrived = await arrivedPhotos(storage, orderId, ids);
     if (arrived.length > 0 && !photoStore) throw new HttpError(503, 'Service unavailable');
-    return {
-      photos: arrived.map(({ id, name }) => ({ id, url: photoAddress(photoStore!, name, now()) })),
-    };
+    const at = { today: vietnamDay(dateNow()), now: now() };
+    return { photos: await photoSources(storage, photoStore, arrived, at) };
   }
 
   app.post(

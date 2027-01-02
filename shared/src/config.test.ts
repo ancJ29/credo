@@ -44,6 +44,8 @@ import {
   stockOn,
   storedPictureSchema,
   tenantConfigSchema,
+  photoYearsOf,
+  PHOTO_YEARS,
 } from './config';
 import { QUANTITY_MAX } from './numberText';
 import { storedOf } from './stored';
@@ -400,6 +402,7 @@ describe('A save that changes a group the company is not shown', () => {
     ]);
     expect(GROUP_FIELDS.deliveries).toEqual([
       'failReasons',
+      'photoYears',
       'shopPlace',
       'placeFromPhoto',
       'speakToType',
@@ -433,6 +436,7 @@ describe('A save that changes a group the company is not shown', () => {
       'failReasons',
       'cancelReasons',
       'quantityPicks',
+      'photoYears',
       'shopPlace',
       'placeFromPhoto',
       'speakToType',
@@ -639,5 +643,25 @@ describe('the company’s ready numbers of a quantity', () => {
   it('refuses a seventh, one twice, a part, one under 1 or above the most, and a word', () => {
     for (const bad of [[1, 2, 3, 4, 5, 6, 7], [10, 10], [2.5], [0], [QUANTITY_MAX + 1], ['10']])
       expect(taken(bad).success).toBe(false);
+  });
+});
+
+describe('how long a company keeps its delivery and order photos', () => {
+  const base = startingConfig('Acme');
+  const taken = (photoYears: unknown) => tenantConfigSchema.safeParse({ ...base, photoYears });
+
+  it('is for ever by default, and a settings record stored before the setting is still read', () => {
+    expect(base).not.toHaveProperty('photoYears');
+    expect(photoYearsOf(tenantConfigSchema.parse(base))).toBeUndefined();
+    expect(storedOf(tenantConfigSchema).parse(base)).not.toHaveProperty('photoYears');
+  });
+
+  it('takes 1, 2, 3 or 5 whole years and nothing else, saved with Settings > Delivery notes', () => {
+    for (const years of PHOTO_YEARS) expect(photoYearsOf(taken(years).data!)).toBe(years);
+    expect(PHOTO_YEARS).toEqual([1, 2, 3, 5]);
+    for (const bad of [0, 4, 0.5, 10, '1', null]) {
+      expect(taken(bad).success, JSON.stringify(bad)).toBe(false);
+    }
+    expect(SETTING_GROUP.photoYears).toBe('deliveries');
   });
 });

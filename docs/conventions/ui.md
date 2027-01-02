@@ -479,7 +479,7 @@ second tab. The head holds the number, "⋯", the badge with its marks, the deli
 driver. "Thông tin", always drawn, holds in this order the day (its pencil for whoever may move it) beside the driver (the name
 bold, a link for whoever may open them; one over the other only where the width cannot hold both), the customer's card, the memo
 for the driver and the money to collect. Then "Sản phẩm"; "Ảnh" where the note has photos, or where their read failed, said there with "Thử lại" (first, and open, on a note its driver
-delivered); two photos or more a grid as on the order's page, one drawn whole (a photo that has a place says "Xem bản đồ" under its caption, on every screen that draws it, for whoever sees the photo, the note's driver too: the human, 2026-12-31; one with none has no link and no sentence, the band written on the photo saying why); and "Lịch sử" last, the note's part of its order's history, for whoever may open orders ("activity log tab on the
+delivered); two photos or more a grid as on the order's page, one drawn whole; a photo with no picture stands in its frame (`PhotoGap`) with its caption and map link, "Ảnh quá hạn lưu" past the time the company keeps photos and "Không có ảnh" where the store has none, neither pressed nor read again (a photo that has a place says "Xem bản đồ" under its caption, on every screen that draws it, for whoever sees the photo, the note's driver too: the human, 2026-12-31; one with none has no link and no sentence, the band written on the photo saying why); and "Lịch sử" last, the note's part of its order's history, for whoever may open orders ("activity log tab on the
 delivery pages too"). **The memo is the delivery's own, never the order's note:** it has its pencil, or with none the worded
 add, for whoever may send an order while the note waits, and nothing is drawn for anybody else where there is none; the order's
 note is read on the order, one press away by "Từ đơn". The office's quick view says both; the driver's page and quick view say
@@ -852,10 +852,14 @@ An empty tab, day or range is a centred state too. A list read by weeks says sin
 thấy từ {{day}}."). A save that fails or is refused is said where the person can see it: the
 message is brought into view, on a page as in a window. A message that tells a person to copy or pick something shows that thing.
 
-**A photo's square says one of four things** (2026-12-30): being made small ("Đang xử lý ảnh"); its address being read
-("Đang tải ảnh"); not read, a grey picture mark, with "Không tải được ảnh." and "Thử lại" once under the squares; not arrived
-("Ảnh chưa gửi xong"), only where the addresses were read, and under them the way on where neither the server nor this
-device has it.
+**A photo's square says one of six things** (2026-12-30; two more 2027-01-02): being made small ("Đang xử lý ảnh"); its
+address being read ("Đang tải ảnh"); not read or not loaded, a grey picture mark, with "Không tải được ảnh." and "Thử lại"
+once under the squares; past the time the company keeps photos ("Ảnh quá hạn lưu"); not in the store ("Không có ảnh");
+not arrived ("Ảnh chưa gửi xong"), only where the addresses were read, and under them the way on where neither the server
+nor this device has it. **"Too old" is the server's answer, never the phone's clock, and such a photo is given no address;
+"Không có ảnh" is said only where the store answers that it has none** (a 404, asked once after the picture did not draw):
+no network, a late address or a refusal stays "Không tải được ảnh.". A photo drawn alone or in a grid (`ProofList`) says
+the same.
 
 **How fresh the data is.** A list people open all day (staff, customers, products) is kept on the device: it is drawn at once
 with a quiet check beside it, the rows change in place, and nothing refreshes under a person's hands while editing. **For a new
@@ -1057,6 +1061,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | Goods counted at a step (the line's `count`), none (2027-01-02) | "Kiểm hàng" in place of the moves to the next step and the side step after it, the count's window, the shortage on the order and its row, the answers; the tick in the step's sheet (4.6); none, no new press, word or row | `ui/src/parts/GoodsCount.tsx`, `ui/src/parts/useCountActs.ts` |
 | A driver who takes the goods first (the line's `left.first`), off (2026-12-31) | the driver's ticks, press and tabs, "Gọi khách" on a card on its way, the cancelled note told, the note's foot (4.10); the tick in the step's sheet (4.6) | `shared/src/line.ts`, `ui/src/driverTabs.ts` |
 | A mark on a changed note (`changedMark`), off (2026-12-30) | the driver's "Vừa đổi" on their list and home, and on the note beside the day or the goods that changed | `ui/src/useChanged.ts` |
+| How long delivery and order photos are kept (`photoYears`), for ever (2027-01-02) | a section "Thời gian lưu ảnh" under Delivery notes, "Giữ mãi" or 1, 2, 3 or 5 years, a shorter time saying what it deletes; an older photo reads "Ảnh quá hạn lưu"; none saved, no photo is hidden | `ui/src/parts/PhotoYearsSettings.tsx`, `ui/src/parts/usePicture.ts` |
 | Ready quantities (`quantityPicks`), none saved                                                                                                       | the presses under the line in hand                                                                                                                                               | `ui/src/parts/QuantityBox.tsx`                                        |
 | A product's own field picked on the order (`pickedOnOrder`)                                                                                          | a card a product with its table of boxes in a new order's and a draft's form, the same table in a window on a correction and a give; the line's picks on the order and the note, as a table (4.4)                                     | `ui/src/parts/PickTable.tsx`                                           |
 | Changing a note's driver (`changeDriver`), off                                                                                                       | the driver's pencil and the day's press on a driver's card                                                                                                                       | `ui/src/pages/client/DeliveryPage.tsx`                                |

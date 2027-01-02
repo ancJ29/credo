@@ -709,6 +709,7 @@ describe('a client’s settings as a file, for the operator', () => {
                 ...DEMO_CONFIG,
                 cancelReasons: ['Hết hàng', 'Đổi ý'],
                 quantityPicks: [10, 20],
+                photoYears: 1,
                 deliverySlip: slip,
                 customerTracking: { on: true, phone: '0907500001' },
               },
@@ -723,6 +724,7 @@ describe('a client’s settings as a file, for the operator', () => {
       const table = await screen.findByRole('table');
       expect(table.textContent).toContain('Hết hàng, Đổi ý');
       expect(table.textContent).toContain('10, 20');
+      expect(table.textContent).toContain(words.photoYears.yearsOne);
       expect(table.textContent).toContain(`${words.lists.yes}, ${phoneShown(slip.phone)}`);
       expect(table.textContent).toContain(`${words.lists.yes}, ${phoneShown('0907500001')}`);
       expect(table.textContent).toContain('size › s');

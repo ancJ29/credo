@@ -28,6 +28,7 @@ import {
   SPEAK_RULES,
 } from '../../parts/OrderRulesSettings';
 import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
+import { PhotoYearsSettings } from '../../parts/PhotoYearsSettings';
 import { QuantityPicksSettings } from '../../parts/QuantityPicksSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
 import { ShopPlaceSettings } from '../../parts/ShopPlaceSettings';
@@ -226,6 +227,9 @@ function ClientDocumentSetupForm({
         )}
         {kind === 'deliveries' && (
           <SlipSettings readKey={['client-slip', client.code]} {...settings} />
+        )}
+        {kind === 'deliveries' && (
+          <PhotoYearsSettings readKey={['client-photo-years', client.code]} {...settings} />
         )}
         {kind === 'deliveries' && (
           <SpeakSettings readKey={['client-speak', client.code]} {...settings} />

@@ -23,6 +23,9 @@ import {
   storedRosterSchema,
   storedSessionSchema,
   storedUserSchema,
+  photoDayOf,
+  PHOTO_ENDS,
+  PHOTO_KINDS,
 } from './records';
 
 describe('the kind of a record', () => {
@@ -367,5 +370,29 @@ describe('a photo’s object key', () => {
       { type: 'text/html' },
     ])
       expect(() => photoObjectKey({ ...parts, ...bad } as never), JSON.stringify(bad)).toThrow();
+  });
+
+  it('gives back the day of every key it makes, and no day of any other text', () => {
+    for (const kind of PHOTO_KINDS) {
+      expect(photoDayOf(photoObjectKey({ ...parts, kind }))).toBe(parts.day);
+    }
+    const made = photoObjectKey(parts);
+    for (const other of [
+      '',
+      'tenant/old.jpg',
+      'local/_demo/delivery/door.jpg',
+      `x/${made}`,
+      `${made}/x`,
+      `${made}.jpg`,
+      made.replace('.jpg', '.png'),
+      made.replace('.jpg', ''),
+      made.replace(parts.day, '2026-02-30'),
+      made.replace('/delivery/', '/logo/'),
+      made.replace(`/${parts.code}/`, '/_demo/'),
+      made.replace(`${parts.env}/`, 'A B/'),
+      made.replace(parts.id, 'door'),
+    ])
+      expect(photoDayOf(other), other).toBeNull();
+    expect(PHOTO_ENDS).toEqual({ delivery: true, order: true });
   });
 });

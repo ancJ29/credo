@@ -14,7 +14,8 @@ describe('the proof of a delivery', () => {
   const proof = (
     reply: {
       photos: {
-        url: string;
+        url?: string;
+        old?: true;
         taken?: {
           by: string;
           at: number;
@@ -24,10 +25,11 @@ describe('the proof of a delivery', () => {
       }[];
     },
     grid?: boolean,
+    pictureIsGone = vi.fn(() => Promise.resolve(false)),
   ) => {
     const getDeliveryPhoto = vi.fn().mockResolvedValue(reply);
     const page = {
-      api: { getDeliveryPhoto },
+      api: { getDeliveryPhoto, pictureIsGone },
       onSignedOut: vi.fn(),
       onForbidden: vi.fn(),
     } as unknown as PageProps;
@@ -138,5 +140,36 @@ describe('the proof of a delivery', () => {
     expect(document.querySelector('img')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByText(words.proofMissing)).toBeNull();
+  });
+
+  it('says one too old is, keeps who took it and the way to the map, and opens nothing', async () => {
+    atWidth('wide');
+    const taken = {
+      by: 'Minh',
+      at: 1_766_000_000_000,
+      source: 'camera' as const,
+      place: { lat: 10.7769, lng: 106.7009 },
+    };
+    proof({ photos: [{ old: true, taken }, { url: URL }] }, true);
+
+    expect(await screen.findByText(words.photoOld)).toBeTruthy();
+    expect(screen.getByText(/Taken by Minh/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: DICTIONARIES.en.places.view })).toBeTruthy();
+    expect(document.querySelectorAll('img')).toHaveLength(1);
+    // the one press is the other picture's own
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('says there is no photo where the store has none, with no press that reads it again', async () => {
+    atWidth('phone');
+    const gone = vi.fn(() => Promise.resolve(true));
+    proof({ photos: [{ url: URL }] }, false, gone);
+
+    await waitFor(() => expect(document.querySelector('img')).not.toBeNull());
+    fireEvent.error(document.querySelector('img')!);
+    expect(await screen.findByText(words.photoNone)).toBeTruthy();
+    expect(gone).toHaveBeenCalledWith(URL);
+    expect(screen.queryByText(words.proofMissing)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

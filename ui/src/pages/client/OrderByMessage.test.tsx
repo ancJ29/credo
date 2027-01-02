@@ -743,7 +743,7 @@ describe('the photos where they are read', () => {
     await user.click(squares()[0]);
     const window = await screen.findByRole('dialog', undefined, SLOW);
     fireEvent.error(within(window).getByRole('img'));
-    expect(within(window).getByText(words.orders.proofMissing)).toBeTruthy();
+    expect(await within(window).findByText(words.orders.proofMissing)).toBeTruthy();
     await user.click(within(window).getByRole('button', { name: words.common.retry }));
     expect(within(window).getByRole('img')).toBeTruthy();
   });

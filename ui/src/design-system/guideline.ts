@@ -4377,6 +4377,27 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'PhotoGap',
+      takes: [
+        {
+          prop: 'kind',
+          is: 'content',
+          line: 'Why there is no picture: past the time photos are kept, or none in the store. None given draws the mark alone, while the store is asked which.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'The picture mark over one line in muted grey, inside a thin border with rounded corners, filling the place it is given; it is no press.',
+      ],
+      states: [
+        { name: 'Past its time', line: 'The mark and “Ảnh quá hạn lưu”.' },
+        { name: 'No photo', line: 'The mark and “Không có ảnh”.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'DoorButton',
       takes: [
         { prop: 'children', is: 'content', line: 'The button’s words.' },
