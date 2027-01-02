@@ -5,7 +5,8 @@ import { type AddressInfo, createServer, type Server } from 'node:net';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A port nothing listens on now. Another process may take it before the child binds, which the
- * child reports by exiting, and `waitUntilUp` then says so with the child's own log. */
+ * child reports by exiting, and `waitUntilUp` then says so with the child's own log
+ * (`startOnDrawnPorts` draws again then). */
 export function freePort() {
   return new Promise<number>((resolve, reject) => {
     const probe = createServer();
@@ -34,6 +35,29 @@ export async function freePorts(count: number) {
   const ports = probes.map((probe) => (probe.address() as AddressInfo).port);
   await Promise.all(probes.map((probe) => new Promise<void>((done) => probe.close(() => done()))));
   return ports;
+}
+
+/** What a server says of a port it could not bind: Node's code, and Go's words. */
+const PORT_TAKEN = /EADDRINUSE|address already in use/i;
+
+/**
+ * Runs `start`, which starts a server and waits for it, on the ports `given` by the caller, or else
+ * on ports `draw` finds free now. A drawn port can be taken before the server binds it: a start
+ * refused for that is made once more, on ports drawn again. Any other failure, a second refusal, and
+ * a port the caller gave that is taken are passed on.
+ */
+export async function startOnDrawnPorts<P, T>(
+  given: P | undefined,
+  draw: () => Promise<P>,
+  start: (ports: P) => Promise<T>,
+): Promise<T> {
+  if (given !== undefined) return start(given);
+  try {
+    return await start(await draw());
+  } catch (error) {
+    if (!PORT_TAKEN.test((error as Error).message)) throw error;
+    return start(await draw());
+  }
 }
 
 export type Started = { child: ChildProcess; logFile: string; stop: () => Promise<void> };

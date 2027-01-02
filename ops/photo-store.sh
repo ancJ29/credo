@@ -141,7 +141,7 @@ if ! verdict; then
 fi
 if [ "$RELEASED" = 1 ]; then
   case " $DEPLOY_ENVS " in
-    *" $ENVNAME "*) echo "$ENVNAME already runs: it takes these at its next deploy: gh workflow run deploy.yml --ref deploy/$ENVNAME" ;;
+    *" $ENVNAME "*) echo "$ENVNAME already runs: it takes these at its next deploy: gh workflow run deploy.yml --ref deploy/$ENVNAME (where a remake stopped at its check, deploy.yml is still off: bash ops/remake.sh $ENVNAME instead)" ;;
     *) echo "$ENVNAME already runs: it takes these at its next release of the app: bash ops/app.sh $ENVNAME" ;;
   esac
 fi

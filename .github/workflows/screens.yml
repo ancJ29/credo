@@ -217,6 +217,22 @@ jobs:
           SITE: ${{ needs.build.outputs.site }}
         run: netlify deploy --no-build --dir=site --alias="${GITHUB_REF_NAME#screens/}" --site="$SITE"
 
+  # "Re-run failed jobs" after a red publish would otherwise end green with the old page still out: where the build is an
+  # earlier attempt's, this job runs and says so. It needs publish so that such a re-run takes it along.
+  unpublished:
+    needs: [build, publish]
+    if: ${{ !cancelled() && needs.build.outputs.ready == 'true' && needs.build.outputs.attempt != github.run_attempt }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    permissions:
+      contents: read
+    steps:
+      - name: Nothing was published
+        if: ${{ !env.ACT }}
+        run: |
+          echo "refused: nothing was published: the build is an earlier attempt's. Re-run all jobs, or ask at a new commit." >&2
+          exit 1
+
   # The published page and the real server, each asked once. It holds no token and installs nothing.
   asked:
     needs: [build, publish]

@@ -22,8 +22,8 @@ import {
 import { OPERATOR_NAME } from '@credo/shared/demo';
 import { SEAL_CLAUSE, sealedCall } from './ridge-seal';
 import { pageWithEncoding, pageWithLinks } from './running/page';
+import { Refused } from './refused';
 import { ensureService, rekeyService } from './register';
-import { checkRootPassword, passwordFrom, Refused, setRootPasswords } from './root-password';
 
 export type RidgeIo = {
   /** A line for the caller's output: a log, or a command substitution. */
@@ -32,9 +32,9 @@ export type RidgeIo = {
   show: (line: string) => void;
   err: (line: string) => void;
   fetch?: typeof fetch;
-  /** The clock `root-password`, `untenant` and `clear-checks` read the time from; the real one when none. */
+  /** The clock `hold-company`, `untenant` and `clear-checks` read the time from; the real one when none. */
   now?: () => number;
-  /** Everything on the standard input, which `root-password` reads the new password from. */
+  /** Everything on the standard input, which `rekey` reads the new key from. */
   stdin?: () => Promise<string>;
 };
 
@@ -161,7 +161,7 @@ async function homeCompany(store: CStorageClient, code: string) {
 }
 
 const USAGE =
-  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | root-password [--check] <code>… | company-hash [--neighbour] <code> | hold-company <code> <on|off> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out> [<walks address> <docs address>]' +
+  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | company-hash [--neighbour] <code> | hold-company <code> <on|off> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out> [<walks address> <docs address>]' +
   ` | ${SEAL_CLAUSE}`;
 
 /**
@@ -175,8 +175,7 @@ const USAGE =
  * code, one line each, the rest still going after a failure and the exit 1. The connection comes from the environment (C_STORAGE_URL and the BFF's
  * three keys; X_SUPER_ADMIN_KEY for `register` alone). Nothing it prints holds a key; a password is
  * printed once: the operator's to `show`, a client's root's to `out`.
- * `root-password` sets the named demo copies' roots to the password on the standard input and
- * prints no password; `--check` needs no connection. `page <on|off> <in> <out>` writes the UI's `index.html`
+ * `page <on|off> <in> <out>` writes the UI's `index.html`
  * with the body encoding's meta (or none, off) and needs no connection either; `plain-key` shows the environment's plain key
  * (worked out from INTERNAL_ACCESS_KEY alone) to the terminal and prints no key; `seal <method> <path> <base> <headers out> <body out>` makes one sealed call to an app's address, as a page does (`ridge-seal.ts`).
  * Returns the exit status: 2 for what was refused before anything was written, 1 for a failure.
@@ -188,12 +187,6 @@ export async function runRidge(
 ): Promise<number> {
   const [command, ...rest] = argv;
   try {
-    if (command === 'root-password' && rest[0] === '--check') {
-      const password = passwordFrom((await io.stdin?.()) ?? '');
-      const codes = checkRootPassword(rest.slice(1), password);
-      io.out(`checked: the password follows the rule, ${codes.length} demo copies named`);
-      return 0;
-    }
     if (command === 'copy-company' && rest[0] === '--check') {
       const [code, ...extra] = rest.slice(1);
       const typed = normaliseClientCode(code ?? '');
@@ -433,12 +426,6 @@ export async function runRidge(
         if (next) await line('neighbour', next.code);
         else io.out('neighbour: none');
       }
-      return 0;
-    }
-
-    if (command === 'root-password') {
-      const password = passwordFrom((await io.stdin?.()) ?? '');
-      await setRootPasswords(client(), rest, password, { out: io.out, now: io.now ?? Date.now });
       return 0;
     }
 

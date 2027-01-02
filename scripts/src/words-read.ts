@@ -1,4 +1,4 @@
-import { Refused } from './root-password';
+import { Refused } from './refused';
 
 /** A row of a words file: the key, both wordings and the partner's note. */
 export type WordsRow = { key: string; en: string; vi: string; note: string };

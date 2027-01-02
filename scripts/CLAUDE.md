@@ -14,7 +14,7 @@ Each finishes "everything in here is a ___", by [`code.md`](../docs/conventions/
 directory not on this list is not a directory, and a file with no sentence stays at the top.
 
 - **`demo/`**: a fact of the demo copies or of an invented company's days that more than one file reads
-  (`scripts/src/demo/mapping.ts`).
+  (`scripts/src/demo/days.ts`).
 - **`running/`**: the machine around a child process: a port, a spawn, a wait, a leftover, a static
   server, two folders of pixels, which worktree holds `main` (`scripts/src/running/claim.ts`), a stand-in
   photo store (`scripts/src/running/photo-store.ts`) and the served page's meta (`scripts/src/running/page.ts`),

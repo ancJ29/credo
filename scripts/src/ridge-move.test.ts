@@ -6,7 +6,6 @@ import { buildCStorage } from '@credo/bff/tests/build';
 import { freshTenant, type RunningCStorage, startCStorage } from '@credo/bff/tests/c-storage';
 import { type CStorageClient, recordKeys } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { allCopies } from './demo/mapping';
 import { runRidge } from './ridge';
 
 let cs: RunningCStorage;
@@ -30,13 +29,15 @@ const MARKS = {
   stopped: { form: 'sweeping', box: 'restore', sweepAt: 1, closed: false },
 } as const;
 
-/** A service of its own holding the first demo copy's company, its line carrying `mark`, and the
+const COMPANY = { code: 'shop-mot', name: 'Cửa hàng Một' };
+
+/** A service of its own holding one invented company, its line carrying `mark`, and the
  * terminal's commands run over it. `source` is the same service, handed as the copy-company's
  * source. Everything the commands could write is listed before and after by `everything`. */
-async function moving(form: keyof typeof MARKS | 'none', code: string = allCopies()[0].code) {
+async function moving(form: keyof typeof MARKS | 'none', code: string = COMPANY.code) {
   const tenant = await freshTenant(cs);
   const target = await freshTenant(cs);
-  const first = { code, company: allCopies()[0].company };
+  const first = { code, company: COMPANY.name };
   const made = await createClient(tenant.client, {
     code: first.code,
     name: first.company,
@@ -103,17 +104,6 @@ async function moving(form: keyof typeof MARKS | 'none', code: string = allCopie
 describe.each(['copying', 'sweeping'] as const)(
   'The terminal refuses a company whose line carries a move (%s) by name, writing nothing',
   (form) => {
-    it('root-password', async () => {
-      const t = await moving(form);
-      const before = await t.everything(t.store);
-      const result = await t.run(['root-password', t.code], 'Invented-New1!\n');
-      expect(result.status).toBe(2);
-      expect(result.err).toEqual([
-        `error: ${t.code}: it is moving to another box, stop or finish the move first`,
-      ]);
-      expect(await t.everything(t.store)).toEqual(before);
-    });
-
     it('untenant, a terminal delete', async () => {
       const t = await moving(form, 'check-20261107t095959z');
       const before = await t.everything(t.store);

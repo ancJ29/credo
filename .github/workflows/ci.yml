@@ -180,7 +180,7 @@ jobs:
   # The app's own gate, one job a package, so the longest job is the slowest package (the scripts tests, about
   # 15 minutes on GitHub's runner) and not their sum (about 24 minutes, measured on 11-13): each job runs
   # `pnpm --filter @credo/<package> check`, that package's typecheck and tests at 100 % and the repository-wide
-  # eslint, prettier and knip, all through ops/gate.sh; the scripts package's and the ui package's are each split in three kinds of job, below (a shard, the stages, the merge). Each job's cap is its own `timeout-minutes`, which says why where it differs from its neighbours. The job `app` below waits on every package job and is the name the deploy waits on.
+  # eslint, prettier and knip, all through ops/gate.sh; the scripts package's and the ui package's are each split in three kinds of job, below (a shard, the stages, the merge). Each job's cap is its own `timeout-minutes`, which says why where it differs from its neighbours. The job `app` below waits on every package job and is the app's one verdict; the deploy is another workflow, whose gate (ops/deploy-gate.sh) reads this whole run.
   # Go is set up in the BFF's job and the scripts' alone: the one `go build` the tests make is bff/tests/build.ts, reached
   # by the BFF's route tests and the scripts' stack tests. `--fail-if-no-match` makes a package name that matches nothing a red, not a green no-op.
   # The BFF's tests build the real c-storage, hence Go. The Lambda bundle's test runs the bundle in
@@ -376,7 +376,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm exec knip
 
-  # Waits on both, with no `if`: a red shard or a red stages job leaves it skipped, so `app` and the deploy are skipped too.
+  # Waits on both, with no `if`: a red shard or a red stages job leaves it skipped, so `app` is skipped too, and the run is not green, which the deploy's gate refuses.
   app-scripts:
     needs: [scripts-shard, scripts-stages]
     runs-on: ubuntu-24.04
@@ -551,7 +551,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm exec knip
 
-  # Waits on both, with no `if`: a red shard or a red stages job leaves it skipped, so `app` and the deploy are skipped too.
+  # Waits on both, with no `if`: a red shard or a red stages job leaves it skipped, so `app` is skipped too, and the run is not green, which the deploy's gate refuses.
   app-ui:
     needs: [ui-shard, ui-stages]
     runs-on: ubuntu-24.04
@@ -776,9 +776,9 @@ jobs:
       - name: Gate walk
         run: pnpm --filter @credo/walk --fail-if-no-match check
 
-  # The app's gate as the deploy knows it: green only when every package job is. No `if` here, on purpose: the
-  # default `success()` leaves this job skipped when a job it needs failed, was cancelled or was skipped, and the
-  # deploy, which needs this one and also has no status function in its `if`, is then skipped too.
+  # The app's whole gate as one job: green only when every package job is. No `if` here, on purpose: the
+  # default `success()` leaves this job skipped when a job it needs failed, was cancelled or was skipped. No job of
+  # another workflow needs it: deploy.yml's gate reads this whole run and refuses one that is not green.
   app:
     needs: [app-bff, app-scripts, app-shared, app-site, app-ui, app-visual, app-walk]
     runs-on: ubuntu-24.04

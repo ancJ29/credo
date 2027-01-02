@@ -454,67 +454,19 @@ Found by the line 35 review (Opus 5.5, 2026-11-01 14:27, `review-a`@`beeaedb`; i
 - `ops/test.sh#L1139`: the Seed step's minutes check (18 now, 15 when this was written) matches any step, and the `stepmin` read at `#L1141` makes it redundant.
 - `docs/plans/2026-11-02-seed-demo-safe.md#L5`: "10:4x" reads 10:47.
 
-## 46. The root-password door's read-back ignores its sign-out reply — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding L3)
-
-`scripts/src/root-password.ts#L94-L98` sends the sign-out and never reads its status, so a session the read-back left is not noticed. *Fix:* read the 204, name the code if not.
-
-*Trigger:* a session record seen left after a run.
-
-## 47. A failure before the first write is reported as if roots might be set — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding L4)
-
-`scripts/src/root-password.ts#L116` and `ops/root-password.sh#L107-L109`: any status but 2 sets `WRITTEN=1`, and lib.sh's ssh reads under `set -e` end exit 1 with no `== refused`. *Fix:* tell "before the first write" from "after" by what node printed, and trap the ssh reads into a refusal.
-
-*Trigger:* a failed read of the box seen reported as a possible partial set.
-
-## 48. The test's `rp_run` job is not a process-group leader and its driver has no deadline — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding L5)
-
-`ops/test.sh`, `rp_run` (`#L1886-L1897` before the merge): `e2e_launch` starts its job in its own session so `e2e_reap` can kill the group; `rp_run` does not, and `rp-driver.py` waits for a prompt for ever. *Fix:* the same `setsid` launch, and a deadline in the driver.
-
-*Trigger:* a hung ops test run.
-
-## 49. PASSWORD and SECRETS are never unset — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding I1)
-
-`ops/root-password.sh` keeps `PASSWORD` for the process's life, and lib.sh keeps `SECRETS`. *Fix:* unset each when its last use has passed.
-
-*Trigger:* the next change to either file.
-
 ## 50. Every ops run's keys go through grep's argv and bash 3.2 here-strings — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding I2)
 
-`ops/lib.sh#L122`, `#L127`, `#L165`, `#L609-L610`, `#L814-L815`: the keys the end-of-run search looks for are on grep's argument list, and a here-string is written to a temp file by bash 3.2 (the Mac's). *Fix:* one lib.sh change: split without here-strings and `grep -f /dev/stdin` on a pipe, as `search_extra` in `ops/root-password.sh` does.
+`ops/lib.sh#L122`, `#L127`, `#L165`, `#L609-L610`, `#L814-L815`: the keys the end-of-run search looks for are on grep's argument list, and a here-string is written to a temp file by bash 3.2 (the Mac's). *Fix:* one lib.sh change: split without here-strings and `grep -f /dev/stdin` on a pipe.
 
 *Narrowed 2026-11-12 (the safe scripts' fix pass):* the deploy check no longer reads the BFF's function settings whole, whose variables hold its two access keys and went through here-strings on every environment, production's included; it reads only the names and two non-secret values (`BFF_FN_QUERY` in `ops/lib.sh`), and a case holds that the stand-in refuses a read without that query. What stays is the box's key files read through here-strings (`read_keys`, `bff_env_read`) and the search's argument list.
 
 *Trigger:* the next lib.sh change.
 
-## 51. The leak advice "nothing to replace" is wrong for a password — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding I3)
+## 55. `OPS_TEST_NO_TTY` or `RIDGE_SCRIPTS_DIR` in the environment bypass checks on ridge — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding I7; narrowed 2026-11-12)
 
-`ops/lib.sh#L132` and the runbook's last bullet say "nothing to replace" for any labelled secret; a password in a log is replaced by choosing another. `search_extra` says so for its own; the shared words do not. *Fix:* word the label's advice per secret.
-
-*Trigger:* the next red naming a labelled secret.
-
-## 52. The guards step's 5 minutes against about 1 to 2 minutes more — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding I4)
-
-`.github/workflows/ci.yml#L203`: `ops/test.sh` grew by about 1 to 2 minutes with the root-password section. *Fix:* read the step's real time in CI and raise the limit if it nears 5.
-
-*Trigger:* the first push's CI run.
-
-## 53. A Ctrl-C at a prompt under bash 3.2 may leave the terminal's echo off — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding I5)
-
-`ops/root-password.sh` `type_password`: `read -s` is interrupted. *Fix:* `stty echo` in a cleanup (`stty sane` restores by hand).
-
-*Trigger:* the human's first run.
-
-## 54. `bash -x` or SHELLOPTS xtrace would trace the password — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding I6)
-
-`ops/root-password.sh` runs under whatever xtrace the caller set. *Fix:* `set +x` near the top.
+`ops/operator.sh` takes both from the environment, the test's own switches. *Narrowed:* on an environment not listed in `INVENTED_ENVS`, `real_ok` refuses both unless the tests' marker is set, so `operator.sh` is safe on production. Only ridge keeps the switches. *Fix:* read them only under a test marker, or drop the switches for a test-only wrapper.
 
 *Trigger:* the next change to the script.
-
-## 55. `OPS_TEST_NO_TTY` or `RIDGE_SCRIPTS_DIR` in the environment bypass two checks on ridge — the machine; *parked* until after the 11-04 demo (ridge-root-password, review of line 41, 2026-11-02, finding I7; narrowed 2026-11-12)
-
-`ops/root-password.sh` (and `ops/operator.sh`, the same pattern) takes both from the environment, the test's own switches. *Narrowed:* on an environment not listed in `INVENTED_ENVS`, `real_ok` refuses both unless the tests' marker is set, so `operator.sh` is safe on production; `root-password.sh` refuses it outright. Only ridge keeps the switches. *Fix:* read them only under a test marker, or drop the switches for a test-only wrapper.
-
-*Trigger:* the next change to either script.
 
 ## 56. Two reds filed as one cause are probably two faults: a `bff` case near its own time limit (measured), and a `ui` case that never found its element (cause not known) — the machine; `[OPEN]` (2026-11-02, rewritten 2026-11-08, corrected the same day)
 
@@ -782,7 +734,7 @@ About 119.4 s summed over 47 tests, as long as the whole package. It met the pla
 
 ## 132. A client's root password cannot be set from a terminal at all — the machine proposes, the human decides what a client's stack may receive; *parked* until a client's own stack (the client-readiness read, 2026-11-07, narrowed 2026-11-12)
 
-*Narrowed:* the guards this item first asked for are in `ops/lib.sh` (`refuse_real`, `real_ok`), and every script's answer on production is read on one page, [`ops/README.md`](../ops/README.md#on-production). What is left is a missing capability. `ops/root-password.sh` refuses every environment but ridge ("a client's own stack is the console's, never this"), and the console's route needs a live operator session and a fresh passkey touch (`bff/src/routes/root-password.ts`), so a client whose BFF is broken has no way to set one. *Fix:* decide whether a terminal path is wanted for a client's root, and under what proof of the person. *Trigger:* a client's own stack.
+*Narrowed:* the guards this item first asked for are in `ops/lib.sh` (`refuse_real`, `real_ok`), and every script's answer on production is read on one page, [`ops/README.md`](../ops/README.md#on-production). What is left is a missing capability. No script sets one: the console's route needs a live operator session and a fresh passkey touch (`bff/src/routes/root-password.ts`), so a client whose BFF is broken has no way to set one. *Fix:* decide whether a terminal path is wanted for a client's root, and under what proof of the person. *Trigger:* a client's own stack.
 
 ## 133. An unfinished client deletion is readable by nothing, so "deleted whole" is true of the door and not of the data — the machine; *parked* until a client's deletion is seen stopping part way (the client-readiness read, 2026-11-07)
 
@@ -1267,10 +1219,6 @@ The wait after wrong passwords (`docs/plans/2026-11-11-password-wait.md`) counts
 
 `LIVING` in `scripts/src/citations.ts` lists the living documents by path, and `docs/open-items.md` is not among them, so no step reads it. On 2026-11-09 a merge-conflict marker sat in that file through a full green gate for that reason. The log cites many files and symbols that later moved, and its dead citations have not been audited, so adding it today would turn the check red on old entries. *Fix:* audit the log's citations and repair or delete the dead ones, then add a `docs/open-items.md` entry to `LIVING`; a grep for a line starting with the conflict markers is the cheaper stopgap. *Trigger:* the next change to the citation check, or the next conflict in this file.
 
-## 271. A demo copy on a box other than the home box is not given a root password by the script — the machine; *parked* until a demo copy is needed on a second box (the pooled shape's plan, 2026-11-11, Low)
-
-The pooled shape's plan (`docs/plans/2026-11-11-pooled-shape.md`, decision 9) routes the root password script (`scripts/src/root-password.ts`) through a company's client over the home box alone, and has it refuse by name a copy whose line names another box: `ops/root-password.sh` opens one tunnel, to the home box. So a demo copy moved to a second box keeps its records, and its root password is the console's. (The seed that shared this limit was removed on 2026-12-06; `pnpm demo` keeps the same refusal on a local stack.) *Fix:* the ops script opens the copy's own box by name, as the plan teaches `box_open`, and hands the script that box. *Trigger:* a demo copy wanted on a box other than the home box.
-
 ## 272. The operator's services page checks the home box alone — the machine; *parked* until a second box holds a real company (the pooled shape's plan, 2026-11-11, Low)
 
 The services page (`ui/src/pages/operator/ServicesPage.tsx`) reads `shared/src/wire.ts`'s `servicesReplySchema`, one `storage` answer, which the back end takes from its one client's `health`. Once the pooled shape hands the back end more boxes, that page still says whether the home box answers and nothing of the others; the add form's list of boxes shows a box that does not answer, which covers the operator's choice but not the page an operator opens to see what is down. *Fix:* the reply names each box's build and time, the page a row a box, its walk's screens appended. *Trigger:* the first real company on a second box, or the watch's alarm on each box, whichever comes first.
@@ -1694,9 +1642,9 @@ The product is not the leak: the real check opens one master per run on its own 
 
 The red at `ops/check.sh#L237`, when the function's variables differ from the wanted names (`STORAGE_BOXES` missing after a box was added, or left after one was removed), says only the two lists. The fix is a deploy that writes the variables, `ops/app.sh <env>`; the red should name it, as the photo store's red names its one-off.
 
-## 497. Port 3191 is shared by the tests, 3196 with `root-password.sh`, and a "no layer four" line in box mode is false (the review of the check's list of a box added, 2026-11-16, Low) — the machine; `[DEFERRED]`
+## 497. Port 3191 is shared by the tests, and a "no layer four" line in box mode is false (the review of the check's list of a box added, 2026-11-16, Low) — the machine; `[DEFERRED]`
 
-The check's local port (`ops/check.sh#L54`, 3191) is the one the test stand-ins take as well, so a test run and a real check cannot run together; the nested run's port, the check's plus 5 (`ops/check.sh#L337`), is 3196, the port `ops/root-password.sh#L33` takes. And in box mode (`--box <name>`) `LAYER4` is set to 0 (`ops/check.sh#L105`), so the "skipped: <env>'s stack holds no layer four yet" line (`ops/check.sh#L219`) is printed for a stack that holds it. Give the nested run a port of its own, and say "not read in box mode" there.
+The check's local port (`ops/check.sh#L54`, 3191) is the one the test stand-ins take as well, so a test run and a real check cannot run together; the nested run's port, the check's plus 5 (`ops/check.sh#L337`), is 3196. And in box mode (`--box <name>`) `LAYER4` is set to 0 (`ops/check.sh#L105`), so the "skipped: <env>'s stack holds no layer four yet" line (`ops/check.sh#L219`) is printed for a stack that holds it. Give the check a port the tests do not take, and say "not read in box mode" there.
 
 ## 498. Two homes for the pieces a screen is built from, `parts/` and `components/` — the machine; *parked* until the human's answer on the design system's landings 2 and 3 (the design system's plan, 2026-11-16, Low)
 

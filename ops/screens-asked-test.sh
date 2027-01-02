@@ -85,6 +85,7 @@ ran() {
 YES='asked: the page is this build, and shop allows it'
 NO="refused: shop does not allow $ADDRESS: ops/origins.sh shop --add $ADDRESS"
 STALE='refused: the address shows another page than this build'
+UNREAD='refused: the address could not be read, so which build it shows is not known'
 UNKNOWN='so whether it allows the page is not known'
 
 echo "== the two questions after a publish"
@@ -113,7 +114,11 @@ echo "$OLD" >"$T/fake/page"
 ran "an old page that stays is refused" 1 "$STALE" ASKED_WAIT_S=0
 check "  and the server is not asked" 0 "$(grep -c OPTIONS "$T/fake/calls")"
 rm "$T/fake/page"
-ran "  as is a page that does not answer" 1 "$STALE" ASKED_WAIT_S=0
+ran "a page that never answers is said to be unread, not another build's" 1 "$UNREAD" ASKED_WAIT_S=0
+fresh
+echo "$OLD" >"$T/fake/page.1"
+rm "$T/fake/page"
+ran "  and one read once, then silent, shows another page" 1 "$STALE" ASKED_WAIT_S=1
 
 echo "== a call of another shape"
 for args in "review shop-site $SERVER shop" "review shop-site $SERVER shop ''"; do

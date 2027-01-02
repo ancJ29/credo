@@ -55,8 +55,8 @@ jobs:
     environment: ${{ needs.gate.outputs.env }}
     # One deploy at a time, never cancelled; a run waiting behind it is replaced by a newer one (shown
     # cancelled). The group sits behind `needs`, so deploys queue in the order their gates finish, not
-    # the order of the pushes: release.sh therefore ends green, "superseded", when ridge runs a newer
-    # commit.
+    # the order of the pushes: release.sh therefore ends green, "superseded", when the environment runs a
+    # newer commit.
     concurrency:
       group: ${{ needs.gate.outputs.env }}
       cancel-in-progress: false
