@@ -1,7 +1,13 @@
-/* The bottom bar's presses: 52 high at the least, growing with the text size, corners 12, words 16 at weight 700, breaking onto a further line where the bar is too narrow for them; as wide as the words where `auto`. */
+/* The bottom bar's presses: 52 high at the least, growing with the text size, corners 12, words 16 at weight 700, 12 at their sides (8 before an icon), breaking onto a further line where the bar is too narrow for them; as wide as the words where `auto`. */
 button.press,
 a.press {
   min-height: calc(52px * var(--credo-scale, 1));
+  --button-padding-x: 12px;
+}
+
+/* The filled press beside the outlined one keeps room for its words: at a larger text size the outlined one breaks first. */
+.press[data-tone='outline'] + .press {
+  min-width: 7.2em;
 }
 
 .press {
