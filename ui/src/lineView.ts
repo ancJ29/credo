@@ -102,13 +102,12 @@ export type StepChange = {
   /** At "the goods left": whether the driver takes the goods before reporting. */
   first?: boolean;
   /** How the step is gone by ("Cách đi"): beside the path, the one step orders are given from, where what is not
-   * delivered goes back, and the question its presses answer (`null`: none). */
+   * delivered goes back. */
   aside?: boolean;
   giveFrom?: boolean;
   rest?: boolean;
   /** Goods are counted at this step. */
   count?: boolean;
-  ask?: Words | null;
   /** At "delivered": the name of an order delivered in part; `null`: none. */
   parted?: Words | null;
 };
@@ -138,15 +137,16 @@ export function withStep(
   change: StepChange,
   wordOf: (kind: StepRow['kind'], key: string) => Words,
 ): Line {
-  const { orderWord, records, first, aside, giveFrom, rest, count, ask, parted, ...typed } = change;
+  const { orderWord, records, first, aside, giveFrom, rest, count, parted, ...typed } = change;
   // the step "the goods left" taken off says nothing else of itself; the give's sheet has the switch too, and stays
   if (records === false && row.key === 'left') return notRecorded(line);
-  const changedLine = waysChanged(
-    stepChanged(line, row, typed, wordOf),
-    row,
-    { aside, giveFrom, rest, count, ask, parted },
-    wordOf,
-  );
+  const changedLine = waysChanged(stepChanged(line, row, typed, wordOf), row, {
+    aside,
+    giveFrom,
+    rest,
+    count,
+    parted,
+  });
   const named =
     orderWord === undefined ? changedLine : ordered(changedLine, row, orderWord, wordOf);
   if (records === false) return notRecorded(named);
@@ -175,10 +175,8 @@ function waysChanged(
     giveFrom,
     rest,
     count,
-    ask,
     parted,
-  }: Pick<StepChange, 'aside' | 'giveFrom' | 'rest' | 'count' | 'ask' | 'parted'>,
-  wordOf: (kind: StepRow['kind'], key: string) => Words,
+  }: Pick<StepChange, 'aside' | 'giveFrom' | 'rest' | 'count' | 'parted'>,
 ): Line {
   let next = line;
   if (aside !== undefined) {
@@ -197,22 +195,6 @@ function waysChanged(
   }
   if (rest !== undefined) next = rest ? { ...next, rest: row.key } : without(next, 'rest');
   if (count !== undefined) next = count ? { ...next, count: row.key } : without(next, 'count');
-  if (ask !== undefined) {
-    const asked = <Held extends { ask?: Words | undefined }>({ ask: _was, ...held }: Held) => ({
-      ...held,
-      ...(ask ? { ask } : {}),
-    });
-    next =
-      row.key === 'confirmed'
-        ? {
-            ...next,
-            confirmed: asked(next.confirmed ?? { word: wordOf('order', row.key) }),
-          }
-        : {
-            ...next,
-            steps: next.steps.map((step) => (step.key === row.key ? asked(step) : step)),
-          };
-  }
   if (parted !== undefined) {
     next = parted ? { ...next, parted: { ...next.parted, word: parted } } : without(next, 'parted');
   }

@@ -1,5 +1,4 @@
 import {
-  FLOW_KINDS,
   type Language,
   orderDayOf,
   type OrderDoc,
@@ -7,7 +6,6 @@ import {
   type OrderLine,
   hereOf,
   type SendOrderRequest,
-  statusOf,
   statusWord,
 } from '@credo/shared';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -16,7 +14,6 @@ import type { RowAct, RowTake } from '../components/molecules/MoveRow';
 import { Dialog } from '../components/organisms/Dialog';
 import { Loaded } from '../frame/Loaded';
 import {
-  backMovesFor,
   nextMoveFor,
   useFlow,
   useGiveAct,
@@ -64,7 +61,7 @@ export type OrderPressProps = {
   onTheirs: (current: OrderDoc) => void;
 };
 
-/** An order's presses beside the company's moves, which the row from 768 and a phone's foot draw alike: the confirm of a draft or the give, "Giao ngoài" and its finish, each for whoever may press its step (`usePresses`), whose turn it is and the step's question, the take-away with its window, and the windows of the give and of the reopen. The confirm and the give open one dialog for the driver and the day, at every width; a company that confirms first confirms at once. The cancel's question is `CancelAsk`. */
+/** An order's presses beside the company's moves, which the row from 768 and a phone's foot draw alike: the confirm of a draft or the give, "Giao ngoài" and its finish, each for whoever may press its step (`usePresses`), whose turn it is, the take-away with its window, and the windows of the give and of the reopen. The confirm and the give open one dialog for the driver and the day, at every width; a company that confirms first confirms at once. The cancel's question is `CancelAsk`. */
 export function useOrderPresses({
   page,
   doc,
@@ -99,22 +96,8 @@ export function useOrderPresses({
   const asksShort = unanswered && counted.answers.length > 0;
   // nothing at all to give now: waiting is the one answer, made at the press with no sheet of one choice
   const onlyWaits = asksShort && rest.length === 0 && counted.answers.join() === 'wait';
-  const shortSaid = unanswered
-    ? t(asksShort ? 'orders.shortAsk' : 'orders.shortOnly', { sum: counted.missing })
-    : undefined;
-  // the question the presses of this step answer, for whoever may press one, while no note lives
+  const shortSaid = unanswered ? t('orders.shortOnly', { sum: counted.missing }) : undefined;
   const answers = presses.moves('order', order, i18n.language as Language);
-  const forward = answers.length - backMovesFor(flow, 'order', order, answers).length;
-  const asked =
-    !counted.count &&
-    turn === null &&
-    order.state === 'confirmed' &&
-    order.request === null &&
-    forward > 0
-      ? flow.kinds['order']?.statuses.find(
-          ({ key }) => key === statusOf(FLOW_KINDS, flow, 'order', order),
-        )?.ask?.[i18n.language as Language]
-      : undefined;
   // a confirmed order's filled button is its next step while it has one, the give plain beside it
   const hasNext = nextMoveFor(flow, 'order', order, answers) !== undefined;
   const counting = counted.count || asksShort;
@@ -370,7 +353,6 @@ export function useOrderPresses({
   );
   return {
     turn,
-    asked,
     acts,
     /** What is missing of a shortage not answered yet. */
     shortSaid,
