@@ -62,7 +62,7 @@ function NewVisit({
   const [from] = useState(() => params.get('copy'));
   const typed = useTypedNew(page, asked, fresh);
   const phone = usePhone();
-  const spent = useSpentForm(page, asked);
+  const { spent, opened } = useSpentForm(page, asked);
   if (spent || !typed.ready)
     return (
       <>
@@ -73,16 +73,26 @@ function NewVisit({
   const copied =
     !typed.found && from !== null && filedKindOf(from) === 'orders' && madeOn(from) !== null;
   return copied ? (
-    <CopyOrderPage page={page} id={from} typed={typed} />
+    <CopyOrderPage page={page} id={from} typed={typed} opened={opened} />
   ) : (
-    <NewOrder page={page} start={undefined} typed={typed} />
+    <NewOrder page={page} start={undefined} typed={typed} opened={opened} />
   );
 }
 
 type Typed = ReturnType<typeof useTypedNew>;
 
 /** The original is read first, then the form starts from it; an order that is not there is said so. */
-function CopyOrderPage({ page, id, typed }: { page: PageProps; id: string; typed: Typed }) {
+function CopyOrderPage({
+  page,
+  id,
+  typed,
+  opened,
+}: {
+  page: PageProps;
+  id: string;
+  typed: Typed;
+  opened: () => void;
+}) {
   const { t } = useTranslation();
   const copy = useOrder(page, id);
   const phone = usePhone();
@@ -95,7 +105,7 @@ function CopyOrderPage({ page, id, typed }: { page: PageProps; id: string; typed
             {t('orders.orderNotThere')}
           </NotThere>
         ) : (
-          <NewOrder page={page} start={copyStart(copy.doc)} typed={typed} />
+          <NewOrder page={page} start={copyStart(copy.doc)} typed={typed} opened={opened} />
         )}
       </Loaded>
     </>
@@ -106,10 +116,13 @@ function NewOrder({
   page,
   start,
   typed,
+  opened,
 }: {
   page: PageProps;
   start: CopyStart | undefined;
   typed: Typed;
+  /** Said as the saved order's page is asked for (`useSpentForm`). */
+  opened: () => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -212,6 +225,7 @@ function NewOrder({
           else putOrder(client, saved);
           if (!here.current) return;
           // in the form's place in the history: back never leads to the form just saved
+          opened();
           void navigate(`/orders/${saved.record.id}`, {
             replace: true,
             ...(again

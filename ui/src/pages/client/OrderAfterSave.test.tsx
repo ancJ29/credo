@@ -194,6 +194,30 @@ describe('an order saved, then gone back from', () => {
     expect(api.createOrder).toHaveBeenCalledOnce();
   });
 
+  it('leads to the list where back is pressed before the order is drawn', async () => {
+    const { api } = open('/orders', { history: 'new', to: '/orders/new' });
+    await list();
+    await filled(false, 'phone');
+    const replace = window.history.replaceState.bind(window.history);
+    let clock = 0;
+    vi.spyOn(window.history, 'replaceState').mockImplementation((...entry) => {
+      replace(...entry);
+      if (clock > 0 || !String(entry[2]).startsWith('/orders/O')) return;
+      // a slow phone: React gives way at every step of its drawing, and the way back is heard first
+      vi.spyOn(performance, 'now').mockImplementation(() => (clock += 10));
+      clock = 10;
+      window.history.back();
+    });
+
+    await press(words.orders.saveDraft);
+
+    await waitFor(() => expect(window.location.pathname).toBe('/orders'), SLOW);
+    await list();
+    expect(screen.queryByRole('button', { name: words.orders.stepNext })).toBeNull();
+    expect(saves()).toEqual([]);
+    expect(api.createOrder).toHaveBeenCalledOnce();
+  });
+
   it('leads to the list where its address is named again', async () => {
     const kv = memory();
     const { api } = open('/orders/new', { kv, history: 'new' });
