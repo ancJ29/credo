@@ -3908,7 +3908,9 @@ printf '#!/bin/sh\nif [ "${1:-}" = --version ]; then echo 4.2.0; fi\n' >"$E2E/fa
 # (node --import tsx ...) with the real one.
 REAL_NODE=$(command -v node)
 # shellcheck disable=SC2016 # the stand-in's literal text
-printf '#!/bin/sh\nif [ "${1:-}" = --import ]; then exec "%s" "$@"; fi\nexit 0\n' "$REAL_NODE" >"$E2E/fakebin/node"
+# With FAKE_SWEEP set, the photo sweep's command is stood in for (its own tests run it whole): the call is kept, and the
+# answer is the file's lines of that verb (`list|…`, `delete|…`), exit 1 where it holds `<verb>-exit|1`.
+printf '#!/bin/sh\nif [ "${1:-}" = --import ]; then\n  if [ -n "${FAKE_SWEEP:-}" ] && [ "${4:-}" = photo-sweep ]; then\n    shift 4; echo "$*" >>"$FAKE_STATE/sweep.calls"\n    sed -n "s/^$1|//p" "$FAKE_SWEEP"; if grep -q "^$1-exit|1" "$FAKE_SWEEP"; then exit 1; fi; exit 0\n  fi\n  exec "%s" "$@"\nfi\nexit 0\n' "$REAL_NODE" >"$E2E/fakebin/node"
 # The stand-in ssh is the master: opening it starts the real c-storage on the forwarded port (or
 # fails as ssh does with ExitOnForwardFailure when the port is taken); -O check asks whether it is
 # alive, -O exit stops it; a command on the box prints the keys. FAKE_STEAL=1 takes the port first.
@@ -5894,6 +5896,53 @@ check "in GitHub's job it refuses before anything else" "1 1" "$rc $(grep -c "ne
 rc=0
 out=$(bash "$E2E/repo/ops/plain-key.sh" 2>&1) || rc=$?
 check "with no environment it prints its usage and exits 2" "2 usage: ops/plain-key.sh <env>" "$rc $out"
+
+echo "== ops/photo-sweep.sh (the photos past their company's time: listed, and deleted only after the environment's name is typed) (photo-retention, run B)"
+printf '%s\n' 'list|an-sport    1 year    delivery: 1 day, 23/12/2025 to 23/12/2025, 2 photos    order: none' 'list|to delete: 2 photos (list 2-0123456789abcdef)' 'delete|deleted: 2 photos' >"$WORK/sweep-green"
+{ cat "$WORK/sweep-green"; echo 'list-exit|1'; echo 'delete-exit|1'; } >"$WORK/sweep-skipped"
+printf '%s\n' 'list|to delete: 0 photos (list 0-e3b0c44298fc1c14)' >"$WORK/sweep-none"
+printf '%s\n' 'list|error: the photo store did not answer' 'list-exit|1' >"$WORK/sweep-broken"
+sweep_run() { # <state name> <the stand-in's answers> <what is typed> [args after the environment…]: the script whole in the clone
+  e2e_fresh "$1"
+  : >"$S/bff.made"
+  printf '%s\n' "$3" >"$S/typed"
+  local answers=$2
+  shift 3
+  RC=0
+  (cd "$E2E/repo" && env OPS_TEST_NO_TTY=1 FAKE_PHOTO_STORE=1 FAKE_SWEEP="$answers" bash ops/photo-sweep.sh ridge "$@") >"$S/out" 2>&1 <"$S/typed" || RC=$?
+}
+sweep_calls() { tr '\n' ';' <"$S/sweep.calls" 2>/dev/null || true; }
+sweep_run sweep-list "$WORK/sweep-green" ''
+check "alone it lists and ends green, deleting nothing" "0 list ridge; 1 == green" \
+  "$RC $(sweep_calls) $(grep -c '^an-sport    1 year ' "$S/out" || true) $(grep '^== green' "$S/out" || true)"
+check "  and no key, no address of the bucket, is in the log" 0 "$(cat "$OPS_LOG_DIR"/*.log | grep -cF -e "$FAKE_PSEC" -e "$FAKE_PKID" -e "$FAKE_PURL" -e "$FAKE_SKEY" || true)"
+sweep_run sweep-delete "$WORK/sweep-green" ridge --delete
+check "with --delete and the name typed, it deletes the list it showed" "0 list ridge;delete ridge 2-0123456789abcdef; 1" \
+  "$RC $(sweep_calls) $(grep -c '^deleted: 2 photos$' "$S/out" || true)"
+for typed in '' yes fjord; do
+  sweep_run sweep-wrong "$WORK/sweep-green" "$typed" --delete
+  check "  anything else typed ('$typed') deletes nothing" "1 list ridge; 1" \
+    "$RC $(sweep_calls) $(grep -c "not the environment's name: nothing was deleted" "$S/out" || true)"
+done
+sweep_run sweep-skipped "$WORK/sweep-skipped" ridge --delete
+check "a skipped company: the rest is deleted, and the run ends red" "1 list ridge;delete ridge 2-0123456789abcdef; 1" \
+  "$RC $(sweep_calls) $(grep -c '^== red$' "$S/out" || true)"
+sweep_run sweep-none "$WORK/sweep-none" ridge --delete
+check "nothing past its time: nothing is asked and nothing deleted, green" "0 list ridge; 1" \
+  "$RC $(sweep_calls) $(grep -c '^nothing is past its time' "$S/out" || true)"
+sweep_run sweep-broken "$WORK/sweep-broken" ridge --delete
+check "a list that could not be made deletes nothing" "1 list ridge; 1" \
+  "$RC $(sweep_calls) $(grep -c '^error: the list could not be made' "$S/out" || true)"
+e2e_fresh sweep-notty
+e2e_run photo-sweep.sh ridge --delete
+check "without a terminal it refuses, before the box is reached" "1 1 gone" \
+  "$RC $(grep -c 'no terminal on the input' "$S/out" || true) $(file_state "$S/ssh.calls")"
+rc=0
+out=$(GITHUB_ACTIONS=true bash "$E2E/repo/ops/photo-sweep.sh" ridge 2>&1) || rc=$?
+check "in GitHub's job it refuses before anything else" "1 1" "$rc $(grep -c 'never by a job' <<<"$out" || true)"
+rc=0
+out=$(bash "$E2E/repo/ops/photo-sweep.sh" ridge --all 2>&1) || rc=$?
+check "another word than --delete prints its usage and exits 2" "2 usage: ops/photo-sweep.sh <env> [--delete]" "$rc $out"
 
 echo "== ops/company-restore.sh (row 16: any company of any environment, every refusal before the box is touched; the second c-storage ends by itself and at the run's end; nothing live is written by the restore, and the proof writes nothing) (docs/plans/2026-11-11-store-pages-copy.md, real-client-ready piece 13)"
 # The box's helpers and the script that calls them, read as text, as the restore's are.
