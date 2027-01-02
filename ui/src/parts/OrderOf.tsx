@@ -56,7 +56,7 @@ import { shownDay } from '../day';
 import { seesPrices } from '../sees';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { PageProps } from '../page';
-import { CopyFailed } from './CopyAge';
+import { useRecordRead } from './useRecordRead';
 import { PageShell } from './PageShell';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
@@ -177,6 +177,7 @@ export function OrderOf({
     letEditGo,
     save,
   } = useOrderOf(page, id, day);
+  const recordRead = useRecordRead(page, copy);
   // The delivery's day is changed beside the day, in the information tab: the window and its message are the page's.
   const dayMove = useDayMove(page, copy.live ?? null, (current) => showDelivery(client, current));
 
@@ -504,7 +505,7 @@ export function OrderOf({
               />
             </Text>
           )}
-          <CopyFailed failed={copy.checkFailed} />
+          {recordRead.says}
           {/* a cancel is said by the badge and the box under the head */}
           {done && done.what !== 'cancelled' && (
             <DoneSaid key={done.v} phone={phone}>
@@ -631,7 +632,7 @@ export function OrderOf({
   }
 
   return (
-    <Loaded status={copy.status} onRetry={copy.reload}>
+    <Loaded status={copy.status} onRetry={recordRead.reload}>
       {doc === null ? (
         <NotThere back={{ href: '/orders', children: t('orders.back') }}>
           {t('orders.orderNotThere')}

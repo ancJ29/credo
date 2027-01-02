@@ -194,9 +194,16 @@ describe('the company’s fields could not be read', () => {
     await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
     first.unmount();
 
-    open(`/orders/${draft.id}`, kv, unread().override);
-    expect(await retry()).toBeTruthy();
+    const { fields, override } = unread();
+    open(`/orders/${draft.id}`, kv, override);
+    // one line and one retry, the page's, which reads the fields and brings the form back
+    const again = await retry();
     expect(noteBox()).toBeNull();
+
+    fields.failing = false;
+    await user.click(again);
+
+    await waitFor(() => expect(noteBox()?.value).toContain('của tôi'), SLOW);
   });
 
   /** The clock moved on, far enough for a read that asks itself again to have done so many times. */
