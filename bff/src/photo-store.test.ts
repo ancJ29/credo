@@ -1,7 +1,13 @@
 import net from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import { canonicalRequest, photoAddress, photoStoreOf, type SignInput, signUrl } from './photo-store';
+import {
+  canonicalRequest,
+  photoAddress,
+  photoStoreOf,
+  type SignInput,
+  signUrl,
+} from './photo-store';
 
 // AWS's published example of a signed address: a GET of `test.txt` from `examplebucket`, signed
 // with the documented example key on 2013-05-24, valid 86400 seconds, region us-east-1.
