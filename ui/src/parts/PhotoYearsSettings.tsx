@@ -97,9 +97,7 @@ export function PhotoYearsSettings({
   const { doc } = part;
 
   function send(doc: ConfigDoc, years: PhotoYears | undefined) {
-    return part.run(() =>
-      saveSetting({ read, save }, 'photoYears', doc.config.photoYears, years),
-    );
+    return part.run(() => saveSetting({ read, save }, 'photoYears', doc.config.photoYears, years));
   }
 
   return (

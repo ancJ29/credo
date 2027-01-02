@@ -104,7 +104,9 @@ export function PhotoSquares({
   const open = photos[at]?.src;
   const pictures = usePicture(api);
   /** A picture that did not load, though the store did not say it has none. */
-  const unloaded = photos.some(({ src }) => src !== undefined && pictures.stateOf(src) === 'failed');
+  const unloaded = photos.some(
+    ({ src }) => src !== undefined && pictures.stateOf(src) === 'failed',
+  );
   if (photos.length === 0) return null;
   return (
     <>

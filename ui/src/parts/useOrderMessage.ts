@@ -124,7 +124,7 @@ export function useOrderMessage(
     /** The addresses of the order's photos were not read. */
     failed: sent.failed,
     /** A save has photos to send from this device. */
-    sends: photos.some((id) => sent.local[id] && !sent.urls[id]),
+    sends: photos.some((id) => sent.local[id] && sent.lacks(id)),
     again: sent.again,
     page,
     /** The saved draft these are of, and how many of its photos did not go from this device: a confirmed order names
@@ -137,7 +137,7 @@ export function useOrderMessage(
     unsent:
       sent.reading || sent.failed
         ? 0
-        : saved.filter((id) => photos.includes(id) && sent.local[id] && !sent.urls[id]).length,
+        : saved.filter((id) => photos.includes(id) && sent.local[id] && sent.lacks(id)).length,
     switches,
     /** The part is drawn: the message's box, or what the order holds. */
     offered: switches || doc?.record.message !== undefined,

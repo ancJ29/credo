@@ -35,6 +35,7 @@ import { BrandName } from '../components/atoms/BrandName';
 import { DoorButton } from '../components/atoms/DoorButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { Caption } from '../components/atoms/Caption';
+import { PHOTO_SIDE, PhotoGap } from '../components/atoms/PhotoGap';
 import { CardFrame } from '../components/atoms/CardFrame';
 import { StepPress } from '../components/atoms/StepPress';
 import { ToneFrame } from '../components/atoms/ToneFrame';
@@ -488,6 +489,15 @@ function FieldLabelSample() {
 function CaptionSample({ italic }: { italic?: boolean }) {
   const { t } = useTranslation();
   return <Caption italic={italic}>{t('staff.colPhone')}</Caption>;
+}
+
+/** Why a stored photo has no picture, in a square of a grid. */
+function PhotoGapSample({ kind }: { kind: 'old' | 'none' }) {
+  return (
+    <Box w={PHOTO_SIDE} h={PHOTO_SIDE}>
+      <PhotoGap kind={kind} />
+    </Box>
+  );
 }
 
 /** The tone box in a colour, with no colour, and the card frame and step press around the dictionary's words. */
@@ -1730,6 +1740,25 @@ export const ENTRIES: Entry[] = [
     states: [
       { name: 'A caption', node: <CaptionSample /> },
       { name: 'Italic', node: <CaptionSample italic /> },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'PhotoGap',
+    kind: 'Frame',
+    description:
+      'Where a stored photo would be and is not: the picture mark and one line, in a soft frame that fills its place. Not pressable.',
+    props: "kind?: 'old' | 'none'",
+    useWhen: [
+      'A delivery’s or a customer’s photo is past the time its company keeps photos (`old`), or the store has none (`none`).',
+    ],
+    dontUseWhen: [
+      'A picture that did not load may load on another try: say it with FormMessage and a press.',
+    ],
+    instead: 'FormMessage',
+    states: [
+      { name: 'Past its time', node: <PhotoGapSample kind="old" /> },
+      { name: 'No photo', node: <PhotoGapSample kind="none" /> },
     ],
   },
   {

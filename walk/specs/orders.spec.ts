@@ -542,14 +542,14 @@ async function walk(page: Page, language: Language, width: number) {
   await at('orders-14-repriced');
 
   // 15. A delivered request whose picture never arrived: the driver asked where to send it and
-  // delivered without sending, so the office reads that it did not arrive, never a broken picture.
+  // delivered without sending, so the office reads that there is no photo, never a broken picture.
   await open(page, language, { path: '/deliveries', photoLost: true });
   await openRequest(waiting.number);
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
   ).toBeVisible();
   // A delivered note opens on its proof tab at every width: its photo is drawn at once.
-  await expect(page.getByRole('alert')).toContainText(words.orders.proofMissing);
+  await expect(page.getByText(words.orders.photoNone)).toBeVisible();
   // The line beside the badge says the minute and the day the server took the delivery: the fake's story clock on one side, the real clock on the stack. It is one block of its own words on both sides, so the mask hides the time and moves nothing.
   const deliveredAt = page.getByText(
     new RegExp(

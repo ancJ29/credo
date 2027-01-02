@@ -64,11 +64,15 @@ export function MessagePhotos({
 }) {
   const phone = usePhone();
   const named = ids ?? [];
-  const { local, urls, reading, failed, again, squareOf } = useMessagePhotos(page, of, named);
+  const { local, urls, lacks, reading, failed, again, squareOf } = useMessagePhotos(
+    page,
+    of,
+    named,
+  );
   if (named.length === 0) return null;
   const squares = named.map((id) => squareOf(id, urls[id] ?? local[id]));
   // nothing is said of what arrived where the addresses were not read
-  const unsent = reading || failed ? 0 : named.filter((id) => !urls[id] && local[id]).length;
+  const unsent = reading || failed ? 0 : named.filter((id) => lacks(id) && local[id]).length;
   return (
     <Stack gap="xs">
       <PhotoSquares
