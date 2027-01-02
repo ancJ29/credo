@@ -8,7 +8,7 @@ import { browserNameOf } from '@credo/shared';
 
 type Agent = Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'>;
 
-export type Browser = 'safari' | 'chrome' | 'edge' | 'firefox' | 'samsung' | 'other';
+type Browser = 'safari' | 'chrome' | 'edge' | 'firefox' | 'samsung' | 'other';
 
 /** What a browser's own words say of it. */
 export function browserOf({ userAgent, platform, maxTouchPoints }: Agent) {
