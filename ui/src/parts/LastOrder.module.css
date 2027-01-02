@@ -1,0 +1,26 @@
+/* A quiet press under a line of words or at its end: its own words start or end where the text does, and its press
+   reaches past that edge by the page's side, as wide as it is elsewhere (the padding taken from one side is given to
+   the other). The button's line is 1 px of each side. */
+.start,
+.end {
+  display: flex;
+  flex: none;
+}
+
+.start {
+  margin-inline-start: calc(-1 * var(--mantine-spacing-md));
+}
+
+.end {
+  margin-inline-end: calc(-1 * var(--mantine-spacing-md));
+}
+
+.start > button {
+  padding-inline: calc(var(--mantine-spacing-md) - var(--credo-px-1))
+    calc(2 * var(--button-padding-x) - var(--mantine-spacing-md) + var(--credo-px-1));
+}
+
+.end > button {
+  padding-inline: calc(2 * var(--button-padding-x) - var(--mantine-spacing-md) + var(--credo-px-1))
+    calc(var(--mantine-spacing-md) - var(--credo-px-1));
+}

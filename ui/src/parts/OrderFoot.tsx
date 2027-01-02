@@ -1,4 +1,5 @@
 import { Text } from '@mantine/core';
+import { IconArrowRight } from '@tabler/icons-react';
 import type { SavedOrder } from '@credo/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -128,7 +129,14 @@ export function PhoneOrderPresses({
         .filter((press) => !atFoot.includes(press))
         .map(({ word, symbol, icon, onPress }) => ({
           label: word,
-          icon: symbol ?? (icon && flowIconNode(icon, ICON_SIZES.button)),
+          // a company's step may have no icon of its own: every row of the sheet still starts with one
+          icon:
+            symbol ??
+            (icon ? (
+              flowIconNode(icon, ICON_SIZES.button)
+            ) : (
+              <IconArrowRight size={ICON_SIZES.button} />
+            )),
           onClick: onPress!,
           disabled: busy,
         })),

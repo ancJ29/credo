@@ -351,6 +351,34 @@ describe('an order’s foot', () => {
     SLOW.timeout,
   );
 
+  /** The rows of a phone's "⋯", each with whether it starts with an icon. */
+  const rows = async () => {
+    await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
+    const sheet = await screen.findByRole('dialog');
+    return [...sheet.querySelectorAll('button')]
+      .filter((one) => one.getAttribute('aria-label') !== words.parts.close)
+      .map((one) => [one.textContent, one.querySelector('svg') !== null]);
+  };
+
+  it('starts every row of "⋯" with an icon, for a step with none and for a return', async () => {
+    atWidth('phone');
+    const steps = line.steps.map((step) =>
+      step.key === 'found' ? { ...step, icon: undefined } : step,
+    );
+    open({ order: unsent, record: returning }, { ...line, steps }, OFFICE);
+    await heading();
+    const moved = await rows();
+    expect(moved).toContainEqual(['Có hàng', true]);
+    expect(moved.filter(([, icon]) => !icon)).toEqual([]);
+    cleanup();
+
+    open({ order: fulfilled }, line);
+    await heading();
+    const after = await rows();
+    expect(after).toContainEqual([words.orders.customerReturn, true]);
+    expect(after.filter(([, icon]) => !icon)).toEqual([]);
+  });
+
   it('brings a refused cancel into view where it took the last press', async () => {
     atWidth('phone');
     const shown = vi.fn();
