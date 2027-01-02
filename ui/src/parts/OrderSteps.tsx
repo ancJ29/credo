@@ -219,7 +219,7 @@ export function OrderStatusRow(
   } = props;
   const { t } = useTranslation();
   const phone = usePhone();
-  const { turn, asked, acts, movesFilled, said, take, cancelling, windows } =
+  const { turn, asked, acts, movesFilled, shortSaid, said, take, cancelling, windows } =
     useOrderPresses(props);
   if (part === 'cancel') {
     if (take === undefined) return null;
@@ -267,6 +267,7 @@ export function OrderStatusRow(
       {/* beside the buttons, at whichever side the row puts them */}
       {turn !== null && <Text data-act="turn">{turn}</Text>}
       {asked !== undefined && <Text data-act="turn">{asked}</Text>}
+      {shortSaid !== undefined && <Text data-act="turn">{shortSaid}</Text>}
       <OrderMoves
         page={page}
         doc={doc}

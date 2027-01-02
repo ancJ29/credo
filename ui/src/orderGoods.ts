@@ -1,4 +1,11 @@
-import { addDays, type Language, type Order, type OrderLine, owedDayOf } from '@credo/shared';
+import {
+  addDays,
+  addQuantities,
+  type Language,
+  type Order,
+  type OrderLine,
+  owedDayOf,
+} from '@credo/shared';
 import type { TFunction } from 'i18next';
 import { shownDay } from './day';
 import { numberOf } from './number';
@@ -14,6 +21,29 @@ export function piecesOf(
   const sums = new Map<string, number>();
   for (const { unit, quantity } of lines) sums.set(unit, (sums.get(unit) ?? 0) + quantity);
   return [...sums].map(([unit, sum]) => `${numberOf(sum, language)} ${unit}`).join(', ');
+}
+
+/** The pieces there are of the pieces ordered, a unit each: "92/100 cái". */
+export function piecesThere(
+  lines: readonly Pick<OrderLine, 'unit' | 'quantity'>[],
+  short: readonly Pick<OrderLine, 'unit' | 'quantity'>[],
+  language: Language,
+) {
+  const sums = new Map<string, { all: number; missing: number }>();
+  for (const { unit, quantity } of lines) {
+    const sum = sums.get(unit) ?? { all: 0, missing: 0 };
+    sums.set(unit, { ...sum, all: addQuantities(sum.all, quantity) });
+  }
+  for (const { unit, quantity } of short) {
+    const sum = sums.get(unit)!;
+    sums.set(unit, { ...sum, missing: addQuantities(sum.missing, quantity) });
+  }
+  return [...sums]
+    .map(
+      ([unit, { all, missing }]) =>
+        `${numberOf(addQuantities(all, -missing), language)}/${numberOf(all, language)} ${unit}`,
+    )
+    .join(', ');
 }
 
 /** The first products' names, each product once, then how many more; the words of an order with none. */

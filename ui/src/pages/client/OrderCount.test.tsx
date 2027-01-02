@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { byRoot, openApp } from '../../../tests/open';
+import { pressMenuAct } from '../../../tests/orderMenu';
 import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -27,8 +28,8 @@ const LINE: Line = {
 };
 
 /** The draft confirmed and moved to the counting step, by a company that counts its goods. */
-async function atCount() {
-  atWidth('phone');
+async function atCount(width: 'phone' | 'wide' = 'phone') {
+  atWidth(width);
   const drawn = openApp(`/orders/${draft.id}`, {
     language: 'vi',
     override: (_spied, original, device) =>
@@ -50,7 +51,90 @@ const product = (dialog: Awaited<ReturnType<typeof inWindow>>, line: typeof firs
 // a test presses faster than a hand: a foot's second tap is held off
 beforeEach(unhurried);
 
+const said = (key: string, sum: string) => key.replace('{{sum}}', sum);
+const one = `1 ${first.unit}`;
+
+/** The first product lowered by one, every other ticked, and the count confirmed. */
+async function countShort() {
+  const dialog = await inWindow();
+  const { box } = product(dialog, first);
+  await user.clear(box);
+  await user.type(box, String(first.quantity - 1));
+  for (const line of others) await user.click(product(dialog, line).tick);
+  await user.click(dialog.getByRole('button', { name: said(vi.orders.countDoneShort, one) }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+
 describe('the count of an order’s goods on a phone', () => {
+  it('asks the customer’s answer of a short order, gives what is there, and offers another answer', async () => {
+    const { api } = await atCount();
+    await countShort();
+    expect(await screen.findByText(said(vi.orders.shortAsk, one))).toBeTruthy();
+    const there = new RegExp(`${first.quantity - 1}/${first.quantity}`, 'u');
+    expect(screen.getAllByText(there).length).toBeGreaterThan(0);
+    // counting again is in "⋯", the boxes as they were counted
+    await pressMenuAct(user, vi.orders.countAgain);
+    let dialog = await inWindow();
+    expect(product(dialog, first).box.value).toBe(String(first.quantity - 1));
+    await user.click(dialog.getByRole('button', { name: vi.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: vi.orders.shortChoose }));
+    dialog = await inWindow();
+    // nothing is chosen as it opens, and the press waits for a choice
+    expect(
+      dialog.getByRole<HTMLButtonElement>('button', { name: vi.orders.shortChoose }).disabled,
+    ).toBe(true);
+    const radios = dialog.getAllByRole<HTMLInputElement>('radio');
+    expect(radios).toHaveLength(3);
+    await user.click(radios[0]!);
+    const sum = radios[0]!.labels![0]!.textContent!;
+    await user.click(dialog.getByRole('button', { name: sum }));
+    await waitFor(() => expect(api.answerShort).toHaveBeenCalledOnce());
+    expect(api.answerShort.mock.calls[0]![1]).toMatchObject({ answer: 'part' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText(said(vi.orders.shortAsk, one))).toBeNull();
+    await pressMenuAct(user, vi.orders.shortChange);
+    dialog = await inWindow();
+    expect(dialog.getAllByRole<HTMLInputElement>('radio')[0]!.checked).toBe(true);
+    await user.click(dialog.getAllByRole('radio')[2]!);
+    await user.click(dialog.getByRole('button', { name: vi.orders.answerDrop }));
+    await waitFor(() => expect(api.answerShort).toHaveBeenCalledTimes(2));
+    // what was given up stands under the goods, and no amber is left
+    expect(await screen.findByText(new RegExp(vi.orders.givenUp.split(':')[0]!, 'u'))).toBeTruthy();
+  });
+
+  it('draws the shortage from 768 with the answer in the row', async () => {
+    await atCount('wide');
+    await countShort();
+    expect(await screen.findByText(said(vi.orders.shortAsk, one))).toBeTruthy();
+    expect(screen.getByRole('button', { name: vi.orders.shortChoose })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: vi.orders.shortChoose }));
+    const dialog = await inWindow();
+    await user.click(dialog.getAllByRole('radio')[1]!);
+    await user.click(dialog.getByRole('button', { name: vi.orders.answerWait }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await screen.findAllByText('Chờ hàng')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: vi.orders.shortChoose })).toBeNull();
+  });
+
+  it('waits at the press where nothing at all is there', async () => {
+    const { api } = await atCount();
+    const dialog = await inWindow();
+    for (const line of draft.lines) {
+      const { box } = product(dialog, line);
+      await user.clear(box);
+    }
+    await user.click(
+      dialog.getByRole('button', {
+        name: new RegExp(`^${vi.orders.countDoneShort.split(' {{')[0]!}`, 'u'),
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: vi.orders.answerWait }));
+    await waitFor(() => expect(api.answerShort).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('counts a product by itself as its figure is lowered, and keeps what was typed over a newer order', async () => {
     const { api, device } = await atCount();
     let dialog = await inWindow();

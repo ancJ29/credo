@@ -12,7 +12,14 @@ import { useOrderOf } from './useOrderOf';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box, Text } from '@mantine/core';
-import { IconCopy, IconHistory, IconMessages, IconPencil } from '@tabler/icons-react';
+import {
+  IconArrowsExchange,
+  IconCopy,
+  IconHistory,
+  IconListCheck,
+  IconMessages,
+  IconPencil,
+} from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
@@ -40,6 +47,7 @@ import { type EditAct } from '../components/molecules/RecordActs';
 import { ActionMenu, type MenuAct } from '../components/atoms/ActionMenu';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { useListFields } from '../listFields';
+import { useCountActs } from './useCountActs';
 import { useOwnWindow } from './RecordOwn';
 import { OrderHead } from './OrderHead';
 import { shownDay } from '../day';
@@ -227,6 +235,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     />
   );
   const reopen = useReopenAct(page, doc);
+  const counted = useCountActs(page, doc?.record);
   const returns = useCustomerReturn(page, doc, (saved) => putOrder(client, saved), onTheirs);
   const goods = useGoodsBack(page, doc, (saved) => putOrder(client, saved), onTheirs);
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
@@ -260,7 +269,28 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           },
         ]
       : [];
-  const orderActs = [...copyAct, ...back.acts, ...reopenActs];
+  // counting again at the shortage's step, and another answer to one already answered, until a note is made
+  const countActs = [
+    ...(counted.recount
+      ? [
+          {
+            label: t('orders.countAgain'),
+            icon: <IconListCheck size={ICON_SIZES.button} />,
+            onClick: () => setAsking('count'),
+          },
+        ]
+      : []),
+    ...(doc?.record.count?.answer !== undefined && counted.answers.length > 0
+      ? [
+          {
+            label: t('orders.shortChange'),
+            icon: <IconArrowsExchange size={ICON_SIZES.button} />,
+            onClick: () => setAsking('short'),
+          },
+        ]
+      : []),
+  ];
+  const orderActs = [...copyAct, ...countActs, ...back.acts, ...reopenActs];
   const edit: EditAct | undefined = drafting
     ? {
         editing,

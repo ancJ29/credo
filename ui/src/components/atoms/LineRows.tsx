@@ -16,6 +16,8 @@ export type LineRow = {
   note?: string | undefined;
   /** A line in the warning tone under the picks. */
   after?: string | undefined;
+  /** The quantity in the line and the figure is short of what was ordered: said in the warning tone. */
+  short?: boolean | undefined;
   /** The row's acts, under its figure at its end. */
   end?: ReactNode;
 };
@@ -37,9 +39,10 @@ export function LineRows({
   return (
     // `underLine`: the rows stand under a line already (a tab's), so the first draws none of its own.
     <Stack gap={0} role="list" data-under={underLine || undefined}>
-      {rows.map(({ key, name, line, figure, picks, note, after, end }) => {
+      {rows.map(({ key, name, line, figure, picks, note, after, end, short }) => {
+        const tone = short ? 'var(--credo-warning-text)' : undefined;
         const sum = figure !== undefined && (
-          <Text {...TYPE.bodyStrong} className={classes.figure}>
+          <Text {...TYPE.bodyStrong} className={classes.figure} c={tone}>
             {figure}
           </Text>
         );
@@ -53,7 +56,11 @@ export function LineRows({
           >
             <Stack gap={0} className={classes.name}>
               <Text {...TYPE.bodyStrong}>{name}</Text>
-              {line !== undefined && <Text {...TYPE.caption}>{line}</Text>}
+              {line !== undefined && (
+                <Text {...TYPE.caption} c={tone}>
+                  {line}
+                </Text>
+              )}
               {note !== undefined && <Warning text={note} />}
               {!picks && later}
             </Stack>

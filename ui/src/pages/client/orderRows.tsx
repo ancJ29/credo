@@ -7,7 +7,8 @@ import {
   paymentStateOf,
   isUnnamed,
 } from '@credo/shared';
-import { Group, Stack } from '@mantine/core';
+import { Group, Stack, Text } from '@mantine/core';
+import { shortSaid } from '../../goodsCount';
 import type { TFunction } from 'i18next';
 import { Caption } from '../../components/atoms/Caption';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
@@ -148,6 +149,7 @@ export function orderRows({
         badge: <StatusBadge {...chipOf(order)} />,
         marks: isMarked(flags) ? <StatusMarks {...flags} /> : undefined,
         goods: said,
+        short: shortSaid(t, words.flow, order, language),
         urgent: orderIsUrgent(order),
       };
     };
@@ -205,6 +207,20 @@ export function orderRows({
       </Stack>
     );
   };
+  /** The PC's status cell: the chip and its marks, and under them what the order was counted short of. */
+  const statusCell = (order: Order) => {
+    const short = shortSaid(t, words.flow, order, language);
+    return short === undefined ? (
+      marked(order)
+    ) : (
+      <Stack key="status" gap={0}>
+        {marked(order)}
+        <Text size="sm" c="var(--credo-warning-text)">
+          {short}
+        </Text>
+      </Stack>
+    );
+  };
   /** The PC's table rows, a band over each day's first and the urgent ones'. */
   const tableRows = () =>
     pageRows.map((order, at) => {
@@ -234,7 +250,7 @@ export function orderRows({
           customerCell(order),
           ...(goods ? [goodsCell(order)] : []),
           ...(prices && moneyShown ? [order.total === undefined ? '' : money(order.total)] : []),
-          marked(order),
+          statusCell(order),
           ...(moneyShown ? [<PaymentTag key="payment" order={order} />] : []),
           order.request ? (
             <PersonName

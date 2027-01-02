@@ -1,4 +1,6 @@
 import {
+  addQuantities,
+  type AskedLine,
   type CustomField,
   can,
   CANCEL_REASON_MAX,
@@ -120,43 +122,59 @@ export function useLineRow(prices = true, fields?: readonly CustomField[]) {
       after?: string | undefined;
       act?: () => void;
       code?: string;
+      /** What was counted missing of the line: its quantity then says what is there of what was ordered. */
+      short?: AskedLine | undefined;
       to?: string | undefined;
       /** Said in place of the line's own picks (a form's "nothing picked yet"). */
       picks?: string[] | undefined;
       open?: LineAct | undefined;
     } = {},
-  ): RecordLine => ({
-    key: line.productId,
-    name: `${more.code ?? line.code} · ${line.name}`,
-    to: more.to,
-    unit: line.unit,
-    // A line of a product with no price holds neither price nor amount: its cells are empty, never 0.
-    price: line.price === undefined ? '' : priceOf(line.price, i18n.language),
-    quantity: numberOf(line.quantity, i18n.language),
-    amount: line.amount === undefined ? '' : priceOf(line.amount, i18n.language),
-    each:
-      prices && line.price !== undefined
-        ? t('orders.lineEach', {
-            quantity: numberOf(line.quantity, i18n.language),
-            unit: line.unit,
-            price: money(line.price),
-          })
-        : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
-    sum: line.amount === undefined ? '' : money(line.amount),
-    note:
-      more.note ??
-      (!prices || more.moved === undefined
-        ? undefined
-        : t('orders.priceMoved', { price: priceOf(more.moved, i18n.language) })),
-    after: more.after,
-    act: more.act && {
-      words: t('orders.remove'),
-      label: t('orders.removeLine', { name: line.name }),
-      onPress: more.act,
-    },
-    picks: more.picks ?? (line.picks && picksTable(line.picks, i18n.language as Language, fields)),
-    open: more.open,
-  });
+  ): RecordLine => {
+    const short = more.short;
+    const said = (quantity: number) =>
+      short
+        ? `${numberOf(addQuantities(quantity, -short.quantity), i18n.language)}/${numberOf(quantity, i18n.language)}`
+        : numberOf(quantity, i18n.language);
+    return {
+      key: line.productId,
+      name: `${more.code ?? line.code} · ${line.name}`,
+      to: more.to,
+      unit: line.unit,
+      // A line of a product with no price holds neither price nor amount: its cells are empty, never 0.
+      price: line.price === undefined ? '' : priceOf(line.price, i18n.language),
+      quantity: said(line.quantity),
+      short: short !== undefined,
+      amount: line.amount === undefined ? '' : priceOf(line.amount, i18n.language),
+      each:
+        prices && line.price !== undefined
+          ? t('orders.lineEach', {
+              quantity: said(line.quantity),
+              unit: line.unit,
+              price: money(line.price),
+            })
+          : `${said(line.quantity)} ${line.unit}`,
+      sum: line.amount === undefined ? '' : money(line.amount),
+      note:
+        more.note ??
+        (!prices || more.moved === undefined
+          ? undefined
+          : t('orders.priceMoved', { price: priceOf(more.moved, i18n.language) })),
+      after:
+        more.after ??
+        (short && !line.picks
+          ? t('orders.countShort', { n: numberOf(short.quantity, i18n.language) })
+          : undefined),
+      act: more.act && {
+        words: t('orders.remove'),
+        label: t('orders.removeLine', { name: line.name }),
+        onPress: more.act,
+      },
+      picks:
+        more.picks ??
+        (line.picks && picksTable(line.picks, i18n.language as Language, fields, short?.cells)),
+      open: more.open,
+    };
+  };
 }
 
 /** The lines as they were saved (their code as it is today, given `codes`), with the total under them: a table from 768, plain rows on a phone, and with `rows` plain rows at every width (a quick view's narrow panel), and with `totalLabel` the total's own words in place of "Total" (a delivery's money to collect). */
@@ -173,7 +191,10 @@ export function LinesTable({
   productTo,
   unitUnder,
   fields,
+  short,
 }: {
+  /** What was counted missing, by product. */
+  short?: ReadonlyMap<string, AskedLine>;
   /** The products' own fields, whose options order a picked line's columns. */
   fields?: readonly CustomField[] | undefined;
   /** The unit under the name and no least width, so long names wrap and the quantity is always in view. */
@@ -210,6 +231,7 @@ export function LinesTable({
         lineRow(line, {
           code: codes?.('products', { id: line.productId, code: line.code }),
           after: notes?.get(line.productId),
+          short: short?.get(line.productId),
           to: productTo?.(line.productId),
         }),
       )}

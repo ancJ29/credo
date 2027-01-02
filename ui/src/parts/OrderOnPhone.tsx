@@ -1,4 +1,11 @@
-import { can, type CustomField, type Language, type OrderDoc, type Product } from '@credo/shared';
+import {
+  type AskedLine,
+  can,
+  type CustomField,
+  type Language,
+  type OrderDoc,
+  type Product,
+} from '@credo/shared';
 import { Box, Stack, Text, UnstyledButton } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +23,10 @@ import { useCopy } from '../copies';
 import { TYPE } from '../design-system/tokens';
 import { useIconSizes } from '../iconSizes';
 import { useListFields } from '../listFields';
-import { piecesOf } from '../orderGoods';
+import { piecesOf, piecesThere } from '../orderGoods';
+import { useFlow } from '../flow';
+import { shortByProduct, unitsShort } from '../goodsCount';
+import { GivenUp } from './GivenUp';
 import type { PageProps } from '../page';
 import { seesPrices } from '../sees';
 import { useFirstRows } from '../useFirstRows';
@@ -87,7 +97,10 @@ function GoodsRow({
   prices,
   productTo,
   fields,
+  short,
 }: {
+  /** What was counted missing, by product. */
+  short: ReadonlyMap<string, AskedLine>;
   /** The products' own fields, whose options order a picked line's columns. */
   fields: readonly CustomField[];
   doc: OrderDoc;
@@ -113,6 +126,7 @@ function GoodsRow({
         lineRow(line, {
           moved: moved.get(line.productId),
           after: notes.get(line.productId),
+          short: short.get(line.productId),
           code: codes('products', { id: line.productId, code: line.code }),
           to: productTo(line.productId),
         }),
@@ -187,6 +201,7 @@ export function OrderOnPhone({
   const goodsFields = useListFields('products', viewer).fields;
   const prices = seesPrices(viewer.user);
   const returned = returnedLines(order);
+  const short = shortByProduct(useFlow(viewer), order);
   const parted = hasParts(order);
   const done = order.state === 'fulfilled';
   const driver = () =>
@@ -281,6 +296,7 @@ export function OrderOnPhone({
     codes,
     prices,
     fields: goodsFields,
+    short,
     productTo: (id: string) => productPathFor(viewer.user, id),
   };
   const page = (
@@ -320,7 +336,13 @@ export function OrderOnPhone({
         <SectionCard
           record
           title={t('orders.lines')}
-          figure={products > 1 ? piecesOf(order.lines, language) : undefined}
+          figure={
+            short.size > 0
+              ? piecesThere(order.lines, unitsShort(order.lines, short), language)
+              : products > 1
+                ? piecesOf(order.lines, language)
+                : undefined
+          }
           // the message's fold under the goods draws the line itself
           unlined={order.lines.length > 0 && order.message !== undefined}
         >
@@ -348,6 +370,7 @@ export function OrderOnPhone({
             ) : (
               <GoodsRow products={null} {...goods} />
             )}
+            <GivenUp order={order} />
           </OrderMessage>
         </SectionCard>
         {folded && (

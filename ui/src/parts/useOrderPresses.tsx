@@ -5,7 +5,7 @@ import {
   type OrderDoc,
   type OrderCustomer,
   type OrderLine,
-  restOf,
+  hereOf,
   type SendOrderRequest,
   statusOf,
 } from '@credo/shared';
@@ -28,9 +28,11 @@ import { useMatches } from '../useMatches';
 import { type useOutside } from './OrderOutside';
 import { IconFileArrowLeft, IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
+import { seesPrices } from '../sees';
 import { type Outcome } from '../useSave';
 import { usePresses } from '../presses';
 import { GoodsCount } from './GoodsCount';
+import { ShortSheet } from './ShortAnswer';
 import { CancelAsk, hasParts, neverGiven, orderReasons } from './OrderParts';
 import { useCountActs } from './useCountActs';
 import { type SendChoice, SendForm, useSendBoxes } from './OrderSend';
@@ -83,12 +85,21 @@ export function useOrderPresses({
   const presses = usePresses(page);
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
-  const rest = restOf(order);
+  // what a give may carry: never more than was counted
+  const rest = hereOf(flow, order);
   const resting = hasParts(order);
   const confirming = order.state === 'draft';
   // while it is another's turn, every press of the row is a second act: none is filled
   const turn = presses.turnOf(order);
   const counted = useCountActs(page, order);
+  // a shortage the customer has not answered: its press, and the words over it
+  const unanswered = counted.missing !== undefined && order.count?.answer === undefined;
+  const asksShort = unanswered && counted.answers.length > 0;
+  // nothing at all to give now: waiting is the one answer, made at the press with no sheet of one choice
+  const onlyWaits = asksShort && rest.length === 0 && counted.answers.join() === 'wait';
+  const shortSaid = unanswered
+    ? t(asksShort ? 'orders.shortAsk' : 'orders.shortOnly', { sum: counted.missing })
+    : undefined;
   // the question the presses of this step answer, for whoever may press one, while no note lives
   const answers = presses.moves('order', order, i18n.language as Language);
   const forward = answers.length - backMovesFor(flow, 'order', order, answers).length;
@@ -104,7 +115,8 @@ export function useOrderPresses({
       : undefined;
   // a confirmed order's filled button is its next step while it has one, the give plain beside it
   const hasNext = nextMoveFor(flow, 'order', order, answers) !== undefined;
-  const giveMain = !counted.count && turn === null && (confirming || (filled && !hasNext));
+  const counting = counted.count || asksShort;
+  const giveMain = !counting && turn === null && (confirming || (filled && !hasNext));
   // an order never given is given as a first send reads: "Giao đơn này"
   const first = neverGiven(order);
   const cancelAct = actOf('order', 'cancel');
@@ -149,6 +161,18 @@ export function useOrderPresses({
       onPress: () => {
         steps.clear();
         onAsk('count');
+      },
+    });
+  }
+  if (asksShort) {
+    acts.unshift({
+      key: 'short',
+      word: onlyWaits ? t('orders.answerWait') : t('orders.shortChoose'),
+      main: true,
+      onPress: () => {
+        steps.clear();
+        if (onlyWaits) steps.answer(doc)('wait');
+        else onAsk('short');
       },
     });
   }
@@ -296,6 +320,25 @@ export function useOrderPresses({
           }}
         />
       )}
+      {asking === 'short' && (
+        <ShortSheet
+          page={page}
+          doc={doc}
+          answers={counted.answers}
+          prices={seesPrices(page.user)}
+          busy={steps.counting.busy}
+          outcome={steps.counting.outcome}
+          onAnswer={steps.answer(doc)}
+          onTheirs={(current) => {
+            steps.clear();
+            onTheirs(current);
+          }}
+          onClose={() => {
+            closeAsk();
+            steps.clear();
+          }}
+        />
+      )}
       {outside?.dialog}
       {reopens && (
         <CancelAsk
@@ -327,7 +370,9 @@ export function useOrderPresses({
     asked,
     acts,
     /** The company's next move is filled where the page draws no other main act and the row no confirm. */
-    movesFilled: !counted.count && turn === null && filled && (!gives || !confirming),
+    /** What is missing of a shortage not answered yet. */
+    shortSaid,
+    movesFilled: !counting && turn === null && filled && (!gives || !confirming),
     /** What the confirm made at once, or else the reopen, was left with. */
     said: (
       <StepSays

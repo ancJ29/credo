@@ -210,7 +210,13 @@ export function picksShown(
 export type PicksTable = {
   columns: string[];
   /** A figure a column, none where the line holds no such combination, and the row's own total. */
-  rows: { name: string; figures: (number | undefined)[]; total: number }[];
+  rows: {
+    name: string;
+    figures: (number | undefined)[];
+    total: number;
+    /** What is missing of each figure, where goods were counted short; the figures say what is there. */
+    short?: (number | undefined)[];
+  }[];
   /** Whether a row's total is said: not where it would say a figure twice (one column, or one field alone). */
   totalled: boolean;
 };
@@ -241,6 +247,7 @@ export function picksTable(
   picks: Picks,
   language: Language,
   fields: readonly CustomField[] = [],
+  short: readonly PickCell[] = [],
 ): PicksTable {
   const [box, block] = picks.fields;
   const name = (field: Picks['fields'][number], value: string | undefined) =>
@@ -259,10 +266,26 @@ export function picksTable(
     columns: values.map((value) => name(box, value)),
     rows: [...blocks].map(([value, cells]) => {
       const figures = byValue(cells, box.key);
-      return {
+      const missing = byValue(
+        short.filter((cell) => (block ? cell.of[block.key] : undefined) === value),
+        box.key,
+      );
+      const row = {
         name: block ? name(block, value) : box.label[language],
         figures: values.map((column) => figures.get(column)),
         total: cells.reduce((sum, cell) => addQuantities(sum, cell.quantity), 0),
+      };
+      if (missing.size === 0) return row;
+      return {
+        ...row,
+        figures: values.map((column) => {
+          const figure = figures.get(column);
+          return figure === undefined
+            ? undefined
+            : addQuantities(figure, -(missing.get(column) ?? 0));
+        }),
+        total: addQuantities(row.total, -[...missing.values()].reduce(addQuantities, 0)),
+        short: values.map((column) => missing.get(column)),
       };
     }),
     totalled: block !== undefined && values.length > 1,

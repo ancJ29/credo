@@ -1,12 +1,17 @@
 import {
   addQuantities,
   type AskedLine,
+  type FlowConfig,
   type Language,
+  type Order,
   type OrderLine,
   sameValue,
+  shortOf,
   thousandthsOf,
 } from '@credo/shared';
+import type { TFunction } from 'i18next';
 import { cellOf, plainNumberOf } from './number';
+import { piecesOf } from './orderGoods';
 import { type Grid, pickGrid } from './pickGrid';
 
 /** What the count's window asks of each line and what its boxes make: pure, so the window draws and this decides.
@@ -36,7 +41,9 @@ const oneBox = (line: OrderLine, row: string): Grid => ({
 });
 
 const cellIn = (grid: Grid, of: Record<string, string>) =>
-  grid.blocks.flatMap((block) => block.boxes).find((box) => sameValue({ ...grid.fixed, ...box.of }, of))!;
+  grid.blocks
+    .flatMap((block) => block.boxes)
+    .find((box) => sameValue({ ...grid.fixed, ...box.of }, of))!;
 
 /** The lines of what is left to deliver as the window draws them; `missing` is a shortage already stored, which the
  * boxes then open less. `row` heads the one box of a line with no sizes. */
@@ -49,9 +56,7 @@ export function countLines(
   return rest.map((line) => {
     const short = missing.find((one) => one.productId === line.productId);
     const { picks } = line;
-    const grid = picks
-      ? pickGrid({}, [], language, picks, picks.cells, true)!
-      : oneBox(line, row);
+    const grid = picks ? pickGrid({}, [], language, picks, picks.cells, true)! : oneBox(line, row);
     const held = picks
       ? picks.cells.map((cell) => ({
           id: cellIn(grid, cell.of).id,
@@ -64,10 +69,7 @@ export function countLines(
       grid,
       most: Object.fromEntries(held.map((one) => [one.id, one.most])),
       opening: Object.fromEntries(
-        held.map((one) => [
-          one.id,
-          plainNumberOf(addQuantities(one.most, -one.missing), language),
-        ]),
+        held.map((one) => [one.id, plainNumberOf(addQuantities(one.most, -one.missing), language)]),
       ),
     };
   });
@@ -119,9 +121,7 @@ export function typed(
   const id = of.line.productId;
   return {
     texts: { ...counting.texts, [id]: texts },
-    ticks: shortIn(of, texts, language).short
-      ? { ...counting.ticks, [id]: true }
-      : counting.ticks,
+    ticks: shortIn(of, texts, language).short ? { ...counting.ticks, [id]: true } : counting.ticks,
   };
 }
 
@@ -154,3 +154,31 @@ export const keepCount = (id: string, goods: string, counting: Counting) =>
   void kept.set(id, { goods, counting });
 
 export const dropCount = (id: string) => void kept.delete(id);
+
+/** What a confirmed order is short of, by product, as this company reads it: what is marked on its lines until a part is
+ * delivered. None once the order is done or cancelled. */
+export function shortByProduct(flow: FlowConfig, order: Order): ReadonlyMap<string, AskedLine> {
+  const short = order.state === 'confirmed' ? shortOf(flow, order) : [];
+  return new Map(short.map((one) => [one.productId, one]));
+}
+
+/** The missing quantities with the units of their lines, to be added up. */
+export const unitsShort = (lines: readonly OrderLine[], short: ReadonlyMap<string, AskedLine>) =>
+  lines.flatMap(({ productId, unit }) => {
+    const missing = short.get(productId);
+    return missing ? [{ unit, quantity: missing.quantity }] : [];
+  });
+
+/** What an order's row in a list says of a shortage: what is missing, and that the customer is still to be asked
+ * while nothing is answered. */
+export function shortSaid(
+  t: TFunction,
+  flow: FlowConfig,
+  order: Order,
+  language: Language,
+): string | undefined {
+  const short = shortByProduct(flow, order);
+  if (short.size === 0) return undefined;
+  const sum = piecesOf(unitsShort(order.lines, short), language);
+  return t(order.count?.answer ? 'orders.shortSum' : 'orders.shortRow', { sum });
+}
