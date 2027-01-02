@@ -31,18 +31,20 @@ import { useCopy } from './copies';
 import { flowPath } from './flowView';
 import type { PageProps } from './page';
 
-/** The company's line of steps as the copy `list-fields` holds it: the default for a company that has set none,
- * and while the copy has not answered. */
-function useLine(page: PageProps): Line {
-  return useCopy('list-fields', page).data?.line ?? DEFAULT_LINE;
+/** The line while the company's steps are not read: no step of anybody's, so that a page says the stages' own words. */
+const NOT_READ: Line = { steps: [] };
+
+/** The company's line of steps as the copy `list-fields` holds it, credo's default once the copy says the company
+ * saved none. Until the device holds the copy (not answered, or failed) the line has no steps and `read` is false:
+ * nothing of credo's default is shown as the company's (`usePresses` holds the presses). */
+export function useLine(page: PageProps): { line: Line; read: boolean } {
+  const { data } = useCopy('list-fields', page);
+  return data ? { line: data.line ?? DEFAULT_LINE, read: true } : { line: NOT_READ, read: false };
 }
 
-/**
- * The config the company's line of steps makes, as the copy `list-fields` holds the line: the default's for a
- * company that has set none, and while the copy has not answered (a page then says today's words, never none).
- */
+/** The config the company's line of steps makes (`useLine`). */
 export function useFlow(page: PageProps): FlowConfig {
-  const line = useLine(page);
+  const { line } = useLine(page);
   return useMemo(() => flowOfLine(line), [line]);
 }
 
@@ -80,7 +82,7 @@ export const giveActOf = (line: Line, language: Language): string | undefined =>
 
 /** The act the company named for the give: the one of the step a give lands the order on (`given`), else the line's word for the note's first step, or none: the page then says credo's words for the give. */
 export function useGiveAct(page: PageProps): string | undefined {
-  const line = useLine(page);
+  const { line } = useLine(page);
   const flow = useFlow(page);
   const language = useTranslation().i18n.language as Language;
   const given = givenAt(flow);

@@ -2,7 +2,6 @@ import {
   type ActedOrder,
   awaitsOutside,
   countReplaces,
-  DEFAULT_LINE,
   flowOfLine,
   givesNow,
   type FlowConfig,
@@ -13,6 +12,7 @@ import {
   mayPress,
   movesFrom,
   namedBy,
+  type OfferedAct,
   type Order,
   orderActs,
   type Press,
@@ -24,7 +24,7 @@ import {
 } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { type CopyData, useCopy } from './copies';
-import { nextMoveFor } from './flow';
+import { nextMoveFor, useLine } from './flow';
 import type { PageProps } from './page';
 import { mineOf, movesFor, pressWho, useStaff } from './sees';
 
@@ -124,7 +124,8 @@ export const shortOf = ({ shortName, name }: { shortName?: string; name: string 
 export function usePresses(page: PageProps) {
   const { t } = useTranslation();
   const fields = useCopy('list-fields', page);
-  const flow = flowOfLine(fields.data?.line ?? DEFAULT_LINE);
+  const { line, read } = useLine(page);
+  const flow = flowOfLine(line);
   const held = fields.data?.presses;
   const on = limitsPresses(held);
   const presses = on ? held : undefined;
@@ -132,7 +133,9 @@ export function usePresses(page: PageProps) {
   const { data } = staff;
   const { user } = page;
   const who = pressWho(user, mineOf(data?.people ?? [], user)?.employee.department?.id);
-  const may = (press: Press, order?: FlowRecord) => mayPress(presses, flow, who, press, order);
+  // a note's cancel is the one press of a step that no act of an order and no move offers
+  const may = (press: Press, order?: FlowRecord) =>
+    (read || press.press !== 'cancelNote') && mayPress(presses, flow, who, press, order);
 
   const names = (list: PressList) => namesReader(list, who, data);
 
@@ -140,7 +143,8 @@ export function usePresses(page: PageProps) {
     on,
     may,
     /** The acts an order offers this person (`ORDER_ACTS`). */
-    acts: (order: ActedOrder & FlowRecord) => orderActs(order, (press) => may(press, order), flow),
+    acts: (order: ActedOrder & FlowRecord) =>
+      read ? orderActs(order, (press) => may(press, order), flow) : new Set<OfferedAct>(),
     /** The moves by hand offered; an order's that its count makes instead are left out. */
     moves: (kind: 'order' | 'request', record: FlowRecord, language: Language) =>
       movesFor(user, flow, kind, record, language, {
