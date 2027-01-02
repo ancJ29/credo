@@ -1,12 +1,13 @@
 import { can, type OrderDoc, type SavedOrder, returnableOf } from '@credo/shared';
 import { Group, Stack, Text, TextInput } from '@mantine/core';
+import { IconPackageImport } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import type { MenuAct } from '../components/atoms/ActionMenu';
-import { TYPE } from '../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { newId } from '../ids';
 import { numberOf, plainNumberOf } from '../number';
 import type { PageProps } from '../page';
@@ -105,7 +106,13 @@ export function useCustomerReturn(
   };
   return {
     // a phone's "⋯" holds it; from 768 it is `press`
-    act: mayReturn ? { label: t('orders.customerReturn'), onClick: ask } : undefined,
+    act: mayReturn
+      ? {
+          label: t('orders.customerReturn'),
+          icon: <IconPackageImport size={ICON_SIZES.button} />,
+          onClick: ask,
+        }
+      : undefined,
     says: done && !open && <FormMessage kind="success">{t('orders.returnDone')}</FormMessage>,
     press: mayReturn && (
       // from 768 it stands in the head's row, as that row's other second acts

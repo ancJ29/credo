@@ -17,6 +17,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { namedDay } from '../day';
 import { TYPE } from '../design-system/tokens';
 import type { PageProps } from '../page';
+import classes from './LastOrder.module.css';
 import { copyStart, keptLines, type Lines, unitSums } from './orderFormState';
 import type { useCopiedNote } from './useCopiedNote';
 import { useLastOrder } from './useLastOrder';
@@ -98,9 +99,11 @@ export function useOrderAgain({
           <Group justify="space-between" wrap="nowrap" gap="sm">
             <Text>{t('orders.copiedFrom', { number: from.number })}</Text>
             {said && sameValue(lines, said.lines) && (
-              <ActionButton meaning="quiet" onClick={undo}>
-                {t('orders.undoDrop')}
-              </ActionButton>
+              <div className={classes.end}>
+                <ActionButton meaning="quiet" onClick={undo}>
+                  {t('orders.undoDrop')}
+                </ActionButton>
+              </div>
             )}
           </Group>
           {said !== undefined && said.left > 0 && (
@@ -127,9 +130,11 @@ export function useOrderAgain({
       <Text {...TYPE.caption} lineClamp={3}>
         {t('orders.oldNote', { note: copied.old })}
       </Text>
-      <ActionButton meaning="quiet" onClick={copied.useOld}>
-        {t('orders.oldNoteUse')}
-      </ActionButton>
+      <div className={classes.start}>
+        <ActionButton meaning="quiet" onClick={copied.useOld}>
+          {t('orders.oldNoteUse')}
+        </ActionButton>
+      </div>
     </Stack>
   );
   return { line, note };
