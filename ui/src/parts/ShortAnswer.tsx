@@ -1,4 +1,5 @@
 import {
+  type FlowConfig,
   type Language,
   type OrderDoc,
   type ShortAnswer as Answer,
@@ -9,18 +10,17 @@ import { Radio, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
-import { useFlow, useStatusWords } from '../flow';
 import { shortByProduct, unitsShort } from '../goodsCount';
 import { piecesOf } from '../orderGoods';
 import { useMoney } from '../number';
-import type { PageProps } from '../page';
 import type { Outcome } from '../useSave';
 import { StepSays } from './StepSays';
 
 /** The customer's answer to what is short of an order, in a sheet: what can be done with it, one of them chosen before
  * the one press takes it. A sheet opened to change an answer has the one given marked. */
 export function ShortSheet({
-  page,
+  flow,
+  waitStep,
   doc,
   answers,
   prices,
@@ -30,7 +30,10 @@ export function ShortSheet({
   onTheirs,
   onClose,
 }: {
-  page: PageProps;
+  /** The company's line as the engine runs it. */
+  flow: FlowConfig;
+  /** The name of the step where what waits for all of it goes. */
+  waitStep: string | undefined;
   doc: OrderDoc;
   /** The answers this person may give now. */
   answers: readonly Answer[];
@@ -44,8 +47,6 @@ export function ShortSheet({
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const flow = useFlow(page);
-  const words = useStatusWords(page);
   const money = useMoney();
   const { record: order } = doc;
   const [chosen, setChosen] = useState<Answer | undefined>(order.count?.answer);
@@ -61,7 +62,7 @@ export function ShortSheet({
   const line = (answer: Answer) => {
     if (answer === 'part') return t('orders.answerPartLine', { sum: missing });
     if (answer === 'wait') {
-      return t('orders.answerWaitLine', { step: words.named('order', flow.kinds['order'].rest!) });
+      return t('orders.answerWaitLine', { step: waitStep });
     }
     const left = t('orders.answerDropLine', { sum: there });
     return prices && total !== undefined ? `${left} · ${money(total)}` : left;

@@ -150,6 +150,28 @@ function usePicked(sizes: string[], totalled = sizes.length > 1) {
   };
 }
 
+function Short() {
+  const table = usePicked(['M', 'L', 'XL', '2XL']);
+  const [first, ...rest] = table.rows;
+  const short = [undefined, 8, undefined, undefined];
+  return (
+    <PicksTable
+      table={{
+        ...table,
+        rows: [
+          {
+            ...first,
+            figures: first.figures.map((figure, at) => (at === 1 ? 2 : figure)),
+            total: first.total - 8,
+            short,
+          },
+          ...rest,
+        ],
+      }}
+    />
+  );
+}
+
 function Picked() {
   const table = usePicked(['M', 'L', 'XL']);
   return (
@@ -192,6 +214,7 @@ export const PicksTableStates: { name: string; node: ReactNode }[] = [
     node: <Tabled sizes={['M', 'L', 'XL', '2XL']} />,
   },
   { name: 'One size, so no total', node: <Tabled sizes={['FreeSize']} /> },
+  { name: 'Short of what was ordered', node: <Short /> },
   {
     name: 'Too narrow for its columns: a text a colour',
     node: (

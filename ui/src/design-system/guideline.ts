@@ -1911,6 +1911,16 @@ export const GUIDELINE: {
           line: 'What is left in each box, for a give: more is wrong.',
         },
         {
+          prop: 'atMost',
+          is: 'meaning',
+          line: 'A box over what is there says “at most”: a count, where `most` is what was ordered.',
+        },
+        {
+          prop: 'marked',
+          is: 'meaning',
+          line: 'The boxes drawn bold on amber: those a count found short.',
+        },
+        {
           prop: 'focus',
           is: 'meaning',
           line: 'The box that takes the hand, a new `ask` each time it is asked for.',
@@ -1936,6 +1946,7 @@ export const GUIDELINE: {
         { name: 'A block a row', line: 'More sizes than a phone holds: a block a colour.' },
         { name: 'In its card, open', line: 'The card of a new order’s product, its table open.' },
         { name: 'In its card, folded', line: 'The same card folded to its figures and “Sửa”.' },
+        { name: 'Counted short', line: 'A count’s boxes, one lowered and marked on amber.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/parts/PickTable.test.tsx' },
@@ -2947,7 +2958,7 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'The foot’s acts: the one main (given a colour a company picked, it is filled in it, never in a danger), the others before it, and whether the main is a danger, which is set at the start; given none, it has no foot.',
+          line: 'The foot’s acts: the one main (given a colour a company picked, it is filled in it, never in a danger; given `outlined`, drawn outlined, as it finishes nothing), the others before it, and whether the main is a danger, which is set at the start; given none, it has no foot.',
         },
         {
           prop: 'problem',
@@ -3057,6 +3068,14 @@ export const GUIDELINE: {
           line: 'The foot’s main filled in the colour a company picked for the act, not a danger.',
         },
         { name: 'On a phone', line: 'The whole screen, its buttons at full width.' },
+        {
+          name: 'A count of goods',
+          line: 'A product each, its boxes at what is ordered; the foot outlined until each is counted.',
+        },
+        {
+          name: 'A shortage’s answers',
+          line: 'A sheet of the answers, nothing chosen, the press waiting for a choice.',
+        },
       ],
       serves: 'A page has one main action',
       heldBy: { check: 'ui/src/components/organisms/Dialog.test.tsx' },
@@ -5218,6 +5237,10 @@ export const GUIDELINE: {
           line: 'A figure under its size, nothing where there is none.',
         },
         { name: 'One size, so no total', line: 'One column and no total: it would be said twice.' },
+        {
+          name: 'Short of what was ordered',
+          line: 'What is there bold on amber, what is missing in a line under its row.',
+        },
         {
           name: 'Too narrow for its columns: a text a colour',
           line: 'Each colour a line, its total at the end.',

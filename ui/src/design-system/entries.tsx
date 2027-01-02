@@ -1188,7 +1188,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The figures of one product’s sizes and colours, typed in place: the first field across, the last down, each row with its total, and the minus, plus and ready numbers once, under the row in hand. Where a column would be narrower than a press it draws a block a row, the name and total over its boxes. A new order holds each such product as a card of its own (`PickCard`): its name, its total and the table, with the presses that add a colour or a size and take the product off; folded it says its figures and “Sửa”.',
     props:
-      'grid: Grid · texts: Record<string, string> · onTexts: (texts: Record<string, string>) => void · picks?: readonly number[] · most?: Record<string, number> · focus?: { box: string; ask: number; done?: () => void }',
+      'grid: Grid · texts: Record<string, string> · onTexts: (texts: Record<string, string>) => void · picks?: readonly number[] · most?: Record<string, number> · atMost?: boolean · marked?: readonly string[] · focus?: { box: string; ask: number; done?: () => void }',
     useWhen: [
       'A quantity is made up of two of a product’s own fields, or one: an order’s line, a correction’s and a give’s.',
     ],

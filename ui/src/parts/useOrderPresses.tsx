@@ -8,6 +8,7 @@ import {
   hereOf,
   type SendOrderRequest,
   statusOf,
+  statusWord,
 } from '@credo/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -82,6 +83,7 @@ export function useOrderPresses({
   const colourOf = usePressColours(page);
   const iconOf = usePressIcons(page);
   const flow = useFlow(page);
+  const language = i18n.language as Language;
   const presses = usePresses(page);
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
@@ -322,7 +324,8 @@ export function useOrderPresses({
       )}
       {asking === 'short' && (
         <ShortSheet
-          page={page}
+          flow={flow}
+          waitStep={statusWord(flow, 'order', flow.kinds['order'].rest ?? '', language)}
           doc={doc}
           answers={counted.answers}
           prices={seesPrices(page.user)}
