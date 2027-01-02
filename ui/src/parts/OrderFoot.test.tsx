@@ -278,14 +278,8 @@ describe('an order’s foot', () => {
     ['a draft', { order: draft }, ['Xác nhận'], ['Xác nhận'], false],
     ['to check', { order: unsent }, ['Chờ hàng', 'Có hàng'], ['Chờ hàng', 'Có hàng'], true],
     ['awaited', { order: unsent, status: 'awaited' }, ['Có hàng'], ['Có hàng'], false],
-    [
-      'in, not counted',
-      { order: unsent, status: 'found' },
-      ['Thiếu hàng', 'Đã kiểm đủ'],
-      ['Thiếu hàng', 'Đã kiểm đủ'],
-      true,
-    ],
-    ['short', { order: unsent, status: 'short' }, ['Đã kiểm đủ'], ['Đã kiểm đủ'], false],
+    ['in, not counted', { order: unsent, status: 'found' }, ['Kiểm hàng'], ['Kiểm hàng'], false],
+    ['short, no count', { order: unsent, status: 'short' }, ['Kiểm hàng'], ['Kiểm hàng'], false],
     [
       'to pack',
       { order: unsent, status: 'counted' },
