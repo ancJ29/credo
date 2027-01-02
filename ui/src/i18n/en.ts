@@ -258,6 +258,7 @@ export const en = {
         out: 'goods leave at a step the line does not record',
         give: 'orders are given from a step the line does not have, or from a side step',
         rest: 'what is not delivered goes back to a step the line does not have',
+        count: 'goods are counted at a step with no side step after it, or no step after that',
       },
       partInvalid: '{{part}}: must be a JSON object.',
       partList: '{{part}}: must be a list.',

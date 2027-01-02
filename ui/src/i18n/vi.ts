@@ -258,6 +258,7 @@ export const vi: Dictionary = {
         out: 'xuất kho ở một bước mà quy trình không ghi nhận',
         give: 'giao đơn từ một bước mà quy trình không có, hoặc từ một bước phụ',
         rest: 'phần chưa giao về một bước mà quy trình không có',
+        count: 'kiểm số lượng ở bước không có bước phụ liền sau, hoặc không còn bước nào sau đó',
       },
       partInvalid: '{{part}}: phải là một khối JSON.',
       partList: '{{part}}: phải là một danh sách.',

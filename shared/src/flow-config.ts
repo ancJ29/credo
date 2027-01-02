@@ -166,6 +166,10 @@ const kindConfigSchema = z.strictObject({
   reportFrom: flowKeySchema.optional(),
   /** The status what is left goes to once a part is delivered; none, where the record stood at the give. */
   rest: flowKeySchema.optional(),
+  /** Goods are counted: at `at` or `short`; all there lands on `next`, something missing on `short`. */
+  count: z
+    .strictObject({ at: flowKeySchema, short: flowKeySchema, next: flowKeySchema })
+    .optional(),
   /** How a record with a part delivered reads until it is whole, under the key `parted`; none, its status. */
   parted: flowStatusSchema.pick({ word: true, colour: true, icon: true }).optional(),
 });
