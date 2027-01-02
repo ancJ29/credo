@@ -5431,7 +5431,7 @@ check "  curl has the key on its standard input, and the preflight comes from a 
 check "  an environment never released is told of no deploy" 0 "$(grep -c 'gh workflow run' "$S/out" || true)"
 photo_run ps-released "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" FAKE_DOMAIN=1 FAKE_RELEASED=1
 check "  a released one is told the deploy that takes the file" "0 1" \
-  "$RC $(grep -c '^ridge already runs: it takes these at its next deploy: gh workflow run deploy.yml --ref deploy/ridge$' "$S/out" || true)"
+  "$RC $(grep -c '^ridge already runs: it takes these at its next deploy: gh workflow run deploy.yml --ref deploy/ridge (where a remake stopped at its check, deploy.yml is still off: bash ops/remake.sh ridge instead)$' "$S/out" || true)"
 photo_run ps-refused "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" FAKE_DOMAIN=1 'FAKE_READ=403 SignatureDoesNotMatch'
 check "a key the bucket refuses is red, naming it, and nothing typed is printed" "1 1 0" \
   "$RC $(grep -c '^RED  the bucket refuses the key (HTTP 403 SignatureDoesNotMatch)' "$S/out" || true) $(ps_typed)"

@@ -3,6 +3,7 @@
 // the page and the fake alike ask it. A company with no counting step, or an order never counted, is as it was.
 import { statusOf } from './flow';
 import type { FlowConfig } from './flow-config';
+import { REPACK_RULE, repackTo } from './flow-read';
 import { FLOW_KINDS } from './kinds';
 import {
   type AskedLine,
@@ -10,8 +11,10 @@ import {
   mayGoOutside,
   type Order,
   type OrderLine,
+  type OrderMessage,
   partOf,
   restOf,
+  sameGoods,
   type ShortAnswer,
   SHORT_ANSWERS,
   totalOf,
@@ -60,6 +63,26 @@ export function countReplaces(flow: FlowConfig, order: Order, to: string): boole
     (from === count.at && (to === count.next || to === count.short)) ||
     (from === count.short && (to === count.next || to === count.at))
   );
+}
+
+/** Where a correction of a confirmed order takes it. A company that repacks (`repacksOnCorrect`): as `repackTo`
+ * says. Any other: other goods than an order with something short holds take it to the counting step, to be counted
+ * anew, unless it stands there; nowhere else would the shortage be asked again. */
+export function correctionTo(
+  flow: FlowConfig,
+  order: Order,
+  lines: Parameters<typeof sameGoods>[1],
+  message: OrderMessage | null | undefined,
+  repacks: boolean,
+) {
+  if (repacks) return repackTo(flow, order, lines, message);
+  const at = countOf(flow)?.at;
+  return at === undefined ||
+    shortOf(flow, order).length === 0 ||
+    sameGoods(order.lines, lines) ||
+    standsAt(flow, order) === at
+    ? undefined
+    : { status: at, rule: REPACK_RULE };
 }
 
 /** Whether a shortage names only what is left to deliver, size by size: each product one of the rest, no more of it

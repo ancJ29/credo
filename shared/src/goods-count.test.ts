@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { demoId } from './demo';
+import { REPACK_RULE } from './flow-read';
 import {
   answerLands,
   answersOf,
+  correctionTo,
   countReplaces,
   giveOf,
   hereOf,
@@ -285,5 +287,35 @@ describe('the answers to a shortage', () => {
       'awaited',
       'counted',
     ]);
+  });
+});
+
+describe('where a correction takes an order counted short', () => {
+  const other = [{ ...shirt, quantity: 49 }, bra];
+  const back = { status: 'found', rule: REPACK_RULE };
+
+  it('to the counting step from past it and from the side step, with other goods', () => {
+    for (const status of ['counted', 'short', 'awaited']) {
+      expect(correctionTo(flow, counted({ status }), other, undefined, false)).toEqual(back);
+    }
+  });
+
+  it('nowhere: same goods, standing there, nothing short, never counted, no counting step', () => {
+    const past = counted({ status: 'counted' });
+    expect(correctionTo(flow, past, past.lines, undefined, false)).toBeUndefined();
+    expect(correctionTo(flow, counted({ status: 'found' }), other, null, false)).toBeUndefined();
+    const whole = { at: 1, by: { id: null, name: 'p2' }, short: [] };
+    for (const one of [order({ status: 'counted', count: whole }), order({ status: 'counted' })]) {
+      expect(correctionTo(flow, one, other, undefined, false)).toBeUndefined();
+    }
+    expect(correctionTo(plain, past, other, undefined, false)).toBeUndefined();
+  });
+
+  it('to the first step where the company repacks, as before', () => {
+    const past = counted({ status: 'counted' });
+    expect(correctionTo(flow, past, other, undefined, true)).toEqual({
+      status: 'confirmed',
+      rule: REPACK_RULE,
+    });
   });
 });

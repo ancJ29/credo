@@ -155,6 +155,27 @@ describe('the count of an order’s goods on a phone', () => {
     await waitFor(() => expect(dialog.queryByRole('alert')).toBeNull());
   });
 
+  it('opens an order whose shortage names a product that is not in its lines', async () => {
+    atWidth('phone');
+    openApp(`/orders/${draft.id}`, {
+      language: 'vi',
+      override: (spied, original, device) => {
+        void byRoot(device, () => original.saveFlowSetup({ line: LINE, version: null }));
+        const short = [{ productId: 'gone', quantity: 1 }];
+        const count = { at: 1, by: { id: null, name: 'Chủ' }, short };
+        spied.ordersCopy.mockImplementation(async (day, version) => {
+          const reply = await original.ordersCopy(day, version);
+          if (!reply.changed) return reply;
+          const records = reply.data.records.map((one) =>
+            one.record.id === draft.id ? { ...one, record: { ...one.record, count } } : one,
+          );
+          return { ...reply, data: { ...reply.data, records } };
+        });
+      },
+    });
+    expect(await screen.findByRole('button', { name: vi.orders.confirmAlone })).toBeTruthy();
+  });
+
   it('says the count and the answer in the history', async () => {
     await atCount();
     await countShort();

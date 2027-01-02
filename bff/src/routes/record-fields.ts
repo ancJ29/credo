@@ -13,6 +13,7 @@ import { entryOf, guarded, right } from '../guard';
 import { findFiled, listOf } from '../records/filed';
 import { readListSetup } from '../records/list-setup';
 import { change, mustFind, saveOver } from '../records/whole';
+import { noteAct } from './note-sent';
 import { mendOrder } from './press-order';
 import { filedIdOf } from './request';
 
@@ -57,11 +58,12 @@ export function registerRecordFieldRoutes(app: FastifyInstance) {
 
   /** A delivery note's own values changed by the office over the version read (`orders.canEdit`), on a note
    * waiting or delivered. The values it holds already are no write; a cancelled note is a 409 as it is now.
-   * A closed day keeps what it was closed with. */
+   * A closed day keeps what it was closed with. It answers no record to who may not be sent the note
+   * (`noteAct`). */
   app.post(
     deliveryRoutes.fields(':id'),
     guarded(right('orders.canEdit'), { audit: 'delivery.fields', target: ':id' }),
-    async (request) => {
+    noteAct(async (request) => {
       const entry = entryOf(request);
       const body = parse(saveDeliveryFieldsRequestSchema, request.body);
       const id = filedIdOf(request, 'deliveries');
@@ -72,6 +74,6 @@ export function registerRecordFieldRoutes(app: FastifyInstance) {
         return saveOver(list, id, body.version, (was) => ({ ...was, extra: body.extra }));
       });
       return { ...entered(request, entry, saved), order: null };
-    },
+    }),
   );
 }

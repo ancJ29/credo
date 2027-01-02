@@ -1057,7 +1057,8 @@ export function withoutRest(order: Order, reason?: string): Order {
       );
     return [requantified(line, thousandths / 1000, amount, cells)];
   });
-  const { status: _status, dropped: _dropped, total: _total, ...rest } = order;
+  // nothing is left to count, and a count may name a line that goes
+  const { status: _status, count: _count, dropped: _dropped, total: _total, ...rest } = order;
   const total = totalOf(delivered);
   return {
     ...rest,

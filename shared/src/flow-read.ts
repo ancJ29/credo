@@ -10,7 +10,7 @@ import { listAsked, mayPass, mayStep, type Presses, type PressWho } from './pres
 /** Who moves a record: what the person holds, their own id where they are a person, and their department's. */
 export type FlowWho = PressWho;
 
-/** The rule a history line names for an order taken back because its goods changed (`repackTo`). */
+/** The rule a history line names for an order taken back because its goods changed (`correctionTo`). */
 export const REPACK_RULE = 'repack-on-correct';
 
 /** Where a correction of a confirmed order takes it, for a company that repacks (`repacksOnCorrect`): back to its

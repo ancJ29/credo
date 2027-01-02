@@ -12,6 +12,7 @@ import {
 } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { useFlow } from '../flow';
+import { unitsShort } from '../goodsCount';
 import { piecesOf } from '../orderGoods';
 import type { PageProps } from '../page';
 import { usePresses } from '../presses';
@@ -37,10 +38,7 @@ export function useCountActs(page: PageProps, order: Order | undefined) {
   // at the shortage's step, once something is missing, the count is a thing done: counting again is in "⋯"
   const recount =
     counts && short.length > 0 && statusOf(FLOW_KINDS, flow, 'order', order) === count.short;
-  const lines = short.map(({ productId, quantity }) => ({
-    unit: order.lines.find((line) => line.productId === productId)!.unit,
-    quantity,
-  }));
+  const lines = unitsShort(order.lines, new Map(short.map((one) => [one.productId, one])));
   return {
     count: counts && !recount,
     recount,
