@@ -141,7 +141,7 @@ function Row({
         )}
       </span>
       {short !== undefined && (
-        <Text component="span" className={classes.dropped} size="sm">
+        <Text component="span" className={classes.short} size="sm">
           {short}
         </Text>
       )}
