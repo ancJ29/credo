@@ -80,6 +80,24 @@ describe('the box of what the customer sent, on a phone of a company that ticked
     await waitFor(() => expect(document.activeElement).toBe(microphone()));
   });
 
+  it('drops a refused paste’s sentence once words are said', async () => {
+    secure();
+    opened('phone', true, 'Áo');
+    const refused = Object.assign(new Error('no'), { name: 'NotAllowedError' });
+    vi.spyOn(navigator.clipboard, 'read').mockRejectedValue(refused);
+    await press(words.orders.paste);
+    expect(await screen.findByText(words.orders.pasteDeniedKeys)).toBeTruthy();
+
+    await user.click(microphone()!);
+    await press(words.speak.more);
+    act(() => Heard.last.onresult?.({ results: [[{ transcript: 'thêm L 30' }]] }));
+    act(() => Heard.last.onend?.());
+    await press(words.speak.use);
+
+    expect(box().value).toBe('Áo thêm L 30');
+    expect(screen.queryByText(words.orders.pasteDeniedKeys)).toBeNull();
+  });
+
   it('never takes the words past what a message holds', async () => {
     secure();
     opened('phone', true, 'a'.repeat(MESSAGE_MAX - 3));

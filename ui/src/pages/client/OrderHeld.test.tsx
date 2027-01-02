@@ -1,7 +1,7 @@
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { named } from '../../../tests/choose';
 import { changeCopy, openApp, type Spied } from '../../../tests/open';
 import { dayPills, pickRow, pressBox } from '../../../tests/pickSheet';
@@ -146,6 +146,9 @@ describe('the window that gives an order on a phone, with one person who can del
   });
 
   it('the day, which must be given, is not emptied by its pill, and the focus stays in the day with the list of drivers shut', async () => {
+    // the phone's near days are read from the clock: it stands at the data's day
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${DEMO_TODAY}T10:00:00`) });
+    onTestFinished(() => void vi.useRealTimers());
     atWidth('phone');
     openApp(`/orders/${draft.id}`, {
       as: LAN,

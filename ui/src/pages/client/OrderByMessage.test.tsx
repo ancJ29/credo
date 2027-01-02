@@ -212,6 +212,20 @@ describe('a company that takes orders with no products', () => {
     });
   });
 
+  it('asks for no product once one is chosen, its quantity not yet typed', async () => {
+    await toProducts();
+    expect(screen.getByText(words.orders.needsGoods)).toBeTruthy();
+    const press = (await screen.findAllByRole('button', { name: named(words.orders.lines) })).find(
+      (one) => one.getAttribute('aria-haspopup') === 'dialog',
+    )!;
+    await user.click(press);
+    const sheet = within(await screen.findByRole('dialog', { name: words.orders.product }));
+    await user.click(await sheet.findByRole('radio', { name: named(DEMO_PRODUCTS[0].name) }));
+    const quantity = await screen.findByLabelText<HTMLInputElement>(words.orders.quantity);
+    expect(quantity.value).toBe('');
+    expect(screen.queryByText(words.orders.needsGoods)).toBeNull();
+  });
+
   it('pastes a text at the cursor, and says why where it cannot', async () => {
     clipboard(items('text/plain', 'dán vào'));
     await toProducts();
@@ -277,6 +291,30 @@ describe('a company that takes orders with no products', () => {
 
     await user.click(screen.getByRole('button', { name: words.orders.paste }));
     expect(await screen.findByText(words.orders.pasteDeniedHold)).toBeTruthy();
+  });
+
+  it('after a refused paste takes the box without a scroll, and drops its sentence by every other way in', async () => {
+    clipboard(refused);
+    await toProducts();
+    const focus = vi.spyOn(theBox(), 'focus');
+    const said = () => screen.queryByText(words.orders.pasteDeniedKeys);
+    const ways = {
+      drop: () => fireEvent.drop(theBox(), { dataTransfer: { files: [png('d')] } }),
+      camera: () => choosing([png('t')], 'take'),
+      files: () => choosing([png('c')]),
+      ownPaste: () => user.paste('dán'),
+      pagePaste: () =>
+        fireEvent.paste(window, {
+          clipboardData: { files: [], items: [], getData: () => 'từ trang' },
+        }),
+    };
+    for (const [name, way] of Object.entries(ways)) {
+      await user.click(screen.getByRole('button', { name: words.orders.paste }));
+      expect(await screen.findByText(words.orders.pasteDeniedKeys), name).toBeTruthy();
+      await way();
+      expect(said(), name).toBeNull();
+    }
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
   it('draws no paste press where the browser reads no clipboard', async () => {
