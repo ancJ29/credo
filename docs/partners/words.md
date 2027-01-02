@@ -20,7 +20,7 @@ The storage service, the part that keeps the records. It only keeps what it is h
 
 ## CI
 
-The checks that GitHub runs by itself after each push. Its list of runs is in GitHub's Actions list.
+The checks that GitHub runs on the code before it reaches `main`, the shared line of work. Its list of runs is in GitHub's Actions list.
 
 ## CloudFront
 

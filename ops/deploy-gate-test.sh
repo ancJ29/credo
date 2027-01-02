@@ -225,6 +225,7 @@ passed "the parent green and the commit's own ci running passes" "$FJORD" "$REF"
 check "  after a line that says whose green it is" 1 "$(grep -cxF "ok   ci is green on $PARENT, and $SHA differs from it by walk/pictures.sha256 alone; its own ci goes on beside the deploy" <<<"$OUT")"
 runs >"$T/fake/runs.json"
 passed "  the same with none listed yet" "$FJORD" "$REF" DEPLOY_GATE_NONE_S=0 DEPLOY_GATE_LIMIT_S=0
+check "  said as a commit with no run of its own" 1 "$(grep -cxF "ok   ci is green on $PARENT, and $SHA differs from it by walk/pictures.sha256 alone; it has no ci run of its own (a push of main starts none)" <<<"$OUT")"
 pictures
 printf '%s' "$GREEN" >"$T/fake/runs.json"
 passed "the commit's own green passes" "$FJORD" "$REF"

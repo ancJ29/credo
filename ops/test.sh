@@ -3143,7 +3143,7 @@ awk '$0 == "  publish:" {print; print "    container: node:26"; next} 1' "$SCREE
 refuses "  and a container around that job" "not as written" screens_step_guards "$WORK/sc-container.yml"
 awk '$0 == "  publish:" {print; print "    services:"; print "      side:"; print "        image: alpine"; next} 1' "$SCREENS_WF" >"$WORK/sc-services.yml"
 refuses "  and a service beside it" "not as written" screens_step_guards "$WORK/sc-services.yml"
-echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there), deploy/**'s and screens/**'s"
+echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there), deploy/**'s and screens/**'s, and ci.yml main's too"
 # candidate_walk_guard <walk.yml>: its pushes and permissions; one environment, `pictures`, on the last job (verdict) alone;
 # the pictures' three secrets, in the env of that job's fetch and send steps alone, comment lines aside; and the fetch before
 # the count, checking what it brought, its red never passed over
@@ -3162,10 +3162,10 @@ candidate_walk_guard() {
   must "$WORK/cand-walk.json" "walk.yml does not fetch and check the pictures before the count, a red ending the job" \
     '.jobs.verdict.steps as $s | ($s | map(.name)) as $n | ($n | index("Fetch the pictures from the store")) as $f | $f != null and $f < ($n | index("The counts and the verdict")) and ($s[$f] | (has("if") or has("continue-on-error") | not) and (.run | contains("run pictures fetch ") and contains("run pictures check ")))'
 }
-# candidate_ci_guard <ci.yml>: candidate's, deploy/**'s and screens/**'s pushes are ignored, and the press stays
+# candidate_ci_guard <ci.yml>: main's, candidate's, deploy/**'s and screens/**'s pushes are ignored, and the press stays
 candidate_ci_guard() {
   tojson "$1" >"$WORK/cand-ci.json"
-  must "$WORK/cand-ci.json" "ci.yml does not ignore pushes of candidate, deploy/** and screens/** alone" '.on.push."branches-ignore" == ["candidate","deploy/**","screens/**"]'
+  must "$WORK/cand-ci.json" "ci.yml does not ignore pushes of main, candidate, deploy/** and screens/** alone" '.on.push."branches-ignore" == ["main","candidate","deploy/**","screens/**"]'
   must "$WORK/cand-ci.json" "ci.yml lost its press (workflow_dispatch)" '.on | has("workflow_dispatch")'
 }
 candidate_docs_guard() { # <docs.yml>
@@ -3176,7 +3176,7 @@ CAND_WALK=$REPO_DIR/.github/workflows/walk.yml
 CAND_CI=$REPO_DIR/.github/workflows/ci.yml
 CAND_DOCS=$REPO_DIR/.github/workflows/docs.yml
 passes "walk.yml starts on candidate alone, asks contents: read, fetches the pictures before the count and gives their key to its fetch and send steps alone" candidate_walk_guard "$CAND_WALK"
-passes "ci.yml ignores candidate, deploy/** and screens/**, and keeps its press" candidate_ci_guard "$CAND_CI"
+passes "ci.yml ignores main, candidate, deploy/** and screens/**, and keeps its press" candidate_ci_guard "$CAND_CI"
 passes "docs.yml ignores candidate, deploy/** and screens/**" candidate_docs_guard "$CAND_DOCS"
 sed 's/^      - candidate$/      - candidate\n      - main/' "$CAND_WALK" >"$WORK/walk-twobranches.yml"
 refuses "  a walk that also starts on main is refused" "a push of candidate alone" candidate_walk_guard "$WORK/walk-twobranches.yml"
@@ -3204,11 +3204,13 @@ sed '/run pictures check --list/d' "$CAND_WALK" >"$WORK/walk-nocheck.yml"
 refuses "  a fetch whose pictures are not checked is refused" "does not fetch and check the pictures before the count" candidate_walk_guard "$WORK/walk-nocheck.yml"
 awk '$0 == "      - name: Fetch the pictures from the store" {print; print "        continue-on-error: true"; next} 1' "$CAND_WALK" >"$WORK/walk-passover.yml"
 refuses "  and one whose red is passed over" "does not fetch and check the pictures before the count" candidate_walk_guard "$WORK/walk-passover.yml"
-sed 's#branches-ignore: \["candidate", "deploy/\*\*", "screens/\*\*"\]#branches-ignore: ["other", "deploy/**", "screens/**"]#' "$CAND_CI" >"$WORK/ci-nocand.yml"
-refuses "  a ci.yml that does not ignore candidate is refused" "does not ignore pushes of candidate" candidate_ci_guard "$WORK/ci-nocand.yml"
-sed 's#branches-ignore: \["candidate", "deploy/\*\*", "screens/\*\*"\]#branches-ignore: ["candidate", "screens/**"]#' "$CAND_CI" >"$WORK/ci-nodeploy-ignore.yml"
+sed 's#branches-ignore: \["main", "candidate", "deploy/\*\*", "screens/\*\*"\]#branches-ignore: ["main", "other", "deploy/**", "screens/**"]#' "$CAND_CI" >"$WORK/ci-nocand.yml"
+refuses "  a ci.yml that does not ignore candidate is refused" "does not ignore pushes of main, candidate" candidate_ci_guard "$WORK/ci-nocand.yml"
+sed 's#branches-ignore: \["main", "candidate", "deploy/\*\*", "screens/\*\*"\]#branches-ignore: ["candidate", "deploy/**", "screens/**"]#' "$CAND_CI" >"$WORK/ci-nomain.yml"
+refuses "  and one that forgets main is refused" "does not ignore pushes of main, candidate" candidate_ci_guard "$WORK/ci-nomain.yml"
+sed 's#branches-ignore: \["main", "candidate", "deploy/\*\*", "screens/\*\*"\]#branches-ignore: ["main", "candidate", "screens/**"]#' "$CAND_CI" >"$WORK/ci-nodeploy-ignore.yml"
 refuses "  and one that forgets deploy/** is refused" "deploy/** and screens/** alone" candidate_ci_guard "$WORK/ci-nodeploy-ignore.yml"
-sed 's#branches-ignore: \["candidate", "deploy/\*\*", "screens/\*\*"\]#branches-ignore: ["candidate", "deploy/**"]#' "$CAND_CI" >"$WORK/ci-noscreens.yml"
+sed 's#branches-ignore: \["main", "candidate", "deploy/\*\*", "screens/\*\*"\]#branches-ignore: ["main", "candidate", "deploy/**"]#' "$CAND_CI" >"$WORK/ci-noscreens.yml"
 refuses "  and one that forgets screens/** is refused" "deploy/** and screens/** alone" candidate_ci_guard "$WORK/ci-noscreens.yml"
 sed '/^  workflow_dispatch:$/d' "$CAND_CI" >"$WORK/ci-cand-nopress.yml"
 refuses "  and one with no press" "lost its press" candidate_ci_guard "$WORK/ci-cand-nopress.yml"

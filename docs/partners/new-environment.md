@@ -114,10 +114,12 @@ If the name is missing, stop here. Adding it is a small change to the code (`ops
 ### Step 3. See that the code passed its checks
 
 ```sh
-gh run list --workflow ci.yml --branch main --limit 1
+gh run list --workflow ci.yml --commit "$(git rev-parse origin/main)"
 ```
 
-What you will see: one line with a green tick, or `completed  success`. While it still runs, wait and ask again; it takes up to 20 minutes, and Steps 4 to 18 do not wait for it.
+What you will see: a line with a green tick, or `completed  success`. The checks ran before the code reached `main`, on the branch `candidate`. While a run is still going, wait and ask again; it takes up to 20 minutes, and Steps 4 to 18 do not wait for it.
+
+No line at all: the newest change may be the walk's list of pictures alone, which is checked one step back. Ask again with `origin/main~1` in place of `origin/main`.
 
 A red cross means the code has a fault. It is mended in the code, not here: nothing is deployed until this is green.
 

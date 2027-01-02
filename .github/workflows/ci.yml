@@ -1,12 +1,15 @@
-# The gates run on every change to c-storage, the app (the BFF, the UI, their shared package and
-# scripts) or ops, on a branch or in a pull request. A red here is a defect to fix, never a run to
-# repeat. These gates deploy nothing: a push of a branch deploy/<environment> does, by .github/workflows/deploy.yml,
-# which takes only a commit main holds with these gates green on it.
+# The gates of c-storage, the activity log, the app (the BFF, the UI, their shared package and
+# scripts) and ops. They run on a press, in a pull request and on a push of any branch but main,
+# candidate, deploy/** and screens/**. A push of main starts none (the human, 2027-01-02): every commit
+# bound for main has them green from a press on candidate (ops/candidate.sh), or differs from one that
+# has by the walk's list of pictures alone. A red here is a defect to fix, never a run to repeat. These
+# gates deploy nothing: a push of a branch deploy/<environment> does, by .github/workflows/deploy.yml,
+# which takes only a commit main holds with these gates green on it (ops/deploy-gate.sh).
 name: ci
 
 on:
   push:
-    branches-ignore: ["candidate", "deploy/**", "screens/**"]
+    branches-ignore: ["main", "candidate", "deploy/**", "screens/**"]
     paths:
       - "services/c-storage/**"
       - "services/audit-backbone/**"

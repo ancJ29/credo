@@ -2,7 +2,8 @@
 # `gate`, with no environment and no role, refuses every ref but such a branch of an environment ops/lib.sh's
 # DEPLOY_ENVS lists, a commit main does not hold, and a commit on which ci is not green (ops/deploy-gate.sh). Where the
 # commit has one parent and differs from it by walk/pictures.sha256 alone (modified), and its own ci has ended neither red
-# nor green, a parent on which ci is green passes it too. The
+# nor green, a parent on which ci is green passes it too. A push of main starts no ci: the green is the one `candidate`'s
+# press left on the commit or on that parent, or a press of ci made since. The
 # job `deploy` then releases c-storage, ships the BFF and the UI, and checks the environment: it never moves it backwards
 # (an older commit arriving late ends green, "superseded"), and a deploy shown cancelled was replaced by a newer push or
 # press. A next environment is its name in that list and its GitHub environment: no job is copied.
