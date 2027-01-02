@@ -82,6 +82,7 @@ import {
   correctedLines,
   correctOrderRequestSchema,
   correctionStands,
+  correctionTo,
   handedNote,
   markedNote,
   messagedAs,
@@ -235,7 +236,6 @@ import {
   unpricedProduct,
   pricesOn,
   repacksOnCorrect,
-  repackTo,
   totalOf,
   PARTS_MAX,
   giveOf,
@@ -5074,9 +5074,13 @@ export function createFakeApi({
             ),
             request.note,
           );
-          const to = repacksOnCorrect(config)
-            ? repackTo(flowOf(DEMO_CODE), found.record, lines, request.message)
-            : undefined;
+          const to = correctionTo(
+            flowOf(DEMO_CODE),
+            found.record,
+            lines,
+            request.message,
+            repacksOnCorrect(config),
+          );
           const { docs, moved, passed } = flowing(
             [
               { kind: 'order', id, touch: next, to },

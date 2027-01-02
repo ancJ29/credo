@@ -404,3 +404,47 @@ describe('the fake Api’s corrections of an order that is packed again (repack)
     });
   });
 });
+
+describe('the fake Api’s corrections of an order counted short', () => {
+  it('order-correct: takes it back to the counting step, as the server does', async () => {
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+      drift: false,
+    });
+    const step = (key: string, aside?: true) => ({ key, aside, word: { vi: key, en: key } });
+    const line = {
+      steps: [step('found'), step('short', true), step('counted'), step('awaited', true)],
+      rest: 'awaited',
+      count: 'found',
+    };
+    const { version } = await api.getFlowSetup();
+    await api.saveFlowSetup({ line, version });
+    const productId = DEMO_PRODUCTS[0].id;
+    const done = async (answer: ReturnType<typeof api.countOrder>) => {
+      const result = await answer;
+      if (result.kind !== 'done') throw new Error('done');
+      return result.doc;
+    };
+    const draft = await firstMade(
+      api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: DEMO_CUSTOMERS[0].id,
+        lines: [{ productId, quantity: 5 }],
+        extra: {},
+      }),
+    );
+    const id = draft.record.id;
+    const confirmed = await done(api.confirmOrder(id, { version: draft.v }));
+    const found = await done(api.moveOrderStatus(id, { version: confirmed.v, status: 'found' }));
+    const short = [{ productId, quantity: 2 }];
+    const counted = await done(api.countOrder(id, { version: found.v, short }));
+    const answered = await done(api.answerShort(id, { version: counted.v, answer: 'part' }));
+    expect(answered.record.status).toBe('counted');
+
+    const lines = [{ productId, quantity: 6 }];
+    const corrected = await done(api.correctOrder(id, { version: answered.v, lines }));
+    expect(corrected.record.status).toBe('found');
+    expect(corrected.record).not.toHaveProperty('count');
+  });
+});

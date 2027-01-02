@@ -4,6 +4,7 @@ import {
   closeRequestFor,
   deliveryRoutes,
   driverDay,
+  type Line,
   listImportRoute,
   orderRoutes,
   reconciliationRoutes,
@@ -416,5 +417,53 @@ describe('A delivery’s day moved and read by its driver', () => {
     expect((await seen()).statusCode).toBe(200);
     expect((await d.w.requestDoc(id)).record.corrected).toBeUndefined();
     expect((await seen()).statusCode).toBe(200);
+  });
+});
+
+describe('An order counted short and then corrected, where the company does not repack', () => {
+  const step = (key: string, aside?: true) => ({ key, aside, word: { vi: key, en: key } });
+  const LINE: Line = {
+    steps: [step('found'), step('short', true), step('counted'), step('awaited', true)],
+    rest: 'awaited',
+    count: 'found',
+  };
+
+  it('goes back to the counting step to be counted anew, and gives as any order there', async () => {
+    const d = await correctingTenant();
+    await putPart(d.w.t.client, d.w.t.id, 'line', LINE);
+    const draft = await d.w.made();
+    const id = draft.record.id;
+    const post = async (route: string, body: object) => {
+      const reply = await d.w.office.call.send('POST', route, body);
+      expect(reply.statusCode).toBe(200);
+      return savedOrderSchema.parse(reply.json());
+    };
+    const confirmed = await post(orderRoutes.confirm(id), { version: draft.v });
+    const found = await post(orderRoutes.status(id), { version: confirmed.v, status: 'found' });
+    const short = [{ productId: d.w.ids.cement, quantity: 3 }];
+    const counted = await post(orderRoutes.count(id), { version: found.v, short });
+    const answered = await post(orderRoutes.short(id), { version: counted.v, answer: 'part' });
+    expect(answered.record.status).toBe('counted');
+
+    const corrected = savedOrderSchema.parse(
+      (
+        await d.correct(id, answered.v, {
+          lines: answered.record.lines.map(({ productId, quantity }, at) => ({
+            productId,
+            quantity: at === 1 ? quantity + 1 : quantity,
+          })),
+        })
+      ).json(),
+    );
+    expect(corrected.record.status).toBe('found');
+    expect(corrected.record).not.toHaveProperty('count');
+    // never counted at that step: the whole order is asked, as of any other order there
+    const sent = await post(
+      orderRoutes.send(id),
+      d.w.sendBody({ v: corrected.v, record: { day: DAY } }, d.tung),
+    );
+    expect(sent.request!.record.lines.map(({ quantity }) => quantity)).toEqual(
+      corrected.record.lines.map(({ quantity }) => quantity),
+    );
   });
 });

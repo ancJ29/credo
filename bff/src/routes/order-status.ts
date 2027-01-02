@@ -4,6 +4,7 @@ import {
   countReplaces,
   correctedLines,
   correctionStands,
+  correctionTo,
   PICKS_REFUSED,
   correctOrderRequestSchema,
   FLOW_KINDS,
@@ -24,7 +25,6 @@ import {
   withToCollect,
   pricesOn,
   repacksOnCorrect,
-  repackTo,
   sameGoods,
   messagedAs,
   NO_LINES_REFUSED,
@@ -223,7 +223,7 @@ export function registerOrderStatusRoutes(
             ),
             body.note,
           );
-          const to = repacks ? repackTo(flow, found.record, lines, body.message) : undefined;
+          const to = correctionTo(flow, found.record, lines, body.message, repacks);
           return [
             { kind: 'order', id, touch: next, to },
             ...(live
