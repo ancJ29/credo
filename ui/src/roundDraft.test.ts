@@ -11,6 +11,7 @@ import {
   sameStops,
   standing,
   stepped,
+  toSort,
 } from './roundDraft';
 
 const note = (id: string, { point = true, state = 'waiting' } = {}) =>
@@ -25,6 +26,22 @@ const saved = (stops: string[]) => ({ stops }) as unknown as RoundDay;
 
 // three with a point, one without, and one delivered
 const NOTES = [note('d1'), note('d2'), note('d3'), note('d4', { point: false })];
+
+describe('the days that have something to sort', () => {
+  const TODAY = '2027-01-02';
+  const of = (driver: string, day = TODAY, state = 'waiting') =>
+    ({ state, day, driver: { id: driver } }) as unknown as DeliveryRequest;
+
+  it('are those of a driver with two notes waiting or more on one day, from today on', () => {
+    const sorted = (...notes: DeliveryRequest[]) => [...toSort(notes, TODAY)];
+    expect(sorted(of('a'))).toEqual([]);
+    expect(sorted(of('a'), of('a'), of('a'))).toEqual([draftKey('a', TODAY)]);
+    expect(sorted(of('a'), of('a', '2027-01-03'))).toEqual([]);
+    expect(sorted(of('a'), of('b'))).toEqual([]);
+    expect(sorted(of('a'), of('a', TODAY, 'delivered'))).toEqual([]);
+    expect(sorted(of('a', '2027-01-01'), of('a', '2027-01-01'))).toEqual([]);
+  });
+});
 
 describe('the sort draft', () => {
   it('draws the numbered first, leaves out what no longer waits and puts those with no point last', () => {

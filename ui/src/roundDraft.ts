@@ -12,6 +12,19 @@ export type RoundDraft = { stops: string[]; seen: number | null };
 /** The key of one driver's day in the kept list `roundDrafts`; the office's list reads the keys. */
 export const draftKey = (driver: string, day: string) => `${driver}/${day}`;
 
+/** The drivers' days that have something to sort, by `draftKey`: two waiting notes or more, from `today` on. The one
+ * judge of it for every place that offers or says an order. */
+export function toSort(notes: readonly DeliveryRequest[], today: string): ReadonlySet<string> {
+  const one = new Set<string>();
+  const two = new Set<string>();
+  for (const { state, day, driver } of notes) {
+    if (state !== 'waiting' || day < today) continue;
+    const key = draftKey(driver.id, day);
+    (one.has(key) ? two : one).add(key);
+  }
+  return two;
+}
+
 /** The drafts a kept state holds; what is not one is left out. */
 export function readDrafts(
   state: Record<string, unknown> | null | undefined,

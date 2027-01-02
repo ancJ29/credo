@@ -18,6 +18,7 @@ import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
 import type { PageProps } from '../page';
 import type { usePresses } from '../presses';
+import { draftKey, toSort } from '../roundDraft';
 import { useDrivers } from '../sees';
 import { useSave } from '../useSave';
 import { useOpenedOn } from '../useOpenedOn';
@@ -210,7 +211,7 @@ export function useDriverChange(
 
 /**
  * The change of a driver's whole day, on the office's day: `ask` opens the window for that driver, `says` is what
- * moved, with the way to sort the new driver's day. The notes named are those waiting as the press is made.
+ * moved, with the way to sort the new driver's day where it has something to sort. The notes named are those waiting as the press is made.
  */
 export function useDriverDayChange(
   page: PageProps,
@@ -303,7 +304,7 @@ export function useDriverDayChange(
       <FormMessage
         kind={done.moved > 0 ? 'success' : 'warning'}
         act={
-          sorts && done.moved > 0 ? (
+          sorts && done.moved > 0 && toSort(rows, page.today()).has(draftKey(done.to.id, day)) ? (
             <ActionButton meaning="other" to={sortAddress(done.to.id, day)}>
               {t('stops.sort')}
             </ActionButton>

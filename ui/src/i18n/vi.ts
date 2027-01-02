@@ -956,7 +956,7 @@ export const vi: Dictionary = {
     chooseDay: 'Chọn ngày giao',
     unsaved: 'Chưa lưu',
     unsavedList: 'Có thứ tự chưa lưu',
-    nobody: 'Không có phiếu nào chờ giao',
+    nobody: 'Không có phiếu nào cần xếp thứ tự.',
     deliveredAhead: '{{n}} điểm trước đã giao',
     deliveredAheadOne: '{{n}} điểm trước đã giao',
     up: 'Đưa lên: {{name}}',

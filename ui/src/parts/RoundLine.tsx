@@ -6,6 +6,7 @@ import { timeOn } from '../day';
 import { isLate } from '../deliveryMarks';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import type { PageProps } from '../page';
+import { draftKey, toSort } from '../roundDraft';
 import type { Stops } from '../stops';
 import classes from './RoundLine.module.css';
 
@@ -28,7 +29,7 @@ function show(id: string) {
 
 /**
  * The line of one driver's day, at the top of their card: when and by whom it was arranged (or, on the office's card,
- * that it was not, to whoever may sort), and how many of its notes have no point, leading to the first of them drawn.
+ * that it was not, to whoever may sort), both only from two waiting notes, and how many of its notes have no point, leading to the first of them drawn.
  * Nothing for a day with no waiting note. Until every day is read (`whole`) it says no count.
  */
 export function RoundLine({
@@ -58,9 +59,10 @@ export function RoundLine({
   const waiting = notes.filter((note) => note.state === 'waiting' && !isLate(note, today));
   if (waiting.length === 0) return null;
   const order = stops.orderOf(driver.id, day);
-  // Said only of orders that were read: until then, and where the read failed, the day is neither.
+  // Said only of a day with something to sort, and of orders that were read: until then, and where the read failed,
+  // the day is neither.
   const fact =
-    stops.status !== 'ready'
+    stops.status !== 'ready' || !toSort(notes, today).has(draftKey(driver.id, day))
       ? undefined
       : order
         ? t(order.hand ? 'stops.byHandAt' : 'stops.arrangedAt', {

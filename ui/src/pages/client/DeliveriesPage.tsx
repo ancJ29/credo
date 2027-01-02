@@ -65,6 +65,7 @@ import { useDriverDayChange, useMayChangeDriver, waitingOf } from '../../parts/D
 import { usePresses } from '../../presses';
 import { IconArrowsSort, IconPrinter, IconTruckDelivery } from '@tabler/icons-react';
 import { useSlips } from '../../useSlips';
+import { useSortDue } from '../../useSortDue';
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
  * it, else the request's own day. */
@@ -236,30 +237,23 @@ export function DeliveriesPage(page: PageProps) {
   const drivers = [...new Map(kept.map((row) => [row.driver.id, row.driver])).values()];
   /** Every note of one driver on the days read, narrowed or not. */
   const notesOf = (id: string) => rows.filter((row) => row.driver.id === id);
-  // The one way into the sort mode, whatever the list shows. It carries only what the person chose: a day of the
-  // address and a driver of the filter.
+  // The one way into the sort mode, whatever the list shows, where it leads to something to sort. It carries only what
+  // the person chose: a day of the address and a driver of the filter.
   const sorts = stops !== null && mayArrange(page.user);
-  const sortPress = sorts && (
+  const chosen = asked.success && !inRange ? day : undefined;
+  const { driver } = criteria;
+  const due = useSortDue(page, { sorts, made, day, to, driver, chosen });
+  const sortPress = due.press && (
     <ActionButton
       meaning="other"
       icon={<IconArrowsSort size={ICON_SIZES.button} aria-hidden />}
       wide={phone}
-      to={sortAddress(criteria.driver || undefined, asked.success && !inRange ? day : undefined)}
+      to={sortAddress(driver || undefined, chosen)}
     >
       {t('stops.sort')}
     </ActionButton>
   );
-  // The first order changed on the sort page and not saved, from today on: its key is `driver/day`. Of a day this list
-  // has read whole, a driver with nothing left waiting has no order to save.
-  const nothingToSort = (driver: string, on: string) =>
-    made.whole &&
-    on >= day &&
-    on <= to &&
-    !rows.some((row) => row.driver.id === driver && row.day === on && row.state === 'waiting');
-  const [unsaved] = Object.keys((sorts && page.lists?.read('roundDrafts')) || {})
-    .map((key) => key.split('/') as [string, string])
-    .filter(([driver, on]) => on >= page.today() && !nothingToSort(driver, on))
-    .sort(([, a], [, b]) => a.localeCompare(b));
+  const { unsaved } = due;
   const unsavedLine = unsaved && (
     <LeadingLine onClick={() => void navigate(sortAddress(...unsaved))}>
       {t('stops.unsavedList')}
@@ -308,7 +302,7 @@ export function DeliveriesPage(page: PageProps) {
   const driverChange = useDriverDayChange(page, presses.page, {
     day,
     notes: rows,
-    sorts: sorts === true,
+    sorts,
   });
 
   const slips = useSlips(page, codes);
