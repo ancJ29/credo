@@ -161,7 +161,7 @@ client's stack, whatever it is called, meets the rules below.
   `/health`, layer four's reads and the six reads through the app's address that need no client.
   A save is proved by fjord's full check on the same commit first. This closed open item 131.
 - **Refuse:** `drill.sh` (it kills the store and reboots the box; fjord's drill proves the same
-  template and unit), `tunnel.sh` and `root-password.sh`, each in its own words.
+  template and unit) and `tunnel.sh`, each in its own words.
 - **Not done:** **a client's root password still cannot be set from a terminal.** The only path
   is the console's own route, which needs a live operator session and a fresh passkey touch
   (`bff/src/routes/root-password.ts`). If that client's BFF is broken, there is no way to set
@@ -326,7 +326,7 @@ its steps.
 
 - **Read whole, first-hand:** `docs/open-items.md` (all 129 items), `docs/architecture.md`,
   `docs/products.md`, `ops/lib.sh`, `ops/check.sh`, `ops/release.sh`, `ops/app.sh`,
-  `ops/tunnel.sh`, `ops/root-password.sh`, the seed script (since removed), `ops/operator.sh`, `ops/unsafe-changes.jq`,
+  `ops/tunnel.sh`, the root password script (since removed), the seed script (since removed), `ops/operator.sh`, `ops/unsafe-changes.jq`,
   `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `bff/src/routes/operator-auth.ts`, `bff/src/calling/challenge.ts`,
   `bff/src/records/clients.ts`, `bff/src/routes/clients-delete.ts`, `bff/src/routes/root-password.ts`,
   `scripts/src/ridge-main.ts`.
@@ -523,7 +523,7 @@ care.**
   `dist/app` (its `ui=` assignments); the fake builds to `dist/fake`, a folder of its own.
 - **No seeded root password exists anywhere.** A new client's root gets a freshly minted random
   password, shown once ([`bff/src/records/clients.ts#L70-L83`](../bff/src/records/clients.ts#L70)). The demo copies'
-  passwords are typed by hand into `ops/root-password.sh` and never printed.
+  passwords were typed by hand into a script since removed and never printed.
 - **The BFF carries no test switch and no demo mode.** Its whole environment is c-storage's four
   variables, the app's origin and the front door's keys, every one required
   ([`bff/src/env.ts`'s `envSchema`](../bff/src/env.ts)).

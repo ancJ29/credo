@@ -34,7 +34,6 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | the delivery photos' bucket and its key put on an environment's box (it asks four values and shows none) | `ops/photo-store.sh <env>` ([the photo store's file](#the-photo-stores-file)) | under a minute |
 | fjord's box put to sleep or woken at any hour, by hand | `ops/night.sh fjord stop`, then `ops/night.sh fjord start` ([fjord asleep at night](#fjord-asleep-at-night)) | about 2 minutes each |
 | the nightly sleep switched on or off for fjord (01:00 to 08:00 +07) | `ops/stack.sh env fjord --night on` (or `off`), then a release ([fjord asleep at night](#fjord-asleep-at-night)) | about 5 minutes, then a press of `deploy` |
-| a demo copy's root, given a new password (no copy is left since `ridge` went) | `ops/root-password.sh <env> <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
 | the password of the walks page and the docs site, set or changed (run in `pre-merge`'s worktree; it writes only `ops/site-password.sha256`, which the machine then commits there, checks, moves `main` over and hands you the push for; the push publishes the two pages and runs no app checks) | `cd <the credo root>/pre-merge && bash ops/site-password.sh` ([the site's password](#the-sites-password)) | under a minute, plus the typing |
 | your own preview of a walks page built here | `ops/walks-preview.sh [<built folder>]` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
 | your own preview of a committed folder (such as the app frame's mock) | `ops/pages-preview.sh --worktree … --sub … --branch …` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
@@ -74,7 +73,7 @@ Use this when you are about to run any script here: it lists what to hold first,
 3. Have `jq`, `ssh`, and `gh` logged in with rights on the repository (`stack.sh env` needs them).
    - `check.sh` also needs Bruno CLI 4.2.0: `npm install -g --ignore-scripts @usebruno/cli@4.2.0`.
 4. With fjord's night on, between 01:00 and 08:00 (+07) its box sleeps, and every script here that reaches the box
-   (`release.sh`, `app.sh`, `check.sh`, `keys.sh`, `root-password.sh`, `tunnel.sh`,
+   (`release.sh`, `app.sh`, `check.sh`, `keys.sh`, `tunnel.sh`,
    `drill.sh`, `restore.sh`, `company-restore.sh`, `operator.sh`) reads it only as "the box does not answer through
    the endpoint". Run `ops/night.sh fjord start` first ([fjord asleep at night](#fjord-asleep-at-night)); only the
    deploy job does it by itself.
@@ -119,7 +118,6 @@ until a plain deploy puts `on` back, unless the check is run with the same `BODY
 | `ops/company-restore.sh` | works | it writes only the named company's records, after its code is typed; it refuses GitHub's job and a run with no terminal; its proof reads and writes nothing |
 | `ops/drill.sh` | refuses | it kills the store and reboots the box; an invented environment's drill proves the same template and unit |
 | `ops/tunnel.sh` | refuses | another stack's admin keys would land on this disk, and the collection would write test records into it |
-| `ops/root-password.sh` | refuses | a client's own stack is the console's; a terminal path to a client's root password does not exist (open item 132) |
 | `ops/destroy.sh` | refuses | it deletes by name in an account that holds other stacks, a client's among them; it destroys an environment of `INVENTED_ENVS` alone |
 | `ops/remake.sh` | refuses | it makes the stack, ships and turns `deploy.yml` on for an environment of `INVENTED_ENVS` alone |
 | `ops/photo-store.sh` | works | it writes one file on the box from what you type, reads it back and asks the bucket twice; nothing typed is in the log, and it refuses a run with no terminal |
@@ -619,36 +617,9 @@ environment and passed through unchanged; a stack made fresh after the destroy h
 new distribution answers only at CloudFront's own name, and each company's address and the operator's passkeys
 stop working until a stack run sets them. The certificate, outside the stack, survives the destroy.
 
-## The demo copies' root password
-
-Use this when a demo copy's main user needs a new password: it asks twice, never shows it and ends every session of that user.
-
-**The six demo copies were on `ridge` and went with it on 30 December 2026, so there is none to run this on.**
-
-`ops/root-password.sh <env> <code>…` gives the root of each named demo copy a new password: typed
-here twice, never shown, never in the log and never kept. Every session of that root ends at its next
-click; nothing else of the copy changes. The six demo copies of `scripts/src/demo/mapping.ts` only: a
-client's own stack is the console's. The why is
-[the plan](../docs/plans/2026-11-02-ridge-root-password.md).
-
-1. Run it from a worktree at `main` with `pnpm install` done, in a terminal, naming the codes of the copies one person holds, for example
-   `ops/root-password.sh <env> <code> <code>`. Type the password at each prompt (8 to 128 characters, a
-   capital, a small letter, a digit, one of `@$!%*?&`, no space at either end). Send it to the person
-   by your own channel; the script never shows it again.
-2. Read the log: each code's company, then `<code>: set` and `<code>: signs in` per root,
-   `ok   no key in this log` and `== exit 0`.
-   - **== refused: ...:** nothing was changed. The line names why: another environment, GitHub's job,
-     no terminal, no code, `ops/` or this commit not `origin/main`'s, the two typings differ, the
-     password breaks the rule, a code outside the six, a taken port, a box below its floor, or `/health`
-     naming no commit of main.
-   - **error: the run stopped:** the lines above name the roots set and the roots not reached; those
-     keep their old password. Run it again for the same codes.
-   - **<code> is not on this service:** that copy is not on this environment; nothing was written.
-   - **the new password is in this log:** redact the log; nothing to replace.
-
 ## The demo copies
 
-The six demo copies (two invented companies, three copies each, the codes in `scripts/src/demo/mapping.ts`) were on
+The six demo copies (two invented companies, three copies each) were on
 `ridge`, the first shared environment, and went with it on 30 December 2026; nothing makes them again. The operator
 makes empty clients at `/operator`. The demo's dated data (stock, orders,
 deliveries, day closes) is made on a local stack alone (`pnpm local up`, `DEMO_FILL=around-today pnpm stack`), never on fjord: each
@@ -1259,7 +1230,7 @@ Use this when the ops job in CI is red, or you change a script: it says what the
 
 CI lints the scripts (ShellCheck 0.11.0, installed in the job from its release) and templates
 (cfn-lint), and runs `ops/test.sh`: the guards on hand-written input (the change-set filter among
-them), `app.sh`, `keys.sh` (each of the four keys replaced, the old one read back refused), `operator.sh` and `root-password.sh` whole on stand-ins for aws and ssh, and the `/health` check against
+them), `app.sh`, `keys.sh` (each of the four keys replaced, the old one read back refused), and `operator.sh` whole on stand-ins for aws and ssh, and the `/health` check against
 the real c-storage, built there, so Go must be installed. In CI the three own-files (`logged-test.sh`, `lock-test.sh`, `check-queue-test.sh`) run as steps of their own, streamed, each under its own cap, and `ops/test.sh` skips them when `OPS_TEST_OWN_FILES=apart`; with it unset they run inside it. The guards also need Ruby (reads `env.yml`
 as JSON), Node (the CloudFront Function, the scripts under `scripts/`) and `pnpm install` done.
 Run the same three before pushing an `ops/` change:

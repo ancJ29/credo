@@ -280,8 +280,8 @@ points here for this and does not word it again.
      and the company opens on its old box at once, which was only read; the part copy goes from
      `sweepAt`.
   While the line carries any mark, the operator's delete and a root password get 409 and the
-  terminal's `untenant` (through `deleteClient`), `copy-company`, `drill-record` and
-  `root-password` refuse the company, writing nothing (the refusals sit in `scripts/src/ridge.ts` and `scripts/src/root-password.ts`, each reading
+  terminal's `untenant` (through `deleteClient`), `copy-company` and
+  `drill-record` refuse the company, writing nothing (the refusals sit in `scripts/src/ridge.ts`, reading
   `shared/src/records.ts`'s `isMoving`). The mark, the switch and a stop each enter the activity
   `client.move` (`shared/src/activity.ts`'s `ACTIONS`), naming the company and both boxes; every
   other press enters none. The clients list names each company's box and, while it moves, the

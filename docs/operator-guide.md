@@ -322,11 +322,6 @@ answer that was no good (or no answer to a question in 5 minutes) and nothing wa
 
 **in the console**: the client's row in Clients, "Migrate to another server".
 
-### Give a demo copy's root a new password
-
-**Nothing to act on:** the six demo copies were on `ridge`, the first shared environment, and went with it on
-30 December 2026. `ops/root-password.sh` reaches their codes alone.
-
 ### Read a partner's returned words in
 
 ```sh
