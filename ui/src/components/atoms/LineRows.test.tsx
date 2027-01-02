@@ -96,6 +96,11 @@ describe('LineRows with notes, acts, more rows and a total', () => {
     expect(text.indexOf('Total')).toBeGreaterThan(text.indexOf('Show more'));
   });
 
+  it('keeps the lines of a note of more than one', () => {
+    draw(<LineRows rows={[{ key: 'a', name: 'Rice', note: 'Price moved\nCheck it' }]} />);
+    expect(screen.getByText(/Check it/).getAttribute('style')).toContain('pre-line');
+  });
+
   it('puts the line after its picks under them, across the row', () => {
     draw(
       <LineRows
@@ -112,6 +117,8 @@ describe('LineRows with a quantity short of what was ordered', () => {
   it('draws as ever where the setting is left out, and says the line and the figure in the warning tone with it', () => {
     draw(<LineRows rows={[row]} />);
     expect(screen.getByRole('list').querySelector('[style*="warning"]')).toBeNull();
+    // the caption's own grey stays on the line under the name
+    expect(screen.getByText(row.line).getAttribute('style')).toContain('--mantine-color-dimmed');
     document.body.innerHTML = '';
 
     draw(<LineRows rows={[{ ...row, short: true }]} />);

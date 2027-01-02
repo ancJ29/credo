@@ -40,9 +40,10 @@ export function LineRows({
     // `underLine`: the rows stand under a line already (a tab's), so the first draws none of its own.
     <Stack gap={0} role="list" data-under={underLine || undefined}>
       {rows.map(({ key, name, line, figure, picks, note, after, end, short }) => {
-        const tone = short ? 'var(--credo-warning-text)' : undefined;
+        // no `c` where nothing is short: one given as undefined would take the place of the caption's grey
+        const tone = short ? { c: 'var(--credo-warning-text)' } : undefined;
         const sum = figure !== undefined && (
-          <Text {...TYPE.bodyStrong} className={classes.figure} c={tone}>
+          <Text {...TYPE.bodyStrong} className={classes.figure} {...tone}>
             {figure}
           </Text>
         );
@@ -57,7 +58,7 @@ export function LineRows({
             <Stack gap={0} className={classes.name}>
               <Text {...TYPE.bodyStrong}>{name}</Text>
               {line !== undefined && (
-                <Text {...TYPE.caption} c={tone}>
+                <Text {...TYPE.caption} {...tone}>
                   {line}
                 </Text>
               )}
