@@ -401,6 +401,9 @@ import {
   trackedNewestFirst,
   type Customer,
   type TrackedReply,
+  photoTooOld,
+  photoYearsOf,
+  vietnamDay,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -1355,6 +1358,13 @@ export function createFakeApi({
       return found?.order === order && found.sent ? [{ id, url: found.picture }] : [];
     }),
   });
+  /** Where a delivery's photo taken at `at` is read from, or `old`, past the years the company keeps photos: the
+   * fake has no object's key, so the day it was taken stands for the day it was filed. An order's photo is filed as
+   * it is sent here, so none of those is old. */
+  const sourceOf = (url: string, at: number) =>
+    photoTooOld(vietnamDay(at), DEMO_TODAY, photoYearsOf(config))
+      ? { old: true as const }
+      : { url };
   /** Refuses a photo past the most a request that no longer waits may hold, counting those that arrived. */
   const mustFitPhoto = ({ id, state }: DeliveryRequest, photo: string) => {
     if (state === 'waiting') return;
@@ -4772,7 +4782,10 @@ export function createFakeApi({
             photos: (asked.get(id) ?? [])
               .filter((one) => !one.pending)
               .map((one) => ({
-                url: sent.get(one.id) ?? `${PHOTO_STORE}/never-arrived/${id}/${one.id}`,
+                ...sourceOf(
+                  sent.get(one.id) ?? `${PHOTO_STORE}/never-arrived/${id}/${one.id}`,
+                  one.at,
+                ),
                 taken: taken(one.at, one.source, one.place),
               })),
           };
@@ -4785,7 +4798,10 @@ export function createFakeApi({
         const kept = proofs.get(found.id) ?? [{ picture: null }];
         return {
           photos: kept.map(({ picture, at, source, place }, number) => ({
-            url: picture ?? `${PHOTO_STORE}/never-arrived/${found.id}/${number + 1}`,
+            ...sourceOf(
+              picture ?? `${PHOTO_STORE}/never-arrived/${found.id}/${number + 1}`,
+              at ?? found.deliveredAt!,
+            ),
             taken: taken(at ?? found.deliveredAt!, source ?? 'camera', place),
           })),
           ...(closed ? { closed: true as const } : {}),

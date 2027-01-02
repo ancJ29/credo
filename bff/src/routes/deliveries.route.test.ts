@@ -1131,7 +1131,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     const waiting = await d.sentTo();
 
     const reply = await d.w.office.call.get(deliveryRoutes.photo(id));
-    const url = deliveryPhotoReplySchema.parse(reply.json()).photos[0].url;
+    const url = deliveryPhotoReplySchema.parse(reply.json()).photos[0].url!;
 
     expect(queryOf(url).get('X-Amz-Expires')).toBe('300');
     expect(queryOf(url).get('X-Amz-SignedHeaders')).toBe('host');

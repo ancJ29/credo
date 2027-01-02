@@ -98,7 +98,7 @@ export async function markArrived(storage: TenantStorage, orderId: string, id: s
   );
 }
 
-/** Those of `ids` that arrived and are photos of this order, each with its object's key, in the order named. */
+/** Those of `ids` that arrived and are photos of this order, each with its object's key and when it was asked for, in the order named. */
 export async function arrivedPhotos(
   storage: TenantStorage,
   orderId: string,
@@ -110,7 +110,7 @@ export async function arrivedPhotos(
       const held = await storage.getRecord(keys.photo(id));
       const record = held ? parsed(storedPhotoRecordSchema, 'a photo', held) : null;
       return record && record.of.id === orderId && !record.pending
-        ? [{ id, name: record.key }]
+        ? [{ id, name: record.key, receivedAt: record.receivedAt }]
         : [];
     }),
   );

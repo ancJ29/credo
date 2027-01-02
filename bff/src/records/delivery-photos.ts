@@ -136,7 +136,7 @@ export async function keptRecords(storage: TenantStorage, photos: readonly strin
 }
 
 /** The names of a delivery's photo objects as its link keeps them, in order, each with who took the photo and
- * when, and at which point, where the link names a record of the photo (a link from before the record has none).
+ * when, at which point and when it came, where the link names a record of the photo (a link from before the record has none).
  * None where no address was asked for. */
 export async function readPhotos(storage: TenantStorage, id: string) {
   const { entries } = await entriesOf(storage, id);
@@ -149,6 +149,7 @@ export async function readPhotos(storage: TenantStorage, id: string) {
     const place = record?.place && { lat: record.place.lat, lng: record.place.lng };
     read.push({
       name,
+      receivedAt: record?.receivedAt,
       taken: record
         ? {
             by: record.by.name,

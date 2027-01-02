@@ -109,6 +109,10 @@ export const PHOTO_KINDS = ['delivery', 'order'] as const;
 export type PhotoKind = (typeof PHOTO_KINDS)[number];
 export const photoKindSchema = z.enum(PHOTO_KINDS);
 
+/** Whether a photo of a kind is kept only for the time its company chose (`photoYearsOf`): a new word of
+ * `PHOTO_KINDS` does not compile until it says. */
+export const PHOTO_ENDS: Record<PhotoKind, boolean> = { delivery: true, order: true };
+
 /** The picture types a photo is accepted as, each with the extension its object is named with: the one home
  * of the accepted types. */
 export const PHOTO_EXT = { 'image/jpeg': 'jpg' } as const;
@@ -143,6 +147,23 @@ export function photoObjectKey(parts: {
   const id = idSchema.parse(parts.id);
   const ext = PHOTO_EXT[z.enum(PHOTO_MIME_TYPES).parse(parts.type)];
   return `${env}/${code}/${kind}/${day}/${id}.${ext}`;
+}
+
+/** The day a photo was filed on, read off its object's key: only a key `photoObjectKey` made has one; any other
+ * (a demo's shared picture, a link of an older form) gives null. */
+export function photoDayOf(key: string): string | null {
+  const [env, code, kind, day, file, ...more] = key.split('/');
+  const [id, ext, ...rest] = (file ?? '').split('.');
+  const made =
+    more.length === 0 &&
+    rest.length === 0 &&
+    envNameSchema.safeParse(env).success &&
+    clientCodeSchema.safeParse(code).success &&
+    photoKindSchema.safeParse(kind).success &&
+    photoDaySchema.safeParse(day).success &&
+    idSchema.safeParse(id).success &&
+    Object.values<string | undefined>(PHOTO_EXT).includes(ext);
+  return made ? day! : null;
 }
 
 /** What a customer's link is made from and when it ends, in milliseconds since the epoch. The link's secret is an
