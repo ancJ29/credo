@@ -988,8 +988,8 @@ describe('a choice’s options on an order’s table', () => {
     );
     await chooseProduct(0);
     await box('Đen, M');
-    // the table is all the order holds, and holds no figure yet
-    expect(screen.getByText(words.orders.needsGoods)).toBeTruthy();
+    // the table is the product chosen, though it holds no figure yet
+    expect(screen.queryByText(words.orders.needsGoods)).toBeNull();
     const addSize = () =>
       screen.getByRole('button', { name: words.orders.addPick.replace('{{name}}', 'size') });
     await user.click(addSize());
@@ -1020,6 +1020,36 @@ describe('a choice’s options on an order’s table', () => {
       { of: { size: 'XL', colour: 'Đen' }, quantity: 2 },
       { of: { size: '3XL', colour: 'Đen' }, quantity: 1 },
     ]);
+  });
+});
+
+describe('what a company that takes words for products asks of a new order', () => {
+  it('asks for the words or a product only while no product is chosen', async () => {
+    atWidth('wide');
+    openApp('/orders/new', {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: (api, original, device) => {
+        ticked(api, original);
+        void byRoot(device, () =>
+          original.saveConfig({ ...DEMO_CONFIG, orderByMessage: true }, 'v1'),
+        );
+      },
+    });
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: /^Khách hàng/ }),
+      named(DEMO_CUSTOMERS[0].name),
+    );
+    expect(await screen.findByText(words.orders.needsGoods)).toBeTruthy();
+    await chooseProduct(0);
+    await box('Đen, M');
+    expect(screen.queryByText(words.orders.needsGoods)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.orders.dropProduct }));
+    expect(screen.getByText(words.orders.needsGoods)).toBeTruthy();
+    const save = screen.getByRole('button', { name: words.orders.saveDraft });
+    expect(save.hasAttribute('disabled')).toBe(true);
   });
 });
 
