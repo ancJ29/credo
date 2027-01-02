@@ -9,6 +9,8 @@ import {
   type OrderState,
   type RequestState,
   sameValue,
+  STAGE_LOOKS,
+  statusIcon,
   statusWord,
 } from '@credo/shared';
 import { useState } from 'react';
@@ -30,6 +32,7 @@ import {
   withStep,
 } from '../lineView';
 import { useSave } from '../useSave';
+import { STATUS_COLOUR } from '../components/atoms/StatusBadge';
 import { stepColourOf } from './FlowPath';
 import { ResetAsk, type StepDraft, StepGone, StepSheet } from './StepSheet';
 
@@ -129,11 +132,22 @@ export function useStepEditor({
     act: actOfRow(doc!.line, row) ?? NONE,
     hint: { vi: hintOf(row, 'vi'), en: hintOf(row, 'en') },
     colour: stepColourOf(config!, row.kind, row.key),
+    icon: statusIcon(config!, row.kind, row.key),
+    alwaysIcon: Object.hasOwn(STAGE_LOOKS, row.key),
     ...(row.kind === 'request' ? { orderName: orderNameOf(row) } : {}),
     ...(row.key === 'waiting' || row.key === 'left' ? { records: !!doc!.line.left } : {}),
     ...(row.key === 'left' ? { first: !!doc!.line.left?.first } : {}),
     ...(row.kind === 'order' && row.key !== 'draft' ? { ways: waysOf(row.key) } : {}),
-    ...(row.key === 'delivered' ? { parted: doc!.line.parted?.word ?? NONE } : {}),
+    ...(row.key === 'delivered'
+      ? {
+          parted: doc!.line.parted?.word ?? NONE,
+          // without a colour of its own, an order in part is drawn in its stage's
+          partedLook: {
+            colour: doc!.line.parted?.colour ?? STATUS_COLOUR.confirmed,
+            icon: doc!.line.parted?.icon,
+          },
+        }
+      : {}),
   });
 
   /** How a step of the order's own is gone by; "confirmed" is never a side step. */
@@ -364,7 +378,7 @@ export function useStepEditor({
       {...sheetProps}
       adding
       draft={draft}
-      onSave={({ word, act, colour = draft.colour }) => {
+      onSave={({ word, act, colour = draft.colour, icon }) => {
         const said = saidTwice(undefined, { word, act });
         if (said) return setTwice(said);
         const taken = new Set([
@@ -373,7 +387,15 @@ export function useStepEditor({
         ]);
         const key = newStepKey(taken, () => newId().slice(-8).toLowerCase());
         // "Lưu" waits for a name, so there is always one
-        void store(withNewStep(doc!.line, { key, word: word!, ...(act ? { act } : {}), colour }));
+        void store(
+          withNewStep(doc!.line, {
+            key,
+            word: word!,
+            ...(act ? { act } : {}),
+            colour,
+            ...(icon ? { icon } : {}),
+          }),
+        );
       }}
     />
   );

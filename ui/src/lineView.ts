@@ -2,6 +2,7 @@ import {
   countSteps,
   DEFAULT_LINE,
   type FlowColour,
+  type FlowIcon,
   flowOfLine,
   type Language,
   type Line,
@@ -111,6 +112,11 @@ export type StepChange = {
   word?: Words;
   act?: Words | null;
   colour?: FlowColour;
+  /** The step's icon; `null`: none. */
+  icon?: FlowIcon | null;
+  /** The colour and icon of an order delivered in part, beside its name. */
+  partedColour?: FlowColour;
+  partedIcon?: FlowIcon | null;
   orderWord?: Words | null;
   records?: boolean;
   /** At "the goods left": whether the driver takes the goods before reporting. */
@@ -130,12 +136,14 @@ export type StepChange = {
 
 const changed = (
   look: Look,
-  { word, act, colour }: Pick<StepChange, 'word' | 'act' | 'colour'>,
+  { word, act, colour, icon }: Pick<StepChange, 'word' | 'act' | 'colour' | 'icon'>,
 ): Look => {
-  const { act: was, ...rest } = look;
+  const { act: was, icon: had, ...rest } = look;
   const said = act === undefined ? was : (act ?? undefined);
+  const drawn = icon === undefined ? had : (icon ?? undefined);
   return {
     ...rest,
+    ...(drawn === undefined ? {} : { icon: drawn }),
     ...(said === undefined ? {} : { act: said }),
     ...(word === undefined ? {} : { word }),
     ...(colour === undefined ? {} : { colour }),
@@ -153,8 +161,8 @@ export function withStep(
   change: StepChange,
   wordOf: (kind: StepRow['kind'], key: string) => Words,
 ): Line {
-  const { orderWord, records, first, aside, giveFrom, rest, count, countAct, parted, ...typed } =
-    change;
+  const { orderWord, records, first, aside, giveFrom, rest, count, countAct, ...others } = change;
+  const { parted, partedColour, partedIcon, ...typed } = others;
   // the step "the goods left" taken off says nothing else of itself; the give's sheet has the switch too, and stays
   if (records === false && row.key === 'left') return notRecorded(line);
   const changedLine = waysChanged(stepChanged(line, row, typed, wordOf), row, {
@@ -164,6 +172,8 @@ export function withStep(
     count,
     countAct,
     parted,
+    partedColour,
+    partedIcon,
   });
   const named =
     orderWord === undefined ? changedLine : ordered(changedLine, row, orderWord, wordOf);
@@ -195,7 +205,19 @@ function waysChanged(
     count,
     countAct,
     parted,
-  }: Pick<StepChange, 'aside' | 'giveFrom' | 'rest' | 'count' | 'countAct' | 'parted'>,
+    partedColour,
+    partedIcon,
+  }: Pick<
+    StepChange,
+    | 'aside'
+    | 'giveFrom'
+    | 'rest'
+    | 'count'
+    | 'countAct'
+    | 'parted'
+    | 'partedColour'
+    | 'partedIcon'
+  >,
 ): Line {
   let next = line;
   if (aside !== undefined) {
@@ -220,8 +242,22 @@ function waysChanged(
   if (parted !== undefined) {
     next = parted ? { ...next, parted: { ...next.parted, word: parted } } : without(next, 'parted');
   }
+  // the colour and icon of a name in part: of no line without one
+  if (next.parted && (partedColour !== undefined || partedIcon !== undefined)) {
+    const { word, ...look } = next.parted;
+    next = {
+      ...next,
+      parted: { word, ...drawnAs(changed({ ...look, word }, { colour: partedColour, icon: partedIcon })) },
+    };
+  }
   return stillCounted(next);
 }
+
+/** A look's colour and icon, as a name in part stores them beside its word. */
+const drawnAs = ({ colour, icon }: Look) => ({
+  ...(colour === undefined ? {} : { colour }),
+  ...(icon === undefined ? {} : { icon }),
+});
 
 /** The line with its count only where its steps still make one: a step moved, removed or made a side step takes the
  * tick with it where the line would be refused, and the count's words go with the tick. */
@@ -285,7 +321,7 @@ function ordered(
 function stepChanged(
   line: Line,
   row: StepRow,
-  change: Pick<StepChange, 'word' | 'act' | 'colour'>,
+  change: Pick<StepChange, 'word' | 'act' | 'colour' | 'icon'>,
   wordOf: (kind: StepRow['kind'], key: string) => Words,
 ): Line {
   if (Object.keys(change).length === 0) return line;
@@ -315,7 +351,7 @@ function stepChanged(
     key === 'cancelled' ||
     (key === 'waiting' && held.order?.act !== undefined) ||
     (held.order?.act !== undefined && sameValue(held.order.act, held.note?.act));
-  const order: Pick<StepChange, 'word' | 'act' | 'colour'> = {
+  const order: Pick<StepChange, 'word' | 'act' | 'colour' | 'icon'> = {
     ...(same ? named : {}),
     ...(theirs && act !== undefined ? { act } : {}),
   };

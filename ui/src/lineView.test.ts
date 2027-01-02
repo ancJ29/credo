@@ -220,6 +220,30 @@ describe('the count’s words', () => {
   });
 });
 
+describe('a step’s icon', () => {
+  it('goes with the note’s and the order’s look as the colour does, and is taken off', () => {
+    const change = (line: Line, key: string, changed: object) =>
+      withStep(line, row(line, 'request', key), changed, () => both('Đang giao'));
+    const picked = change(SPORTSWEAR, 'left', { icon: 'package' });
+    expect([picked.left!.note.icon, picked.left!.order!.icon]).toEqual(['package', 'package']);
+    const off = change(picked, 'left', { icon: null });
+    expect(off.left!.note).not.toHaveProperty('icon');
+    expect(off.left!.order).not.toHaveProperty('icon');
+    expect(off.left!.note.colour).toBe('hue-3');
+  });
+
+  it('is kept beside the name of an order in part with its colour, and is nothing without that name', () => {
+    const at = (line: Line, changed: object) =>
+      withStep(line, row(line, 'request', 'delivered'), changed, wordOf);
+    const named = at(SPORTSWEAR, { parted: both('Một phần'), partedColour: 'hue-2' });
+    expect(named.parted).toEqual({ word: both('Một phần'), colour: 'hue-2' });
+    const drawn = at(named, { partedIcon: 'truck' });
+    expect(drawn.parted).toEqual({ word: both('Một phần'), colour: 'hue-2', icon: 'truck' });
+    expect(at(drawn, { partedIcon: null }).parted).toEqual(named.parted);
+    expect(at(SPORTSWEAR, { partedIcon: 'truck' })).not.toHaveProperty('parted');
+  });
+});
+
 describe('the shop’s own steps', () => {
   const extra = { key: 'step-b', word: both('Đã gói') };
   const two = withNewStep(HARDWARE, extra);
