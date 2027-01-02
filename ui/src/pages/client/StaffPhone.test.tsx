@@ -1,11 +1,12 @@
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { staffAt } from '../../../tests/address';
 import { online } from '../../../tests/network';
 import { changeCopy, changePeople, openApp } from '../../../tests/open';
 import { pointer } from '../../../tests/pointer';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -63,6 +64,9 @@ const phoneVi = async (path: string) => {
   openApp(path, { language: 'vi' });
   await screen.findByRole('button', { name: filterButtonVi });
 };
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('the staff list on a phone', () => {
   it('draws one title row of the title and the add, a link that keeps the address’s words, and under it the search box always shown beside the filter button', async () => {

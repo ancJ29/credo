@@ -76,6 +76,9 @@ export const recordsListed = (page: Page, moreActs: string): Locator =>
     ? page.locator('section button[aria-labelledby]')
     : page.getByRole('button', { name: moreActs, exact: true });
 
+/** On a phone a tap within half a second of a "⋯" sheet's press, where it was, takes nothing (`holdSecondTap`): waited out in the walk's own time, which a page's fixed clock does not stop. 700 ms, not the half second: the page's clock moves in steps of up to 100 ms, so the press may be stamped late and the hold's timer fire late. */
+export const outlastHold = (page: Page) => page.waitForTimeout(700);
+
 /**
  * One act of a list record as a person presses it at this width, the record found by its name alone (WK4); `moreActs` is the ⋯'s name. From 768 the act is the record's ⋯ and then the menu item, or, for a quick act (`quick`: its icon is in the row), the icon's own button. On a phone a record with no page opens on a press of its name a bottom sheet (a dialog), and the act is a button of it; a record with a page opens it, so this is for the records that have none.
  */
@@ -89,6 +92,7 @@ export async function recordAct(
   if (onPhone(page)) {
     await recordWith(page, record).click();
     await page.getByRole('dialog').getByRole('button', { name: act, exact }).click();
+    await outlastHold(page);
     return;
   }
   const row = rowOf(page, record);

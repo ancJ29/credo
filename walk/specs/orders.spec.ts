@@ -37,6 +37,7 @@ import {
   exactly,
   openRecord,
   ordersOf,
+  outlastHold,
   productChoice,
   required,
   shot,
@@ -311,6 +312,7 @@ async function walk(page: Page, language: Language, width: number) {
   const phoneAct = async (act: string) => {
     await press(words.person.moreActs);
     await page.getByRole('dialog').getByRole('button', { name: act, exact: true }).click();
+    await outlastHold(page);
   };
   /** Today's draft opened from the list of orders, as the office does: the BFF minted its id. */
   const openDraft = async () => {
