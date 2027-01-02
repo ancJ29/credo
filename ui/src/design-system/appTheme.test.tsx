@@ -15,6 +15,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SCALE_VAR } from '../textScale';
+import { seeded } from '../../tests/seeded';
 import { typeDay } from '../../tests/typeDay';
 import { buildPalette, contrast, tenOf } from './brandPalette';
 import { credoVariables } from './cssVariables';
@@ -205,9 +206,26 @@ describe('every colour is made from the tenant’s colour', () => {
     expect(contrast('#ffffff', '#f76707')).toBeGreaterThanOrEqual(3);
     expect(written('#2f7d6d').variables['--credo-warning-dot']).toBe('#f76707');
     expect(written('#2f7d6d').light['--mantine-color-error']).toBe(
-      'var(--mantine-color-danger-filled)',
+      'var(--mantine-color-danger-text)',
     );
   });
+
+  it('writes one red for words that reads at 4.5:1 on white and on the hover under it, over the seeded colours', () => {
+    const failed = seeded(20261211, 3000).filter((colour) => {
+      const { light } = written(colour);
+      const red = light['--mantine-color-danger-text'];
+      // The hover's ground: its wash laid over white.
+      const [r, g, b, share] = light['--mantine-color-danger-light-hover']
+        .match(/[\d.]+/g)!
+        .map(Number);
+      const ground = `#${[r, g, b]
+        .map((channel) => Math.round(channel * share + 255 * (1 - share)))
+        .map((channel) => channel.toString(16).padStart(2, '0'))
+        .join('')}`;
+      return contrast(red, '#ffffff') < 4.5 || contrast(red, ground) < 4.5;
+    });
+    expect(failed).toEqual([]);
+  }, 60_000);
 
   it('writes the brand’s light chips in the text on a tint where shade 9 does not read on shade 1, and leaves the stock colours’ as Mantine reads them', () => {
     for (const colour of ['#d97757', '#ffbf00']) {
