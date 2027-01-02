@@ -4,8 +4,9 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
 import { ClientsPage } from './ClientsPage';
@@ -32,6 +33,9 @@ const SOME = [
   item('binh-an', 'Bình An', Date.UTC(2026, 9, 21, 12)),
   item('old-one', 'Old One', null),
 ];
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('ClientsPage', () => {
   it('lists each client’s name with its code, the box and the made-on day, newest as the BFF answers, with a dash for none', async () => {
