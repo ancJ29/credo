@@ -3,7 +3,7 @@
 # (.github/workflows/screens.yml, the job `asked`), with no token. The published page is read until it names this build's
 # script, at most 60 seconds; then the server is asked what a browser asks before its first call from that page
 # (OPTIONS /api/request with its address, as ops/origins.sh asks). Allowed: green. No answer or a 5xx: said, green. A
-# page of another build, or any other answer: `refused:`, exit 1. Expected length: seconds, at most about 100.
+# page of another build, a page never read, or any other answer: `refused:`, exit 1. Expected length: seconds, at most about 100.
 # For the tests only: ASKED_WAIT_S (60) and ASKED_TICK_S (5).
 set -euo pipefail
 
@@ -22,12 +22,21 @@ trap 'rm -rf "$work"' EXIT
 
 echo "reading $address/ until it names $script: at most $wait_s seconds"
 until_s=$((SECONDS + wait_s))
+# whether any try read a page: a page that was never read is not said to be another's
+read_one=
 while :; do
   rc=0
   curl -sS -m 10 -o "$work/page" "$address/" || rc=$?
-  if [ "$rc" = 0 ] && grep -qF -- "$script" "$work/page"; then break; fi
+  if [ "$rc" = 0 ]; then
+    read_one=1
+    if grep -qF -- "$script" "$work/page"; then break; fi
+  fi
   if [ "$SECONDS" -ge "$until_s" ]; then
-    echo "refused: the address shows another page than this build"
+    if [ -n "$read_one" ]; then
+      echo "refused: the address shows another page than this build"
+    else
+      echo "refused: the address could not be read, so which build it shows is not known"
+    fi
     exit 1
   fi
   sleep "$tick_s"

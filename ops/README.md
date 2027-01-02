@@ -480,6 +480,7 @@ Use this when new screens are to be seen on the Netlify page without a deploy of
 | the screens hold newer forms than the server | Deploy the server first |
 | the screens hold older forms, or forms that do not know each other | Publish a commit that holds the one named |
 | the address shows another page than this build | The page is out but the address does not show it: publish again |
+| the address could not be read | Nothing is known of the page: open the address; if it does not open, publish again later |
 | the server does not allow the address | The page is out: the owner runs the `ops/origins.sh` line it names ([who may call](#who-may-call)) |
 
 A line `server: ... other server code` is no red: what is new in that code answers only once it is deployed. The last two rows of the table are the job `asked`, after the publish. A server that does not answer is said (`asked: ... did not answer`) and is not a red.
