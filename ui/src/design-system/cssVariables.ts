@@ -80,6 +80,8 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
   // Brand-coloured text on white follows the rule: Mantine's links, its brand text and outline from
   // the main shade, the frame's brand text from 7 (`--credo-brand-text`).
   const link = onWhite(shades, TOKENS.primaryShade).value;
+  // One red for words on white: the danger's first shade from 6 that reads there.
+  const red = onWhite(theme.colors['danger'], 6).colour;
   follows['brand-text'] = onWhite(shades, BRAND_TEXT_FROM).value;
   // The palette's own colours (`brandPalette.ts`), made from the company's colour (shade 7).
   const colour = shades[TOKENS.primaryShade];
@@ -103,8 +105,11 @@ export const credoVariables: CSSVariablesResolver = (theme) => {
       '--mantine-color-dimmed': 'var(--credo-text-muted)',
       '--mantine-color-brand-text': link,
       '--mantine-color-brand-outline': link,
-      // A field's error: the danger of the palette, as Mantine's `error` reads it.
-      '--mantine-color-error': 'var(--mantine-color-danger-filled)',
+      // The red of words on white (`c="danger"`, `DANGER_INK`) and a field's error, as Mantine's `error` reads it.
+      '--mantine-color-danger-text': red,
+      '--mantine-color-error': 'var(--mantine-color-danger-text)',
+      // The hover under red words (a quiet danger, a menu's item): so pale that they still read at 4.5:1.
+      '--mantine-color-danger-light-hover': wash(red, 5),
       '--mantine-color-success': 'var(--mantine-color-success-filled)',
     },
     dark: {},

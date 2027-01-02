@@ -1,13 +1,15 @@
 import { FLOW_COLOURS, type FlowColour, type FlowIcon, STATUS_COLOURS } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { flowIconNode, flowInk, flowTone } from './tokens';
+import { DANGER_INK, flowIconNode, flowInk, flowTone } from './tokens';
 
 describe('flowTone and flowInk', () => {
   it('status-colors#S14: each of the thirteen names has its fixed values from the one table, and its ink is the text value', () => {
     for (const colour of FLOW_COLOURS) {
       const tone = flowTone(colour);
       expect(tone, colour).toBe(STATUS_COLOURS[colour]);
-      expect(flowInk(colour), colour).toBe(STATUS_COLOURS[colour].text);
+      expect(flowInk(colour), colour).toBe(
+        colour === 'danger' ? DANGER_INK : STATUS_COLOURS[colour].text,
+      );
     }
     expect(flowTone('hue-3')?.solid).toMatch(/^#[0-9a-f]{6}$/);
     expect(flowTone('warning')?.text).toBe(STATUS_COLOURS.warning.text);

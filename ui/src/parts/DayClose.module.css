@@ -153,7 +153,7 @@
   margin-block-start: var(--credo-px-2);
   font-size: var(--credo-fs-0_8125rem);
   font-weight: var(--credo-fw-400);
-  color: var(--credo-day-late);
+  color: var(--mantine-color-danger-text);
 }
 
 .listCols {

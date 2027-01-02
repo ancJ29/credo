@@ -28,6 +28,7 @@ import {
 } from './tokens';
 import { credoVariables } from './cssVariables';
 import { PALETTES } from './palettes';
+import { themeOf } from './appTheme';
 import { contrast, tenOf } from './brandPalette';
 import { SAMPLES } from './samples';
 import { dayOf, timeOf } from '../day';
@@ -1323,8 +1324,7 @@ describe('Gallery', () => {
   });
 
   it('Values draws each role’s value as credoVariables writes it for the chosen colour, and it follows the colour', async () => {
-    const written = (colour: string) =>
-      credoVariables({ colors: { brand: tenOf(colour) } } as never).variables;
+    const written = (colour: string) => credoVariables(themeOf(colour) as never).variables;
     const names = Object.keys(GUIDELINE.values.roles);
     const read = () =>
       Object.fromEntries(
