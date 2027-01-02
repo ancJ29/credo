@@ -1,7 +1,7 @@
 import { addDays, customerIdOf, type Order, type OrderDoc } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
-import { lastOrder } from './lastOrder';
+import { customerOrders, lastOrder } from './lastOrder';
 
 const base = DEMO_ORDERS.find(
   (one) => customerIdOf(one.customer) !== null && one.lines.length > 0,
@@ -45,5 +45,24 @@ describe('a customer’s last order', () => {
 
   it('is none where every day is read and holds none', () => {
     expect(lastOrder([[], []], mine, sold)).toBeNull();
+  });
+});
+
+describe('a customer’s orders a copy is made of', () => {
+  it('are newest first, and none older than the first day not read', () => {
+    const [a, b, c] = [doc(1), doc(2), doc(3, { day: yesterday })];
+
+    expect(customerOrders([[a, b], [c]], mine, sold)).toEqual({ orders: [b, a, c], unread: null });
+    expect(customerOrders([[a], undefined, [c]], mine, sold)).toEqual({ orders: [a], unread: 1 });
+  });
+
+  it('hold one of words alone only where the company takes orders by message', () => {
+    const spoken = doc(1, { lines: [], message: { text: 'như lần trước' } });
+
+    expect(customerOrders([[spoken]], mine, sold).orders).toEqual([]);
+    expect(customerOrders([[spoken]], mine, sold, true).orders).toEqual([spoken]);
+    // photos alone are not copied
+    const photos = doc(2, { lines: [], message: { photos: ['ph'] } });
+    expect(customerOrders([[photos]], mine, sold, true).orders).toEqual([]);
   });
 });
