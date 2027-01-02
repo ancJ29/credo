@@ -27,6 +27,9 @@ export type DangerRow = {
   colour?: FlowColour;
 };
 
+/** The red of the words on the card's pink ground: the danger's main shade, darker than the one for words on white. */
+const PINK_INK = `var(--mantine-color-${TONES.danger}-filled)`;
+
 /** See its gallery entry. */
 export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsible?: boolean }) {
   const { t } = useTranslation();
@@ -107,9 +110,10 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
       }}
     >
       <Stack gap="md">
-        <Group gap={8} wrap="nowrap" c={TONES.danger}>
+        {/* words on the pink ground keep the dark red */}
+        <Group gap={8} wrap="nowrap" c={PINK_INK}>
           <IconAlertTriangle size={ICON_SIZES.inline} aria-hidden />
-          <Title order={3} c={TONES.danger} {...TYPE.sectionLabel}>
+          <Title order={3} c={PINK_INK} {...TYPE.sectionLabel}>
             {t('parts.dangerZone')}
           </Title>
         </Group>

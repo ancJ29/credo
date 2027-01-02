@@ -224,11 +224,18 @@ describe('a company that takes orders with no products', () => {
     await press();
     expect(await screen.findByText(words.orders.pasteNothing)).toBeTruthy();
     clipboard(() => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })));
+    theBox().setSelectionRange(2, 2);
     await press();
     expect(await screen.findByText(words.orders.pasteDenied)).toBeTruthy();
+    expect(document.activeElement).toBe(theBox());
+    expect(theBox().selectionStart).toBe(2);
+    await user.keyboard('c');
+    expect(screen.queryByText(words.orders.pasteDenied)).toBeNull();
     clipboard(() => Promise.reject(new Error('broken')));
     await press();
-    expect(await screen.findByText(words.orders.pasteNothing)).toBeTruthy();
+    expect(await screen.findByText(words.orders.pasteFailed)).toBeTruthy();
+    fireEvent.paste(window, { clipboardData: { files: [png()] } });
+    expect(screen.queryByText(words.orders.pasteFailed)).toBeNull();
   });
 
   it('draws no paste press where the browser reads no clipboard', async () => {

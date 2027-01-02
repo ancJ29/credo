@@ -519,7 +519,13 @@ function FormFields({
       addDisabled={productId === '' || badQuantity}
       onAdd={addLine}
       inHand={inHand}
-      empty={page.byMessage === true ? (noLines ? null : t('orders.needsGoods')) : undefined}
+      empty={
+        page.byMessage === true
+          ? noLines || productId !== ''
+            ? null
+            : t('orders.needsGoods')
+          : undefined
+      }
     />
   );
   /** The products' part: where the company takes it what the customer sent, and the boxes. */

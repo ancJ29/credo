@@ -264,6 +264,9 @@ export const TONES = {
   info: 'gray',
 } as const;
 
+/** The one red of words on a white page, made from the company's colour (`credoVariables`); on a pink ground the words keep the danger's dark one. */
+export const DANGER_INK = 'var(--mantine-color-danger-text)';
+
 /** The text on the client's colour, one value for each surface that wears it, by role. */
 export const ON_BRAND = ['on-filled', 'on-header', 'on-menu'] as const;
 
@@ -480,8 +483,9 @@ export const ORDER_ROWS = {
   urgent: { bg: 'var(--mantine-color-red-1)' },
 } as const;
 
-/** A step's colour as a CSS colour value for words and icons on a white or pale ground: its `text` value. */
-export const flowInk = (colour: FlowColour): string | undefined => flowTone(colour)?.text;
+/** A step's colour as a CSS colour value for words and icons on a white ground: its `text` value; the danger's is the app's one red for words (`DANGER_INK`). */
+export const flowInk = (colour: FlowColour): string | undefined =>
+  colour === 'danger' ? DANGER_INK : flowTone(colour)?.text;
 
 /** A length in px grown by the text size, as a phone's larger text grows it: `calc(<px>px * var(--credo-scale, 1))`. */
 export const scaledPx = (px: number) => `calc(${px}px * var(${SCALE_VAR}, 1))`;
@@ -578,7 +582,6 @@ export const FRAME_VALUES = {
   'day-muted': '#4a5361',
   'day-quiet': GREYS.quiet,
   'day-edge': '#8a93a0',
-  'day-late': '#8a0013',
   'day-ground': GREYS.ground,
   'day-chip': GREYS.chip,
   'day-white': '#ffffff',
