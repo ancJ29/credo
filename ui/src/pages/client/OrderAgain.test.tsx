@@ -412,3 +412,14 @@ describe('a double tap on “Sao chép đơn” on a phone', () => {
     await sent(api);
   });
 });
+
+describe('a phone’s order page', () => {
+  it('starts the next order from its “⋯”', async () => {
+    atWidth('phone');
+    const order = past(1);
+    open(`/orders/${order.id}`, [order]);
+    await user.click((await menuAct(user, words.orders.newShort))!);
+
+    expect(await screen.findByRole('heading', { name: words.orders.newTitle }, SLOW)).toBeTruthy();
+  });
+});
