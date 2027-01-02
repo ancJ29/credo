@@ -244,6 +244,7 @@ export const vi: Dictionary = {
       reasons:
         '{{setting}}: phải là danh sách tối đa {{max}} lý do khác nhau, mỗi lý do 1 đến {{length}} ký tự.',
       picks: '{{setting}}: phải là tối đa {{max}} số nguyên khác nhau, từ 1.',
+      years: '{{setting}}: phải là 1, 2, 3 hoặc 5 (năm).',
       place: '{{setting}}: phải là địa chỉ kèm vị trí trên bản đồ.',
       methodsNone: 'Phương thức đăng nhập: phải bật ít nhất một phương thức.',
       flow: 'Quy trình đơn hàng: {{why}} (tại {{at}}).',
@@ -797,6 +798,14 @@ export const vi: Dictionary = {
   quantityPicks: {
     title: 'Số lượng gợi ý',
     bad: 'Tối đa {{max}} số nguyên khác nhau, cách nhau bằng dấu phẩy. Ví dụ: 10, 20, 50',
+  },
+  photoYears: {
+    title: 'Thời gian lưu ảnh',
+    what: 'Ảnh giao hàng và ảnh khách gửi',
+    ever: 'Giữ mãi',
+    years: '{{count}} năm',
+    yearsOne: '1 năm',
+    warn: 'Ảnh cũ hơn {{time}} sẽ bị xóa, không lấy lại được.',
   },
   orderRules: {
     title: 'Quy tắc đơn hàng',

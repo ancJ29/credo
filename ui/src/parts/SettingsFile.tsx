@@ -55,6 +55,7 @@ import { METHOD_WORDS, SWITCH_WORDS } from '../companyGroups';
 import { SHOWN_WORDS } from '../companySections';
 import { PERMISSION_LABEL } from '../permissionLabels';
 import { FIELD_WORDS, sameValue } from '../settingsGroups';
+import { yearsSaid } from './PhotoYearsSettings';
 import classes from './settings.module.css';
 
 /** What a chosen file came to: a file read (its company's code and the parts it holds), or the problems that refuse it, among them one of its own, a file over the bound that was never read. */
@@ -75,6 +76,7 @@ const RULES = {
   failReasons: { word: 'settings.file.reasons', max: MAX_REASONS, length: MAX_REASON },
   cancelReasons: { word: 'settings.file.reasons', max: MAX_REASONS, length: MAX_REASON },
   quantityPicks: { word: 'settings.file.picks', max: MAX_QUANTITY_PICKS },
+  photoYears: { word: 'settings.file.years' },
   languages: { word: 'settings.file.languages' },
   defaultLanguage: { word: 'settings.file.language' },
   formattedName: { word: 'settings.file.tooLong', max: MAX_FORMATTED_NAME },
@@ -396,6 +398,7 @@ function valueWords(
   if (item === 'languages') return settings.languages.map((one) => LANGUAGE_NAMES[one]).join(', ');
   if (isReasons(item) && settings[item]?.length) return settings[item].join(', ');
   if (item === 'quantityPicks' && settings[item]?.length) return settings[item].join(', ');
+  if (item === 'photoYears' && settings.photoYears) return yearsSaid(t, settings.photoYears);
   if (item === 'defaultLanguage') return LANGUAGE_NAMES[value as Language];
   // the two settings of a tick and a phone
   if ((item === 'deliverySlip' || item === 'customerTracking') && settings[item]) {

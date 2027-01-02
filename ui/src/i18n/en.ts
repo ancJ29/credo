@@ -244,6 +244,7 @@ export const en = {
       reasons:
         '{{setting}}: must be a list of at most {{max}} different reasons, each 1 to {{length}} characters.',
       picks: '{{setting}}: must be at most {{max}} different whole numbers, from 1.',
+      years: '{{setting}}: must be 1, 2, 3 or 5 (years).',
       place: '{{setting}}: must be an address with its location on the map.',
       methodsNone: 'Sign-in methods: at least one method must be on.',
       flow: 'Order steps: {{why}} (at {{at}}).',
@@ -799,6 +800,14 @@ export const en = {
   quantityPicks: {
     title: 'Suggested quantities',
     bad: 'At most {{max}} different whole numbers, separated by commas. Example: 10, 20, 50',
+  },
+  photoYears: {
+    title: 'How long photos are kept',
+    what: 'Delivery photos and photos customers sent',
+    ever: 'For ever',
+    years: '{{count}} years',
+    yearsOne: '1 year',
+    warn: 'Photos older than {{time}} will be deleted and cannot be brought back.',
   },
   orderRules: {
     title: 'Order rules',

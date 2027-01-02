@@ -35,6 +35,12 @@ const NAMED: Record<
     'as the company chose them',
     'unset: the root may not set them',
   ],
+  photoYears: [
+    'deliveries',
+    'how long photos are kept',
+    'as the company chose it',
+    'for ever: the root may not set it',
+  ],
   shopPlace: [
     'deliveries',
     "the shop's place",

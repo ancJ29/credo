@@ -58,6 +58,7 @@ export const FIELD_WORDS = {
   failReasons: 'reasons.failReasons',
   cancelReasons: 'reasons.cancelReasons',
   quantityPicks: 'quantityPicks.title',
+  photoYears: 'photoYears.title',
   shopPlace: 'shop.title',
   placeFromPhoto: 'photoPlace.setting',
   speakToType: 'speakSetting.title',
