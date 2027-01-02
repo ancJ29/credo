@@ -171,8 +171,10 @@ A phone held sideways is asked to be turned upright, on every page, by one line 
 - **A computer has no "Khác" page** (2026-12-04): what it holds is the side menu and the user menu.
 - **The company's bar on a phone** stands where the address is `/`, one of the menu's own pages or "Khác", and nowhere else
   (`headed` in the shell): a form, a record, a settings section and a person's own pages have the whole screen, and a page's
-  sticky head then starts at the top (2026-12-31). From 768 it is on every page. A settings section and a person's own pages
-  keep the bottom bar.
+  sticky head then starts at the top (2026-12-31). **It goes up with the page:** it is at the page's top and scrolls away with
+  it, so a sticky row then stands at the screen's top (`--credo-bar-top` in the frame's css says how much bar covers it;
+  2027-01-02, the human: "I think of hide the header when user scroll"). It does not slide back at a move up. From 768 it is
+  fixed and on every page. A settings section and a person's own pages keep the bottom bar.
 - **The user menu** (header) holds the person's own pages and, on a phone, "Cỡ chữ". Its press on a phone is one person icon,
   no letter and no arrow, named by the person (2026-12-31); from 768 the letter and the name. A control used rarely never takes the
   phone's header: the language lives on "Khác" there, and the flag shows in the header from the small break up (2026-12-01).
@@ -264,8 +266,9 @@ From the top, at every width:
 
 1. **The title row** (`ui/src/components/organisms/ListTitleRow.tsx`, inside `PageShell`'s `head` on a phone). The title, then the
    add (`AddAct`): on a list a filled press with a short word ("Tạo đơn" on the orders, "Thêm" elsewhere; 2026-12-31), its
-   spoken name the whole one; an add with no short word keeps the brand-coloured "+". The row stays under the app bar while the
-   list scrolls, and the search row stays under it. A wider screen has the add button with its
+   spoken name the whole one; an add with no short word keeps the brand-coloured "+". The row stays at the screen's top while
+   the list scrolls (a phone's bar has gone up with the page), 8 px of its own white over the press, and the search row stays
+   under it. A wider screen has the add button with its
    words ("Thêm khách hàng"), a computer adds "Nhập từ Excel" where the list imports. A refresh icon is the age (the lone icon is kept, 2026-12-17): **the words of
    the age show only once the copy is a minute old at every width** (2026-12-17); a phone refreshes by a pull from the top
    (`PullMark`) and has no refresh icon; the pull is off while a record is edited, and a drag that starts inside a window never pulls. A bar-tab list's title is the list's title style; a record's name is one level down.
@@ -343,7 +346,7 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
   width, so at 768 the human's word is credo's own). **The count on "Thêm" is red from 768** (2026-12-22,
   "all yes, as recommended"); **a phone's "Lọc" count is the brand's tint, never red.** The link icon is drawn in the orders' and
   delivery notes' bars today; another list gets it when the human asks.
-- **A phone:** the search box on the row under the title (sticky, always shown where the list can be searched), beside it one
+- **A phone:** the search box on the row under the title (sticky, the title row staying above it, always shown where the list can be searched), beside it one
   "Lọc" button (`FilterDrawer`) with the number of what is set, in the brand's tint (never red, unlike "Thêm"); a list with nothing to filter
   has the search alone. Both are a quiet grey field with no edge at rest, drawn 40 high in a press of 44, the box's hint at
   4.5:1 on that ground; the focused box wears the brand's ring (2026-12-31). A list with no record at all has no search row. The list narrows as a person types, once a syllable is

@@ -40,9 +40,13 @@ type Hand<Row> = {
 
 type Drawn<Row> = { id: string; rows: readonly Row[]; shifts: Record<string, number> };
 
-/** What covers the screen's ends: the app bar above and the page's foot below. Both stand wherever a list is dragged. */
+/** What covers the screen's ends: the app bar above, where one is drawn and still on the screen (a phone's goes up with the page), and the page's foot below, drawn wherever a list is dragged. */
 const ends = () => ({
-  top: document.querySelector('.mantine-AppShell-header')!.getBoundingClientRect().bottom,
+  // A phone draws no bar at the sort page's address.
+  top: Math.max(
+    0,
+    document.querySelector('.mantine-AppShell-header')?.getBoundingClientRect().bottom ?? 0,
+  ),
   bottom: document.querySelector('[data-testid="page-foot"]')!.getBoundingClientRect().top,
 });
 

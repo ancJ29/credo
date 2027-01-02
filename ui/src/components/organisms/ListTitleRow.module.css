@@ -1,8 +1,11 @@
-/* A list's title row stays under the app bar, which is fixed, so the add is in reach however far the list is scrolled; the search row stays under it (`SearchRow`, by the height this row writes on what holds them). */
+/* A list's title row stays at the screen's top, under the company's bar where that covers it (`--credo-bar-top`, the frame's), so the add is in reach however far the list is scrolled; the search row stays under it (`SearchRow`, by the height this row writes on what holds them). */
 .stays {
   position: sticky;
-  top: var(--app-shell-header-height, 56px);
+  top: var(--credo-bar-top, var(--app-shell-header-height, 56px));
   z-index: 5;
+  /* 8 of white over the press while stuck; the pull up takes the room back, so at rest the row's words stand where they did. */
+  margin-top: calc(-8px * var(--credo-scale, 1));
+  padding-top: calc(8px * var(--credo-scale, 1));
   background: var(--mantine-color-body);
   /* The white ground reaches the screen's edges, over the page's side padding. */
   box-shadow:
