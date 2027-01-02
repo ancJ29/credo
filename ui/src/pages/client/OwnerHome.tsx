@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ICON_SIZES } from '../../design-system/tokens';
+import { CopyFromHome } from '../../parts/CopyFromHome';
 import { HomeMine, useHomeMine, type HomeMineRead } from '../../parts/HomeMine';
 import {
   HomeOrders,
@@ -46,7 +47,8 @@ function OwnerBlocks({
  * The owner's home, which the office and the warehouse have too, each block drawn only where the person may open what it
  * opens: their own deliveries where they carry some (the owner delivers herself in a company's first week), "Đơn hàng", and
  * "Lịch giao hàng hôm nay" with the days not closed. "Tạo đơn hàng" is the page's one filled press where the person may create
- * orders, full width under the title on a phone and in the header from 768; where nothing is left to do the page says so.
+ * orders, full width under the title on a phone and in the header from 768 (a phone of a company that offers an order
+ * again has "Sao chép đơn" beside it, `CopyFromHome`); where nothing is left to do the page says so.
  */
 export function OwnerHome(page: PageProps) {
   const { t } = useTranslation();
@@ -57,6 +59,8 @@ export function OwnerHome(page: PageProps) {
   const orders = useHomeOrders(page, mayOpen(user, 'orders'));
   const today = useHomeToday(page, mayOpen(user, 'deliveries'));
   const create = can(user, 'orders.canCreate');
+  // A company that offers an order again copies one from a phone's home too, by who may open the orders.
+  const again = phone && create && page.orderAgain === true && mayOpen(user, 'orders');
   const add = create && (
     <ActionButton
       meaning="main"
@@ -69,7 +73,7 @@ export function OwnerHome(page: PageProps) {
   );
   return (
     <PageShell title={t('nav.home')} level="list" status="ready" actions={!phone ? add : undefined}>
-      {phone && add}
+      {again ? <CopyFromHome page={page} /> : phone && add}
       <OwnerBlocks page={page} mine={mine} orders={orders} today={today} />
     </PageShell>
   );

@@ -815,7 +815,7 @@ export const vi: Dictionary = {
     orderMemos: 'Nhân viên ghi chú nội bộ trên đơn hàng',
     deliverTomorrow: 'Đơn mới chọn sẵn ngày giao là ngày mai',
     orderAgain: 'Gợi ý sao chép đơn trước khi tạo đơn cho khách cũ',
-    orderAgainHint: 'Bản sao mở ngay phần sản phẩm, ghi chú cũ không tự chép theo.',
+    orderAgainHint: 'Bản sao mở ngay phần sản phẩm, ghi chú cũ không tự chép theo. Trên điện thoại, Trang chủ có thêm "Sao chép đơn".',
     walkInNoName: 'Khách lẻ không cần tên',
     orderByMessage: 'Cho phép tạo đơn không cần nhập sản phẩm',
     orderByMessageStock: 'Đơn không nhập sản phẩm thì không trừ tồn kho.',
@@ -1178,6 +1178,9 @@ export const vi: Dictionary = {
     toHandIn: 'Tiền phải nộp',
     noNotes: 'Không có phiếu giao hôm nay.',
     nothing: 'Không có việc đang chờ.',
+    copyOther: 'Chọn khách khác',
+    copyNone: 'Khách này chưa có đơn nào trong {{days}} ngày qua.',
+    copyUnread: 'Chưa đọc được các đơn cũ hơn.',
   },
   parts: {
     close: 'Đóng',

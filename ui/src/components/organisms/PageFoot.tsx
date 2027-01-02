@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  type HTMLAttributes,
   type ReactNode,
   useCallback,
   useEffect,
@@ -98,6 +99,18 @@ function useBoxClear(foot: HTMLElement | null, on: boolean, covered: number, hei
   }, [foot, on, covered, height]);
 }
 
+/** A phone's two presses in equal halves, each in a box of its own (`PageFoot.module.css`'s `pair`): the main one written
+ * second, at the right; `mainFirst`, written first, at the left. Where a name does not fit its half, one a line, the main
+ * one on top. */
+export function PressPair({
+  mainFirst,
+  ...rest
+}: { mainFirst?: boolean } & HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={mainFirst ? `${classes.pair} ${classes.mainFirst}` : classes.pair} {...rest} />
+  );
+}
+
 /** See its gallery entry. */
 export function PageFoot({
   message,
@@ -129,10 +142,10 @@ export function PageFoot({
   // on top, where a name does not fit its half; one alone the whole width, its name broken where it is long (the
   // stylesheet's).
   const acts = phone ? (
-    <div className={classes.pair} role={label && 'group'} aria-label={label}>
+    <PressPair role={label && 'group'} aria-label={label}>
       {quiet && <div>{quiet}</div>}
       <div>{main}</div>
-    </div>
+    </PressPair>
   ) : (
     <ActionRow>
       {quiet}
