@@ -1,5 +1,5 @@
 import { colourValues } from '@credo/shared';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
@@ -579,4 +579,34 @@ describe('a main that finishes nothing', () => {
     expect(drawn({})).toBe(drawn({ outlined: false }));
     expect(drawn({ outlined: true })).not.toBe(drawn({}));
   });
+
+  it.each(['a phone', 'a computer'])(
+    'on %s a held foot takes no second tap where a press was; one not held takes it',
+    async (at) => {
+      if (at === 'a phone') onAPhone();
+      for (const held of [true, false]) {
+        const back = vi.fn();
+        const main = vi.fn();
+        const drawn = draw(
+          <Dialog
+            {...base}
+            acts={{
+              held,
+              main: { label: 'Set', onClick: main },
+              others: [{ label: 'Back', onClick: back, quiet: true }],
+            }}
+          />,
+        );
+        const other = await screen.findByRole('button', { name: 'Back' });
+        expect(other.getAttribute('data-meaning')).toBe('quiet');
+        fireEvent.click(other, { detail: 1 });
+        fireEvent.click(screen.getByRole('button', { name: 'Set' }), { detail: 1 });
+        expect(back).toHaveBeenCalledOnce();
+        expect(main).toHaveBeenCalledTimes(held ? 0 : 1);
+        // a tap far from the press ends the hold, before the next is drawn
+        fireEvent.click(document.body, { detail: 1, clientX: 500 });
+        drawn.unmount();
+      }
+    },
+  );
 });

@@ -2,9 +2,10 @@ import { addQuantities, type AskedLine, type Language, type OrderDoc, restOf } f
 import { Checkbox, Divider, Group, Stack, Text } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog } from '../components/organisms/Dialog';
+import { Dialog, type DialogAct } from '../components/organisms/Dialog';
 import { PRESS, TYPE } from '../design-system/tokens';
 import {
+  allCounted,
   countLines,
   countOf,
   type Counting,
@@ -21,8 +22,9 @@ import { PickTable } from './PickTable';
 import { StepSays } from './StepSays';
 
 /** An order's goods counted at the shelf, in a window over the order: a product each, its boxes open at what is
- * ordered, ticked or lowered, and one press that says what is there. What is typed is kept for the order until the app
- * is reloaded or its goods change. */
+ * ordered, ticked or lowered, and one press that says what is there. While two products or more are not counted, a press
+ * counts them all, and "Hoàn tác" takes that back until the next tick or figure. What is typed is kept for the order
+ * until the app is reloaded or its goods change. */
 export function GoodsCount({
   doc,
   busy,
@@ -50,14 +52,17 @@ export function GoodsCount({
     texts: {},
     ticks: order.count ? Object.fromEntries(rest.map((line) => [line.productId, true])) : {},
   });
-  const [held, setHeld] = useState(() => ({
-    goods,
-    counting: keptCount(order.id, goods, fresh()),
-  }));
+  // `before`: the ticks as they stood before the press that counted them all, while that press can be taken back
+  const [held, setHeld] = useState<{
+    goods: string;
+    counting: Counting;
+    before?: Counting['ticks'] | undefined;
+  }>(() => ({ goods, counting: keptCount(order.id, goods, fresh()) }));
   if (held.goods !== goods) setHeld({ goods, counting: fresh() });
   const counting = held.goods === goods ? held.counting : fresh();
-  const change = (next: Counting) => {
-    setHeld({ goods, counting: next });
+  const before = held.goods === goods ? held.before : undefined;
+  const change = (next: Counting, before?: Counting['ticks']) => {
+    setHeld({ goods, counting: next, before });
     keepCount(order.id, goods, next);
   };
   const read = countOf(lines, counting, language);
@@ -70,6 +75,19 @@ export function GoodsCount({
     tick.focus();
     tick.scrollIntoView?.({ block: 'center' });
   };
+  const others: DialogAct[] = [];
+  if (before !== undefined)
+    others.push({
+      label: t('orders.undoDrop'),
+      quiet: true,
+      disabled: busy,
+      onClick: () => change({ ...counting, ticks: before }),
+    });
+  else if (read.left.length > 1)
+    others.push({
+      label: t(read.left.length === lines.length ? 'orders.countEvery' : 'orders.countRest'),
+      onClick: () => change(allCounted(lines, counting), counting.ticks),
+    });
   return (
     <Dialog
       opened
@@ -79,6 +97,8 @@ export function GoodsCount({
       title={t('orders.count')}
       subject={t('orders.sendSubject', { number: order.number, name: order.customer.name })}
       acts={{
+        held: true,
+        others,
         main:
           read.left.length > 0
             ? {
