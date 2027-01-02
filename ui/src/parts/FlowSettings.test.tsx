@@ -705,12 +705,12 @@ describe('Settings › Statuses and rules: how a step is gone by', () => {
 
     await open('To deliver');
     await user.click(await ways());
-    await user.type(box(words.flow.sheet.ask), 'Sure?');
+    await user.click(screen.getByRole('checkbox', { name: words.flow.sheet.giveFrom }));
     await save();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.saveFlowSetup.mock.lastCall![0].line).toMatchObject({
       rest: 'confirmed',
-      confirmed: { ask: { vi: 'Sure?' } },
+      giveFrom: 'confirmed',
     });
 
     await open('Delivered');

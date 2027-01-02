@@ -2612,7 +2612,6 @@ const SPORTSWEAR_FLOW: DemoFlow = {
       word: { vi: 'Chờ kiểm hàng', en: 'To check' },
       act: { vi: 'Xác nhận', en: 'Confirm' },
       colour: 'info',
-      ask: { vi: 'Có hàng cho đơn này không?', en: 'Are the goods there?' },
     },
     steps: [
       {
@@ -2629,7 +2628,6 @@ const SPORTSWEAR_FLOW: DemoFlow = {
         act: { vi: 'Có hàng', en: 'Goods are in' },
         colour: 'hue-2',
         icon: 'package',
-        ask: { vi: 'Hàng có đủ số lượng không?', en: 'Is every piece there?' },
       },
       {
         key: 'short',

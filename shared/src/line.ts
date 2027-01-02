@@ -32,7 +32,8 @@ export const lookSchema = flowStatusSchema.pick({
 });
 export type Look = z.infer<typeof lookSchema>;
 
-/** A step a person moves to and from: its look, and the question its presses answer (`ask`). */
+/** A step a person moves to and from: its look, and `ask`, read so that a company that saved one stays readable; no
+ * screen draws it. */
 const askedSchema = lookSchema.extend({ ask: flowStatusSchema.shape.ask });
 
 /** A delivery step's two names: the note's, and the order's where the order reads so too. */

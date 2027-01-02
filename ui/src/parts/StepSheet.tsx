@@ -25,8 +25,8 @@ export type StepDraft = {
   /** Whether the driver takes the goods before reporting, at the step "the goods left". */
   first?: boolean;
   /** How an order's step is gone by, under "Cách đi": a side step (none for "confirmed", which is never one),
-   * the one step orders are given from, where what is not delivered goes back, and the question its presses answer. */
-  ways?: { aside?: boolean; giveFrom: boolean; rest: boolean; count?: boolean; ask: Words };
+   * the one step orders are given from, and where what is not delivered goes back. */
+  ways?: { aside?: boolean; giveFrom: boolean; rest: boolean; count?: boolean };
   /** At "delivered": the name of an order delivered in part, empty where it keeps its step's. */
   parted?: Words;
 };
@@ -99,12 +99,7 @@ export function StepSheet({
   const typed = (was: Words, language: Language, text: string): Words =>
     single ? { vi: text, en: text } : { ...was, [language]: text };
   const labelOf = (
-    label:
-      | 'flow.sheet.name'
-      | 'flow.sheet.button'
-      | 'flow.sheet.orderName'
-      | 'flow.sheet.ask'
-      | 'flow.sheet.parted',
+    label: 'flow.sheet.name' | 'flow.sheet.button' | 'flow.sheet.orderName' | 'flow.sheet.parted',
     language: Language,
   ) => (single ? t(label) : `${t(label)} (${LANGUAGE_NAMES[language]})`);
 
@@ -120,7 +115,6 @@ export function StepSheet({
         : { giveFrom: ways.giveFrom && !ways.aside }),
       ...(ways.rest === was.rest ? {} : { rest: ways.rest }),
       ...(ways.count === was.count ? {} : { count: ways.count! }),
-      ...(ways.ask === was.ask ? {} : { ask: blank(ways.ask) ? null : filled(ways.ask) }),
     };
   };
 
@@ -299,17 +293,6 @@ export function StepSheet({
                   }
                 />
               )}
-              {languages.map((language) => (
-                <TextInput
-                  key={`ask-${language}`}
-                  label={labelOf('flow.sheet.ask', language)}
-                  maxLength={FLOW_LIMITS.name}
-                  value={ways.ask[language]}
-                  onChange={({ currentTarget }) =>
-                    setWays({ ...ways, ask: typed(ways.ask, language, currentTarget.value) })
-                  }
-                />
-              ))}
             </Stack>
           </Fold>
         )}

@@ -21,7 +21,11 @@ import { unhurried } from '../../../tests/taps';
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const LINE = demoKindOf('sportswear')!.flow!.line;
-const QUESTION = 'Có hàng cho đơn này không?';
+// a line as a company saved it before a step's question went
+const STORED: typeof LINE = {
+  ...LINE,
+  confirmed: { ...LINE.confirmed!, ask: { vi: 'Có hàng cho đơn này không?', en: 'Goods?' } },
+};
 const unsent = DEMO_ORDERS.find(
   (one) =>
     one.state === 'confirmed' &&
@@ -63,12 +67,23 @@ const countAll = async () => {
 beforeEach(unhurried);
 
 describe('an order page under a line that gives from one step', () => {
-  it('asks its question with the two answers, and offers no give until the goods are packed', async () => {
+  it.each(['phone', 'wide'] as const)(
+    'reads a stored line that still asks a question, and draws none on a %s',
+    async (width) => {
+      atWidth(width);
+      openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves(STORED) });
+
+      await waitFor(() => expect(badges()).toEqual(['Chờ kiểm hàng']));
+      expect(await offered('Có hàng')).toBeTruthy();
+      expect(screen.queryByText(STORED.confirmed!.ask!.vi)).toBeNull();
+    },
+  );
+
+  it('offers the two answers, and no give until the goods are packed', async () => {
     atWidth('phone');
     openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves(LINE) });
 
     await waitFor(() => expect(badges()).toEqual(['Chờ kiểm hàng']));
-    expect(screen.getByText(QUESTION)).toBeTruthy();
     const answers = (await row()).getAllByRole('button');
     expect(
       answers.slice(0, 2).map((one) => [one.textContent, one.getAttribute('data-look')]),
@@ -81,7 +96,6 @@ describe('an order page under a line that gives from one step', () => {
 
     await press('Chờ hàng');
     await waitFor(() => expect(badges()).toEqual(['Chờ hàng']));
-    expect(screen.queryByText(QUESTION)).toBeNull();
 
     await press('Có hàng');
     await waitFor(() => expect(badges()).toEqual(['Có hàng, chưa kiểm']));
@@ -94,14 +108,13 @@ describe('an order page under a line that gives from one step', () => {
     expect((await offered(words.orders.sendAgain))!.getAttribute('data-meaning')).toBe('main');
   });
 
-  it('counts the goods found with no question, and again from the step of a shortage', async () => {
+  it('counts the goods found, and again from the step of a shortage', async () => {
     atWidth('phone');
     openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves(LINE) });
-    await screen.findByText(QUESTION);
+    await waitFor(() => expect(badges()).toEqual(['Chờ kiểm hàng']));
 
     await press('Có hàng');
     await waitFor(() => expect(badges()).toEqual(['Có hàng, chưa kiểm']));
-    expect(screen.queryByText('Hàng có đủ số lượng không?')).toBeNull();
     expect(await offered('Thiếu hàng')).toBeNull();
     expect(await offered('Đã kiểm đủ')).toBeNull();
 
@@ -127,7 +140,7 @@ describe('an order page under a line that gives from one step', () => {
     atWidth('phone');
     const steps = [...LINE.steps, { key: 'labelled', word: { vi: 'Đã dán', en: 'Labelled' } }];
     openApp(`/orders/${unsent.id}`, { language: 'vi', override: saves({ ...LINE, steps }) });
-    await screen.findByText(QUESTION);
+    await waitFor(() => expect(badges()).toEqual(['Chờ kiểm hàng']));
 
     await press('Có hàng');
     await countAll();
