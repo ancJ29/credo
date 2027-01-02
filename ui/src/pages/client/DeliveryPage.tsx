@@ -317,6 +317,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   }}
                 >
                   <ProofList
+                    api={page.api}
                     photos={photographed.data?.photos ?? []}
                     onRetry={() => void photographed.check()}
                     cancelled={one.state === 'cancelled'}

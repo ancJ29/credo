@@ -1,0 +1,17 @@
+/* Where a stored photo would be: the mark and why there is no picture, in a soft frame that fills its place. */
+.gap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--credo-px-4);
+  width: 100%;
+  height: 100%;
+  padding: var(--credo-px-4);
+  border: var(--credo-px-1) solid var(--credo-border);
+  border-radius: var(--credo-px-10);
+  overflow: hidden;
+  color: var(--credo-text-muted);
+  font-size: var(--mantine-font-size-sm);
+  text-align: center;
+}

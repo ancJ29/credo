@@ -2115,6 +2115,22 @@ export function createApi({
       if (!response.ok) throw new ApiError(response.status);
     },
 
+    /** Whether the photo store holds no picture at this address any more: asked once, after the picture failed to
+     * draw, by a plain GET that carries no handle. True on a 404 alone: no answer, an address past its time and any
+     * other refusal say nothing of the picture. */
+    async pictureIsGone(url: string): Promise<boolean> {
+      try {
+        const response = await call(url, {
+          cache: 'no-store',
+          referrerPolicy: 'no-referrer',
+          signal: AbortSignal.timeout(CALL_WAIT_MS),
+        });
+        return response.status === 404;
+      } catch {
+        return false;
+      }
+    },
+
     /** The address a delivered request's photo is read from, and who took it and when where it is known. */
     async getDeliveryPhoto(id: string): Promise<DeliveryPhotoReply> {
       const response = await send('GET', deliveryRoutes.photo(id));

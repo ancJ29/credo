@@ -24,6 +24,7 @@ import {
   orderRoutes,
   savedDeliverySchema,
   withheldFrom,
+  vietnamAt,
 } from '@credo/shared';
 import { OWN_LINE_STATUSES_STORIES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -920,6 +921,44 @@ describe('A request’s cancel', () => {
   });
 });
 
+describe('a delivery’s photo past the time its company keeps photos', () => {
+  const config = { name: 'Shop', colour: '#2f7d6d', languages: ['vi'], defaultLanguage: 'vi' };
+  /** A delivered request whose photo is filed on `DAY`, on a clock of days the test moves. */
+  async function photographed() {
+    let day = vietnamAt(DAY, '12:00');
+    const d = await deliveryTenant({ today: () => day });
+    const done = await d.delivered();
+    const read = async (on: string, time = '12:00') => {
+      day = vietnamAt(on, time);
+      const reply = await d.w.office.call.get(deliveryRoutes.photo(done.request.record.id));
+      expect(reply.statusCode).toBe(200);
+      return deliveryPhotoReplySchema.parse(reply.json()).photos[0];
+    };
+    return { d, read };
+  }
+
+  it('is answered with its address whatever its age where the company chose no time', async () => {
+    const { d, read } = await photographed();
+    await putPart(d.w.t.client, d.w.t.id, 'config', config);
+
+    const photo = await read('2040-01-01');
+
+    expect(photo.url).toContain(`/delivery/${DAY}/`);
+    expect(photo).not.toHaveProperty('old');
+  });
+
+  it('has an address through the last day of its years and none from midnight in Vietnam after it, with who took it still said', async () => {
+    const { d, read } = await photographed();
+    const before = await read(DAY);
+    await putPart(d.w.t.client, d.w.t.id, 'config', { ...config, photoYears: 1 });
+
+    expect((await read('2027-10-28', '23:59')).url).toContain(`/delivery/${DAY}/`);
+    const after = await read('2027-10-29', '00:00');
+
+    expect(after).toEqual({ old: true, taken: before.taken });
+  });
+});
+
 describe('Cases 6 to 11 and 13: the photo’s address', () => {
   it('only the request’s own driver is given an address to send to; the root, the office and another driver are refused with a 403 and nothing is written', async () => {
     const d = await deliveryTenant();
@@ -1131,7 +1170,7 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     const waiting = await d.sentTo();
 
     const reply = await d.w.office.call.get(deliveryRoutes.photo(id));
-    const url = deliveryPhotoReplySchema.parse(reply.json()).photos[0].url;
+    const url = deliveryPhotoReplySchema.parse(reply.json()).photos[0].url!;
 
     expect(queryOf(url).get('X-Amz-Expires')).toBe('300');
     expect(queryOf(url).get('X-Amz-SignedHeaders')).toBe('host');

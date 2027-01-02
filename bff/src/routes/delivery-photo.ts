@@ -15,6 +15,7 @@ import { photoAddress, type PhotoStore } from '../photo-store';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest } from '../records/deliveries';
 import { confirmPhoto, readPhotos, writePhoto } from '../records/delivery-photos';
+import { photoSources } from '../records/photo-age';
 import { mustBeDriver } from './deliveries';
 import { codeOf, filedIdOf, type Deps } from './request';
 
@@ -134,10 +135,16 @@ export function registerDeliveryPhotoRoutes(
         (await closedDayOf(request.storage, found.day, found.driver.id)) !== undefined;
       if (photos && !photoStore) throw new HttpError(503, 'Service unavailable');
       return {
-        photos: (photos ?? []).map(({ name, taken }) => ({
-          url: photoAddress(photoStore!, name, now()),
-          ...(taken ? { taken } : {}),
-        })),
+        photos: await photoSources(
+          request.storage,
+          photoStore,
+          (photos ?? []).map(({ name, receivedAt, taken }) => ({
+            name,
+            receivedAt,
+            ...(taken ? { taken } : {}),
+          })),
+          { today: vietnamDay(dateNow()), now: now() },
+        ),
         ...(closed ? { closed: true as const } : {}),
       };
     },

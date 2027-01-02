@@ -8,6 +8,7 @@ import {
   PHOTO_ARRIVED,
   PHOTOS_UNSENT,
   ROUTES,
+  vietnamAt,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
@@ -361,5 +362,43 @@ describe('the photos of an order by what the customer sent', () => {
     expect(logged.map(({ action }) => action)).toContain('order.photo');
     expect(lines).toContain(photos[0]);
     expect(lines).not.toContain('X-Amz');
+  });
+});
+
+describe('a photo of what a customer sent, past the time its company keeps photos', () => {
+  it('has no address on the order nor on its note, and one within the time or where no time was chosen', async () => {
+    let day = vietnamAt(DAY, '12:00');
+    const { w, drafted, arrive } = await taking({ today: () => day });
+    const one = await w.t.staff('DRV-O', { department: { 'deliveries.canDeliver': true } });
+    const { doc, id, photos } = await drafted();
+    await arrive(id, photos[0]);
+    const given = w.orderDoc(await w.give(doc, {}, w.office.call, one));
+    const read = async (on: string) => {
+      day = vietnamAt(on, '12:00');
+      const both = [];
+      for (const url of [
+        orderRoutes.photos(id),
+        deliveryRoutes.messagePhotos(given.record.request!.id),
+      ]) {
+        const reply = await w.office.call.get(url);
+        expect(reply.statusCode).toBe(200);
+        both.push(...messagePhotosReplySchema.parse(reply.json()).photos);
+      }
+      return both;
+    };
+    const signed = { id: photos[0], url: expect.stringContaining('/order/') as string };
+
+    expect(await read('2040-01-01')).toEqual([signed, signed]);
+    await putPart(w.t.client, w.t.id, 'config', {
+      name: 'Shop',
+      colour: '#2f7d6d',
+      languages: ['vi'],
+      defaultLanguage: 'vi',
+      orderByMessage: true,
+      photoYears: 1,
+    });
+    const old = { id: photos[0], old: true };
+    expect(await read('2027-10-28')).toEqual([signed, signed]);
+    expect(await read('2027-10-29')).toEqual([old, old]);
   });
 });

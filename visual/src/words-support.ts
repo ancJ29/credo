@@ -185,7 +185,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string | 
   'office-orders:orders-13-moved-price': () => `heading: ${DRAFT_YESTERDAY.number}`,
   'office-orders:orders-14-repriced': (w) => `status: ${w.orders.done.saved}`,
   // jsdom loads no picture, so the browser's error on the lost address, which draws the line
-  // `orders.proofMissing`, is held by `DeliveriesPages.test.tsx`; the page's own tab is here
+  // `orders.photoNone`, is held by `DeliveriesPages.test.tsx`; the page's own tab is here
   'office-orders:orders-15-photo-missing': (w) => `tab: ${w.orders.proofTitle}`,
   'office-orders:orders-16-search': (w) =>
     `textbox "${w.staff.search}" = "phuoc loc" placeholder "${w.orders.searchPlaceholder}"`,

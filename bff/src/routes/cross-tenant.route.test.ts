@@ -274,7 +274,7 @@ describe('Deliveries: a second company cannot reach the first one’s', () => {
 
     expect(own.statusCode).toBe(200);
     // the key names the company by its code, never by its id, and no other company's
-    const { url } = deliveryPhotoReplySchema.parse(own.json()).photos[0];
+    const url = deliveryPhotoReplySchema.parse(own.json()).photos[0].url!;
     expect(new URL(url).pathname).toMatch(
       new RegExp(`^/bucket/local/alpha/delivery/[0-9-]{10}/[0-9A-Z]{26}\\.jpg$`),
     );

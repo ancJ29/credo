@@ -407,6 +407,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               <Loaded status={kept.status} onRetry={kept.reload}>
                 {keptCount > 0 && (
                   <ProofList
+                    api={page.api}
                     grid
                     photos={kept.data!.photos}
                     onRetry={() => void kept.check()}
