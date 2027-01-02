@@ -117,13 +117,19 @@
 
 .line,
 .goods,
-.dropped {
+.dropped,
+.short {
   overflow-wrap: anywhere;
 }
 
 .line,
 .goods {
   color: var(--muted);
+}
+
+/* What the order was counted short of, on amber as from 768; 5.5:1 or more on the urgent row's red ground too. */
+.short {
+  color: var(--credo-warning-text);
 }
 
 .part {
