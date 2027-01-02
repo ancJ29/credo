@@ -4,6 +4,8 @@
  * No React and no words of a screen: the recogniser and the clock are handed in, as `lookups.ts` has them.
  */
 
+import { browserOf } from './browser';
+
 /** Nothing heard yet, the microphone not open or open: the person is asked, and it goes on listening. */
 export const ASK_MS = 5000;
 /** Open and still no word: the microphone is let go. */
@@ -45,13 +47,6 @@ export const timerWait: ListenParts['wait'] = (ms, then) => {
   return () => clearTimeout(id);
 };
 
-export const isApple = ({
-  userAgent,
-  platform,
-  maxTouchPoints,
-}: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'>) =>
-  /iPhone|iPad|iPod/.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1);
-
 type Listens = Pick<Window, 'navigator' | 'isSecureContext'> & {
   SpeechRecognition?: new () => Recognizer;
   webkitSpeechRecognition?: new () => Recognizer;
@@ -61,7 +56,9 @@ type Listens = Pick<Window, 'navigator' | 'isSecureContext'> & {
  * iPhone and iPad, whose Safari hears only sometimes, so there the keyboard's own microphone is used. */
 export function recognizerIn(view: Listens): (() => Recognizer) | null {
   const Speech = view.SpeechRecognition ?? view.webkitSpeechRecognition;
-  return Speech && view.isSecureContext && !isApple(view.navigator) ? () => new Speech() : null;
+  return Speech && view.isSecureContext && !browserOf(view.navigator).apple
+    ? () => new Speech()
+    : null;
 }
 
 export const canListen = (view: Listens = window) => recognizerIn(view) !== null;
