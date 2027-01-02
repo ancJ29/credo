@@ -1,6 +1,5 @@
 import {
   type CSSProperties,
-  type HTMLAttributes,
   type ReactNode,
   useCallback,
   useEffect,
@@ -13,6 +12,7 @@ import { useOwnFoot } from '../../footing';
 import { holdSecondTap } from '../holdSecondTap';
 import { useMatches } from '../../useMatches';
 import { ActionRow } from '../atoms/ActionRow';
+import { PressPair } from '../pressPair';
 import classes from './PageFoot.module.css';
 
 /** How far the keyboard covers the bottom of the screen: the layout viewport's height less the visible one's and its top, never below none. A browser with no visual viewport (and a test's window) has none covered. */
@@ -97,18 +97,6 @@ function useBoxClear(foot: HTMLElement | null, on: boolean, covered: number, hei
       document.removeEventListener('focusin', focused);
     };
   }, [foot, on, covered, height]);
-}
-
-/** A phone's two presses in equal halves, each in a box of its own (`PageFoot.module.css`'s `pair`): the main one written
- * second, at the right; `mainFirst`, written first, at the left. Where a name does not fit its half, one a line, the main
- * one on top. */
-export function PressPair({
-  mainFirst,
-  ...rest
-}: { mainFirst?: boolean } & HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={mainFirst ? `${classes.pair} ${classes.mainFirst}` : classes.pair} {...rest} />
-  );
 }
 
 /** See its gallery entry. */
