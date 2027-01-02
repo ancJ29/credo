@@ -204,7 +204,8 @@ describe('the days of a shop, made through the product’s own back end', () => 
       'order.create',
       'order.confirm',
       'order.status',
-      'order.status',
+      // the goods counted, all there
+      'order.count',
       'order.status',
       'order.send',
       // the driver's "Bắt đầu giao" and "Đã giao": each the press's own line and the rule's
@@ -491,7 +492,8 @@ describe('the days of a shop, made through the product’s own back end', () => 
       'order.create',
       'order.confirm',
       'order.status',
-      'order.status',
+      // the goods counted, all there
+      'order.count',
       'order.status',
       'order.outside',
     ]);
@@ -544,6 +546,8 @@ describe('the days of a shop, made through the product’s own back end', () => 
         // not one delivered in part, whose rest came back to this step
         const one = recent.find((order) => order.status === key && !order.delivered)!;
         const pressed = (await history(one)).flatMap((line) => line.status ?? []);
+        // the order left short has a piece or two counted missing
+        if (key === 'short') expect(one.count!.short[0]!.quantity).toBeLessThanOrEqual(2);
         expect(pressed).toEqual(
           [...data.line.steps.slice(0, at).filter((step) => !step.aside), { key }].map(
             (step) => step.key,

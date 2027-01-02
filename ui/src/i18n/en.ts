@@ -2381,6 +2381,7 @@ export const en = {
       aside: 'A side step that can be passed by',
       giveFrom: 'Orders are given from this step only',
       rest: 'What is not delivered comes back here',
+      count: 'Goods are counted at this step',
       ask: 'The question at this step',
       parted: 'Name while delivered in part',
       records: 'Record when the goods leave the shop',

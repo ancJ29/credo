@@ -2656,6 +2656,8 @@ const SPORTSWEAR_FLOW: DemoFlow = {
     ],
     giveFrom: 'prepared',
     rest: 'awaited',
+    // the goods are counted where the question is whether every piece is there
+    count: 'found',
     parted: {
       word: { vi: 'Giao 1 phần', en: 'Part delivered' },
       colour: 'hue-8',

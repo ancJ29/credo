@@ -1,4 +1,5 @@
 import {
+  countSteps,
   DEFAULT_LINE,
   type FlowColour,
   flowOfLine,
@@ -105,6 +106,8 @@ export type StepChange = {
   aside?: boolean;
   giveFrom?: boolean;
   rest?: boolean;
+  /** Goods are counted at this step. */
+  count?: boolean;
   ask?: Words | null;
   /** At "delivered": the name of an order delivered in part; `null`: none. */
   parted?: Words | null;
@@ -135,13 +138,13 @@ export function withStep(
   change: StepChange,
   wordOf: (kind: StepRow['kind'], key: string) => Words,
 ): Line {
-  const { orderWord, records, first, aside, giveFrom, rest, ask, parted, ...typed } = change;
+  const { orderWord, records, first, aside, giveFrom, rest, count, ask, parted, ...typed } = change;
   // the step "the goods left" taken off says nothing else of itself; the give's sheet has the switch too, and stays
   if (records === false && row.key === 'left') return notRecorded(line);
   const changedLine = waysChanged(
     stepChanged(line, row, typed, wordOf),
     row,
-    { aside, giveFrom, rest, ask, parted },
+    { aside, giveFrom, rest, count, ask, parted },
     wordOf,
   );
   const named =
@@ -171,9 +174,10 @@ function waysChanged(
     aside,
     giveFrom,
     rest,
+    count,
     ask,
     parted,
-  }: Pick<StepChange, 'aside' | 'giveFrom' | 'rest' | 'ask' | 'parted'>,
+  }: Pick<StepChange, 'aside' | 'giveFrom' | 'rest' | 'count' | 'ask' | 'parted'>,
   wordOf: (kind: StepRow['kind'], key: string) => Words,
 ): Line {
   let next = line;
@@ -192,6 +196,7 @@ function waysChanged(
     next = giveFrom ? { ...next, giveFrom: row.key } : without(next, 'giveFrom');
   }
   if (rest !== undefined) next = rest ? { ...next, rest: row.key } : without(next, 'rest');
+  if (count !== undefined) next = count ? { ...next, count: row.key } : without(next, 'count');
   if (ask !== undefined) {
     const asked = <Held extends { ask?: Words | undefined }>({ ask: _was, ...held }: Held) => ({
       ...held,
@@ -211,11 +216,16 @@ function waysChanged(
   if (parted !== undefined) {
     next = parted ? { ...next, parted: { ...next.parted, word: parted } } : without(next, 'parted');
   }
-  return next;
+  return stillCounted(next);
 }
 
+/** The line with its count only where its steps still make one: a step moved, removed or made a side step takes the
+ * tick with it where the line would be refused. */
+const stillCounted = (line: Line): Line =>
+  line.count !== undefined && !countSteps(line.steps, line.count) ? without(line, 'count') : line;
+
 /** The line without one of the things it may say nothing of. */
-function without(line: Line, key: 'giveFrom' | 'rest' | 'parted'): Line {
+function without(line: Line, key: 'giveFrom' | 'rest' | 'parted' | 'count'): Line {
   const next = { ...line };
   delete next[key];
   return next;
@@ -326,7 +336,10 @@ export function newStepKey(taken: ReadonlySet<string>, make: () => string): stri
 export const withNewStep = (line: Line, step: Line['steps'][number]): Line => {
   const from = line.steps.findIndex(({ key }) => key === line.giveFrom);
   const last = from >= 0 && line.steps.slice(from + 1).every(({ aside }) => aside);
-  return { ...line, steps: line.steps.toSpliced(last ? from : line.steps.length, 0, step) };
+  return stillCounted({
+    ...line,
+    steps: line.steps.toSpliced(last ? from : line.steps.length, 0, step),
+  });
 };
 
 /** The line with a step of its own one place up (`-1`) or down (`1`). */
@@ -335,7 +348,7 @@ export function movedStep(line: Line, key: string, by: -1 | 1): Line {
   const at = steps.findIndex((step) => step.key === key);
   const [step] = steps.splice(at, 1);
   steps.splice(at + by, 0, step);
-  return { ...line, steps };
+  return stillCounted({ ...line, steps });
 }
 
 /** The line without a step of its own; orders are given from no step and what is left goes to none, where it was
@@ -349,5 +362,5 @@ export const withoutStep = (line: Line, key: string): Line => {
   };
   if (next.giveFrom === key) next = without(next, 'giveFrom');
   if (next.rest === key) next = without(next, 'rest');
-  return next;
+  return stillCounted(next);
 };

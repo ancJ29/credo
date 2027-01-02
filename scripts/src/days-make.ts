@@ -25,6 +25,7 @@ import {
   listImportRoute,
   movesFrom,
   newFiledId,
+  type Order,
   orderRoutes,
   type PhotoAddressReply,
   type Point,
@@ -117,6 +118,23 @@ export function ownSteps(
     steps.push(next.key);
     at = { ...at, status: next.key };
   }
+}
+
+/** A piece or two of the first line, by its sizes where it has them: what a count finds missing. */
+function fewShort([{ productId, quantity, picks }]: Order['lines']) {
+  if (!picks) return [{ productId, quantity: Math.min(quantity, 2) }];
+  const cells = picks.cells.slice(0, 2).map((cell) => ({ of: cell.of, quantity: 1 }));
+  return [{ productId, quantity: cells.length, cells }];
+}
+
+/** The press that brings an order to `status`, as a route and its body less the version: where the company counts
+ * its goods on the way there, the count (all there, or a piece or two short); else the move by hand. */
+export function stepTo(flow: FlowConfig, { id, lines }: Order, status: string): [string, object] {
+  const count = flow.kinds['order']?.count;
+  if (status !== count?.next && status !== count?.short) {
+    return [orderRoutes.status(id), { status }];
+  }
+  return [orderRoutes.count(id), { short: status === count.short ? fewShort(lines) : [] }];
 }
 
 type Act = { at: number; run: () => Promise<unknown> };
@@ -345,10 +363,8 @@ export async function makeDays({
       const move = (at: number, status: string): Act => ({
         at,
         run: async () => {
-          saved = await call<SavedOrder>('POST', orderRoutes.status(id()), helper, {
-            version: saved.v,
-            status,
-          });
+          const [url, body] = stepTo(flow, saved.record, status);
+          saved = await call<SavedOrder>('POST', url, helper, { version: saved.v, ...body });
         },
       });
       const cancel = (at: number, reason: string | undefined): Act => ({

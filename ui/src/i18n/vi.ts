@@ -2363,6 +2363,7 @@ export const vi: Dictionary = {
       aside: 'Bước phụ, có thể bỏ qua',
       giveFrom: 'Chỉ giao đơn từ bước này',
       rest: 'Phần chưa giao về bước này',
+      count: 'Kiểm số lượng từng sản phẩm ở bước này',
       ask: 'Câu hỏi ở bước này',
       parted: 'Tên khi mới giao một phần',
       records: 'Ghi nhận lúc hàng rời cửa hàng',
