@@ -80,6 +80,7 @@ export function useCustomerReturn(
   const { record: order } = doc;
   const left = returnableOf(order);
   const mayReturn = mayReturnOf(page.user, order);
+  const icon = <IconPackageImport size={ICON_SIZES.button} />;
   const boxes = returnOf(order.lines, left, typed, language);
   const type = (productId: string, box: 'quantity' | 'good', text: string) => {
     setReturnId(newId());
@@ -109,14 +110,14 @@ export function useCustomerReturn(
     act: mayReturn
       ? {
           label: t('orders.customerReturn'),
-          icon: <IconPackageImport size={ICON_SIZES.button} />,
+          icon,
           onClick: ask,
         }
       : undefined,
     says: done && !open && <FormMessage kind="success">{t('orders.returnDone')}</FormMessage>,
     press: mayReturn && (
       // from 768 it stands in the head's row, as that row's other second acts
-      <ActionButton meaning="plain" onClick={ask}>
+      <ActionButton meaning="plain" icon={icon} onClick={ask}>
         {t('orders.customerReturn')}
       </ActionButton>
     ),
