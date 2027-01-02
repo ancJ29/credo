@@ -125,7 +125,7 @@ import {
   awaitsOffice,
   type OutsideDoneRequest,
   outsideDoneRequestSchema,
-  mayGoOutside,
+  goesOutsideNow,
   awaitsOutside,
   givenAt,
   givesNow,
@@ -5308,8 +5308,7 @@ export function createFakeApi({
               ? { kind: 'done', doc: { ...standing(list, id), request: null } }
               : metIn(list, id);
           }
-          if (!mayGoOutside(found.record) || !givesNow(flowOf(DEMO_CODE), found.record))
-            return metIn(list, id);
+          if (!goesOutsideNow(flowOf(DEMO_CODE), found.record)) return metIn(list, id);
           const { dropped: _dropped, ...rest } = found.record;
           const next: Order = { ...rest, outside: request.outside };
           const sentAt = outsideSentAt(flowOf(DEMO_CODE));

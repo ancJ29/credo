@@ -97,6 +97,21 @@ describe('An order’s goods counted', () => {
     expect(sent.request!.record.lines.map(({ quantity }) => quantity)).toEqual([7, 2]);
   });
 
+  it('goes outside with nothing short alone: refused while giving what is there, taken without the rest', async () => {
+    const s = await countingTenant();
+    const out = (id: string, version: string, outside: object) =>
+      s.w.office.call.send('POST', orderRoutes.outside(id), { version, outside });
+    for (const outside of [{ how: 'counter' }, { how: 'carrier', carrier: 'Xe' }]) {
+      const order = await s.found();
+      const counted = saved(await s.count(order.id, order.v, [s.cement(3)]));
+      const part = saved(await s.answer(order.id, counted.v, 'part'));
+      expect((await out(order.id, part.v, outside)).statusCode).toBe(409);
+      expect((await s.read(order.id)).v).toBe(part.v);
+      const lowered = saved(await s.answer(order.id, part.v, 'drop'));
+      expect(saved(await out(order.id, lowered.v, outside)).record.outside).toEqual(outside);
+    }
+  });
+
   it('without the rest lowers the lines, the total and what is set aside, a line gone whole too', async () => {
     const s = await countingTenant(STOCKED);
     const order = await s.found();

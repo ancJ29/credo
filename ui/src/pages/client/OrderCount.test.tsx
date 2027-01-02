@@ -141,10 +141,9 @@ describe('the count of an order’s goods on a phone', () => {
     await waitFor(() => expect(dialog.queryByRole('alert')).toBeNull());
   });
 
-  it('says the count and the answer in the history, and the shortage on the list’s row', async () => {
+  it('says the count and the answer in the history', async () => {
     await atCount();
     await countShort();
-    const row = said(vi.orders.shortRow, one);
     await pressMenuAct(user, vi.history.title);
     let dialog = await inWindow();
     const counted = vi.history.order.counted.replace('{{word}}', 'Thiếu hàng');
@@ -160,7 +159,6 @@ describe('the count of an order’s goods on a phone', () => {
     await pressMenuAct(user, vi.history.title);
     dialog = await inWindow();
     expect(await dialog.findByText(vi.history.order.shortPart)).toBeTruthy();
-    expect(row).toBeTruthy();
   });
 
   it.each(['phone', 'wide'] as const)('marks the shortage on the %s list’s row', async (width) => {

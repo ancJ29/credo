@@ -7,6 +7,7 @@ import { FLOW_KINDS } from './kinds';
 import {
   type AskedLine,
   type GivenUp,
+  mayGoOutside,
   type Order,
   type OrderLine,
   partOf,
@@ -15,6 +16,7 @@ import {
   SHORT_ANSWERS,
   totalOf,
 } from './orders';
+import { givesNow } from './orders-flow';
 import { type PickCell, cellsLess, cellsWithin } from './picks';
 import { thousandthsOf } from './quantity';
 
@@ -33,6 +35,11 @@ const atHand = (order: Order) =>
 /** What was counted as missing, as this company reads it: none where its line counts nothing now. */
 export const shortOf = (flow: FlowConfig, order: Pick<Order, 'count'>): readonly AskedLine[] =>
   (countOf(flow) && order.count?.short) || [];
+
+/** Whether an order may be handed over outside ("Giao ngoài") as it stands: as `mayGoOutside` and `givesNow` say,
+ * and with nothing short, since that hands over the whole order, what is missing too. */
+export const goesOutsideNow = (flow: FlowConfig, order: Order): boolean =>
+  mayGoOutside(order) && givesNow(flow, order) && shortOf(flow, order).length === 0;
 
 /** Whether an order's goods may be counted where it stands: at the counting step or the one beside it, with
  * products to count. */

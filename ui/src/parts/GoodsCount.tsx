@@ -1,4 +1,10 @@
-import { type AskedLine, type Language, type OrderDoc, restOf } from '@credo/shared';
+import {
+  addQuantities,
+  type AskedLine,
+  type Language,
+  type OrderDoc,
+  restOf,
+} from '@credo/shared';
 import { Checkbox, Divider, Group, Stack, Text } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -103,7 +109,7 @@ export function GoodsCount({
           const id = line.productId;
           const texts = textsIn(counting, of);
           const { short, boxes } = shortIn(of, texts, language);
-          const here = line.quantity - (short?.quantity ?? 0);
+          const here = addQuantities(line.quantity, -(short?.quantity ?? 0));
           const head = `count-${id}`;
           return (
             <Stack key={id} gap="xs" component="section" aria-labelledby={head}>

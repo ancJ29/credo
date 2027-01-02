@@ -503,7 +503,8 @@ a product each, its boxes at what is ordered, a tick "Đủ hàng" that becomes 
 on amber; no box in hand as it opens. The foot is outlined ("Còn n sản phẩm chưa kiểm", a press goes to the next) until every
 product is counted, then filled, saying what is confirmed. An order with something missing shows what is there of what was ordered
 on amber ("42/50"), what is missing in a line under its row, "Thiếu n" in the list's row, and one press, "Chọn cách giao", whose
-sheet holds the answers with nothing chosen. Counting again and another answer are in "⋯" until a note is made. What the customer
+sheet holds the answers with nothing chosen. While something is short "Giao ngoài" is not offered, whatever was answered,
+since it hands over the whole order. Counting again and another answer are in "⋯" until a note is made. What the customer
 went without stands grey under the goods.
 
 **An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,

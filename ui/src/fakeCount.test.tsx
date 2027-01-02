@@ -151,6 +151,24 @@ describe('the fake Api’s count', () => {
     expect(draft.record).not.toHaveProperty('givenUp');
   });
 
+  it('refuses to hand over outside while something is short, and does once the order goes without it', async () => {
+    const { api, found } = await shop();
+    for (const outside of [
+      { how: 'counter' as const },
+      { how: 'carrier' as const, carrier: 'Xe' },
+    ]) {
+      const order = await found();
+      const counted = await done(api.countOrder(order.id, { version: order.v, short: one(2) }));
+      const part = await done(api.answerShort(order.id, { version: counted.v, answer: 'part' }));
+      expect(await status(api.sendOrderOutside(order.id, { version: part.v, outside }))).toBe(
+        'conflict',
+      );
+      const lowered = await done(api.answerShort(order.id, { version: part.v, answer: 'drop' }));
+      const sent = await done(api.sendOrderOutside(order.id, { version: lowered.v, outside }));
+      expect(sent.record.outside).toEqual(outside);
+    }
+  });
+
   it('refuses a count where nothing is counted, and an answer the line has no step for', async () => {
     const { rest: _rest, ...noRest } = LINE;
     const { api, save, found } = await shop(noRest);
