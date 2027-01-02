@@ -1,6 +1,7 @@
 import {
   type ActedOrder,
   awaitsOutside,
+  countReplaces,
   DEFAULT_LINE,
   flowOfLine,
   givesNow,
@@ -140,8 +141,14 @@ export function usePresses(page: PageProps) {
     may,
     /** The acts an order offers this person (`ORDER_ACTS`). */
     acts: (order: ActedOrder & FlowRecord) => orderActs(order, (press) => may(press, order), flow),
+    /** The moves by hand offered; an order's that its count makes instead are left out. */
     moves: (kind: 'order' | 'request', record: FlowRecord, language: Language) =>
-      movesFor(user, flow, kind, record, language, { presses, department: who.department }),
+      movesFor(user, flow, kind, record, language, {
+        presses,
+        department: who.department,
+      }).filter(
+        ({ key }) => kind !== 'order' || !countReplaces(flow, record as unknown as Order, key),
+      ),
     /** Whether the order's next press names the reader; null where no step it asks has a list. */
     nextNames: (order: Order) => awaitsReader(presses, flow, who, data, order),
     /** Whether any list names the reader: there may be orders that wait on them. */

@@ -1,0 +1,90 @@
+import type { Line } from '@credo/shared';
+import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { byRoot, openApp } from '../../../tests/open';
+import { unhurried } from '../../../tests/taps';
+import { atWidth } from '../../../tests/width';
+import { DICTIONARIES } from '../../i18n';
+
+const vi = DICTIONARIES.vi;
+const user = userEvent.setup({ delay: null });
+const draft = DEMO_ORDERS.find(
+  (one) => one.day === DEMO_TODAY && one.state === 'draft' && one.lines.length > 0,
+)!;
+const [first, ...others] = draft.lines;
+const act = (word: string) => ({ word: { vi: word, en: word }, act: { vi: word, en: word } });
+const LINE: Line = {
+  steps: [
+    { key: 'found', ...act('Có hàng') },
+    { key: 'short', aside: true, ...act('Thiếu hàng') },
+    { key: 'counted', ...act('Đã kiểm') },
+    { key: 'awaited', aside: true, ...act('Chờ hàng') },
+  ],
+  rest: 'awaited',
+  count: 'found',
+};
+
+/** The draft confirmed and moved to the counting step, by a company that counts its goods. */
+async function atCount() {
+  atWidth('phone');
+  const drawn = openApp(`/orders/${draft.id}`, {
+    language: 'vi',
+    override: (_spied, original, device) =>
+      void byRoot(device, () => original.saveFlowSetup({ line: LINE, version: null })),
+  });
+  await user.click(await screen.findByRole('button', { name: vi.orders.confirmAlone }));
+  await user.click(await screen.findByRole('button', { name: 'Có hàng' }));
+  await user.click(await screen.findByRole('button', { name: vi.orders.count }));
+  return drawn;
+}
+
+const inWindow = async () => within(await screen.findByRole('dialog'));
+/** One product's place in the window, its box and its tick. */
+const product = (dialog: Awaited<ReturnType<typeof inWindow>>, line: typeof first) => {
+  const place = within(dialog.getByRole('region', { name: `${line.code} · ${line.name}` }));
+  return { box: place.getByRole<HTMLInputElement>('textbox'), tick: place.getByRole('checkbox') };
+};
+
+// a test presses faster than a hand: a foot's second tap is held off
+beforeEach(unhurried);
+
+describe('the count of an order’s goods on a phone', () => {
+  it('counts a product by itself as its figure is lowered, and keeps what was typed over a newer order', async () => {
+    const { api, device } = await atCount();
+    let dialog = await inWindow();
+    const left = () => vi.orders.countLeft.replace('{{n}}', String(others.length + 1));
+    expect(dialog.getByRole('button', { name: left() })).toBeTruthy();
+    const { box, tick } = product(dialog, first);
+    expect(box.value).toBe(String(first.quantity));
+    expect((tick as HTMLInputElement).checked).toBe(false);
+    await user.clear(box);
+    await user.type(box, String(first.quantity - 1));
+    expect((tick as HTMLInputElement).checked).toBe(true);
+    expect(
+      dialog.getByRole('checkbox', { name: vi.orders.countShort.replace('{{n}}', '1') }),
+    ).toBeTruthy();
+    // the window closed and opened again holds what was typed
+    await user.click(dialog.getByRole('button', { name: vi.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(await screen.findByRole('button', { name: vi.orders.count }));
+    dialog = await inWindow();
+    expect(product(dialog, first).box.value).toBe(String(first.quantity - 1));
+
+    for (const line of others) await user.click(product(dialog, line).tick);
+    // somebody else counts meanwhile: the window stays with what was typed
+    const read = await api.ordersCopy(DEMO_TODAY, '');
+    if (!read.changed) throw new Error('a copy held at no version is sent');
+    const theirs = read.data.records.find((one) => one.record.id === draft.id)!;
+    await byRoot(device, () => api.countOrder(draft.id, { version: theirs.v, short: [] }));
+    await user.click(
+      dialog.getByRole('button', {
+        name: vi.orders.countDoneShort.replace('{{sum}}', `1 ${first.unit}`),
+      }),
+    );
+    await user.click(await dialog.findByRole('button', { name: vi.orders.showTheirs }));
+    await waitFor(() => expect(dialog.queryByRole('alert')).toBeNull());
+    expect(product(dialog, first).box.value).toBe(String(first.quantity - 1));
+  });
+});

@@ -36,6 +36,8 @@ export function PickTable({
   onTexts,
   picks,
   most,
+  atMost,
+  marked,
   focus,
 }: {
   grid: Grid;
@@ -45,6 +47,10 @@ export function PickTable({
   picks?: readonly number[] | undefined;
   /** What is left in each box, by its id: a give's grid, where more is wrong. */
   most?: Record<string, number> | undefined;
+  /** A box over `most` says "at most" rather than what is left: a count, where `most` is what was ordered. */
+  atMost?: boolean | undefined;
+  /** The boxes drawn in the warning tone, by id: those a count found short. */
+  marked?: readonly string[] | undefined;
   /** The box that takes the hand, a new `ask` each time it is asked for; `done` once it has it. */
   focus?: { box: string; ask: number; done?: () => void } | undefined;
 }) {
@@ -102,6 +108,8 @@ export function PickTable({
       bad={read.bad}
       over={read.over}
       most={most}
+      atMost={atMost}
+      marked={marked}
       picks={picks}
       hand={hand[block.id]}
       inHand={current === block.id}
@@ -156,6 +164,8 @@ function Block({
   bad,
   over,
   most,
+  atMost,
+  marked,
   picks,
   hand,
   inHand,
@@ -175,6 +185,8 @@ function Block({
   /** The boxes holding more than is left of them. */
   over: readonly string[];
   most: Record<string, number> | undefined;
+  atMost: boolean | undefined;
+  marked: readonly string[] | undefined;
   picks: readonly number[] | undefined;
   /** The box last touched in this block. */
   hand: string | undefined;
@@ -237,6 +249,7 @@ function Block({
       autoComplete="off"
       enterKeyHint="next"
       data-hand={held?.id === box.id || undefined}
+      data-marked={marked?.includes(box.id) || undefined}
       value={texts[box.id] ?? ''}
       error={bad.includes(box.id) || over.includes(box.id)}
       aria-errormessage={bad.includes(box.id) || over.includes(box.id) ? says : undefined}
@@ -249,7 +262,9 @@ function Block({
     <Input.Error id={says}>{t('orders.quantityBad')}</Input.Error>
   ) : passed ? (
     <Input.Error id={says}>
-      {t('orders.pickOnly', { n: numberOf(most![passed.id] ?? 0, i18n.language) })}
+      {t(atMost ? 'orders.pickMost' : 'orders.pickOnly', {
+        n: numberOf(most![passed.id] ?? 0, i18n.language),
+      })}
     </Input.Error>
   ) : null;
   const numbers = !error && (held || kept) && offered.length > 0 && (

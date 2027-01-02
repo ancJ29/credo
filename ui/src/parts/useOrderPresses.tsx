@@ -30,7 +30,9 @@ import { IconFileArrowLeft, IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
 import { type Outcome } from '../useSave';
 import { usePresses } from '../presses';
+import { GoodsCount } from './GoodsCount';
 import { CancelAsk, hasParts, neverGiven, orderReasons } from './OrderParts';
+import { useCountActs } from './useCountActs';
 import { type SendChoice, SendForm, useSendBoxes } from './OrderSend';
 import { StepSays } from './StepSays';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -86,18 +88,23 @@ export function useOrderPresses({
   const confirming = order.state === 'draft';
   // while it is another's turn, every press of the row is a second act: none is filled
   const turn = presses.turnOf(order);
+  const counted = useCountActs(page, order);
   // the question the presses of this step answer, for whoever may press one, while no note lives
   const answers = presses.moves('order', order, i18n.language as Language);
   const forward = answers.length - backMovesFor(flow, 'order', order, answers).length;
   const asked =
-    turn === null && order.state === 'confirmed' && order.request === null && forward > 0
+    !counted.count &&
+    turn === null &&
+    order.state === 'confirmed' &&
+    order.request === null &&
+    forward > 0
       ? flow.kinds['order']?.statuses.find(
           ({ key }) => key === statusOf(FLOW_KINDS, flow, 'order', order),
         )?.ask?.[i18n.language as Language]
       : undefined;
   // a confirmed order's filled button is its next step while it has one, the give plain beside it
   const hasNext = nextMoveFor(flow, 'order', order, answers) !== undefined;
-  const giveMain = turn === null && (confirming || (filled && !hasNext));
+  const giveMain = !counted.count && turn === null && (confirming || (filled && !hasNext));
   // an order never given is given as a first send reads: "Giao đơn này"
   const first = neverGiven(order);
   const cancelAct = actOf('order', 'cancel');
@@ -133,6 +140,18 @@ export function useOrderPresses({
         },
       ]
     : [];
+  // the goods not counted yet: the count is the step's one filled press
+  if (counted.count) {
+    acts.unshift({
+      key: 'count',
+      word: t('orders.count'),
+      main: true,
+      onPress: () => {
+        steps.clear();
+        onAsk('count');
+      },
+    });
+  }
   // a confirmed order whose goods have not left goes back to draft, before the take-away
   const reopens = offered.has('reopen');
   const reopenAct = actOf('order', 'reopen');
@@ -261,6 +280,22 @@ export function useOrderPresses({
           }}
         />
       )}
+      {asking === 'count' && (
+        <GoodsCount
+          doc={doc}
+          busy={steps.counting.busy}
+          outcome={steps.counting.outcome}
+          onCount={steps.count(doc)}
+          onTheirs={(current) => {
+            steps.clear();
+            onTheirs(current);
+          }}
+          onClose={() => {
+            closeAsk();
+            steps.clear();
+          }}
+        />
+      )}
       {outside?.dialog}
       {reopens && (
         <CancelAsk
@@ -292,7 +327,7 @@ export function useOrderPresses({
     asked,
     acts,
     /** The company's next move is filled where the page draws no other main act and the row no confirm. */
-    movesFilled: turn === null && filled && (!gives || !confirming),
+    movesFilled: !counted.count && turn === null && filled && (!gives || !confirming),
     /** What the confirm made at once, or else the reopen, was left with. */
     said: (
       <StepSays
