@@ -23,7 +23,7 @@ import { ApiError } from '../../api';
 import { sendOrderPhotos } from '../../orderPhotos';
 import { PricesAsk } from '../../parts/PricesAsk';
 import { NotThere } from '../../parts/NotThere';
-import { beforeState, type NotMoved, useNotMoved } from '../../useBefore';
+import { beforeState, type NotMoved, useMade, useNotMoved } from '../../useBefore';
 import { usePresses } from '../../presses';
 import { useOnScreen } from '../../useOnScreen';
 import { useRecordEdit } from '../../useRecordEdit';
@@ -214,7 +214,13 @@ function NewOrder({
           // in the form's place in the history: back never leads to the form just saved
           void navigate(`/orders/${saved.record.id}`, {
             replace: true,
-            ...(again ? beforeState('saved') : notMoved ? { state: { notMoved } } : {}),
+            ...(again
+              ? beforeState('saved')
+              : {
+                  state: notMoved
+                    ? { notMoved }
+                    : { made: { what: confirmNow ? 'made' : 'saved', v: saved.v } },
+                }),
           });
         },
       },
@@ -271,7 +277,8 @@ const NOT_MOVED_WORDS = {
  * the message's end never draws the order anew and loses what is typed. */
 function CarriedOrder({ page, id, day }: { page: PageProps; id: string; day: string }) {
   const notMoved = useNotMoved();
-  const order = <OrderOf page={page} id={id} day={day} />;
+  const made = useMade();
+  const order = <OrderOf page={page} id={id} day={day} made={made} />;
   return notMoved === null ? (
     order
   ) : (

@@ -6,6 +6,7 @@ import classes from './ActionMenu.module.css';
 import { BottomSheet } from './BottomSheet';
 import { useMatches } from '../../useMatches';
 import { useIconSizes, useSizedIcon } from '../../iconSizes';
+import { holdSecondTap } from '../holdSecondTap';
 
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
 export type MenuAct = {
@@ -71,7 +72,11 @@ export function ActionMenu({
       <>
         {!bare && button}
         <BottomSheet opened={opened ?? own} onClose={close} title={label}>
-          <Drawer.Body className={classes.body}>
+          {/* the second tap of a double tap would land on the press the act opened under it */}
+          <Drawer.Body
+            className={classes.body}
+            onClickCapture={(event) => holdSecondTap(event.nativeEvent)}
+          >
             {[...plain, ...dangers].map(({ label: words, icon, onClick, danger, disabled }) => (
               <UnstyledButton
                 key={words}

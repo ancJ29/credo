@@ -14,13 +14,11 @@ import { useTranslation } from 'react-i18next';
 import { Box, Text } from '@mantine/core';
 import {
   IconArrowsExchange,
-  IconCopy,
   IconHistory,
   IconListCheck,
   IconMessages,
   IconPencil,
 } from '@tabler/icons-react';
-import { useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
 import { type SendChoice } from './OrderSend';
@@ -48,6 +46,8 @@ import { ActionMenu, type MenuAct } from '../components/atoms/ActionMenu';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { useListFields } from '../listFields';
 import { useCountActs } from './useCountActs';
+import { useCopyActs } from './useCopyActs';
+import type { Made } from '../useBefore';
 import { useOwnWindow } from './RecordOwn';
 import { OrderHead } from './OrderHead';
 import { shownDay } from '../day';
@@ -120,7 +120,17 @@ function DoneSaid({ phone, children }: { phone: boolean; children: ReactNode }) 
 }
 
 /** The page of an order whose id is one, its day read from it. */
-export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }) {
+export function OrderOf({
+  page,
+  id,
+  day,
+  made,
+}: {
+  page: PageProps;
+  id: string;
+  day: string;
+  made?: Made | null;
+}) {
   const { t } = useTranslation();
   const wide = useWide();
   const {
@@ -179,23 +189,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     onTheirs,
   });
 
-  const navigate = useNavigate();
-  // Whoever may create orders may copy this one: the new order's form opens filled from it.
-  // With no line, the customer's words are what a copy takes, where the company takes orders by them; photos alone are
-  // not copied, so such an order has nothing to copy.
-  const copyable =
-    doc?.record.lines.length !== 0 ||
-    (page.byMessage === true && doc.record.message?.text !== undefined);
-  const copyAct =
-    can(page.user, 'orders.canCreate') && copyable
-      ? [
-          {
-            label: t('orders.copy'),
-            icon: <IconCopy size={ICON_SIZES.button} />,
-            onClick: () => void navigate(`/orders/new?copy=${encodeURIComponent(id)}`),
-          },
-        ]
-      : [];
   const mayCorrect = doc !== null && editor && correctable(doc.record, copy.live?.record);
   // An open correction goes when the order can no longer be changed: a delivery not read yet locks nothing.
   const correctLocked = !(
@@ -236,6 +229,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   );
   const reopen = useReopenAct(page, doc);
   const counted = useCountActs(page, doc?.record);
+  const again = useCopyActs(page, doc, id, phone);
   const returns = useCustomerReturn(page, doc, (saved) => putOrder(client, saved), onTheirs);
   const goods = useGoodsBack(page, doc, (saved) => putOrder(client, saved), onTheirs);
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
@@ -290,7 +284,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         ]
       : []),
   ];
-  const orderActs = [...copyAct, ...countActs, ...back.acts, ...reopenActs];
+  const orderActs = [...again.copies, ...countActs, ...back.acts, ...reopenActs];
   const edit: EditAct | undefined = drafting
     ? {
         editing,
@@ -335,8 +329,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const phoneMenu = (rest: MenuAct[]) => [
     ...editActs,
     ...correctActs,
+    ...(again.delivered ? again.creates : []),
     ...rest,
     ...urgentActs,
+    ...(again.delivered ? [] : again.creates),
     ...orderActs,
     historyAct,
   ];
@@ -524,6 +520,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               />
             </DoneSaid>
           )}
+          {!done && made?.v === order.v && (
+            <DoneSaid phone={phone}>{t(`orders.done.${made.what}`)}</DoneSaid>
+          )}
           {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}
           <SaveSays
             outcome={record.outcome}
@@ -652,6 +651,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           goods={goods}
           goodsMain={backMain}
           returnAct={returns.act}
+          again={again.again}
           back={back}
           says={urgent.says}
         >
