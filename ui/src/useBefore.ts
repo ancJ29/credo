@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { historyPlace } from './historyPlace';
 
 /** What an add pressed again met: `saved`, the record was saved by an earlier press with other content than this press
  * sent; `password`, the same for a person the root added, whose first password was shown once and cannot be shown again; `both`, the two together (the root's second press held other content). */
@@ -33,10 +34,18 @@ export function useBefore(): { before: Before | null; drop: () => void } {
 /** The state an add hands the page it opens when it met its own earlier press. */
 export const beforeState = (before: Before) => ({ state: { before } });
 
+/** Whether the browser still stands on the entry the router drew under `key`. It does not between a way back and the
+ * router hearing of it. A router in memory numbers no entry of the browser's: it stands where it drew. */
+const standsOn = (key: string) => {
+  const here = window.history.state as { key?: string } | null;
+  return historyPlace() === undefined || (here?.key ?? 'default') === key;
+};
+
 /**
  * What a new order's page hands the order's own page under `key` in the address's state. It is taken once, as the page
- * opens: held while the page stays and removed from the browser's history entry at once, keeping the address and the
- * rest of its state, so a reload or a way back to the entry says nothing.
+ * opens: held while the page stays and removed from the browser's history entry before anything else can happen, keeping
+ * the address and the rest of its state, so a reload or a way back to the entry says nothing. An entry the person has
+ * already gone back to is never rewritten.
  */
 function useCarried<T>(key: string, read: (sent: unknown) => T | null): T | null {
   const location = useLocation();
@@ -44,12 +53,14 @@ function useCarried<T>(key: string, read: (sent: unknown) => T | null): T | null
   const state = location.state as Record<string, unknown> | null;
   const sent = state?.[key];
   const [carried] = useState(() => read(sent));
-  const { pathname, search, hash } = location;
-  useEffect(() => {
-    if (sent === undefined) return;
+  const { pathname, search, hash, key: entry } = location;
+  // in the commit that draws the page: a passive effect on a slow phone runs after a way back, and would rewrite
+  // the entry gone back to
+  useLayoutEffect(() => {
+    if (sent === undefined || !standsOn(entry)) return;
     const { [key]: _gone, ...rest } = state as Record<string, unknown>;
     void navigate({ pathname, search, hash }, { replace: true, state: rest });
-  }, [key, sent, state, pathname, search, hash, navigate]);
+  }, [key, sent, state, pathname, search, hash, entry, navigate]);
   return carried;
 }
 

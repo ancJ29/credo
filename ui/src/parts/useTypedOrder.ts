@@ -66,21 +66,27 @@ export function useVisit() {
 }
 
 /** Whether the address names a form whose order is saved, which is never drawn again: a way back walks on past
- * each of its entries to where the person came from, any other way in leads to the orders' list. */
-export function useSpentForm(page: PageProps, asked: string | null): boolean {
+ * each of its entries to where the person came from, any other way in leads to the orders' list. `opened` is said
+ * as the saved order's page is asked for: a way back made before that page is drawn lands on the form still on the
+ * screen, which then walks on the same way. */
+export function useSpentForm(page: PageProps, asked: string | null) {
   const [spent] = useState(() => asked !== null && page.typed?.wasSaved(asked) === true);
   const navigate = useNavigate();
   const how = useNavigationType();
   const { key } = useLocation();
   /** The entry already left, so that it is left once. */
   const left = useRef<string | null>(null);
+  const gone = useRef(false);
   useEffect(() => {
-    if (!spent || left.current === key) return;
+    if (!(spent || (gone.current && how === NavigationType.Pop)) || left.current === key) return;
     left.current = key;
     if (how === NavigationType.Pop && !firstEntry(key)) void navigate(-1);
     else void navigate('/orders', { replace: true });
   }, [spent, how, key, navigate]);
-  return spent;
+  const opened = () => {
+    gone.current = true;
+  };
+  return { spent, opened };
 }
 
 /** What a new order's form is given where the device keeps what is typed. */
