@@ -1,6 +1,7 @@
 import { COLOUR_SLOTS } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { buildPalette, contrast, greysOf, neutralOf, onTint, oklch, tenOf } from './brandPalette';
+import { seeded } from '../../tests/seeded';
 
 /** The design agent's memo's four exact vectors, each key (its Python reference's output, 2026-12-11); the `departments` are not the memo's but the campaign's rule of 2026-12-11 (nine hues over the arc 173° to 7.5°, one lightness). */
 const MEMO = {
@@ -409,20 +410,6 @@ const ADDED = {
     onTint: '#1d6e5f',
   },
 } as const;
-/** A seeded stream of colours (mulberry32), the same on every run. */
-function seeded(seed: number, count: number) {
-  let state = seed;
-  return Array.from({ length: count }, () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    const unit = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    return `#${Math.floor(unit * 0x1000000)
-      .toString(16)
-      .padStart(6, '0')}`;
-  });
-}
-
 const WHITE = '#ffffff';
 
 /** The shortest way round the circle between two hues, in degrees. */

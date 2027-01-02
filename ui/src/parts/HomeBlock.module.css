@@ -42,7 +42,7 @@
 }
 
 .urgent {
-  color: var(--mantine-color-danger-filled);
+  color: var(--mantine-color-danger-text);
 }
 
 .late {
