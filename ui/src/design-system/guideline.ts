@@ -5902,7 +5902,7 @@ export const GUIDELINE: {
       decides: [],
       fixes: [
         'Its place: under the title row, 8 px from it and 10 px above the first row, the same on every phone list.',
-        'It sticks under the app bar, and under a `ListTitleRow`, while the list scrolls, on the page’s own ground.',
+        'It sticks at the screen’s top, under a `ListTitleRow`, while the list scrolls, on the page’s own ground.',
         'Its box is always shown, never behind an icon; the box’s own x empties it.',
       ],
       states: [
@@ -5932,7 +5932,7 @@ export const GUIDELINE: {
       decides: [{ what: 'The icon’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] }],
       fixes: [
         'Its add: the last of the title row, a filled press with its short word where one is given, else the “+” in the brand’s colour.',
-        'It stays under the app bar while the list scrolls, on the page’s own ground.',
+        'It stays at the screen’s top while the list scrolls, 8 px of its ground over it, on the page’s own ground.',
         'Its look is the title row’s: 44 px at least, the title a level-2 heading at the list title’s size.',
         'The title is at 26 px; a filled add ends at the page’s own edge, a lone “+” 8 px from the screen’s.',
       ],

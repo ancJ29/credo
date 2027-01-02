@@ -1,5 +1,5 @@
 /* A stop of the sort page: the number's box, the name, which wraps, over its address, then the two arrows. The box and
-   the arrows never shrink. The margins keep a row moved into view clear of the app bar and of the page's foot. */
+   the arrows never shrink. The margins keep a row moved into view clear of the screen's top and of the page's foot. */
 .row {
   display: flex;
   align-items: flex-start;

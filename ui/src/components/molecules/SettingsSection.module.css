@@ -49,7 +49,9 @@
   gap: 2px;
 }
 
-/* Brought into view by an address's `#`, a section rests below the fixed header, with a gap from the tokens. */
+/* Brought into view by an address's `#`, a section rests below the bar where that covers the top, with a gap from the tokens. */
 .section[id] {
-  scroll-margin-block-start: calc(var(--app-shell-header-height, 56px) + var(--mantine-spacing-md));
+  scroll-margin-block-start: calc(
+    var(--credo-bar-top, var(--app-shell-header-height, 56px)) + var(--mantine-spacing-md)
+  );
 }

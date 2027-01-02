@@ -3511,7 +3511,7 @@ export const ENTRIES: Entry[] = [
     name: 'SearchRow',
     kind: 'Fields',
     description:
-      'A phone list’s search row, under its title row: the list’s search box (`children`) taking the row’s width and, given `end`, what stands at its end (the filter button), both `PRESS` tall. The row sticks under the app bar, and under a list’s title row, while the list scrolls, on the page’s own ground, and keeps the room round it that every phone list shares: the space of a phone list’s own, `SPACING.xs` from the title row and a step more to the first row. It draws no box of its own: the screen gives it the one `SearchBox` it draws.',
+      'A phone list’s search row, under its title row: the list’s search box (`children`) taking the row’s width and, given `end`, what stands at its end (the filter button), both `PRESS` tall. The row sticks at the screen’s top, under a list’s title row, while the list scrolls, on the page’s own ground, and keeps the room round it that every phone list shares: the space of a phone list’s own, `SPACING.xs` from the title row and a step more to the first row. It draws no box of its own: the screen gives it the one `SearchBox` it draws.',
     props: 'children?: ReactNode · end?: ReactNode',
     useWhen: [
       'A phone list with records: its search box in a row under the title row, always shown, on the customers, the products, the orders and the staff.',
@@ -3641,7 +3641,7 @@ export const ENTRIES: Entry[] = [
     name: 'ListTitleRow',
     kind: 'Navigation',
     description:
-      'A phone list\'s title row: the title and, where the page has one, its main act at the end (with no `add` the title stands alone), a filled press with a "+" and its short word where the act gives one (`short`), else a "+" alone, either named for a reader of the screen by the act\'s whole words; given `back`, the way back stands before the title. It stays under the app bar while the list scrolls, and writes its height for the search row to stay under it.',
+      'A phone list\'s title row: the title and, where the page has one, its main act at the end (with no `add` the title stands alone), a filled press with a "+" and its short word where the act gives one (`short`), else a "+" alone, either named for a reader of the screen by the act\'s whole words; given `back`, the way back stands before the title. It stays at the screen’s top while the list scrolls, 8 px of its ground over it, and writes its height for the search row to stay under it.',
     props: 'title: string · add?: ListAdd · back?: TitleBack',
     useWhen: [
       'A phone list: the title and its add, with SearchRow under it where the list has records.',
