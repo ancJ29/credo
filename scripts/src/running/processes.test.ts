@@ -11,6 +11,7 @@ import {
   freePort,
   freePorts,
   signalled,
+  startOnDrawnPorts,
   startProcess,
   waitUntilUp,
 } from './processes';
@@ -198,4 +199,78 @@ describe('child processes', () => {
     process.emit('SIGUSR2', 'SIGUSR2');
     await expect(third).resolves.toBeUndefined();
   });
+});
+
+describe('a server started on a port drawn before it binds', () => {
+  /** A server on `port`, as the stack starts its own: waited for, and stopped at once when up. */
+  const server = async (port: number) => {
+    const started = await node(
+      `require('http').createServer((_, r) => r.end('ok')).listen(${port}, '127.0.0.1', () => console.log('listening'))`,
+      `drawn-${port}`,
+    );
+    try {
+      await waitUntilUp(`http://127.0.0.1:${port}/`, started, 'the drawn server');
+    } finally {
+      await started.stop();
+    }
+    return port;
+  };
+
+  /** Runs `use` with a port another server holds. */
+  async function withTaken(use: (port: number) => Promise<void>) {
+    const other = createHttpServer();
+    await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+    try {
+      await use((other.address() as AddressInfo).port);
+    } finally {
+      await new Promise((resolve) => other.close(resolve));
+    }
+  }
+
+  it('draws again and starts once more where another took the port', () =>
+    withTaken(async (taken) => {
+      const free = await freePort();
+      const draw = vi.fn().mockResolvedValueOnce(taken).mockResolvedValueOnce(free);
+
+      expect(await startOnDrawnPorts<number, number>(undefined, draw, server)).toBe(free);
+      expect(draw).toHaveBeenCalledTimes(2);
+    }));
+
+  it('stops at the second taken port', () =>
+    withTaken(async (taken) => {
+      const draw = vi.fn().mockResolvedValue(taken);
+
+      await expect(startOnDrawnPorts<number, number>(undefined, draw, server)).rejects.toThrow(
+        'EADDRINUSE',
+      );
+      expect(draw).toHaveBeenCalledTimes(2);
+    }));
+
+  it('reads a Go server’s words for a taken port as Node’s', async () => {
+    const start = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('listen tcp 127.0.0.1:1: bind: address already in use'))
+      .mockResolvedValueOnce('up');
+
+    expect(await startOnDrawnPorts(undefined, freePort, start)).toBe('up');
+  });
+
+  it('starts once on any other failure', async () => {
+    const start = vi.fn().mockRejectedValue(new Error('the BFF exited 1: invalid environment'));
+
+    await expect(startOnDrawnPorts(undefined, freePort, start)).rejects.toThrow(
+      'invalid environment',
+    );
+    expect(start).toHaveBeenCalledOnce();
+  });
+
+  it('never moves a port the caller gave', () =>
+    withTaken(async (taken) => {
+      const draw = vi.fn();
+
+      await expect(startOnDrawnPorts<number, number>(taken, draw, server)).rejects.toThrow(
+        'EADDRINUSE',
+      );
+      expect(draw).not.toHaveBeenCalled();
+    }));
 });

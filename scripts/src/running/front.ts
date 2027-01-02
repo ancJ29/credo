@@ -72,7 +72,8 @@ export function createFront({
   localPasskey = null,
 }: {
   staticDir: string;
-  bffUrl: string | null;
+  /** The BFF's address, or what answers it at each call (a stack whose BFF starts after its front). */
+  bffUrl: string | (() => string) | null;
   /** The key the front adds to each `/api` call, as `x-front-door-key`, replacing any the caller
    * sent, as the real front door does; none under `pnpm fake`, which has no BFF to send it to. */
   frontDoorKey?: string | null;
@@ -129,7 +130,8 @@ export function createFront({
     );
     if (frontDoorKey !== null) headers.push([DOOR_HEADER, frontDoorKey]);
     try {
-      const answer = await fetch(`${bffUrl}${url.pathname}${url.search}`, {
+      const to = typeof bffUrl === 'function' ? bffUrl() : bffUrl;
+      const answer = await fetch(`${to}${url.pathname}${url.search}`, {
         method: request.method,
         headers,
         body: writes ? new Uint8Array(body) : null,

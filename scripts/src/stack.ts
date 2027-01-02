@@ -22,7 +22,13 @@ import { createFront } from './running/front';
 import { createPhotoStore, newPhotoKey, type PhotoSink } from './running/photo-store';
 import { ROOT_NAME, seedClient, seedDemo, seedOperators } from './generator';
 import { newKey, startStore } from './local-store';
-import { freePort, freePorts, startProcess, waitUntilUp } from './running/processes';
+import {
+  freePort,
+  freePorts,
+  startOnDrawnPorts,
+  startProcess,
+  waitUntilUp,
+} from './running/processes';
 import { createSeeding, logToStderr } from './seeding';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -317,21 +323,25 @@ export async function startStack(
     const cStorageUrl = store.url;
     const auditKey = resume?.auditKey ?? newKey();
     // the two ports must differ, so a pair still to be drawn is drawn together
-    const [auditPort, auditOpenPort] = options.auditPorts
-      ? [options.auditPorts.keyed, options.auditPorts.open]
-      : await freePorts(2);
-    const auditUrl = `http://127.0.0.1:${auditPort}`;
-    const auditProcess = await startProcess(artifacts.audit, [], {
-      env: {
-        PORT: String(auditPort),
-        OPEN_PORT: String(auditOpenPort),
-        DB_PATH: join(dataDir, 'activities.db'),
-        ACTIVITY_WRITE_KEY: auditKey,
+    const { auditUrl, auditOpenPort, auditProcess } = await startOnDrawnPorts(
+      options.auditPorts && [options.auditPorts.keyed, options.auditPorts.open],
+      () => freePorts(2),
+      async ([keyed, open]) => {
+        const auditUrl = `http://127.0.0.1:${keyed}`;
+        const auditProcess = await startProcess(artifacts.audit, [], {
+          env: {
+            PORT: String(keyed),
+            OPEN_PORT: String(open),
+            DB_PATH: join(dataDir, 'activities.db'),
+            ACTIVITY_WRITE_KEY: auditKey,
+          },
+          logFile: join(dataDir, 'audit.log'),
+        });
+        stops.unshift(auditProcess.stop);
+        await waitUntilUp(`${auditUrl}/health`, auditProcess, 'the audit service');
+        return { auditUrl, auditOpenPort: open, auditProcess };
       },
-      logFile: join(dataDir, 'audit.log'),
-    });
-    stops.unshift(auditProcess.stop);
-    await waitUntilUp(`${auditUrl}/health`, auditProcess, 'the audit service');
+    );
 
     const boxes: Record<string, CStorageClient> = {};
     const boxSettings: NonNullable<Parameters<typeof bffEnvironment>[0]['boxes']> = {};
@@ -397,8 +407,10 @@ export async function startStack(
     // the stack picks (none given) is held from the pick; a port given was picked by the caller, and
     // the bind fails at once if it is taken. The front's API answers 502 until the BFF is up; its
     // pages are served from the start.
-    const bffPort = options.ports?.bff ?? (await freePort());
-    const bffUrl = `http://127.0.0.1:${bffPort}`;
+    // The BFF's port is drawn as it starts, and drawn again where another took it, so the front asks
+    // for its address at each call.
+    let bffPort = 0;
+    const bffUrl = () => `http://127.0.0.1:${bffPort}`;
     // The door's key is made a run and held by the front and the BFF alone: it is not in the facts file.
     const frontDoorKey = randomBytes(32).toString('hex');
     const front = createFront({
@@ -422,39 +434,43 @@ export async function startStack(
     stops.unshift(() => new Promise((resolve) => front.close(resolve)));
     const { port: frontPort } = await listening(front, options.ports?.front);
     appOrigin = `http://localhost:${frontPort}`;
-    const bff = await startProcess(
-      process.execPath,
-      ['--import', import.meta.resolve('tsx'), join(ROOT, 'bff/src/main.ts')],
-      {
-        env: bffEnvironment({
-          port: bffPort,
-          cStorageUrl,
-          internalAccessKey,
-          service,
-          audit: { url: auditUrl, key: auditKey },
-          appOrigin,
-          frontDoorKey,
-          bodyEncoding: options.bodyEncoding,
-          signUpFixedTime: options.signUpFixedTime,
-          photoStore: photos.store,
-          boxes: boxSettings,
-        }),
-        logFile: join(dataDir, 'bff.log'),
-      },
-    );
-    stops.unshift(bff.stop);
     // The probe is the phone-app manifest of the demo company: a plain route the encoded BFF answers
     // plain too (PLAIN_ROUTES), so the same probe serves `on` and `off`; a plain `/api/config` is a 406 when on.
     // The local copy has no company to ask for: it asks for a code kept from every company, and waits
     // for the back end's own 404.
-    await waitUntilUp(
-      `${bffUrl}${ROUTES.manifest}/${options.localCopy ? KEPT_CODES[0] : DEMO_CODE}`,
-      bff,
-      'the BFF',
-      undefined,
-      { [FRONT_DOOR_HEADER]: frontDoorKey },
-      options.localCopy ? 404 : undefined,
-    );
+    const bff = await startOnDrawnPorts(options.ports?.bff, freePort, async (port) => {
+      bffPort = port;
+      const started = await startProcess(
+        process.execPath,
+        ['--import', import.meta.resolve('tsx'), join(ROOT, 'bff/src/main.ts')],
+        {
+          env: bffEnvironment({
+            port,
+            cStorageUrl,
+            internalAccessKey,
+            service,
+            audit: { url: auditUrl, key: auditKey },
+            appOrigin,
+            frontDoorKey,
+            bodyEncoding: options.bodyEncoding,
+            signUpFixedTime: options.signUpFixedTime,
+            photoStore: photos.store,
+            boxes: boxSettings,
+          }),
+          logFile: join(dataDir, 'bff.log'),
+        },
+      );
+      stops.unshift(started.stop);
+      await waitUntilUp(
+        `${bffUrl()}${ROUTES.manifest}/${options.localCopy ? KEPT_CODES[0] : DEMO_CODE}`,
+        started,
+        'the BFF',
+        undefined,
+        { [FRONT_DOOR_HEADER]: frontDoorKey },
+        options.localCopy ? 404 : undefined,
+      );
+      return started;
+    });
 
     const facts: StackFacts = {
       ports: {
