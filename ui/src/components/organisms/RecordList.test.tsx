@@ -1,7 +1,8 @@
+import { unhurried } from '../../../tests/taps';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLayoutEffect, useRef } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { drawInFrame } from '../../../tests/frame';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
@@ -54,6 +55,9 @@ function FirstForm({ seen }: { seen: boolean[] }) {
   }, [seen]);
   return <span ref={ref}>L</span>;
 }
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('RecordList', () => {
   it('on a phone is the rows from its first draw, never the tablet’s rows first', () => {

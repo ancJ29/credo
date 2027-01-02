@@ -1,3 +1,4 @@
+import { unhurried } from '../../../tests/taps';
 import type { DeliveryRequest, FlowConfig, OrderHistoryReply } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -30,6 +31,9 @@ const REASON = 'Customer away';
 const whole = (text: string) => text.replaceAll('-', '\u2011');
 
 beforeEach(hideByWidthNow);
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('the status box of a cancelled delivery note', () => {
   const again = words.orders.cancelAgain.replace('{{number}}', cancelled.order.number);

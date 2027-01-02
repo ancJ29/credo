@@ -1,6 +1,7 @@
+import { unhurried } from '../../../tests/taps';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
 import { draw } from '../../../tests/render';
 import { GroupedList, type RowGroup } from './GroupedList';
@@ -29,6 +30,9 @@ const swipe = (name: string) => {
   pointer(slide(name), 'pointermove', { x: 100, y: 20 });
   pointer(slide(name), 'pointerup');
 };
+
+// a press after one of the "⋯" sheet's is no second tap of it
+beforeEach(unhurried);
 
 describe('GroupedList', () => {
   it('draws each group under its header as a section named by it, the rows in order', () => {
