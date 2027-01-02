@@ -5,7 +5,7 @@ import { useLocation } from 'react-router';
 import type { Api } from './api';
 import { BEFORE_CONFIG } from './brand';
 import { ClientApp } from './ClientApp';
-import { isComputer } from './computer';
+import { browserOf } from './browser';
 import type { DeviceStore } from './device';
 import type { OutsideAddresses } from './outsideLinks';
 import { SignUpPage } from './pages/SignUpPage';
@@ -93,7 +93,7 @@ const OperatorApp = lazyPage(() => import('./OperatorApp'), 'OperatorApp');
 export function App(props: Props) {
   const { pathname } = useLocation();
   if (isGalleryPath(pathname)) {
-    if (!isComputer(navigator)) {
+    if (!browserOf(navigator).computer) {
       return (
         <Providers {...BEFORE_CONFIG} test={props.test} {...props.look}>
           <UnknownClient />

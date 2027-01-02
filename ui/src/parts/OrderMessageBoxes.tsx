@@ -4,6 +4,8 @@ import { IconCamera, IconClipboard, IconPhoto } from '@tabler/icons-react';
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { BROWSER } from '../browser';
+import { Caption } from '../components/atoms/Caption';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { CAMERA_QUERY, ICON_SIZES, PRESS, TYPE } from '../design-system/tokens';
@@ -63,6 +65,8 @@ export function MessageBox({
   /** What the last press of "Dán" came to, until something gets in. */
   const [said, setSaid] = useState<
     | 'orders.pasteDenied'
+    | 'orders.pasteDeniedOrHold'
+    | 'orders.pasteDeniedHold'
     | 'orders.pasteDeniedKeys'
     | 'orders.pasteNothing'
     | 'orders.pasteFailed'
@@ -70,6 +74,8 @@ export function MessageBox({
   >(null);
   /** The words were longer than a message holds, whichever way they came: the end was left out, and is said so. */
   const [cut, setCut] = useState(false);
+  /** A read of the clipboard shows the browser's own small "Paste": said before the press, while nothing is in. */
+  const twice = BROWSER.asksToPaste && message.trim() === '' && state.squares.length === 0 && !said;
   const full = state.photos.length + state.making >= MESSAGE_PHOTOS_MAX;
   const type = (text: string) => {
     setSaid(null);
@@ -119,7 +125,7 @@ export function MessageBox({
     if (!isClosed(root.current!)) addPictures(files);
   };
   /** "Dán": words go into the box; a picture with no words is added. Refused by the browser, the box takes the cursor
-   * where it stood, for the browser's own paste, and the sentence names that way for the device. */
+   * where it stood, for the browser's own paste, and the sentence names the way by what the browser does. */
   const paste = () => {
     setSaid(null);
     // the read is asked at once in the press: a browser gives the clipboard to a press alone
@@ -145,7 +151,10 @@ export function MessageBox({
       .catch((error: unknown) => {
         if ((error as Error).name !== 'NotAllowedError') return setSaid('orders.pasteFailed');
         box!.focus({ preventScroll: true });
-        setSaid(camera ? 'orders.pasteDenied' : 'orders.pasteDeniedKeys');
+        const touch = !BROWSER.computer;
+        if (BROWSER.asksToPaste)
+          return setSaid(touch ? 'orders.pasteDeniedOrHold' : 'orders.pasteDenied');
+        setSaid(touch ? 'orders.pasteDeniedHold' : 'orders.pasteDeniedKeys');
       });
   };
   const picked = (input: HTMLInputElement) => {
@@ -153,8 +162,9 @@ export function MessageBox({
     // the same file chosen again is a change again
     input.value = '';
   };
+  const reads = typeof navigator.clipboard?.read === 'function';
   const acts: QuickAct[] = [
-    ...(typeof navigator.clipboard?.read === 'function'
+    ...(reads
       ? [
           {
             key: 'paste',
@@ -208,6 +218,7 @@ export function MessageBox({
           : {})}
       />
       {acts.length > 0 && <QuickActs label={t('orders.message')} acts={acts} />}
+      {reads && twice && <Caption>{t('orders.pasteTwice')}</Caption>}
       {said && <FormMessage kind="warning">{t(said)}</FormMessage>}
     </Stack>
   );
