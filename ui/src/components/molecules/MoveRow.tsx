@@ -116,11 +116,12 @@ export type Press = {
   onPress?: () => void;
 };
 
+/** A move's press, keyed apart from the row's own presses: a company's step may be keyed `send` or `count`. */
 const movePress = (
   move: Move,
   meaning: Press['meaning'],
   onMove: (key: string) => void,
-): Press => ({ ...move, meaning, onPress: () => onMove(move.key) });
+): Press => ({ ...move, key: `move:${move.key}`, meaning, onPress: () => onMove(move.key) });
 
 const actPress = (act: RowAct, meaning: Press['meaning']): Press => ({
   ...act,

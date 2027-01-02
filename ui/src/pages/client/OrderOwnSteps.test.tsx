@@ -2,7 +2,7 @@ import type { Line } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi as vitest } from 'vitest';
 import { byRoot, openApp } from '../../../tests/open';
 import { unhurried } from '../../../tests/taps';
 import { atWidth } from '../../../tests/width';
@@ -82,5 +82,29 @@ describe('the order page of a company with its own keys and the count at its sec
     await user.click(screen.getByRole('button', { name: 'Đóng hộp' }));
     expect(await screen.findByRole('button', { name: 'Ra quầy' })).toBeTruthy();
     expect(api.countOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe('a step whose key is one of the row’s own presses', () => {
+  it('stands beside that press: both are drawn, and React meets no key twice', async () => {
+    atWidth('wide');
+    const errors = vitest.spyOn(console, 'error');
+    const line: Line = {
+      steps: [
+        { key: 'send', aside: true, ...step('Đã gói', 'Gói hàng') },
+        { key: 'b', ...step('Xong', 'Làm xong') },
+      ],
+    };
+    openApp(`/orders/${draft.id}`, {
+      language: 'vi',
+      override: (_spied, original, device) =>
+        void byRoot(device, () => original.saveFlowSetup({ line, version: null })),
+    });
+    await user.click(await screen.findByRole('button', { name: vi.orders.confirmAlone }));
+
+    expect(await screen.findByRole('button', { name: 'Gói hàng' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: vi.orders.confirm })).toBeTruthy();
+    expect(errors.mock.calls.filter((said) => said.join(' ').includes('same key'))).toEqual([]);
+    errors.mockRestore();
   });
 });
