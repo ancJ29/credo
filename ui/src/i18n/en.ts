@@ -2404,6 +2404,7 @@ export const en = {
       giveFrom: 'Orders are given from this step only',
       rest: 'What is not delivered comes back here',
       count: 'Goods are counted at this step',
+      countNeeds: 'Needs a side step right after this step and another step after that.',
       parted: 'Name while delivered in part',
       records: 'Record when the goods leave the shop',
       first: 'The goods are taken before a delivery is reported',

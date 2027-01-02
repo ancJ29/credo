@@ -26,7 +26,14 @@ export type StepDraft = {
   first?: boolean;
   /** How an order's step is gone by, under "Cách đi": a side step (none for "confirmed", which is never one),
    * the one step orders are given from, and where what is not delivered goes back. */
-  ways?: { aside?: boolean; giveFrom: boolean; rest: boolean; count?: boolean };
+  ways?: {
+    aside?: boolean;
+    giveFrom: boolean;
+    rest: boolean;
+    /** Goods counted at this step; none on "confirmed". `countClosed`: the steps make no count here. */
+    count?: boolean;
+    countClosed?: boolean;
+  };
   /** At "delivered": the name of an order delivered in part, empty where it keeps its step's. */
   parted?: Words;
 };
@@ -287,6 +294,8 @@ export function StepSheet({
               {ways.count !== undefined && !ways.aside && (
                 <Checkbox
                   label={t('flow.sheet.count')}
+                  description={ways.countClosed ? t('flow.sheet.countNeeds') : undefined}
+                  disabled={ways.countClosed}
                   checked={ways.count}
                   onChange={({ currentTarget }) =>
                     setWays({ ...ways, count: currentTarget.checked })

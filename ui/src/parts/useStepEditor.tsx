@@ -36,6 +36,12 @@ import { ResetAsk, type StepDraft, StepGone, StepSheet } from './StepSheet';
 /** The empty words of a box. */
 const NONE: Words = { vi: '', en: '' };
 
+/** The steps with `key` on the path: what a side step would be, once its tick is taken off in the sheet. */
+const onPath = (steps: ClientFlowReply['line']['steps'], key: string) =>
+  steps.map(({ aside, ...step }) =>
+    step.key === key || !aside ? step : { ...step, aside: true as const },
+  );
+
 /** What is open: a step's sheet, the sheet of a new step, or the question of taking credo's default. */
 type Asked = { row: StepRow; draft: StepDraft } | { add: StepDraft } | { reset: true };
 
@@ -138,8 +144,15 @@ export function useStepEditor({
       ...(step ? { aside: !!step.aside } : {}),
       giveFrom: line.giveFrom === key,
       rest: line.rest === key,
-      // only where the steps make a count, or one is ticked
-      ...(countSteps(line.steps, key) || line.count === key ? { count: line.count === key } : {}),
+      // every step of the shop's own, closed where the steps make no count at it, read as on the path
+      ...(step
+        ? {
+            count: line.count === key,
+            ...(line.count === key || countSteps(onPath(line.steps, key), key)
+              ? {}
+              : { countClosed: true }),
+          }
+        : {}),
     };
   };
 
