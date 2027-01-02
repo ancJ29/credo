@@ -8,7 +8,8 @@
 # refusal. ci is read on this very commit, from a push or a press alone (a pull request's run tests a merge, not the
 # commit): a red or timed-out run refuses; else one success passes; else it waits, 30 minutes at most. No run listed after
 # 3 minutes refuses. Where the commit has one parent and differs from it by walk/pictures.sha256 alone (modified), and its
-# own ci has ended neither red nor green, a parent on which ci is green passes it too. A call to GitHub that fails is made
+# own ci has ended neither red nor green, a parent on which ci is green passes it too. A push of main starts no ci
+# (ci.yml): the run read here is the one `candidate`'s press left, or a press made since. A call to GitHub that fails is made
 # up to 3 times, a tick apart, before it refuses. DEPLOY_GATE_TICK, DEPLOY_GATE_NONE_S and DEPLOY_GATE_LIMIT_S (seconds)
 # are the tests'.
 set -euo pipefail
@@ -98,7 +99,9 @@ while :; do
   esac
   if [ -n "$parent" ] && runs=$(asked "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$parent&per_page=100") &&
     [ "$(runs_say "$runs" "$parent")" = green ]; then
-    green="$parent, and $sha differs from it by walk/pictures.sha256 alone; its own ci goes on beside the deploy"
+    own="its own ci goes on beside the deploy"
+    [ "$say" != none ] || own="it has no ci run of its own (a push of main starts none)"
+    green="$parent, and $sha differs from it by walk/pictures.sha256 alone; $own"
     break
   fi
   [ "$say" != none ] || [ $((SECONDS - started)) -lt "$none_s" ] || die "no run of ci is listed for $sha: press ci on main, then deploy on deploy/$name"
